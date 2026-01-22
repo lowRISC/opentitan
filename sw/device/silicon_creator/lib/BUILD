@@ -9,6 +9,7 @@ load(
 load("//hw/top:defs.bzl", "ALL_IP_NAMES", "opentitan_alias_top_attr", "opentitan_if_ip", "opentitan_require_ip", "opentitan_require_top", "opentitan_select_top")
 load("//rules:autogen.bzl", "autogen_build_info")
 load("//rules:cross_platform.bzl", "dual_cc_device_library_of", "dual_cc_library", "dual_inputs")
+load("//rules/coverage:asm.bzl", "asm_library_with_coverage")
 load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU")
 load(
     "//rules/opentitan:defs.bzl",
@@ -222,7 +223,7 @@ cc_test(
     ],
 )
 
-cc_library(
+asm_library_with_coverage(
     name = "irq_asm",
     srcs = ["irq_asm.S"],
     target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
@@ -233,6 +234,7 @@ cc_library(
         "//hw/top:rstmgr_c_regs",
         "//hw/top:top_lib",
         "//sw/device/lib/base:multibits",
+        "//sw/device/lib/coverage:api_asm",
     ],
 )
 

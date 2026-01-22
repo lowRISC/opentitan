@@ -16,9 +16,12 @@
  * name of the general interrupt handler for the respective target.
  */
 #include "hw/top/top_memory.h"
+#include "sw/device/lib/coverage/api_asm.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/hardened_asm.h"
 #include "hw/top/rram_ctrl_regs.h"
+
+// PRAGMA_COVERAGE: section(__llvm_prf_cnts)
 
 .equ LOAD_ACCESS_FAULT, 5
 
@@ -52,6 +55,8 @@ nvm_exception_handler:
   // Save `sp` into `mscratch` and use the 128 bytes reserved at the top of
   // RAM as the exception frame.
   csrw mscratch, sp
+
+  COVERAGE_ASM_MANUAL_MARK(sp,0)
 
   // Before saving the stack frame, check if handling of RRAM exceptions is
   // enabled.  Determine this with just the stack pointer so that if not enabled,
@@ -96,6 +101,8 @@ nvm_exception_handler:
   sw   x29,  29 * OT_WORD_SIZE(sp)
   sw   x30,  30 * OT_WORD_SIZE(sp)
   sw   x31,  31 * OT_WORD_SIZE(sp)
+
+  // PRAGMA_COVERAGE: autogen start
 
   // Get the mcause, mask the reason and check that it is LoadAccessFault.
   csrr a1, mcause
@@ -314,6 +321,7 @@ nvm_exception_handler:
   mret
 
 .L_no_rram_exceptions:
+  COVERAGE_ASM_MANUAL_MARK(sp,0)
   csrr sp, mscratch
 .L_not_a_rram_error:
   // Since we aren't dealing with an RRAM error, we'll jump to the normal

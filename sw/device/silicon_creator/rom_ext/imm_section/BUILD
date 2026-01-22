@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@lowrisc_opentitan//rules/opentitan:transform.bzl", "obj_transform")
+load("//rules/coverage:asm.bzl", "asm_library_with_coverage")
 load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary")
 load("//hw/top:defs.bzl", "opentitan_require_top")
 load("//rules:linker.bzl", "ld_library")
@@ -25,7 +26,7 @@ load(
 
 package(default_visibility = ["//visibility:public"])
 
-cc_library(
+asm_library_with_coverage(
     name = "imm_section_start",
     srcs = ["imm_section_start.S"],
     target_compatible_with = [OPENTITAN_CPU] +

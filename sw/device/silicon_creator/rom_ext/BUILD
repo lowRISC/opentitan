@@ -10,6 +10,7 @@ load("//hw/top:defs.bzl", "opentitan_require_ip", "opentitan_require_top", "open
 load("//rules:cross_platform.bzl", "dual_cc_device_library_of", "dual_cc_library", "dual_inputs")
 load("//rules:linker.bzl", "ld_library")
 load("//rules:manifest.bzl", "manifest")
+load("//rules/coverage:asm.bzl", "asm_library_with_coverage")
 load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary")
 load(
     "//sw/device/silicon_creator/rom_ext:defs.bzl",
@@ -161,7 +162,7 @@ cc_test(
     ],
 )
 
-cc_library(
+asm_library_with_coverage(
     name = "rom_ext_nvm_exc_handler",
     srcs = opentitan_select_top(
         {
@@ -178,6 +179,7 @@ cc_library(
         "//hw/top:top_lib",
         "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:macros",
+        "//sw/device/lib/coverage:api_asm",
     ] + opentitan_select_top(
         {
             "earlgrey": ["//hw/top:rram_ctrl_c_regs"],
@@ -256,7 +258,7 @@ ld_library(
     ],
 )
 
-cc_library(
+asm_library_with_coverage(
     name = "rom_ext_start",
     srcs = ["rom_ext_start.S"],
     target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
