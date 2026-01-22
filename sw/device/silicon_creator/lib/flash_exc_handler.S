@@ -95,18 +95,21 @@ nvm_exception_handler:
   // PRAGMA_COVERAGE: autogen start
 
   // Get the mcause, mask the reason and check that it is LoadAccessFault.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,1)
   csrr a1, mcause
   andi a1, a1, 31
   li   a2, LOAD_ACCESS_FAULT
   bne  a1, a2, .L_not_a_flash_error
 
   // Check if there is a flash error.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,2)
   li   a3, TOP_FLASH_CTRL_CORE_BASE_ADDR
   lw   a1, FLASH_CTRL_FAULT_STATUS_REG_OFFSET(a3)
   andi a1, a1, PHY_ERRORS
   beqz a1, .L_not_a_flash_error
 
   // Check whether mtval points to flash memory
+  COVERAGE_ASM_AUTOGEN_MARK(t6,3)
   csrr a1, mtval
 
   // Physical eflash
@@ -116,6 +119,7 @@ nvm_exception_handler:
   bltu a2, t0, .L_is_valid_flash_addr
 
   // ROM_EXT virtual window
+  COVERAGE_ASM_AUTOGEN_MARK(t6,4)
   lui  t0, %hi(_rom_ext_virtual_start_address)
   addi t0, t0, %lo(_rom_ext_virtual_start_address)
   sub  a2, a1, t0
@@ -124,6 +128,7 @@ nvm_exception_handler:
   bltu a2, t0, .L_is_valid_flash_addr
 
   // Owner virtual window
+  COVERAGE_ASM_AUTOGEN_MARK(t6,5)
   lui  t0, %hi(_owner_virtual_start_address)
   addi t0, t0, %lo(_owner_virtual_start_address)
   sub  a2, a1, t0
@@ -131,14 +136,17 @@ nvm_exception_handler:
   addi t0, t0, %lo(_owner_virtual_size)
   bltu a2, t0, .L_is_valid_flash_addr
 
+  COVERAGE_ASM_AUTOGEN_MARK(t6,6)
   j    .L_not_a_flash_error
 
 .L_is_valid_flash_addr:
   // Clear the flash error.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,7)
   sw   x0, FLASH_CTRL_FAULT_STATUS_REG_OFFSET(a3)
   // Hardening: check that the error is cleared.
   lw   a1, FLASH_CTRL_FAULT_STATUS_REG_OFFSET(a3)
   beqz a1, .L_flash_fault_handled
+  COVERAGE_ASM_AUTOGEN_MARK(t6,8)
   j    .L_not_a_flash_error
   unimp
   unimp
@@ -181,6 +189,7 @@ nvm_exception_handler:
   // Where rd' and rs1' are (register_num - 8, ie: rd' of 0 means reg x8).
   //
 
+  COVERAGE_ASM_AUTOGEN_MARK(t6,9)
   li   t0, -1
   csrr a0, mepc
   lh   a2, 0(a0)
@@ -191,6 +200,7 @@ nvm_exception_handler:
   bne  a3, a1, .L_compressed_trap_instr
   // Check if its an uncompressed load instruction by checking that the next
   // five bits are zero.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,10)
   srli a3, a2, 2
   andi a3, a3, 0x1f
   bnez a3, .L_not_a_flash_error
@@ -199,6 +209,7 @@ nvm_exception_handler:
   //   funct3 == 0b101 (LHU): shift right by 16 -> 0x0000FFFF
   //   funct3 == 0b0xx (LB/LH/LW): shift right by 0 -> 0xFFFFFFFF
   // Shift for funct3.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,11)
   srli t1, a2, 12
   // Get high bit of funct3.
   andi t2, t1, 4
@@ -209,6 +220,7 @@ nvm_exception_handler:
   // Get low two bits of funct3:
   //   LBU -> t1 = 0 -> 8 * t1 = 0
   //   LHU -> t1 = 1 -> 8 * t1 = 8
+  COVERAGE_ASM_AUTOGEN_MARK(t6,12)
   andi t1, t1, 3
   slli t1, t1, 3
   // Shift t0 right by 24 - 8 * t1 (24 for LBU, 16 for LHU).
@@ -217,6 +229,7 @@ nvm_exception_handler:
   srl  t0, t0, t2
 .L_mask_computed:
   // Get the register number into a3 by masking off the rd field.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,13)
   srli a3, a2, 7
   andi a3, a3, 0x1f
   // We already added one half word, so for a 32-bit instruction, add another.
@@ -225,27 +238,34 @@ nvm_exception_handler:
 
 .L_compressed_trap_instr:
   // Check if its a compressed load instruction.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,14)
   bnez a3, .L_not_a_flash_error
   // Mask t0 (0xFFFFFFFF) for Zcb zero-extended compressed loads:
   //   instr[15:10] == 0b100000 (0x20): C.LBU -> 0x000000FF
   //   instr[15:10] == 0b100001 (0x21) && instr[6] == 0: C.LHU -> 0x0000FFFF
   //   instr[15:10] == 0b100001 (0x21) && instr[6] == 1: C.LH  -> 0xFFFFFFFF
   //   C.LW (instr[15:13] == 0b010): 0xFFFFFFFF
+  COVERAGE_ASM_AUTOGEN_MARK(t6,15)
   srli t1, a2, 10
   andi t1, t1, 0x3f
   li   t2, 0x20
   beq  t1, t2, .L_compressed_lbu
+  COVERAGE_ASM_AUTOGEN_MARK(t6,16)
   li   t2, 0x21
   bne  t1, t2, .L_compressed_rd
   // C.LHU (instr[6] == 0) vs C.LH (instr[6] == 1).
+  COVERAGE_ASM_AUTOGEN_MARK(t6,17)
   andi t2, a2, (1 << 6)
   bnez t2, .L_compressed_rd
+  COVERAGE_ASM_AUTOGEN_MARK(t6,18)
   srli t0, t0, 16
   j    .L_compressed_rd
 .L_compressed_lbu:
+  COVERAGE_ASM_AUTOGEN_MARK(t6,19)
   srli t0, t0, 24
 .L_compressed_rd:
   // Get the register number into a3 by masking off the rd' field and adding 8.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,20)
   srli a3, a2, 2
   andi a3, a3, 7
   addi a3, a3, 8
@@ -253,6 +273,7 @@ nvm_exception_handler:
 .L_hardened_mepc_check:
   // Hardening: double-check that the retval calculation is 4 bytes or fewer
   // from the original value of MEPC.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,21)
   addi a1, a1, 1
   csrr a2, mepc
   sub  a2, a0, a2
@@ -262,12 +283,14 @@ nvm_exception_handler:
   // that register.
   // RISCV register x0, aka zero.  This register is always const 0, so there
   // is nothing to do.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,22)
   beqz a3, .L_flash_fault_done
 
   // All other registers load the faulting value (0xFFFFFFFF for
   // LB/LH/LW/C.LW/C.LH, 0x000000FF for LBU/C.LBU, or 0x0000FFFF for LHU/C.LHU).
   // Note: RISC-V Zcb omits C.LB because of limited 16-bit encoding space and
   // lower frequency (char is unsigned in the RISC-V ABI).
+  COVERAGE_ASM_AUTOGEN_MARK(t6,23)
   slli a3, a3, 2
   add  a3, a3, sp
   sw   t0, 0(a3)
@@ -275,6 +298,7 @@ nvm_exception_handler:
 .L_flash_fault_done:
   // Exception handler exit and return to C:
   // Load the correct MEPC for the next instruction in the current task.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,24)
   csrw mepc, a0
 
   // Restore all registers from the stack and restore SP to its former value.
@@ -313,7 +337,7 @@ nvm_exception_handler:
   mret
 
 .L_no_flash_exceptions:
-  COVERAGE_ASM_MANUAL_MARK(sp,0)
+  COVERAGE_ASM_MANUAL_MARK(sp,25)
   csrr sp, mscratch
 .L_not_a_flash_error:
   // Since we aren't dealing with a flash error, we'll jump to the normal
@@ -324,6 +348,7 @@ nvm_exception_handler:
   // Note: we _also_ do not restore SP - we'll restart the stack at
   // `ram_end - 128`.  This allows us to report exceptions after jumping
   // to the next stage if the next stage has trashed its SP register.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,26)
   j INTERRUPT_HANDLER
   unimp
   .size nvm_exception_handler, .-nvm_exception_handler
