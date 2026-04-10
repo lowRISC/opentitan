@@ -159,6 +159,7 @@ module hmac
   logic                 msg_allowed; // MSG_FIFO from software is allowed
 
   logic hmac_core_idle;
+  logic hmac_core_err;
   logic sha_core_idle;
   logic hash_running;
   logic idle;
@@ -828,7 +829,8 @@ module hmac
     .message_length_i     (message_length),
     .sha_message_length_o (sha_message_length),
 
-    .idle_o           (hmac_core_idle)
+    .idle_o           (hmac_core_idle),
+    .err_o            (hmac_core_err)
   );
 
   // Instantiate SHA-2 256/384/512 engine
@@ -859,6 +861,7 @@ module hmac
   );
 
   // Register top
+  logic hmac_reg_top_err;
   logic [NumAlerts-1:0] alert_test, alerts;
   hmac_reg_top u_reg (
     .clk_i,
@@ -874,7 +877,7 @@ module hmac
     .hw2reg,
 
     // SEC_CM: BUS.INTEGRITY
-    .intg_err_o (alerts[0])
+    .intg_err_o (hmac_reg_top_err)
   );
 
   // Alerts
@@ -882,6 +885,8 @@ module hmac
     reg2hw.alert_test.q &
     reg2hw.alert_test.qe
   };
+
+  assign alerts[0] = hmac_reg_top_err | hmac_core_err;
 
   localparam logic [NumAlerts-1:0] AlertIsFatal = {1'b1};
   for (genvar i = 0; i < NumAlerts; i++) begin : gen_alert_tx
@@ -893,7 +898,7 @@ module hmac
       .clk_i,
       .rst_ni,
       .alert_test_i  ( alert_test[i] ),
-      .alert_req_i   ( alerts[0]     ),
+      .alert_req_i   ( alerts[i]     ),
       .alert_ack_o   (               ),
       .alert_state_o (               ),
       .alert_rx_i    ( alert_rx_i[i] ),
