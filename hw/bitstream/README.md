@@ -16,7 +16,7 @@ bazel query "filter('//hw/top_earlgrey:fpga_', //hw/top_earlgrey/...)"
 
 In general, there are two ROM images that are used:
 
-1. The mask ROM (`//sw/device/silicon_creator/rom:mask_rom`)
+1. The mask ROM (`//sw/device/silicon_creator/rom:earlgrey_rom`)
 2. The test ROM (`//sw/device/lib/testing/test_rom:test_rom`)
 
 Execution environments might have different key definitions, where keys can be `real` or `fake`.

@@ -38,7 +38,7 @@ unshare -rnm bash -c '
     --repository_cache="${EMPTY_REPO_CACHE}"                         \
     --vendor_dir="${PWD}/bazel-airgapped/bazel-vendor"               \
     --define DISABLE_VERILATOR_BUILD=true                            \
-    //sw/device/silicon_creator/rom:mask_rom                         \
+    //sw/device/silicon_creator/rom:earlgrey_rom                     \
     //sw/device/tests:uart_smoketest_fpga_cw340_sival
 
 if [ -n "$(ls -A "${EMPTY_REPO_CACHE}")" ]; then
