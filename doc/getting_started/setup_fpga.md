@@ -622,13 +622,13 @@ For example, to build & program the mask ROM on the CW340, you can use the follo
 # Make sure OpenOCD is built
 bazel build //third_party/openocd:openocd_bin
 # Build the mask ROM for the CW340
-bazel build //sw/device/silicon_creator/rom:mask_rom_fpga_cw340
+bazel build //sw/device/silicon_creator/rom:rom_fpga_cw340
 # Enter the backdoor loader (which involves resetting OpenTitan)
 bazel run //sw/host/opentitantool -- --interface=${INTERFACE} fpga backdoor enter
 # Load the ROM image
 bazel run //sw/host/opentitantool -- --interface=${INTERFACE} fpga backdoor \
     --openocd=$(ci/scripts/target-location.sh //third_party/openocd:openocd_bin) \
-    write ROM vmem $(ci/scripts/target-location.sh //sw/device/silicon_creator/rom:mask_rom_fpga_cw340)
+    write ROM vmem $(ci/scripts/target-location.sh //sw/device/silicon_creator/rom:rom_fpga_cw340)
 ```
 
 If you need to load an OTP image, at this stage you can follow a similar flow:

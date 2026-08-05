@@ -182,6 +182,7 @@ clang_tidy_rv_test(
         "//sw/device/lib/base:memory_perftest",
         "//sw/device/silicon_creator/rom:boot_policy",
         "//sw/device/silicon_creator/rom:bootstrap",
+        "//sw/device/silicon_creator/rom:earlgrey_rom_lib",
         "//sw/device/silicon_creator/rom:mask_rom_lib",
         "//sw/device/silicon_creator/rom:rom_common",
         "//sw/device/silicon_creator/rom:rom_epmp",

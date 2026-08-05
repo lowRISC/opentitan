@@ -41,7 +41,7 @@ ROM_EXT_FEATURES = [
 # bazel run //sw/host/opentitantool -- --interface=hyper340 fpga backdoor enter
 # bazel run //sw/host/opentitantool -- --interface=hyper340 fpga backdoor \
 #   --openocd=$(ci/scripts/target-location.sh //third_party/openocd:openocd_bin) batch \
-#   --write ROM=$(ci/scripts/target-location.sh //sw/device/silicon_creator/rom:mask_rom_fpga_cw340) \
+#   --write ROM=$(ci/scripts/target-location.sh //sw/device/silicon_creator/rom:rom_fpga_cw340) \
 #   --write OTP=$(ci/scripts/target-location.sh //hw/top_earlgrey/data/otp/sival_skus:otp_img_prod_manuf_personalized) \
 #   --start
 [
