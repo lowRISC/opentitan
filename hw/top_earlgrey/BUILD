@@ -405,7 +405,7 @@ sim_verilator(
     base = ":sim_verilator",
     ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
-    rom = "//sw/device/silicon_creator/rom:mask_rom_sim_verilator",
+    rom = "//hw/top:rom",
 )
 
 ###########################################################################

@@ -186,7 +186,7 @@ Configuration:
 
 ```python
 {
-    rom = "//sw/device/silicon_creator/rom:mask_rom",
+    rom = "//sw/device/silicon_creator/rom:earlgrey_rom",
     otp = "//hw/top_earlgrey/data/otp/emulation:otp_img_prod_manuf_personalized",
 }
 ```

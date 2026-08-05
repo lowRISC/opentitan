@@ -180,6 +180,9 @@ cc_library(
         "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:multibits",
+        "//sw/device/lib/crt",
+        "//sw/device/silicon_creator/lib:irq_asm",
+        "//sw/device/silicon_creator/lib:stack_utilization",
         "//sw/device/silicon_creator/lib/base:chip",
     ],
     alwayslink = True,
@@ -187,41 +190,67 @@ cc_library(
 
 cc_library(
     name = "rom_common",
-    srcs = [
-        "rom.c",
+    hdrs = [
         "rom.h",
     ],
+    deps = [
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+    ],
+)
+
+[
+    # Generate targets with `sim_dv` and `sim_verilator` suffixes as expected
+    # by dvsim.
+    alias(
+        name = "earlgrey_rom_{}".format(env),
+        actual = ":earlgrey_rom",
+    )
+    for env in [
+        "sim_dv",
+        "sim_verilator",
+    ]
+]
+
+# The rom entry point must be in a library so that clang-tidy and audit_sec_mmio_calls.py can lint it.
+cc_library(
+    name = "earlgrey_rom_lib",
+    srcs = ["earlgrey_rom.c"],
+    target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
     deps = [
         ":boot_policy",
         ":boot_policy_ptrs",
         ":bootstrap",
+        ":rom_common",
         ":rom_epmp",
         ":rom_state",
         ":sigverify_keys_ecdsa_p256",
         ":sigverify_keys_spx",
         ":sigverify_otp_keys",
-        "//hw/top:aon_timer_c_regs",
+        "//hw/top:hmac_c_regs",
+        "//hw/top:otp_ctrl_c_regs",
+        "//hw/top:rstmgr_c_regs",
+        "//hw/top:top_lib",
         "//hw/top/dt",
         "//sw/device/lib/arch:device",
         "//sw/device/lib/base:bitfield",
         "//sw/device/lib/base:csr",
+        "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:stdasm",
-        "//sw/device/lib/crt",
-        "//sw/device/lib/runtime:hart",
+        "//sw/device/silicon_creator/lib:boot_data",
         "//sw/device/silicon_creator/lib:boot_log",
         "//sw/device/silicon_creator/lib:build_info",
         "//sw/device/silicon_creator/lib:cfi",
         "//sw/device/silicon_creator/lib:epmp_state",
         "//sw/device/silicon_creator/lib:error",
-        "//sw/device/silicon_creator/lib:irq_asm",
         "//sw/device/silicon_creator/lib:manifest",
         "//sw/device/silicon_creator/lib:nvm_ctrl",
         "//sw/device/silicon_creator/lib:otbn_boot_services",
         "//sw/device/silicon_creator/lib:shutdown",
         "//sw/device/silicon_creator/lib:stack_utilization",
-        "//sw/device/silicon_creator/lib/base:chip",
+        "//sw/device/silicon_creator/lib/base:boot_measurements",
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/base:static_critical",
         "//sw/device/silicon_creator/lib/base:util",
@@ -244,23 +273,11 @@ cc_library(
         "//sw/device/silicon_creator/lib/sigverify",
         "@rom_hooks",
     ],
+    alwayslink = True,
 )
 
-[
-    # Generate targets with `sim_dv` and `sim_verilator` suffixes as expected
-    # by dvsim.
-    alias(
-        name = "mask_rom_{}".format(env),
-        actual = ":mask_rom",
-    )
-    for env in [
-        "sim_dv",
-        "sim_verilator",
-    ]
-]
-
 opentitan_binary(
-    name = "mask_rom",
+    name = "earlgrey_rom",
     collect_code_coverage = 0,
     exec_env = [
         "//hw/top_earlgrey:fpga_cw340",
@@ -278,6 +295,7 @@ opentitan_binary(
     ],
     deps = [
         ":mask_rom_lib",
+        ":earlgrey_rom_lib",
         # We depend on rom_isrs here rather than in mask_rom_lib so that the
         # `rom_exception_handler` symbol remains unresolved and can be supplied
         # by tests such as `rom_epmp_test`.
@@ -306,7 +324,7 @@ legacy_rom_targets(
 
 [
     filegroup(
-        name = "mask_rom_{}_hashfile".format(dev),
+        name = "rom_{}_hashfile".format(dev),
         testonly = True,
         srcs = ["//hw/top:rom"],
         output_group = "{}_hashfile".format(dev),
@@ -529,7 +547,7 @@ cc_library(
 output_groups(
     name = "pre_package",
     testonly = True,
-    srcs = [":mask_rom"],
+    srcs = [":earlgrey_rom"],
     groups = [
         "fpga_cw340_binary",
         "fpga_cw340_elf",
@@ -566,8 +584,8 @@ opentitan_manual_test(
 )
 
 output_groups(
-    name = "mask_rom_binaries",
-    srcs = [":mask_rom"],
+    name = "rom_binaries",
+    srcs = [":earlgrey_rom"],
     groups = [
         "fpga_cw340_binary",
         "sim_dv_binary",
@@ -577,8 +595,8 @@ output_groups(
 )
 
 output_groups(
-    name = "mask_rom_disassembly",
-    srcs = [":mask_rom"],
+    name = "rom_disassembly",
+    srcs = [":earlgrey_rom"],
     groups = [
         "fpga_cw340_disassembly",
         "sim_dv_disassembly",
@@ -591,12 +609,12 @@ genrule(
     name = "rom_hashes",
     testonly = True,
     srcs = [
-        ":mask_rom_binaries",
+        ":rom_binaries",
     ],
     outs = ["rom_hashes.txt"],
     cmd = """
         echo "SHA256 of rom with real keys" > $@
-    for f in $(locations :mask_rom_binaries); do
+    for f in $(locations :rom_binaries); do
         if [[ "$$f" == *bin ]]; then
             name=$$(basename $$f)
         echo $$f >> $@

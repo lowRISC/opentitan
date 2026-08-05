@@ -30,7 +30,7 @@ otp_image(
 #    name = "rom_e2e_self_hash_test",
 #    srcs = ["rom_e2e_self_hash_test.c"],
 #    dv = dv_params(
-#        rom = "//sw/device/silicon_creator/rom:mask_rom",
+#        rom = "//sw/device/silicon_creator/rom:earlgrey_rom",
 #    ),
 #    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
 #    exec_env = {
