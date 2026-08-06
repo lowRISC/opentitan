@@ -287,12 +287,12 @@ opentitan_binary(
 
 # 64-bit division is forbidden in the ROM (or needs to use udiv64_slow)
 check_elf_symbols_test(
-    name = "mask_rom_symbol_check",
+    name = "rom_symbol_check",
     forbidden = [
         "__udivdi3",
         "__divdi3",
     ],
-    target = ":mask_rom",
+    target = "//hw/top:rom",
 )
 
 # Create the legacy ROM target names so that existing splicing rules can find
@@ -301,14 +301,14 @@ legacy_rom_targets(
     suffixes = {
         "fpga_cw340": ["//hw/top_earlgrey:fpga_cw340"],
     },
-    target = "mask_rom",
+    target = "//hw/top:rom",
 )
 
 [
     filegroup(
         name = "mask_rom_{}_hashfile".format(dev),
         testonly = True,
-        srcs = [":mask_rom"],
+        srcs = ["//hw/top:rom"],
         output_group = "{}_hashfile".format(dev),
     )
     for dev in [
