@@ -99,7 +99,7 @@ fn openssl_command(args: &[&str]) -> Result<Vec<u8>> {
 
 /// Execute an hsmtool invocation, passing the args[] as command line parameters.
 fn hsmtool_command(args: &[&str]) -> Result<Vec<u8>> {
-    run("lowrisc_opentitan/sw/host/hsmtool/hsmtool", args)
+    run("opentitan_signing_infra/hsmtool/hsmtool", args)
 }
 
 impl MlDsaSeed {
