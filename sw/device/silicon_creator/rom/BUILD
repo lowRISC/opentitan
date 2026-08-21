@@ -90,11 +90,11 @@ opentitan_binary(
     ],
     deps = [
         ":earlgrey_rom_lib",
-        # We depend on rom_isrs here rather than in rom_lib so that the
-        # `rom_exception_handler` symbol remains unresolved and can be supplied
-        # by tests such as `rom_epmp_test`.
+        "//sw/device/silicon_creator/rom/lib:rom_init",
         "//sw/device/silicon_creator/rom/lib:rom_isrs",
         "//sw/device/silicon_creator/rom/lib:rom_startup",
+        "//sw/device/silicon_creator/rom/lib:rom_try_boot",
+        "@rom_hooks",
     ],
 )
 
