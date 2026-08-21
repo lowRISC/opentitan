@@ -64,7 +64,9 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:watchdog",
         "//sw/device/silicon_creator/rom/lib:bootstrap",
         "//sw/device/silicon_creator/rom/lib:rom_common",
+        "//sw/device/silicon_creator/rom/lib:rom_init",
         "//sw/device/silicon_creator/rom/lib:rom_state",
+        "//sw/device/silicon_creator/rom/lib:rom_try_boot",
     ],
     alwayslink = True,
 )
