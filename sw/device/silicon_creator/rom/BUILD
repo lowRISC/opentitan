@@ -83,6 +83,7 @@ opentitan_binary(
     ],
     deps = [
         ":earlgrey_rom_lib",
+        "//sw/device/silicon_creator/rom/lib:rom_init",
         "//sw/device/silicon_creator/rom/lib:rom_lib",
         # We depend on rom_isrs here rather than in rom_lib so that the
         # `rom_exception_handler` symbol remains unresolved and can be supplied
