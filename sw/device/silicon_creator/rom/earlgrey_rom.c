@@ -88,8 +88,10 @@
   X(kCfiRomBoot,         0x65a)
 // clang-format on
 
-// Define counters and constant values required by the CFI counter macros.
-CFI_DEFINE_COUNTERS(rom_counters, ROM_CFI_FUNC_COUNTERS_TABLE);
+// Define the constant values required by the CFI counter macros.
+CFI_DEFINE_COUNTERS(ROM_CFI_FUNC_COUNTERS_TABLE);
+// Define the counters table.
+CFI_DEFINE_COUNTERS_TABLE(rom_counters, ROM_CFI_FUNC_COUNTERS_TABLE);
 
 // A ram copy of the OTP word controlling how to handle NVM ECC errors.
 // This is a global shared with the NVM exception handler.
