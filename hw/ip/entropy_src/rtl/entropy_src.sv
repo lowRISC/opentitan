@@ -253,11 +253,19 @@ module entropy_src
 
   // RNG Interface
   `ASSERT_KNOWN(EsRngEnableKnownO_A, entropy_src_rng_o.rng_enable)
+  `ASSERT_KNOWN(EsRngFipsKnownO_A, rng_fips_o)
+
+  // CSRNG AES Halt Interface
+  `ASSERT_KNOWN(CsAesHaltReqKnownO_A, cs_aes_halt_o.cs_aes_halt_req)
 
   // External Health Test Interface
   `ASSERT_KNOWN_IF(EsXhtEntropyBitKnownO_A, entropy_src_xht_o.entropy_bit,
       entropy_src_xht_o.entropy_bit_valid)
   `ASSERT_KNOWN(EsXhtEntropyBitValidKnownO_A, entropy_src_xht_o.entropy_bit_valid)
+  `ASSERT_KNOWN(EsXhtRngBitEnKnownO_A, entropy_src_xht_o.rng_bit_en)
+  `ASSERT_KNOWN(EsXhtRngBitSelKnownO_A, entropy_src_xht_o.rng_bit_sel)
+  `ASSERT_KNOWN(EsXhtHealthTestWindowKnownO_A, entropy_src_xht_o.health_test_window)
+  `ASSERT_KNOWN(EsXhtThresholdScopeKnownO_A, entropy_src_xht_o.threshold_scope)
   `ASSERT_KNOWN(EsXhtClearKnownO_A, entropy_src_xht_o.clear)
   `ASSERT_KNOWN(EsXhtActiveKnownO_A, entropy_src_xht_o.active)
   `ASSERT_KNOWN(EsXhtThreshHiKnownO_A, entropy_src_xht_o.thresh_hi)
@@ -270,6 +278,7 @@ module entropy_src
   // Interrupts
   `ASSERT_KNOWN(IntrEsEntropyValidKnownO_A, intr_es_entropy_valid_o)
   `ASSERT_KNOWN(IntrEsHealthTestFailedKnownO_A, intr_es_health_test_failed_o)
+  `ASSERT_KNOWN(IntrEsObserveFifoReadyKnownO_A, intr_es_observe_fifo_ready_o)
   `ASSERT_KNOWN(IntrEsFifoErrKnownO_A, intr_es_fatal_err_o)
 
   // prim_count alerts
