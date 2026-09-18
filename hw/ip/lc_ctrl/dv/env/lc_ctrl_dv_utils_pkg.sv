@@ -440,10 +440,12 @@ package lc_ctrl_dv_utils_pkg;
   endfunction
 
   //Convert an lc_count to a binary representation 0=Cxx 1=Dxx
+  //
+  // Map the unprogrammed ZRO symbols in LcCnt0 to zero.
   function static lc_count_bin_t lc_count_to_bin(bit [LcCountWidth-1:0] val);
     lc_count_to_bin = 0;
     for (int i = 0; i < $size(C_VALUES); i++) begin
-      if (val[i*16+:16] == C_VALUES[i]) begin
+      if (val[i*16+:16] == C_VALUES[i] || val[i*16+:16] == lc_ctrl_state_pkg::ZRO) begin
         lc_count_to_bin[i] = 0;
       end else if (val[i*16+:16] == D_VALUES[i]) begin
         lc_count_to_bin[i] = 1;
