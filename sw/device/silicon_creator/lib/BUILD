@@ -6,7 +6,7 @@ load(
     "@bazel_skylib//lib:dicts.bzl",
     "dicts",
 )
-load("//hw/top:defs.bzl", "ALL_IP_NAMES", "opentitan_alias_top_attr", "opentitan_if_ip", "opentitan_require_ip", "opentitan_require_top", "opentitan_select_top")
+load("//hw/top:defs.bzl", "ALL_IP_NAMES", "opentitan_alias_top_attr", "opentitan_for_ip", "opentitan_if_ip", "opentitan_require_ip", "opentitan_require_top", "opentitan_select_top")
 load("//rules:autogen.bzl", "autogen_build_info")
 load("//rules:cross_platform.bzl", "dual_cc_device_library_of", "dual_cc_library", "dual_inputs")
 load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU")
@@ -543,7 +543,10 @@ cc_library(
 
 dual_cc_library(
     name = "nvm_ctrl",
-    srcs = dual_inputs(shared = ["nvm_ctrl.c"]),
+    srcs = dual_inputs(shared = [
+        "nvm_ctrl.c",
+        "nvm_data.c",
+    ]),
     hdrs = dual_inputs(shared = ["nvm_ctrl.h"]),
     # Selects which NVM backend nvm_ctrl.h/.c compile against.
     defines = dual_inputs(
@@ -592,15 +595,11 @@ dual_cc_library(
             "//sw/device/lib/base:hardened",
             "//sw/device/lib/base:macros",
             "//sw/device/lib/base:multibits",
-        ] + opentitan_if_ip(
-            "flash_ctrl",
-            ["//hw/top:flash_ctrl_c_regs"],
-            [],
-        ) + opentitan_if_ip(
-            "rram_ctrl",
-            ["//hw/top:rram_ctrl_c_regs"],
-            [],
-        ),
+            "//sw/device/silicon_creator/lib/base:chip",
+        ] + opentitan_for_ip({
+            "flash_ctrl": ["//hw/top:flash_ctrl_c_regs"],
+            "rram_ctrl": ["//hw/top:rram_ctrl_c_regs"],
+        }),
     ),
 )
 
