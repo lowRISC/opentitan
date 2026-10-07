@@ -41,14 +41,20 @@ class jtag_dtm_reg_adapter extends uvm_reg_adapter;
   function uvm_sequence_item reg2bus(const ref uvm_reg_bus_op rw);
     jtag_item req;
     logic [JTAG_DRW-1:0] data;
+    int unsigned dr_len;
 
     data = (rw.kind == UVM_READ) ? get_wdata_for_read(rw.addr) : rw.data[JTAG_DRW-1:0];
+
+    // Use the register width where it is known: IEEE 1800.2 UVM rounds rw.n_bits up to whole bytes,
+    // which would turn a 50-bit dmi scan into 56 bits
+    dr_len = get_dr_len(rw.addr, rw.n_bits);
+    `DV_CHECK_LE_FATAL(dr_len, rw.n_bits, "Sub-word JTAG DTM register accesses are not supported")
 
     req = jtag_item::type_id::create("req");
     if (!req.randomize() with {
           ir_len == m_ir_len;
           ir     == rw.addr[JTAG_IRW-1:0];
-          dr_len == rw.n_bits;
+          dr_len == local::dr_len;
           dr     == local::data;
           bus_op == (rw.kind == UVM_WRITE) ? dv_utils_pkg::BusOpWrite : dv_utils_pkg::BusOpRead;
           skip_reselected_ir == 1;
@@ -58,6 +64,27 @@ class jtag_dtm_reg_adapter extends uvm_reg_adapter;
     `uvm_info(`gfn, $sformatf("reg2bus: %0s", req.sprint(uvm_default_line_printer)), UVM_HIGH)
     return req;
   endfunction
+
+  // Infer a DR length for accessing the given address
+  //
+  // If addr is the address of a register in m_reg_map then the DR length should equal the size of
+  // the register (which might not be a whole number of bytes). If it is not known to be the address
+  // of a register (either because m_reg_map is missing or because the address doesn't have a
+  // register in the map) then fall back on n_bits.
+  local function int unsigned get_dr_len(uvm_reg_addr_t addr, int unsigned n_bits);
+    uvm_reg base_reg;
+
+    if (m_reg_map == null) begin
+      return n_bits;
+    end
+
+    base_reg = m_reg_map.get_reg_by_offset(addr);
+    if (base_reg == null) begin
+      return n_bits;
+    end
+
+    return base_reg.get_n_bits();
+  endfunction: get_dr_len
 
   // Get the value to send in DR that we believe is least likely to alter the current value of a
   // register at addr. See notes above set_reg_map for more information.
