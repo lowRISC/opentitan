@@ -114,6 +114,16 @@ interface pwrmgr_if (
   pwrmgr_pkg::pwrup_cause_e pwrup_cause;
   always_comb pwrup_cause = `PATH_TO_DUT.slow_pwrup_cause;
 
+  // High from the time main_pok is seen after a main power request, until the request drops.
+  logic main_pok_monitored;
+  always_ff @(posedge clk_slow or negedge rst_slow_n) begin
+    if (!rst_slow_n) begin
+      main_pok_monitored <= 1'b0;
+    end else begin
+      main_pok_monitored <= pwr_ast_req.main_pd_n && (main_pok_monitored || pwr_ast_rsp.main_pok);
+    end
+  end
+
   // Used to disable assertions once with the first power glitch.
   bit internal_assertion_disabled;
 

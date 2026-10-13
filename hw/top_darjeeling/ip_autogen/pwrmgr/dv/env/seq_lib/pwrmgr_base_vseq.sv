@@ -750,8 +750,8 @@ class pwrmgr_base_vseq extends cip_base_vseq #(
 
   task send_power_glitch();
     // Create glitch by 'glitch_power_reset'. An outgoing alert is only possible
-    // when main power is up.
-    if (control_enables.main_pd_n) expect_fatal_alerts = 1;
+    // while pwrmgr monitors main_pok.
+    if (cfg.pwrmgr_vif.main_pok_monitored) expect_fatal_alerts = 1;
     else expect_fatal_alerts = 0;
     `uvm_info(`gfn, $sformatf(
               "Sending power glitch, expecting %0s alert", expect_fatal_alerts ? "an" : "no"),
