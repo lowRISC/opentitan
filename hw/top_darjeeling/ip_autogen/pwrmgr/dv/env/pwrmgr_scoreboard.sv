@@ -44,7 +44,7 @@ class pwrmgr_scoreboard extends cip_base_scoreboard #(
     fork
       forever
         @cfg.pwrmgr_vif.rst_main_n begin
-          if (cfg.pwrmgr_vif.rst_main_n == 1'b0 && `gmv(ral.control.main_pd_n)) begin
+          if (cfg.pwrmgr_vif.rst_main_n == 1'b0 && cfg.pwrmgr_vif.main_pok_monitored) begin
             set_exp_alert("fatal_fault", 1, 500);
           end
         end
