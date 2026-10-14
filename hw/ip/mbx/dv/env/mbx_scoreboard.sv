@@ -425,7 +425,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
             // Writing to RDATA pops the most recent data word from the Outbox.
             if (m_ob_data_q.size() > 0) begin
               `uvm_info(`gfn, "RDATA write, popping DWORD", UVM_MEDIUM)
-              m_ob_data_q.pop_front();
+              void'(m_ob_data_q.pop_front());
             end
             // Update our expectation of whether the mailbox is busy.
             if (!m_ob_data_q.size()) begin
