@@ -18,6 +18,11 @@ package mbx_env_pkg;
   import csr_utils_pkg::*;
   import mem_model_pkg::*;
 
+  import doe_intr_agent_pkg::doe_intr_agent_cfg;
+  import doe_intr_agent_pkg::doe_intr_seq_item;
+  import doe_intr_agent_pkg::doe_intr_config_seq_item;
+  import doe_intr_agent_pkg::doe_intr_agent;
+
   // macro includes
   `include "uvm_macros.svh"
   `include "dv_macros.svh"

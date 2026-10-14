@@ -16,12 +16,19 @@ class mbx_env extends cip_base_env #(
   // TL Agent to model the Mailbox SRAM.
   tl_agent m_tl_agent_sram;
 
+  // Passive agent that monitors DOE interrupts
+  doe_intr_agent m_doe_intr_agent;
+
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
 
     if (!uvm_config_db#(intr_vif)::get(this, "", "intr_soc_vif", cfg.intr_soc_vif) &&
         cfg.num_interrupts > 0) begin
       `uvm_fatal(get_full_name(), "failed to get intr_soc_vif from uvm_config_db")
+    end
+    if (!uvm_config_db#(virtual doe_intr_if)::get(this, "", "doe_intr_vif",
+                                                  cfg.m_doe_intr_agent_cfg.vif)) begin
+      `uvm_fatal("no_vif", "Failed to get doe_intr_vif from uvm_config_db.")
     end
 
     // SRAM TL agent.
@@ -30,6 +37,10 @@ class mbx_env extends cip_base_env #(
 
     cfg.m_tl_agent_sram_cfg.synchronise_ports = 1'b1;
 
+    // DOE interrupt agent
+    m_doe_intr_agent = doe_intr_agent::type_id::create("m_doe_intr_agent", this);
+    uvm_config_db#(doe_intr_agent_cfg)::set(this, "m_doe_intr_agent", "cfg",
+                                            cfg.m_doe_intr_agent_cfg);
   endfunction: build_phase
 
   function void connect_phase(uvm_phase phase);
@@ -44,6 +55,8 @@ class mbx_env extends cip_base_env #(
         scoreboard.tl_d_chan_fifos["tl_sram_d_chan"].analysis_export);
     m_tl_agent_sram.monitor.channel_dir_port.connect(
         scoreboard.tl_dir_fifos["tl_sram_dir"].analysis_export);
+
+    m_doe_intr_agent.m_analysis_port.connect(scoreboard.m_doe_intr_imp);
   endfunction: connect_phase
 
 endclass: mbx_env

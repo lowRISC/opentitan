@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+`uvm_analysis_imp_decl(_doe_intr)
+
 class mbx_scoreboard extends cip_base_scoreboard #(
     .CFG_T(mbx_env_cfg),
     .RAL_T(mbx_core_reg_block),
@@ -32,8 +34,17 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   bit [top_pkg::TL_DW-1:0] m_ib_data_q[$]; // Inbound data (request to RoT).
   bit [top_pkg::TL_DW-1:0] m_ob_data_q[$]; // Outbound data (response from RoT).
 
+  // Current DOE interrupt enable configuration, as reported through the doe_intr_en_o port.
+  local bit m_doe_intr_enabled;
+
+  // Current DOE interrupt state, as reported through the doe_intr_o port.
+  local bit m_doe_intr_state;
+
   // System RAL model; keep a local handle for cleaner/easier access.
   mbx_soc_reg_block m_mbx_soc_ral;
+
+  // An import for changes to DOE interrupt signals seen by the doe_intr_monitor
+  uvm_analysis_imp_doe_intr #(uvm_sequence_item, mbx_scoreboard) m_doe_intr_imp;
 
   `uvm_component_new
 
@@ -44,6 +55,8 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     tl_a_chan_fifos["tl_sram_a_chan"] = new("tl_sram_a_chan", this);
     tl_d_chan_fifos["tl_sram_d_chan"] = new("tl_sram_d_chan", this);
     tl_dir_fifos["tl_sram_dir"] = new("tl_sram_dir", this);
+
+    m_doe_intr_imp = new("m_doe_intr_imp", this);
   endfunction
 
   virtual task monitor_core_interrupt();
@@ -82,6 +95,28 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     wait fork;
     `uvm_info(`gfn, "monitor_exp_core_interrupts -- End", UVM_DEBUG)
   endtask: monitor_exp_core_interrupts
+
+  function void write_doe_intr(uvm_sequence_item item);
+    doe_intr_config_seq_item cfg_item;
+    doe_intr_seq_item        intr_item;
+
+    if ($cast(cfg_item, item)) begin
+      on_doe_intr_cfg_item(cfg_item);
+    end else if ($cast(intr_item, item)) begin
+      on_doe_intr_item(intr_item);
+    end else begin
+      `uvm_fatal("bad_item_type", "write_doe_intr called with an unsupported item type.")
+    end
+  endfunction
+
+  local function void on_doe_intr_cfg_item(doe_intr_config_seq_item item);
+    m_doe_intr_enabled = item.m_enabled;
+  endfunction
+
+  local function void on_doe_intr_item(doe_intr_seq_item item);
+    // TODO: Respond to interrupt event
+    m_doe_intr_state = item.m_state;
+  endfunction
 
   task run_phase(uvm_phase phase);
     super.run_phase(phase);

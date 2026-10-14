@@ -8,6 +8,9 @@ class mbx_env_cfg extends cip_base_env_cfg #(
   // RoT-side SRAM interface.
   tl_agent_cfg m_tl_agent_sram_cfg;
 
+  // Config for the passive agent that monitors DOE interrupt signals
+  doe_intr_agent_cfg m_doe_intr_agent_cfg;
+
   // TODO: change identifier and probably lose the RAL name since the notion of
   // a RAL makes no sense.
   string mbx_mem_ral_name = "mbx_mem_reg_block";
@@ -54,6 +57,7 @@ class mbx_env_cfg extends cip_base_env_cfg #(
     // with a combinational path from `a_valid` to `d_valid` on the TL-UL bus.
     m_tl_agent_sram_cfg.device_can_rsp_on_same_cycle = 1'b1;
 
+    m_doe_intr_agent_cfg = doe_intr_agent_cfg::type_id::create("m_doe_intr_agent_cfg");
   endfunction: initialize
 
   virtual protected function dv_base_reg_block create_ral_by_name(string name);

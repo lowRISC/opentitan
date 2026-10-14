@@ -27,6 +27,8 @@ module tb;
   pins_if #(NUM_MAX_INTERRUPTS) intr_core_if(interrupts);
   pins_if #(NUM_MAX_INTERRUPTS) intr_soc_if(interrupts_soc);
 
+  doe_intr_if doe_intr_if(.clk(clk), .rst_n(rst_n));
+
   `DV_ALERT_IF_CONNECT()
 
   // dut
@@ -35,8 +37,8 @@ module tb;
     .clk_i(clk),
     .rst_ni(rst_n),
     .doe_intr_support_o(),
-    .doe_intr_en_o(),
-    .doe_intr_o(interrupts_soc[MbxSocDOE]),
+    .doe_intr_en_o(doe_intr_if.enabled),
+    .doe_intr_o(doe_intr_if.intr),
     .doe_async_msg_support_o(),
     .racl_policies_i (top_racl_pkg::RACL_POLICY_VEC_DEFAULT),
     .racl_error_o (),
@@ -54,6 +56,8 @@ module tb;
     .alert_rx_i(alert_rx),
     .alert_tx_o(alert_tx)
   );
+
+  assign interrupts_soc[MbxSocDOE] = doe_intr_if.intr;
 
   initial begin
     // drive clk and rst_n from clk_if
@@ -82,6 +86,9 @@ module tb;
     // SoC-side interrupt interface.
     uvm_config_db#(intr_vif)::set(
       null, "*.env", "intr_soc_vif", intr_soc_if);
+    // Specialised DOE interrupt interface
+    uvm_config_db#(virtual doe_intr_if)::set(
+      null, "*.env", "doe_intr_vif", doe_intr_if);
 
     $timeformat(-12, 0, " ps", 12);
     run_test();
