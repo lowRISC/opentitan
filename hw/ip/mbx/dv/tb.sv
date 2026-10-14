@@ -39,6 +39,7 @@ module tb;
     .doe_intr_o(interrupts_soc[MbxSocDOE]),
     .doe_async_msg_support_o(),
     .racl_policies_i (top_racl_pkg::RACL_POLICY_VEC_DEFAULT),
+    .racl_error_o (),
     // various tlul interfaces
     .core_tl_d_o(core_tl_d2h),
     .core_tl_d_i(core_tl_h2d),
