@@ -1,0 +1,24 @@
+CAPI=2:
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+name: "lowrisc:dv:doe_intr_agent:0.1"
+description: "An agent for monitoring DOE (Data Object Exchange) interrupt signals driven by mbx"
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:dv:dv_base_agent
+    files:
+      - doe_intr_agent_pkg.sv
+      - doe_intr_config_seq_item.svh: {is_include_file: true}
+      - doe_intr_seq_item.svh: {is_include_file: true}
+      - doe_intr_monitor.svh: {is_include_file: true}
+      - doe_intr_agent_cfg.svh: {is_include_file: true}
+      - doe_intr_agent.svh: {is_include_file: true}
+      - doe_intr_if.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv

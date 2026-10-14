@@ -28,6 +28,12 @@ Additionally, the testbench instantiates the following interfaces and connects t
 * [TileLink host interfaces](../../../dv/sv/tl_agent/README.md) for the RoT-side and the SoC-side.
 * [TileLink device interface](../../../dv/sv/tl_agent/README.md) for mailbox SRAM.
 * [Interrupts](../../../dv/sv/common_ifs/README.md#pins_if)
+* *DOE interrupt interface* (`doe_intr_if`)
+
+### Specialised agents
+
+As well as the standard clock / TileLink and Alert agents, the mailbox environment uses `doe_intr_agent`.
+This is a passive agent that monitors the `doe_intr_en_o` and `doe_intr_o` outputs through a `doe_intr_if`.
 
 ### Common DV utility components
 The following utilities provide generic helper tasks and functions to perform activities that are common across the project:
