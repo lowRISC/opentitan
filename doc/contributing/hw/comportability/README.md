@@ -739,4 +739,4 @@ The example configuration file above specifies two cases of inter-module signals
 | package   | optional  |             |
 | type      | mandatory | There are two types of inter-module signal. `req_rsp` is a connection that a module sends requests and the other module returns with responses. `uni` is one-way signal, which can be used as a broadcasting signal or signals that don't need the response. |
 | act       | mandatory | `act` attribute pairs with the `type`. It specifies the input/output of the signal in the peripheral. `req_rsp` type can have `req`(requester) or `rsp`(responder) in `act` field. `uni` type can have `req` or `rcv`(receiver) in `act`. |
-| width     | optional  | If `width` is not 1 or undefined, the port is defined as a vector of struct. It, then, can be connected to multiple peripherals. Currently, `logic` doesn't support the connection to multiple modules if `width` is not 1. |
+| width     | optional  | If `width` is not 1 or undefined, the port is defined as a vector of the struct, or of `logic`. It can then connect to `width` scalar signals in other peripherals, one element each, or to one vector of the same width. |
