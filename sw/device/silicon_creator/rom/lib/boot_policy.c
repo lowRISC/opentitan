@@ -24,12 +24,17 @@ rom_error_t boot_policy_choose_slot(boot_policy_t *boot_policy) {
   HARDENED_CHECK_NE(slot_a, NULL);
   HARDENED_CHECK_NE(slot_b, NULL);
 
+  bool slot_a_valid = (slot_a->identifier == CHIP_ROM_EXT_IDENTIFIER);
+  bool slot_b_valid = (slot_b->identifier == CHIP_ROM_EXT_IDENTIFIER);
+
   // Choose the ROM_EXT with the greater security version.
   // - If equal, choose the ROM_EXT with the greater major version.
   // - If equal, choose the ROM_EXT with the greater minor version,
   // - If equal, prefer slot A.
   boot_slot_t choice = kBootSlotUnspecified;
-  if (slot_a->security_version > slot_b->security_version) {
+  if (slot_a_valid != slot_b_valid) {  // Exactly one is identifiable.
+    choice = slot_a_valid ? kBootSlotA : kBootSlotB;
+  } else if (slot_a->security_version > slot_b->security_version) {
     choice = kBootSlotA;
   } else if (slot_a->security_version < slot_b->security_version) {
     choice = kBootSlotB;

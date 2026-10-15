@@ -479,15 +479,15 @@ rom_error_t rom_try_boot(rom_ctx_t *ctx) {
 
   CFI_FUNC_COUNTER_PREPCALL(ctx->rom_counters, kCfiRomTryBoot, 2,
                             kCfiRomVerify);
-  rom_error_t error = rom_verify(ctx, manifest1, &nvm_exec);
+  rom_error_t verify1 = rom_verify(ctx, manifest1, &nvm_exec);
   CFI_FUNC_COUNTER_PREPCALL(ctx->rom_counters, kCfiRomTryBoot, 4,
                             kCfiRomVerifyImm);
-  error = rom_verify_immutable_section(ctx, error, manifest1,
-                                       &imm_section_entry_point);
+  verify1 = rom_verify_immutable_section(ctx, verify1, manifest1,
+                                         &imm_section_entry_point);
   CFI_FUNC_COUNTER_INCREMENT(ctx->rom_counters, kCfiRomTryBoot, 6);
 
-  if (launder32(error) == kErrorOk) {
-    HARDENED_CHECK_EQ(error, kErrorOk);
+  if (launder32(verify1) == kErrorOk) {
+    HARDENED_CHECK_EQ(verify1, kErrorOk);
     CFI_FUNC_COUNTER_CHECK(ctx->rom_counters, kCfiRomVerify, 3);
     CFI_FUNC_COUNTER_CHECK(ctx->rom_counters, kCfiRomVerifyImm, 4);
     CFI_FUNC_COUNTER_INIT(ctx->rom_counters, kCfiRomTryBoot);
@@ -506,11 +506,24 @@ rom_error_t rom_try_boot(rom_ctx_t *ctx) {
 
   CFI_FUNC_COUNTER_PREPCALL(ctx->rom_counters, kCfiRomTryBoot, 7,
                             kCfiRomVerify);
-  error = rom_verify(ctx, manifest2, &nvm_exec);
+  rom_error_t verify2 = rom_verify(ctx, manifest2, &nvm_exec);
   CFI_FUNC_COUNTER_PREPCALL(ctx->rom_counters, kCfiRomTryBoot, 9,
                             kCfiRomVerifyImm);
-  HARDENED_RETURN_IF_ERROR(rom_verify_immutable_section(
-      ctx, error, manifest2, &imm_section_entry_point));
+  verify2 = rom_verify_immutable_section(ctx, verify2, manifest2,
+                                         &imm_section_entry_point);
+  if (launder32(verify2) != kErrorOk) {
+    HARDENED_CHECK_NE(verify2, kErrorOk);
+    // A bad identifier means the second slot holds no recognizable ROM_EXT,
+    // which is not a useful diagnostic; report why the first slot failed
+    // instead.
+    if (launder32(verify2) == kErrorBootPolicyBadIdentifier) {
+      HARDENED_CHECK_EQ(verify2, kErrorBootPolicyBadIdentifier);
+      return verify1;
+    }
+    return verify2;
+  }
+  HARDENED_CHECK_EQ(verify2, kErrorOk);
+
   CFI_FUNC_COUNTER_INCREMENT(ctx->rom_counters, kCfiRomTryBoot, 11);
   CFI_FUNC_COUNTER_CHECK(ctx->rom_counters, kCfiRomVerify, 3);
   CFI_FUNC_COUNTER_CHECK(ctx->rom_counters, kCfiRomVerifyImm, 4);
