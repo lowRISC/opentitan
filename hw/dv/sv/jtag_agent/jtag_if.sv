@@ -129,6 +129,8 @@
     assert_test_reset();
     wait_tck(cycles);
     clear_test_reset();
+    // Return once trst_n has risen: jtag_driver abandons an item that starts while trst_n is low
+    wait (trst_n === 1'b1);
   endtask
 
   // Drive _tck_internal with period _tck_period_ps whenever tck_en is high. If active is true, this
