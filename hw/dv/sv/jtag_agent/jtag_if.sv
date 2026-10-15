@@ -11,6 +11,9 @@
   interface jtag_if #(parameter int unsigned JtagDefaultTckPeriodPs = 20_000) ();
 `endif
 
+  `include "uvm_macros.svh"
+  import uvm_pkg::*;
+
   // interface pins
   wire tck;
   wire trst_n;
@@ -118,8 +121,11 @@
     _trst_n_internal <= 1'b1;
   endfunction
 
-  // Assert a test reset through trst_n (no effect if the interface is not active)
+  // Assert a test reset through trst_n for some TCK cycles (needs the interface to be active)
   task automatic do_trst_n(int cycles = $urandom_range(5, 20));
+    if (is_active !== 1'b1) begin
+      `uvm_fatal("jtag_if", "do_trst_n cannot drive trst_n on a passive interface")
+    end
     assert_test_reset();
     wait_tck(cycles);
     clear_test_reset();
