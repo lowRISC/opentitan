@@ -9,3 +9,4 @@
 `include "mbx_stress_vseq.sv"
 `include "mbx_imbx_oob_vseq.sv"
 `include "mbx_doe_intr_msg_vseq.sv"
+`include "mbx_sram_intg_err_vseq.sv"

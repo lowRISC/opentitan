@@ -27,7 +27,7 @@
       name: sec_cm_bus_integrity
       desc: "Verify the countermeasure(s) BUS.INTEGRITY."
       stage: V2S
-      tests: []
+      tests: ["mbx_tl_intg_err", "mbx_sram_intg_err"]
     }
     {
       name: sec_cm_address_range_config_regwen_mubi
