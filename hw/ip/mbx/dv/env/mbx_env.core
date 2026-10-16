@@ -27,6 +27,7 @@ filesets:
       - seq_lib/mbx_stress_vseq.sv: {is_include_file: true}
       - seq_lib/mbx_imbx_oob_vseq.sv: {is_include_file: true}
       - seq_lib/mbx_doe_intr_msg_vseq.sv: {is_include_file: true}
+      - seq_lib/mbx_sram_intg_err_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:
