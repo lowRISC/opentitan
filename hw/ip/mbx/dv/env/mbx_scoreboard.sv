@@ -548,6 +548,10 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     bit data_phase_read   = (!write && channel == DataChannel);
     bit data_phase_write  = (write && channel == DataChannel);
 
+    if (!cfg.en_scb) begin
+      return;
+    end
+
     `uvm_info(`gfn, "process_tl_mbx_mem_access -- Start", UVM_DEBUG)
     if (addr_phase_read || addr_phase_write) begin
       // Check for integrity error on Address
