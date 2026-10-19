@@ -66,9 +66,10 @@ task csr_aliasing_seq::body();
   // This will be split into chunks of size m_chunk_size.
   uvm_reg regs_to_write[$];
 
-  // The subset of test_csrs consisting of registers that do not have the CsrExclInitCheck or
-  // CsrExclWriteCheck exclusion. Since test_csrs is just a section of all_csrs, this list is
-  // probably much larger than regs_to_write.
+  // The subset of all_csrs consisting of registers that do not have the CsrExclInitCheck or
+  // CsrExclWriteCheck exclusion. A write to a register in test_csrs could alias onto any of these.
+  // Since test_csrs is just a section of all_csrs, this list is probably much larger than
+  // regs_to_write.
   //
   // A random sample of m_reads_per_chunk of these registers will be read back for each chunk.
   uvm_reg regs_to_read[$];
@@ -79,9 +80,9 @@ task csr_aliasing_seq::body();
     end
   end
   foreach (all_csrs[i]) begin
-    if (!(is_excl(test_csrs[i], CsrExclInitCheck, CsrAliasingTest) ||
-          is_excl(test_csrs[i], CsrExclWriteCheck, CsrAliasingTest))) begin
-      regs_to_read.push_back(test_csrs[i]);
+    if (!(is_excl(all_csrs[i], CsrExclInitCheck, CsrAliasingTest) ||
+          is_excl(all_csrs[i], CsrExclWriteCheck, CsrAliasingTest))) begin
+      regs_to_read.push_back(all_csrs[i]);
     end
   end
 
@@ -168,5 +169,5 @@ function csr_aliasing_seq::reg_queue_t
 
   uvm_reg ret[$] = reg_queue;
   ret.shuffle();
-  return (reg_queue.size() < m_reads_per_chunk) ? ret[0:m_reads_per_chunk - 1] : ret;
+  return (reg_queue.size() > m_reads_per_chunk) ? ret[0:m_reads_per_chunk - 1] : ret;
 endfunction
