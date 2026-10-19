@@ -18,7 +18,7 @@ If a transaction does not match, then it is directly passed through.
 This allows software to place the executable code at a virtual address in the system and re-map that to the appropriate physical block.
 
 There are separate translations controls for instruction and data.
-Each control contains two programmable regions (2 for instruction and 2 for data).
+Each control contains ${num_regions} programmable regions (${num_regions} for instruction and ${num_regions} for data), set by the `num_regions` template parameter.
 If a transaction matches multiple regions, the lowest indexed region has priority.
 
 For details on how to program the related registers, please see [`IBUS_ADDR_MATCHING_0`](registers.md#ibus_addr_matching) and [`IBUS_REMAP_ADDR_0`](registers.md#ibus_remap_addr).
