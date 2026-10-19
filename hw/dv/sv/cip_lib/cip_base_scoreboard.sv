@@ -45,7 +45,48 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
   // alert checking related parameters
   bit do_alert_check = 1;
   bit check_alert_sig_int_err = 1;
-  bit under_alert_handshake[string];
+
+  // A map from alert name to a flag that says the alert is currently in the middle of a handshake.
+  //
+  // This gets asserted when the scoreboard sees a sequence item that reports the start of an alert
+  // (after alert_p goes high). Synchronisation in alert_if means that this is delayed by three
+  // cycles from the time an alert sender asserts its alert_p output.
+  //
+  // The flag gets cleared again after ack_p drops (reported by a sequence item sent to
+  // process_alert), after fixing up the timing with the wait_for_ending_alert_handshakes task. The
+  // flag gets cleared on the first cycle that the FSM is in Pause0. This is the cycle after the
+  // final cycle in AlertHsPhase2, when any pending alert in the sender would be cleared.
+  protected bit under_alert_handshake[string];
+
+  // A map from alert name to the extra time to wait after seeing ack_p drop before we expect the
+  // corresponding prim_alert_sender FSM to get to the Pause0 state. Set this with the
+  // set_alert_ack_to_pause0_cycles() function. If this has not been set, the scoreboard will use
+  // std_alert_ack_to_pause0_cycles, which has been calculated for the most common case: an
+  // asynchronous alert.
+  local int unsigned m_alert_ack_to_pause0_cycles[string];
+
+  // When a sequence item is seen in process_alert to report a drop in ack_p, it arrives three
+  // cycles after the raw ack_p signal has dropped on the interface (because the signal is monitored
+  // through the interface's monitor_cb which itself is fed by the signal delayed by two cycles).
+  //
+  // The prim_alert_sender for alert decodes the differential signal with an instance of
+  // prim_diff_decode, which injects two cycles of delay. As such, the sequence item is seen on the
+  // third cycle after the ack_p drop, which is the last cycle that the FSM's state_q is
+  // AlertHsPhase2.
+  //
+  // The default value (0) means that under_alert_handshake is cleared at the next negedge, so a
+  // write to ALERT_TEST from the first cycle in Pause0 onwards is expected to trigger an alert.
+  localparam int unsigned std_alert_ack_to_pause0_cycles = 0;
+
+  // A map from alert name to a cycle count of the time until the alert's value in
+  // under_alert_handshake should be cleared. This gets set in process_alert when it sees ack_p drop
+  // then is decremented and then cleared by wait_for_ending_alert_handshake_between_resets().
+  local int unsigned m_cycles_before_alert_sender_idle[string];
+
+  // An event that is triggered by process_alert when it sees the ack_p signal drop. This triggers
+  // wait_for_ending_alert_handshake_between_resets() if that task is currently idle.
+  local event        m_alert_saw_ack_drop;
+
   expected_alert_t expected_alert[string];
   int alert_count[string];
 
@@ -139,6 +180,7 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
       if (cfg.list_of_alerts.size()) process_alert_fifos();
       if (cfg.list_of_alerts.size()) check_alerts();
       if (cfg.list_of_alerts.size()) process_set_exp_alerts();
+      if (cfg.list_of_alerts.size()) wait_for_ending_alert_handshakes();
     join_none
   endtask
 
@@ -286,12 +328,125 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
       on_alert(alert_name, item);
       ++alert_count[alert_name];
     end else begin
+      int unsigned cycle_delay;
+
       if (!cfg.under_reset && under_alert_handshake[alert_name] == 0) begin
         `uvm_error(`gfn, $sformatf("alert %0s is not received!", alert_name))
       end
-      under_alert_handshake[alert_name] = 0;
+
+      // Compute the number of cycles that should be added before dropping under_alert_handshake.
+      if (m_alert_ack_to_pause0_cycles.exists(alert_name)) begin
+        cycle_delay = m_alert_ack_to_pause0_cycles[alert_name];
+      end else begin
+        cycle_delay = std_alert_ack_to_pause0_cycles;
+      end
+
+      // Queue up a delay of cycle_delay cycles, starting at the next negative edge of the clock.
+      // Note that this is a positive amount of time even if cycle_delay=0 (because we're currently
+      // at the positive edge of the clock).
+      //
+      // This timing ensures that the under_alert_handshake flag changes strictly between the times
+      // it is sampled (in e.g. scoreboards that want to know whether a write to ALERT_TEST will
+      // trigger an alert).
+      m_cycles_before_alert_sender_idle[alert_name] = cycle_delay;
+      ->m_alert_saw_ack_drop;
     end
   endfunction
+
+  // Maintain the m_cycles_before_alert_sender_idle map for an alert that we are tracking and clear
+  // under_alert_handshake[alert_name] as necessary.
+  //
+  // This task expects to run between resets and be killed when a reset is asserted.
+  //
+  // Arguments:
+  //
+  //   alert_name: The name of the alert, which is also the key into the various associative arrays
+  //               for different alerts.
+  //
+  //   alert_vif:  The virtual interface for the alert
+  local task wait_for_ending_alert_handshake_between_resets(string  alert_name,
+                                                            virtual alert_if alert_vif);
+    forever begin
+      // If we aren't currently tracking cycles for alert_name, wait until m_alert_saw_ack_drop
+      // gets triggered (immediately after process_alert has set a value in that map).
+      if (!m_cycles_before_alert_sender_idle.exists(alert_name)) begin
+        @m_alert_saw_ack_drop;
+        if (m_cycles_before_alert_sender_idle.size() == 0) begin
+          `uvm_fatal("empty_alert_list", "m_alert_saw_ack_drop event triggered when map empty.")
+        end
+
+        // Is there now an entry for alert_name? If not, go back around the loop (which will wait
+        // for m_alert_saw_ack_drop again)
+        if (!m_cycles_before_alert_sender_idle.exists(alert_name)) continue;
+
+        // Since there is now an entry for alert_name, that alert has just been seen. This means
+        // that process_alert was called, because an item has been pushed onto the corresponding
+        // alert fifo. *That* happens on the posedge of the clock (which is the time that the
+        // monitor reports the alert).
+        //
+        // In this task, we work on the negedge of the clock. This avoids any races and lets us
+        // guarantee that under_alert_handshake[alert_name] will have the correct value when read on
+        // any posedge of the clock.
+        @(negedge alert_vif.clk);
+      end
+
+      // At this point, we are at the negedge of the clock. If the alert we are tracking has an
+      // entry in m_cycles_before_alert_sender_idle, we need to reason about the alert.
+      if (m_cycles_before_alert_sender_idle.exists(alert_name)) begin
+        int unsigned old_value = m_cycles_before_alert_sender_idle[alert_name];
+        int unsigned new_value = old_value - 1;
+
+        if (old_value == 0) begin
+          // If old_value is zero then there is no more time to wait. Clear the
+          // under_alert_handshake flag and remove alert_name from
+          // m_cycles_before_alert_sender_idle.
+          under_alert_handshake[alert_name] = 0;
+          m_cycles_before_alert_sender_idle.delete(alert_name);
+        end else begin
+          // If old_value is positive, decrement the value to represent the time that is about to
+          // elapse up to the next negedge.
+          m_cycles_before_alert_sender_idle[alert_name] = new_value;
+        end
+      end
+
+      // Consume one cycle of time by waiting until the next negedge on the alert interface.
+      @(negedge alert_vif.clk);
+    end
+  endtask
+
+  // Maintain the m_cycles_before_alert_sender_idle map for all alerts, clearing values in
+  // under_alert_handshake as appropriate.
+  //
+  // This task expects to run between resets and be killed when a reset is asserted. It is only run
+  // when there is at least one alert agent.
+  local task wait_for_all_ending_alert_handshakes_between_resets();
+    fork : isolation_fork begin
+      foreach (cfg.m_alert_agent_cfgs[alert_name]) begin
+        automatic string alert_name_ = alert_name;
+        automatic virtual alert_if alert_vif_ = cfg.m_alert_agent_cfgs[alert_name].vif;
+        fork wait_for_ending_alert_handshake_between_resets(alert_name_, alert_vif_); join_none
+      end
+      wait fork;
+    end join
+  endtask
+
+  // Maintain the m_cycles_before_alert_sender_idle for all alerts, clearing values in
+  // under_alert_handshake as appropriate.
+  //
+  // If there is not at least one alert agent, this task will return immediately.
+  local task wait_for_ending_alert_handshakes();
+    if (!cfg.m_alert_agent_cfgs.size()) return;
+    forever begin
+      fork : isolation_fork begin
+        fork
+          wait_for_all_ending_alert_handshakes_between_resets();
+          wait(cfg.under_reset);
+        join_any
+        disable fork;
+      end join
+      wait(!cfg.under_reset);
+    end
+  endtask
 
   virtual function int get_alert_count(string alert_name);
     return alert_count[alert_name];
@@ -1000,10 +1155,14 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
 
   protected virtual function void reset_alert_state();
     foreach (cfg.list_of_alerts[i]) begin
-      alert_fifos[cfg.list_of_alerts[i]].flush();
-      expected_alert[cfg.list_of_alerts[i]] = '0;
-      under_alert_handshake[cfg.list_of_alerts[i]] = 0;
+      string alert_name = cfg.list_of_alerts[i];
+
+      alert_fifos[alert_name].flush();
+      expected_alert[alert_name] = '0;
+      under_alert_handshake[alert_name] = 0;
     end
+
+    m_cycles_before_alert_sender_idle.delete();
   endfunction
 
   virtual function void reset(string kind = "HARD");
@@ -1042,4 +1201,11 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
     end
   endfunction
 
+  // Set a value in m_alert_ack_to_pause0_cycles, which can be used to configure the time from when
+  // the alert_agent reports the drop in ack_p to when a corresponding prim_alert_sender is
+  // responsive to the ALERT_TEST register.
+  function void set_alert_ack_to_pause0_cycles(string       alert_name,
+                                               int unsigned num_cycles);
+    m_alert_ack_to_pause0_cycles[alert_name] = num_cycles;
+  endfunction
 endclass
