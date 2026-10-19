@@ -385,9 +385,12 @@ function void rom_ctrl_scoreboard::check_reg_access(tl_seq_item item, tl_channel
   // for write, update local variable and fifo at address phase
   // for read, update prediction at address phase and compare at data phase
   case (csr.get_name())
-    // add individual case item for each csr
     "alert_test": begin
-      if (addr_phase_write && item.a_data[0]) set_exp_alert("fatal", .is_fatal(0));
+      // If this is a write that sets the single bit of ALERT_TEST and the prim_alert_sender is
+      // currently thought to be Idle then we expect it to report an alert.
+      if (addr_phase_write && item.a_data[0] && !under_alert_handshake["fatal"]) begin
+        set_exp_alert("fatal", .is_fatal(0));
+      end
     end
 
     "fatal_alert_cause": begin
