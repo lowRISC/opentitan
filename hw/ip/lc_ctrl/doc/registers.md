@@ -187,7 +187,7 @@ In order to have exclusive access to the transition interface, SW must first cla
 hardware mutex by writing kMultiBitBool8True to this register.
 If the register reads back kMultiBitBool8True, the mutex claim has been successful, and [`TRANSITION_REGWEN`](#transition_regwen)
 will be set automatically to 1 by HW.
-Write 0 to this register in order to release the HW mutex.
+Write any value other than kMultiBitBool8True, for example kMultiBitBool8False, to release the HW mutex.
 
 ## TRANSITION_REGWEN
 Register write enable for all transition interface registers.

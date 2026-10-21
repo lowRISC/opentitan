@@ -591,7 +591,7 @@ If the register reads back as kMuBi8True, then the mutex is claimed, and the int
 If the value is not read back, then the requesting interface should wait and try again later.
 Note that all transition registers (with the exception of the [`STATUS`](registers.md#status) register) read back all-zero if the mutex is not claimed.
 
-When an agent is done with the mutex, it releases the mutex by explicitly writing a 0 to the claim register.
+When an agent is done with the mutex, it releases the mutex by writing any value other than kMuBi8True to the claim register.
 This resets the mux to select no one and also holds the request interface in reset.
 
 #### Vendor-specific Test Control Register
