@@ -9,8 +9,10 @@ filesets:
     depend:
       - lowrisc:tlul:headers
       - lowrisc:fpv:csr_assert_gen
+      - lowrisc:ip:mbx
     files:
       - mbx_bind.sv
+      - mbx_assert.sv
     file_type: systemVerilogSource
 
   files_formal:

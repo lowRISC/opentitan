@@ -81,8 +81,13 @@ The `mbx_scoreboard` forms predictions of all memory traffic to be performed by 
 TBD: Interrupt prediction and checking.
 
 #### Assertions
-* TLUL assertions: The `sva/mbx_bind.sv` binds the `tlul_assert` [assertions](../../tlul/doc/TlulProtocolChecker.md) to the IP to ensure TileLink interface protocol compliance.
-* 'Unknown' checks on DUT outputs: The RTL has assertions to ensure all outputs are initialized to known values after coming out of reset.
+* Bound-in interface assertions:
+  The `mbx_bind` module in `sva/mbx_bind.sv` binds a copy of `mbx_assert` into each instance of `mbx`.
+  That module contains `tlul_assert` [assertions](../../tlul/doc/TlulProtocolChecker.md) to ensure TileLink interface protocol compliance for each TL interface.
+  It also contains assertions about static ports that report DOE interrupt configuration.
+
+* 'Unknown' checks on DUT outputs:
+  The RTL has assertions to ensure all outputs are initialized to known values after coming out of reset.
 
 ### Building and running tests
 The [dvsim](https://github.com/lowRISC/dvsim) tool is used for building and running our tests and regressions.
