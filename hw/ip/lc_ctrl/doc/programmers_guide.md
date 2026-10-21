@@ -11,7 +11,8 @@ Hence the following programming sequences apply to both SW running on the device
 
 2. Read the [`LC_STATE`](registers.md#lc_state) and [`LC_TRANSITION_CNT`](registers.md#lc_transition_cnt) registers to determine which life cycle state the device currently is in, and how many transition attempts are still available.
 
-3. Claim exclusive access to the transition interface by writing `kMuBi8True` to the [`CLAIM_TRANSITION_IF`](registers.md#claim_transition_if) register, and reading it back. If the value read back equals to `kMuBi8True`, the hardware mutex has successfully been claimed and SW can proceed to step 4. If the value read back equals to 0, the mutex has already been claimed by the other interface (either CSR or TAP), and SW should try claiming the mutex again.
+3. Claim exclusive access to the transition interface by writing `kMuBi8True` to the [`CLAIM_TRANSITION_IF`](registers.md#claim_transition_if) register, and reading it back. If the value read back equals to `kMuBi8True`, the hardware mutex has successfully been claimed and SW can proceed to step 4. If any other value is read back, the mutex has already been claimed by the other interface (either CSR or TAP), and SW should try claiming the mutex again.
+Each interface has its own [`CLAIM_TRANSITION_IF_REGWEN`](registers.md#claim_transition_if_regwen): once it has been cleared, writes to `CLAIM_TRANSITION_IF` through that interface are ignored and the mutex cannot be claimed through it until the next reset.
 Note that all transition interface registers are protected by the hardware-governed [`TRANSITION_REGWEN`](registers.md#transition_regwen) register, which will only be set to 1 if the mutex has been claimed successfully.
 
 4. If required, software can switch to the external clock via the [`TRANSITION_CTRL.EXT_CLK_EN`](registers.md#transition_ctrl--ext_clock_en) register in `RAW`, `TEST*` and `RMA` life cycle states.
@@ -46,7 +47,8 @@ On production silicon this option will be disabled.
 2. Read the [`LC_STATE`](registers.md#lc_state) and [`LC_TRANSITION_CNT`](registers.md#lc_transition_cnt) registers and make sure that the device is in the `RAW` life cycle state.
 
 3. Claim exclusive access to the transition interface by writing `kMuBi8True` to the [`CLAIM_TRANSITION_IF`](registers.md#claim_transition_if) register, and reading it back.
-   If the value read back equals to `kMuBi8True`, the hardware mutex has successfully been claimed and SW can proceed to step 4. If the value read back equals to 0, the mutex has already been claimed by the other interface (either CSR or TAP), and SW should try claiming the mutex again.
+   If the value read back equals to `kMuBi8True`, the hardware mutex has successfully been claimed and SW can proceed to step 4. If any other value is read back, the mutex has already been claimed by the other interface (either CSR or TAP), and SW should try claiming the mutex again.
+   Each interface has its own [`CLAIM_TRANSITION_IF_REGWEN`](registers.md#claim_transition_if_regwen): once it has been cleared, writes to `CLAIM_TRANSITION_IF` through that interface are ignored and the mutex cannot be claimed through it until the next reset.
    Note that all transition interface registers are protected by the hardware-governed [`TRANSITION_REGWEN`](registers.md#transition_regwen) register, which will only be set to 1 if the mutex has been claimed successfully.
 
 4. To request a volatile `RAW` -> `TEST_UNLOCKED0` transition SW should set the [`TRANSITION_CTRL.VOLATILE_RAW_UNLOCK`](registers.md#transition_ctrl--volatile_raw_unlock) to 1.

@@ -576,9 +576,9 @@
     }
     {
       name: "LC_CTRL.STATE.PROD"
-      desc: '''This state state is used both for provisioning and mission mode. CPU execution and
-            all debug functionality is disabled. The key manager (`keymgr`) is enabled. This is a
-            mutually exclusive state to `DEV` and `PROD_END`.
+      desc: '''This state is used both for provisioning and mission mode. CPU execution is
+            enabled and all debug functionality is disabled. The key manager (`keymgr`) is
+            enabled. This is a mutually exclusive state to `DEV` and `PROD_END`.
 
             Entry into `PROD` from any `TEST_UNLOCKED` state requires a valid test exit token which
             needs to be provisioned in a `TEST_UNLOCKED` state.
@@ -908,7 +908,7 @@
             hardware mutex by writing kMultiBitBool8True to this register.
             If the register reads back kMultiBitBool8True, the mutex claim has been successful, and !!TRANSITION_REGWEN
             will be set automatically to 1 by HW.
-            Write 0 to this register in order to release the HW mutex.
+            Write any value other than kMultiBitBool8True, for example kMultiBitBool8False, to release the HW mutex.
             '''
           }
         ]
