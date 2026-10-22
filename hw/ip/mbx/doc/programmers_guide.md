@@ -24,6 +24,9 @@ To configure the mailbox for use, four registers - two for each side (Inbox and 
 Having supplied the address ranges, the RoT firmware shall declare the ranges valid by writing a value of 1 to the [`address_range_valid`](registers.md#address_range_valid) register, and may optionally lock the address range by writing MuBi4False to register [`address_range_regwen`](registers.md#address_range_regwen).
 Clearing the 'write enable' register in this manner prevents any further changes to the address range configuration until the mailbox IP block is reset, protecting against accidental or malicious changes.
 
+Until the address ranges are declared valid, the BUSY bit in [`soc_status`](registers.md#soc_status) reads 1, so the SoC side cannot start a request.
+Declaring the ranges valid clears it.
+
 ## Request message from SoC to RoT
 
 A software/hardware agent on the SoC side is required to check that the BUSY bit is clear before starting to send a request to the RoT.

@@ -215,6 +215,7 @@ DWORD location. The lower 2 bits are ignored.
 ## INBOUND_WRITE_PTR
 Write pointer for the next inbound DWORD write (32 bits).
 Pointer is initialized to the Inbox memory base address before the start of a transfer.
+Between transfers its value is undefined, and firmware must not use it.
 Inbox handler maintains the updated pointer as data DWORDs are received by the DOE inbox.
 This pointer is 4-byte aligned; the lower 2 bits are always zero.
 - Offset: `0x28`
@@ -276,6 +277,7 @@ Read pointer for the next outbound DWORD read.
 Pointer is initialized to the Outbox memory base address before the start of an outgoing
 object transfer. Outbox handler maintains the updated pointer as data DWORDs are read
 from the DOE instance by the requester.
+Between transfers its value is undefined, and firmware must not use it.
 This pointer is 4-byte aligned; the lower 2 bits are always zero.
 - Offset: `0x34`
 - Reset default: `0x0`
@@ -401,6 +403,7 @@ DOE mailbox status register
 ### SOC_STATUS . ready
 When Set, this bit indicates the DOE instance has a data object available to be read by SoC firmware/software.
 The transition of this bit from Clear to Set is an interrupt-triggering event.
+It clears, together with busy, when the requester writes RDATA to acknowledge the final DWORD of the object.
 
 ### SOC_STATUS . doe_async_msg_status
 This bit, when Set, indicates the DOE instance has one or more asynchronous messages to transfer.
@@ -417,6 +420,8 @@ This bit is set when an interrupt event occurs. Writing a value of 1 to this bit
 ### SOC_STATUS . busy
 When Set, this bit indicates the DOE instance is temporarily unable to receive a new data object through the DOE Write Data Mailbox register.
 This bit is also set by the DOE instance when processing an abort command and remains set until abort handling is complete.
+It reads 1 until the RoT firmware declares the address ranges valid.
+It is set when the requester writes Go, and clears, together with ready, when the requester writes RDATA to acknowledge the final DWORD of the response.
 
 ## WDATA
 DOE mailbox write data register.
