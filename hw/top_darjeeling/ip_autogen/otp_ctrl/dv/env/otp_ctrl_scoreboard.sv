@@ -816,9 +816,14 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
                       ecc_err = max2(read_a_word_with_ecc(dai_addr + 4, read_out1), ecc_err);
                     end
                   end else begin
-                    read_a_word_with_ecc_raw(dai_addr, read_out0);
+                    int raw_ecc_err = read_a_word_with_ecc_raw(dai_addr, read_out0);
                     if (is_64_bit_fuse) begin
-                      max2(read_a_word_with_ecc_raw(dai_addr + 4, read_out1), ecc_err);
+                      raw_ecc_err = max2(read_a_word_with_ecc_raw(dai_addr + 4, read_out1),
+                                         raw_ecc_err);
+                    end
+                    // The Zeroize marker of a partition with integrity reports no ECC error.
+                    if (!part_has_integrity(part_idx)) begin
+                      ecc_err = raw_ecc_err;
                     end
                   end
 
