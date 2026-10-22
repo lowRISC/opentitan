@@ -1096,6 +1096,16 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
                   predict_err(OtpPartitionErrorIdx,
                               otp_partition_e'(i),
                               OtpMacroEccUncorrError);
+                // Without integrity the flipped data bits are compared as they are. A partition
+                // with a hardware digest skips the check while its digest is blank, and the life
+                // cycle partition skips it while the check bypass is on.
+                end else if (cfg.ecc_chk_err[i] != OtpNoEccErr && !part_has_integrity(i) &&
+                             (PartInfo[i].hw_digest ? get_digest_reg_val(i) != 0 :
+                              cfg.otp_ctrl_vif.lc_check_byp_en_i != lc_ctrl_pkg::On)) begin
+                  set_exp_alert("fatal_check_error", 1, 40_000);
+                  predict_err(OtpPartitionErrorIdx,
+                              otp_partition_e'(i),
+                              OtpCheckFailError);
                 end
               end
             end
