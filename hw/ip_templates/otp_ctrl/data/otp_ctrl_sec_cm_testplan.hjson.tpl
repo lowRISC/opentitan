@@ -287,12 +287,15 @@
       stage: V2S
       tests: ["otp_ctrl_smoke"]
     }
+## Macro ECC errors only reach otp_ctrl through a partition with integrity.
+% if any(part["integrity"] for part in otp_mmap["partitions"]):
     {
       name: sec_cm_macro_mem_integrity
       desc: "Verify the countermeasure(s) MACRO.MEM.INTEGRITY."
       stage: V2S
       tests: ["otp_ctrl_macro_errs"]
     }
+% endif
     {
       name: sec_cm_macro_mem_cm
       desc: "Verify the countermeasure(s) MACRO.MEM.CM."
