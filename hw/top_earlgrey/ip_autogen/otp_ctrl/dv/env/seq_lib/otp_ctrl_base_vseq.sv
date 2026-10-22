@@ -470,7 +470,10 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
         addr = {addr[TL_DW-1:2], 2'b00};
       end
       backdoor_rd_val = backdoor_inject_ecc_err(addr, ecc_err);
-      cfg.ecc_chk_err[part_idx] = ecc_err;
+      // Without integrity the consistency check only sees flips that changed data bits.
+      if (part_has_integrity(part_idx) || cfg.mem_bkdr_util_h.read32(addr) != backdoor_rd_val) begin
+        cfg.ecc_chk_err[part_idx] = ecc_err;
+      end
     end
 
     csr_wr(ral.check_trigger, val);

@@ -103,8 +103,9 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
 
     // If not check error, force ECC correctable and uncorrectable error
     end else begin
-      bit             is_fatal, is_correctable;
-      bit [TL_DW-1:0] addr;
+      bit               is_fatal, is_correctable;
+      bit [TL_DW-1:0]   addr, orig_val;
+      bit [NumPart-1:0] digest_chk_err;
 
       for (int i = 0; i < NumPart; i++) begin
         `DV_CHECK_RANDOMIZE_FATAL(this);
@@ -117,7 +118,18 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
           addr = PartInfo[i].offset + $urandom_range(0, PartInfo[i].size - 1);
         end
 
-        void'(backdoor_inject_ecc_err(addr, ecc_otp_err));
+        orig_val = backdoor_inject_ecc_err(addr, ecc_otp_err);
+        // Without integrity the flipped data bits are read as they are, so a partition with a
+        // hardware digest that is not blank fails its digest check. The Zeroize marker is not
+        // digested.
+        if (ecc_otp_err != OtpNoEccErr && !part_has_integrity(i) && PartInfo[i].hw_digest &&
+            !touches_zeroize_marker(addr) &&
+            cfg.mem_bkdr_util_h.read32({addr[TL_DW-1:2], 2'b00}) != orig_val &&
+            cfg.mem_bkdr_util_h.read64(PART_OTP_DIGEST_ADDRS[i] << 2) != 0) begin
+          digest_chk_err[i] = 1;
+          exp_status[OtpPartitionErrorIdx] = 1;
+          exp_partition_status[i] = 1;
+        end
         // VendorTest partition's ECC error is not fatal.
         if (!is_fatal && ecc_otp_err == OtpEccUncorrErr && part_has_integrity(i)) begin
           is_fatal = 1;
@@ -134,6 +146,10 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
         // ECC uncorrectable error.
         `uvm_info(`gfn, "OTP_init macro ECC uncorrectable failure", UVM_LOW)
         check_otp_fatal_err("fatal_macro_error", exp_status, exp_partition_status);
+      end else if (digest_chk_err) begin
+        `uvm_info(`gfn, $sformatf("OTP_init digest check failure with index %0h", digest_chk_err),
+                  UVM_LOW)
+        check_otp_fatal_err("fatal_check_error", exp_status, exp_partition_status);
       end else if ($urandom_range(0, 1)) begin
 
         // Randomly force ECC reg in sw partitions to create a check failure.

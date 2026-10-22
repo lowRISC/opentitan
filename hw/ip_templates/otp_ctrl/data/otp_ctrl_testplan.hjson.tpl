@@ -94,10 +94,21 @@ any_integrity = any(part["integrity"] for part in otp_mmap["partitions"])
             - write and read OTP memory via DAI interface
             - randomly issue DAI digest command to lock HW partitions
             - keep writing to OTP memory via DAI interface without asserting reset
+% if any_integrity:
             - if digests are not locked, backdoor inject ECC correctable or uncorrectable errors
+% else:
+            - if digests are not locked, backdoor inject ECC errors; no partition has integrity, so
+              a flipped data bit in a partition with a locked hardware digest fails its digest
+              check
+% endif
             - issue reset and power initialization
+% if any_integrity:
             - if the injected errors are all correctable errors, disable the `lc_bypass_chk_en`
               after LC program request to create an LC partition check failure
+% else:
+            - if no digest check failed, disable the `lc_bypass_chk_en` after LC program request
+              to create an LC partition check failure
+% endif
 
             If fatal error is triggered, this test will check:
             - OTP initialization failure triggers fatal alert
@@ -105,7 +116,11 @@ any_integrity = any(part["integrity"] for part in otp_mmap["partitions"])
 
             If OTP initialization finished without any fatal error, this test will check:
             - OTP initialization finishes with power init output goes to 1
+% if any_integrity:
             - `status`, `intr_state`, `err_code` CSRs reflect ECC correctable error
+% else:
+            - `status` CSR reflects no error
+% endif
             '''
       stage: V2
       tests: ["otp_ctrl_init_fail"]
@@ -120,7 +135,12 @@ any_integrity = any(part["integrity"] for part in otp_mmap["partitions"])
             - `check_trigger`
 
             Create a failure scenario by randomly picking one of these three methods:
+% if any_integrity:
             - inject ECC errors into the OTP macro via backdoor
+% else:
+            - inject ECC errors into the OTP macro via backdoor; no partition has integrity, so the
+              consistency check fails on flipped data bits
+% endif
             - set the `check_timeout` CSR with a very small value
             - write to a random OTP partition after digest is issued but before reset is asserted
 
