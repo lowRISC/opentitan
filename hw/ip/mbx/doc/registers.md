@@ -370,14 +370,28 @@ DOE mailbox control register.
 {"reg": [{"name": "abort", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "doe_intr_en", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 1}, {"name": "doe_async_msg_en", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 27}, {"name": "go", "bits": 1, "attr": ["wo"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 180}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name             | Description                                                                                                                                                                                                                                             |
-|:------:|:------:|:-------:|:-----------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|   31   |   wo   |   0x0   | go               | A write of 1 to this bit indicates to the DOE instance that it can start consuming the data object transferred through the DOE Write Data Mailbox register.                                                                                             |
-|  30:4  |        |         |                  | Reserved                                                                                                                                                                                                                                                |
-|   3    |   rw   |   0x0   | doe_async_msg_en | If DOE Async Message Support is Set, this bit, when Set, enables the use of the DOE Async Message mechanism. When this bit is set, it allows the DOE instance to raise the SOC_STATUS.doe_async_msg_status, indicating an asynchronous message request. |
-|   2    |        |         |                  | Reserved                                                                                                                                                                                                                                                |
-|   1    |   rw   |   0x0   | doe_intr_en      | If DOE interrupt support is set, when this bit is set and MSI/MSI-X is enabled in MSI capability registers, the DOE instance must issue an MSI/MSI-X interrupt.                                                                                         |
-|   0    |   wo   |   0x0   | abort            | A write of 1 to this bit causes all data object transfer operations associated with this DOE instance to be aborted.                                                                                                                                    |
+|  Bits  |  Type  |  Reset  | Name                                               |
+|:------:|:------:|:-------:|:---------------------------------------------------|
+|   31   |   wo   |   0x0   | [go](#soc_control--go)                             |
+|  30:4  |        |         | Reserved                                           |
+|   3    |   rw   |   0x0   | [doe_async_msg_en](#soc_control--doe_async_msg_en) |
+|   2    |        |         | Reserved                                           |
+|   1    |   rw   |   0x0   | [doe_intr_en](#soc_control--doe_intr_en)           |
+|   0    |   wo   |   0x0   | [abort](#soc_control--abort)                       |
+
+### SOC_CONTROL . go
+A write of 1 to this bit indicates to the DOE instance that it can start consuming the data object transferred through the DOE Write Data Mailbox register.
+Zero-length requests are not supported: a write of 1 before any DWORD has been written is ignored, busy stays clear and the RoT firmware is not notified.
+
+### SOC_CONTROL . doe_async_msg_en
+If DOE Async Message Support is Set, this bit, when Set, enables the use of the DOE Async Message mechanism.
+When this bit is set, it allows the DOE instance to raise the SOC_STATUS.doe_async_msg_status, indicating an asynchronous message request.
+
+### SOC_CONTROL . doe_intr_en
+If DOE interrupt support is set, when this bit is set and MSI/MSI-X is enabled in MSI capability registers, the DOE instance must issue an MSI/MSI-X interrupt.
+
+### SOC_CONTROL . abort
+A write of 1 to this bit causes all data object transfer operations associated with this DOE instance to be aborted.
 
 ## SOC_STATUS
 DOE mailbox status register
@@ -429,6 +443,8 @@ The DOE instance receives data objects via writes to this register.
 A successful full-word write adds one DWORD to the data object being assembled in the DOE instance.
 A narrower write returns an error and has no effect.
 A write of 1 to the DOE Go bit in the DOE Control Register marks the completion of the data transfer, i.e, final DWORD for the object has been written.
+The requester must not write this register while the busy bit is Set.
+Such a write is discarded, gets no error response and does not set the error bit.
 
 - Word Aligned Offset Range: `0x10`to`0x10`
 - Size (words): `1`
