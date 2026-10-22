@@ -1,6 +1,9 @@
 // Copyright lowRISC contributors (OpenTitan project).
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
+<%
+any_integrity = any(part["integrity"] for part in otp_mmap["partitions"])
+%>\
 {
   name: "otp_ctrl"
   import_testplans: ["hw/dv/tools/dvsim/testplans/csr_testplan.hjson",
@@ -209,8 +212,13 @@
       desc: '''
             Randomly run the following OTP errors:
             - MacroError
+% if any_integrity:
             - MacroEccCorrError
             - MacroEccUncorrError
+% else:
+            - ECC errors injected via backdoor, which no partition reports since none has
+              integrity
+% endif
 
             **Checks**:
             - `err_code` and `status` CSRs

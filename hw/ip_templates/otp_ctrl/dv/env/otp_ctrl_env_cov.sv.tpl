@@ -28,6 +28,12 @@ buffered_nonsecret_parts_with_digest = [part for part in buffered_parts if
 buffered_secret_parts_with_digest = [part for part in buffered_parts if
                                      (part["sw_digest"] or part["hw_digest"]) and
                                      part["secret"]]
+
+## A partition without integrity drops the macro ECC errors, so the ECC error code bins only exist
+## when at least one partition feeding the covergroup has integrity.
+unbuf_has_integrity = any(part["integrity"] for part in unbuffered_parts)
+buf_has_integrity = any(part["integrity"] for part in buffered_parts)
+dai_has_integrity = any(part["integrity"] for part in otp_mmap["partitions"])
 ## Partitions + LCI + DAI
 num_err_code = len(otp_mmap["partitions"]) + 2
 
@@ -44,8 +50,13 @@ class otp_ctrl_unbuf_err_code_cg_wrap;
     err_code_vals: coverpoint val {
       bins no_err              = {OtpNoError};
       bins macro_err           = {OtpMacroError};
+% if unbuf_has_integrity:
       bins ecc_corr_err        = {OtpMacroEccCorrError};
       bins ecc_uncorr_err      = {OtpMacroEccUncorrError};
+% else:
+      // No unbuffered partition has integrity.
+      ignore_bins ecc_err      = {OtpMacroEccCorrError, OtpMacroEccUncorrError};
+% endif
       bins access_err          = {OtpAccessError};
       bins check_fail          = {OtpCheckFailError};
       bins fsm_err             = {OtpFsmStateError};
@@ -67,8 +78,13 @@ class otp_ctrl_buf_err_code_cg_wrap;
     err_code_vals: coverpoint val {
       bins no_err              = {OtpNoError};
       bins macro_err           = {OtpMacroError};
+% if buf_has_integrity:
       bins ecc_corr_err        = {OtpMacroEccCorrError};
       bins ecc_uncorr_err      = {OtpMacroEccUncorrError};
+% else:
+      // No buffered partition has integrity.
+      ignore_bins ecc_err      = {OtpMacroEccCorrError, OtpMacroEccUncorrError};
+% endif
       bins check_fail          = {OtpCheckFailError};
       bins fsm_err             = {OtpFsmStateError};
       illegal_bins illegal_err = default;
@@ -250,8 +266,13 @@ class otp_ctrl_env_cov extends cip_base_env_cov #(.CFG_T(otp_ctrl_env_cfg));
     err_code_vals: coverpoint val {
       bins no_err              = {OtpNoError};
       bins macro_err           = {OtpMacroError};
+% if dai_has_integrity:
       bins ecc_corr_err        = {OtpMacroEccCorrError};
       bins ecc_uncorr_err      = {OtpMacroEccUncorrError};
+% else:
+      // No partition has integrity.
+      ignore_bins ecc_err      = {OtpMacroEccCorrError, OtpMacroEccUncorrError};
+% endif
       bins write_blank_err     = {OtpMacroWriteBlankError};
       bins access_err          = {OtpAccessError};
       bins fsm_err             = {OtpFsmStateError};
@@ -266,9 +287,17 @@ class otp_ctrl_env_cov extends cip_base_env_cov #(.CFG_T(otp_ctrl_env_cfg));
     }
     // LC partition has a separate LCI err_code to collect macro related errors.
     dai_err_code_for_all_partitions: cross err_code_vals, partition {
+% if dai_has_integrity:
       // Illegal bin - vendor_test partition does not have EccUncorrectable error.
       illegal_bins vendor_test_ecc_uncorrectable_err =
                    binsof (partition.vendor_test) && binsof (err_code_vals.ecc_uncorr_err);
+  % for part in parts_without_lc:
+    % if not part["integrity"]:
+      ignore_bins ${part["name"].lower()}_ecc_ignore = binsof (partition.${part["name"].lower()}) &&
+                  binsof(err_code_vals) intersect {OtpMacroEccCorrError, OtpMacroEccUncorrError};
+    % endif
+  % endfor
+% endif
       ignore_bins life_cycle_ignore = binsof (partition.life_cycle) &&
                   binsof(err_code_vals) intersect {[OtpMacroError:OtpMacroWriteBlankError]};
     }

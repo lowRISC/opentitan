@@ -291,6 +291,10 @@ class otp_ctrl_env_cov extends cip_base_env_cov #(.CFG_T(otp_ctrl_env_cfg));
       // Illegal bin - vendor_test partition does not have EccUncorrectable error.
       illegal_bins vendor_test_ecc_uncorrectable_err =
                    binsof (partition.vendor_test) && binsof (err_code_vals.ecc_uncorr_err);
+      ignore_bins vendor_test_ecc_ignore = binsof (partition.vendor_test) &&
+                  binsof(err_code_vals) intersect {OtpMacroEccCorrError, OtpMacroEccUncorrError};
+      ignore_bins ext_nvm_ecc_ignore = binsof (partition.ext_nvm) &&
+                  binsof(err_code_vals) intersect {OtpMacroEccCorrError, OtpMacroEccUncorrError};
       ignore_bins life_cycle_ignore = binsof (partition.life_cycle) &&
                   binsof(err_code_vals) intersect {[OtpMacroError:OtpMacroWriteBlankError]};
     }
