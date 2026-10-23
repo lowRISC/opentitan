@@ -29,6 +29,7 @@ filesets:
       - seq_lib/mbx_doe_intr_msg_vseq.sv: {is_include_file: true}
       - seq_lib/mbx_sram_intg_err_vseq.sv: {is_include_file: true}
       - seq_lib/mbx_doe_intr_vseq.sv: {is_include_file: true}
+      - seq_lib/mbx_range_lock_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:

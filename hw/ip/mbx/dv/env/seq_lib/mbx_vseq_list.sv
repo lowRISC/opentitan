@@ -11,3 +11,4 @@
 `include "mbx_doe_intr_msg_vseq.sv"
 `include "mbx_sram_intg_err_vseq.sv"
 `include "mbx_doe_intr_vseq.sv"
+`include "mbx_range_lock_vseq.sv"

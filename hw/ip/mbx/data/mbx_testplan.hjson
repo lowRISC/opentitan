@@ -75,7 +75,7 @@
             - Check that the registers value(s) change iff the memory range is unlocked.
             '''
       stage: V2
-      tests: [""]
+      tests: ["mbx_range_lock"]
     }
     { name: mbx_doe_intr_msg
       desc: '''

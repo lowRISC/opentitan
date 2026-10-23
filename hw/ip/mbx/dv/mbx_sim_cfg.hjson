@@ -106,6 +106,10 @@
       name: mbx_doe_intr
       uvm_test_seq: mbx_doe_intr_vseq
     }
+    {
+      name: mbx_range_lock
+      uvm_test_seq: mbx_range_lock_vseq
+    }
   ]
 
   // List of regressions.
