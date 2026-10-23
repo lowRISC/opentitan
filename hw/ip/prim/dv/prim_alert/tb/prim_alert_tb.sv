@@ -230,6 +230,10 @@ module prim_alert_tb;
     force i_alert_receiver.alert_rx_o.ack_p = 0;
     `DV_SPINWAIT(wait (integ_fail == 1);, , , "Wait for integrity error timeout");
     alert_req = 0;
+    // The receiver drops its ack on the clock edge after it flags the integrity error. Release the
+    // force on the falling edge after that one: an ack released while still high reaches the
+    // sender as the ack of its next handshake, and the pair then runs one ack out of step.
+    main_clk.wait_n_clks(2);
     release i_alert_receiver.alert_rx_o.ack_p;
 
     // Wait until async or sync signal propogate from alert to ack.
