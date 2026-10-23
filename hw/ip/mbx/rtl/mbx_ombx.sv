@@ -238,15 +238,16 @@ module mbx_ombx #(
   // Only starts the transmitting if the mailbox is configured properly
   // (SRAM range is valid and the object size has been written to a non-zero)
   // value. mbx_empty means that nothing has been read but the range is valid.
+  // CONTROL.abort cancels a first read that has not been granted yet.
   assign set_first_req   = mbx_empty & host_write_object_size_q & (|hostif_ombx_object_size_i);
-  assign clear_first_req = ombx_sram_read_gnt_i;
+  assign clear_first_req = ombx_sram_read_gnt_i | hostif_control_abort_clear_i;
 
   prim_flop #(
     .Width(1)
   ) u_pop_entry (
     .clk_i ( clk_i                                            ),
     .rst_ni( rst_ni                                           ),
-    .d_i   ( set_first_req | (first_req_q & ~clear_first_req) ),
+    .d_i   ( ~clear_first_req & (set_first_req | first_req_q) ),
     .q_o   ( first_req_q                                      )
   );
 
