@@ -66,6 +66,10 @@ class sram_ctrl_base_vseq #(
   // Randomly disable or enable the readback feature during a test run.
   // If a subclass wants to manually enable the readback feature, it should
   // directly write to the readback enable register.
+  //
+  // The toggling thread forked here keeps running across resets. Once a reset starts, it sends no
+  // write until the reset has ended and a fresh random delay has passed. A write already in flight
+  // is answered by the TL driver during the reset, and the thread then waits in the same way.
   virtual protected task sram_readback_en();
     readback_running = 1;
     if (uvm_re_match("*throughput*", get_type_name()) &&
@@ -84,7 +88,6 @@ class sram_ctrl_base_vseq #(
       fork
         begin
           forever begin
-            cfg.clk_rst_vif.wait_clks($urandom_range(10, 10_000));
             `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(readback_en,
                                                readback_en inside {MuBi4True, MuBi4False};)
             // Wait until cfg.in_key_req == 0 as writing to the readback CSR
@@ -92,10 +95,21 @@ class sram_ctrl_base_vseq #(
             // module, which triggers the following assertion inside
             // the sram_ctrl_scoreboard:
             // `DV_CHECK_EQ(cfg.in_key_req, 0, "No item is accepted during key req")
-            `DV_SPINWAIT(wait (cfg.in_key_req == 0);)
-            csr_utils_pkg::wait_no_outstanding_access();
-            csr_wr(.ptr(ral.readback), .value(readback_en));
-            `uvm_info(`gfn, "Update READBACK Value", UVM_MEDIUM)
+            //
+            // Stop waiting if a reset starts. The scoreboard clears in_key_req and the outstanding
+            // access count as reset is released, and a write sent then races the TL driver's check
+            // that nothing is left queued from the reset.
+            `DV_SPINWAIT_EXIT(cfg.clk_rst_vif.wait_clks($urandom_range(10, 10_000));
+                              wait (cfg.in_key_req == 0);
+                              csr_utils_pkg::wait_no_outstanding_access();,
+                              wait (cfg.under_reset);)
+            if (cfg.under_reset) begin
+              // Going straight back round would leave the spinwait again without time advancing.
+              wait (!cfg.under_reset);
+            end else begin
+              csr_wr(.ptr(ral.readback), .value(readback_en));
+              `uvm_info(`gfn, "Update READBACK Value", UVM_MEDIUM)
+            end
           end
         end
       join_none
