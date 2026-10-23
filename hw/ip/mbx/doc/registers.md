@@ -111,13 +111,13 @@ DOE mailbox control register visible to OpenTitan
 {"reg": [{"name": "abort", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "error", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 1}, {"name": "sys_async_msg", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 28}], "config": {"lanes": 1, "fontsize": 10, "vspace": 150}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name          | Description                                                                                                                                                                                                     |
-|:------:|:------:|:-------:|:--------------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:4  |        |         |               | Reserved                                                                                                                                                                                                        |
-|   3    |   wo   |   0x0   | sys_async_msg | Indicates an async message request                                                                                                                                                                              |
-|   2    |        |         |               | Reserved                                                                                                                                                                                                        |
-|   1    |   rw   |   0x0   | error         | Set by firmware to signal an error, e.g. unable to provide a response to request. Set by hardware, on SYS.WDATA or SYS.RDATA performing an invalid access. Cleared by the hardware when SYS sets CONTROL.ABORT. |
-|   0    |   rw   |   0x0   | abort         | Alias of the DoE mailbox abort bit                                                                                                                                                                              |
+|  Bits  |  Type  |  Reset  | Name          | Description                                                                                                                                                                                                    |
+|:------:|:------:|:-------:|:--------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:4  |        |         |               | Reserved                                                                                                                                                                                                       |
+|   3    |   wo   |   0x0   | sys_async_msg | Indicates an async message request                                                                                                                                                                             |
+|   2    |        |         |               | Reserved                                                                                                                                                                                                       |
+|   1    |   rw   |   0x0   | error         | Set by firmware to signal an error, e.g. unable to provide a response to request. Set by hardware when SYS.WDATA is written with the inbound memory full. Cleared by the hardware when SYS sets CONTROL.ABORT. |
+|   0    |   rw   |   0x0   | abort         | Alias of the DoE mailbox abort bit                                                                                                                                                                             |
 
 ## STATUS
 DOE mailbox status register visible to OpenTitan
@@ -445,6 +445,7 @@ A narrower write returns an error and has no effect.
 A write of 1 to the DOE Go bit in the DOE Control Register marks the completion of the data transfer, i.e, final DWORD for the object has been written.
 The requester must not write this register while the busy bit is Set.
 Such a write is discarded, gets no error response and does not set the error bit.
+A read of this register returns zero and has no other effect.
 
 - Word Aligned Offset Range: `0x10`to`0x10`
 - Size (words): `1`
