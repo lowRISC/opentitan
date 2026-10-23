@@ -40,7 +40,7 @@
     }
     {
       name: fatal_alert_with_3_cycles_skew
-      build_opts: ["+define+IS_FATAL", "+defines+IS_3_CYCLE_SKEW"]
+      build_opts: ["+define+IS_FATAL", "+define+IS_3_CYCLE_SKEW"]
     }
     {
       name: sync_fatal_alert
