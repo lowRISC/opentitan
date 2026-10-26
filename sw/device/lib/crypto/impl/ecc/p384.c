@@ -94,8 +94,8 @@ enum {
    */
   kModeKeygenInsCnt = 1935430,
   kModeKeygenSideloadInsCnt = 1935323,
-  kModeEcdhInsCnt = 1947029,
-  kModeEcdhSideloadInsCnt = 1947177,
+  kModeEcdhInsCnt = 1947038,
+  kModeEcdhSideloadInsCnt = 1947186,
   kModeEcdsaSignInsCnt = 1574769,
   kModeEcdsaSignSideloadInsCnt = 1574917,
 };
