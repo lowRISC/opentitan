@@ -250,19 +250,23 @@ static void rom_pre_boot_check(rom_ctx_t *ctx) {
  * Note: This function should not return under normal conditions. Any returns
  * from this function must result in shutdown.
  *
- * @param manifest Manifest of the ROM_EXT to boot.
+ * @param boot_slot Slot holding the ROM_EXT to boot.
  * @param nvm_exec Value to write to the NVM EXEC register.
  * @return rom_error_t Result of the operation.
  */
 OT_WARN_UNUSED_RESULT
-static rom_error_t rom_boot(rom_ctx_t *ctx, const manifest_t *manifest,
+static rom_error_t rom_boot(rom_ctx_t *ctx, boot_slot_t boot_slot,
                             uintptr_t imm_section_entry_point,
                             uint32_t nvm_exec) {
   CFI_FUNC_COUNTER_INCREMENT(ctx->rom_counters, kCfiRomBoot, 1);
 
+  // The ROM_EXT manifest is located at the beginning of the ROM_EXT image.
+  const manifest_t *manifest =
+      (const manifest_t *)boot_policy_get_image(boot_slot);
+  HARDENED_CHECK_NE(manifest, NULL);
+
   boot_log_t *boot_log = &retention_sram_get()->creator.boot_log;
-  boot_log->rom_ext_slot =
-      manifest == boot_policy_get_image(kBootSlotA) ? kBootSlotA : kBootSlotB;
+  boot_log->rom_ext_slot = boot_slot;
   boot_log_digest_update(boot_log);
 
   HARDENED_RETURN_IF_ERROR(rom_attestation_init(ctx, manifest));
@@ -349,6 +353,7 @@ static rom_error_t rom_boot(rom_ctx_t *ctx, const manifest_t *manifest,
       HARDENED_TRAP();
   }
 
+  HARDENED_CHECK_EQ(boot_slot, boot_slot_check);
   const manifest_t *manifest_check = boot_policy_get_image(boot_slot_check);
   HARDENED_CHECK_EQ(manifest, manifest_check);
 #if OT_BUILD_FOR_STATIC_ANALYZER
@@ -482,7 +487,7 @@ rom_error_t rom_try_boot(rom_ctx_t *ctx) {
     CFI_FUNC_COUNTER_PREPCALL(ctx->rom_counters, kCfiRomTryBoot, 1,
                               kCfiRomBoot);
     HARDENED_RETURN_IF_ERROR(
-        rom_boot(ctx, manifest1, imm_section_entry_point, nvm_exec));
+        rom_boot(ctx, slot1, imm_section_entry_point, nvm_exec));
     return kErrorRomBootFailed;
   }
 
@@ -504,6 +509,6 @@ rom_error_t rom_try_boot(rom_ctx_t *ctx) {
   CFI_FUNC_COUNTER_CHECK(ctx->rom_counters, kCfiRomVerifyImm, 4);
   CFI_FUNC_COUNTER_PREPCALL(ctx->rom_counters, kCfiRomTryBoot, 12, kCfiRomBoot);
   HARDENED_RETURN_IF_ERROR(
-      rom_boot(ctx, manifest2, imm_section_entry_point, nvm_exec));
+      rom_boot(ctx, slot2, imm_section_entry_point, nvm_exec));
   return kErrorRomBootFailed;
 }
