@@ -106,8 +106,11 @@ void sc_keymgr_dpe_start_operation(void) {
  * operation, reads and clears the error code and returns
  * `kErrorKeymgrInternal`.
  *
- * @return `kErrorOk` if the status is either "idle" or the operation
- * finished with "done_successfully", `kErrorKeymgrInternal` otherwise.
+ * This function must only be called after the caller has started an operation.
+ * If the status is "idle", the function traps.
+ *
+ * @return `kErrorOk` if the operation finished with "done_successfully",
+ * `kErrorKeymgrInternal` if it finished with "done_error".
  */
 rom_error_t sc_keymgr_dpe_wait_until_done(void) {
   // Poll the OP_STATUS register until it is different than "WIP".
@@ -443,7 +446,7 @@ rom_error_t sc_keymgr_dpe_generate_key(
   sc_keymgr_dpe_control_reg_set(kScKeymgrDPEUseAdditionalHwBinding, ops,
                                 destination, diversification.sel_src_slot, 0);
 
-  // Start the advance operation
+  // Start the generate operation
   sc_keymgr_dpe_start_operation();
 
   // Blocks until the key is generated
@@ -761,7 +764,7 @@ rom_error_t sc_keymgr_dpe_erase_slot(uint32_t sel_dst_slot) {
       KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_ERASE_SLOT,
       KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE, 0, sel_dst_slot);
 
-  // Start the advance operation
+  // Start the erase operation
   sc_keymgr_dpe_start_operation();
 
   // Wait until the erase operation has finished
@@ -871,9 +874,9 @@ rom_error_t sc_keymgr_dpe_disable(void) {
       KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_DISABLE,
       KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE, 0, 0);
 
-  // Start the advance operation
+  // Start the disable operation
   sc_keymgr_dpe_start_operation();
-  // Wait until keymgr_dpe is finished and verify if state if disabled
+  // Wait until keymgr_dpe is finished and verify if state is disabled
   return expected_state_check(kScKeymgrDPEStateDisabled);
 }
 

@@ -272,8 +272,11 @@ typedef struct sc_keymgr_dpe_ecc_key {
  * operation, reads and clears the error code and returns
  * `kErrorKeymgrInternal`.
  *
- * @return `kErrorOk` if the status is either "idle" or the operation
- * finished with "done_successfully", `kErrorKeymgrInternal` otherwise.
+ * This function must only be called after the caller has started an operation.
+ * If the status is "idle", the function traps.
+ *
+ * @return `kErrorOk` if the operation finished with "done_successfully",
+ * `kErrorKeymgrInternal` if it finished with "done_error".
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t sc_keymgr_dpe_wait_until_done(void);
@@ -498,7 +501,7 @@ rom_error_t sc_keymgr_dpe_enforce_sw_binding(void);
  * available or reports an error. Then verifies that the selected hw slot is
  * empty (not valid) before the load operation. After the UDS is loaded the slot
  * metadata is read back and compared against the boot stage
- * `kScKeymgrDPEBootStageCreator`, the default UDS max key version (all-ones)
+ * `kScKeymgrDPEBootStageCreator`, the default UDS max key version (all-zeros)
  * and the default UDS policy.
  *
  * @param sel_dst_slot empty destination slot for the UDS.
@@ -515,7 +518,7 @@ rom_error_t sc_keymgr_dpe_load_uds(uint32_t sel_dst_slot);
  *
  * After the advance the destination slot is verified: it must hold a valid
  * DPE context with boot stage `kScKeymgrDPEBootStageCreator`, the default UDS
- * max key version (all-ones) and the default UDS policy (allow child, no
+ * max key version (all-zeros) and the default UDS policy (allow child, no
  * export, erase parent, no keygen).
  *
  * Precondition: keymgr_dpe has to be in the state `kScKeymgrDPEStateReset`
