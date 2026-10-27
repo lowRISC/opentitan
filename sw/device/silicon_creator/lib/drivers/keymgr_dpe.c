@@ -843,17 +843,27 @@ rom_error_t sc_keymgr_dpe_check_metadata(
 }
 
 /**
- * Advances the keymgr dpe into the disable state. All keys store in the
- * sideloaded interface are continuously scrambled.
+ * Advances the keymgr dpe into the disable state. Requests continuous clearing
+ * of all sideload keys, even if keymgr_dpe reports an error before the disable
+ * or is already disabled.
  */
 rom_error_t sc_keymgr_dpe_disable(void) {
-  // Check if we are in the available state (Stalls until all ops are done)
-  HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+  // Wait until all operations are done and clear any stale status.
+  OT_DISCARD(expected_state_check(kScKeymgrDPEStateAvailable));
 
   // According to the documentation for the SIDELOAD_CLEAR register, an invalid
   // destination will enable continuous clearing of all destinations.
   abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_SIDELOAD_CLEAR_REG_OFFSET,
                    UINT32_MAX);
+
+  // A disabled keymgr_dpe rejects any operation with an invalid operation
+  // error, so do not disable it a second time.
+  uint32_t state = abs_mmio_read32(sc_keymgr_dpe_base() +
+                                   KEYMGR_DPE_WORKING_STATE_REG_OFFSET);
+  if (launder32(state) == kScKeymgrDPEStateDisabled) {
+    HARDENED_CHECK_EQ(state, kScKeymgrDPEStateDisabled);
+    return expected_state_check(kScKeymgrDPEStateDisabled);
+  }
 
   // Set the control register entries
   sc_keymgr_dpe_control_reg_set(

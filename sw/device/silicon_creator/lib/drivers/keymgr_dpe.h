@@ -682,9 +682,11 @@ rom_error_t sc_keymgr_dpe_check_metadata(
 /**
  * Advances the keymgr dpe into the disable state.
  *
- * All keys stored in the sideloaded interface are continuously scrambled.
+ * Requests continuous clearing of all sideload keys, even if keymgr_dpe reports
+ * an error before the disable or is already disabled.
  *
- * @return OK or error.
+ * @return `kErrorOk` if keymgr_dpe ends in the disabled state with no new
+ * error, `kErrorKeymgrInternal` otherwise.
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t sc_keymgr_dpe_disable(void);
