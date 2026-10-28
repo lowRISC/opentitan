@@ -40,6 +40,40 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   // Current DOE interrupt state, as reported through the doe_intr_o port.
   local bit m_doe_intr_state;
 
+  // The events that change SOC_STATUS.DOE_INTR_STATUS, which doe_intr_o follows. The spec does
+  // not say what a clear and a set on the same clock edge give, or whether the mailbox becoming
+  // ready on the edge of a SoC abort raises the interrupt, so doe_intr_event flags both as errors.
+  typedef enum {
+    DoeIntrSet,       // An error or an asynchronous message
+    DoeIntrReady,     // The outbound mailbox became ready
+    DoeIntrSysAbort,  // The SoC requested an abort
+    DoeIntrClear      // A W1C write or an abort acknowledgement
+  } doe_intr_event_e;
+
+  // Model of DOE_INTR_STATUS. The events of one time step are kept apart, because a register read
+  // or a sample of doe_intr_o in that time step still sees the value from before them.
+  local realtime m_doe_intr_step_time;
+  local bit      m_doe_intr_before_step;
+  local bit      m_doe_intr_step_events[doe_intr_event_e];
+
+  // Time step of the latest SoC abort, and whether the outbound mailbox was idle before it. The SoC
+  // and SRAM monitors report an abort and a response of the same clock edge in either order, so a
+  // first response word in that time step records DoeIntrReady whichever of the two comes first.
+  local realtime m_sys_abort_time;
+  local bit      m_sys_abort_from_idle;
+
+  // Model of {SOC_CONTROL.DOE_ASYNC_MSG_EN, SOC_CONTROL.DOE_INTR_EN}, with the value they had
+  // before the latest write, at m_doe_en_time
+  local realtime  m_doe_en_time;
+  local bit [1:0] m_doe_en_before;
+  local bit [1:0] m_doe_en;
+
+  // What each outstanding read of STATUS or SOC_STATUS should return when its address was
+  // accepted, indexed by a_source: {DOE_ASYNC_MSG_EN, DOE_INTR_EN, DOE_INTR_STATUS} for STATUS and
+  // DOE_INTR_STATUS for SOC_STATUS
+  local bit [2:0] m_core_status_rd_exp[int unsigned];
+  local bit       m_soc_status_rd_exp[int unsigned];
+
   // System RAL model; keep a local handle for cleaner/easier access.
   mbx_soc_reg_block m_mbx_soc_ral;
 
@@ -109,14 +143,117 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     end
   endfunction
 
+  // The monitor reports each change of doe_intr_en_o and doe_intr_o at the clock edge that samples
+  // it, and check_doe_intr_pins compares the latest values with the model.
   local function void on_doe_intr_cfg_item(doe_intr_config_seq_item item);
     m_doe_intr_enabled = item.m_enabled;
   endfunction
 
   local function void on_doe_intr_item(doe_intr_seq_item item);
-    // TODO: Respond to interrupt event
     m_doe_intr_state = item.m_state;
   endfunction
+
+  // Record an event that changes DOE_INTR_STATUS, starting a new time step if time has moved on
+  local function void doe_intr_event(doe_intr_event_e ev);
+    if (m_doe_intr_step_time != $realtime) begin
+      m_doe_intr_before_step = doe_intr_after_step();
+      m_doe_intr_step_events.delete();
+      m_doe_intr_step_time = $realtime;
+    end
+    m_doe_intr_step_events[ev] = 1'b1;
+    if (m_doe_intr_step_events.exists(DoeIntrClear) &&
+        (m_doe_intr_step_events.exists(DoeIntrSet) ||
+         m_doe_intr_step_events.exists(DoeIntrReady))) begin
+      `uvm_error("doe_intr_unspecified",
+                 $sformatf({"DOE_INTR_STATUS was cleared and set on the same clock edge at %0t. ",
+                            "The spec does not say which wins."}, $realtime))
+    end
+    if (m_doe_intr_step_events.exists(DoeIntrSysAbort) &&
+        m_doe_intr_step_events.exists(DoeIntrReady)) begin
+      `uvm_error("doe_intr_unspecified",
+                 $sformatf({"The outbound mailbox became ready on the same clock edge as a SoC ",
+                            "abort at %0t. The spec does not say whether that raises the DOE ",
+                            "interrupt."}, $realtime))
+    end
+  endfunction
+
+  // DOE_INTR_STATUS after the events of the latest time step
+  local function bit doe_intr_after_step();
+    if (m_doe_intr_step_events.exists(DoeIntrClear)) begin
+      return 1'b0;
+    end
+    return m_doe_intr_before_step || m_doe_intr_step_events.exists(DoeIntrSet) ||
+           (m_doe_intr_step_events.exists(DoeIntrReady) &&
+            !m_doe_intr_step_events.exists(DoeIntrSysAbort));
+  endfunction
+
+  // DOE_INTR_STATUS as seen by a register read or a sample of doe_intr_o at time t, which excludes
+  // any event at t
+  local function bit doe_intr_exp(realtime t = $realtime);
+    return (t <= m_doe_intr_step_time) ? m_doe_intr_before_step : doe_intr_after_step();
+  endfunction
+
+  // Record a write to the DOE enables in SOC_CONTROL
+  local function void doe_en_write(bit [1:0] value);
+    // The SoC port accepts at most one write per clock edge
+    if (m_doe_en_time == $realtime) begin
+      `uvm_fatal("doe_en_write", $sformatf("Two SOC_CONTROL writes at %0t", $realtime))
+    end
+    m_doe_en_before = m_doe_en;
+    m_doe_en_time = $realtime;
+    m_doe_en = value;
+  endfunction
+
+  // The DOE enables as seen by a register read, the asynchronous message logic or a sample of
+  // doe_intr_en_o at time t, which excludes any write at t
+  local function bit [1:0] doe_en_exp(realtime t = $realtime);
+    return (t <= m_doe_en_time) ? m_doe_en_before : m_doe_en;
+  endfunction
+
+  // Compare doe_intr_o and doe_intr_en_o with the model on every clock edge. The falling edge comes
+  // after every monitor item and register event of the rising edge, so the latest items show the
+  // pins as sampled on that rising edge and the model excludes the events at it.
+  local task check_doe_intr_pins_when_enabled();
+    forever begin
+      realtime sample_time;
+      bit      exp_intr;
+      bit      exp_intr_en;
+
+      @(posedge cfg.clk_rst_vif.clk);
+      sample_time = $realtime;
+      @(negedge cfg.clk_rst_vif.clk);
+      exp_intr    = doe_intr_exp(sample_time);
+      exp_intr_en = doe_en_exp(sample_time)[0];
+      if (m_doe_intr_state != exp_intr) begin
+        `uvm_error("doe_intr",
+                   $sformatf("doe_intr_o had an unexpected value at %0t. Seen: %0b; expected: %0b.",
+                             sample_time, m_doe_intr_state, exp_intr))
+      end
+      if (m_doe_intr_enabled != exp_intr_en) begin
+        `uvm_error("doe_intr_en",
+                   $sformatf({"doe_intr_en_o had an unexpected value at %0t. Seen: %0b; ",
+                              "expected: %0b."}, sample_time, m_doe_intr_enabled, exp_intr_en))
+      end
+    end
+  endtask: check_doe_intr_pins_when_enabled
+
+  // Run check_doe_intr_pins_when_enabled while the scoreboard is enabled and out of reset
+  local task check_doe_intr_pins();
+    forever begin
+      wait (cfg.en_scb && cfg.clk_rst_vif.rst_n);
+      fork : isolation_fork begin
+        fork
+          begin : wait_for_disable
+            wait (!(cfg.en_scb && cfg.clk_rst_vif.rst_n));
+          end : wait_for_disable
+          begin : check_pins
+            check_doe_intr_pins_when_enabled();
+          end : check_pins
+        join_any
+        disable fork;
+      end join : isolation_fork
+    end
+  endtask: check_doe_intr_pins
 
   task run_phase(uvm_phase phase);
     super.run_phase(phase);
@@ -151,6 +288,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
           process_tl_mbx_mem_access(item, dir);
         end
       end
+      check_doe_intr_pins();
       // TODO: Re-enable interrupt checking once scoreboard is fully functional
       //  monitor_core_interrupt();
       //  monitor_exp_core_interrupts();
@@ -188,11 +326,17 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     bit     write           = item.is_write();
     uvm_reg_addr_t csr_addr = cfg.ral_models[RAL_T::type_name].get_word_aligned_addr(
                               item.a_addr);
+    bit addr_phase_read   = (!write && channel == AddrChannel);
     bit addr_phase_write  = (write && channel == AddrChannel);
     bit data_phase_read   = (!write && channel == DataChannel);
 
     `uvm_info(`gfn, "process_tl_mbx_core_access -- Start", UVM_DEBUG)
     csr = cfg.ral_models[RAL_T::type_name].default_map.get_reg_by_offset(csr_addr);
+
+    // The read data is taken when the address is accepted
+    if ((csr != null) && addr_phase_read && csr.get_name() == "status") begin
+      m_core_status_rd_exp[item.a_source] = {doe_en_exp(), doe_intr_exp()};
+    end
 
     if (csr && addr_phase_write) begin
       `uvm_info(`gfn, $sformatf("Core register '%s' write 0x%x", csr.get_name(), item.a_data),
@@ -224,15 +368,23 @@ class mbx_scoreboard extends cip_base_scoreboard #(
             // Clearing Abort condition; this also serves as a RoT firmware 'panic' akin to a sw
             // reset of the DUT.
             mbx_deactivate();
+            doe_intr_event(DoeIntrClear);
           end
           // Setting of error condition.
           if (get_field_val(ral.control.error, item.a_data)) begin
             mbx_deactivate();
             m_mbx_error = 1'b1;
             m_ibmbx_start = 1'b1;
+            doe_intr_event(DoeIntrSet);
           end
           // Raise asynchronous message notification.
-          if (get_field_val(ral.control.sys_async_msg, item.a_data)) m_mbx_async_msg = 1'b1;
+          if (get_field_val(ral.control.sys_async_msg, item.a_data)) begin
+            m_mbx_async_msg = 1'b1;
+            // An asynchronous message raises the interrupt only while SoC firmware enables it
+            if (doe_en_exp()[1]) begin
+              doe_intr_event(DoeIntrSet);
+            end
+          end
           if (cfg.en_cov) begin
             // Collect coverage on stimulation of CONTROL bits.
             cov.rot_control_cg.sample(.abort(get_field_val(ral.control.abort, item.a_data)),
@@ -286,15 +438,15 @@ class mbx_scoreboard extends cip_base_scoreboard #(
         "status": begin
           // Our expectation of the `busy` indicator.
           void'(ral.status.busy.predict(.value(m_mbx_busy), .kind(UVM_PREDICT_READ)));
-          // These fields are aliases of the SoC-side status indicators.
-          // TODO: We still need to model interrupts properly.
-          //void'(ral.status.sys_intr_state.predict(
-          //        .value(`gmv(m_mbx_soc_ral.soc_status.doe_intr_status)), .kind(UVM_PREDICT_READ)));
-          void'(ral.status.sys_intr_enable.predict(
-                  .value(`gmv(m_mbx_soc_ral.soc_control.doe_intr_en)), .kind(UVM_PREDICT_READ)));
-          void'(ral.status.sys_async_enable.predict(
-                  .value(`gmv(m_mbx_soc_ral.soc_control.doe_async_msg_en)),
-                  .kind(UVM_PREDICT_READ)));
+          // The other fields are aliases of the SoC-side DOE status and enables
+          if (m_core_status_rd_exp.exists(item.d_source)) begin
+            bit [2:0] exp = m_core_status_rd_exp[item.d_source];
+
+            `DV_CHECK_EQ(get_field_val(ral.status.sys_intr_state, item.d_data), exp[0])
+            `DV_CHECK_EQ(get_field_val(ral.status.sys_intr_enable, item.d_data), exp[1])
+            `DV_CHECK_EQ(get_field_val(ral.status.sys_async_enable, item.d_data), exp[2])
+            m_core_status_rd_exp.delete(item.d_source);
+          end
           if (cfg.en_cov) begin
             // Collect coverage for the observed DUT status indicators.
             cov.rot_status_cg.sample(
@@ -303,7 +455,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
               .sys_intr_enable(get_field_val(ral.status.sys_intr_enable, item.d_data)),
               .sys_async_enable(get_field_val(ral.status.busy, item.d_data)));
           end
-          // TODO: the scoreboard cannot really check this yet; requires interrupt prediction.
+          // TODO: the scoreboard cannot check busy yet
           do_read_check = 1'b0;
         end
 
@@ -373,11 +525,17 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     uvm_reg csr;
     bit     write           = item.is_write();
     uvm_reg_addr_t csr_addr = m_mbx_soc_ral.get_word_aligned_addr(item.a_addr);
+    bit addr_phase_read   = (!write && channel == AddrChannel);
     bit addr_phase_write  = (write && channel == AddrChannel);
     bit data_phase_read   = (!write && channel == DataChannel);
 
     `uvm_info(`gfn, "process_tl_mbx_soc_access -- Start", UVM_DEBUG)
     csr = m_mbx_soc_ral.default_map.get_reg_by_offset(csr_addr);
+
+    // The read data is taken when the address is accepted
+    if ((csr != null) && addr_phase_read && csr.get_name() == "soc_status") begin
+      m_soc_status_rd_exp[item.a_source] = doe_intr_exp();
+    end
 
     // Note: WDATA and RDATA memory windows exist on the SoC TL-UL interface, and these are not
     //       regular CSRs, so `csr` will be null.
@@ -394,9 +552,15 @@ class mbx_scoreboard extends cip_base_scoreboard #(
           "soc_control": begin
             // Abort requests.
             if (get_field_val(m_mbx_soc_ral.soc_control.abort, item.a_data)) begin
+              m_sys_abort_time      = $realtime;
+              m_sys_abort_from_idle = !m_mbx_ready && !m_mbx_error && !m_mbx_abort;
               mbx_deactivate();
               m_mbx_abort = 1'b1;
+              doe_intr_event(DoeIntrSysAbort);
             end
+            doe_en_write(
+                {1'(get_field_val(m_mbx_soc_ral.soc_control.doe_async_msg_en, item.a_data)),
+                 1'(get_field_val(m_mbx_soc_ral.soc_control.doe_intr_en, item.a_data))});
             // Go bit notifies the RoT side that there is a message available.
             if (get_field_val(m_mbx_soc_ral.soc_control.go, item.a_data)) begin
               // Note that the Inbound mailbox (SoC -> RoT) is already active at this point and
@@ -421,8 +585,13 @@ class mbx_scoreboard extends cip_base_scoreboard #(
             end
           end
 
+          "soc_status": begin
+            if (get_field_val(m_mbx_soc_ral.soc_status.doe_intr_status, item.a_data)) begin
+              doe_intr_event(DoeIntrClear);
+            end
+          end
+
           // These registers do not require any further modeling.
-          "soc_status",
           "soc_doe_intr_msg_addr",
           "soc_doe_intr_msg_data":; // Do nothing
 
@@ -452,7 +621,19 @@ class mbx_scoreboard extends cip_base_scoreboard #(
               m_ib_data_q.push_back(item.a_data);
               m_ib_wdata_ptr += 4;
             end else begin
-              // Raise an Inbound mailbox overflow error.
+              // Raise an Inbound mailbox overflow error. Once the mailbox is in error or aborting,
+              // further writes raise nothing. A WDATA write reaches the inbound mailbox through a
+              // register, so the error follows one clock edge later.
+              if (!m_mbx_error && !m_mbx_abort) begin
+                fork
+                  begin
+                    cfg.clk_rst_vif.wait_clks(1);
+                    if (cfg.clk_rst_vif.rst_n) begin
+                      doe_intr_event(DoeIntrSet);
+                    end
+                  end
+                join_none
+              end
               m_mbx_error = 1'b1;
             end
           end
@@ -462,8 +643,10 @@ class mbx_scoreboard extends cip_base_scoreboard #(
               `uvm_info(`gfn, "RDATA write, popping DWORD", UVM_MEDIUM)
               void'(m_ob_data_q.pop_front());
             end
-            // Update our expectation of whether the mailbox is busy.
-            if (!m_ob_data_q.size()) begin
+            // Update our expectation of whether the mailbox is busy. The response is complete once
+            // its last word has been fetched from the SRAM and acknowledged; the queue also runs
+            // empty between words.
+            if (!m_ob_data_q.size() && m_obdwcnt == 0) begin
               m_mbx_busy = 1'b0;
               m_mbx_ready = 1'b0;
               // Starting a new request on the Inbound side.
@@ -481,9 +664,11 @@ class mbx_scoreboard extends cip_base_scoreboard #(
           "soc_status": begin
             void'(m_mbx_soc_ral.soc_status.busy.predict(.value(m_mbx_busy),
                                                         .kind(UVM_PREDICT_READ)));
-            void'(m_mbx_soc_ral.soc_status.doe_intr_status.predict(
-                    .value(|{m_mbx_ready, m_mbx_abort, m_mbx_error, m_mbx_async_msg}),
-                    .kind(UVM_PREDICT_READ)));
+            if (m_soc_status_rd_exp.exists(item.d_source)) begin
+              `DV_CHECK_EQ(get_field_val(m_mbx_soc_ral.soc_status.doe_intr_status, item.d_data),
+                           m_soc_status_rd_exp[item.d_source])
+              m_soc_status_rd_exp.delete(item.d_source);
+            end
             void'(m_mbx_soc_ral.soc_status.error.predict(.value(m_mbx_error),
                                                          .kind(UVM_PREDICT_READ)));
             void'(m_mbx_soc_ral.soc_status.doe_async_msg_status.predict(.value(m_mbx_async_msg),
@@ -501,7 +686,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
                                                     item.d_data)),
                 .ready(get_field_val(m_mbx_soc_ral.soc_status.ready, item.d_data)));
             end
-            // TODO: Modeling is presently not up to the task.
+            // TODO: the scoreboard cannot check busy, error, doe_async_msg_status and ready yet
             do_read_check = 1'b0;
           end
 
@@ -601,6 +786,14 @@ class mbx_scoreboard extends cip_base_scoreboard #(
       `uvm_info(`gfn, $sformatf("Added data 'h%0h to m_ob_data_q", item.d_data), UVM_LOW)
       m_ob_data_q.push_back(item.d_data);
 
+      // The first word of a response makes the outbound mailbox ready, unless an error or an abort
+      // has taken it out of its idle state. A SoC abort on the same clock edge overrules it, and
+      // doe_intr_event flags the pair whether the abort was processed before or after this word.
+      if ((!m_mbx_ready && !m_mbx_error && !m_mbx_abort) ||
+          (m_mbx_abort && m_sys_abort_time == $realtime && m_sys_abort_from_idle)) begin
+        doe_intr_event(DoeIntrReady);
+      end
+
       // Update Outbound reader state.
       m_mbx_ready = 1'b1;
       m_obmbx_ptr += 4;
@@ -619,9 +812,22 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     m_obdwcnt = 0;
     m_mbx_busy = 1'b0;
     m_mbx_error = 1'b0;
+    m_mbx_ready = 1'b0;
+    m_mbx_abort = 1'b0;
     m_mbx_async_msg = 1'b0;
     m_ibmbx_start = 1'b1;
     exp_mbx_core_irq = 0;
+    // A reset clears DOE_INTR_STATUS, the enables and the pins
+    m_doe_intr_step_time = $realtime;
+    m_doe_intr_before_step = 1'b0;
+    m_doe_intr_step_events.delete();
+    m_sys_abort_from_idle = 1'b0;
+    m_doe_en_before = '0;
+    m_doe_en = '0;
+    m_core_status_rd_exp.delete();
+    m_soc_status_rd_exp.delete();
+    m_doe_intr_state = 1'b0;
+    m_doe_intr_enabled = 1'b0;
   endfunction
 
   function void check_phase(uvm_phase phase);
