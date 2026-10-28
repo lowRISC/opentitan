@@ -40,6 +40,7 @@ class mbx_stress_vseq extends mbx_base_vseq;
   virtual task do_error(ref bit errored);
     if (errors_en && !($urandom() % 1024)) begin
       `uvm_info(`gfn, "Setting ERROR condition", UVM_LOW)
+      ral.control.abort.set(1'b0);
       ral.control.error.set(1'b1);
       csr_update(ral.control);
       errored = 1'b1;
@@ -51,6 +52,7 @@ class mbx_stress_vseq extends mbx_base_vseq;
     if (panics_en && !($urandom() % 1024)) begin
       `uvm_info(`gfn, "Setting FW RESET/ABORT ACK condition", UVM_LOW)
       ral.control.abort.set(1'b1);
+      ral.control.error.set(1'b0);
       csr_update(ral.control);
       panicked = 1'b1;
     end
