@@ -34,6 +34,17 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   bit [top_pkg::TL_DW-1:0] m_ib_data_q[$]; // Inbound data (request to RoT).
   bit [top_pkg::TL_DW-1:0] m_ob_data_q[$]; // Outbound data (response from RoT).
 
+  // Time step in which the last request word was accepted from WDATA
+  local realtime m_ib_wdata_time;
+
+  // A request word that the mailbox had already started writing to the SRAM when an error, an
+  // abort or a FW reset stopped the request, with the time it stopped and whether a FW reset
+  // stopped it. The write still happens unless a FW reset drops it before the SRAM accepts it.
+  local bit                      m_ib_inflight_valid;
+  local realtime                 m_ib_inflight_time;
+  local bit                      m_ib_inflight_fw_reset;
+  local bit [top_pkg::TL_DW-1:0] m_ib_inflight_data;
+
   // Current DOE interrupt enable configuration, as reported through the doe_intr_en_o port.
   local bit m_doe_intr_enabled;
 
@@ -299,7 +310,20 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   // - clearing an abort request.
   // - raising an error condition.
   // - transfer of response completed.
-  function void mbx_deactivate();
+  // fw_reset marks a FW reset or abort acknowledgement, which also drops pending SRAM requests.
+  function void mbx_deactivate(bit fw_reset = 1'b0);
+    if (m_ib_data_q.size() && m_ib_wdata_time < $realtime) begin
+      // A word was accepted from WDATA before this time step, so it is on its way to the SRAM
+      m_ib_inflight_valid    = 1'b1;
+      m_ib_inflight_data     = m_ib_data_q[$];
+      m_ib_inflight_time     = $realtime;
+      m_ib_inflight_fw_reset = fw_reset;
+    end else if (m_ib_inflight_valid && fw_reset) begin
+      // An error or a SoC abort stopped the request earlier, with a word on its way to the SRAM.
+      // This FW reset drops that write unless the SRAM accepts it in the same time step.
+      m_ib_inflight_time     = $realtime;
+      m_ib_inflight_fw_reset = 1'b1;
+    end
     m_mbx_busy    = 1'b0;
     m_mbx_ready   = 1'b0;
     m_mbx_error   = 1'b0;
@@ -367,7 +391,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
           if (get_field_val(ral.control.abort, item.a_data)) begin
             // Clearing Abort condition; this also serves as a RoT firmware 'panic' akin to a sw
             // reset of the DUT.
-            mbx_deactivate();
+            mbx_deactivate(.fw_reset(1'b1));
             doe_intr_event(DoeIntrClear);
           end
           // Setting of error condition.
@@ -611,6 +635,8 @@ class mbx_scoreboard extends cip_base_scoreboard #(
             // Set the initial expectation of the Inbox write pointer.
             if (m_ibmbx_start) begin
               m_ibmbx_start = 1'b0;
+              // Any write left from the previous request has happened or been dropped by now
+              m_ib_inflight_valid = 1'b0;
               // Expected address for memory traffic.
               m_ibmbx_ptr = `gmv(ral.inbound_base_address);
               // Expected address at which WDATA would be written, if deemed valid.
@@ -619,6 +645,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
             if (m_ib_wdata_ptr <= `gmv(ral.inbound_limit_address)) begin
               // Append this data word to the request.
               m_ib_data_q.push_back(item.a_data);
+              m_ib_wdata_time = $realtime;
               m_ib_wdata_ptr += 4;
             end else begin
               // Raise an Inbound mailbox overflow error. Once the mailbox is in error or aborting,
@@ -758,6 +785,11 @@ class mbx_scoreboard extends cip_base_scoreboard #(
           item.a_addr))
 
         // Check if the SRAM write is expected or not
+        if (!m_ib_data_q.size() && m_ib_inflight_valid &&
+            (!m_ib_inflight_fw_reset || m_ib_inflight_time == $realtime)) begin
+          m_ib_data_q.push_back(m_ib_inflight_data);
+          m_ib_inflight_valid = 1'b0;
+        end
         `DV_CHECK_NE(m_ib_data_q.size(), 0, "No write data in WDATA register")
 
         // Check if the SRAM write address is correct.
@@ -828,6 +860,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     m_soc_status_rd_exp.delete();
     m_doe_intr_state = 1'b0;
     m_doe_intr_enabled = 1'b0;
+    m_ib_inflight_valid = 1'b0;
   endfunction
 
   function void check_phase(uvm_phase phase);
