@@ -45,6 +45,20 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   local bit                      m_ib_inflight_fw_reset;
   local bit [top_pkg::TL_DW-1:0] m_ib_inflight_data;
 
+  // SRAM reads with no response yet, and how many of them a FW reset has made stale. The mailbox
+  // ignores the response to a stale read. When the SRAM responds in the same cycle as it accepts a
+  // read, the monitor reports the response first, so the count of outstanding reads drops below
+  // zero until the read itself is reported.
+  local int          m_sram_rd_outstanding;
+  local int unsigned m_sram_rd_stale;
+
+  // Time steps of the latest FW reset and of the latest SRAM response that the model did not
+  // ignore. The mailbox drops a response that arrives in the cycle of a FW reset, and the core and
+  // SRAM monitors may report the reset and the response in either order, so whichever of the two
+  // is processed second drops the response.
+  local realtime m_fw_reset_time;
+  local realtime m_sram_rsp_time;
+
   // Current DOE interrupt enable configuration, as reported through the doe_intr_en_o port.
   local bit m_doe_intr_enabled;
 
@@ -185,6 +199,14 @@ class mbx_scoreboard extends cip_base_scoreboard #(
                  $sformatf({"The outbound mailbox became ready on the same clock edge as a SoC ",
                             "abort at %0t. The spec does not say whether that raises the DOE ",
                             "interrupt."}, $realtime))
+    end
+  endfunction
+
+  // Withdraw a DoeIntrReady event of the current time step, raised by an SRAM response that the
+  // mailbox then dropped
+  local function void doe_intr_withdraw_ready();
+    if (m_doe_intr_step_time == $realtime) begin
+      m_doe_intr_step_events.delete(DoeIntrReady);
     end
   endfunction
 
@@ -391,8 +413,16 @@ class mbx_scoreboard extends cip_base_scoreboard #(
           if (get_field_val(ral.control.abort, item.a_data)) begin
             // Clearing Abort condition; this also serves as a RoT firmware 'panic' akin to a sw
             // reset of the DUT.
+            if (m_sram_rsp_time == $realtime) begin
+              // The model already took an SRAM response of this cycle, which the mailbox drops
+              m_obmbx_ptr -= 4;
+              m_obdwcnt++;
+              doe_intr_withdraw_ready();
+            end
             mbx_deactivate(.fw_reset(1'b1));
             doe_intr_event(DoeIntrClear);
+            m_fw_reset_time = $realtime;
+            m_sram_rd_stale = (m_sram_rd_outstanding > 0) ? m_sram_rd_outstanding : 0;
           end
           // Setting of error condition.
           if (get_field_val(ral.control.error, item.a_data)) begin
@@ -773,6 +803,14 @@ class mbx_scoreboard extends cip_base_scoreboard #(
       `DV_CHECK_EQ(((item.a_size == 2) && (item.a_mask == '1)), 1,
          $sformatf("Incorrect a_size(%0d) or a_mask('b%0b)", item.a_size, item.a_mask))
 
+      if (addr_phase_read) begin
+        m_sram_rd_outstanding++;
+        // A FW reset in the same cycle also makes this read stale, unless its response came first
+        if (m_fw_reset_time == $realtime && m_sram_rd_outstanding > 0) begin
+          m_sram_rd_stale++;
+        end
+      end
+
       // Check the addresses are generated between the configured limits only
       if (addr_phase_write) begin
         bit is_addr_match;
@@ -804,6 +842,18 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     end else if (data_phase_read) begin
       bit is_addr_match;
 
+      m_sram_rd_outstanding--;
+      if (m_sram_rd_stale) begin
+        m_sram_rd_stale--;
+        `uvm_info(`gfn, "Ignoring the response to an SRAM read made before a FW reset", UVM_MEDIUM)
+        return;
+      end
+      // The mailbox also drops a response that arrives in the cycle of a FW reset
+      if (m_fw_reset_time == $realtime) begin
+        `uvm_info(`gfn, "Ignoring an SRAM response in the cycle of a FW reset", UVM_MEDIUM)
+        return;
+      end
+
       // Check if address is within OB Mailbox SRAM range
       is_addr_match = (item.a_addr >= ral.outbound_base_address.get()) &&
                       (item.a_addr <= ral.outbound_limit_address.get());
@@ -815,21 +865,28 @@ class mbx_scoreboard extends cip_base_scoreboard #(
 
       // Check if the SRAM read address is correct.
       `DV_CHECK_EQ(item.a_addr, m_obmbx_ptr, "Incorrect address seen on the read to SRAM")
-      `uvm_info(`gfn, $sformatf("Added data 'h%0h to m_ob_data_q", item.d_data), UVM_LOW)
-      m_ob_data_q.push_back(item.d_data);
 
-      // The first word of a response makes the outbound mailbox ready, unless an error or an abort
-      // has taken it out of its idle state. A SoC abort on the same clock edge overrules it, and
-      // doe_intr_event flags the pair whether the abort was processed before or after this word.
-      if ((!m_mbx_ready && !m_mbx_error && !m_mbx_abort) ||
-          (m_mbx_abort && m_sys_abort_time == $realtime && m_sys_abort_from_idle)) begin
+      // An error or an abort that arrived while the read was under way leaves the outbound
+      // mailbox not ready, so the word must not reach RDATA
+      if (!m_mbx_error && !m_mbx_abort) begin
+        `uvm_info(`gfn, $sformatf("Added data 'h%0h to m_ob_data_q", item.d_data), UVM_LOW)
+        m_ob_data_q.push_back(item.d_data);
+
+        // The first word of a response makes the outbound mailbox ready
+        if (!m_mbx_ready) begin
+          doe_intr_event(DoeIntrReady);
+        end
+        m_mbx_ready = 1'b1;
+      end else if (m_mbx_abort && m_sys_abort_time == $realtime && m_sys_abort_from_idle) begin
+        // A SoC abort on the same clock edge overrules the first word of a response, and
+        // doe_intr_event flags the pair whether the abort was processed before or after this word
         doe_intr_event(DoeIntrReady);
       end
 
       // Update Outbound reader state.
-      m_mbx_ready = 1'b1;
       m_obmbx_ptr += 4;
       m_obdwcnt--;
+      m_sram_rsp_time = $realtime;
     end
     `uvm_info(`gfn, "process_tl_mbx_mem_access -- End", UVM_DEBUG)
   endfunction : process_tl_mbx_mem_access
@@ -861,6 +918,8 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     m_doe_intr_state = 1'b0;
     m_doe_intr_enabled = 1'b0;
     m_ib_inflight_valid = 1'b0;
+    m_sram_rd_outstanding = 0;
+    m_sram_rd_stale = 0;
   endfunction
 
   function void check_phase(uvm_phase phase);
