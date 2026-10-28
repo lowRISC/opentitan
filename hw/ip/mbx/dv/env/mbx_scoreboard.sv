@@ -59,6 +59,15 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   local realtime m_fw_reset_time;
   local realtime m_sram_rsp_time;
 
+  // The word RDATA held before m_rdata_time, the latest time step in which it changed. A read
+  // accepted in that time step still returns that word.
+  local bit [top_pkg::TL_DW-1:0] m_rdata_before;
+  local realtime                 m_rdata_time;
+
+  // The word each outstanding RDATA read should return, taken when its address was accepted and
+  // indexed by a_source
+  local bit [top_pkg::TL_DW-1:0] m_rdata_rd_exp[int unsigned];
+
   // Current DOE interrupt enable configuration, as reported through the doe_intr_en_o port.
   local bit m_doe_intr_enabled;
 
@@ -328,6 +337,22 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     join
   endtask
 
+  // Note that m_ob_data_q, and so the word RDATA holds, is about to change
+  local function void rdata_change();
+    if (m_rdata_time != $realtime) begin
+      m_rdata_before = (m_ob_data_q.size() > 0) ? m_ob_data_q[0] : '0;
+      m_rdata_time = $realtime;
+    end
+  endfunction
+
+  // The word that a read of RDATA accepted now returns
+  local function bit [top_pkg::TL_DW-1:0] rdata_exp();
+    if (m_rdata_time == $realtime) begin
+      return m_rdata_before;
+    end
+    return (m_ob_data_q.size() > 0) ? m_ob_data_q[0] : '0;
+  endfunction
+
   // Mailbox becoming Idle. This can occur for a number of reasons:
   // - clearing an abort request.
   // - raising an error condition.
@@ -351,6 +376,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     m_mbx_error   = 1'b0;
     m_mbx_abort   = 1'b0;
     m_ibmbx_start = 1'b1;
+    rdata_change();
     m_ib_data_q.delete();
     m_ob_data_q.delete();
   endfunction
@@ -590,6 +616,13 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     if ((csr != null) && addr_phase_read && csr.get_name() == "soc_status") begin
       m_soc_status_rd_exp[item.a_source] = doe_intr_exp();
     end
+    if (!csr && addr_phase_read) begin
+      uvm_mem mem = m_mbx_soc_ral.default_map.get_mem_by_offset(csr_addr);
+
+      if (mem != null && mem.get_name() == "rdata") begin
+        m_rdata_rd_exp[item.a_source] = rdata_exp();
+      end
+    end
 
     // Note: WDATA and RDATA memory windows exist on the SoC TL-UL interface, and these are not
     //       regular CSRs, so `csr` will be null.
@@ -698,6 +731,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
             // Writing to RDATA pops the most recent data word from the Outbox.
             if (m_ob_data_q.size() > 0) begin
               `uvm_info(`gfn, "RDATA write, popping DWORD", UVM_MEDIUM)
+              rdata_change();
               void'(m_ob_data_q.pop_front());
             end
             // Update our expectation of whether the mailbox is busy. The response is complete once
@@ -773,7 +807,11 @@ class mbx_scoreboard extends cip_base_scoreboard #(
           end
           "rdata": begin
             uvm_reg_data_t exp_data = 0;
-            if (m_ob_data_q.size() > 0) exp_data = m_ob_data_q[0];
+
+            if (m_rdata_rd_exp.exists(item.d_source)) begin
+              exp_data = m_rdata_rd_exp[item.d_source];
+              m_rdata_rd_exp.delete(item.d_source);
+            end
             `DV_CHECK_EQ(item.d_data, exp_data, "RDATA read data mismatched")
           end
           default: `dv_fatal($sformatf("SoC memory '%s' read not handled", mem.get_name()))
@@ -870,6 +908,7 @@ class mbx_scoreboard extends cip_base_scoreboard #(
       // mailbox not ready, so the word must not reach RDATA
       if (!m_mbx_error && !m_mbx_abort) begin
         `uvm_info(`gfn, $sformatf("Added data 'h%0h to m_ob_data_q", item.d_data), UVM_LOW)
+        rdata_change();
         m_ob_data_q.push_back(item.d_data);
 
         // The first word of a response makes the outbound mailbox ready
@@ -920,6 +959,9 @@ class mbx_scoreboard extends cip_base_scoreboard #(
     m_ib_inflight_valid = 1'b0;
     m_sram_rd_outstanding = 0;
     m_sram_rd_stale = 0;
+    m_rdata_before = '0;
+    m_rdata_time = $realtime;
+    m_rdata_rd_exp.delete();
   endfunction
 
   function void check_phase(uvm_phase phase);
