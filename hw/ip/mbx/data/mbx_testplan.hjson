@@ -89,5 +89,16 @@
       stage: V2
       tests: ["mbx_doe_intr_msg"]
     }
+    { name: mbx_doe_intr
+      desc: '''
+            Exercise the DOE interrupt and its enables.
+
+            - Send requests and retrieve responses as per `mbx_smoke` testpoint.
+            - Between accesses, change DOE_INTR_EN and DOE_ASYNC_MSG_EN, clear DOE_INTR_STATUS from the SoC side and raise or withdraw an asynchronous message from the RoT side, all at random.
+            - Check `doe_intr_o`, `doe_intr_en_o`, SOC_STATUS.DOE_INTR_STATUS and the STATUS aliases against the interrupt events.
+            '''
+      stage: V2
+      tests: ["mbx_doe_intr"]
+    }
   ]
 }
