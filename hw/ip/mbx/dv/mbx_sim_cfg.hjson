@@ -101,6 +101,10 @@
       uvm_test_seq: mbx_sram_intg_err_vseq
       run_opts: ["+en_scb=0"]
     }
+    {
+      name: mbx_doe_intr
+      uvm_test_seq: mbx_doe_intr_vseq
+    }
   ]
 
   // List of regressions.
