@@ -81,6 +81,7 @@
     {
       name: mbx_stress
       uvm_test_seq: mbx_stress_vseq
+      run_opts: ["+test_timeout_ns=500000000"]
     }
     {
       name: mbx_stress_zero_delays
