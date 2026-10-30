@@ -89,7 +89,12 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
     cfg.otp_ctrl_vif.drive_lc_owner_seed_sw_rw_en(lc_ctrl_pkg::On);
     cfg.otp_ctrl_vif.drive_lc_seed_hw_rd_en(get_rand_lc_tx_val());
     cfg.otp_ctrl_vif.drive_lc_rma_state(lc_ctrl_pkg::Off);
-    cfg.otp_ctrl_vif.drive_lc_dft_en(get_rand_lc_tx_val(.t_weight(0)));
+    // lc_dft_en_i gates the otp_macro test bus, so only change it ahead of a reset. Sequences that
+    // run_seq_with_rand_reset_vseq starts on a running DUT share that bus with run_tl_errors_vseq,
+    // and the scoreboard checks each gated response against lc_dft_en_i when the response arrives.
+    if (do_apply_reset) begin
+      cfg.otp_ctrl_vif.drive_lc_dft_en(get_rand_lc_tx_val(.t_weight(0)));
+    end
     cfg.otp_ctrl_vif.drive_lc_escalate_en(lc_ctrl_pkg::Off);
     cfg.otp_ctrl_vif.drive_pwr_otp_init(0);
     cfg.otp_ctrl_vif.drive_ext_voltage_h_io(1'bz);
