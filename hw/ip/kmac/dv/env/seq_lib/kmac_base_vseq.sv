@@ -775,23 +775,19 @@ class kmac_base_vseq extends cip_base_vseq #(
       check_interrupts(.interrupts(1 << KmacDone),
                        .check_set(1'b1));
     end else begin
-      // Loosen up the `kmac_done` checks slightly to ease timing pressure on the cycle accurate
-      // model, instead of spinwaiting, we now do a "before" and "after" CSR read.
+      // Polling `kmac_done` with frontdoor reads puts timing pressure on the cycle accurate model,
+      // so poll it by backdoor and check it with a single frontdoor read once it is set.
 
       // First do a backdoor read to make sure we don't encounter any race conditions with the
       // design.
       csr_rd_check(.ptr(ral.intr_state.kmac_done), .compare_value(1'b0), .backdoor(1'b1));
 
-      // Wait a long time for hashing to finish, then check that `kmac_done` is set
-      if (cfg.enable_masking) begin
-        // If masked, wait for some time past the max latency of the EDN agent in case
-        // an EDN request is sent right as CmdProcess is seen by the KMAC.
-        cfg.edn_clk_rst_vif.wait_clks_or_rst(2 * cfg.m_edn_pull_agent_cfgs[0].device_delay_max);
-        cfg.clk_rst_vif.wait_clks_or_rst(1000);
-      end else begin
-        cfg.clk_rst_vif.wait_clks_or_rst(150);
-      end
-
+      // Wait for hashing to finish, which with masking includes any PRNG reseeds from EDN, then
+      // check that `kmac_done` is set. As for the interrupt pin above, wait a few cycles before
+      // the check.
+      csr_spinwait(.ptr(ral.intr_state.kmac_done), .exp_data(1'b1), .backdoor(1'b1),
+                   .spinwait_delay_ns(cfg.clk_rst_vif.clk_period_ps / 1000));
+      cfg.clk_rst_vif.wait_clks_or_rst(5);
       if (is_in_reset()) return;
       csr_rd_check(.ptr(ral.intr_state.kmac_done), .compare_value(1'b1));
     end
