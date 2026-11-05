@@ -42,13 +42,25 @@ class mbx_doe_intr_msg_vseq extends mbx_base_vseq;
     end
   endtask
 
+  // Poll DOE_INTR_MSG_ADDR on the RoT side until its MSB differs from that of prev_addr, which
+  // marks a new pair from the SoC side, and return that address in new_addr. Every poll before
+  // then must return the whole of prev_addr.
+  task await_new_addr(uvm_reg_data_t prev_addr, output uvm_reg_data_t new_addr);
+    forever begin
+      csr_rd(ral.doe_intr_msg_addr, new_addr);
+      if (new_addr[top_pkg::TL_DW-1] != prev_addr[top_pkg::TL_DW-1]) begin
+        break;
+      end
+      `DV_CHECK_EQ(new_addr, prev_addr, "DOE_INTR_MSG_ADDR changed without toggling its MSB")
+    end
+  endtask
+
   // Retrieve and check the randomized data on the RoT side.
   task check_data;
     uvm_reg_data_t act_addr, act_data;
+    uvm_reg_data_t prev_addr = ral.doe_intr_msg_addr.get_reset();
     for (int unsigned i = 0; i < NumRandWords; i++) begin
-      // Await a change in the MSB of the address indicating the availability of a new value pair.
-      do csr_rd(ral.doe_intr_msg_addr, act_addr);
-      while (act_addr[top_pkg::TL_DW-1] == i[0]); // When the MSB changes the sequence has advanced.
+      await_new_addr(prev_addr, act_addr);
       // The data was sent before the address, so it should already be valid.
       csr_rd(ral.doe_intr_msg_data, act_data);
       pair_read.put();
@@ -58,6 +70,7 @@ class mbx_doe_intr_msg_vseq extends mbx_base_vseq;
       // the RoT and SoC sides.
       `DV_CHECK_EQ(act_addr, {!i[0], addr[i]}, "DOE_INTR_MSG_ADDR does not have the expected value")
       `DV_CHECK_EQ(act_data, data[i], "DOE_INTR_MSG_DATA does not have the expected value")
+      prev_addr = {!i[0], addr[i]};
     end
   endtask
 

@@ -85,6 +85,8 @@
             - Supply a stream of randomized data to SOC_DOE_INTR_MSG_ADDR/DATA, writing each new
               pair only after the RoT side has read the previous one.
             - Read and check the randomized data on the RoT side.
+            - While waiting for a new pair, check that DOE_INTR_MSG_ADDR still reads the previous
+              address.
             '''
       stage: V2
       tests: ["mbx_doe_intr_msg"]
