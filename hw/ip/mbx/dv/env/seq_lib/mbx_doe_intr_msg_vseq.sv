@@ -20,6 +20,9 @@ class mbx_doe_intr_msg_vseq extends mbx_base_vseq;
   rand bit [top_pkg::TL_DW-2:0] addr[NumRandWords]; // Leave MSB unused, to indicate changes.
   rand bit [top_pkg::TL_DW-1:0] data[NumRandWords]; // Randomize all data bits.
 
+  // The registers have no handshake, so hold each pair until the RoT has read it.
+  semaphore pair_read;
+
   // Send the randomized data from the SoC side.
   task send_data;
     uvm_reg_data_t init_val;
@@ -33,9 +36,9 @@ class mbx_doe_intr_msg_vseq extends mbx_base_vseq;
       csr_wr(m_mbx_soc_ral.soc_doe_intr_msg_data, data[i]);
       // Supply the address and toggle the MSB of the register to mark the change.
       csr_wr(m_mbx_soc_ral.soc_doe_intr_msg_addr, {!i[0], addr[i]});
-      // This is pretty arbitrary but must exceed the maximum delays in CSR accesses so that
-      // the RoT side doesn't miss anything.
-      delay($urandom_range('h3f, 'h20));
+      pair_read.get();
+      // Vary the number of RoT polls between pairs.
+      delay($urandom_range('h3f, 0));
     end
   endtask
 
@@ -48,6 +51,7 @@ class mbx_doe_intr_msg_vseq extends mbx_base_vseq;
       while (act_addr[top_pkg::TL_DW-1] == i[0]); // When the MSB changes the sequence has advanced.
       // The data was sent before the address, so it should already be valid.
       csr_rd(ral.doe_intr_msg_data, act_data);
+      pair_read.put();
       // Check both values against expectations.
       // TODO: Ideally we'd leave the scoreboard to check against a prediction but presently we
       // there is no loosely-timed model of register changes and the values can briefly differ on
@@ -59,6 +63,7 @@ class mbx_doe_intr_msg_vseq extends mbx_base_vseq;
 
   virtual task body();
     `uvm_info(`gfn, "body -- doe_intr_msg test -- Start", UVM_DEBUG)
+    pair_read = new(0);
     fork
       send_data();
       check_data();
