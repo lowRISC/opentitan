@@ -9,7 +9,14 @@ class dma_stress_all_vseq extends dma_generic_vseq;
 
   // Constrain number of iterations and transactions in each iteration
   constraint transactions_c {num_txns inside {[10:40]};}
-  constraint num_iters_c {num_iters inside {[5:20]};}
+  // Use one iteration when the caller owns resets; iterations need a reset between them
+  constraint num_iters_c {
+    if (do_apply_reset) {
+      num_iters inside {[5:20]};
+    } else {
+      num_iters == 1;
+    }
+  }
 
   bit operating;
 
