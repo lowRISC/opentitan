@@ -85,13 +85,23 @@ class aes_base_vseq extends cip_base_vseq #(
     end
 
     // initialize control register
-    aes_ctrl[1:0]  = aes_pkg::AES_ENC;   // 2'b01
-    aes_ctrl[7:2]  = aes_pkg::AES_ECB;   // 6'b00_0001
-    aes_ctrl[10:8] = aes_pkg::AES_128;   // 3'b001
+    aes_ctrl[1:0]   = aes_pkg::AES_ENC;  // 2'b01
+    aes_ctrl[7:2]   = aes_pkg::AES_ECB;  // 6'b00_0001
+    aes_ctrl[10:8]  = aes_pkg::AES_128;  // 3'b001
+    aes_ctrl[14:12] = aes_pkg::PER_1;    // 3'b001
     csr_wr(.ptr(ral.ctrl_shadowed), .value(aes_ctrl), .en_shadow_wr(1'b1), .blocking(1));
     if (cfg.under_reset) begin
       return;
     end
+
+    // Nothing else predicts this write with the scoreboard disabled, and setup_dut skips fields
+    // whose mirrors match the next message.
+    void'(ral.ctrl_shadowed.operation.predict(aes_ctrl[1:0]));
+    void'(ral.ctrl_shadowed.mode.predict(aes_ctrl[7:2]));
+    void'(ral.ctrl_shadowed.key_len.predict(aes_ctrl[10:8]));
+    void'(ral.ctrl_shadowed.sideload.predict(aes_ctrl[11]));
+    void'(ral.ctrl_shadowed.prng_reseed_rate.predict(aes_ctrl[14:12]));
+    void'(ral.ctrl_shadowed.manual_operation.predict(aes_ctrl[15]));
 
     csr_spinwait(.ptr(ral.status.idle), .exp_data(1'b1));
     if (cfg.under_reset) begin
