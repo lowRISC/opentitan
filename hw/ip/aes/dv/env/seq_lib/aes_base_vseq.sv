@@ -423,6 +423,13 @@ class aes_base_vseq extends cip_base_vseq #(
           phase_prev.name(), phase.name()), UVM_MEDIUM)
       `uvm_info(`gfn, $sformatf("Writing num_bytes_valid %0d", num_bytes), UVM_MEDIUM)
       csr_wr(.ptr(ral.ctrl_gcm_shadowed), .value(ctrl_gcm), .en_shadow_wr(1'b1), .blocking(1));
+      if (cfg.under_reset) begin
+        return;
+      end
+
+      // Nothing else predicts this write when the scoreboard is disabled
+      void'(ral.ctrl_gcm_shadowed.phase.predict(phase));
+      void'(ral.ctrl_gcm_shadowed.num_valid_bytes.predict(num_bytes));
     end else if (num_bytes != num_bytes_wr) begin
       // Reflect the resolution of invalid values in the abstraction class and update the mirrored
       // values.
