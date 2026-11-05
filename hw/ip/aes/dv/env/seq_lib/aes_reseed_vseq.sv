@@ -97,6 +97,22 @@ class aes_reseed_vseq extends aes_base_vseq;
       `uvm_error(`gfn, "entropy_masking_req should not have been set.")
   endtask
 
+  // Wait for a negative clock edge or cfg.under_reset. With rst_n low, wait_n_clks_or_rst returns
+  // at once, so polling can starve the scoreboard process that sets cfg.under_reset on reset.
+  local task wait_n_clk_or_under_reset();
+    fork begin : isolation_fork
+      fork
+        begin : wait_clk
+          cfg.clk_rst_vif.wait_n_clks(1);
+        end : wait_clk
+        begin : wait_reset
+          wait (cfg.under_reset);
+        end : wait_reset
+      join_any
+      disable fork;
+    end : isolation_fork join
+  endtask : wait_n_clk_or_under_reset
+
   // Trigger reseed by writing a new key to the initial key registers. In case
   // KEY_TOUCH_FORCES_RESEED is not set, no reseed operation is supposed to be triggered. The
   // default configuration written after reset is not using the sideload interface for the key.
@@ -168,7 +184,7 @@ class aes_reseed_vseq extends aes_base_vseq;
           end
           begin
             while (!sideload_valid && !cfg.under_reset) begin
-              cfg.clk_rst_vif.wait_n_clks_or_rst(1);
+              wait_n_clk_or_under_reset();
               sideload_valid = snoop_sideload_valid();
             end
           end
@@ -180,8 +196,7 @@ class aes_reseed_vseq extends aes_base_vseq;
       // Enable sideload by writing to CTRL_SHADOWED, doing repeated backdoor reads of the sideload
       // valid flag and clearing sideload_valid if it becomes false.
       //
-      // If reset is asserted, set_sideload will exit and the first process will set
-      // sideload_enabled, causing the second process to complete.
+      // On reset, set_sideload returns and the polling process stops on cfg.under_reset.
       fork
         // Enable sideload.
         begin
@@ -193,11 +208,10 @@ class aes_reseed_vseq extends aes_base_vseq;
         // This detection is a backdoor HDL access, which we perform on negative edges of the clock
         // to avoid racing with the posedge state updates.
         //
-        // If reset is asserted, this process will finish immediately, because set_sideload will
-        // exit in the other process, causing that process to set sideload_enabled.
+        // The scoreboard signals reset through cfg.under_reset.
         begin
-          while (sideload_valid && !sideload_enabled) begin
-            cfg.clk_rst_vif.wait_n_clks_or_rst(1);
+          while (sideload_valid && !sideload_enabled && !cfg.under_reset) begin
+            wait_n_clk_or_under_reset();
             sideload_valid = snoop_sideload_valid();
           end
         end
@@ -270,7 +284,7 @@ class aes_reseed_vseq extends aes_base_vseq;
     end
 
     while (!finished_all_msgs && !cfg.under_reset) begin
-      cfg.clk_rst_vif.wait_n_clks_or_rst(1);
+      wait_n_clk_or_under_reset();
       if (cfg.under_reset) return;
 
       if (`EN_MASKING) begin
