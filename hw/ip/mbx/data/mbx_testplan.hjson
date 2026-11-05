@@ -82,8 +82,8 @@
             Exercise the DOE_INTR_MSG_ADDR and DOE_INTR_MSG_DATA registers on the RoT- and SoC sides.
             These two registers simply convey read only data from the SoC to the RoT.
 
-            - Supply a stream of randomized data to SOC_DOE_INTR_MSG_ADDR/DATA at a sufficiently
-              low rate that they may be reliably sampled on the RoT side.
+            - Supply a stream of randomized data to SOC_DOE_INTR_MSG_ADDR/DATA, writing each new
+              pair only after the RoT side has read the previous one.
             - Read and check the randomized data on the RoT side.
             '''
       stage: V2
