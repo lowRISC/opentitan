@@ -688,8 +688,8 @@ class aes_scoreboard extends cip_base_scoreboard #(
           // is still idle, no message did actually go through the DUT and we can skip incrementing
           // the counter. The only exception is if all messages were corrupted. The DUT doesn't
           // produce any output in this case.
-          if ((msg_state != MSG_IDLE) || (cfg.num_messages == cfg.num_corrupt_messages)) begin
-            cfg.num_messages_tot += cfg.num_messages;
+          if ((msg_state != MSG_IDLE) || (cfg.num_messages_exp == cfg.num_corrupt_messages)) begin
+            cfg.num_messages_tot += cfg.num_messages_exp;
           end
           wait_fifo_empty();
           cfg.finish_message = 0;
