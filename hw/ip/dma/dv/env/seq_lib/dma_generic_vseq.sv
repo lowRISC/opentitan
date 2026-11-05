@@ -51,9 +51,16 @@ class dma_generic_vseq extends dma_base_vseq;
 
   // Function : Re-randomization of address ranges
   function void randomize_iter_config(ref dma_seq_item dma_config);
-    // We have just reset the device, so we may now try randomizing the memory range until such
-    // time as we choose to lock it.
-    set_memory_range_randomization(dma_config, 1);
+    // Only reset unlocks the memory range. With do_apply_reset cleared, a previous run may have
+    // left it locked, so reuse its values.
+    if (mubi4_t'(ral.range_regwen.regwen.get_mirrored_value()) == MuBi4True) begin
+      set_memory_range_randomization(dma_config, 1);
+    end else begin
+      dma_config.mem_range_base  = ral.enabled_memory_range_base.get_mirrored_value();
+      dma_config.mem_range_limit = ral.enabled_memory_range_limit.get_mirrored_value();
+      dma_config.mem_range_valid = ral.range_valid.get_mirrored_value();
+      set_memory_range_randomization(dma_config, 0);
+    end
 
     randomize_config(dma_config);
 
@@ -325,8 +332,11 @@ class dma_generic_vseq extends dma_base_vseq;
       // Notification that this iteration is ending, and the DUT is about to be reset
       ending_iter(i, num_iters);
 
-      apply_resets_concurrently();
-      delay(10);
+      // The caller owns resets when do_apply_reset is clear
+      if (do_apply_reset) begin
+        apply_resets_concurrently();
+        delay(10);
+      end
       // Reset config
       dma_config.reset_config();
       clear_memory();
