@@ -694,6 +694,7 @@ class dma_scoreboard extends cip_base_scoreboard #(
     exp_bytes_transferred = 0;
     num_bytes_transferred = 0;
     num_bytes_checked = 0;
+    exp_digest = '{default:0};
     src_tl_error_detected = 0;
     dst_tl_error_detected = 0;
     abort_via_reg_write = 0;
