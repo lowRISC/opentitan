@@ -917,6 +917,10 @@ class aes_base_vseq extends cip_base_vseq #(
         status_fsm(cfg_item, data_item, new_msg, manual_operation,
                    sideload_en, return_on_idle, 0, status, rst_set);
         if (cfg.under_reset) return;
+        // A fatal-alert reset leaves status_fsm with pre-reset STATUS; do not use it
+        if (rst_set && !global_reset) begin
+          break;
+        end
 
         // From now on, DV always waits for the DUT to be idle and to accept new input data.
         return_on_idle = 0;
@@ -1008,6 +1012,10 @@ class aes_base_vseq extends cip_base_vseq #(
         status_fsm(cfg_item, data_item, new_msg,
                    manual_operation, sideload_en, return_on_idle, 0, status, rst_set);
         if (cfg.under_reset) return;
+        // Ignore pre-reset STATUS after a fatal-alert reset
+        if (rst_set && !global_reset) begin
+          break;
+        end
 
         return_on_idle = 0;
         read  = ($urandom_range(0, 100) <= read_prob);
@@ -1593,6 +1601,13 @@ class aes_base_vseq extends cip_base_vseq #(
           end
         end
       join
+
+      // A fatal-alert reset in send_msg also resets the scoreboard and ends this message's output,
+      // so expect only queued messages
+      if (rst_set && !global_reset) begin
+        aes_item_queue.delete();
+        cfg.num_messages_exp = message_queue.size();
+      end
 
       // Clear key_rdy again for the next loop
       key_rdy = 0;
