@@ -78,36 +78,85 @@ class aes_base_vseq extends cip_base_vseq #(
     // Lock and check locking of auxiliary control register (1) or not (0).
     bit lock_ctrl_aux = $urandom_range(0, 1);
     `uvm_info(`gfn, $sformatf("\n\t ----| CHECKING FOR IDLE"), UVM_HIGH)
+    // A reset can end a blocking CSR access early; stop before using the TL data it returns
     csr_spinwait(.ptr(ral.status.idle) , .exp_data(1'b1));
+    if (cfg.under_reset) begin
+      return;
+    end
+
     // initialize control register
     aes_ctrl[1:0]  = aes_pkg::AES_ENC;   // 2'b01
     aes_ctrl[7:2]  = aes_pkg::AES_ECB;   // 6'b00_0001
     aes_ctrl[10:8] = aes_pkg::AES_128;   // 3'b001
     csr_wr(.ptr(ral.ctrl_shadowed), .value(aes_ctrl), .en_shadow_wr(1'b1), .blocking(1));
+    if (cfg.under_reset) begin
+      return;
+    end
+
     csr_spinwait(.ptr(ral.status.idle), .exp_data(1'b1));
+    if (cfg.under_reset) begin
+      return;
+    end
+
     csr_rd(.ptr(ral.ctrl_shadowed), .value(aes_ctrl), .blocking(1));
+    if (cfg.under_reset) begin
+      return;
+    end
+
     // Write auxiliary control register and make sure the update went through, i.e., the register
     // isn't locked already.
     csr_wr(.ptr(ral.ctrl_aux_shadowed.key_touch_forces_reseed), .value(cfg.do_reseed),
         .en_shadow_wr(1'b1), .blocking(1));
+    if (cfg.under_reset) begin
+      return;
+    end
+
     csr_rd(.ptr(ral.ctrl_aux_shadowed), .value(aes_ctrl_aux), .blocking(1));
+    if (cfg.under_reset) begin
+      return;
+    end
+
     `DV_CHECK_FATAL(aes_ctrl_aux[0] == cfg.do_reseed);
     // Lock auxiliary control register and try overwriting it afterwards.
     if (lock_ctrl_aux) begin
       `uvm_info(`gfn, "Locking auxiliary control register", UVM_MEDIUM)
       set_regwen(0);
+      if (cfg.under_reset) begin
+        return;
+      end
+
       `uvm_info(`gfn, "Try overwriting locked auxiliary control register", UVM_MEDIUM)
       csr_wr(.ptr(ral.ctrl_aux_shadowed.key_touch_forces_reseed), .value(!cfg.do_reseed),
           .en_shadow_wr(1'b1), .blocking(1));
+      if (cfg.under_reset) begin
+        return;
+      end
+
       // Read the current value back to ensure the contents of the register didn't change.
       csr_rd(.ptr(ral.ctrl_aux_shadowed), .value(aes_ctrl_aux), .blocking(1));
+      if (cfg.under_reset) begin
+        return;
+      end
+
       `DV_CHECK_FATAL(aes_ctrl_aux[0] == cfg.do_reseed);
       // Try unlocking the auxiliary control register and overwriting it afterwards. This is not
       // possible either as the lock persists until the next reset.
       set_regwen(1);
+      if (cfg.under_reset) begin
+        return;
+      end
+
       csr_wr(.ptr(ral.ctrl_aux_shadowed.key_touch_forces_reseed), .value(!cfg.do_reseed),
           .en_shadow_wr(1'b1), .blocking(1));
+      if (cfg.under_reset) begin
+        return;
+      end
+
       csr_rd(.ptr(ral.ctrl_aux_shadowed), .value(aes_ctrl_aux), .blocking(1));
+      if (cfg.under_reset) begin
+        return;
+      end
+
       `DV_CHECK_FATAL(aes_ctrl_aux[0] == cfg.do_reseed);
     end else begin
       // Don't lock it. This is the default value after reset. The write is mostly for coverage.
