@@ -138,6 +138,9 @@ class aes_env_cfg extends cip_base_env_cfg #(.RAL_T(aes_reg_block_extended));
   // keep track of:
   // - total number of expected messages
   int                num_messages_tot           = 0;
+  // - messages added to num_messages_tot at sequence end: num_messages, or the queued count after a
+  //   fault-recovery reset
+  int                num_messages_exp           = 0;
   // - number of messages that was selected to be corrupt
   //   these should be excluded from the num_messages count
   //   when checking that all messages was processed

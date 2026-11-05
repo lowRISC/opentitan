@@ -1725,6 +1725,7 @@ class aes_base_vseq extends cip_base_vseq #(
 
   function void generate_message_queue();
     aes_message_item cloned_message;
+    cfg.num_messages_exp = cfg.num_messages;
     for (int i=0; i < cfg.num_messages; i++) begin
       `DV_CHECK_RANDOMIZE_FATAL(aes_message)
       // For errors in the mode field, the DUT will not produce any output. Such messages are
