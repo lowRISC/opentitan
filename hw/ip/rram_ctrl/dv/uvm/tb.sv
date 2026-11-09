@@ -27,16 +27,11 @@ module tb;
   clk_rst_if                    clk_rst_if    (.clk(clk),     .rst_n(rst_n));
   clk_rst_if                    otp_clk_rst_if(.clk(clk_otp), .rst_n(rst_otp_n));
   nvm_otp_key_if                otp_key_if    (.clk_i(clk_otp), .rst_ni(rst_otp_n));
+  otp_macro_if                  otp_macro_if  (.clk_i(clk_otp), .rst_ni(rst_otp_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if       (interrupts);
 
   rram_ctrl_pkg::rram_macro_req_t rram_req;
   rram_ctrl_pkg::rram_macro_rsp_t rram_rsp;
-
-  otp_ctrl_macro_pkg::otp_ctrl_macro_req_t otp_macro_req;
-  otp_ctrl_macro_pkg::otp_ctrl_macro_rsp_t otp_macro_rsp;
-
-  // Not driven by anything real yet - the DUT never sees a macro response.
-  assign otp_macro_req = '{valid: 1'b0, cmd: otp_ctrl_macro_pkg::Init, default: '0};
 
   `DV_ALERT_IF_CONNECT()
 
@@ -68,8 +63,8 @@ module tb;
     .host_tl_o(host_tl_d2h),
 
     // otp interface
-    .otp_macro_i(otp_macro_req),
-    .otp_macro_o(otp_macro_rsp),
+    .otp_macro_i(otp_macro_if.req),
+    .otp_macro_o(otp_macro_if.rsp),
     .otp_key_i  (otp_key_if.rsp),
     .otp_key_o  (otp_key_if.req),
 
@@ -135,6 +130,7 @@ module tb;
 
   initial begin
     import rram_ctrl_bkdr_util_pkg::rram_ctrl_bkdr_util;
+    import rram_ctrl_bkdr_util_pkg::rram_ctrl_otp_bkdr_util;
 
     // Array paths and sizes of the mapped rram_macro.
     static rram_ctrl_bkdr_util data_bkdr_util;
@@ -147,10 +143,15 @@ module tb;
     static int unsigned info_nwords = $size(`RRAM_INFO_MEM_HIER);
     static int unsigned info_nbits = $bits(`RRAM_INFO_MEM_HIER);
 
+    static rram_ctrl_otp_bkdr_util otp_bkdr_util;
+
     data_bkdr_util = new("data_bkdr_util", data_bkdr_path, data_nwords, data_nbits,
                          mem_bkdr_util_pkg::ErrDetectionNone);
     info_bkdr_util = new("info_bkdr_util", info_bkdr_path, info_nwords, info_nbits,
                          mem_bkdr_util_pkg::ErrDetectionNone);
+    // OTP is stored in the data array, so its backdoor uses the same path and sizes.
+    otp_bkdr_util = new("otp_bkdr_util", data_bkdr_path, data_nwords, data_nbits,
+                        mem_bkdr_util_pkg::ErrDetectionNone);
 
     otp_clk_rst_if.set_freq_mhz(OTP_CLK_FREQ_MHZ);
     clk_rst_if.set_active();
@@ -166,9 +167,11 @@ module tb;
     uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_host*", "vif", host_tl_if);
     uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_prim*", "vif", prim_tl_if);
     uvm_config_db#(virtual nvm_otp_key_if)::set(null, "*.env", "otp_key_vif", otp_key_if);
+    uvm_config_db#(virtual otp_macro_if)::set(null, "*.env", "otp_macro_vif", otp_macro_if);
 
     uvm_config_db#(rram_ctrl_bkdr_util)::set(null, "*.env", "data_bkdr_util", data_bkdr_util);
     uvm_config_db#(rram_ctrl_bkdr_util)::set(null, "*.env", "info_bkdr_util", info_bkdr_util);
+    uvm_config_db#(rram_ctrl_otp_bkdr_util)::set(null, "*.env", "otp_bkdr_util", otp_bkdr_util);
 
     uvm_config_db#(int unsigned)::set(null, "*.env", "WrFifoDepth", WrFifoDepth);
     uvm_config_db#(int unsigned)::set(null, "*.env", "RdFifoDepth", RdFifoDepth);
