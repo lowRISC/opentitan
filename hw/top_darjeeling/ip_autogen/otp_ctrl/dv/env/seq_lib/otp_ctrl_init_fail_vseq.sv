@@ -152,9 +152,17 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
         check_otp_fatal_err("fatal_check_error", exp_status, exp_partition_status);
       end else if ($urandom_range(0, 1)) begin
 
-        // Randomly force ECC reg in sw partitions to create a check failure.
-        // Totally three sw partitions, and each bit indexes a partition.
-        bit [NumPartUnbuf-1:0] sw_check_fail = $urandom_range(1, (1'b1<<NumPartUnbuf)-1);
+        // Randomly force ECC reg in sw partitions to create a check failure. Each bit indexes an
+        // unbuffered partition, and only those with a SW digest have an ECC register that OTP init
+        // checks.
+        bit [NumPartUnbuf-1:0] sw_digest_parts;
+        bit [NumPartUnbuf-1:0] sw_check_fail;
+        foreach (sw_digest_parts[i]) begin
+          sw_digest_parts[i] = PartInfo[i].sw_digest;
+        end
+        `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(sw_check_fail,
+                                           sw_check_fail != '0;
+                                           (sw_check_fail & ~sw_digest_parts) == '0;)
         cfg.otp_ctrl_vif.force_sw_check_fail(sw_check_fail);
         `uvm_info(`gfn, $sformatf("OTP_init SW ECC check failure with index %0h", sw_check_fail),
                   UVM_LOW)
