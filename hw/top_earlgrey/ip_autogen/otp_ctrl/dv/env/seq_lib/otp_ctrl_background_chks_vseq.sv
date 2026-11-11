@@ -53,9 +53,11 @@ class otp_ctrl_background_chks_vseq extends otp_ctrl_dai_lock_vseq;
       csr_wr(ral.check_timeout, $urandom_range(1, 5));
       `uvm_info(`gfn, "trigger check timeout error", UVM_LOW)
 
-      // Wait for fatal alert
+      // Wait for fatal alert. A ping response also raises alert_p, so wait for an alert that is not
+      // one.
       `DV_SPINWAIT_EXIT(
-         wait(cfg.m_alert_agent_cfgs["fatal_check_error"].vif.alert_tx_final.alert_p);,
+         wait(cfg.m_alert_agent_cfgs["fatal_check_error"].vif.alert_tx_final.alert_p === 1'b1 &&
+              !cfg.m_alert_agent_cfgs["fatal_check_error"].vif.ping_pending);,
          cfg.clk_rst_vif.wait_clks_or_rst(check_wait_cycles);,
          $sformatf("Timeout waiting for alert %0s", "fatal_check_error"))
       if (is_in_reset()) return;
