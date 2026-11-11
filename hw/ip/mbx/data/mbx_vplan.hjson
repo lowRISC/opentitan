@@ -1,0 +1,1005 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// mbx block-level vPlan, for DVPlan, with the default parameters and no RACL.
+//
+// Reference documents:
+//   mbx_spec        hw/ip/mbx/README.md
+//   mbx_regs        hw/ip/mbx/doc/registers.md
+//   mbx_if          hw/ip/mbx/doc/interfaces.md
+//   mbx_guide       hw/ip/mbx/doc/programmers_guide.md
+//   mbx_theory      hw/ip/mbx/doc/theory_of_operation.md
+//   comportability  doc/contributing/hw/comportability/README.md
+//   tlul            hw/ip/tlul/README.md
+//   sec_cm          doc/contributing/dv/sec_cm_dv_framework/README.md
+{
+    mbx:
+    {
+        Reference:
+            '''
+            mbx_spec#overview
+            mbx_spec#features
+            '''
+        Node_Type: dut_name
+
+        ///////////////////////////////////////////////////////////////////////
+        // Interfaces                                                        //
+        ///////////////////////////////////////////////////////////////////////
+        interfaces:
+        {
+            Description: Protocol compliance and signal-level behaviour at the ports of the mailbox IP.
+            Node_Type: section_title
+
+            core_tl:
+            {
+                Description: The core TL-UL device port (core_tl_d).
+                Node_Type: section_title
+
+                core_tl_protocol:
+                {
+                    Reference: tlul#overview
+                    Description: Every request on core_tl_d gets exactly one response that follows the TL-UL rules, under random valid and ready timing and with several requests outstanding.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.u_core_tlul_assert_device
+                    ]
+                }
+                core_tl_csr_access:
+                {
+                    Reference: mbx_regs#summary-of-the-core-interfaces-registers
+                    Description: Every core register reads back with the access policy, writable fields and lock the register description gives it, with full and partial word accesses.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        testcase:mbx_csr_rw
+                        testcase:mbx_csr_bit_bash
+                        testcase:mbx_csr_aliasing
+                        testcase:mbx_csr_mem_rw_with_rand_reset
+                    ]
+                }
+                core_tl_errors:
+                {
+                    Reference: tlul#explicit-error-cases
+                    Description: An access to a core address with no register, or a narrower write to a core register, gets an error response and changes no register.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+            }
+            soc_tl:
+            {
+                Description: The SoC TL-UL device port (soc_tl_d).
+                Node_Type: section_title
+
+                soc_tl_protocol:
+                {
+                    Reference:
+                        '''
+                        tlul#overview
+                        mbx_theory#mailbox-basics
+                        '''
+                    Description: Every request on soc_tl_d gets exactly one response that follows the TL-UL rules, under random valid and ready timing and with several requests outstanding.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.u_soc_tlul_assert_device
+                    ]
+                }
+                soc_tl_csr_access:
+                {
+                    Reference: mbx_regs#summary-of-the-soc-interfaces-registers
+                    Description: Every SoC register reads back with the access policy and writable fields the register description gives it, with full and partial word accesses.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        testcase:mbx_csr_rw
+                        testcase:mbx_csr_bit_bash
+                        testcase:mbx_csr_aliasing
+                        testcase:mbx_csr_mem_rw_with_rand_reset
+                    ]
+                }
+                soc_tl_errors:
+                {
+                    Reference: tlul#explicit-error-cases
+                    Description: An access to a SoC address with no register, or a narrower write to a SoC register, gets an error response and changes no register.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                soc_low_offsets:
+                {
+                    Reference:
+                        '''
+                        mbx_theory#external-doe-registers
+                        mbx_regs#summary-of-the-soc-interfaces-registers
+                        '''
+                    Description: Accesses to SoC offsets 0x0 and 0x4 get an error response.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 0
+                }
+            }
+            sram_tl:
+            {
+                Description: The TL-UL host port to the SRAM (sram_tl_h).
+                Node_Type: section_title
+
+                sram_tl_protocol:
+                {
+                    Reference:
+                        '''
+                        tlul#overview
+                        mbx_spec#features
+                        '''
+                    Description: Every request the mailbox IP issues on sram_tl_h is a full-word access that follows the TL-UL host rules, under random ready and response timing, including zero-delay responses.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.u_sram_tlul_assert_core
+                    ]
+                }
+                sram_tl_error_response:
+                {
+                    Reference:
+                        '''
+                        mbx_if#security-alerts
+                        mbx_guide#errors
+                        '''
+                    Description: An error response on sram_tl_h, during a request or during a response, raises recov_fault and nothing else. The error bit stays clear and the request or the response goes on.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+            }
+            interrupts:
+            {
+                Description: The three core interrupts (intr_mbx_ready_o, intr_mbx_abort_o and intr_mbx_error_o).
+                Node_Type: section_title
+
+                intr_mbx_ready:
+                {
+                    Reference:
+                        '''
+                        mbx_if#interrupts
+                        mbx_guide#request-message-from-soc-to-rot
+                        '''
+                    Description: INTR_STATE.MBX_READY is set when the requester writes GO after at least one DWORD of a request, and at no other time apart from INTR_TEST.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.MbxReadySetByGo_A
+                    ]
+                }
+                intr_mbx_abort:
+                {
+                    Reference:
+                        '''
+                        mbx_if#interrupts
+                        mbx_guide#abort-mechanism
+                        '''
+                    Description: INTR_STATE.MBX_ABORT is set when the requester writes 1 to SOC_CONTROL.ABORT, and at no other time apart from INTR_TEST.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.MbxAbortSetBySocAbort_A
+                    ]
+                }
+                intr_mbx_error:
+                {
+                    Reference:
+                        '''
+                        mbx_if#interrupts
+                        mbx_regs#control
+                        mbx_guide#errors
+                        '''
+                    Description: INTR_STATE.MBX_ERROR is set when the mailbox IP sets the error bit itself, on a WDATA write with the Inbox full, and at no other time apart from INTR_TEST. A firmware write of 1 to CONTROL.ERROR does not set it.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.MbxErrorSetByInboxFull_A
+                    ]
+                }
+                intr_common:
+                {
+                    Reference: comportability#interrupts-per-module
+                    Description: Each interrupt pin is high exactly while its INTR_STATE bit and its INTR_ENABLE bit are both set, a write of 1 to INTR_STATE clears an event, and INTR_TEST sets INTR_STATE for each interrupt.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:cip_base_pkg::intr_cg
+                        functional:cip_base_pkg::intr_test_cg
+                        functional:cip_base_pkg::intr_pins_cg
+                    ]
+                }
+                intr_fw_abort_clear:
+                {
+                    Reference:
+                        '''
+                        mbx_regs#intr_state
+                        mbx_regs#control
+                        mbx_guide#firmware-initiated-reset
+                        '''
+                    Description: A firmware write of 1 to CONTROL.ABORT clears the three INTR_STATE bits, with or without a SoC abort pending.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 0
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.FwAbortClearsIntrState_A
+                    ]
+                }
+            }
+            alerts:
+            {
+                Description: The two alerts (fatal_fault and recov_fault). What raises each one lives under security and under sram_tl.
+                Node_Type: section_title
+
+                alert_test:
+                {
+                    Reference:
+                        '''
+                        comportability#alerts-per-module
+                        mbx_if#security-alerts
+                        mbx_regs#alert_test
+                        '''
+                    Description: A write of 1 to each ALERT_TEST field sends one alert of that kind, until a write of 0 to ALERT_TEST.REGWEN disables alert testing until reset.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        testcase:mbx_alert_test
+                    ]
+                }
+            }
+            doe_outputs:
+            {
+                Description: The DOE outputs (doe_intr_o, doe_intr_en_o, doe_intr_support_o and doe_async_msg_support_o).
+                Node_Type: section_title
+
+                doe_intr_pins:
+                {
+                    Reference:
+                        '''
+                        mbx_if#inter-module-signals
+                        mbx_regs#soc_control
+                        mbx_regs#soc_status
+                        mbx_theory#doe-signals
+                        '''
+                    Description: doe_intr_en_o follows SOC_CONTROL.DOE_INTR_EN, and doe_intr_o signals the DOE interrupt events.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 0
+                }
+                doe_support_pins:
+                {
+                    Reference:
+                        '''
+                        mbx_if#inter-module-signals
+                        mbx_theory#doe-signals
+                        '''
+                    Description: doe_intr_support_o and doe_async_msg_support_o hold constant values.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 0
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.DoeIntrSupportCorrect_A
+                        assert:mbx.u_mbx_assert.DoeAsyncMsgSupportCorrect_A
+                    ]
+                }
+            }
+            clk_rst:
+            {
+                Description: The clock clk_i and the reset rst_ni.
+                Node_Type: section_title
+
+                reset_values:
+                {
+                    Reference:
+                        '''
+                        mbx_regs#summary-of-the-core-interfaces-registers
+                        mbx_regs#summary-of-the-soc-interfaces-registers
+                        '''
+                    Description: Out of reset every register reads its reset value from the register description, with STATUS.BUSY and SOC_STATUS.BUSY at 1 and ADDRESS_RANGE_REGWEN at MuBi4True.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        testcase:mbx_csr_hw_reset
+                    ]
+                }
+                reset_mid_transfer:
+                {
+                    Reference: mbx_regs#summary-of-the-core-interfaces-registers
+                    Description: A reset while a request is being written, after GO, while READY is set, while a response is being read, with a SoC abort pending and with the error bit set returns every register to its reset value, and once the ranges are valid again the next request and response complete normally.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        testcase:mbx_stress_all_with_rand_reset
+                        functional:mbx_env_pkg::mbx_reset_cg
+                    ]
+                }
+            }
+        }
+
+        ///////////////////////////////////////////////////////////////////////
+        // Functional features                                               //
+        ///////////////////////////////////////////////////////////////////////
+        functional_features:
+        {
+            Description: Behaviour observed from the ports, split into configuration, the request, the response, the DOE interrupt and the exception handling.
+            Node_Type: section_title
+
+            configuration:
+            {
+                Description: The Inbox and Outbox address ranges set up by the RoT firmware.
+                Node_Type: section_title
+
+                address_ranges:
+                {
+                    Reference:
+                        '''
+                        mbx_spec#features
+                        mbx_guide#initialization
+                        mbx_regs#inbound_base_address
+                        mbx_regs#inbound_limit_address
+                        mbx_regs#outbound_base_address
+                        mbx_regs#outbound_limit_address
+                        '''
+                    Description: The Inbox uses the DWORD addresses from INBOUND_BASE_ADDRESS to INBOUND_LIMIT_ADDRESS inclusive and the Outbox those from OUTBOUND_BASE_ADDRESS to OUTBOUND_LIMIT_ADDRESS inclusive, with bits 1:0 ignored, for ranges of one DWORD up to the largest the SRAM allows and with requests and responses that fill their range exactly.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_mem_range_cg.cr_imbx_base_X_ombx_base
+                        functional:mbx_env_pkg::mbx_mem_range_cg.cp_imbx_dwords
+                        functional:mbx_env_pkg::mbx_mem_range_cg.cp_ombx_dwords
+                        functional:mbx_env_pkg::mbx_mem_range_cg.cp_addr_low_bits
+                        functional:mbx_env_pkg::mbx_request_cg.cp_fills_inbox
+                        functional:mbx_env_pkg::mbx_response_cg.cp_fills_outbox
+                    ]
+                }
+                range_valid:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#initialization
+                        mbx_regs#address_range_valid
+                        mbx_regs#soc_status
+                        '''
+                    Description: Until ADDRESS_RANGE_VALID is set, SOC_STATUS.BUSY reads 1, WDATA writes are discarded and GO is ignored. Setting it clears BUSY.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                range_change_during_transfer:
+                {
+                    Reference:
+                        '''
+                        mbx_regs#address_range_valid
+                        mbx_regs#inbound_base_address
+                        mbx_guide#initialization
+                        mbx_guide#firmware-initiated-reset
+                        '''
+                    Description: Once a base or limit register has changed, or ADDRESS_RANGE_VALID has been cleared, while a request or a response is in progress, a firmware-initiated reset with valid ranges lets the next request and response complete normally.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Comment: A change during a transfer, a limit below its base and overlapping Inbox and Outbox ranges are firmware errors with an undefined result, so only the recovery is checked.
+                }
+            }
+            request:
+            {
+                Description: A request message from the SoC to the RoT.
+                Node_Type: section_title
+
+                request_write:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#request-message-from-soc-to-rot
+                        mbx_regs#wdata
+                        '''
+                    Description: Each full-word WDATA write while BUSY is clear stores its DWORD at the next Inbox address, starting at INBOUND_BASE_ADDRESS, for requests of one DWORD up to the size of the Inbox.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_request_cg
+                    ]
+                }
+                request_back_pressure:
+                {
+                    Reference:
+                        '''
+                        mbx_spec#features
+                        mbx_guide#request-message-from-soc-to-rot
+                        '''
+                    Description: When the SRAM accepts writes more slowly than the requester sends them, WDATA writes are held back and no DWORD is lost, duplicated or reordered.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                request_go:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#request-message-from-soc-to-rot
+                        mbx_regs#soc_control
+                        mbx_regs#soc_status
+                        '''
+                    Description: A write of 1 to SOC_CONTROL.GO after at least one DWORD sets SOC_STATUS.BUSY and raises mbx_ready, with every DWORD of the request already in the Inbox.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_soc_control_cg.cp_go
+                    ]
+                }
+                inbound_write_ptr:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#request-message-from-soc-to-rot
+                        mbx_regs#inbound_write_ptr
+                        '''
+                    Description: Once GO has been written, INBOUND_WRITE_PTR holds the address just beyond the final DWORD of the request, and it starts again from INBOUND_BASE_ADDRESS for each new request.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+            }
+            response:
+            {
+                Description: A response message from the RoT to the SoC.
+                Node_Type: section_title
+
+                response_available:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#collection-of-rot-response-message-by-soc
+                        mbx_regs#outbound_object_size
+                        mbx_regs#soc_status
+                        '''
+                    Description: A write of a size from 1 to 1024 DWORDs to OUTBOUND_OBJECT_SIZE sets SOC_STATUS.READY.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_object_size_cg
+                        functional:mbx_env_pkg::mbx_soc_status_cg.cp_ready
+                    ]
+                }
+                response_read:
+                {
+                    Reference: mbx_regs#rdata
+                    Description: While READY is set, each RDATA read returns the current DWORD of the response, starting at OUTBOUND_BASE_ADDRESS, and a full-word RDATA write of any value moves to the next DWORD, for responses of one DWORD up to 1024 DWORDs and with DWORDs read more than once before their acknowledging write.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_response_cg
+                    ]
+                }
+                response_back_pressure:
+                {
+                    Reference:
+                        '''
+                        mbx_spec#features
+                        mbx_regs#rdata
+                        '''
+                    Description: When the SRAM returns reads more slowly than the requester reads RDATA, RDATA accesses are held back and no DWORD is lost, duplicated or reordered.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                response_end:
+                {
+                    Reference: mbx_regs#soc_status
+                    Description: The RDATA write that acknowledges the final DWORD clears READY and BUSY together.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        assert:mbx.u_mbx_assert.ReadyBusyClearOnFinalAck_A
+                    ]
+                }
+                outbound_read_ptr:
+                {
+                    Reference: mbx_regs#outbound_read_ptr
+                    Description: OUTBOUND_READ_PTR starts at OUTBOUND_BASE_ADDRESS for each response and advances by one DWORD for each DWORD the requester acknowledges.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                object_size_limits:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#collection-of-rot-response-message-by-soc
+                        mbx_regs#outbound_object_size
+                        '''
+                    Description: A write of 0 to OUTBOUND_OBJECT_SIZE leaves READY clear and changes nothing else.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Comment: A size from 1025 to 2047 DWORDs is out of specification and not checked.
+                }
+            }
+            doe_interrupt:
+            {
+                Description: The DOE interrupt status, the asynchronous message and the interrupt message registers.
+                Node_Type: section_title
+
+                doe_intr_status:
+                {
+                    Reference: mbx_regs#soc_status
+                    Description: SOC_STATUS.DOE_INTR_STATUS is set on each Clear to Set transition of READY, ERROR and DOE_ASYNC_MSG_STATUS, and a write of 1 clears it, even with an event on the same clock edge.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_soc_status_cg.cp_doe_intr_status
+                    ]
+                }
+                async_msg:
+                {
+                    Reference:
+                        '''
+                        mbx_regs#control
+                        mbx_regs#soc_control
+                        mbx_regs#soc_status
+                        '''
+                    Description: With SOC_CONTROL.DOE_ASYNC_MSG_EN set, a firmware write of 1 to CONTROL.SYS_ASYNC_MSG sets SOC_STATUS.DOE_ASYNC_MSG_STATUS, and with it clear the write has no effect. The status clears on a firmware write to CONTROL with SYS_ASYNC_MSG at 0, on a SoC abort and on a firmware-initiated reset, whatever DOE_ASYNC_MSG_EN.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_rot_control_cg.cp_sys_async_msg
+                        functional:mbx_env_pkg::mbx_soc_status_cg.cp_doe_async_msg_status
+                    ]
+                }
+                intr_msg_registers:
+                {
+                    Reference:
+                        '''
+                        mbx_regs#soc_doe_intr_msg_addr
+                        mbx_regs#soc_doe_intr_msg_data
+                        mbx_regs#doe_intr_msg_addr
+                        mbx_regs#doe_intr_msg_data
+                        '''
+                    Description: DOE_INTR_MSG_ADDR and DOE_INTR_MSG_DATA on the core side always read the last values written to SOC_DOE_INTR_MSG_ADDR and SOC_DOE_INTR_MSG_DATA on the SoC side.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_doe_intr_msg_addr_cg
+                        functional:mbx_env_pkg::mbx_doe_intr_msg_data_cg
+                    ]
+                }
+                status_aliases:
+                {
+                    Reference: mbx_regs#status
+                    Description: STATUS.BUSY, SYS_INTR_STATE, SYS_INTR_ENABLE and SYS_ASYNC_ENABLE always read the same as SOC_STATUS.BUSY, SOC_STATUS.DOE_INTR_STATUS, SOC_CONTROL.DOE_INTR_EN and SOC_CONTROL.DOE_ASYNC_MSG_EN.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_rot_status_cg.cp_busy
+                        functional:mbx_env_pkg::mbx_rot_status_cg.cp_sys_intr_state
+                        functional:mbx_env_pkg::mbx_rot_status_cg.cp_sys_intr_enable
+                        functional:mbx_env_pkg::mbx_rot_status_cg.cp_sys_async_enable
+                    ]
+                }
+            }
+            exception_handling:
+            {
+                Description: Aborts, errors, firmware resets and accesses the protocol does not allow.
+                Node_Type: section_title
+
+                soc_abort:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#abort-mechanism
+                        mbx_regs#soc_control
+                        mbx_regs#control
+                        mbx_regs#soc_status
+                        '''
+                    Description: A write of 1 to SOC_CONTROL.ABORT aborts any transfer in progress, sets BUSY and CONTROL.ABORT, clears the error bit and raises mbx_abort. BUSY stays set until the firmware writes 1 to CONTROL.ABORT.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_soc_control_cg.cp_abort
+                        assert:mbx.u_imbx.SocAbortReachesFw_A
+                    ]
+                }
+                abort_points:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#abort-mechanism
+                        mbx_regs#soc_control
+                        '''
+                    Description: A SoC abort while a request is being written, after GO, while READY is set, while a response is being read and with the error bit set. Once the firmware has cleared it, READY is clear, RDATA reads zero and the next request and response complete normally.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_abort_cg.cp_soc_abort_phase
+                    ]
+                }
+                fw_reset:
+                {
+                    Reference:
+                        '''
+                        mbx_guide#firmware-initiated-reset
+                        mbx_regs#control
+                        '''
+                    Description: A firmware write of 1 to CONTROL.ABORT with no SoC abort pending, while a request is being written, after GO, while READY is set, while a response is being read or with the error bit set, resets the mailbox logic, and the next request and response complete normally.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 0
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_abort_cg.cp_fw_reset_phase
+                        assert:mbx.FwResetIdlesSocStatus_A
+                    ]
+                }
+                fw_error:
+                {
+                    Reference:
+                        '''
+                        mbx_regs#control
+                        mbx_regs#soc_status
+                        mbx_guide#errors
+                        '''
+                    Description: A firmware write of 1 to CONTROL.ERROR sets SOC_STATUS.ERROR, which stays set until the requester writes 1 to SOC_CONTROL.ABORT or the firmware writes 1 to CONTROL.ABORT.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_rot_control_cg.cp_error
+                        functional:mbx_env_pkg::mbx_soc_status_cg.cp_error
+                    ]
+                }
+                inbox_overflow:
+                {
+                    Reference:
+                        '''
+                        mbx_spec#features
+                        mbx_regs#control
+                        mbx_regs#inbound_limit_address
+                        mbx_guide#abort-mechanism
+                        mbx_guide#firmware-initiated-reset
+                        '''
+                    Description: A WDATA write with the Inbox full up to INBOUND_LIMIT_ADDRESS sets the error bit, raises mbx_error and writes nothing to the SRAM. After a SoC abort cleared by the firmware, or after a firmware-initiated reset, the next request and response complete normally.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_overflow_cg.cp_inbox
+                        functional:mbx_env_pkg::mbx_overflow_cg.cp_inbox_recovery
+                    ]
+                }
+                outbox_overflow:
+                {
+                    Reference:
+                        '''
+                        mbx_spec#features
+                        mbx_regs#outbound_limit_address
+                        mbx_regs#outbound_object_size
+                        mbx_guide#collection-of-rot-response-message-by-soc
+                        '''
+                    Description: A response whose size reaches beyond OUTBOUND_LIMIT_ADDRESS is never read from outside the Outbox, and once the firmware has cleared a SoC abort the next request and response complete normally.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                    Items:
+                    [
+                        functional:mbx_env_pkg::mbx_overflow_cg.cp_outbox
+                    ]
+                }
+                go_without_data:
+                {
+                    Reference: mbx_regs#soc_control
+                    Description: A write of 1 to SOC_CONTROL.GO before any DWORD of a request is ignored: BUSY stays clear and mbx_ready is not raised.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                go_while_busy:
+                {
+                    Reference: mbx_regs#soc_control
+                    Description: A write of 1 to SOC_CONTROL.GO while BUSY is set is ignored. It raises no mbx_ready and changes neither the request nor the response.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                wdata_while_busy:
+                {
+                    Reference: mbx_regs#wdata
+                    Description: A WDATA write while BUSY is set is discarded, gets no error response and leaves the error bit unchanged.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                wdata_read:
+                {
+                    Reference: mbx_regs#wdata
+                    Description: A WDATA read returns zero and changes nothing.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                rdata_not_ready:
+                {
+                    Reference: mbx_regs#rdata
+                    Description: While READY is clear, including just after an abort or an error ends a response part-way, RDATA reads return zero and RDATA writes have no effect.
+                    Node_Type: metric
+                    Milestone: V2
+                    Priority: 1
+                }
+                window_partial_write:
+                {
+                    Reference:
+                        '''
+                        mbx_regs#wdata
+                        mbx_regs#rdata
+                        '''
+                    Description: A write to WDATA or RDATA with fewer than four byte enables gets an error response and has no effect.
+                    Node_Type: metric
+                    Milestone: V1
+                    Priority: 1
+                    Items:
+                    [
+                        testcase:mbx_csr_mem_rw_with_rand_reset
+                    ]
+                }
+            }
+        }
+
+        ///////////////////////////////////////////////////////////////////////
+        // Structural features                                               //
+        ///////////////////////////////////////////////////////////////////////
+        structural_features:
+        {
+            Reference: mbx_theory#block-diagram
+            Description: Behaviour inside the mailbox IP, by block of the block diagram.
+            Node_Type: section_title
+
+            inbox_handler:
+            {
+                Reference:
+                    '''
+                    mbx_theory#block-diagram
+                    mbx_theory#mailbox-terminology
+                    mbx_theory#inbox-handler
+                    '''
+                Description: The Inbox handler moves each DWORD written to WDATA into the Inbox memory.
+                Node_Type: metric
+                Milestone: V2
+                Priority: 0
+                Items:
+                [
+                    code_cov:INST::mbx.u_imbx:GLOBAL
+                ]
+            }
+            outbox_handler:
+            {
+                Reference:
+                    '''
+                    mbx_theory#block-diagram
+                    mbx_theory#mailbox-terminology
+                    mbx_theory#outbox-handler
+                    '''
+                Description: The Outbox handler moves each DWORD of a response from the Outbox memory to RDATA.
+                Node_Type: metric
+                Milestone: V2
+                Priority: 0
+                Items:
+                [
+                    code_cov:INST::mbx.u_ombx:GLOBAL
+                ]
+            }
+            arbiter:
+            {
+                Reference:
+                    '''
+                    mbx_theory#block-diagram
+                    mbx_theory#arbiter
+                    '''
+                Description: The Arbiter shares the SRAM host port between the Inbox and the Outbox handlers, and grants a pending request from either one before the other gets two grants.
+                Node_Type: metric
+                Milestone: V2
+                Priority: 0
+                Items:
+                [
+                    code_cov:INST::mbx.u_sramrwarb:GLOBAL
+                    assert:mbx.u_mbx_assert.SramWriteNotStarved_A
+                    assert:mbx.u_mbx_assert.SramReadNotStarved_A
+                ]
+            }
+            control_fsm:
+            {
+                Reference:
+                    '''
+                    mbx_theory#block-diagram
+                    mbx_theory#control-fsm
+                    '''
+                Description: The Control FSM reaches each of its states and takes each of its transitions.
+                Node_Type: metric
+                Milestone: V2
+                Priority: 0
+                Items:
+                [
+                    code_cov:INST::mbx.u_imbx.u_mbxfsm:FSM_STATES
+                    code_cov:INST::mbx.u_imbx.u_mbxfsm:FSM_TRANSITIONS
+                    code_cov:INST::mbx.u_ombx.u_mbxfsm:FSM_STATES
+                    code_cov:INST::mbx.u_ombx.u_mbxfsm:FSM_TRANSITIONS
+                ]
+            }
+        }
+
+        ///////////////////////////////////////////////////////////////////////
+        // Security                                                          //
+        ///////////////////////////////////////////////////////////////////////
+        security:
+        {
+            Reference: mbx_if#security-countermeasures
+            Description: The countermeasures of the mailbox IP. The assets are the Inbox and Outbox contents in the SRAM and the address range configuration that confines them.
+            Node_Type: section_title
+
+            bus_integrity:
+            {
+                Reference:
+                    '''
+                    mbx_if#security-countermeasures
+                    mbx_if#security-alerts
+                    sec_cm#overview
+                    '''
+                Description: MBX.BUS.INTEGRITY: an integrity error on a request to core_tl_d or soc_tl_d, or on a response on sram_tl_h, raises fatal_fault, which then keeps firing until reset, and the request with the error has no effect.
+                Node_Type: metric
+                Milestone: V2S
+                Priority: 1
+                Items:
+                [
+                    testcase:mbx_tl_intg_err
+                    testcase:mbx_sram_intg_err
+                    functional:cip_base_pkg::tl_intg_err_cg_wrap::tl_intg_err_cg
+                ]
+            }
+            address_range_regwen_mubi:
+            {
+                Reference:
+                    '''
+                    mbx_if#security-countermeasures
+                    mbx_guide#initialization
+                    mbx_regs#address_range_regwen
+                    '''
+                Description: MBX.ADDRESS_RANGE.CONFIG.REGWEN_MUBI: once ADDRESS_RANGE_REGWEN holds any value other than MuBi4True, writes to the four base and limit registers have no effect until reset, and ADDRESS_RANGE_REGWEN cannot return to MuBi4True.
+                Node_Type: metric
+                Milestone: V2S
+                Priority: 1
+                Items:
+                [
+                    testcase:mbx_range_lock
+                    functional:dv_base_reg_pkg::dv_base_lockable_field_cov::regwen_val_when_new_value_written_cg
+                ]
+            }
+        }
+
+        ///////////////////////////////////////////////////////////////////////
+        // Scenarios                                                         //
+        ///////////////////////////////////////////////////////////////////////
+        scenarios:
+        {
+            Description: End-to-end use cases.
+            Node_Type: section_title
+
+            round_trip:
+            {
+                Reference:
+                    '''
+                    mbx_theory#mailbox-basics
+                    mbx_guide#initialization
+                    mbx_guide#request-message-from-soc-to-rot
+                    mbx_guide#collection-of-rot-response-message-by-soc
+                    '''
+                Description: The firmware sets up and validates the ranges, the requester sends a request and writes GO, the firmware reads it from the Inbox and writes a response, and the requester reads the response back unchanged.
+                Node_Type: metric
+                Milestone: V1
+                Priority: 1
+                Items:
+                [
+                    testcase:mbx_smoke
+                ]
+            }
+            back_to_back:
+            {
+                Reference:
+                    '''
+                    mbx_guide#request-message-from-soc-to-rot
+                    mbx_guide#collection-of-rot-response-message-by-soc
+                    '''
+                Description: Many round trips in sequence with random request and response sizes and random delays, with the ranges changed between them while they are unlocked.
+                Node_Type: metric
+                Milestone: V2
+                Priority: 1
+                Items:
+                [
+                    testcase:mbx_stress
+                ]
+            }
+            disturbed_traffic:
+            {
+                Reference:
+                    '''
+                    mbx_guide#abort-mechanism
+                    mbx_guide#firmware-initiated-reset
+                    '''
+                Description: SoC aborts, firmware errors, firmware resets and resets at random points of continuous traffic, each followed by a round trip that completes normally.
+                Node_Type: metric
+                Milestone: V2
+                Priority: 1
+                Items:
+                [
+                    testcase:mbx_stress
+                    testcase:mbx_stress_all_with_rand_reset
+                ]
+            }
+            max_throughput:
+            {
+                Reference: mbx_guide#request-message-from-soc-to-rot
+                Description: Round trips with zero delays on all three ports, which complete with no DWORD lost or duplicated.
+                Node_Type: metric
+                Milestone: V2
+                Priority: 1
+                Items:
+                [
+                    testcase:mbx_stress_zero_delays
+                ]
+            }
+        }
+    }
+}
