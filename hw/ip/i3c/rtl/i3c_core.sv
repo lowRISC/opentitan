@@ -419,6 +419,14 @@ module i3c_core
   // Controller Error counting (CE[3:0], Table 44).
   logic [3:0] ctrl_error;
 
+  // Controller polling of Targets:
+  // - for Passive Hot-Join Targets, and
+  // - for detecting unexpected disconnections.
+  logic ctrl_poll_now;
+
+  // Controller Heart Beat signal.
+  logic ctrl_heart_beat;
+
   // Controller core.
   i3c_controller #(
     .ClkFreq        (ClkFreq),
@@ -452,6 +460,9 @@ module i3c_core
     .ac_current_own_o  (ac_current_own),
     .dct_idx_o         (dct_idx),
     .hc_control_o      (hw2reg_o.hc_control),
+
+    // Heart beat signal from the Controller core.
+    .heart_beat_o      (ctrl_heart_beat),
 
     // Command Queue access.
     .cmd_desc_rready_o (fifo_in[FIFO_CmdQ].rready),
@@ -529,6 +540,9 @@ module i3c_core
     // Timing parameters; target- and transfer-invariant.
     .tcas_d2_o         (ctrl_tcas_d2),
     .tcbp_d2_o         (ctrl_tcbp_d2),
+
+    // Polling of Targets; Passive Hot-Join and unexpected disconnections.
+    .poll_now_i        (ctrl_poll_now),
 
     // Retrying of NACKed commands.
     .cmd_nacked_o      (ctrl_cmd_nacked),
@@ -1618,9 +1632,7 @@ module i3c_core
   );
 
   // TODO(#31304):Placeholder timer signals on the Controller side.
-  wire ctrl_heart_beat = 1'b1;
   logic dead_ctrl;
-  logic ctrl_poll_now;
   // TODO(#31337):Placeholder timer signals on the Target side.
   logic dead_targ;
 
@@ -2476,7 +2488,7 @@ module i3c_core
   assign unused_hci_addr = ^bufq_addr_i[TL_HCI][3:2];
   // - TODO(#31333): timers whose outputs are not yet routed to the core logic.
   logic unused_timers;
-  assign unused_timers = ^{read_stalled, te0_recov, ctrl_poll_now};
+  assign unused_timers = ^{read_stalled, te0_recov};
   // - TODO(#31307): these timers need associated interrupts to inform software drivers.
   logic unused_timers_dead;
   assign unused_timers_dead = ^{dead_ctrl, dead_targ};
