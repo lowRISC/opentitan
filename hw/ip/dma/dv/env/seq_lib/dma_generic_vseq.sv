@@ -117,9 +117,11 @@ class dma_generic_vseq extends dma_base_vseq;
     uvm_reg_data_t status;
     `uvm_info(`gfn, "Clear error status", UVM_MEDIUM)
     csr_rd(ral.status, status);
+    if (!cfg.clk_rst_vif.rst_n) return;
     if (get_field_val(ral.status.error, status)) begin
       bit [31:0] error_code;
       csr_rd(ral.error_code, error_code);
+      if (!cfg.clk_rst_vif.rst_n) return;
       `uvm_info(`gfn, $sformatf("ERROR_CODE is 0x%0x", error_code), UVM_MEDIUM)
       // Bus errors may occur whether or not the configuration is valid; all others should be
       // only the product of an invalid configuration.
@@ -182,6 +184,7 @@ class dma_generic_vseq extends dma_base_vseq;
           // - error has occurred (e.g. configuration rejected, TL-UL error response)
           // - aborted, in response to abort request
           // - timeout
+          // - reset, which returns no status bit
           while (!stop) begin
             wait_for_completion(intr_driven, status);
             // Aborted and Error status bits take precedence over everything else; the DMA
@@ -239,7 +242,8 @@ class dma_generic_vseq extends dma_base_vseq;
                 supply_data(dma_config, num_bytes_supplied, chunk_size);
                 num_bytes_supplied += chunk_size;
               end
-              delay(1);
+              cfg.clk_rst_vif.wait_clks_or_rst(1);
+              if (!cfg.clk_rst_vif.rst_n) break;
             end
           end
           // Waggle the interrupt lines up and down at random times to keep the data moving
@@ -274,10 +278,12 @@ class dma_generic_vseq extends dma_base_vseq;
                 wait_num_bytes_transfer(bytes_moved + wait_bytes, stop);
               end else begin
                 // Processing still ongoing; parallel task `wait_for_completion` handles termination
-                delay(1);
+                cfg.clk_rst_vif.wait_clks_or_rst(1);
               end
               `uvm_info(`gfn, $sformatf("Release hardware handshake interrupt"), UVM_HIGH)
               release_hardware_handshake_intr();
+              // Reset does not clear the trigger, so release it before leaving
+              if (!cfg.clk_rst_vif.rst_n) break;
             end
           end
         join
@@ -324,6 +330,10 @@ class dma_generic_vseq extends dma_base_vseq;
 
         // Now that we've finished all DUT accesses for his iteration...
         stop_device();
+
+        // A reset from outside this sequence, as in stress_all_with_rand_reset, ends it. CSR
+        // accesses complete immediately in reset, so we get here before the reset is released.
+        if (!cfg.clk_rst_vif.rst_n) return;
 
         // Set up randomized configuration for the next transaction
         randomize_txn_config(dma_config);

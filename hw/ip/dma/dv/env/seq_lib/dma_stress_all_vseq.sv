@@ -21,7 +21,6 @@ class dma_stress_all_vseq extends dma_generic_vseq;
   bit operating;
 
   // Inter-task signaling
-  event e_start;
   event e_stopped;
 
   // Retain the state of the 'regwen' that determines whether the DMA-enabled memory range has been
@@ -69,9 +68,8 @@ class dma_stress_all_vseq extends dma_generic_vseq;
     csr_rd(cfg.ral.range_regwen, data);
     range_regwen = mubi4_t'(get_field_val(ral.range_regwen.regwen, data));
 
-    operating = 1'b1;
     // Signal to the parallel test task that it should start generating events.
-    ->e_start;
+    operating = 1'b1;
   endtask
 
   // Transaction has ended
@@ -95,15 +93,17 @@ class dma_stress_all_vseq extends dma_generic_vseq;
       // be locked throughout the transaction.
       forever begin
         // Await a signal from the main task, indicating that we should start generating events.
-        wait (e_start.triggered);
+        wait (operating);
         while (operating) begin
           // Decide what to do, and when
           bit [31:0] event_delay = $urandom_range(10, 'h1fff);
           bit [3:0] event_rsn = $urandom_range(0, 15);
           while (operating && |event_delay) begin
             event_delay--;
-            delay(1);
+            cfg.clk_rst_vif.wait_clks_or_rst(1);
+            if (!cfg.clk_rst_vif.rst_n) break;
           end
+          if (!cfg.clk_rst_vif.rst_n) break;
           if (operating) begin
             unique case (event_rsn)
               2'b00: abort();
@@ -112,6 +112,8 @@ class dma_stress_all_vseq extends dma_generic_vseq;
             endcase
           end
         end
+        // On a reset, wait for the main task to end the transaction too
+        wait (!operating);
         // Signal to the main task that we have stopped trying to modify the range.
         ->e_stopped;
       end

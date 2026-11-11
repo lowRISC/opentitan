@@ -109,6 +109,11 @@ class dma_env_cfg extends cip_base_env_cfg #(.RAL_T(dma_reg_block));
     tl_agent_dma_ctn_cfg.device_can_rsp_on_same_cycle = 1'b1;
     tl_agent_dma_sys_cfg.device_can_rsp_on_same_cycle = 1'b1;
 
+    // The DMA vseqs stop when a reset is asserted, so a random reset need not wait for CSR
+    // accesses to drain. They read clk_rst_vif.rst_n directly because the scoreboard sets
+    // under_reset from another process, which a zero-time loop can starve.
+    can_reset_with_csr_accesses = 1'b1;
+
   endfunction: initialize
 
 endclass
