@@ -792,12 +792,16 @@ class dma_base_vseq extends cip_base_vseq #(
   endtask : await_interrupt
 
   // Task: Continuously poll status until completion every N cycles
+  //
+  // Returns early on a reset, without setting any status bit
   task poll_status(bit intr_driven, ref status_t status, input int pollrate = 10);
     bit [31:0] v;
 
     `uvm_info(`gfn, "DMA: Polling DMA Status", UVM_HIGH)
     do begin
       csr_rd(ral.status, v);
+      // A read that completes in reset returns no STATUS value
+      if (!cfg.clk_rst_vif.rst_n) return;
       // Collect some STATUS bit that do not generate interrupts, and inform parallel threads
       // if (v[0]) ->e_busy;
       if (v[2]) status[StatusAborted] = 1'b1;
@@ -813,7 +817,8 @@ class dma_base_vseq extends cip_base_vseq #(
       end
       // Note: sha2_digest_valid is not a completion event
       // v[12]
-      delay(pollrate);
+      cfg.clk_rst_vif.wait_clks_or_rst(pollrate);
+      if (!cfg.clk_rst_vif.rst_n) return;
     end while (~|status);
   endtask : poll_status
 
@@ -826,15 +831,15 @@ class dma_base_vseq extends cip_base_vseq #(
   //
   // The `stop` signal may be set by a parallel task that monitors the completion of chunks,
   // to ensure the tidy exit of this task. (In a multi-chunk transfer the generation of
-  // LSIO triggers is decoupled from the transfers.)
+  // LSIO triggers is decoupled from the transfers.) A reset also ends the wait.
   task wait_num_bytes_transfer(uint num_bytes, ref bit stop);
     while (!stop) begin
       if (get_bytes_written(dma_config) >= num_bytes) begin
         `uvm_info(`gfn, $sformatf("Got %d", num_bytes), UVM_DEBUG)
         break;
-      end else begin
-        delay(1);
       end
+      cfg.clk_rst_vif.wait_clks_or_rst(1);
+      if (!cfg.clk_rst_vif.rst_n) break;
     end
   endtask
 
