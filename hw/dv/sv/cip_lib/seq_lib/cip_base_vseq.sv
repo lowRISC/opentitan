@@ -96,6 +96,10 @@ class cip_base_vseq #(
   // the time the base class does the reset, and ensures the reset lasts at least one EDN clock.
   extern task apply_resets_concurrently(int reset_duration_ps = 0);
 
+  // Wait for apply_reset's driven RAL resets (or the main reset without RAL) and EDN if present.
+  // Extend this in subclasses whose apply_reset drives other resets.
+  extern virtual task wait_for_resets_deasserted();
+
   // Do a single BUS_DW-bit read or write transaction to the specified address.
   //
   //  addr                   The address to access
@@ -539,6 +543,22 @@ task cip_base_vseq::apply_resets_concurrently(int reset_duration_ps = 0);
   super.apply_resets_concurrently(reset_duration_ps);
   if (cfg.num_edn) cfg.edn_clk_rst_vif.drive_rst_pin(1);
 endtask
+
+task cip_base_vseq::wait_for_resets_deasserted();
+  if (cfg.clk_rst_vifs.size() > 0) begin
+    foreach (cfg.clk_rst_vifs[ral_name]) begin
+      if (cfg.clk_rst_vifs[ral_name].drive_rst_n) begin
+        `DV_WAIT(cfg.clk_rst_vifs[ral_name].rst_n,
+                 $sformatf("Reset for RAL model %0s is still asserted", ral_name))
+      end
+    end
+  end else begin
+    `DV_WAIT(cfg.clk_rst_vif.rst_n, "Main reset is still asserted")
+  end
+  if (cfg.num_edn) begin
+    `DV_WAIT(cfg.edn_clk_rst_vif.rst_n, "EDN reset is still asserted")
+  end
+endtask : wait_for_resets_deasserted
 
 task cip_base_vseq::tl_access(
     input bit [BUS_AW-1:0]  addr,
@@ -1257,6 +1277,7 @@ task cip_base_vseq::run_seq_with_rand_reset_vseq(uvm_sequence seq,
               // If we are in reset at this point then someone else must have put us there! Wait
               // until we leave reset, at which point our job is done.
               @(cfg.clk_rst_vif.rst_n);
+              wait_for_resets_deasserted();
             end else begin
               // If we aren't in reset for some other reason then we want to inject one ourselves
               // now. Unless can_reset_with_csr_accesses is true, check that there are no CSR
