@@ -64,6 +64,55 @@
       stage: V2
       tests: ["mbx_imbx_oob"]
     }
+    { name: mbx_go_without_data
+      desc: '''
+            Set `SOC_CONTROL.GO` before any DWORD of a request has been written to `WDATA`.
+
+            - Check that `SOC_STATUS.BUSY` stays clear and that `mbx_ready` is not raised.
+            - Then send a request and retrieve its response as per `mbx_smoke` testpoint.
+            '''
+      stage: V2
+      tests: []
+    }
+    { name: mbx_wdata_while_busy
+      desc: '''
+            Write `WDATA` while `SOC_STATUS.BUSY` is set.
+
+            - Write it after `GO`, while a response waits to be read, while it is being read and while an abort is being handled.
+            - Check that each write gets no error response, does not set `SOC_STATUS.ERROR` and does not reach the Inbox memory.
+            '''
+      stage: V2
+      tests: []
+    }
+    { name: mbx_wdata_read
+      desc: '''
+            Read `WDATA` at random points of a request.
+
+            - Check that each read returns zero and that the request reaches the Inbox memory unchanged.
+            '''
+      stage: V2
+      tests: []
+    }
+    { name: mbx_rdata_not_ready
+      desc: '''
+            Access `RDATA` while `SOC_STATUS.READY` is clear, including just after an error or an abort ends a response part-way.
+
+            - End some of these responses while an Outbox memory read is still outstanding, and return that read after `SOC_STATUS.READY` clears.
+            - Check that each read returns zero and that writes do not change the next response.
+            '''
+      stage: V2
+      tests: []
+    }
+    { name: mbx_window_partial_write
+      desc: '''
+            Write `WDATA` and `RDATA` with fewer than four byte enables, during a request and during a response.
+
+            - Check that each such write gets an error response.
+            - Check that the request in the Inbox memory gains no DWORD and that the next `RDATA` read returns the same DWORD.
+            '''
+      stage: V2
+      tests: []
+    }
     { name: mbx_range_lock
       desc: '''
             Attempt to modify the Inbound and Outbound memory limits whilst the DUT should have locked the memory ranges to prevent changes.
@@ -76,6 +125,16 @@
             '''
       stage: V2
       tests: ["mbx_range_lock"]
+    }
+    { name: mbx_range_valid
+      desc: '''
+            Send a request before `ADDRESS_RANGE_VALID` is set.
+
+            - Check that `SOC_STATUS.BUSY` reads 1, that nothing is written to the Inbox memory and that `mbx_ready` is not raised.
+            - Set `ADDRESS_RANGE_VALID`, check that `BUSY` clears, then send a request and retrieve its response as per `mbx_smoke` testpoint.
+            '''
+      stage: V2
+      tests: []
     }
     { name: mbx_doe_intr_msg
       desc: '''
@@ -101,6 +160,25 @@
             '''
       stage: V2
       tests: ["mbx_doe_intr"]
+    }
+    { name: mbx_core_intr
+      desc: '''
+            Exercise the `mbx_ready`, `mbx_abort` and `mbx_error` interrupts with `INTR_ENABLE` randomized.
+
+            - Raise `mbx_ready` with `GO` after a request, `mbx_abort` with an abort from the SoC side and `mbx_error` with a `WDATA` write to a full Inbox.
+            - Check `INTR_STATE` and the interrupt pins against these events and `INTR_ENABLE`, and that no interrupt is raised without its event.
+            '''
+      stage: V2
+      tests: []
+    }
+    { name: mbx_sram_err
+      desc: '''
+            Return error responses on the SRAM host interface during requests and responses.
+
+            - Check that each error response raises the `recov_fault` alert.
+            '''
+      stage: V2
+      tests: []
     }
   ]
 }
