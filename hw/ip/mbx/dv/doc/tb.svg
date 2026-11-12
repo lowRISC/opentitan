@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#000000">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333333"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="700" fill="#ffffff"/>
+
+  <!-- tb -->
+  <rect x="10" y="10" width="980" height="680" rx="6" fill="none" stroke="#333333" stroke-width="1.5"/>
+  <text x="22" y="30" font-weight="bold" font-size="14">tb</text>
+
+  <!-- mbx_env -->
+  <rect x="25" y="40" width="950" height="330" rx="6" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+  <text x="37" y="60" font-weight="bold" font-size="14">mbx_env</text>
+  <text x="105" y="60">(cip_base_env)</text>
+
+  <rect x="45" y="75" width="210" height="60" rx="4" fill="#ffffff" stroke="#6c8ebf"/>
+  <text x="150" y="99" text-anchor="middle" font-weight="bold">mbx_virtual_sequencer</text>
+  <text x="150" y="119" text-anchor="middle" font-size="11">runs the mbx_*_vseq</text>
+
+  <rect x="275" y="75" width="270" height="60" rx="4" fill="#ffffff" stroke="#6c8ebf"/>
+  <text x="410" y="99" text-anchor="middle" font-weight="bold">mbx_env_cfg</text>
+  <text x="410" y="119" text-anchor="middle" font-size="11">RAL: mbx_core_reg_block, mbx_soc_reg_block</text>
+
+  <rect x="565" y="75" width="150" height="60" rx="4" fill="#fff2cc" stroke="#d6b656"/>
+  <text x="640" y="99" text-anchor="middle" font-weight="bold">mbx_env_cov</text>
+  <text x="640" y="119" text-anchor="middle" font-size="11">functional coverage</text>
+
+  <rect x="740" y="75" width="215" height="245" rx="4" fill="#fff2cc" stroke="#d6b656"/>
+  <text x="847" y="99" text-anchor="middle" font-weight="bold">mbx_scoreboard</text>
+  <text x="752" y="125" font-size="11">Predicts and checks:</text>
+  <text x="752" y="147" font-size="11">- SRAM writes: address and data</text>
+  <text x="752" y="167" font-size="11">- SRAM reads: address and range</text>
+  <text x="752" y="187" font-size="11">- RDATA read data</text>
+  <text x="752" y="207" font-size="11">- every core and SoC CSR read</text>
+  <text x="752" y="227" font-size="11">- core interrupts and INTR_STATE</text>
+  <text x="752" y="247" font-size="11">- DOE_INTR_STATUS, doe_intr_o</text>
+  <text x="762" y="263" font-size="11">and doe_intr_en_o</text>
+  <text x="752" y="283" font-size="11">- recov_fault on SRAM error</text>
+  <text x="762" y="299" font-size="11">responses</text>
+
+  <!-- Agents -->
+  <rect x="45" y="215" width="130" height="110" rx="4" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="110" y="238" text-anchor="middle" font-weight="bold">tl_agent</text>
+  <text x="110" y="258" text-anchor="middle">core</text>
+  <text x="110" y="278" text-anchor="middle" font-size="11">host, active</text>
+
+  <rect x="190" y="215" width="130" height="110" rx="4" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="255" y="238" text-anchor="middle" font-weight="bold">tl_agent</text>
+  <text x="255" y="258" text-anchor="middle">soc</text>
+  <text x="255" y="278" text-anchor="middle" font-size="11">host, active</text>
+
+  <rect x="335" y="215" width="150" height="110" rx="4" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="410" y="238" text-anchor="middle" font-weight="bold">tl_agent</text>
+  <text x="410" y="258" text-anchor="middle">sram</text>
+  <text x="410" y="278" text-anchor="middle" font-size="11">device, active</text>
+  <text x="410" y="296" text-anchor="middle" font-size="11">mbx_tl_device_seq</text>
+  <text x="410" y="312" text-anchor="middle" font-size="11">with a mem_model</text>
+
+  <rect x="500" y="215" width="110" height="110" rx="4" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="555" y="238" text-anchor="middle" font-weight="bold">alert_agent</text>
+  <text x="555" y="258" text-anchor="middle">fatal_fault</text>
+  <text x="555" y="276" text-anchor="middle">recov_fault</text>
+
+  <rect x="625" y="215" width="100" height="110" rx="4" fill="#d5e8d4" stroke="#82b366"/>
+  <text x="675" y="238" text-anchor="middle" font-weight="bold" font-size="11">doe_intr_agent</text>
+  <text x="675" y="258" text-anchor="middle" font-size="11">passive</text>
+
+  <!-- Sequencer handles -->
+  <path d="M110,135 L110,212" stroke="#333333" stroke-dasharray="5,4" fill="none" marker-end="url(#arrow)"/>
+  <path d="M200,135 L255,212" stroke="#333333" stroke-dasharray="5,4" fill="none" marker-end="url(#arrow)"/>
+  <path d="M240,135 L395,212" stroke="#333333" stroke-dasharray="5,4" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Analysis ports to the scoreboard -->
+  <path d="M160,215 L160,195 L737,195" stroke="#333333" fill="none" marker-end="url(#arrow)"/>
+  <path d="M305,215 L305,195" stroke="#333333" fill="none"/>
+  <path d="M470,215 L470,195" stroke="#333333" fill="none"/>
+  <path d="M595,215 L595,195" stroke="#333333" fill="none"/>
+  <path d="M710,215 L710,195" stroke="#333333" fill="none"/>
+  <text x="565" y="188" font-size="11">monitor analysis ports</text>
+
+  <!-- Interfaces -->
+  <rect x="50" y="400" width="120" height="40" rx="4" fill="#f5f5f5" stroke="#666666"/>
+  <text x="110" y="425" text-anchor="middle">tl_core_if</text>
+  <rect x="195" y="400" width="120" height="40" rx="4" fill="#f5f5f5" stroke="#666666"/>
+  <text x="255" y="425" text-anchor="middle">tl_soc_if</text>
+  <rect x="350" y="400" width="120" height="40" rx="4" fill="#f5f5f5" stroke="#666666"/>
+  <text x="410" y="425" text-anchor="middle">tl_sram_if</text>
+  <rect x="495" y="400" width="120" height="40" rx="4" fill="#f5f5f5" stroke="#666666"/>
+  <text x="555" y="425" text-anchor="middle">alert_if x2</text>
+  <rect x="625" y="400" width="100" height="40" rx="4" fill="#f5f5f5" stroke="#666666"/>
+  <text x="675" y="425" text-anchor="middle">doe_intr_if</text>
+  <rect x="745" y="400" width="110" height="40" rx="4" fill="#f5f5f5" stroke="#666666"/>
+  <text x="800" y="417" text-anchor="middle">intr_core_if</text>
+  <text x="800" y="432" text-anchor="middle" font-size="11">(pins_if)</text>
+  <rect x="870" y="400" width="100" height="40" rx="4" fill="#f5f5f5" stroke="#666666"/>
+  <text x="920" y="425" text-anchor="middle">clk_rst_if</text>
+
+  <!-- Agents to interfaces -->
+  <path d="M110,328 L110,397" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M255,328 L255,397" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M410,328 L410,397" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M555,328 L555,397" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M675,397 L675,328" stroke="#333333" fill="none" marker-end="url(#arrow)"/>
+  <path d="M800,397 L800,373" stroke="#333333" stroke-dasharray="5,4" fill="none" marker-end="url(#arrow)"/>
+  <text x="806" y="390" font-size="11">intr_vif</text>
+  <path d="M920,397 L920,373" stroke="#333333" stroke-dasharray="5,4" fill="none" marker-end="url(#arrow)"/>
+  <text x="864" y="390" font-size="11">clk_rst_vif</text>
+
+  <!-- DUT -->
+  <rect x="40" y="480" width="920" height="150" rx="6" fill="#f8cecc" stroke="#b85450" stroke-width="1.5"/>
+  <text x="110" y="497" text-anchor="middle" font-size="11">core_tl_d</text>
+  <text x="255" y="497" text-anchor="middle" font-size="11">soc_tl_d</text>
+  <text x="410" y="497" text-anchor="middle" font-size="11">sram_tl_h</text>
+  <text x="555" y="497" text-anchor="middle" font-size="11">alert_rx/tx</text>
+  <text x="675" y="497" text-anchor="middle" font-size="11">doe_intr_o</text>
+  <text x="675" y="511" text-anchor="middle" font-size="11">doe_intr_en_o</text>
+  <text x="800" y="497" text-anchor="middle" font-size="11">intr_mbx_*_o</text>
+  <text x="920" y="497" text-anchor="middle" font-size="11">clk_i, rst_ni</text>
+  <text x="500" y="541" text-anchor="middle" font-weight="bold" font-size="15">mbx (DUT)</text>
+
+  <path d="M110,443 L110,477" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M255,443 L255,477" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M410,443 L410,477" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M555,443 L555,477" stroke="#333333" fill="none" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M675,477 L675,443" stroke="#333333" fill="none" marker-end="url(#arrow)"/>
+  <path d="M800,477 L800,443" stroke="#333333" fill="none" marker-end="url(#arrow)"/>
+  <path d="M920,443 L920,477" stroke="#333333" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Bound assertions -->
+  <rect x="60" y="560" width="430" height="55" rx="4" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="275" y="582" text-anchor="middle" font-weight="bold">mbx_assert (mbx_bind)</text>
+  <text x="275" y="601" text-anchor="middle" font-size="11">tlul_assert on core_tl_d, soc_tl_d and sram_tl_h, static DOE outputs</text>
+  <rect x="510" y="560" width="200" height="55" rx="4" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="610" y="582" text-anchor="middle" font-weight="bold">csr_assert_gen</text>
+  <text x="610" y="601" text-anchor="middle" font-size="11">generated CSR assertions</text>
+  <rect x="730" y="560" width="210" height="55" rx="4" fill="#ffe6cc" stroke="#d79b00"/>
+  <text x="835" y="582" text-anchor="middle" font-weight="bold">sec_cm_prim_onehot_check</text>
+  <text x="835" y="601" text-anchor="middle" font-size="11">fault injection proxies</text>
+
+  <!-- Legend -->
+  <text x="25" y="665" font-size="11">Solid arrows: interface connections and monitor analysis ports.</text>
+  <text x="25" y="681" font-size="11">Dashed arrows: sequencer and virtual interface handles. Orange boxes are bound into the DUT.</text>
+</svg>
