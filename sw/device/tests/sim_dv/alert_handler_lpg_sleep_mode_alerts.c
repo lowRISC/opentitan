@@ -276,8 +276,6 @@ void init_test_components(void) {
 
   init_peripherals();
 
-  ret_sram_testutils_init();
-
   // Enable all the AON interrupts used in this test.
   rv_plic_testutils_irq_range_enable(&plic, kTopEarlgreyPlicTargetIbex0,
                                      kTopEarlgreyPlicIrqIdPwrmgrWakeup,
@@ -413,6 +411,8 @@ void ottf_external_isr(uint32_t *exc_info) {
 }
 
 bool test_main(void) {
+  ret_sram_testutils_init();
+
   // Check if there was a HW reset caused by the escalation.
   dif_rstmgr_reset_info_bitfield_t rst_info;
   rst_info = rstmgr_testutils_reason_get();
