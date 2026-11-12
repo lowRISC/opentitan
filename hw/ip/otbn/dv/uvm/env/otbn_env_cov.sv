@@ -1729,7 +1729,7 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
     offset_align_cp: coverpoint offset[1];
     `DEF_MNEM_CROSS2(eq, offset_align)
 
-    `DEF_SEEN_CP(oob_cp, tgt_addr > ImemSizeByte)
+    `DEF_SEEN_CP(oob_cp, tgt_addr >= ImemSizeByte)
     `DEF_MNEM_CROSS2(eq, oob)
 
     `DEF_SEEN_CP(neg_cp, tgt_addr < 0)
@@ -1746,7 +1746,7 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
     `DEF_SEEN_CP(bad_addr_at_loop_end_cp,
                  at_current_loop_end_insn &&
                  ((mnemonic == mnem_beq) ? (operand_a == operand_b) : (operand_a != operand_b)) &&
-                 (tgt_addr < 0 || tgt_addr > ImemSizeByte || tgt_addr[1:0] != 0))
+                 (tgt_addr < 0 || tgt_addr >= ImemSizeByte || tgt_addr[1:0] != 0))
     `DEF_MNEM_CROSS(bad_addr_at_loop_end)
   endgroup
 
@@ -1763,7 +1763,7 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
       illegal_bins other = default;
     }
 
-    `DEF_SEEN_CP(oob_cp, tgt_addr > ImemSizeByte)
+    `DEF_SEEN_CP(oob_cp, tgt_addr >= ImemSizeByte)
     `DEF_SEEN_CP(neg_cp, tgt_addr < 0)
     `DEF_SEEN_CP(from_top_cp, insn_addr == ImemSizeByte - 4)
 
@@ -1772,7 +1772,7 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
     // Overflow the call stack when jumping to an invalid address
     `DEF_SEEN_CP(overflow_and_invalid_addr_cp,
                  call_stack_overflow &&
-                 (tgt_addr < 0 || tgt_addr > ImemSizeByte || tgt_addr[1:0] != 0))
+                 (tgt_addr < 0 || tgt_addr >= ImemSizeByte || tgt_addr[1:0] != 0))
 
     // Overflow the call stack at the end of a loop
     `DEF_SEEN_CP(overflow_at_loop_end_cp,
@@ -1780,13 +1780,13 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
 
     // Jump to an invalid address at the end of a loop
     `DEF_SEEN_CP(invalid_addr_at_loop_end_cp,
-                 (tgt_addr < 0 || tgt_addr > ImemSizeByte || tgt_addr[1:0] != 0) &&
+                 (tgt_addr < 0 || tgt_addr >= ImemSizeByte || tgt_addr[1:0] != 0) &&
                  at_current_loop_end_insn)
 
     // Overflow the call stack while jumping to an invalid address at the end of a loop
     `DEF_SEEN_CP(overflow_and_invalid_addr_at_loop_end_cp,
                  call_stack_overflow &&
-                 (tgt_addr < 0 || tgt_addr > ImemSizeByte || tgt_addr[1:0] != 0) &&
+                 (tgt_addr < 0 || tgt_addr >= ImemSizeByte || tgt_addr[1:0] != 0) &&
                  at_current_loop_end_insn)
   endgroup
 
