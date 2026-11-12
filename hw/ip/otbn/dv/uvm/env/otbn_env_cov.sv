@@ -2142,9 +2142,9 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
                  (addr > DmemSizeByte - 32) && ((addr & 32'd31) == 0))
     `DEF_MNEM_CROSS(oob_addr)
 
-    // Load from a negative invalid address (aligned but unsigned address exceeds the top of memory)
+    // Access a negative invalid address (aligned but unsigned address exceeds the top of memory)
     `DEF_SEEN_CP(oob_addr_neg_cp,
-                 (addr < 0) && ((addr & 32'h3) == 0))
+                 (addr < 0) && ((addr & 32'd31) == 0))
     `DEF_MNEM_CROSS(oob_addr_neg)
 
     // Misaligned address tracking (see DV document for why we have these exact crosses)
