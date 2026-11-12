@@ -1648,7 +1648,7 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
     // Load from a valid address, where grs1 is above the top of memory and a negative offset brings
     // the load address in range.
     `DEF_SEEN_CP(oob_base_neg_off_cp,
-                 ($signed(operand_a) > DmemSizeByte) &&
+                 ($signed(operand_a) >= DmemSizeByte) &&
                  ($signed(offset) < 0) &&
                  (0 <= addr) && (addr + 4 <= DmemSizeByte) && ((addr & 32'h3) == 0))
     `DEF_MNEM_CROSS(oob_base_neg_off)
@@ -2116,7 +2116,7 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
     // Access a valid address, where grs1 is above the top of memory and a negative offset brings
     // the address in range.
     `DEF_SEEN_CP(oob_base_neg_off_cp,
-                 ($signed(operand_a) > DmemSizeByte) &&
+                 ($signed(operand_a) >= DmemSizeByte) &&
                  ($signed(offset) < 0) &&
                  (0 <= addr) && (addr + 32 <= DmemSizeByte) && ((addr & 32'd31) == 0))
     `DEF_MNEM_CROSS(oob_base_neg_off)
