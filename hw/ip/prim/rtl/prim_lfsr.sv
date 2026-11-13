@@ -248,7 +248,11 @@ module prim_lfsr #(
 
   // Enable the randomization of DefaultSeed using DefaultSeedLocal in DV simulations.
   `ifdef SIMULATION
-  `ifdef VERILATOR
+  `ifdef UPF_SIM
+      // Not randomised: in a power-aware simulation a power-down corrupts a randomised seed and no
+      // initial block writes it again, so the LFSR would reset to X after a wake.
+      localparam logic [LfsrDw-1:0] DefaultSeedLocal = DefaultSeed;
+  `elsif VERILATOR
       localparam logic [LfsrDw-1:0] DefaultSeedLocal = DefaultSeed;
 
   `else
@@ -270,7 +274,7 @@ module prim_lfsr #(
       end
       $display("%m: DefaultSeed = 0x%0h, DefaultSeedLocal = 0x%0h", DefaultSeed, DefaultSeedLocal);
     end
-  `endif  // ifdef VERILATOR
+  `endif  // ifdef UPF_SIM
 
   `else
     localparam logic [LfsrDw-1:0] DefaultSeedLocal = DefaultSeed;
