@@ -191,6 +191,8 @@ static_assert(kDtRramCtrlCount >= 1, "This test requires an RRAM Ctrl");
 static dif_rom_ctrl_t rom_ctrl;
 static dt_rom_ctrl_t kRomCtrlDt = (dt_rom_ctrl_t)0;
 static_assert(kDtRomCtrlCount >= 1, "This test requires a ROM CTRL");
+static dif_sram_ctrl_t sram_ctrl_sec;
+static dt_sram_ctrl_t kSramCtrlSecDt = kDtSramCtrlSec;
 
 static const char *rram_fatal_check = "rram_fatal_check";
 #elif defined(OPENTITAN_IS_DARJEELING)
@@ -281,6 +283,7 @@ static const char *rram_macro_inst_name = "rram_macro";
 static const char *rom_ctrl_inst_name = "rom_ctrl";
 static const char *sensor_ctrl_inst_name = "sensor_ctrl";
 static const char *spi_host1_inst_name = "spi_host1";
+static const char *sram_ctrl_sec_inst_name = "sram_ctrl_sec";
 static const char *sysrst_ctrl_inst_name = "sysrst_ctrl";
 static const char *uart1_inst_name = "uart1";
 static const char *uart2_inst_name = "uart2";
@@ -409,6 +412,11 @@ static void rram_macro_fault_checker(bool enable, const char *ip_inst,
 static void rom_ctrl_fault_checker(bool enable, const char *ip_inst,
                                    const char *type) {
   return generic_rom_ctrl_fault_checker(enable, ip_inst, type, &rom_ctrl);
+}
+
+static void sram_ctrl_sec_fault_checker(bool enable, const char *ip_inst,
+                                        const char *type) {
+  generic_sram_ctrl_fault_checker(&sram_ctrl_sec, enable, ip_inst, type);
 }
 #elif defined(OPENTITAN_IS_DARJEELING)
 
@@ -742,6 +750,7 @@ void ottf_external_nmi_handler(uint32_t *exc_info) {
 static void init_peripherals(void) {
 #if defined(OPENTITAN_IS_EARLGREY)
   CHECK_DIF_OK(dif_rom_ctrl_init_from_dt(kRomCtrlDt, &rom_ctrl));
+  CHECK_DIF_OK(dif_sram_ctrl_init_from_dt(kSramCtrlSecDt, &sram_ctrl_sec));
 #elif defined(OPENTITAN_IS_DARJEELING)
   CHECK_DIF_OK(dif_rom_ctrl_init_from_dt(kRomCtrl0Dt, &rom_ctrl0));
   CHECK_DIF_OK(dif_rom_ctrl_init_from_dt(kRomCtrl1Dt, &rom_ctrl1));
@@ -906,6 +915,10 @@ static void init_fault_checkers(fault_checker_t *checkers) {
                                          kDtSpiHostAlertFatalFault)] =
       (fault_checker_t){trivial_fault_checker, spi_host1_inst_name, we_check};
   static_assert(kDtSpiHostCount >= 2, "This test needs 2 SPI Host instances");
+
+  checkers[dt_sram_ctrl_alert_to_alert_id(
+      kSramCtrlSecDt, kDtSramCtrlAlertFatalError)] = (fault_checker_t){
+      sram_ctrl_sec_fault_checker, sram_ctrl_sec_inst_name, we_check};
 
   checkers[dt_sysrst_ctrl_alert_to_alert_id(kDtSysrstCtrl,
                                             kDtSysrstCtrlAlertFatalFault)] =
