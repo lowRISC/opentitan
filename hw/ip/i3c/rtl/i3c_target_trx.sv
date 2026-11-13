@@ -164,7 +164,6 @@ module i3c_target_trx
   // Arbitration requests.
   logic arb_starting;
   logic arb_ending;    // Ending arbitration, outcome is known.
-  logic arb_won;  // TODO(#31337): This shall need to be persistent.
   // In-Band Interrupt transmission.
   logic ibi_starting;  // Starting to send?
   logic ibi_sending;   // Sending IBI payload?
@@ -323,7 +322,7 @@ module i3c_target_trx
   logic [3:0] ccc_idx_q;
 
   // Is there a CCC Command in progress on the I3C bus?
-  wire ccc_command = !(ccc_state_q inside {CCC_Idle, CCC_Private, CCC_Setup});
+  wire ccc_command = !(ccc_state_q inside {CCC_Idle, CCC_Private, CCC_IBI, CCC_Setup});
   // A Repeated Start continues a Direct CCC transfer only when one is actually in progress.
   wire ccc_continues = (ccc_state_q == CCC_Setup && !broadcast_ccc(trans.cmd)) ||
                        (ccc_state_q inside {CCC_SegAddr, CCC_SegData});
@@ -379,8 +378,8 @@ module i3c_target_trx
     logic [8:0] data_pq;
     logic rlast;
 
-    sel_valid = (trans.targ_id < NumTargets) & (ccc_command ? trx_ctvalid_i
-                                                            : trx_dvalid_i[sel_targ_id]);
+    sel_valid = ibi_sending ? trx_avalid_i :
+      ((trans.targ_id < NumTargets) & (ccc_command ? trx_ctvalid_i : trx_dvalid_i[sel_targ_id]));
     data_nq = ccc_command ? trx_ctreq_i.rdata_nq[sel_targ_id] : trx_dreq_i[sel_targ_id].rdata_nq;
     data_pq = ccc_command ? trx_ctreq_i.rdata_pq[sel_targ_id] : trx_dreq_i[sel_targ_id].rdata_pq;
     rlast   = ccc_command ? trx_ctreq_i.rlast[sel_targ_id][0] : trx_dreq_i[sel_targ_id].rlast[0];
@@ -394,6 +393,8 @@ module i3c_target_trx
     // For HDR-DDR, even-indexed bits are SCL-posedge clocked, i.e. including the LSB.
     tx_data_pq[0] = data_pq;
   end
+
+  logic tx_sdr_ending;
 
   typedef enum logic [4:0] {
     State_Idle,
@@ -493,19 +494,28 @@ module i3c_target_trx
 
   // -------------------------- Arbitration Requests from Target core ------------------------------
 
+  // Is the current IBI arbitration request carrying a Mandatory Data Byte (MDB)?
+  // - if this the first datum received, this tells us whether to start push-pull transmission.
+  // - for any subsequent IBI payload bytes we proceed/stop according to the T-bit from `rdata_nq`.
+  wire ibi_data_is_mdb = trx_areq_i.is_mdb;
+
   // Arbitration is lost if we're requesting a '1' but the line was pulled to '0'.
   wire arb_lost = bus_drv_o.sda[0] & !sda_pq[0][0];
 
-  // TODO(#31337): This will need to be latched and perhaps sent with a toggle.
-  assign arb_won = &{(state_q == State_ArbCont), penult_bit, !arb_lost};
-
   // Shall we arbitrate on the bus when Start signaling is detected?
-  // - Note: arbitration is not permitted for Repeated Starts (Sr).
+  // - Note: arbitration is not permitted following a Repeated Start (Sr).
   wire arb_reqd = trx_avalid_i;
-  assign trx_aready_o = arb_won;
 
-  // Does the current IBI have _any_ payload bytes, including the Mandatory Data Byte (MDB)?
-  wire ibi_payload = trx_areq_i.payload;
+  // Notification of arbitration win, and/or request for additional IBI payload data.
+  // - the MDB, despite its name, is not always present as part of an IBI; if the MDB is present
+  //   then we defer acknowledgement of the first unit of the IBI request until it has been accepted
+  wire arb_ready_d = ibi_starting | (ibi_sending & last_bit & ~tx_sdr_ending);
+  logic arb_ready_q;
+  always_ff @(posedge scl_ni or negedge rst_ni) begin
+    if (!rst_ni) arb_ready_q <= 1'b0;
+    else arb_ready_q <= arb_ready_d;
+  end
+  assign trx_aready_o = arb_ready_q;
 
   // -----------------------------------------------------------------------------------------------
 
@@ -526,14 +536,14 @@ module i3c_target_trx
   wire stopping     = stop_det      & !started[2];
 
   assign arb_starting = starting & arb_reqd;
-  assign arb_ending   = (state_q == State_ArbCont) & arb_lost;
+  // If we've reached the transition to the last bit and still not lost, we've won arbitration;
+  // see whether the Controller sends an ACK. It can be the case that both parties 'win' when an
+  // attempted Private Read from a Target coincides with it attempting to send an IBI (4.3.2.2.3).
+  assign arb_ending   = (state_q == State_ArbCont) & (arb_lost | penult_bit);
 
-  // Release the bus whenever we are no longer entitled to drive it: we lost arbitration, we won
-  // the Arbitrable Address Header (the Active Controller drives the ACK, not us), or we are
-  // ignoring the remainder of the frame.
-  // TODO(#31065): This logic has been added recently and is not handling the transition into these
-  // states (This SCL-driven logic needs to have everything ready _before_ the SCL edge).
-  wire drv_release = state_q inside {State_Idle, State_WaitSrP, State_Ignore};
+  // Release the bus when we are entering a passive state and awaiting an event, e.g., because this
+  // frame is not for us, the bus is switching to an unsupported mode, or an error has occurred.
+  wire drv_release = state_d inside {State_Idle, State_WaitSrP, State_Ignore};
 
   // Is there something to transmit on behalf of the addressed target?
   wire tx_avail = sel_valid;
@@ -544,14 +554,15 @@ module i3c_target_trx
   ///
   // Also, as a safety measure, we stop transmitting if we have indicated that there is no more
   // data, whatever we happen to sample.
-  wire tx_sdr_ending = ~&{sda_nq[0][8], sda_i[0], tx_avail};
+  assign tx_sdr_ending = ~&{sda_nq[0][8], sda_i[0], tx_avail};
 
-  // Starting transmission of a new data unit.
-  wire tx_starting = &{tx_avail, trans.rnw, last_bit,
+  // Starting transmission of a new _data unit_?
+  wire tx_unit_start = &{tx_avail, trans.rnw, last_bit,
                        |{state_q inside {State_AckAddr, State_RxCmdDDR, State_TxDataDDR},
-                         state_q == State_TxSDR & !tx_sdr_ending}} ||
-                     // TODO(#31065): Start of IBI transmission, in response to ACK from Controller.
-                     &{state_q == State_WaitAck, last_bit, !sda_i[0]};
+                         state_q == State_TxSDR & !tx_sdr_ending}};
+  // Starting to transmit a data unit as part of a Private or Direct Read operation?
+  wire rd_starting = tx_unit_start & ~ibi_starting;
+  wire tx_starting = rd_starting | ibi_starting;
 
   // Ending transmission of the current data unit (Note: may also be starting another).
   wire tx_ending = last_bit & |{state_q inside {State_AckAddr, State_TxCRCDDR},
@@ -650,11 +661,10 @@ module i3c_target_trx
     end else begin
       unique case (state_q)
         // --- Address Arbitration ---
-        // TODO(#31065): Check all possible cases here (4.3.2.2.3). There are awkward cases where
-        // the address and even the RnW match against what the Controller is driving; if everything
-        // matches we're supposed to await an ACK that never arrives. NACK -> try again later.
-        State_ArbCont: state_d = arb_lost ? (penult_bit ? (ack_addr ? State_AckAddr
-                                                                    : State_WaitSrP)
+        // There are awkward cases where the address and even the RnW match against what the
+        // Controller is driving; if everything matches we're supposed to await an ACK that never
+        // arrives. In this case NACK -> try again later (4.3.2.2.3).
+        State_ArbCont: state_d = arb_lost ? (penult_bit ? (ack_addr ? State_AckAddr : State_WaitSrP)
                                                         : State_ArbCede)  // Yield.
                                           : (penult_bit ? State_WaitAck
                                                         : State_ArbCont);  // Still contending.
@@ -666,8 +676,8 @@ module i3c_target_trx
         State_AckAddr: state_d = sda_pq[0][0] ? State_WaitSrP
                                               : (trans.rnw ? State_TxSDR : State_RxSDR);
         // Awaiting a response from the Active Controller to an IBI request.
-        // - if accepted (ACK rather than NACK)
-        State_WaitAck: state_d = (ack_recvd & ibi_payload) ? State_TxSDR : State_WaitSrP;
+        // - if accepted (ACK rather than NACK) we may proceed to transmit any payload bytes.
+        State_WaitAck: state_d = (ack_recvd & ibi_data_is_mdb) ? State_TxSDR : State_WaitSrP;
 
         // --- Receiving in SDR mode ---
         State_RxSDR: begin
@@ -1021,14 +1031,14 @@ module i3c_target_trx
       // Disable drivers.
       sda_pp_en_nq  <= 1'b0;
       sda_od_en_nq  <= 1'b0;
+    end else if (drv_release) begin
+      // Entering a passive state, awaiting a significant event.
+      sda_pp_en_nq  <= 1'b0;
+      sda_od_en_nq  <= 1'b0;
     end else if (arb_starting | arb_ending | send_ack) begin
       // Starting/ending arbitration or Acknowledging SDR address.
       sda_pp_en_nq  <= 1'b0;
       sda_od_en_nq  <= arb_starting | send_ack;
-    end else if (drv_release) begin
-      // Disable drivers when we lose arbitration
-      sda_pp_en_nq  <= 1'b0;
-      sda_od_en_nq  <= 1'b0;
     end else if (tx_starting | tx_ending) begin
       // Starting/ending push-pull transmission of data.
       sda_pp_en_nq  <= tx_starting;
@@ -1156,12 +1166,12 @@ module i3c_target_trx
   // TODO(#31337): Request/response interface is incomplete at present; just capture the received
   // word here for checking.
   for (genvar t = 0; t < NumTargets; t++) begin : gen_dready
-    assign trx_dready_o[t] = tx_starting & (t == trans.targ_id) & !ccc_command;
+    assign trx_dready_o[t] = &{rd_starting, t == trans.targ_id, ~ccc_command, ~ibi_sending};
   end
   // TODO(#31337): Re Direct GET read data:
   // Note: we consume data from all targets rather than the specific one that is transmitting
   // because this is easier than trying to retract the data later. Also, the target count is low.
-  assign trx_ctready_o = tx_starting & ccc_command;
+  assign trx_ctready_o = rd_starting & ccc_command;
 
   // Signaling mode, such that the core knows how much of the presented read data each
   // `trx_dready_o`/`trx_ctready_o` pulse is valid (two bytes for HDR-DDR, one byte for SDR).
