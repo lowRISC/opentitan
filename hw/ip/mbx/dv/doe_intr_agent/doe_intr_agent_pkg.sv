@@ -17,4 +17,4 @@ package doe_intr_agent_pkg;
   `include "doe_intr_seq_item.svh"
   `include "doe_intr_monitor.svh"
   `include "doe_intr_agent.svh"
-endpackage
+endpackage : doe_intr_agent_pkg

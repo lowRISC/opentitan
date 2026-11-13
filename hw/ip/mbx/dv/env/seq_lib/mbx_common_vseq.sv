@@ -8,10 +8,17 @@ class mbx_common_vseq extends mbx_base_vseq;
   constraint num_trans_c {
     num_trans inside {[1:2]};
   }
-  `uvm_object_new
 
-  virtual task body();
-    run_common_vseq_wrapper(num_trans);
-  endtask : body
+  // Standard SV/UVM methods
+  extern function new(string name = "");
+  extern virtual task body();
+endclass : mbx_common_vseq
 
-endclass
+
+function mbx_common_vseq::new(string name = "");
+  super.new(name);
+endfunction : new
+
+task mbx_common_vseq::body();
+  run_common_vseq_wrapper(num_trans);
+endtask : body

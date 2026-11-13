@@ -9,12 +9,14 @@ class doe_intr_agent_cfg extends dv_base_agent_cfg;
 
   virtual doe_intr_if vif;
 
-  extern function new (string name="");
-endclass
+  // Standard SV/UVM methods
+  extern function new(string name = "");
+endclass : doe_intr_agent_cfg
 
-function doe_intr_agent_cfg::new (string name="");
+
+function doe_intr_agent_cfg::new(string name = "");
   super.new(name);
 
   // This agent only supports passive mode.
   if_mode = dv_utils_pkg::Monitor;
-endfunction
+endfunction : new

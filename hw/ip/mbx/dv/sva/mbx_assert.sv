@@ -96,4 +96,4 @@ module mbx_assert
   // CSR read and write assertions on SoC-side config interface
   mbx_soc_csr_assert_fpv
   mbx_soc_csr_assert (.clk_i, .rst_ni, .h2d (soc_tl_d_i), .d2h(soc_tl_d_o));
-endmodule
+endmodule : mbx_assert

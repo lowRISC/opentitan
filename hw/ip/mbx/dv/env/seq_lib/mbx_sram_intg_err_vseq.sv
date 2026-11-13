@@ -15,13 +15,14 @@ class mbx_sram_intg_err_vseq extends mbx_base_vseq;
   extern virtual task body();
 
   // Class specific methods
+  // Make the mailbox access its SRAM once, by an inbound write or an outbound read
   extern local task trigger_sram_access();
-endclass: mbx_sram_intg_err_vseq
+endclass : mbx_sram_intg_err_vseq
 
 
 function mbx_sram_intg_err_vseq::new(string name = "");
   super.new(name);
-endfunction: new
+endfunction : new
 
 task mbx_sram_intg_err_vseq::body();
   tl_intg_err_e err_type;
@@ -52,7 +53,7 @@ task mbx_sram_intg_err_vseq::body();
   seq_h.d_chan_intg_err_pct = 0;
   dut_init("HARD");
   set_tl_assert_en(.enable(1), .path("*sram_tlul_assert*"));
-endtask: body
+endtask : body
 
 task mbx_sram_intg_err_vseq::trigger_sram_access();
   randcase
@@ -70,4 +71,4 @@ task mbx_sram_intg_err_vseq::trigger_sram_access();
       csr_wr(ral.outbound_object_size, q.size());
     end
   endcase
-endtask: trigger_sram_access
+endtask : trigger_sram_access

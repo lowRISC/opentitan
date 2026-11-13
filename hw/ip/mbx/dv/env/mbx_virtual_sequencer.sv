@@ -10,6 +10,11 @@ class mbx_virtual_sequencer extends cip_base_virtual_sequencer #(
 
   `uvm_component_utils(mbx_virtual_sequencer)
 
-  `uvm_component_new
+  // Standard SV/UVM methods
+  extern function new(string name, uvm_component parent);
+endclass : mbx_virtual_sequencer
 
-endclass: mbx_virtual_sequencer
+
+function mbx_virtual_sequencer::new(string name, uvm_component parent);
+  super.new(name, parent);
+endfunction : new

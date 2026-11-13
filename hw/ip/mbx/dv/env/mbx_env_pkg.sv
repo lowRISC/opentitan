@@ -66,4 +66,4 @@ package mbx_env_pkg;
   `include "mbx_env.sv"
   `include "mbx_vseq_list.sv"
 
-endpackage: mbx_env_pkg
+endpackage : mbx_env_pkg

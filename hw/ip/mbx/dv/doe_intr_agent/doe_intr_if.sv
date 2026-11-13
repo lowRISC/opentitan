@@ -16,6 +16,6 @@ interface doe_intr_if(input clk, input rst_n);
   clocking mon_cb @(posedge clk);
     input enabled;
     input intr;
-  endclocking
+  endclocking : mon_cb
 
-endinterface
+endinterface : doe_intr_if

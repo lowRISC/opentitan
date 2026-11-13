@@ -21,4 +21,4 @@ module mbx_bind;
                         .RaclPolicySelVecCore(RaclPolicySelVecCore))
     u_mbx_assert (.*);
 
-endmodule
+endmodule : mbx_bind

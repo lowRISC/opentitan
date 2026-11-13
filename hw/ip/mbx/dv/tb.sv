@@ -94,4 +94,4 @@ module tb;
     run_test();
   end
 
-endmodule
+endmodule : tb
