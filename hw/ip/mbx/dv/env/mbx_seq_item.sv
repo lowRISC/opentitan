@@ -27,18 +27,6 @@ class mbx_seq_item extends uvm_sequence_item;
     `uvm_field_int(response_dwords,      UVM_DEFAULT)
   `uvm_object_utils_end
 
-  //  Constructor: new
-  function new(string name = "");
-    super.new(name);
-  endfunction : new
-
-  function void set_address_range_randomization(bit enabled);
-    ibmbx_base_addr.rand_mode(enabled);
-    ibmbx_limit_addr.rand_mode(enabled);
-    obmbx_base_addr.rand_mode(enabled);
-    obmbx_limit_addr.rand_mode(enabled);
-  endfunction
-
   constraint legal_ibmbx_addr_range_c {
     // TODO: Should have a full 32-bit address space!
     (ibmbx_limit_addr < 32'h4000_0000);
@@ -86,4 +74,25 @@ class mbx_seq_item extends uvm_sequence_item;
     (obmbx_limit_addr[1:0] == 0);
   }
 
+  // Standard SV/UVM methods
+
+  //  Constructor: new
+  extern function new(string name = "");
+
+  // Class specific methods
+
+  // Let randomization change the four address range fields, or keep their values
+  extern function void set_address_range_randomization(bit enabled);
 endclass : mbx_seq_item
+
+
+function mbx_seq_item::new(string name = "");
+  super.new(name);
+endfunction : new
+
+function void mbx_seq_item::set_address_range_randomization(bit enabled);
+  ibmbx_base_addr.rand_mode(enabled);
+  ibmbx_limit_addr.rand_mode(enabled);
+  obmbx_base_addr.rand_mode(enabled);
+  obmbx_limit_addr.rand_mode(enabled);
+endfunction : set_address_range_randomization

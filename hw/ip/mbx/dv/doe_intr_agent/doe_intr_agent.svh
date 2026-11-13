@@ -9,14 +9,16 @@ class doe_intr_agent extends dv_base_agent #(.CFG_T     (doe_intr_agent_cfg),
   // An analysis port that broadcasts monitored items from the interface
   uvm_analysis_port #(uvm_sequence_item) m_analysis_port;
 
-  extern function new (string name, uvm_component parent);
+  // Standard SV/UVM methods
+  extern function new(string name, uvm_component parent);
   extern function void build_phase(uvm_phase phase);
   extern function void connect_phase(uvm_phase phase);
-endclass
+endclass : doe_intr_agent
 
-function doe_intr_agent::new (string name, uvm_component parent);
+
+function doe_intr_agent::new(string name, uvm_component parent);
   super.new(name, parent);
-endfunction
+endfunction : new
 
 function void doe_intr_agent::build_phase(uvm_phase phase);
   super.build_phase(phase);
@@ -33,9 +35,9 @@ function void doe_intr_agent::build_phase(uvm_phase phase);
   if (get_is_active() == UVM_ACTIVE) begin
     `uvm_fatal("passive_agent", "This agent cannot be active.")
   end
-endfunction
+endfunction : build_phase
 
 function void doe_intr_agent::connect_phase(uvm_phase phase);
   super.connect_phase(phase);
   monitor.analysis_port.connect(m_analysis_port);
-endfunction
+endfunction : connect_phase

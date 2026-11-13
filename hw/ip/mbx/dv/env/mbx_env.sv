@@ -11,52 +11,59 @@ class mbx_env extends cip_base_env #(
 
   `uvm_component_utils(mbx_env)
 
-  `uvm_component_new
-
   // TL Agent to model the Mailbox SRAM.
   tl_agent m_tl_agent_sram;
 
   // Passive agent that monitors DOE interrupts
   doe_intr_agent m_doe_intr_agent;
 
-  function void build_phase(uvm_phase phase);
-    super.build_phase(phase);
+  // Standard SV/UVM methods
+  extern function new(string name, uvm_component parent);
+  extern function void build_phase(uvm_phase phase);
+  extern function void connect_phase(uvm_phase phase);
+endclass : mbx_env
 
-    if (!uvm_config_db#(intr_vif)::get(this, "", "intr_soc_vif", cfg.intr_soc_vif) &&
-        cfg.num_interrupts > 0) begin
-      `uvm_fatal(get_full_name(), "failed to get intr_soc_vif from uvm_config_db")
-    end
-    if (!uvm_config_db#(virtual doe_intr_if)::get(this, "", "doe_intr_vif",
-                                                  cfg.m_doe_intr_agent_cfg.vif)) begin
-      `uvm_fatal("no_vif", "Failed to get doe_intr_vif from uvm_config_db.")
-    end
 
-    // SRAM TL agent.
-    m_tl_agent_sram = tl_agent::type_id::create("m_tl_agent_sram", this);
-    uvm_config_db#(tl_agent_cfg)::set(this, "m_tl_agent_sram", "cfg", cfg.m_tl_agent_sram_cfg);
+function mbx_env::new(string name, uvm_component parent);
+  super.new(name, parent);
+endfunction : new
 
-    cfg.m_tl_agent_sram_cfg.synchronise_ports = 1'b1;
+function void mbx_env::build_phase(uvm_phase phase);
+  super.build_phase(phase);
 
-    // DOE interrupt agent
-    m_doe_intr_agent = doe_intr_agent::type_id::create("m_doe_intr_agent", this);
-    uvm_config_db#(doe_intr_agent_cfg)::set(this, "m_doe_intr_agent", "cfg",
-                                            cfg.m_doe_intr_agent_cfg);
-  endfunction: build_phase
+  if (!uvm_config_db#(intr_vif)::get(this, "", "intr_soc_vif", cfg.intr_soc_vif) &&
+      cfg.num_interrupts > 0) begin
+    `uvm_fatal(get_full_name(), "failed to get intr_soc_vif from uvm_config_db")
+  end
+  if (!uvm_config_db#(virtual doe_intr_if)::get(this, "", "doe_intr_vif",
+                                                cfg.m_doe_intr_agent_cfg.vif)) begin
+    `uvm_fatal("no_vif", "Failed to get doe_intr_vif from uvm_config_db.")
+  end
 
-  function void connect_phase(uvm_phase phase);
-    super.connect_phase(phase);
+  // SRAM TL agent.
+  m_tl_agent_sram = tl_agent::type_id::create("m_tl_agent_sram", this);
+  uvm_config_db#(tl_agent_cfg)::set(this, "m_tl_agent_sram", "cfg", cfg.m_tl_agent_sram_cfg);
 
-    virtual_sequencer.tl_sequencer_sram_h = m_tl_agent_sram.sequencer;
+  cfg.m_tl_agent_sram_cfg.synchronise_ports = 1'b1;
 
-    // Connect tl_agent monitor ports to scoreboard analysis FIFOs.
-    m_tl_agent_sram.monitor.a_chan_port.connect(
-        scoreboard.tl_a_chan_fifos["tl_sram_a_chan"].analysis_export);
-    m_tl_agent_sram.monitor.d_chan_port.connect(
-        scoreboard.tl_d_chan_fifos["tl_sram_d_chan"].analysis_export);
-    m_tl_agent_sram.monitor.channel_dir_port.connect(
-        scoreboard.tl_dir_fifos["tl_sram_dir"].analysis_export);
+  // DOE interrupt agent
+  m_doe_intr_agent = doe_intr_agent::type_id::create("m_doe_intr_agent", this);
+  uvm_config_db#(doe_intr_agent_cfg)::set(this, "m_doe_intr_agent", "cfg",
+                                          cfg.m_doe_intr_agent_cfg);
+endfunction : build_phase
 
-    m_doe_intr_agent.m_analysis_port.connect(scoreboard.m_doe_intr_imp);
-  endfunction: connect_phase
+function void mbx_env::connect_phase(uvm_phase phase);
+  super.connect_phase(phase);
 
-endclass: mbx_env
+  virtual_sequencer.tl_sequencer_sram_h = m_tl_agent_sram.sequencer;
+
+  // Connect tl_agent monitor ports to scoreboard analysis FIFOs.
+  m_tl_agent_sram.monitor.a_chan_port.connect(
+      scoreboard.tl_a_chan_fifos["tl_sram_a_chan"].analysis_export);
+  m_tl_agent_sram.monitor.d_chan_port.connect(
+      scoreboard.tl_d_chan_fifos["tl_sram_d_chan"].analysis_export);
+  m_tl_agent_sram.monitor.channel_dir_port.connect(
+      scoreboard.tl_dir_fifos["tl_sram_dir"].analysis_export);
+
+  m_doe_intr_agent.m_analysis_port.connect(scoreboard.m_doe_intr_imp);
+endfunction : connect_phase

@@ -11,15 +11,17 @@ class doe_intr_seq_item extends uvm_sequence_item;
   // Is the interrupt currently asserted?
   bit m_state;
 
-  extern function new(string name="");
+  // Standard SV/UVM methods
+  extern function new(string name = "");
   extern virtual function void do_print(uvm_printer printer);
-endclass
+endclass : doe_intr_seq_item
 
-function doe_intr_seq_item::new(string name="");
+
+function doe_intr_seq_item::new(string name = "");
   super.new(name);
-endfunction
+endfunction : new
 
 function void doe_intr_seq_item::do_print(uvm_printer printer);
   super.do_print(printer);
   printer.print_field_int("m_state", m_state, 1, UVM_NORADIX);
-endfunction
+endfunction : do_print

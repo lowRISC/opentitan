@@ -12,15 +12,17 @@ class doe_intr_config_seq_item extends uvm_sequence_item;
   // Is the interrupt currently enabled (allowing it to be asserted) in the mailbox?
   bit m_enabled;
 
-  extern function new(string name="");
+  // Standard SV/UVM methods
+  extern function new(string name = "");
   extern virtual function void do_print(uvm_printer printer);
-endclass
+endclass : doe_intr_config_seq_item
 
-function doe_intr_config_seq_item::new(string name="");
+
+function doe_intr_config_seq_item::new(string name = "");
   super.new(name);
-endfunction
+endfunction : new
 
 function void doe_intr_config_seq_item::do_print(uvm_printer printer);
   super.do_print(printer);
   printer.print_field_int("m_enabled", m_enabled, 1, UVM_NORADIX);
-endfunction
+endfunction : do_print

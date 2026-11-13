@@ -50,12 +50,12 @@ class mbx_range_lock_vseq extends mbx_base_vseq;
   // Return a random value to write to the lock: never True if allow_true is clear, and True about
   // half the time otherwise
   extern local function bit [3:0] random_mubi4(bit allow_true);
-endclass: mbx_range_lock_vseq
+endclass : mbx_range_lock_vseq
 
 
 function mbx_range_lock_vseq::new(string name = "");
   super.new(name);
-endfunction: new
+endfunction : new
 
 task mbx_range_lock_vseq::body();
   m_range_csrs = '{ral.inbound_base_address, ral.inbound_limit_address,
@@ -72,14 +72,14 @@ task mbx_range_lock_vseq::body();
   // Run requests and responses as in mbx_smoke. Each transaction chooses whether to lock the range,
   // and once it is locked, stressors tries to change it while the mailbox is using it.
   super.body();
-endtask: body
+endtask : body
 
 task mbx_range_lock_vseq::stressors(ref bit aborted, ref bit errored, ref bit panicked);
   super.stressors(aborted, errored, panicked);
   if (!($urandom() % 64)) begin
     try_change_locked_range();
   end
-endtask: stressors
+endtask : stressors
 
 task mbx_range_lock_vseq::check_lock_when_idle();
   `uvm_info(`gfn, "Checking the range lock with the mailbox idle", UVM_LOW)
@@ -103,7 +103,7 @@ task mbx_range_lock_vseq::check_lock_when_idle();
     read_range();
     write_regwen(random_mubi4(.allow_true(1'b1)));
   end
-endtask: check_lock_when_idle
+endtask : check_lock_when_idle
 
 task mbx_range_lock_vseq::try_change_locked_range();
   uvm_reg_data_t regwen;
@@ -118,7 +118,7 @@ task mbx_range_lock_vseq::try_change_locked_range();
   write_range();
   write_regwen(random_mubi4(.allow_true(1'b1)));
   read_range();
-endtask: try_change_locked_range
+endtask : try_change_locked_range
 
 task mbx_range_lock_vseq::write_range();
   bit [3:0] mask;
@@ -129,7 +129,7 @@ task mbx_range_lock_vseq::write_range();
       csr_wr(m_range_csrs[i], $urandom());
     end
   end
-endtask: write_range
+endtask : write_range
 
 task mbx_range_lock_vseq::read_range();
   foreach (m_range_csrs[i]) begin
@@ -137,14 +137,14 @@ task mbx_range_lock_vseq::read_range();
 
     csr_rd(m_range_csrs[i], rd_val);
   end
-endtask: read_range
+endtask : read_range
 
 task mbx_range_lock_vseq::write_regwen(bit [3:0] wdata);
   uvm_reg_data_t rd_val;
 
   csr_wr(ral.address_range_regwen, wdata);
   csr_rd(ral.address_range_regwen, rd_val);
-endtask: write_regwen
+endtask : write_regwen
 
 function bit [3:0] mbx_range_lock_vseq::random_mubi4(bit allow_true);
   bit [3:0] val;
@@ -155,4 +155,4 @@ function bit [3:0] mbx_range_lock_vseq::random_mubi4(bit allow_true);
     `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(val, val != MuBi4True;)
   end
   return val;
-endfunction: random_mubi4
+endfunction : random_mubi4

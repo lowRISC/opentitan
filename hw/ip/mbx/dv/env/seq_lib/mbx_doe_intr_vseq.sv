@@ -33,12 +33,12 @@ class mbx_doe_intr_vseq extends mbx_base_vseq;
 
   // Make one random change that affects the DOE interrupt, then read both status registers
   extern local task do_doe_intr_stimulus();
-endclass: mbx_doe_intr_vseq
+endclass : mbx_doe_intr_vseq
 
 
 function mbx_doe_intr_vseq::new(string name = "");
   super.new(name);
-endfunction: new
+endfunction : new
 
 task mbx_doe_intr_vseq::body();
   super.body();
@@ -49,14 +49,14 @@ task mbx_doe_intr_vseq::body();
                           "asynchronous message writes and %0d status clears"},
                          m_num_doe_en_updates, m_num_async_msg_writes, m_num_intr_status_clears))
   end
-endtask: body
+endtask : body
 
 task mbx_doe_intr_vseq::stressors(ref bit aborted, ref bit errored, ref bit panicked);
   super.stressors(aborted, errored, panicked);
   if (!($urandom() % 32)) begin
     do_doe_intr_stimulus();
   end
-endtask: stressors
+endtask : stressors
 
 task mbx_doe_intr_vseq::do_doe_intr_stimulus();
   uvm_reg_data_t data = '0;
@@ -88,4 +88,4 @@ task mbx_doe_intr_vseq::do_doe_intr_stimulus();
   // reads, which an RDATA write still in flight can change in between.
   csr_rd(m_mbx_soc_ral.soc_status, data);
   csr_rd(ral.status, data);
-endtask: do_doe_intr_stimulus
+endtask : do_doe_intr_stimulus

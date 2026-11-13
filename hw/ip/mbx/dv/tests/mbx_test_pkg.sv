@@ -19,4 +19,4 @@ package mbx_test_pkg;
   // package sources
   `include "mbx_base_test.sv"
 
-endpackage: mbx_test_pkg
+endpackage : mbx_test_pkg

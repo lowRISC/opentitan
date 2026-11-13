@@ -22,52 +22,67 @@ class mbx_env_cfg extends cip_base_env_cfg #(
   `uvm_object_utils_begin(mbx_env_cfg)
     `uvm_field_object(m_tl_agent_sram_cfg, UVM_DEFAULT)
   `uvm_object_utils_end
-  `uvm_object_new
 
-  virtual function void initialize(bit inherit_ral_models = 1'b0);
-    list_of_alerts = mbx_env_pkg::LIST_OF_ALERTS;
+  // Standard SV/UVM methods
+  extern function new(string name = "");
 
-    // RAL for the SoC-side register interface: add mbx_soc_ral_name to the set of known model
-    // names. The associated value has no meaning.
-    ral_model_names[mbx_soc_ral_name] = 1'b0;
+  // Class specific methods
 
-    super.initialize(inherit_ral_models);
+  // Set up the register models of both interfaces and the configurations of the TL-UL and
+  // DOE interrupt agents
+  extern virtual function void initialize(bit inherit_ral_models = 1'b0);
 
-    // Interrupt count
-    num_interrupts = ral.intr_state.get_n_used_bits();
+  // Create the RoT or the SoC register model by its name
+  extern virtual protected function dv_base_reg_block create_ral_by_name(string name);
+endclass : mbx_env_cfg
 
-    // TODO: Revisit the configuration parameters for tl_agent_cfg
-    // RoT-side configuration registers.
-    m_tl_agent_cfgs[RAL_T::type_name].max_outstanding_req = 16;
-    m_tl_agent_cfgs[RAL_T::type_name].if_mode = dv_utils_pkg::Host;
 
-    // SoC-side configuration registers.
-    m_tl_agent_cfgs[mbx_soc_ral_name].max_outstanding_req = 16;
-    m_tl_agent_cfgs[mbx_soc_ral_name].if_mode = dv_utils_pkg::Host;
+function mbx_env_cfg::new(string name = "");
+  super.new(name);
+endfunction : new
 
-    // RoT-side SRAM interface. This has no RAL because it is a Device-mode TL agent
-    // and thus we manage the agent and its configuration ourselves.
-    `uvm_create_obj(tl_agent_cfg, m_tl_agent_sram_cfg)
-    // The DUT logic will send up to 4 overlapped read/write requests, which it counts
-    // internally.
-    m_tl_agent_sram_cfg.max_outstanding_req = 4;
-    m_tl_agent_sram_cfg.if_mode = dv_utils_pkg::Device;
+function void mbx_env_cfg::initialize(bit inherit_ral_models = 1'b0);
+  list_of_alerts = mbx_env_pkg::LIST_OF_ALERTS;
 
-    // The mailbox must be able to handle combinational devices too, i.e. those
-    // with a combinational path from `a_valid` to `d_valid` on the TL-UL bus.
-    m_tl_agent_sram_cfg.device_can_rsp_on_same_cycle = 1'b1;
+  // RAL for the SoC-side register interface: add mbx_soc_ral_name to the set of known model
+  // names. The associated value has no meaning.
+  ral_model_names[mbx_soc_ral_name] = 1'b0;
 
-    m_doe_intr_agent_cfg = doe_intr_agent_cfg::type_id::create("m_doe_intr_agent_cfg");
-  endfunction: initialize
+  super.initialize(inherit_ral_models);
 
-  virtual protected function dv_base_reg_block create_ral_by_name(string name);
-    if (name == RAL_T::type_name) begin
-      return super.create_ral_by_name(name);
-    end else if (name == mbx_soc_ral_name) begin
-      return mbx_soc_reg_block::type_id::create(mbx_soc_ral_name);
-    end else begin
-      `uvm_error(`gfn, $sformatf("%0s is an illegal RAL model name", name))
-    end
-  endfunction: create_ral_by_name
+  // Interrupt count
+  num_interrupts = ral.intr_state.get_n_used_bits();
 
-endclass: mbx_env_cfg
+  // TODO: Revisit the configuration parameters for tl_agent_cfg
+  // RoT-side configuration registers.
+  m_tl_agent_cfgs[RAL_T::type_name].max_outstanding_req = 16;
+  m_tl_agent_cfgs[RAL_T::type_name].if_mode = dv_utils_pkg::Host;
+
+  // SoC-side configuration registers.
+  m_tl_agent_cfgs[mbx_soc_ral_name].max_outstanding_req = 16;
+  m_tl_agent_cfgs[mbx_soc_ral_name].if_mode = dv_utils_pkg::Host;
+
+  // RoT-side SRAM interface. This has no RAL because it is a Device-mode TL agent
+  // and thus we manage the agent and its configuration ourselves.
+  `uvm_create_obj(tl_agent_cfg, m_tl_agent_sram_cfg)
+  // The DUT logic will send up to 4 overlapped read/write requests, which it counts
+  // internally.
+  m_tl_agent_sram_cfg.max_outstanding_req = 4;
+  m_tl_agent_sram_cfg.if_mode = dv_utils_pkg::Device;
+
+  // The mailbox must be able to handle combinational devices too, i.e. those
+  // with a combinational path from `a_valid` to `d_valid` on the TL-UL bus.
+  m_tl_agent_sram_cfg.device_can_rsp_on_same_cycle = 1'b1;
+
+  m_doe_intr_agent_cfg = doe_intr_agent_cfg::type_id::create("m_doe_intr_agent_cfg");
+endfunction : initialize
+
+function dv_base_reg_block mbx_env_cfg::create_ral_by_name(string name);
+  if (name == RAL_T::type_name) begin
+    return super.create_ral_by_name(name);
+  end else if (name == mbx_soc_ral_name) begin
+    return mbx_soc_reg_block::type_id::create(mbx_soc_ral_name);
+  end else begin
+    `uvm_error(`gfn, $sformatf("%0s is an illegal RAL model name", name))
+  end
+endfunction : create_ral_by_name

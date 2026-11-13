@@ -8,7 +8,6 @@ class mbx_base_test extends cip_base_test #(
   );
 
   `uvm_component_utils(mbx_base_test)
-  `uvm_component_new
 
   // the base class dv_base_test creates the following instances:
   // mbx_env_cfg: cfg
@@ -17,4 +16,11 @@ class mbx_base_test extends cip_base_test #(
   // the base class also looks up UVM_TEST_SEQ plusarg to create and run that seq in
   // the run_phase; as such, nothing more needs to be done
 
+  // Standard SV/UVM methods
+  extern function new(string name, uvm_component parent);
 endclass : mbx_base_test
+
+
+function mbx_base_test::new(string name, uvm_component parent);
+  super.new(name, parent);
+endfunction : new

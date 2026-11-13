@@ -31,7 +31,7 @@ covergroup mbx_mem_range_cg with function sample(bit [top_pkg::TL_AW-1:0] imbx_b
     cp_imbx_base,
     cp_ombx_base;
 
-endgroup
+endgroup : mbx_mem_range_cg
 
 // Check that all RoT-side CONTROL bits have been stimulated/unstimulated.
 covergroup mbx_rot_control_cg with function sample(bit abort,
@@ -44,7 +44,7 @@ covergroup mbx_rot_control_cg with function sample(bit abort,
   cp_error: coverpoint error;
   cp_sys_async_msg: coverpoint sys_async_msg;
 
-endgroup
+endgroup : mbx_rot_control_cg
 
 // Check that all RoT-side STATUS indicators have been observed both asserted and deasserted.
 covergroup mbx_rot_status_cg with function sample(bit busy,
@@ -59,7 +59,7 @@ covergroup mbx_rot_status_cg with function sample(bit busy,
   cp_sys_intr_enable: coverpoint sys_intr_enable;
   cp_sys_async_enable: coverpoint sys_async_enable;
 
-endgroup
+endgroup : mbx_rot_status_cg
 
 // Check that all SoC-side CONTROL bits have been stimulated.
 covergroup mbx_soc_control_cg with function sample(bit abort,
@@ -74,7 +74,7 @@ covergroup mbx_soc_control_cg with function sample(bit abort,
   cp_doe_async_msg_en: coverpoint doe_async_msg_en;
   cp_go: coverpoint go;
 
-endgroup
+endgroup : mbx_soc_control_cg
 
 // Ensure that we have observed all SoC-side STATUS indicators both asserted and deasserted.
 covergroup mbx_soc_status_cg with function sample(bit busy,
@@ -91,7 +91,7 @@ covergroup mbx_soc_status_cg with function sample(bit busy,
   cp_doe_async_msg_status: coverpoint doe_async_msg_status;
   cp_ready: coverpoint ready;
 
-endgroup
+endgroup : mbx_soc_status_cg
 
 // Check that we have observed corner-case response lengths.
 covergroup mbx_object_size_cg with function sample(bit [10:0] object_size);
@@ -105,7 +105,7 @@ covergroup mbx_object_size_cg with function sample(bit [10:0] object_size);
     bins max_size = {1024};
   }
 
-endgroup
+endgroup : mbx_object_size_cg
 
 // Collect coverage of the interrupt pin(s) on the SoC side.
 // RoT-side interrupt pins are sampled in the CIP layer.
@@ -119,7 +119,7 @@ covergroup mbx_soc_intr_pins_cg (uint num_interrupts) with function sample(uint 
     bins transitions[] = (0 => 1), (1 => 0);
   }
   cp_intr_pins_all_values: cross cp_intr_pin, cp_intr_pin_value;
-endgroup
+endgroup : mbx_soc_intr_pins_cg
 
 // Check that different DOE interrupt message address/data values have been observed,
 // on both register interfaces (RoT- and SoC-side).
@@ -137,7 +137,7 @@ covergroup mbx_doe_intr_msg_addr_cg(uint addr_width) with function sample(uint a
     bins transitions[] = (0 => 1), (1 => 0);
   }
   cr_addr_bit_X_addr_bit_value: cross cp_addr_bit, cp_addr_bit_value;
-endgroup
+endgroup : mbx_doe_intr_msg_addr_cg
 
 covergroup mbx_doe_intr_msg_data_cg(uint data_width) with function sample(uint data_bit,
                                                                           uint data_bit_value);
@@ -149,7 +149,7 @@ covergroup mbx_doe_intr_msg_data_cg(uint data_width) with function sample(uint d
     bins transitions[] = (0 => 1), (1 => 0);
   }
   cr_data_bit_X_data_bit_value: cross cp_data_bit, cp_data_bit_value;
-endgroup
+endgroup : mbx_doe_intr_msg_data_cg
 
 class mbx_env_cov extends cip_base_env_cov #(.CFG_T(mbx_env_cfg));
   `uvm_component_utils(mbx_env_cov)
@@ -163,23 +163,27 @@ class mbx_env_cov extends cip_base_env_cov #(.CFG_T(mbx_env_cfg));
   mbx_doe_intr_msg_addr_cg doe_intr_msg_addr_cg;
   mbx_doe_intr_msg_data_cg doe_intr_msg_data_cg;
 
-  function new(string name, uvm_component parent);
-    super.new(name, parent);
-    mem_range_cg = new();
-    rot_control_cg = new();
-    rot_status_cg = new();
-    soc_control_cg = new();
-    soc_status_cg = new();
-    object_size_cg = new();
-    doe_intr_msg_addr_cg = new(top_pkg::TL_AW);
-    doe_intr_msg_data_cg = new(top_pkg::TL_DW);
-  endfunction : new
+  // Standard SV/UVM methods
+  extern function new(string name, uvm_component parent);
+  extern virtual function void build_phase(uvm_phase phase);
+endclass : mbx_env_cov
 
-  virtual function void build_phase(uvm_phase phase);
-    super.build_phase(phase);
-    // [or instantiate covergroups here]
-    // Please instantiate sticky_intr_cov array of objects for all interrupts that are sticky
-    // See cip_base_env_cov for details
-  endfunction
 
-endclass
+function mbx_env_cov::new(string name, uvm_component parent);
+  super.new(name, parent);
+  mem_range_cg = new();
+  rot_control_cg = new();
+  rot_status_cg = new();
+  soc_control_cg = new();
+  soc_status_cg = new();
+  object_size_cg = new();
+  doe_intr_msg_addr_cg = new(top_pkg::TL_AW);
+  doe_intr_msg_data_cg = new(top_pkg::TL_DW);
+endfunction : new
+
+function void mbx_env_cov::build_phase(uvm_phase phase);
+  super.build_phase(phase);
+  // [or instantiate covergroups here]
+  // Please instantiate sticky_intr_cov array of objects for all interrupts that are sticky
+  // See cip_base_env_cov for details
+endfunction : build_phase
