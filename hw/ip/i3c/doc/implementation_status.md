@@ -58,7 +58,6 @@ The following [CCCs](tti.md#supported-cccs) are not implemented or only partiall
 ### Other Target features
 
 - [HDR Restart Pattern](theory_of_operation.md#hdr-exit-and-hdr-restart-detection): the Target does not act on it ([#31035](https://github.com/lowRISC/opentitan/issues/31035)).
-- [In-Band Interrupts](tti.md#in-band-interrupts): In-Band Interrupts presently cannot convey payload data, including the MDB.
 
 ## Primary partition
 
