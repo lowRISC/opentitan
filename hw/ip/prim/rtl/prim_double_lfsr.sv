@@ -88,6 +88,7 @@ module prim_double_lfsr #(
 
 `ifdef SIMULATION
 `ifndef VERILATOR
+`ifndef UPF_SIM
   // Ensure both LFSRs start off with the same default seed. if randomized in simulations.
   initial begin : p_sync_lfsr_default_seed
     wait (!$isunknown(gen_double_lfsr[0].u_prim_lfsr.DefaultSeedLocal));
@@ -97,6 +98,7 @@ module prim_double_lfsr #(
     $display("%m: Updated gen_double_lfsr[1].u_prim_lfsr.DefaultSeedLocal = 0x%0h",
         gen_double_lfsr[1].u_prim_lfsr.DefaultSeedLocal);
   end
+`endif
 `endif
 `endif
 
