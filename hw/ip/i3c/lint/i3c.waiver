@@ -67,7 +67,7 @@ waive -rules {PARAM_NOT_USED} -location {i3c_controller.sv i3c_controller_trx.sv
 
 ## Coding style
 waive -rules {ONE_BIT_MEM_WIDTH} -location {i3c_part_primary.sv i3c_core.sv i3c_target.sv} \
-      -regexp {Memory '(bufq_(req|gnt|we|rvalid)|fifo_rst|targ_trx_(dvalid|dready)|targ_tx_desc_(rready|rvalid|rempty)|targ_buf_(rready|rvalid|rempty)|targ_grp_(addr|targ)_de|txd_toggle_(in|out))' has word width which is single bit wide} \
+      -regexp {Memory '(bufq_(req|gnt|we|rvalid)|fifo_rst|targ_trx_(dvalid|dready)|targ_tx_desc_(rready|rvalid|rempty)|targ_txbuf_(rready|rvalid|rempty)|targ_grp_(addr|targ)_de|txd_toggle_(in|out))' has word width which is single bit wide} \
       -comment "These unpacked arrays are not memories; they hold one valid, ready, full, empty or enable signal per queue, FIFO, group or Virtual Target, in line with the arrays of the corresponding data."
 waive -rules {ONE_BIT_MEM_WIDTH} -location {i3c_target_fsm.sv} \
       -regexp {Memory 'daa_arb_data' has word width which is single bit wide} \
