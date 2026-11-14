@@ -50,6 +50,11 @@ interface push_pull_if #(parameter int HostDataWidth = 32,
   // Indicates whether pull interface follows 2-phase (0) or 4-phase (1) handshake.
   bit is_pull_handshake_4_phase;
 
+  // Set by push_pull_agent for a host that ignores ready. Such a host drops valid a cycle after
+  // asserting it, whatever ready does, and may change h_data from then on, so neither
+  // ValidHighUntilReady_A nor H_DataStableWhenValidAndNotReady_A holds.
+  bit host_ignores_ready;
+
   // clocking blocks
   clocking host_push_cb @(posedge clk);
     input   ready;
@@ -118,11 +123,11 @@ interface push_pull_if #(parameter int HostDataWidth = 32,
 
   // When valid is asserted but ready is low the h_data must stay stable.
   `ASSERT_IF(H_DataStableWhenValidAndNotReady_A, (valid && !ready) |=> $stable(h_data),
-             is_push_agent, clk, !rst_n)
+             is_push_agent && !host_ignores_ready, clk, !rst_n)
 
   // When valid is asserted, it must stay high until seeing ready be asserted.
   `ASSERT_IF(ValidHighUntilReady_A, $rose(valid) |-> (valid throughout ready [->1]),
-             is_push_agent, clk, !rst_n)
+             is_push_agent && !host_ignores_ready, clk, !rst_n)
 
   /////////////////////////////////////
   // Assertions for req/ack protocol //

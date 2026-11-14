@@ -32,6 +32,8 @@ class push_pull_agent #(
     cfg.vif.is_push_agent = (cfg.agent_type == PushAgent);
     cfg.vif.in_bidirectional_mode = cfg.in_bidirectional_mode;
     cfg.vif.is_pull_handshake_4_phase = (cfg.pull_handshake_type == FourPhase);
+    cfg.vif.host_ignores_ready = (cfg.if_mode == dv_utils_pkg::Host &&
+                                  cfg.ignore_push_host_backpressure);
   endfunction
 
   function void connect_phase(uvm_phase phase);
