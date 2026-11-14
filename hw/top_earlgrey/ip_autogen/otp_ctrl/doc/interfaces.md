@@ -254,8 +254,8 @@ It is the task of the scrambling device to synchronize the handshake protocol by
 
 ![OTP Key Req Ack](../doc/otp_ctrl_key_req_ack.svg)
 
-Note that the key and nonce output signals on the OTP controller side are guaranteed to remain stable for at least 62 OTP clock cycles after the `ack` signal is pulsed high, because the derivation of a 64bit half-key takes at least two passes through the 31-cycle PRESENT primitive.
-Hence, if the scrambling device clock is faster or in the same order of magnitude as the OTP clock, the data can be directly sampled upon assertion of `src_ack_o`.
+Note that the key remains stable for at least 62 OTP clock cycles after the `ack` signal is pulsed high (two passes through the 31-cycle PRESENT primitive), but the nonce only until the OTP controller serves its next key request, which can be about a dozen OTP clock cycles later.
+Hence, if the scrambling device clock is not slower than the OTP clock, the data can be directly sampled upon assertion of `src_ack_o`.
 If the scrambling device runs on a significantly slower clock than OTP, an additional register (as indicated with dashed grey lines in the figure) has to be added.
 
 ### Interface to NVM Scrambler

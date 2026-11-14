@@ -132,8 +132,10 @@ The SRAM controller synchronizes the data over via a req/ack handshake primitive
 
 ![OTP Key Req Ack](../../../top_earlgrey/ip_autogen/otp_ctrl/doc/otp_ctrl_key_req_ack.svg)
 
-Note that the key and nonce output signals on the OTP controller side are guaranteed to remain stable for at least 62 OTP clock cycles after the `ack` signal is pulsed high, because the derivation of a 64bit half-key takes at least two passes through the 31-cycle PRESENT primitive.
-Hence, if the SRAM controller clock `clk_i` is faster or in the same order of magnitude as `clk_otp_i`, the data can be directly sampled upon assertion of `src_ack_o`.
+Note that the OTP controller drives the key and nonce from one output register shared by all of its key requesters.
+The key remains stable for at least 62 OTP clock cycles after the `ack` signal is pulsed high, because the derivation of a 64bit half-key takes at least two passes through the 31-cycle PRESENT primitive.
+The nonce, however, only remains stable until the OTP controller serves its next key request, which can overwrite it within about a dozen OTP clock cycles.
+Hence, if the SRAM controller clock `clk_i` is not slower than `clk_otp_i`, the data can be directly sampled upon assertion of `src_ack_o`.
 If the SRAM controller runs on a significantly slower clock than OTP, an additional register (as indicated with dashed grey lines in the figure) has to be added.
 
 ### Global and Local Escalation
