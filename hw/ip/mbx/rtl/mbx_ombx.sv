@@ -283,7 +283,7 @@ module mbx_ombx #(
   //////////////////////////////////////////////////////////////////////////////
 
   // When reading from the ombx doe_status.ready must have been asserted
-  `ASSERT_NEVER(ReadyAssertedWhenRead_A, ombx_sram_read_req_o &
+  `ASSERT_NEVER(ReadyAssertedWhenRead_A, read_req &
                 ~(first_req_q | sysif_status_ready_i))
   // System write-to-read data is non-posted.  No subsequent read or write comes before the
   // write is ACKed
