@@ -2,7 +2,7 @@
 # Copyright lowRISC contributors (OpenTitan project).
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
-'''Script for scrambling a ROM image'''
+'''Script for scrambling a ROM or SRAM image'''
 
 import argparse
 from dataclasses import dataclass
@@ -37,6 +37,8 @@ class ScramblerCfg:
     key_width: int
     base: int
     size_words: int
+    num_rounds_half: int
+    subst_perm_rounds: int
 
 
 class MemoryController:
@@ -70,14 +72,29 @@ class MemoryController:
             MemoryController._get_params(secrets_mem_ctrl)
         nonce, nonce_width = MemoryController._get_param_cnst(params, nonce_name)
         scr_key, scr_key_width = MemoryController._get_param_cnst(params, key_name)
-        scrambling_disabled = MemoryController._get_param_bit(params, "SecDisableScrambling")
+        if mode == ScramblingMode.SRAM.value:
+            # prim_ram_1p_scr only uses the low `64 * NumParScr` bits of the nonce: 64 for the
+            # 39-bit words of an sram_ctrl. Its address scrambling nonce is the top of those bits.
+            nonce_width = 64
+            nonce &= (1 << nonce_width) - 1
+        # Only rom_ctrl offers this knob; an sram_ctrl always scrambles.
+        scrambling_disabled = MemoryController._get_param_bit(
+            params, "SecDisableScrambling", default=False)
+        # The round counts are parameters of sram_ctrl. rom_ctrl does not expose them, so the
+        # values prim_ram_1p_scr and prim_rom_adv default to are used there.
+        num_rounds_half = MemoryController._get_param_int(
+            params, "NumPrinceRoundsHalf", default=3)
+        subst_perm_rounds = MemoryController._get_param_int(
+            params, "NumAddrScrRounds", default=2)
 
         self.ctrl_name = ctrl_name
         self.memory_type = memory_type
         self.scrambler_cfg = ScramblerCfg(disable=scrambling_disabled,
                                           nonce=nonce, nonce_width=nonce_width,
                                           key=scr_key, key_width=scr_key_width,
-                                          base=base, size_words=size_words)
+                                          base=base, size_words=size_words,
+                                          num_rounds_half=num_rounds_half,
+                                          subst_perm_rounds=subst_perm_rounds)
 
     @staticmethod
     def _get_params(module: _UDict) -> Dict[str, _UDict]:
@@ -124,13 +141,48 @@ class MemoryController:
         return val, width
 
     @staticmethod
-    def _get_param_bit(params: Dict[str, _UDict], name: str) -> bool:
+    def _get_param_int(params: Dict[str, _UDict], name: str, default: int) -> int:
+        '''Get the value of the int parameter called name
+
+        Return default if the memory controller has no such parameter. The
+        value is an integer or a string that holds one, such as "2".
+
+        '''
         param = params.get(name)
+        if param is None:
+            return default
         assert isinstance(param, dict)
 
-        assert param.get('type') == 'bit'
+        if param.get('type') != 'int':
+            raise TypeError(f"parameter {name} has type {param.get('type')}, expected int")
         val = param.get(MemoryController.PARAM_VALUE)
-        assert isinstance(val, str)
+        if isinstance(val, int):
+            return val
+        if isinstance(val, str):
+            try:
+                return int(val, 0)
+            except ValueError:
+                pass
+        raise TypeError(f"parameter {name} has value {val!r}, expected an integer")
+
+    @staticmethod
+    def _get_param_bit(params: Dict[str, _UDict], name: str, default: bool) -> bool:
+        '''Get the value of the bit parameter called name
+
+        Return default if the memory controller has no such parameter. The
+        value is a string with a 1-bit literal, such as "1'b0".
+
+        '''
+        param = params.get(name)
+        if param is None:
+            return default
+        assert isinstance(param, dict)
+
+        if param.get('type') != 'bit':
+            raise TypeError(f"parameter {name} has type {param.get('type')}, expected bit")
+        val = param.get(MemoryController.PARAM_VALUE)
+        if not isinstance(val, str):
+            raise TypeError(f"parameter {name} has value {val!r}, expected a string")
         assert 'b' in val, f"invalid bit value for parameter {name}"
         val_width, val = val.split("'b")
         assert int(val_width) == 1, f"parameter {name} has value unexpected width {val_width}"
@@ -300,10 +352,7 @@ def subst_perm_dec(data: int, key: int, width: int, num_rounds: int) -> int:
 
 
 class Scrambler:
-    subst_perm_rounds = 2
-    num_rounds_half = 3
-
-    def __init__(self, cfg: ScramblerCfg, hash_file: IO[str]):
+    def __init__(self, cfg: ScramblerCfg, hash_file: Optional[IO[str]]):
         assert cfg.nonce_width > 0
         assert cfg.key_width > 0
         assert 0 <= cfg.nonce < (1 << cfg.nonce_width)
@@ -319,8 +368,8 @@ class Scrambler:
         return self.cfg.disable
 
     @staticmethod
-    def from_hjson_path(top_cfg_path: str, secrets_path: str, mode: str, hash_file: IO[str]) \
-            -> 'Scrambler':
+    def from_hjson_path(top_cfg_path: str, secrets_path: str, mode: str,
+                        hash_file: Optional[IO[str]]) -> 'Scrambler':
         mem_ctrl = MemoryController.from_hjson_path(top_cfg_path, secrets_path, mode)
         assert mem_ctrl is not None
 
@@ -356,7 +405,7 @@ class Scrambler:
         data_scr_nonce = self.cfg.nonce & ((1 << data_nonce_width) - 1)
         to_scramble = (data_scr_nonce << self._addr_width) | log_addr
         full_keystream = int(
-            prince(to_scramble, self.cfg.key, self.num_rounds_half))
+            prince(to_scramble, self.cfg.key, self.cfg.num_rounds_half))
 
         return full_keystream & ((1 << width) - 1)
 
@@ -382,7 +431,7 @@ class Scrambler:
         sp_addr = log_addr & ((1 << sp_width) - 1)
         sp_nonce = addr_scr_nonce & ((1 << sp_width) - 1)
         sp_encrypted_addr = subst_perm_enc(sp_addr, sp_nonce, sp_width,
-                                           self.subst_perm_rounds)
+                                           self.cfg.subst_perm_rounds)
         if (self.cfg.size_words == 2**self._addr_width):
             encrypted_addr = sp_encrypted_addr
         else:
@@ -418,7 +467,7 @@ class Scrambler:
         sp_addr = phy_addr & ((1 << sp_width) - 1)
         sp_nonce = addr_scr_nonce & ((1 << sp_width) - 1)
         sp_decrypted_addr = subst_perm_dec(sp_addr, sp_nonce, sp_width,
-                                           self.subst_perm_rounds)
+                                           self.cfg.subst_perm_rounds)
         if (self.cfg.size_words == 2**self._addr_width):
             decrypted_addr = sp_decrypted_addr
         else:
@@ -561,18 +610,29 @@ def main() -> int:
     parser.add_argument('mode')
     parser.add_argument('infile', type=argparse.FileType('rb'))
     parser.add_argument('outfile', type=argparse.FileType('w'))
-    parser.add_argument('hashfile', type=argparse.FileType('w'))
+    # A ROM's expected hash. An SRAM has none, so the argument is optional.
+    parser.add_argument('hashfile', nargs='?', type=argparse.FileType('w'))
 
     args = parser.parse_args()
+    is_rom = args.mode != ScramblingMode.SRAM.value
+    if is_rom and args.hashfile is None:
+        parser.error('a hash file is required when scrambling a ROM')
+
     scrambler = Scrambler.from_hjson_path(args.top_hjson, args.secrets_hjson,
                                           args.mode, args.hashfile)
 
     # Load the input ELF file
     clr_mem = MemFile.load_elf32(args.infile, scrambler.cfg.base)
 
-    # Flatten the file, padding with pseudo-random data and ensuring it's
-    # exactly scrambler.cfg.size_words words long.
-    clr_flat = scrambler.flatten(clr_mem)
+    if is_rom:
+        # Flatten the file, padding with pseudo-random data and ensuring it's
+        # exactly scrambler.cfg.size_words words long.
+        clr_flat = scrambler.flatten(clr_mem)
+    else:
+        # An SRAM image occupies part of the memory rather than all of it, but the address
+        # scrambling spreads it over the whole array, so the untouched words have to be emitted
+        # too: zero, with the integrity bits and scrambling the hardware expects on a read.
+        clr_flat = clr_mem.flatten(scrambler.cfg.size_words)
 
     # If scrambling is disabled then the memory width is 32 bits, ie no ECC
     # and the data is not scrambled. There is also no hash added.
@@ -588,6 +648,10 @@ def main() -> int:
 
     # Scramble the memory
     scr_mem = scrambler.scramble(clr_flat)
+
+    if not is_rom:
+        scr_mem.write_vmem(args.outfile)
+        return 0
 
     # Insert the expected hash here to the top 8 words
     scrambler.add_hash(scr_mem)

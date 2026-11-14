@@ -30,7 +30,9 @@ def _add_hash(fill_word: int) -> Tuple[Scrambler, List[int], List[int]]:
                        key=0x00112233445566778899aabbccddeeff,
                        key_width=128,
                        base=0,
-                       size_words=_ROM_WORDS)
+                       size_words=_ROM_WORDS,
+                       num_rounds_half=3,
+                       subst_perm_rounds=2)
     scrambler = Scrambler(cfg, hash_file)
     mem = MemFile(39, [MemChunk(0, [fill_word] * _ROM_WORDS)])
     scrambler.add_hash(mem)
