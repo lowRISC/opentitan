@@ -72,10 +72,10 @@ module tb;
   clkmgr_if clkmgr_if (
     .clk(clk),
     .rst_n(rst_n),
-    .rst_aon_n(rst_aon_ni),
-    .rst_io_n(rst_io_ni),
-    .rst_main_n(rst_main_ni),
-    .rst_usb_n(rst_usb_ni)
+    .rst_aon_n(rst_aon_n),
+    .rst_io_n(rst_io_n),
+    .rst_main_n(rst_main_n),
+    .rst_usb_n(rst_usb_n)
   );
 
   // The registers are in the primary partition of the clkmgr.

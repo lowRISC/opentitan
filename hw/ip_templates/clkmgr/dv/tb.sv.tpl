@@ -58,7 +58,7 @@ module tb;
     .rst_n(rst_n),
 % for src_name in all_src_names:
 <% sep = "" if loop.last else "," %>\
-    .rst_${src_name}_n(rst_${src_name}_ni)${sep}
+    .rst_${src_name}_n(rst_${src_name}_n)${sep}
 % endfor
   );
 
