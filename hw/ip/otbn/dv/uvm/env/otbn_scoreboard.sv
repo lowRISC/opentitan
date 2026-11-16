@@ -132,6 +132,9 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     // Clear the locked bit (this is modelling RTL state that should be cleared on reset)
     locked = 1'b0;
 
+    // Discard a command cancelled by reset before it started
+    pending_start_tl_trans = 1'b0;
+
     // Clear all alert counters and flags
     fatal_alert_count = 0;
     fatal_alert_expected = 1'b0;
