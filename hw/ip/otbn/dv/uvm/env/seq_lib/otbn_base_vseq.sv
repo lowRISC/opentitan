@@ -35,6 +35,9 @@ class otbn_base_vseq extends cip_base_vseq #(
   // sideload sequencer will get upset if we kill a process that's waiting for a grant from it).
   protected int unsigned stop_tokens = 0;
 
+  // Background run_otbn() process started by start_running_otbn()
+  protected process background_run;
+
   // The bit position of the DONE interrupt in the register.
   int unsigned DONE_INTR_POSITION = 0;
 
@@ -84,13 +87,25 @@ class otbn_base_vseq extends cip_base_vseq #(
         // In order to do tht we need to insert a random delay between the operations.
         // That would result with us sometimes successfully running back to back operations.
         // And sometimes writing to CMD while still doing the first operation.
-        repeat ($urandom_range(0, 20)) @(cfg.clk_rst_vif.cbn);
-        // Check the name of the first command, run the other one after the delay.
-        if (wipe_cmd.name() == "CmdSecWipeDmem") _run_otbn_cmd(otbn_pkg::CmdSecWipeImem);
-        else _run_otbn_cmd(otbn_pkg::CmdSecWipeDmem);
+        if (!in_reset()) begin
+          wait_clks_or_reset($urandom_range(0, 20));
+          if (in_reset()) begin
+            report_reset_exit("load_elf", "the gap between two wipe commands");
+            return;
+          end
+          if (wipe_cmd.name() == "CmdSecWipeDmem") begin
+            _run_otbn_cmd(otbn_pkg::CmdSecWipeImem);
+          end else begin
+            _run_otbn_cmd(otbn_pkg::CmdSecWipeDmem);
+          end
+        end
       end
       default: ;  // Do nothing
     endcase
+    if (in_reset()) begin
+      report_reset_exit("load_elf", "a CMD write or wipe");
+      return;
+    end
     if (backdoor) begin
       load_elf_backdoor(path);
     end else begin
@@ -151,6 +166,7 @@ class otbn_base_vseq extends cip_base_vseq #(
     bit              [33:0] opns            [$];
     bit                     run_fast;
     semaphore               tx_sem = new(0);
+    int unsigned            num_sent = 0;
 
     // First, tell OtbnMemUtil to stage the ELF. This reads the file and stashes away the segments
     // we need. If something goes wrong, it will print a message to stderr, so we can just fail.
@@ -207,10 +223,16 @@ class otbn_base_vseq extends cip_base_vseq #(
     // for its predecessor. But we also need to be certain that all of the writes have actually
     // happened. To make this work, we run the CSR operations in blocking mode and do the "fork /
     // join_none" here instead. That way, we can decrement a counter to see when stuff is done.
+    // Stop sending on reset.
     foreach (opns[i]) begin
       automatic bit [ 1:0] op;
       automatic bit [31:0] value;
       {op, value} = opns[i];
+
+      if (in_reset()) begin
+        break;
+      end
+      num_sent++;
 
       if (run_fast) begin
         // Non-blocking mode
@@ -228,7 +250,12 @@ class otbn_base_vseq extends cip_base_vseq #(
     end
 
     // Block until each of the operations above has done a 'put'
-    tx_sem.get(opns.size());
+    tx_sem.get(num_sent);
+    if (in_reset()) begin
+      report_reset_exit("load_elf_over_bus", "IMEM and DMEM writes");
+      restore_tl_config();
+      return;
+    end
 
     // Do a final read of LOAD_CHECKSUM. If we are in 'fast mode', this is the only one we'll do.
     begin
@@ -380,6 +407,9 @@ class otbn_base_vseq extends cip_base_vseq #(
     // - OTBN went from the initial secure wipe directly into the Locked state due to a fatal
     //   internal error (e.g., on URND).
     if (cfg.under_reset || cfg.model_agent_cfg.vif.status == otbn_pkg::StatusLocked) begin
+      if (cfg.under_reset) begin
+        report_reset_exit("run_otbn", "the initial secure wipe");
+      end
       running_ = 1'b0;
       return;
     end
@@ -411,6 +441,7 @@ class otbn_base_vseq extends cip_base_vseq #(
     // If that happens, we don't want to run any further checks (since the run didn't finish
     // properly).
     if (cfg.under_reset) begin
+      report_reset_exit("run_otbn", "the end of the operation");
       running_ = 1'b0;
       return;
     end
@@ -444,7 +475,27 @@ class otbn_base_vseq extends cip_base_vseq #(
       @(posedge cfg.clk_rst_vif.clk or negedge cfg.clk_rst_vif.rst_n);
       if (!cfg.clk_rst_vif.rst_n) break;
     end
-    cfg.m_alert_agent_cfgs["recov"].vif.wait_ack_complete();
+    if (in_reset()) begin
+      report_reset_exit("run_otbn", "the expected alerts");
+      running_ = 1'b0;
+      return;
+    end
+    fork begin : ack_isolation_fork
+      fork
+        begin : recov_ack
+          cfg.m_alert_agent_cfgs["recov"].vif.wait_ack_complete();
+        end : recov_ack
+        begin : reset_asserted
+          wait_for_reset_assert();
+        end : reset_asserted
+      join_any
+      disable fork;
+    end : ack_isolation_fork join
+    if (in_reset()) begin
+      report_reset_exit("run_otbn", "the recoverable alert handshake");
+      running_ = 1'b0;
+      return;
+    end
 
     if (cfg.model_agent_cfg.vif.status == otbn_pkg::StatusLocked) begin
       bit cmd_wr;
@@ -678,12 +729,25 @@ class otbn_base_vseq extends cip_base_vseq #(
     end else begin
       // If absent keys are not allowed, we want to generate our own sequence that doesn't allow
       // keys to be invalid. We send it with a higher priority to override the default sequence.
+      // When told to stop, abort the item in flight because its driver can hold it for several
+      // clocks, even during reset.
       key_sideload_set_seq #(keymgr_dpe_pkg::wide_hw_key_req_t) sideload_seq;
       `uvm_create_on(sideload_seq, p_sequencer.key_sideload_sequencer_h)
-      while (stop_tokens == 0) begin
-        `DV_CHECK_RANDOMIZE_WITH_FATAL(sideload_seq, sideload_key.valid == 1'b1;)
-        `uvm_send_pri(sideload_seq, 200)
-      end
+      fork
+        begin : send_keys
+          while (stop_tokens == 0) begin
+            `DV_CHECK_RANDOMIZE_WITH_FATAL(sideload_seq, sideload_key.valid == 1'b1;)
+            `uvm_send_pri(sideload_seq, 200)
+          end
+        end : send_keys
+        begin : stop_keys
+          wait(stop_tokens != 0);
+          if (in_reset()) begin
+            report_reset_exit("_run_sideload_sequence", "a sideload key item");
+          end
+          sideload_seq.request_stop();
+        end : stop_keys
+      join
     end
 
     `DV_CHECK_FATAL(stop_tokens > 0);
@@ -759,7 +823,10 @@ class otbn_base_vseq extends cip_base_vseq #(
       fork : isolation_fork
         begin
           fork
-            run_otbn(.check_end_addr(check_end_addr));
+            begin : tracked_run
+              background_run = process::self();
+              run_otbn(.check_end_addr(check_end_addr));
+            end : tracked_run
             begin
               wait(cfg.model_agent_cfg.vif.status == otbn_pkg::StatusBusyExecute);
               repeat (wait_cycles) begin
@@ -812,14 +879,19 @@ class otbn_base_vseq extends cip_base_vseq #(
     // happen!
     `DV_CHECK_FATAL(timed_out, "Failed to pick a working time-out")
 
-    // We have stopped the run_otbn process that was running. Update the "internal state to the
-    // vseq" so that we can safely call this task another time. The running_ status is used to track
-    // the fact that run_otbn is going (not true because we just killed the process). Similarly,
-    // stop_tokens is positive because _run_sideload_sequence was running when it was killed. Zero
-    // that.
+    // Clear tracking to allow another call while background run_otbn() continues (see
+    // wait_for_background_run)
     running_ = 1'b0;
     stop_tokens = 0;
   endtask
+
+  // Wait for background run_otbn() to finish its bus accesses before a parent vseq kills it
+  protected task wait_for_background_run();
+    if (background_run != null) begin
+      background_run.await();
+      background_run = null;
+    end
+  endtask : wait_for_background_run
 
   // Wait for the DONE interrupt to strike (can be end of execution of a WFI pause). Returns early
   // on reset.
@@ -836,6 +908,39 @@ class otbn_base_vseq extends cip_base_vseq #(
   task cfg_done_interrupt(bit enable);
     cfg_interrupts(.interrupts(1 << DONE_INTR_POSITION), .enable(enable));
   endtask
+
+  // Check the main reset line too because cfg.under_reset lags by a few delta cycles
+  protected function bit in_reset();
+    return cfg.under_reset || cfg.clk_rst_vif.rst_n === 1'b0;
+  endfunction : in_reset
+
+  // Return immediately if reset is asserted, otherwise wait for the reset agent's next assertion
+  protected task wait_for_reset_assert();
+    reset_edge_item edge_item;
+
+    if (in_reset()) begin
+      return;
+    end
+    do begin
+      p_sequencer.reset_event_h.wait_trigger();
+      `DV_CHECK_FATAL($cast(edge_item, p_sequencer.reset_event_h.get_trigger_data()))
+    end while (edge_item.m_new_state);
+  endtask : wait_for_reset_assert
+
+  // Wait for num_clks main clock negedges or reset assertion, whichever comes first
+  protected task wait_clks_or_reset(int unsigned num_clks);
+    fork begin : isolation_fork
+      fork
+        begin : count_clks
+          repeat (num_clks) @(cfg.clk_rst_vif.cbn);
+        end : count_clks
+        begin : reset_asserted
+          wait_for_reset_assert();
+        end : reset_asserted
+      join_any
+      disable fork;
+    end : isolation_fork join
+  endtask : wait_clks_or_reset
 
   // Overridden from cip_base_vseq
   //
