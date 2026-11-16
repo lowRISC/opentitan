@@ -70,8 +70,9 @@ struct ISSWrapper {
   // Dump the contents of DMEM to a file
   void dump_d(const std::string &path) const;
 
-  // Start an operation (execute, dmem wipe or imem wipe)
-  void start_operation(command_t command);
+  // Start execution or a DMEM/IMEM wipe if accepted this cycle. Return whether
+  // the command was accepted.
+  bool start_operation(command_t command);
 
   // Flush EDN related content in model because of edn_rst_n
   void edn_flush();

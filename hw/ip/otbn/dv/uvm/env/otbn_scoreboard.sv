@@ -52,12 +52,10 @@ class otbn_scoreboard extends cip_base_scoreboard #(
   // start OTBN. We track this because we derive the "start" signal in the model from an internal
   // DUT signal, so need to make sure it stays in sync with the TL side.
   //
-  // If false, there are no transactions pending. This gets set in process_tl_addr when we see a
-  // write to CMD. This runs on a posedge of the clock. We expect to see the model start on the
-  // following negedge. When we process a change to model status that shows things starting (in
-  // process_model_fifo), we check that the flag is set and then clear it. When setting the flag, we
-  // queue a check to run on the following posedge of the clock to make sure the flag isn't still
-  // set.
+  // A CMD write arrives on a posedge. Internal IDLE permits a start one cycle before model status
+  // shows IDLE, so set the flag on the next negedge if the model is IDLE. process_model_fifo checks
+  // and clears it on the following negedge for a start. Check that it stays clear on later
+  // posedges, meaning no transaction is pending.
   bit pending_start_tl_trans = 1'b0;
 
   // The mirrored STATUS register from the ISS.
@@ -198,23 +196,22 @@ class otbn_scoreboard extends cip_base_scoreboard #(
       case (csr.get_name())
         // Spot writes to the "cmd" register that tell us to start
         "cmd": begin
-          // We start any operation when we see a write of the related command and we are currently
-          // in the IDLE operational state. See the comment above pending_start_tl_trans to see how
-          // this tracking works.
           bit cmd_operation = item.a_data[7:0] inside {otbn_pkg::CmdSecWipeImem,
                                                        otbn_pkg::CmdSecWipeDmem,
                                                        otbn_pkg::CmdExecute};
-          if (cmd_operation && (model_status == otbn_pkg::StatusIdle)) begin
-            // Set a flag: we're expecting the model to start on the next posedge. Also, spawn off a
-            // checking thread that will make sure the flag has been cleared again by the following
-            // posedge (or the one after that in the case of memory secure wipe operations).
-            // Note that the reset() method is only called in the DV base class on the
-            // following posedge of rst_n, so we have to check whether we're still in reset here.
-            pending_start_tl_trans = 1'b1;
+          if (cmd_operation) begin
+            // Expect a start if the model is IDLE next negedge, then check that the flag clears two
+            // posedges later. Test rst_n directly because the base class calls reset() at its next
+            // posedge.
             fork begin
-              repeat (2) @(cfg.clk_rst_vif.cb);
-              `DV_CHECK_FATAL(!cfg.clk_rst_vif.rst_n || !pending_start_tl_trans,
-                              "Model ignored a write to the CMD register.")
+              @(cfg.clk_rst_vif.cbn);
+              if (cfg.clk_rst_vif.rst_n &&
+                  cfg.model_agent_cfg.vif.status == otbn_pkg::StatusIdle) begin
+                pending_start_tl_trans = 1'b1;
+                repeat (2) @(cfg.clk_rst_vif.cb);
+                `DV_CHECK_FATAL(!cfg.clk_rst_vif.rst_n || !pending_start_tl_trans,
+                                "Model ignored a write to the CMD register.")
+              end
             end
             join_none;
           end

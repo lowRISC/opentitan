@@ -12,7 +12,7 @@ The valid commands are as follows. All arguments are shown here as <argname>.
 The integer arguments are read with Python's int() function, so should be
 prefixed with "0x" if they are hexadecimal.
 
-    start_operation         Start an execution or DMEM/IMEM secure wipe
+    start_operation <cmd>   Start Execute, DmemWipe or ImemWipe and print START if accepted now.
 
     step                    Run one instruction. Print trace information to
                             stdout.
@@ -126,17 +126,9 @@ def check_arg_count(cmd: str, cnt: int, args: List[str]) -> None:
 
 def on_start_operation(sim: OTBNSim, args: List[str]) -> Optional[OTBNSim]:
     check_arg_count('start_operation', 1, args)
-    command = args[0]
 
-    if command == 'Execute':
+    if sim.start_operation(args[0]):
         print('START')
-        sim.start(collect_stats=False)
-    elif command == 'DmemWipe':
-        sim.start_mem_wipe(False)
-    elif command == 'ImemWipe':
-        sim.start_mem_wipe(True)
-    else:
-        raise ValueError(f'Invalid command for start_operation: {command}.')
 
     return None
 

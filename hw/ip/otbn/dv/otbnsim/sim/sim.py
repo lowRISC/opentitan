@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
 from .constants import BN_MAC_PERMUTATION, ErrBits, LcTx, Status, read_lc_tx_t
 from .decode import EmptyInsn
@@ -32,6 +32,9 @@ class OTBNSim:
         self.symbols: Dict[str, int] = {}
         self._execute_generator: Optional[Iterator[None]] = None
         self._next_insn: Optional[OTBNInsn] = None
+        # Command accepted in the final wipe cycle, deferred until that cycle is stepped (see
+        # start_operation)
+        self._cmd_at_wipe_end: Optional[str] = None
 
     def load_program(self, program: List[OTBNInsn]) -> None:
         self.program = program.copy()
@@ -77,6 +80,42 @@ class OTBNSim:
 
         self.state.set_fsm_state(FsmState.MEM_SEC_WIPE)
         self.state.ext_regs.write('STATUS', new_status, True)
+
+    def start_operation(self, command: str) -> bool:
+        '''Start a host operation if accepted this cycle.
+
+        command is 'Execute', 'DmemWipe' or 'ImemWipe'. Commands require internal IDLE, which STATUS
+        shows one cycle later. A pending fatal error or On RMA request locks OTBN and rejects the
+        command. Defer starts in the final wipe cycle until that cycle is stepped. Return whether
+        the command was accepted.
+
+        '''
+        if command not in ['Execute', 'DmemWipe', 'ImemWipe']:
+            raise ValueError(f'Invalid command for start_operation: {command}.')
+
+        if self.state.ext_regs.read('STATUS', True) != Status.IDLE:
+            return False
+
+        if self.state.lock_pending():
+            return False
+
+        if self.state.get_fsm_state() == FsmState.IDLE:
+            self._start_command(command)
+            return True
+
+        assert self.state.get_fsm_state() == FsmState.WIPING
+        self._cmd_at_wipe_end = command
+        return True
+
+    def _start_command(self, command: str) -> Callable[[bool], StepRes]:
+        '''Start an IDLE command and return its first-cycle stepper.'''
+        if command == 'Execute':
+            self.start(collect_stats=False)
+            return self._step_pre_exec
+
+        # Commit enters MEM_SEC_WIPE, so the first cycle runs as IDLE
+        self.start_mem_wipe(command == 'ImemWipe')
+        return self._step_idle
 
     def _fetch(self, pc: int) -> OTBNInsn:
         word_pc = pc >> 2
@@ -205,7 +244,20 @@ class OTBNSim:
         self.state.take_pending_err_bits()
         self.state.step(not handles_injected_err)
 
-        return stepper(verbose)
+        insn, changes = stepper(verbose)
+
+        # Start the deferred command after the wipe reaches IDLE, counting this as the operation's
+        # first cycle as at ordinary IDLE. Check for a fatal error since acceptance, because
+        # starting would clear it.
+        command = self._cmd_at_wipe_end
+        self._cmd_at_wipe_end = None
+        if command is not None:
+            assert self.state.get_fsm_state() == FsmState.IDLE
+            assert not self.state.lock_pending()
+            _, start_changes = self._start_command(command)(verbose)
+            changes = changes + start_changes
+
+        return (insn, changes)
 
     def _step_idle(self, verbose: bool) -> StepRes:
         '''Step the simulation when OTBN is IDLE or LOCKED'''

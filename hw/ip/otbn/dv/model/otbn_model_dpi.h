@@ -65,6 +65,8 @@ int otbn_model_set_keymgr_value(OtbnModel *model, svLogicVecVal *key0,
 //    Bit 0:      running       True if the model is currently running
 //    Bit 1:      check_due     True if the model finished running last cycle
 //    Bit 2:      failed_step   Something failed when trying to start/step ISS
+//    Bit 3:      exec_start    An EXECUTE command took effect on this step
+//    Bit 4:      op_start      EXECUTE or a DMEM/IMEM wipe took effect on this step
 //
 // The otbn_model_step function should only be called when either the model is
 // running (bit 0 of model_state), has a check due (bit 1 of model_state), or

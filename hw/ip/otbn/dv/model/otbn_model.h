@@ -30,9 +30,9 @@ class OtbnModel {
   // implementation too (which needs checking).
   bool has_rtl() const { return !design_scope_.empty(); }
 
-  // Start an execution or an IMEM or DMEM secure wipe operation. Returns 0 on
-  // success; -1 on failure.
-  int start_operation(command_t command);
+  // Start execution or a DMEM/IMEM wipe if accepted this cycle. Set *started to
+  // whether the command was accepted and return 0 on success or -1 on failure.
+  int start_operation(command_t command, bool *started);
 
   // Flush EDN data from model because of edn_rst_n. Returns 0 on success or -1
   // on error.

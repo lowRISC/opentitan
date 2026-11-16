@@ -112,9 +112,10 @@ module otbn_idle_checker
   // We should never see done when we're not already running (except the direct pause-to-locked
   // done noted above). The converse assertion, that we never see cmd_start when we are running,
   // need not be true: the host can do that if it likes and OTBN will ignore it. But we should never
-  // see do_start when we think we're running.
+  // see do_start while running unless completion done arrives this cycle, when internal IDLE
+  // permits a command.
   `ASSERT(RunningIfDone_A, done && !was_paused_q |-> running_q)
-  `ASSERT(IdleIfStart_A, do_start |-> !running_q)
+  `ASSERT(IdleIfStart_A, do_start |-> !running_q || done)
 
   // Key rotation (used in the logic below) can delay the idle signal. This signal is flopped an
   // extra time to stay "busy" for an extra cycle, so we mirror that here.
