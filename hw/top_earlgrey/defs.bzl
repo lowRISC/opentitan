@@ -29,23 +29,10 @@ EARLGREY = opentitan_top(
     rom = "//sw/device/silicon_creator/rom:earlgrey_rom",
 )
 
-EARLGREY_SLOTS_NORMAL = {
-    "rom_ext_slot_a": "0x0",
-    "rom_ext_slot_b": "0x100000",
-    "owner_slot_a": "0x10000",
-    "owner_slot_b": "0x110000",
-    "rom_ext_size": "0x10000",
-}
-
-EARLGREY_SLOTS_COVERAGE = {
+EARLGREY_SLOTS = {
     "rom_ext_slot_a": "0x0",
     "rom_ext_slot_b": "0x100000",
     "owner_slot_a": "0x20000",
     "owner_slot_b": "0x120000",
     "rom_ext_size": "0x20000",
 }
-
-EARLGREY_SLOTS = select({
-    "@lowrisc_opentitan//rules/coverage:enabled": EARLGREY_SLOTS_COVERAGE,
-    "//conditions:default": EARLGREY_SLOTS_NORMAL,
-})
