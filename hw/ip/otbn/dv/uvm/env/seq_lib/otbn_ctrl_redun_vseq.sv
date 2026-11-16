@@ -11,14 +11,21 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
   bit have_injected_error;
 
   task body();
+    // Try error types once each in random order because a random program may never access bignum
+    // registers or ISPRs
+    bit [3:0] err_types[$] = '{0, 1, 2, 3, 4, 5, 6};
+
     do_end_addr_check = 0;
+    err_types.shuffle();
 
     // Try to run an OTBN application to completion, injecting an error in the middle. We might be
     // unlucky and fail to find a good time to inject an error. In that case, try_once will tidy up
-    // and we can try again.
-    repeat (4) begin
-      try_once();
-      if (have_injected_error) break;
+    // before body() tries the next error type.
+    foreach (err_types[i]) begin
+      try_once(err_types[i]);
+      if (have_injected_error) begin
+        break;
+      end
     end
     if (!have_injected_error) begin
       `uvm_fatal(`gfn, "Never found a time to inject an error.")
@@ -28,13 +35,13 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
 
   // Run the otbn_single_vseq body, which runs a single OTBN application to completion. At the
   // same time, try to inject an error and check that the RTL (and model) both spot the error.
-  task try_once();
+  task try_once(bit [3:0] err_type);
     fork begin : isolation_fork
       fork
         // Run the otbn_single_vseq body
         super.body();
         // Try to inject an error
-        inject_redun_err();
+        inject_redun_err(err_type);
       join_any
 
       // If have_injected_error is false then super.body() has run to completion and we should kill
@@ -63,8 +70,7 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
     `uvm_info(`gfn, $sformatf("Injecting an error of type: %s", desc), UVM_MEDIUM)
   endfunction
 
-  task inject_redun_err();
-    bit [3:0] err_type;
+  task inject_redun_err(bit [3:0] err_type);
     string err_path;
     bit [3:0] good_addr;
     bit [3:0] bad_addr;
@@ -78,7 +84,6 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
     // end of this task.
     $assertoff(0, "tb.dut.g_secure_wipe_assertions");
 
-    `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(err_type, err_type inside {[0:6]};)
     case(err_type)
       0: begin
         report_err_type("error on ispr_addr during a write");
