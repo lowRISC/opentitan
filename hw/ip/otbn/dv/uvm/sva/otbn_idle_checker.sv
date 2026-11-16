@@ -201,6 +201,10 @@ module otbn_idle_checker
           (status_q_i == otbn_pkg::StatusLocked && !busy_secure_wipe) |->
           !running_d)
 
+  // Cover completion done while LOCKED with a stale wipe flag (see wiping_unlocked)
+  `COVER(DoneWhenLockedAndWiping_C,
+         done && busy_secure_wipe && (status_q_i == otbn_pkg::StatusLocked))
+
   // When OTBN locks bus read data integrity is forced to the correct value for 0 data (so reads to
   // a locked OTBN don't cause an integrity error). There is a small window where running_q is set
   // with status_q reporting 'StatusLocked'. So expected bus read data depends upon locked status
