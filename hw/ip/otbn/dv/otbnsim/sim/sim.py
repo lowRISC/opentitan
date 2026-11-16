@@ -546,8 +546,9 @@ class OTBNSim:
         #   SecWipe. This requires a one cycle delay to match the RTL.
         # - We decide that we want to lock while a SecWipe is ongoing. This
         #   happens when a non-locking SecWipe is ongoing but an escalation
-        #   happens. In this case, we want to immediately reset INSN_CNT except
-        #   if it is an RMA request. An RMA request requires a one cycle delay.
+        #   or RMA request arrives. The RTL clears INSN_CNT one cycle later. Start that delay on the
+        #   escalation step, the only step with pending_halt set, then clear the count when it
+        #   expires.
         #
         # We can distinguish these two cases based on the previous FSM state.
         # If a secure wipe is ongoing, the previous state must have been in
@@ -558,7 +559,7 @@ class OTBNSim:
             pass
         elif (self.state.old_state in [FsmState.PRE_WIPE, FsmState.WIPING] and
                 not (self.state.rma_req == LcTx.ON)):
-            self._delayed_insn_cnt_zero(0)
+            self._delayed_insn_cnt_zero(1 if self.state.pending_halt else 0)
         else:
             self._delayed_insn_cnt_zero(1)
 
