@@ -33,6 +33,7 @@ The [specification], its [register description][registers] and the [programmer's
 ## Testbench architecture
 
 The environment is built on the [CIP testbench architecture][cip_lib].
+The text and the class names call the register interfaces by their names in [`mbx.hjson`][mbx.hjson]: `core` for the interface of the RoT firmware, `soc` for the interface of the SoC.
 
 ### Block diagram
 
@@ -46,23 +47,31 @@ The components come from three sources:
 - **Build**: written for this environment.
 - **Generated**: produced at build time from a description in this tree.
 
-| Component | Origin | Location |
-| :---- | :---- | :---- |
-| `mbx_base_test` | Build | `tests/` |
-| `mbx_env`, `mbx_env_cfg`, `mbx_virtual_sequencer` | Build | `env/` |
-| `mbx_scoreboard` | Build | `env/` |
-| `mbx_env_cov`, the functional coverage model | Build | `env/` |
-| Virtual sequences and `mbx_tl_device_seq` | Build | `env/seq_lib/` |
-| `doe_intr_agent` | Build | `doe_intr_agent/` |
-| `mbx_assert`, bound by `mbx_bind` | Build | `sva/` |
-| CIP base classes and the common CSR, TL-UL, alert, interrupt and countermeasure sequences | Reuse | [`cip_lib`][cip_lib] |
-| `tl_agent`, one per port | Reuse | [`tl_agent`][tl_agent] |
-| `alert_agent`, one per alert | Reuse | [`alert_agent`][alert_agent] |
-| `mem_model` | Reuse | `hw/dv/sv/mem_model` |
-| `clk_rst_if` and `pins_if` | Reuse | [`common_ifs`][common_ifs] |
-| `tlul_assert` | Reuse | [`hw/ip/tlul`][tlul_assert] |
-| Register models `mbx_core_ral_pkg` and `mbx_soc_ral_pkg` | Generated | [`ralgen`][ralgen] from [`mbx.hjson`][mbx.hjson] |
-| CSR assertions for both register interfaces | Generated | `csr_assert_gen` from [`mbx.hjson`][mbx.hjson] |
+The last column says which components a passive environment keeps, as when it runs inside a top-level testbench.
+
+| Component | Origin | Location | Kept in passive mode |
+| :---- | :---- | :---- | :---- |
+| `mbx_base_test`, the tests derived from it and their knob classes | Build | `tests/` | No |
+| `mbx_seq_cfg`, the stimulus knobs, randomized once per run | Build | `seq_lib/` | No |
+| `mbx_seq_item`, the address ranges and message sizes of one transaction | Build | `seq_lib/` | No |
+| `mbx_env`, `mbx_env_cfg`, `mbx_virtual_sequencer` | Build | `env/` | Yes |
+| `mbx_if`, the hierarchical interface of one mailbox | Build | `env/` | Yes |
+| `mbx_bound_if`, bound into each `mbx`, with a passive `mbx_if` on its ports | Build | `env/` | Yes |
+| `mbx_predictor` | Build | `env/` | Yes |
+| `mbx_scoreboard` | Build | `env/` | Yes |
+| `mbx_env_cov`, the functional coverage model | Build | `env/` | Yes |
+| Steps of the SoC and core interfaces, `mbx_requester_seq` and `mbx_responder_seq` | Build | `seq_lib/` | No |
+| Virtual sequences, test sequences and `mbx_tl_device_seq` | Build | `seq_lib/` | No |
+| `doe_intr_agent` | Build | `doe_intr_agent/` | Yes |
+| `mbx_assert`, bound by `mbx_bind` | Build | `sva/` | Yes |
+| CIP base classes and the common CSR, TL-UL, alert, interrupt and countermeasure sequences | Reuse | [`cip_lib`][cip_lib] | Base classes only |
+| `tl_agent`, one per port | Reuse | [`tl_agent`][tl_agent] | Monitor only |
+| `alert_agent`, one per alert | Reuse | [`alert_agent`][alert_agent] | Monitor only |
+| `mem_model` | Reuse | `hw/dv/sv/mem_model` | No |
+| `clk_rst_if` and `pins_if` | Reuse | [`common_ifs`][common_ifs] | Yes |
+| `tlul_assert` | Reuse | [`hw/ip/tlul`][tlul_assert] | Yes |
+| Register models `mbx_core_ral_pkg` and `mbx_soc_ral_pkg` | Generated | [`ralgen`][ralgen] from [`mbx.hjson`][mbx.hjson] | Yes |
+| CSR assertions for both register interfaces | Generated | `csr_assert_gen` from [`mbx.hjson`][mbx.hjson] | Yes |
 
 ### Top level testbench
 
@@ -71,11 +80,17 @@ The components come from three sources:
 - `clk_rst_if`, the single clock and reset.
 - The DUT `mbx` as `dut`, with the default parameters and the default RACL policies.
 - `tl_core_if` and `tl_soc_if` for the host agents on `core_tl_d` and `soc_tl_d`, and `tl_sram_if` for the device agent on `sram_tl_h`.
-- `intr_core_if`, a `pins_if` on the three core interrupts, published as `intr_vif`.
+- `intr_core_if`, a `pins_if` on the core interrupts, published as `intr_vif`.
 - `doe_intr_if` on `doe_intr_o` and `doe_intr_en_o`, and `intr_soc_if`, a `pins_if` that carries `doe_intr_o`.
 - One alert interface per alert.
+- `mbx_if`, which gathers all the interfaces above apart from `clk_rst_if`, for the active environment.
 
-`sim_tops` adds `mbx_bind` and `sec_cm_prim_onehot_check_bind`.
+`mbx_sim_cfg.hjson` also compiles the bind modules listed in `sim_tops`: `mbx_bind` and `sec_cm_prim_onehot_check_bind`.
+`mbx_bind` adds the assertion module `mbx_assert` and the interface `mbx_bound_if` to every instance of `mbx`.
+`mbx_bound_if` holds a second `mbx_if`, connected to the ports of that mailbox.
+Nothing drives this second `mbx_if`, so an environment connected to it only observes the mailbox.
+The shadow environment described in [Reuse at top level][reuse section] runs on it.
+A top-level testbench gets the same interface in each of its mailboxes from the same bind, which keeps the environment reusable at top and system level.
 
 ### Environment configuration
 
@@ -85,7 +100,12 @@ It holds:
 - The two register models, one per register interface.
 - `m_tl_agent_sram_cfg`, which makes the SRAM agent a device, and `m_doe_intr_agent_cfg`.
 - `intr_soc_vif` and the DOE interrupt interface.
+- `is_active`, which sets whether the environment is active or passive.
 - `zero_delays`, which `+zero_delays=1` forces on, and the CIP knobs `en_scb` and `en_cov`.
+- `en_scb_eot_chk`, which enables the end-of-test checks of the scoreboard, independently of `en_scb`.
+
+The knobs of the stimulus are not part of the environment configuration.
+They sit in `mbx_seq_cfg`, which the test creates and hands to the virtual sequence.
 
 ### Agents and models
 
@@ -93,7 +113,8 @@ The core and SoC `tl_agent`s are active hosts.
 The SRAM `tl_agent` is an active device.
 `mbx_base_vseq` starts `mbx_tl_device_seq` on it, which answers the DUT's SRAM requests from a `mem_model` with random response delays.
 On demand it returns error responses or responses with corrupted integrity.
-The sequences play the RoT firmware by reading requests from that `mem_model` and writing responses into it.
+The core steps write each response into that `mem_model`.
+They do it in one virtual task, so that a top-level testbench, where the mailbox uses the real SRAM, can override it.
 
 `doe_intr_agent` is a passive agent that reports each change of `doe_intr_en_o` and `doe_intr_o` to the scoreboard.
 
@@ -113,22 +134,36 @@ The fields that alias another register, `ADDRESS_RANGE_VALID` and `SOC_STATUS.RE
 
 ### Test sequences
 
-The sequences live in `env/seq_lib`.
-`mbx_base_test` runs the virtual sequence that `+UVM_TEST_SEQ` names.
+All the sequences live in `seq_lib/`, next to `env/` and `tests/`, in the package `mbx_seq_pkg`.
+That package depends on the environment and not the other way round, so a top-level testbench that only reuses the passive environment compiles no sequence.
+The sequences come in layers, from the lowest:
 
-`mbx_base_vseq` runs a number of transactions.
-Each one randomizes the Inbox and Outbox ranges, sends a request through `WDATA` and sets `GO`, then waits for `mbx_ready` on the interrupt pin or in `INTR_STATE`.
-It then compares the request in the `mem_model` with what it sent, writes a response there, sets `OUTBOUND_OBJECT_SIZE` and reads the response back through `RDATA`.
+- **Steps**: one sequence per step on a register interface, named after that interface as in `mbx.hjson`.
+  `mbx_soc_*_seq` are the steps of the basic read and write sequence of the theory of operation: wait until `SOC_STATUS.BUSY` is clear, write the request to `WDATA`, set `GO`, wait for `READY`, read the response from `RDATA`, abort.
+  `mbx_core_*_seq` are the steps of the programmer's guide, which the firmware makes through the core interface: program the address ranges, wait for an interrupt on the pins or in `INTR_STATE`, answer a request, acknowledge an abort, raise an error, reset the mailbox, write an asynchronous message.
+- **Transactions**: `mbx_requester_seq` calls the SoC steps in order to run one transaction, and `mbx_responder_seq` calls the core steps to serve it.
+- **Scenarios**: `mbx_main_vseq` runs a requester and a responder at the same time for each transaction, so that they meet only through the mailbox.
+  Alongside them it changes the DOE interrupt from both sides and tries to write locked address ranges, and at the start of an iteration it checks the range lock with the mailbox idle.
+- **Test sequences**: a directed scenario that one test runs, such as the DOE interrupt message registers or the SRAM integrity errors, is a sequence too, so that `mbx_stress_all` can run it and a reset can stop it.
 
-- `mbx_smoke_vseq` runs these transactions undisturbed.
-- `mbx_stress_vseq` adds random SoC aborts, firmware errors and firmware resets at any point of a transaction, and random access and response delays.
-  `mbx_stress_zero_delays` runs it with all delays at zero.
-- `mbx_stress_all` runs the other sequences back to back, and `mbx_stress_all_with_rand_reset` adds random resets.
-- Directed sequences cover the corner cases of the protocol: requests larger than the Inbox, requests before the ranges are valid, `GO` with no data, `WDATA` writes while busy and `WDATA` reads, `RDATA` accesses while `READY` is clear, and narrow writes to both windows.
-- `mbx_range_lock_vseq` checks that `ADDRESS_RANGE_REGWEN` locks the address range registers.
-- `mbx_doe_intr_vseq` and `mbx_doe_intr_msg_vseq` exercise the DOE interrupt and the DOE interrupt message registers.
-  A core interrupt sequence exercises `mbx_ready`, `mbx_abort` and `mbx_error` with random interrupt enables.
-- SRAM sequences return error responses and responses with corrupted integrity, and expect `recov_fault` and `fatal_fault`.
+The steps and the transactions only access the mailbox through a register model.
+A top-level testbench can therefore run them through its own buses: the SoC steps through the top's SoC bus, the core steps with a stub CPU.
+Each step is a separate sequence, so that the caller can stop a step between two accesses and land an abort or a firmware reset there.
+A top-level sequence can also use the steps on their own, for example to write a request and abort it.
+No sequence in `seq_lib/` checks the mailbox behaviour: the scoreboard does.
+
+`mbx_seq_cfg` holds the knobs of a run: the number of iterations and transactions, the request and response sizes, the weights of SoC aborts, firmware errors and firmware resets, how often the firmware waits on the pins, the requests larger than the Inbox, the range locks, the DOE interrupt changes, the TL-UL delays, and the illegal configurations and accesses.
+`mbx_base_test` creates it through the factory, randomizes it once and hands it to the sequence that the test runs.
+`mbx_seq_item` holds one transaction and keeps only the constraints that make it legal, and `mbx_main_vseq` randomizes it from the knobs.
+
+`tests/` only holds test classes and their knob classes.
+A test names the sequence it runs and sets the knobs.
+`mbx_main` uses `mbx_seq_cfg` as it is.
+Each other functional test of the [testplan] runs `mbx_main_vseq` with a class that overrides `mbx_seq_cfg`.
+That class narrows some knobs to reach a corner more often, and can widen a knob beyond the range of `mbx_main`, such as the number of iterations.
+
+`mbx_stress_all` runs the functional sequences back to back, handing each one the knobs and sequencers it was given, and `mbx_stress_all_with_rand_reset` adds random resets.
+Every sequence stops cleanly at a reset and its caller starts it again, so the resets can land anywhere.
 
 The CSR, TL-UL error, integrity, alert test, interrupt test and countermeasure tests come from the common CIP tests.
 
@@ -138,21 +173,23 @@ The [testplan] is the authority for the list of tests and their description.
 
 Randomized:
 
+- The knobs of a run, then each transaction from them.
 - The Inbox and Outbox ranges, the request and response sizes and their data.
 - Whether a transaction waits on the interrupt pins or polls `INTR_STATE`.
 - The access and response delays on the three ports.
 - When aborts, firmware errors and firmware resets hit a transaction.
-- The DOE interrupt and asynchronous message enables, and when the firmware raises an asynchronous message.
+- When the SoC changes the DOE interrupt enables or clears `DOE_INTR_STATUS`, and when the firmware writes an asynchronous message.
+- The illegal configurations and accesses, and when they happen.
 
 Directed:
 
 - The CSR tests, apart from their register order and values.
-- The corner-case sequences, the range lock and the countermeasure tests.
+- The DOE interrupt message test and the countermeasure tests.
 
 Stage split:
 
 - V1 covers the nominal path and the registers: `mbx_smoke` and the CSR tests, with the scoreboard and the assertions on.
-- V2 covers every other functional testpoint, including `mbx_stress_all`.
+- V2 covers every other functional testpoint, including `mbx_main` and `mbx_stress_all`.
 - V2S covers the countermeasures: TL-UL and SRAM integrity errors and the address range lock.
 - V3 adds `mbx_stress_all_with_rand_reset`, and closes coverage with every seed passing.
 
@@ -163,7 +200,11 @@ Each vPlan feature links to its evidence: a covergroup, a code coverage metric, 
 
 ### Functional coverage
 
-`mbx_env_cov` holds the mailbox covergroups, and the scoreboard samples them once it has checked an access.
+`mbx_env_cov` holds the mailbox covergroups.
+It samples them from what the predictor publishes: each register access on both register interfaces and each mailbox event, with the state of the transfer it lands in.
+Neither the sequences nor the scoreboard sample coverage, so the coverage measures what the mailbox saw, and it works the same in passive mode.
+The covergroups sample whether or not the checks pass: a run that fails does not count.
+When `en_scb` is clear, nothing checks what the covergroups would count, so they do not sample.
 The vPlan maps each covergroup to the features it covers.
 
 ### Code coverage
@@ -173,21 +214,38 @@ Exclusions sit in `cov/`, listed in `mbx_sim_cfg.hjson`, and each one carries a 
 
 ## Self-checking strategy
 
-Five mechanisms check the design:
+Four mechanisms check the design:
 
-1. The scoreboard checks the SRAM traffic, every register read on both register interfaces, the interrupts and the DOE outputs.
-2. The sequences compare each request in the `mem_model` and each response read back with what they sent.
-3. The register models check register values in the CSR tests.
-4. Assertions check the TL-UL protocol on the three ports, the registers and known values on every output.
-5. End-of-test checks catch transfers left unfinished.
+1. The scoreboard compares the SRAM traffic, every register read on both register interfaces, the interrupts and the DOE outputs with what the predictor expects.
+2. The register models check register values in the CSR tests.
+3. Assertions check the TL-UL protocol on the three ports, the registers and known values on every output.
+4. End-of-test checks catch transfers left unfinished.
+
+### Predictor
+
+`mbx_predictor` is the reference model of the mailbox, kept apart from the comparisons.
+It receives the traffic of the TL-UL ports through analysis implementation ports (`uvm_analysis_imp`) connected to the monitors, never from a sequence or a driver.
+From the transfers, aborts, errors and firmware resets it has seen, it predicts:
+
+- Each SRAM write, with its address and the DWORD the requester wrote to `WDATA`, and each SRAM read, with its address in the Outbox range.
+- The `RDATA` read data, from the Outbox DWORDs the DUT read from the SRAM.
+- Every field of the core and SoC registers, including `STATUS`, `SOC_STATUS` and the pointers, in the register models.
+- The core interrupts in `INTR_STATE` and on their pins, `DOE_INTR_STATUS`, the `doe_intr_o` and `doe_intr_en_o` outputs, and the `recov_fault` alert on SRAM error responses.
+
+The predictor builds every expected value from the events it has seen.
+It never copies the data that the DUT returns on a read into its model, since the check of that read would then compare the DUT with itself.
+When a register read and an event that changes the register fall on the same clock edge, the read returns the value from before the event, and the predictor expects the same.
+
+The [specification] does not say what some events do to some fields, for example what a SoC abort does to `READY`.
+For these fields only, the predictor takes the behaviour of the RTL as the reference.
+TODO: confirm each of them, then align the specification or the RTL.
+The one exception is a clear and a set of `DOE_INTR_STATUS` on the same clock edge: the scoreboard reports it as an error rather than follow the RTL, so that the case stays visible until it is settled.
 
 ### Scoreboard
 
-`mbx_scoreboard` extends `cip_base_scoreboard` and models the Inbox and Outbox transfers from the traffic on the three TL-UL interfaces.
-It checks each SRAM write against the DWORD the requester wrote to `WDATA` and the expected Inbox address, and each SRAM read against the expected Outbox address and range.
-It checks `RDATA` read data against the Outbox DWORDs the DUT read from the SRAM.
-It predicts every core and SoC register read, including `STATUS`, `SOC_STATUS` and the pointers, from the transfers, aborts, errors and firmware resets it has seen.
-It predicts the three core interrupts in `INTR_STATE` and on their pins, `DOE_INTR_STATUS` and the `doe_intr_o` and `doe_intr_en_o` outputs, and the `recov_fault` alert on SRAM error responses.
+`mbx_scoreboard` extends `cip_base_scoreboard` and holds the predictor.
+It compares each SRAM access, each register read, the core interrupt pins and the DOE outputs with the prediction, and reports the alerts the predictor does not expect.
+`en_scb` turns the comparisons off, while the predictor keeps running, so that sequences that read the register models still work.
 
 ### Assertions
 
@@ -201,6 +259,24 @@ It predicts the three core interrupts in `INTR_STATE` and on their pins, `DOE_IN
 ### End-of-test checks
 
 At the end of the test the scoreboard reports any DWORD still waiting to reach the SRAM, any Outbox DWORD the requester never read, and any core interrupt it expected but did not see.
+`en_scb_eot_chk` turns these checks off, and the scoreboard then reports what it found as a warning that names the knob.
+A top-level test turns them off, since it may end in the middle of a transfer.
+
+## Reuse at top level
+
+The environment is built to run passive inside a top-level testbench:
+
+- One passive `mbx_env` per mailbox brings the predictor, the scoreboard, the coverage and the assertions into the top.
+  The top-level testbench adds `mbx_bind` to its `sim_tops` and hands each environment, by hierarchical path, the `mbx_if` inside the `mbx_bound_if` of its mailbox.
+  In passive mode no component raises an objection, and the scoreboard reports as an error any illegal access that it reports as a warning in active mode, where the stimulus makes it on purpose.
+- The SoC steps and `mbx_requester_seq` run at top level through a SoC register model mapped on the top's SoC bus, with a knob class derived from `mbx_seq_cfg` that keeps the ranges in the mailbox SRAM and the messages short.
+- The core steps and `mbx_responder_seq` run at top level only with a stub CPU.
+  With the real CPU, the software test plays the firmware.
+- The TL-UL delays, the SRAM error responses and the iterations with a reset stay at block level.
+
+The block testbench checks the passive mode itself.
+With `+en_shadow_env=1`, `mbx_base_test` also builds a second `mbx_env`, passive and without coverage, on the `mbx_if` inside `mbx_bound_if`, the interface a top-level testbench uses.
+`mbx_smoke_shadow` is `mbx_smoke` with `+en_shadow_env=1`, and no other test builds the shadow environment.
 
 ## Tools
 
@@ -253,9 +329,9 @@ hw/ip/mbx/
     cov/               Code coverage exclusions, each with its justification.
     doe_intr_agent/    Passive agent on the DOE interrupt outputs.
     sva/               Bound assertions.
-    tests/             Base test.
-    env/               Environment, configuration, scoreboard and coverage.
-      seq_lib/         Virtual sequences and the SRAM device sequence.
+    tests/             Test classes and their knob classes.
+    env/               Environment, configurations, mbx_if, mbx_bound_if, predictor, scoreboard and coverage.
+    seq_lib/           Sequences of every layer, in mbx_seq_pkg.
 ```
 
 ## Testplan
@@ -270,6 +346,7 @@ Each feature links to its evidence: functional coverage, code coverage, assertio
 It also gives the stage of each feature.
 
 [testplan section]: #testplan
+[reuse section]: #reuse-at-top-level
 [vplan section]: #verification-plan
 [checklist]: ../doc/checklist.md
 [stages]: ../../../../doc/project_governance/development_stages.md
