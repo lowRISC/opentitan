@@ -372,14 +372,11 @@ class OTBNSim:
         # this function, once we know what will execute next cycle.
         self.state.mac_rnd_offset = self.state.mac_rnd_offset_predec
 
-        insn = self._next_insn
-        if insn is None:
-            self.state.take_injected_err_bits()
-            return (None, self._on_stall(verbose, fetch_next=True))
-
         # If there is an RMA request, we treat it a bit like a fatal error, and
-        # abort any instruction that's currently running
-        if self.state.rma_req == LcTx.ON:
+        # abort the running instruction, including an empty fetch cycle at run start or during a
+        # fetch stall, where OTBN locks without executing
+        rma_req = self.state.rma_req == LcTx.ON
+        if rma_req:
             # TODO: Passing a nonzero value in ErrBits is incorrect: we don't
             #       actually expect anything to get set in the ERR_BITS
             #       register. But there's a bug somewhere in the Python code
@@ -391,6 +388,11 @@ class OTBNSim:
             self.state.set_fsm_state(FsmState.PRE_WIPE)
             self.state.lock_after_wipe = True
             self._execute_generator = None
+
+        insn = self._next_insn
+        if insn is None:
+            self.state.take_injected_err_bits()
+            return (None, self._on_stall(verbose, fetch_next=not rma_req))
 
         # Whether or not we're currently executing an instruction, we fetched
         # an instruction on the previous cycle. If that fetch failed then
