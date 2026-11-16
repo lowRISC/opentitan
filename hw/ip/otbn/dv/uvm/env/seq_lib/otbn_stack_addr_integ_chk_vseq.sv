@@ -194,37 +194,25 @@ class otbn_stack_addr_integ_chk_vseq extends otbn_single_vseq;
                      int unsigned msb,
                      string       forced_paths[$]);
     string    err_path;
-    bit [2:0] stack_wr_idx;
-    string    stack_wr_idx_path = {stack_path, ".stack_wr_idx"};
+    bit [2:0] top_idx;
+    logic     top_valid;
+    string    stack_rd_idx_path = {stack_path, ".stack_rd_idx"};
+    string    top_valid_path    = {stack_path, ".top_valid_o"};
 
-    // Read the write index for the stack. If the write index happens to be zero then the stack must
-    // be empty. Exit without doing anything.
-    `DV_CHECK_FATAL(uvm_hdl_read(stack_wr_idx_path, stack_wr_idx));
-    if (stack_wr_idx == 0) return;
-
-    // If the write index is positive, the top value that has been written should be at position
-    // stack_wr_idx - 1.
-    $sformat(err_path, "%s.stack_storage[%0d]", stack_path, stack_wr_idx - 1);
+    // Pushes and pops commit in their own cycle, so stack_rd_idx identifies the top even when full
+    `DV_CHECK_FATAL(uvm_hdl_read(top_valid_path, top_valid));
+    if (!top_valid) begin
+      return;
+    end
+    `DV_CHECK_FATAL(uvm_hdl_read(stack_rd_idx_path, top_idx));
+    $sformat(err_path, "%s.stack_storage[%0d]", stack_path, top_idx);
 
     corrupt_at_path(err_path, msb);
 
     forced_paths.push_back(err_path);
 
     if (immediately_escalate) begin
-      // When immediately_escalate is true, we assume that the corruption we have just introduced
-      // will be visible through the top_data_o port from otbn_stack. This is almost immediate, but
-      // the index of the element to be exposed is computed from stack_rd_idx which might be a cycle
-      // behind the "correct" value that we have calculated from stack_wr_idx.
-      //
-      // The element index gets updated when stack_wr_ptr_commit is true. If that is the case,
-      // mirror the delay by waiting an extra cycle before sending the escalation to the model.
-      logic  stack_wr_ptr_commit;
-      string commit_path = {stack_path, ".stack_wr_ptr_commit"};
-      `DV_CHECK_FATAL(uvm_hdl_read(commit_path, stack_wr_ptr_commit))
-      if (stack_wr_ptr_commit) begin
-        @(cfg.clk_rst_vif.cb);
-      end
-
+      // Escalate now because the loop stack checks its top every cycle
       send_escalation_to_model();
       `DV_WAIT(cfg.model_agent_cfg.vif.status == otbn_pkg::StatusLocked)
       end_test = 1;
