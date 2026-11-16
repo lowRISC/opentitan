@@ -92,12 +92,9 @@ class otbn_escalate_vseq extends otbn_base_vseq;
           otbn_pkg::OtbnStartStopSecureWipeComplete
         };
       )
-      // Start running OTBN and wait for the state to reach the chosen one in parallel. Fork exits
-      // only once we've hit the chosen state
-      fork
-        start_running_otbn(.check_end_addr(1'b0));
-        wait (cfg.trace_vif.otbn_start_stop_state == start_stop_state_for_escalate);
-      join
+      // Wait for the chosen state in this run's post-execution wipe
+      start_running_otbn(.check_end_addr(1'b0));
+      wait (cfg.trace_vif.otbn_start_stop_state == start_stop_state_for_escalate);
     end
 
     // Send an escalation/RMA signal immediately (the randomisation about where we should strike
@@ -121,6 +118,8 @@ class otbn_escalate_vseq extends otbn_base_vseq;
   // Return immediately if we go into reset.
   task send_escalation_signal(int unsigned max_cycles);
     cfg.escalate_vif.randomize_enable_after_n_clocks($urandom_range(max_cycles), .f_weight(0));
+    // Wait for the nonblocking enable assignment before the caller reads it
+    wait (cfg.escalate_vif.enable != lc_ctrl_pkg::Off || !cfg.clk_rst_vif.rst_n);
   endtask
 
   // Wait between zero and max_cycles clock cycles and then set the RMA request signal to enabled.
