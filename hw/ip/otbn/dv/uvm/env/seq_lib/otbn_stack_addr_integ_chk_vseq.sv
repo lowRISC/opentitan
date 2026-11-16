@@ -18,20 +18,24 @@ class otbn_stack_addr_integ_chk_vseq extends otbn_single_vseq;
     join
   endtask: body
 
-  // Wait until the value at path is nonzero or until OTBN finishes execution.
+  // Wait for bit 0 at path or execution to end, checking this cycle first and setting seen if bit 0
+  // is set. Mask higher bits that uvm_hdl_read() can leave X in VCS.
   //
   // This process is safe to kill at any time, because it doesn't start any TL transactions.
-  task wait_for_flag(string path);
+  task wait_for_flag(string path, output bit seen);
+    seen = 1'b0;
     fork begin : isolation_fork
       fork
         // This is the main process, which repeatedly reads the value at path and completes if the
         // values becomes nonzero.
         begin
           uvm_hdl_data_t value = 0;
-          `DV_SPINWAIT(do begin
-                       @(cfg.clk_rst_vif.cb);
-                       `DV_CHECK_FATAL(uvm_hdl_read(path, value));
-                       end while (!value);)
+          `DV_SPINWAIT(`DV_CHECK_FATAL(uvm_hdl_read(path, value));
+                       while (!value[0]) begin
+                         @(cfg.clk_rst_vif.cb);
+                         `DV_CHECK_FATAL(uvm_hdl_read(path, value));
+                       end)
+          seen = 1'b1;
         end
         // This process waits until OTBN completes execution or until reset. Passing backdoor=1
         // ensures that we won't start any TL reads of the status register.
@@ -47,9 +51,10 @@ class otbn_stack_addr_integ_chk_vseq extends otbn_single_vseq;
   task wait_until_after_nonempty(input string stack_path, output bit still_nonzero);
     string top_valid_path = {stack_path, ".top_valid_o"};
     logic  top_valid;
+    bit    top_valid_seen;
 
     // Wait until the stack is nonempty
-    wait_for_flag(top_valid_path);
+    wait_for_flag(top_valid_path, top_valid_seen);
 
     // Now wait a short time more (to avoid triggering just after the stack is first written to)
     cfg.clk_rst_vif.wait_clks($urandom_range(10, 100));
@@ -65,13 +70,15 @@ class otbn_stack_addr_integ_chk_vseq extends otbn_single_vseq;
     cfg.model_agent_cfg.vif.send_err_escalation(err_bits);
   endtask
 
-  task wait_for_call_stack_read(string rf_base_path);
-    wait_for_flag({rf_base_path, ".pop_stack_reqd"});
+  // Wait for a call stack read (popped = 1) or execution to end (popped = 0)
+  task wait_for_call_stack_read(string rf_base_path, output bit popped);
+    wait_for_flag({rf_base_path, ".pop_stack_reqd"}, popped);
   endtask
 
   task inject_integ_err();
     string       base_path, stack_path;
     bit          stack_nonempty;
+    bit          stack_written, call_stack_read;
     int unsigned msb;
     string       forced_paths[$];
 
@@ -103,7 +110,7 @@ class otbn_stack_addr_integ_chk_vseq extends otbn_single_vseq;
         begin
           corrupt_stack(stack_path, err_type == 0, msb, forced_paths);
           forever begin
-            wait_for_flag({stack_path, ".stack_write_o"});
+            wait_for_flag({stack_path, ".stack_write_o"}, stack_written);
             @(cfg.clk_rst_vif.cb);
             corrupt_stack(stack_path, err_type == 0, msb, forced_paths);
           end
@@ -115,9 +122,15 @@ class otbn_stack_addr_integ_chk_vseq extends otbn_single_vseq;
         begin
           if (err_type) begin
             // We have just injected an error into the call stack. Wait until it gets read back
-            // again and then tell the model about the expected error.
-            wait_for_call_stack_read(base_path);
-            send_escalation_to_model();
+            // and escalate the model on a read. If execution ends first, OTBN sees no error.
+            wait_for_call_stack_read(base_path, call_stack_read);
+            if (call_stack_read) begin
+              // The registered error lets the pop commit and count with corrupt values. Tolerate
+              // the result mismatch, handle any software error and escalate one cycle later.
+              cfg.model_agent_cfg.vif.tolerate_result_mismatch(1);
+              handle_sw_error_during_delayed_hw_escalation();
+              send_escalation_to_model();
+            end
           end else begin
             // A loop stack corruption should actually have become visible immediately, so we do the
             // short bit of waiting at the end of corrupt_stack. Wait here until that task has
@@ -131,7 +144,11 @@ class otbn_stack_addr_integ_chk_vseq extends otbn_single_vseq;
       disable fork;
     end: isolation_fork
     join
-    `DV_WAIT(cfg.model_agent_cfg.vif.status == otbn_pkg::StatusLocked)
+    if (err_type && !call_stack_read) begin
+      `uvm_info(`gfn, "The run ended without reading the corrupted call stack entry", UVM_LOW)
+    end else begin
+      `DV_WAIT(cfg.model_agent_cfg.vif.status == otbn_pkg::StatusLocked)
+    end
     foreach (forced_paths[i]) begin
       `DV_CHECK_FATAL(uvm_hdl_release(forced_paths[i]) == 1);
     end
