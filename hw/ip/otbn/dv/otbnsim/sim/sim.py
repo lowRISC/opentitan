@@ -469,6 +469,11 @@ class OTBNSim:
         is_good = not self.state.lock_after_wipe
         locking = self.state.rma_req == LcTx.ON or not is_good
 
+        # STATUS is IDLE in the final cycle of a wipe ending in IDLE, so a fatal error locks OTBN as
+        # an idle fault (see _step_idle)
+        lock_as_idle = (self.state.pending_halt and not locking and
+                        self.state.ext_regs.read('STATUS', True) == Status.IDLE)
+
         # If there is an RMA request, ensure lock_after_wipe is set (since
         # we're going to lock when we're done)
         if self.state.rma_req == LcTx.ON:
@@ -495,7 +500,11 @@ class OTBNSim:
         # We can distinguish these two cases based on the previous FSM state.
         # If a secure wipe is ongoing, the previous state must have been in
         # PRE_WIPE or WIPING.
-        if (self.state.old_state in [FsmState.PRE_WIPE, FsmState.WIPING] and
+        #
+        # _step_idle clears INSN_CNT one cycle after an idle lock.
+        if lock_as_idle:
+            pass
+        elif (self.state.old_state in [FsmState.PRE_WIPE, FsmState.WIPING] and
                 not (self.state.rma_req == LcTx.ON)):
             self._delayed_insn_cnt_zero(0)
         else:
@@ -562,9 +571,13 @@ class OTBNSim:
                     next_state = FsmState.LOCKED
                     self.state.ext_regs.write('STATUS', Status.LOCKED, True)
                 else:
-                    next_state = FsmState.IDLE
                     if self.state.init_sec_wipe_is_running():
                         self.state.complete_init_sec_wipe()
+                    if lock_as_idle:
+                        next_state = FsmState.LOCKED
+                        self.state.ext_regs.write('STATUS', Status.LOCKED, True)
+                    else:
+                        next_state = FsmState.IDLE
 
                 # Also, set wipe_cycles to an invalid value to make really sure
                 # we've left the wiping code. Leave wipe_rounds_done unchanged
@@ -574,6 +587,12 @@ class OTBNSim:
                 self.state.wipe_cycles = -1
 
                 self.state.set_fsm_state(next_state)
+
+        # Leave the idle-lock error for _step_idle to stop OTBN once LOCKED
+        if lock_as_idle:
+            changes = self.state.changes()
+            self.state.commit(sim_stalled=True)
+            return (None, changes)
 
         return (None, self._on_stall(verbose, fetch_next=False))
 
