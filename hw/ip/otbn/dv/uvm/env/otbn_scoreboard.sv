@@ -92,6 +92,9 @@ class otbn_scoreboard extends cip_base_scoreboard #(
   // object to ending the run phase if this is nonzero.
   int unsigned num_alert_wait_counters = 0;
 
+  // Count resets, including those shorter than a slow-clock polling interval
+  int unsigned num_resets = 0;
+
   `uvm_component_new
 
   function void build_phase(uvm_phase phase);
@@ -137,6 +140,8 @@ class otbn_scoreboard extends cip_base_scoreboard #(
 
     // Reset any state tracking in the coverage collector
     if (cfg.en_cov) cov.on_reset();
+
+    num_resets++;
   endfunction
 
   task process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
@@ -572,24 +577,37 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     end
   endtask
 
-  // Wait up to max_wait cycles on the alert interface for the named alert. While this is running,
-  // num_alert_wait_counters will be positive which should mean that we object to end of the run
-  // phase.
+  // Poll the named alert on the agent clock for max_wait cycles of the slower main or agent clock
+  // (see wait_for_expected_alert). Exclude active ping cycles because a coincident ping delays the
+  // alert by one handshake. Keep num_alert_wait_counters positive to hold run_phase open.
   protected task wait_for_alert(string alert_name, int unsigned max_wait);
-    bit seen = 1'b0;
+    bit                              seen = 1'b0;
+    alert_agent_pkg::alert_agent_cfg agent_cfg = cfg.m_alert_agent_cfgs[alert_name];
+    int unsigned                     main_period_ps = cfg.clk_rst_vif.clk_period_ps;
+    int unsigned                     agent_period_ps = main_period_ps;
+    int unsigned                     num_cycles, cycles_waited = 0;
+    int unsigned                     start_num_resets = num_resets;
+
+    if (agent_cfg.is_async) begin
+      agent_period_ps = agent_cfg.vif.clk_rst_async_if.clk_period_ps;
+    end
+    num_cycles = max_wait * ((main_period_ps + agent_period_ps - 1) / agent_period_ps);
 
     num_alert_wait_counters++;
-    for (int unsigned i = 0; i < max_wait; i++) begin
+    while (cycles_waited < num_cycles) begin
       seen = (alert_name == "recov") ? recov_alert_seen : (fatal_alert_count > 0);
-      if (seen || cfg.under_reset) begin
+      if (seen || cfg.under_reset || num_resets != start_num_resets) begin
         break;
       end
-      @(cfg.m_alert_agent_cfgs[alert_name].vif.receiver_cb);
+      @(agent_cfg.vif.receiver_cb);
+      if (!agent_cfg.active_ping) begin
+        cycles_waited++;
+      end
     end
     num_alert_wait_counters--;
 
-    if (cfg.under_reset) begin
-      // If we're in reset, exit immediately. No need to check anything or update any state
+    if (cfg.under_reset || num_resets != start_num_resets) begin
+      // Exit without checks or state updates on reset, including one between agent clock edges
       return;
     end
 
@@ -660,8 +678,8 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     end
     else `uvm_fatal(`gfn, $sformatf("Bad alert name: %0s", alert_name));
 
-    // Otherwise, we haven't seen the corresponding alert yet. Wait for a bit on the (slower) alert
-    // interface clock for the alert to come through, giving up on reset. The wait is calculated as
+    // Wait for the alert on the slower main or agent clock and abort on reset. The agent can run up
+    // to ten times faster than the main clock. The wait is the sum below.
     //
     //    ack_delay_max +
     //    ack_stable_max +
