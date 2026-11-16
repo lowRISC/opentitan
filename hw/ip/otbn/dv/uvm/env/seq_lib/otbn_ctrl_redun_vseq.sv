@@ -177,14 +177,27 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
       end
       3: begin
         bit choose_err;
+        bit skip_insn;
         otbn_pkg::insn_dec_shared_t insn_dec_shared_i;
         `DV_CHECK_STD_RANDOMIZE_FATAL(choose_err)
 
         report_err_type($sformatf("error on lsu_addr_en (choose_err = %0d)", choose_err));
 
         err_path = "tb.dut.u_otbn_core.u_otbn_controller.insn_dec_shared_i";
-        wait_for_flag("tb.dut.u_otbn_core.u_otbn_controller.insn_valid_i");
-        `DV_CHECK_FATAL(uvm_hdl_read(err_path, insn_dec_shared_i));
+        // Skip flips that preserve ld_insn | st_insn, which the predecode check compares. Also skip
+        // clearing ld_insn on a base LW, whose single-cycle completion and count before escalation
+        // the model cannot reproduce.
+        do begin
+          wait_for_flag("tb.dut.u_otbn_core.u_otbn_controller.insn_valid_i");
+          `DV_CHECK_FATAL(uvm_hdl_read(err_path, insn_dec_shared_i));
+          if (choose_err) begin
+            skip_insn = insn_dec_shared_i.ld_insn;
+          end else begin
+            skip_insn = insn_dec_shared_i.st_insn ||
+                        (insn_dec_shared_i.ld_insn &&
+                         insn_dec_shared_i.subset == otbn_pkg::InsnSubsetBase);
+          end
+        end while (skip_insn);
         case(choose_err)
           0: begin
             // Flipping ld_insn stalls OTBN until escalation one cycle later
