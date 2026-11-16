@@ -42,6 +42,12 @@ class otbn_scoreboard extends cip_base_scoreboard #(
   // array, mapping the transaction source ID (a_source in the TL transaction) to an expected value.
   otbn_exp_read_data_t exp_read_values [tl_source_t];
 
+  // An immediate fatal lock reaches the model one clock before STATUS (see MatchingStatus_A in
+  // tb.sv). Save the pre-lock status per source for reads accepted within one clock of the lock.
+  bit [7:0] status_before_lock;
+  realtime  lock_time;
+  bit [7:0] pre_lock_status_reads [tl_source_t];
+
   // A flag that tracks the fact that we've seen a TL write to the CMD register that we expect to
   // start OTBN. We track this because we derive the "start" signal in the model from an internal
   // DUT signal, so need to make sure it stays in sync with the TL side.
@@ -118,6 +124,7 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     // Delete all the entries in exp_read_values: if there are D transactions pending after an A
     // transaction, the reset will have caused them to be forgotten.
     exp_read_values.delete();
+    pre_lock_status_reads.delete();
 
     // Clear the locked bit (this is modelling RTL state that should be cleared on reset)
     locked = 1'b0;
@@ -248,6 +255,10 @@ class otbn_scoreboard extends cip_base_scoreboard #(
         //
         // TODO: Track states other than IDLE and BUSY_EXECUTE.
         exp_read_data = '{upd: 1'b1, chk: 1'b1, val: locked ? 32'hff : model_status};
+        if (exp_read_data.val == 32'hff &&
+            $realtime - lock_time <= cfg.clk_rst_vif.clk_period_ps * 1ps) begin
+          pre_lock_status_reads[item.a_source] = status_before_lock;
+        end
       end
 
       "err_bits": begin
@@ -319,6 +330,13 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     `DV_CHECK_FATAL(exp_read_values.exists(item.a_source))
     exp_read_data = exp_read_values[item.a_source];
     exp_read_values.delete(item.a_source);
+
+    if (pre_lock_status_reads.exists(item.a_source)) begin
+      if (item.d_data == pre_lock_status_reads[item.a_source]) begin
+        exp_read_data.val = item.d_data;
+      end
+      pre_lock_status_reads.delete(item.a_source);
+    end
 
     if (exp_read_data.upd) begin
       if (exp_read_data.chk) begin
@@ -427,6 +445,11 @@ class otbn_scoreboard extends cip_base_scoreboard #(
           // recoverable alert when we do SecWipe of any kind.
           if (was_executing && item.status == otbn_pkg::StatusIdle && item.err_bits != 0) begin
             expect_alert("recov");
+          end
+
+          if (item.status == otbn_pkg::StatusLocked && model_status != otbn_pkg::StatusLocked) begin
+            status_before_lock = locked ? 8'hff : model_status;
+            lock_time = $realtime;
           end
 
           model_status = item.status;
