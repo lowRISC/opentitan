@@ -729,6 +729,12 @@ class otbn_base_vseq extends cip_base_vseq #(
     return elf_path;
   endfunction
 
+  // Report where reset interrupted task_name, including any outstanding TL access
+  protected function void report_reset_exit(string task_name, string wait_name);
+    `uvm_info(`gfn, $sformatf("Reset during %0s: %0s, outstanding TL access: %0b",
+                              task_name, wait_name, has_outstanding_access()), UVM_LOW)
+  endfunction : report_reset_exit
+
   // Start running OTBN (forking off a run_otbn task) and return when it's still going.
   //
   // This works by guessing the number of cycles to run and then returning after that time. Of
@@ -788,7 +794,16 @@ class otbn_base_vseq extends cip_base_vseq #(
           end
         end
       join
-      if (timed_out) break;
+      if (timed_out || cfg.under_reset) begin
+        break;
+      end
+    end
+    // Clear run tracking so the caller can handle reset
+    if (cfg.under_reset) begin
+      report_reset_exit("start_running_otbn", "a run attempt");
+      running_ = 1'b0;
+      stop_tokens = 0;
+      return;
     end
     // Insert a random CMD write while we are running for coverage
     _send_random_cmd();

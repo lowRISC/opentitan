@@ -21,9 +21,15 @@ class otbn_imem_err_vseq extends otbn_base_vseq;
     elf_path = pick_elf_path();
     `uvm_info(`gfn, $sformatf("Loading OTBN binary from `%0s'", elf_path), UVM_LOW)
     load_elf(elf_path, 1'b1);
+    if (cfg.under_reset) begin
+      return;
+    end
 
-    // Start OTBN running. When this task returns, we'll be in the middle of a run.
+    // start_running_otbn() returns mid-run unless reset interrupts the start
     start_running_otbn(.check_end_addr(1'b0));
+    if (cfg.under_reset) begin
+      return;
+    end
 
     key = cfg.get_imem_key();
     nonce = cfg.get_imem_nonce();
