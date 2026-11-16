@@ -277,7 +277,8 @@ module tb;
    .insn_executing_i (dut.u_otbn_core.u_otbn_controller.insn_executing),
    .stall_i          (dut.u_otbn_core.u_otbn_controller.stall),
 
-   .model_insn_cnt_i (model_insn_cnt)
+   .model_insn_cnt_i (model_insn_cnt),
+   .model_locked_i   (model_if.status == otbn_pkg::StatusLocked)
   );
 
   otbn_ssctrl_if ssctrl_if();
