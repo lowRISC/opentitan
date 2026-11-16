@@ -75,7 +75,12 @@ module otbn_idle_checker
   // and secure wipe, and low when idle or paused on a WFI instruction. We set on do_start once the
   // initial secure wipe is done and on do_resume. We clear on the done that fires at completion
   // or at pause entry. A secure wipe forces it high so that a wipe entered from a pause
-  // (escalation) is still modelled as running.
+  // (escalation) still counts as running. Ignore the wipe flag once LOCKED because an immediate
+  // fatal lock, such as a spurious URND reseed ack, can leave busy_secure_wipe high at completion
+  // done.
+  logic wiping_unlocked;
+  assign wiping_unlocked = busy_secure_wipe && (status_q_i != otbn_pkg::StatusLocked);
+
   logic running_qq, running_q, running_d;
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -86,7 +91,7 @@ module otbn_idle_checker
       running_qq <= running_q;
     end
   end
-  assign running_d = busy_secure_wipe                        ? 1'b1 : // any wipe or escalation
+  assign running_d = wiping_unlocked                         ? 1'b1 : // any wipe or escalation
                      do_start & init_sec_wipe_done           ? 1'b1 : // execute / commanded wipe
                      do_resume                               ? 1'b1 : // resume from WFI pause
                      done                                    ? 1'b0 : // pause-entry or completion
