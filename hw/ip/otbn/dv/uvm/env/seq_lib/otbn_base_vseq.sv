@@ -898,12 +898,13 @@ class otbn_base_vseq extends cip_base_vseq #(
   endtask
 
   // Mirror each of the registers in regs, returning early on a reset. The reads should not respond
-  // with errors.
+  // with errors. Set each read's priority as csr_utils does because run_seq_with_rand_reset_vseq()
+  // uses strict FIFO arbitration, which rejects the default -1.
   task mirror_regs(uvm_reg regs[$]);
     foreach (regs[i]) begin
       uvm_status_e txn_status;
 
-      regs[i].mirror(txn_status);
+      regs[i].mirror(.status(txn_status), .prior(100));
       if (cfg.under_reset) return;
       if (txn_status != UVM_IS_OK) begin
         `uvm_error(get_full_name(), $sformatf("Failed to mirror %0s.", regs[i].get_name()))
