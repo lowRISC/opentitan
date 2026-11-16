@@ -250,6 +250,8 @@
             the model must start nothing.
             Write each command at idle while OTBN sees an RMA request that is neither On nor Off,
             which it must read as Off: OTBN and the model must start the operation.
+            Repeat each write with a life cycle escalation reaching OTBN in the same clock: OTBN
+            and the model must lock without starting the operation.
             '''
       stage: V2
       tests: ["otbn_cmd_at_idle"]

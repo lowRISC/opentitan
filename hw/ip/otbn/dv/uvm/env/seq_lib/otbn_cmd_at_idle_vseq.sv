@@ -6,6 +6,7 @@
 // ends of secure wipes after reset and execution and of DMEM/IMEM wipes. Commands must start there
 // and be ignored one cycle earlier. At ordinary IDLE, non-On/non-Off RMA requests must read as Off
 // and allow each command. Escalation at the boundary must lock OTBN.
+// It must also reject a command written in the same cycle.
 
 class otbn_cmd_at_idle_vseq extends otbn_base_vseq;
   `uvm_object_utils(otbn_cmd_at_idle_vseq)
@@ -22,6 +23,9 @@ class otbn_cmd_at_idle_vseq extends otbn_base_vseq;
     wipe_e          wipe;
     otbn_pkg::cmd_e cmd;
   } check_t;
+
+  // Escalate in the cycle each command reaches OTBN
+  protected bit escalate;
 
   // Standard SV/UVM methods
   extern function new(string name = "");
@@ -139,6 +143,12 @@ task otbn_cmd_at_idle_vseq::body();
         all_cmds.shuffle();
         foreach (all_cmds[c]) begin
           check_cmd_with_invalid_rma(all_cmds[c], elf_path);
+        end
+        `uvm_info(`gfn, "Repeating each write with an escalation in the same clock", UVM_LOW)
+        escalate = 1'b1;
+        checks.shuffle();
+        foreach (checks[i]) begin
+          check_cmd_at_idle(checks[i], elf_path);
         end
       end: run_checks
     join_any
@@ -314,6 +324,13 @@ task otbn_cmd_at_idle_vseq::write_cmd_at_idle(otbn_pkg::cmd_e cmd, string elf_pa
       `DV_CHECK_FATAL(cfg.model_agent_cfg.vif.cmd_qe,
                       "CMD write did not reach OTBN in the clock after it was issued")
       check_boundary_clock();
+      if (escalate) begin
+        escalate_now();
+        check_no_model_start();
+        if (read_model_bit("running")) begin
+          `uvm_fatal(`gfn, "The model is still running after locking on the escalation")
+        end
+      end
     end: check_write_clock
   join
 endtask: write_cmd_at_idle
