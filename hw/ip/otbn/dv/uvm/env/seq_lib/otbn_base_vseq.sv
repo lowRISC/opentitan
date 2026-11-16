@@ -51,6 +51,11 @@ class otbn_base_vseq extends cip_base_vseq #(
   } saved_tl_cfg_t;
   protected saved_tl_cfg_t saved_tl_cfg;
 
+  // Set by otbn_stress_all_vseq when an outer sequence supplies random resets, so locked OTBN waits
+  // for that reset
+  bit m_external_reset = 1'b0;
+  // Maximum main clocks before the outer reset when m_external_reset is set
+  uint m_external_reset_bound = 0;
   // Overridden from dv_base_vseq
   task dut_init(string reset_kind = "HARD");
     // Always drive the lifecycle escalation signal to off at the start of the sequence.
@@ -1018,24 +1023,82 @@ class otbn_base_vseq extends cip_base_vseq #(
   endtask
 
   // Task to check if otbn is in locked state. If otbn is indeed locked, then ensure fatal error is
-  // asserted and reset the dut.
+  // asserted and reset the DUT, or wait for the outer reset if m_external_reset is set. Return
+  // early on reset.
   virtual task reset_if_locked();
-    wait (!(cfg.model_agent_cfg.vif.status inside {otbn_pkg::StatusBusyExecute,
-                                                   otbn_pkg::StatusBusySecWipeInt}));
+    fork begin : isolation_fork
+      fork
+        begin : wait_for_end
+          wait (!(cfg.model_agent_cfg.vif.status inside {otbn_pkg::StatusBusyExecute,
+                                                         otbn_pkg::StatusBusySecWipeInt}));
+        end : wait_for_end
+        begin : reset_asserted
+          wait_for_reset_assert();
+        end : reset_asserted
+      join_any
+      disable fork;
+    end : isolation_fork join
+    if (in_reset()) begin
+      report_reset_exit("reset_if_locked", "the end of the operation");
+      return;
+    end
 
     // At this point, our status has changed. We're probably actually seeing the alert now, but make
-    // sure that it has gone out in at most 100 cycles.
+    // sure it goes out within 100 cycles. Abort on reset because wait_alert_trigger() can block on
+    // a ping or ack outside its reset check.
     if (cfg.model_agent_cfg.vif.status == otbn_pkg::StatusLocked) begin
       fork
-        mirror_regs('{ral.status, ral.err_bits, ral.fatal_alert_cause});
-        begin
-          repeat (3) wait_alert_trigger("fatal", .wait_complete(1));
-        end
+        begin : mirror_status
+          mirror_regs('{ral.status, ral.err_bits, ral.fatal_alert_cause});
+        end : mirror_status
+        begin : fatal_alerts
+          fork begin : alert_isolation_fork
+            fork
+              begin : wait_alerts
+                repeat (3) begin
+                  wait_alert_trigger("fatal", .wait_complete(1));
+                end
+              end : wait_alerts
+              begin : reset_asserted
+                wait_for_reset_assert();
+              end : reset_asserted
+            join_any
+            disable fork;
+          end : alert_isolation_fork join
+        end : fatal_alerts
       join
+      if (in_reset()) begin
+        report_reset_exit("reset_if_locked", "the register mirrors and fatal alerts");
+        return;
+      end
+
+      if (m_external_reset) begin
+        wait_for_external_reset();
+        return;
+      end
       do_apply_reset = 1'b1;
       dut_init("HARD");
     end
   endtask
+
+  // The outer sequence resets within m_external_reset_bound main clocks of starting this sequence.
+  // Wait for it with a testbench watchdog of twice that bound.
+  protected task wait_for_external_reset();
+    `uvm_info(`gfn, "OTBN is locked: waiting for the outer reset", UVM_LOW)
+    fork begin : isolation_fork
+      fork
+        begin : outer_reset
+          wait_for_reset_assert();
+        end : outer_reset
+        begin : watchdog
+          cfg.clk_rst_vif.wait_clks(2 * m_external_reset_bound);
+          `uvm_fatal(`gfn, $sformatf("OTBN stayed locked for %0d clocks without the outer reset",
+                                     2 * m_external_reset_bound))
+        end : watchdog
+      join_any
+      disable fork;
+    end : isolation_fork join
+  endtask : wait_for_external_reset
 
   // Wait for a single beat of data on an EDN interface
   //
