@@ -20,6 +20,7 @@ module hmac_core import prim_sha2_pkg::*; (
   input        reg_hash_continue_i,
   input        reg_hash_process_i,
   input        abort_i,
+  input prim_mubi_pkg::mubi4_t fatal_err_i,
   output logic hash_done_o,
   output logic sha_hash_start_o,
   output logic sha_hash_continue_o,
@@ -547,7 +548,8 @@ typedef enum logic [StateWidth-1:0] {
       end
 
       StError: begin
-        st_d = StIdle;
+        // Terminal state.
+        st_d = StError;
         err_o = 1'b1;
       end
 
@@ -558,9 +560,15 @@ typedef enum logic [StateWidth-1:0] {
 
     endcase
 
-    if (abort_i) begin
+    if (abort_i && (st_d != StError)) begin
       hmac_hash_done = 1'b0;
       st_d           = StIdle;
+    end
+
+    // MuBi4 encoding corruption or a fatal error moves the FSM into the terminal error state.
+    if (hmac_en_err || !prim_mubi_pkg::mubi4_test_false_strict(fatal_err_i)) begin
+      hmac_hash_done = 1'b0;
+      st_d           = StError;
     end
   end
 
