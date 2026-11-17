@@ -167,6 +167,8 @@ module hmac
   logic hash_running;
   logic idle;
   logic fsm_err;
+  logic fatal_err;
+  prim_mubi_pkg::mubi4_t fatal_err_d, fatal_err_q;
 
   ///////////////////////
   // Connect registers //
@@ -376,6 +378,11 @@ module hmac
     if (sideload_protect && cfg_block) begin
       hw2reg.digest = '0;
     end
+
+    // Don't expose the digest on a fatal fault.
+    if (fatal_err) begin
+      hw2reg.digest = '0;
+    end
   end
 
   logic unused_cfg_qe;
@@ -385,9 +392,10 @@ module hmac
                            cfg_reg.key_length.qe,  cfg_reg.sideload.qe };
 
 
-  // Abort the operation when the keymgr key gets invalid.
+  // Abort the operation when the keymgr key gets invalid. After a fatal fault, permanently disable
+  // the engine: this blocks message writes, stops the SHA-2 core and clears its digest.
   assign sha_en_engine        = prim_mubi_pkg::mubi4_test_true_strict(sha_en) &
-                                ~sideload_key_invalid;
+                                ~sideload_key_invalid & ~fatal_err;
 
   assign digest_size_supplied = digest_mode_e'(cfg_reg.digest_size.q);
   always_comb begin : cast_digest_size
@@ -875,6 +883,7 @@ module hmac
     .reg_hash_continue_i (hash_continue),
     .reg_hash_process_i  (msg_flush_done),
     .abort_i             (abort),
+    .fatal_err_i         (fatal_err_q),
     .hash_done_o         (reg_hash_done),
     .sha_hash_start_o    (sha_hash_start),
     .sha_hash_continue_o (sha_hash_continue),
@@ -963,7 +972,24 @@ module hmac
   logic sideload_err;
   assign sideload_err = prim_mubi_pkg::mubi4_test_invalid(sideload);
 
-  assign alerts[0] = hmac_reg_top_err | hmac_core_err | fsm_err | sha_en_err | sideload_err;
+  // Latch fatal faults detected inside HMAC.
+  assign fatal_err_d = (hmac_core_err | fsm_err | sha_en_err | sideload_err) ?
+                       prim_mubi_pkg::MuBi4True : fatal_err_q;
+
+  prim_flop #(
+    .Width(prim_mubi_pkg::MuBi4Width),
+    .ResetValue(prim_mubi_pkg::MuBi4Width'(prim_mubi_pkg::MuBi4False))
+  ) u_fatal_err_flop (
+    .clk_i,
+    .rst_ni,
+    .d_i(prim_mubi_pkg::MuBi4Width'(fatal_err_d)),
+    .q_o({fatal_err_q})
+  );
+
+  assign fatal_err = prim_mubi_pkg::mubi4_test_true_loose(fatal_err_q);
+
+  // Use the latch input such that newly detected faults raise the alert in the same cycle.
+  assign alerts[0] = hmac_reg_top_err | prim_mubi_pkg::mubi4_test_true_loose(fatal_err_d);
 
   localparam logic [NumAlerts-1:0] AlertIsFatal = {1'b1};
   for (genvar i = 0; i < NumAlerts; i++) begin : gen_alert_tx
