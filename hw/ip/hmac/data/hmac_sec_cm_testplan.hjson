@@ -43,9 +43,18 @@
     }
     {
       name: sec_cm_fsm_local_esc
-      desc: "Verify the countermeasure(s) FSM.LOCAL_ESC."
+      desc: '''
+            Verify the countermeasure(s) FSM.LOCAL_ESC.
+            `hmac_sec_cm` runs a hash before each injected FSM fault, in HMAC or SHA-2 only mode,
+            and injects the fault either while the operation is ongoing or after it has completed.
+            It then checks that the fatal alert keeps firing, that the DIGEST registers read as
+            zero, and that no operation completes until the next reset.
+            The digest is cleared both by the SHA-2 engine, which wipes its state when disabled,
+            and in the register interface. The DIGEST check only fails if both are removed, so it
+            verifies the two together.
+            '''
       stage: V2S
-      tests: [] // TODO(#32874): Add missing DV test.
+      tests: ["hmac_sec_cm"]
     }
     {
       name: sec_cm_config_mubi
