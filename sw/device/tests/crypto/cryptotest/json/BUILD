@@ -145,3 +145,19 @@ cc_library(
     features = ["-coverage"],
     deps = ["//sw/device/lib/ujson"],
 )
+
+cc_library(
+    name = "mct_commands",
+    srcs = ["mct_commands.c"],
+    hdrs = ["mct_commands.h"],
+    features = ["-coverage"],
+    deps = ["//sw/device/lib/ujson"],
+)
+
+cc_library(
+    name = "stream_commands",
+    srcs = ["stream_commands.c"],
+    hdrs = ["stream_commands.h"],
+    features = ["-coverage"],
+    deps = ["//sw/device/lib/ujson"],
+)
