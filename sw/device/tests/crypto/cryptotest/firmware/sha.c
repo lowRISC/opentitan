@@ -93,18 +93,26 @@ status_t handle_sha(ujson_t *uj) {
     }
     case kCryptotestShaModeSHAKE_128: {
       digest_len = uj_input.out_len;
+      if (digest_len > SHA_CMD_MAX_DIGEST_BYTES) {
+        return OUT_OF_RANGE();
+      }
+      // The cryptolib produces whole words; round up and truncate on copy.
       otcrypto_hash_digest_t msg_digest = {
           .data = msg_digest_data,
-          .len = digest_len / sizeof(uint32_t),
+          .len = (digest_len + sizeof(uint32_t) - 1) / sizeof(uint32_t),
       };
       TRY(otcrypto_shake128(&msg, &msg_digest));
       break;
     }
     case kCryptotestShaModeSHAKE_256: {
       digest_len = uj_input.out_len;
+      if (digest_len > SHA_CMD_MAX_DIGEST_BYTES) {
+        return OUT_OF_RANGE();
+      }
+      // The cryptolib produces whole words; round up and truncate on copy.
       otcrypto_hash_digest_t msg_digest = {
           .data = msg_digest_data,
-          .len = digest_len / sizeof(uint32_t),
+          .len = (digest_len + sizeof(uint32_t) - 1) / sizeof(uint32_t),
       };
       TRY(otcrypto_shake256(&msg, &msg_digest));
       break;
