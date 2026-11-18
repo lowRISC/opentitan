@@ -250,6 +250,38 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "mct",
+    srcs = ["mct.c"],
+    hdrs = ["mct.h"],
+    deps = [
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:mct_commands",
+        "//sw/device/tests/crypto/lib:crypto_test_lib",
+    ],
+)
+
+cc_library(
+    name = "stream",
+    srcs = ["stream.c"],
+    hdrs = ["stream.h"],
+    deps = [
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:stream_commands",
+        "//sw/device/tests/crypto/lib:crypto_test_lib",
+    ],
+)
+
 FIRMWARE_DEPS = [
     ":aes",
     ":aes_gcm",
@@ -262,9 +294,11 @@ FIRMWARE_DEPS = [
     ":hmac_drbg",
     ":kdf",
     ":kmac",
+    ":mct",
     ":rsa",
     ":sha",
     ":sphincsplus",
+    ":stream",
     ":x25519",
     "//sw/device/lib/base:csr",
     "//sw/device/lib/crypto",
