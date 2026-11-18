@@ -21,8 +21,10 @@ mod ecdsa;
 mod eddsa;
 mod hmac;
 mod kmac;
+mod mct;
 mod rsa;
 mod sha;
+mod stream;
 mod x25519;
 
 #[derive(Debug, Parser)]

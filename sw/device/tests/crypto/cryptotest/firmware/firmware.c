@@ -26,10 +26,12 @@
 #include "sw/device/tests/crypto/cryptotest/json/hmac_drbg_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/kdf_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/kmac_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/mct_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/mlkem_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/rsa_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/sha_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/sphincsplus_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/stream_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/x25519_commands.h"
 
 // Include handlers
@@ -45,11 +47,13 @@
 #include "hmac_drbg.h"
 #include "kdf.h"
 #include "kmac.h"
+#include "mct.h"
 #include "mldsa.h"
 #include "mlkem.h"
 #include "rsa.h"
 #include "sha.h"
 #include "sphincsplus.h"
+#include "stream.h"
 #include "x25519.h"
 
 OTTF_DEFINE_TEST_CONFIG(.console.type = kOttfConsoleSpiDevice,
@@ -98,6 +102,9 @@ status_t process_cmd(ujson_t *uj) {
       case kCryptotestCommandKmac:
         RESP_ERR(uj, handle_kmac(uj));
         break;
+      case kCryptotestCommandMct:
+        RESP_ERR(uj, handle_mct(uj));
+        break;
       case kCryptotestCommandMldsa:
         RESP_ERR(uj, handle_mldsa(uj));
         break;
@@ -114,6 +121,9 @@ status_t process_cmd(ujson_t *uj) {
         break;
       case kCryptotestCommandSphincsPlus:
         RESP_ERR(uj, handle_sphincsplus(uj));
+        break;
+      case kCryptotestCommandStream:
+        RESP_ERR(uj, handle_stream(uj));
         break;
       case kCryptotestCommandX25519:
         RESP_ERR(uj, handle_x25519(uj));
