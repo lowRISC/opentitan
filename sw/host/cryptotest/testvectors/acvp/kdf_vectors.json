@@ -1,0 +1,124 @@
+[
+  {
+    "url": "acvp/v1/testSessions/0",
+    "vectorSetUrls": [
+      "/acvp/v1/testSessions/0/vectorSets/1",
+      "/acvp/v1/testSessions/0/vectorSets/2",
+      "/acvp/v1/testSessions/0/vectorSets/3"
+    ],
+    "time": "2026-11-17"
+  },
+  {
+    "vsId": 1,
+    "algorithm": "KDF",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "testType": "AFT",
+        "kdfMode": "counter",
+        "macMode": "HMAC-SHA2-256",
+        "counterLocation": "before fixed data",
+        "keyOutLength": 112,
+        "counterLength": 32,
+        "tests": [
+          {
+            "tcId": 1,
+            "keyIn": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F"
+          }
+        ]
+      },
+      {
+        "tgId": 2,
+        "testType": "AFT",
+        "kdfMode": "counter",
+        "macMode": "HMAC-SHA2-384",
+        "counterLocation": "before fixed data",
+        "keyOutLength": 520,
+        "counterLength": 32,
+        "tests": [
+          {
+            "tcId": 2,
+            "keyIn": "A0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECF"
+          }
+        ]
+      },
+      {
+        "tgId": 3,
+        "testType": "AFT",
+        "kdfMode": "counter",
+        "macMode": "HMAC-SHA2-512",
+        "counterLocation": "before fixed data",
+        "keyOutLength": 1536,
+        "counterLength": 32,
+        "tests": [
+          {
+            "tcId": 3,
+            "keyIn": "F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0112233445566778899AABBCCDDEEFF00FFEEDDCCBBAA99887766554433221100"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "vsId": 2,
+    "algorithm": "KDF",
+    "mode": "KMAC",
+    "revision": "Sp800-108r1",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "testType": "AFT",
+        "macMode": "KMAC-128",
+        "tests": [
+          {
+            "tcId": 1,
+            "keyDerivationKey": "404142434445464748494A4B4C4D4E4F",
+            "context": "A5",
+            "label": "5A",
+            "derivedKeyLength": 112
+          },
+          {
+            "tcId": 2,
+            "keyDerivationKey": "0123456789ABCDEFFEDCBA98765432100011223344556677",
+            "context": "F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0DEADBEEFCAFEBABE01234567",
+            "label": "4F70656E546974616E204B44462D4B4D",
+            "derivedKeyLength": 1048
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "vsId": 3,
+    "algorithm": "KDF",
+    "mode": "KMAC",
+    "revision": "Sp800-108r1",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "testType": "AFT",
+        "macMode": "KMAC-256",
+        "tests": [
+          {
+            "tcId": 1,
+            "keyDerivationKey": "202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F",
+            "context": "7E81",
+            "label": "E7",
+            "derivedKeyLength": 128
+          },
+          {
+            "tcId": 2,
+            "keyDerivationKey": "A0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDF",
+            "context": "0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0F1E2D3C4B5A69788796A5B4C3D2E1F0F0E1D2C3B4A5968778695A4B3C2D1E0F0123456789ABCDEF00112233",
+            "label": "000102030405060708090A0B0C0D0E0F",
+            "derivedKeyLength": 1536
+          }
+        ]
+      }
+    ]
+  }
+]

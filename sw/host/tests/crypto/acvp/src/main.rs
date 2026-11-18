@@ -16,11 +16,18 @@ use opentitanlib::test_utils::rpc::ConsoleSend;
 use opentitanlib::uart::console::UartConsole;
 
 mod aes;
+mod cmac;
 mod cshake;
+mod drbg;
 mod ecdsa;
 mod eddsa;
+mod gmac;
 mod hmac;
+mod kas_ecc;
+mod kdf;
+mod keyver;
 mod kmac;
+mod kwp;
 mod mct;
 mod rsa;
 mod sha;
@@ -100,6 +107,7 @@ enum AcvpVectors {
     AcvVersion(String),
     Aes(aes::AesTestVectorSet),
     Cshake(cshake::CshakeTestVectorSet),
+    Drbg(drbg::DrbgTestVectorSet),
     Ecdsa(ecdsa::EcdsaTestVectorSet),
     EcdsaSigGen(ecdsa::EcdsaSignGenTestVectorSet),
     EcdsaKeyGen(ecdsa::EcdsaKeyGenTestVectorSet),
@@ -107,12 +115,19 @@ enum AcvpVectors {
     EddsaSigGen(eddsa::EddsaSignGenTestVectorSet),
     EddsaKeyGen(eddsa::EddsaKeygenTestVectorSet),
     Hmac(hmac::HmacTestVectorSet),
+    Kdf108(kdf::Kdf108TestVectorSet),
+    KdfKmac(kdf::KdfKmacTestVectorSet),
+    KasEcc(kas_ecc::KasEccTestVectorSet),
+    KeyVer(keyver::KeyVerTestVectorSet),
     Kmac(kmac::KmacTestVectorSet),
     RsaSigGen(rsa::RsaSignGenTestVectorSet),
     RsaKeyGen(rsa::RsaKeyGenTestVectorSet),
     Rsa(rsa::RsaTestVectorSet),
     Sha(sha::ShaTestVectorSet),
     X25519(x25519::X25519TestVectorSet),
+    Cmac(cmac::CmacTestVectorSet),
+    Gmac(gmac::GmacTestVectorSet),
+    Kwp(kwp::KwpTestVectorSet),
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -128,8 +143,11 @@ enum AcvpResults {
         acv_version: String,
     },
     Hmac(hmac::HmacResultVectorSet),
+    Kdf108(kdf::Kdf108ResultVectorSet),
+    KdfKmac(kdf::KdfKmacResultVectorSet),
     Kmac(kmac::KmacResultVectorSet),
     Cshake(cshake::CshakeResultVectorSet),
+    Drbg(drbg::DrbgResultVectorSet),
     Ecdsa(ecdsa::EcdsaResultVectorSet),
     Eddsa(eddsa::EddsaResultVectorSet),
     RsaSigGen(rsa::RsaSignGenResultVectorSet),
@@ -137,6 +155,11 @@ enum AcvpResults {
     Sha(sha::ShaResultVectorSet),
     X25519(x25519::X25519ResultVectorSet),
     Aes(aes::AesResultVectorSet),
+    KasEcc(kas_ecc::KasEccResultVectorSet),
+    KeyVer(keyver::KeyVerResultVectorSet),
+    Cmac(cmac::CmacResultVectorSet),
+    Gmac(gmac::GmacResultVectorSet),
+    Kwp(kwp::KwpResultVectorSet),
 }
 
 fn parse_vector_set(raw: serde_json::Value) -> Result<AcvpVectors> {
@@ -177,11 +200,19 @@ fn parse_vector_set(raw: serde_json::Value) -> Result<AcvpVectors> {
         (a, _) if a.starts_with("HMAC") => AcvpVectors::Hmac(serde_json::from_value(raw)?),
         (a, _) if a.starts_with("KMAC") => AcvpVectors::Kmac(serde_json::from_value(raw)?),
         (a, _) if a.starts_with("cSHAKE") => AcvpVectors::Cshake(serde_json::from_value(raw)?),
+        ("ctrDRBG", _) => AcvpVectors::Drbg(serde_json::from_value(raw)?),
+        ("CMAC-AES", _) => AcvpVectors::Cmac(serde_json::from_value(raw)?),
+        ("ACVP-AES-GMAC", _) => AcvpVectors::Gmac(serde_json::from_value(raw)?),
+        ("ACVP-AES-KWP", _) => AcvpVectors::Kwp(serde_json::from_value(raw)?),
         (a, _) if a.starts_with("ACVP-AES") => AcvpVectors::Aes(serde_json::from_value(raw)?),
         (a, _) if a.starts_with("SHA") => AcvpVectors::Sha(serde_json::from_value(raw)?),
         ("ECDSA", "sigVer") => AcvpVectors::Ecdsa(serde_json::from_value(raw)?),
         ("ECDSA", "sigGen") => AcvpVectors::EcdsaSigGen(serde_json::from_value(raw)?),
         ("ECDSA", "keyGen") => AcvpVectors::EcdsaKeyGen(serde_json::from_value(raw)?),
+        ("ECDSA", "keyVer") | ("EDDSA", "keyVer") => {
+            AcvpVectors::KeyVer(serde_json::from_value(raw)?)
+        }
+        ("KAS-ECC-SSC", _) => AcvpVectors::KasEcc(serde_json::from_value(raw)?),
         ("EDDSA", "sigVer") => AcvpVectors::Eddsa(serde_json::from_value(raw)?),
         ("EDDSA", "sigGen") => AcvpVectors::EddsaSigGen(serde_json::from_value(raw)?),
         ("EDDSA", "keyGen") => AcvpVectors::EddsaKeyGen(serde_json::from_value(raw)?),
@@ -191,6 +222,8 @@ fn parse_vector_set(raw: serde_json::Value) -> Result<AcvpVectors> {
         ("RSA", "keyGen") => AcvpVectors::RsaKeyGen(serde_json::from_value(raw)?),
         ("RSA-sigVer", _) | ("RSA", "sigVer") => AcvpVectors::Rsa(serde_json::from_value(raw)?),
         ("XECDH", _) => AcvpVectors::X25519(serde_json::from_value(raw)?),
+        ("KDF", "KMAC") => AcvpVectors::KdfKmac(serde_json::from_value(raw)?),
+        ("KDF", "") => AcvpVectors::Kdf108(serde_json::from_value(raw)?),
         _ => anyhow::bail!("Unknown algorithm/mode: {:?}/{:?}", algorithm, mode),
     })
 }
@@ -343,6 +376,24 @@ fn run<R: std::io::Read, W: std::io::Write>(
                     opts.seed,
                 )?))
             }
+            AcvpVectors::Kdf108(vs) => {
+                acvp_results.push(AcvpResults::Kdf108(kdf::run_kdf108_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                    opts.skip_stride,
+                    opts.seed,
+                )?))
+            }
+            AcvpVectors::KdfKmac(vs) => {
+                acvp_results.push(AcvpResults::KdfKmac(kdf::run_kdf_kmac_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                    opts.skip_stride,
+                    opts.seed,
+                )?))
+            }
             AcvpVectors::Kmac(vs) => {
                 acvp_results.push(AcvpResults::Kmac(kmac::run_kmac_vector_set(
                     opts.timeout,
@@ -354,6 +405,15 @@ fn run<R: std::io::Read, W: std::io::Write>(
             }
             AcvpVectors::Cshake(vs) => {
                 acvp_results.push(AcvpResults::Cshake(cshake::run_cshake_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                    opts.skip_stride,
+                    opts.seed,
+                )?))
+            }
+            AcvpVectors::Drbg(vs) => {
+                acvp_results.push(AcvpResults::Drbg(drbg::run_drbg_vector_set(
                     opts.timeout,
                     &spi_console_device,
                     &vs,
@@ -467,6 +527,20 @@ fn run<R: std::io::Read, W: std::io::Write>(
                     )?));
                 }
             }
+            AcvpVectors::KasEcc(vs) => {
+                acvp_results.push(AcvpResults::KasEcc(kas_ecc::run_kas_ecc_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                )?));
+            }
+            AcvpVectors::KeyVer(vs) => {
+                acvp_results.push(AcvpResults::KeyVer(keyver::run_keyver_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                )?));
+            }
             AcvpVectors::X25519(vs) => {
                 acvp_results.push(AcvpResults::X25519(x25519::run_x25519_vector_set(
                     opts.timeout,
@@ -484,6 +558,33 @@ fn run<R: std::io::Read, W: std::io::Write>(
                         opts.seed,
                     )?));
                 }
+            }
+            AcvpVectors::Cmac(vs) => {
+                acvp_results.push(AcvpResults::Cmac(cmac::run_cmac_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                    opts.skip_stride,
+                    opts.seed,
+                )?));
+            }
+            AcvpVectors::Gmac(vs) => {
+                acvp_results.push(AcvpResults::Gmac(gmac::run_gmac_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                    opts.skip_stride,
+                    opts.seed,
+                )?));
+            }
+            AcvpVectors::Kwp(vs) => {
+                acvp_results.push(AcvpResults::Kwp(kwp::run_kwp_vector_set(
+                    opts.timeout,
+                    &spi_console_device,
+                    &vs,
+                    opts.skip_stride,
+                    opts.seed,
+                )?));
             }
         }
     }

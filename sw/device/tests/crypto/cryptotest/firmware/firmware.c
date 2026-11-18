@@ -15,11 +15,15 @@
 // Include commands
 #include "sw/device/tests/crypto/cryptotest/json/aes_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/aes_gcm_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/aes_kwp_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/cmac_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/drbg_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/ecc_acvp_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/ecdh_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/ecdsa_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/ed25519_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/gmac_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/hash_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/hmac_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/hmac_drbg_commands.h"
@@ -35,10 +39,14 @@
 // Include handlers
 #include "aes.h"
 #include "aes_gcm.h"
+#include "aes_kwp.h"
+#include "cmac.h"
 #include "drbg.h"
+#include "ecc_acvp.h"
 #include "ecdh.h"
 #include "ecdsa.h"
 #include "ed25519.h"
+#include "gmac.h"
 #include "hash.h"
 #include "hmac.h"
 #include "hmac_drbg.h"
@@ -66,6 +74,15 @@ status_t process_cmd(ujson_t *uj) {
       case kCryptotestCommandAesGcm:
         RESP_ERR(uj, handle_aes_gcm(uj));
         break;
+      case kCryptotestCommandAesKwp:
+        RESP_ERR(uj, handle_aes_kwp(uj));
+        break;
+      case kCryptotestCommandCmac:
+        RESP_ERR(uj, handle_cmac(uj));
+        break;
+      case kCryptotestCommandGmac:
+        RESP_ERR(uj, handle_gmac(uj));
+        break;
       case kCryptotestCommandDrbg:
         RESP_ERR(uj, handle_drbg(uj));
         break;
@@ -74,6 +91,9 @@ status_t process_cmd(ujson_t *uj) {
         break;
       case kCryptotestCommandEcdh:
         RESP_ERR(uj, handle_ecdh(uj));
+        break;
+      case kCryptotestCommandEccAcvp:
+        RESP_ERR(uj, handle_ecc_acvp(uj));
         break;
       case kCryptotestCommandEd25519:
         RESP_ERR(uj, handle_ed25519(uj));

@@ -14,10 +14,14 @@ extern "C" {
 #define COMMAND(_, value) \
     value(_, Aes) \
     value(_, AesGcm) \
+    value(_, AesKwp) \
+    value(_, Cmac) \
     value(_, Drbg) \
     value(_, Ecdsa) \
     value(_, Ecdh) \
+    value(_, EccAcvp) \
     value(_, Ed25519) \
+    value(_, Gmac) \
     value(_, Hash) \
     value(_, Hmac) \
     value(_, HmacDrbg) \
