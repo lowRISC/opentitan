@@ -6,6 +6,7 @@
 
 #include "sw/device/lib/base/math.h"
 #include "sw/device/lib/base/memory.h"
+#include "sw/device/lib/crypto/include/cmvp.h"
 #include "sw/device/lib/crypto/include/cryptolib_build_info.h"
 #include "sw/device/lib/crypto/include/datatypes.h"
 #include "sw/device/lib/crypto/include/hkdf.h"
@@ -128,21 +129,16 @@ status_t handle_kdf(ujson_t *uj) {
   };
   TRY(otcrypto_import_blinded_key(&share0, &share1, &input_key));
 
-  size_t label_len = uj_label.label_len;
-  uint8_t label_buf[label_len > 0 ? label_len : 1];
-  if (label_len > 0) {
-    memcpy(label_buf, uj_label.label, label_len);
+  if (uj_label.label_len > KDF_CMD_MAX_LABEL_BYTES ||
+      uj_context.context_len > KDF_CMD_MAX_CONTEXT_BYTES) {
+    LOG_ERROR("Unsupported KDF label/context length: %u/%u", uj_label.label_len,
+              uj_context.context_len);
+    return INVALID_ARGUMENT();
   }
-  otcrypto_const_byte_buf_t label =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, label_buf, label_len);
-
-  size_t context_len = uj_context.context_len;
-  uint8_t context_buf[context_len > 0 ? context_len : 1];
-  if (context_len > 0) {
-    memcpy(context_buf, uj_context.context, context_len);
-  }
-  otcrypto_const_byte_buf_t context =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, context_buf, context_len);
+  otcrypto_const_byte_buf_t label = OTCRYPTO_MAKE_BUF(
+      otcrypto_const_byte_buf_t, uj_label.label, uj_label.label_len);
+  otcrypto_const_byte_buf_t context = OTCRYPTO_MAKE_BUF(
+      otcrypto_const_byte_buf_t, uj_context.context, uj_context.context_len);
 
   size_t output_words = ceil_div(req_out_len, sizeof(uint32_t));
   uint32_t output_keyblob[2 * output_words];
@@ -175,6 +171,10 @@ status_t handle_kdf(ujson_t *uj) {
     default:
       return INVALID_ARGUMENT();
   }
+  // Read the service indicator immediately: it is reset by every cryptolib
+  // API call (including the export below).
+  otcrypto_cmvp_service_indicator_t indicator = kOtcryptoCmvpNoService;
+  TRY(otcrypto_cmvp_service_indicator(&indicator));
   if (status.value != kOtcryptoStatusValueOk) {
     return INTERNAL(status.value);
   }
@@ -197,6 +197,7 @@ status_t handle_kdf(ujson_t *uj) {
   memset(&uj_output, 0, sizeof(uj_output));
   memcpy(uj_output.output, unmasked_output, req_out_len);
   uj_output.output_len = req_out_len;
+  uj_output.cmvp_indicator = (uint32_t)indicator;
 
   RESP_OK(ujson_serialize_cryptotest_kdf_output_t, uj, &uj_output);
   return OK_STATUS(0);
