@@ -23,10 +23,12 @@ extern "C" {
     value(_, HmacDrbg) \
     value(_, Kdf) \
     value(_, Kmac) \
+    value(_, Mct) \
     value(_, Quit) \
     value(_, Rsa) \
     value(_, Sha) \
     value(_, SphincsPlus) \
+    value(_, Stream) \
     value(_, X25519)
 UJSON_SERDE_ENUM(CryptotestCommand, cryptotest_cmd_t, COMMAND);
 

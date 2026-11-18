@@ -13,6 +13,9 @@ use cryptotest_commands::commands::CryptotestCommand;
 use cryptotest_commands::sha_commands::{
     CryptotestShaInput, CryptotestShaMode, CryptotestShaOutput,
 };
+use cryptotest_commands::stream_commands::CryptotestStreamHashMode;
+
+use crate::{mct, stream};
 
 use opentitanlib::console::spi::SpiConsoleDevice;
 use opentitanlib::test_utils::rpc::{ConsoleRecv, ConsoleSend};
@@ -24,11 +27,12 @@ const SHA_CMD_MAX_MSG_BYTES: usize = 256;
 const SHA_CMD_MAX_DIGEST_BYTES: usize = 256;
 
 /// Returns why a test case cannot be run by the firmware, if anything.
-fn unsupported_reason(tc: &ShaTestCase) -> Option<String> {
+fn unsupported_reason(mode: &CryptotestShaMode, tc: &ShaTestCase) -> Option<String> {
     if !tc.len.is_multiple_of(8) {
         return Some(format!("bit-oriented message (len {})", tc.len));
     }
-    if tc.len / 8 > SHA_CMD_MAX_MSG_BYTES {
+    // Long SHA-2/SHA-3 messages are streamed; SHAKE only has the single-shot path.
+    if tc.len / 8 > SHA_CMD_MAX_MSG_BYTES && stream_hash_mode(mode).is_none() {
         return Some(format!(
             "message ({} bytes) exceeds the firmware limit",
             tc.len / 8
@@ -77,10 +81,14 @@ pub struct ShaTestVectorSet {
 #[serde(rename_all = "camelCase")]
 pub struct ShaResultCase {
     pub tc_id: usize,
-    pub md: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub md: Option<String>,
     // Present in SHAKE results (bits); absent for fixed-length SHA2/SHA3.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub out_len: Option<usize>,
+    // Present for MCT test groups.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub results_array: Option<Vec<mct::ShaMctResult>>,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -101,6 +109,20 @@ pub struct ShaResultVectorSet {
     pub test_groups: Vec<ShaResultGroup>,
 }
 
+/// Maps a fixed-length SHA mode to the streaming hash mode (None for SHAKE).
+fn stream_hash_mode(mode: &CryptotestShaMode) -> Option<CryptotestStreamHashMode> {
+    match mode {
+        CryptotestShaMode::SHA2_256 => Some(CryptotestStreamHashMode::Sha256),
+        CryptotestShaMode::SHA2_384 => Some(CryptotestStreamHashMode::Sha384),
+        CryptotestShaMode::SHA2_512 => Some(CryptotestStreamHashMode::Sha512),
+        CryptotestShaMode::SHA3_224 => Some(CryptotestStreamHashMode::Sha3_224),
+        CryptotestShaMode::SHA3_256 => Some(CryptotestStreamHashMode::Sha3_256),
+        CryptotestShaMode::SHA3_384 => Some(CryptotestStreamHashMode::Sha3_384),
+        CryptotestShaMode::SHA3_512 => Some(CryptotestStreamHashMode::Sha3_512),
+        _ => None,
+    }
+}
+
 fn run_sha_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
@@ -117,6 +139,19 @@ fn run_sha_case(
         let full = Vec::<u8>::from_hex(tc.msg.as_bytes())?;
         full[..msg_len_bytes].to_vec()
     };
+
+    // Messages larger than the single-shot buffer use chunked transfer.
+    if msg_bytes.len() > SHA_CMD_MAX_MSG_BYTES
+        && let Some(stream_mode) = stream_hash_mode(mode)
+    {
+        let md = stream::hash(timeout, spi_console, stream_mode, &msg_bytes)?;
+        return Ok(ShaResultCase {
+            tc_id: tc.tc_id,
+            md: Some(hex::encode_upper(&md)),
+            out_len: tc.out_len,
+            results_array: None,
+        });
+    }
 
     // `out_len` in the test case is in bits; convert to bytes.
     // Absent for fixed-length SHA2/SHA3 (firmware ignores the field); present for SHAKE AFT.
@@ -141,14 +176,35 @@ fn run_sha_case(
 
     Ok(ShaResultCase {
         tc_id: tc.tc_id,
-        md,
+        md: Some(md),
         out_len: tc.out_len,
+        results_array: None,
+    })
+}
+
+fn run_sha_mct_case(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+    algorithm: &str,
+    tc: &ShaTestCase,
+) -> Result<ShaResultCase> {
+    log::info!("tc_id: {} (MCT)", tc.tc_id);
+    let seed = Vec::<u8>::from_hex(tc.msg.as_bytes())?;
+    let start = std::time::Instant::now();
+    let results = mct::run_sha_mct(timeout, spi_console, algorithm, &seed)?;
+    log::info!("SHA MCT tc_id {} took {:?}", tc.tc_id, start.elapsed());
+    Ok(ShaResultCase {
+        tc_id: tc.tc_id,
+        md: None,
+        out_len: None,
+        results_array: Some(results),
     })
 }
 
 fn run_sha_group(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
+    algorithm: &str,
     mode: &CryptotestShaMode,
     tg: &ShaTestGroup,
     skip_stride: usize,
@@ -165,11 +221,15 @@ fn run_sha_group(
         if stride > 0 && (tc.tc_id % stride) != offset {
             continue;
         }
-        if let Some(reason) = unsupported_reason(tc) {
+        if let Some(reason) = unsupported_reason(mode, tc) {
             log::warn!("Skipping tc_id {}: {}", tc.tc_id, reason);
             continue;
         }
-        result_cases.push(run_sha_case(timeout, spi_console, mode, tc)?);
+        if tg.test_type == "MCT" {
+            result_cases.push(run_sha_mct_case(timeout, spi_console, algorithm, tc)?);
+        } else {
+            result_cases.push(run_sha_case(timeout, spi_console, mode, tc)?);
+        }
     }
 
     Ok(ShaResultGroup {
@@ -215,6 +275,7 @@ pub fn run_sha_vector_set(
         result_groups.push(run_sha_group(
             timeout,
             spi_console,
+            &vs.algorithm,
             &mode,
             tg,
             skip_stride,

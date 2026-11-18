@@ -68,6 +68,16 @@ ujson_rust(
 )
 
 ujson_rust(
+    name = "mct_commands_rust",
+    srcs = ["//sw/device/tests/crypto/cryptotest/json:mct_commands"],
+)
+
+ujson_rust(
+    name = "stream_commands_rust",
+    srcs = ["//sw/device/tests/crypto/cryptotest/json:stream_commands"],
+)
+
+ujson_rust(
     name = "rsa_commands_rust",
     srcs = ["//sw/device/tests/crypto/cryptotest/json:rsa_commands"],
 )
@@ -103,9 +113,11 @@ rust_library(
         "src/kdf_commands.rs",
         "src/kmac_commands.rs",
         "src/lib.rs",
+        "src/mct_commands.rs",
         "src/rsa_commands.rs",
         "src/sha_commands.rs",
         "src/sphincsplus_commands.rs",
+        "src/stream_commands.rs",
         "src/x25519_commands.rs",
     ],
     compile_data = [
@@ -121,9 +133,11 @@ rust_library(
         ":hmac_drbg_commands_rust",
         ":kdf_commands_rust",
         ":kmac_commands_rust",
+        ":mct_commands_rust",
         ":rsa_commands_rust",
         ":sha_commands_rust",
         ":sphincsplus_commands_rust",
+        ":stream_commands_rust",
         ":x25519_commands_rust",
     ],
     edition = "2024",
@@ -140,9 +154,11 @@ rust_library(
         "hmac_drbg_commands_loc": "$(execpath :hmac_drbg_commands_rust)",
         "kdf_commands_loc": "$(execpath :kdf_commands_rust)",
         "kmac_commands_loc": "$(execpath :kmac_commands_rust)",
+        "mct_commands_loc": "$(execpath :mct_commands_rust)",
         "rsa_commands_loc": "$(execpath :rsa_commands_rust)",
         "sha_commands_loc": "$(execpath :sha_commands_rust)",
         "sphincsplus_commands_loc": "$(execpath :sphincsplus_commands_rust)",
+        "stream_commands_loc": "$(execpath :stream_commands_rust)",
         "x25519_commands_loc": "$(execpath :x25519_commands_rust)",
     },
     deps = [
