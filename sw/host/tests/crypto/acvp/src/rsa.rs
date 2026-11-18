@@ -230,6 +230,7 @@ fn map_padding(sig_type: Option<&str>) -> usize {
 
 fn hash_digest_bytes(hashing: usize) -> usize {
     match hashing {
+        HASH_SHA3_224 => 28,
         HASH_SHA256 | HASH_SHA3_256 => 32,
         HASH_SHA384 | HASH_SHA3_384 => 48,
         _ => 64,
@@ -239,8 +240,8 @@ fn hash_digest_bytes(hashing: usize) -> usize {
 /// Returns the (hashing, padding) IDs for a test group, or `None` (after
 /// logging a warning) if the firmware/cryptolib cannot run the group.
 ///
-/// The cryptolib only supports PSS with MGF1 and a salt length equal to the
-/// digest length, so other PSS parameters cannot be tested.
+/// The cryptolib only supports PSS with SHA-2, MGF1, and a salt length equal to
+/// the digest length, so SHA-3 or other PSS parameters cannot be tested.
 fn group_params(
     tg_id: usize,
     hash_alg: &str,
@@ -254,6 +255,13 @@ fn group_params(
     };
     let padding = map_padding(sig_type);
     if padding == PADDING_PSS {
+        if matches!(
+            hashing,
+            HASH_SHA3_224 | HASH_SHA3_256 | HASH_SHA3_384 | HASH_SHA3_512
+        ) {
+            log::warn!("Skipping tg_id {tg_id}: RSA-PSS with {hash_alg} is not supported");
+            return None;
+        }
         if let Some(mgf) = mask_function
             && !mgf.eq_ignore_ascii_case("mgf1")
         {

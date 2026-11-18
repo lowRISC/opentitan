@@ -23,6 +23,21 @@ ujson_rust(
 )
 
 ujson_rust(
+    name = "aes_kwp_commands_rust",
+    srcs = ["//sw/device/tests/crypto/cryptotest/json:aes_kwp_commands"],
+)
+
+ujson_rust(
+    name = "cmac_commands_rust",
+    srcs = ["//sw/device/tests/crypto/cryptotest/json:cmac_commands"],
+)
+
+ujson_rust(
+    name = "gmac_commands_rust",
+    srcs = ["//sw/device/tests/crypto/cryptotest/json:gmac_commands"],
+)
+
+ujson_rust(
     name = "drbg_commands_rust",
     srcs = ["//sw/device/tests/crypto/cryptotest/json:drbg_commands"],
 )
@@ -40,6 +55,11 @@ ujson_rust(
 ujson_rust(
     name = "ecdsa_commands_rust",
     srcs = ["//sw/device/tests/crypto/cryptotest/json:ecdsa_commands"],
+)
+
+ujson_rust(
+    name = "ecc_acvp_commands_rust",
+    srcs = ["//sw/device/tests/crypto/cryptotest/json:ecc_acvp_commands"],
 )
 
 ujson_rust(
@@ -102,11 +122,15 @@ rust_library(
     srcs = [
         "src/aes_commands.rs",
         "src/aes_gcm_commands.rs",
+        "src/aes_kwp_commands.rs",
+        "src/cmac_commands.rs",
         "src/commands.rs",
         "src/drbg_commands.rs",
+        "src/ecc_acvp_commands.rs",
         "src/ecdh_commands.rs",
         "src/ecdsa_commands.rs",
         "src/ed25519_commands.rs",
+        "src/gmac_commands.rs",
         "src/hash_commands.rs",
         "src/hmac_commands.rs",
         "src/hmac_drbg_commands.rs",
@@ -124,9 +148,13 @@ rust_library(
         ":commands_rust",
         ":aes_commands_rust",
         ":aes_gcm_commands_rust",
+        ":aes_kwp_commands_rust",
+        ":cmac_commands_rust",
+        ":gmac_commands_rust",
         ":ecdh_commands_rust",
         ":drbg_commands_rust",
         ":ecdsa_commands_rust",
+        ":ecc_acvp_commands_rust",
         ":ed25519_commands_rust",
         ":hash_commands_rust",
         ":hmac_commands_rust",
@@ -145,9 +173,13 @@ rust_library(
         "commands_loc": "$(execpath :commands_rust)",
         "aes_commands_loc": "$(execpath :aes_commands_rust)",
         "aes_gcm_commands_loc": "$(execpath :aes_gcm_commands_rust)",
+        "aes_kwp_commands_loc": "$(execpath :aes_kwp_commands_rust)",
+        "cmac_commands_loc": "$(execpath :cmac_commands_rust)",
+        "gmac_commands_loc": "$(execpath :gmac_commands_rust)",
         "ecdh_commands_loc": "$(execpath :ecdh_commands_rust)",
         "drbg_commands_loc": "$(execpath :drbg_commands_rust)",
         "ecdsa_commands_loc": "$(execpath :ecdsa_commands_rust)",
+        "ecc_acvp_commands_loc": "$(execpath :ecc_acvp_commands_rust)",
         "ed25519_commands_loc": "$(execpath :ed25519_commands_rust)",
         "hash_commands_loc": "$(execpath :hash_commands_rust)",
         "hmac_commands_loc": "$(execpath :hmac_commands_rust)",

@@ -12,10 +12,14 @@ cc_library(
     deps = [
         ":aes_commands",
         ":aes_gcm_commands",
+        ":aes_kwp_commands",
+        ":cmac_commands",
         ":drbg_commands",
+        ":ecc_acvp_commands",
         ":ecdh_commands",
         ":ecdsa_commands",
         ":ed25519_commands",
+        ":gmac_commands",
         ":hash_commands",
         ":hmac_commands",
         ":hmac_drbg_commands",
@@ -142,6 +146,38 @@ cc_library(
     name = "kdf_commands",
     srcs = ["kdf_commands.c"],
     hdrs = ["kdf_commands.h"],
+    features = ["-coverage"],
+    deps = ["//sw/device/lib/ujson"],
+)
+
+cc_library(
+    name = "ecc_acvp_commands",
+    srcs = ["ecc_acvp_commands.c"],
+    hdrs = ["ecc_acvp_commands.h"],
+    features = ["-coverage"],
+    deps = ["//sw/device/lib/ujson"],
+)
+
+cc_library(
+    name = "aes_kwp_commands",
+    srcs = ["aes_kwp_commands.c"],
+    hdrs = ["aes_kwp_commands.h"],
+    features = ["-coverage"],
+    deps = ["//sw/device/lib/ujson"],
+)
+
+cc_library(
+    name = "cmac_commands",
+    srcs = ["cmac_commands.c"],
+    hdrs = ["cmac_commands.h"],
+    features = ["-coverage"],
+    deps = ["//sw/device/lib/ujson"],
+)
+
+cc_library(
+    name = "gmac_commands",
+    srcs = ["gmac_commands.c"],
+    hdrs = ["gmac_commands.h"],
     features = ["-coverage"],
     deps = ["//sw/device/lib/ujson"],
 )

@@ -3,11 +3,15 @@
 // SPDX-License-Identifier: Apache-2.0
 pub mod aes_commands;
 pub mod aes_gcm_commands;
+pub mod aes_kwp_commands;
+pub mod cmac_commands;
 pub mod commands;
 pub mod drbg_commands;
+pub mod ecc_acvp_commands;
 pub mod ecdh_commands;
 pub mod ecdsa_commands;
 pub mod ed25519_commands;
+pub mod gmac_commands;
 pub mod hash_commands;
 pub mod hmac_commands;
 pub mod hmac_drbg_commands;
