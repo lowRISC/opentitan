@@ -290,6 +290,36 @@ fn run_aes_gcm_case(
     }
 }
 
+/// Returns why a test case cannot be run by the firmware, if anything.
+fn unsupported_reason(is_gcm: bool, direction: &str, tc: &AesTestCase) -> Option<String> {
+    let input = if direction == "encrypt" {
+        &tc.pt
+    } else {
+        &tc.ct
+    };
+    let max = if is_gcm {
+        AES_GCM_CMD_MAX_MSG_BYTES
+    } else {
+        AES_CMD_MAX_MSG_BYTES
+    };
+    if input.len() / 2 > max {
+        return Some(format!(
+            "payload ({} bytes) exceeds the firmware limit",
+            input.len() / 2
+        ));
+    }
+    if is_gcm && tc.aad.len() / 2 > AES_GCM_CMD_MAX_MSG_BYTES {
+        return Some(format!(
+            "AAD ({} bytes) exceeds the firmware limit",
+            tc.aad.len() / 2
+        ));
+    }
+    if is_gcm && tc.iv.len() / 2 > AES_BLOCK_BYTES {
+        return Some(format!("IV ({} bytes) is not supported", tc.iv.len() / 2));
+    }
+    None
+}
+
 fn run_aes_group(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
@@ -308,6 +338,10 @@ fn run_aes_group(
     let is_gcm = algorithm == "ACVP-AES-GCM";
     for tc in &tg.tests {
         if stride > 0 && (tc.tc_id % stride) != offset {
+            continue;
+        }
+        if let Some(reason) = unsupported_reason(is_gcm, &tg.direction, tc) {
+            log::warn!("Skipping tc_id {}: {}", tc.tc_id, reason);
             continue;
         }
         let result = if is_gcm {

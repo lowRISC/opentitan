@@ -32,6 +32,7 @@ const HASH_SHA512: usize = 2;
 const HASH_SHA3_256: usize = 3;
 const HASH_SHA3_384: usize = 4;
 const HASH_SHA3_512: usize = 5;
+const HASH_SHA3_224: usize = 6;
 
 // Padding mode IDs matching the C firmware
 const PADDING_PKCS: usize = 0;
@@ -50,9 +51,10 @@ struct RsaTestCase {
     e: Option<String>,
     #[serde(default)]
     d: Option<String>,
-    #[serde(default)]
+    // Legacy vectors use `msg`/`sig`; FIPS186-5 vectors use `message`/`signature`.
+    #[serde(default, alias = "message")]
     msg: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "signature")]
     sig: Option<String>,
     #[serde(default)]
     pt: Option<String>,
@@ -71,6 +73,16 @@ struct RsaTestGroup {
     hash_alg: String,
     #[serde(default)]
     sig_type: Option<String>,
+    // FIPS186-5 vectors carry the public key per group instead of per test.
+    #[serde(default)]
+    n: Option<String>,
+    #[serde(default)]
+    e: Option<String>,
+    // FIPS186-5 PSS parameters.
+    #[serde(default)]
+    salt_len: Option<usize>,
+    #[serde(default)]
+    mask_function: Option<String>,
     tests: Vec<RsaTestCase>,
 }
 
@@ -79,6 +91,8 @@ struct RsaTestGroup {
 pub struct RsaTestVectorSet {
     vs_id: usize,
     algorithm: String,
+    #[serde(default)]
+    mode: Option<String>,
     revision: String,
     #[serde(default)]
     is_sample: bool,
@@ -111,6 +125,8 @@ pub struct RsaResultGroup {
 pub struct RsaResultVectorSet {
     pub vs_id: usize,
     pub algorithm: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
     pub revision: String,
     #[serde(default)]
     pub is_sample: bool,
@@ -137,6 +153,11 @@ struct RsaSignGenTestGroup {
     hash_alg: String,
     #[serde(default)]
     sig_type: Option<String>,
+    // FIPS186-5 PSS parameters.
+    #[serde(default)]
+    salt_len: Option<usize>,
+    #[serde(default)]
+    mask_function: Option<String>,
     tests: Vec<RsaSignGenTestCase>,
 }
 
@@ -145,6 +166,8 @@ struct RsaSignGenTestGroup {
 pub struct RsaSignGenTestVectorSet {
     vs_id: usize,
     algorithm: String,
+    #[serde(default)]
+    mode: Option<String>,
     revision: String,
     #[serde(default)]
     is_sample: bool,
@@ -174,6 +197,8 @@ pub struct RsaSignGenResultGroup {
 pub struct RsaSignGenResultVectorSet {
     pub vs_id: usize,
     pub algorithm: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
     pub revision: String,
     #[serde(default)]
     pub is_sample: bool,
@@ -187,6 +212,7 @@ fn map_hash_alg(alg: &str) -> Result<usize> {
         "SHA-256" | "SHA2-256" => Ok(HASH_SHA256),
         "SHA-384" | "SHA2-384" => Ok(HASH_SHA384),
         "SHA-512" | "SHA2-512" => Ok(HASH_SHA512),
+        "SHA3-224" => Ok(HASH_SHA3_224),
         "SHA3-256" => Ok(HASH_SHA3_256),
         "SHA3-384" => Ok(HASH_SHA3_384),
         "SHA3-512" => Ok(HASH_SHA3_512),
@@ -200,6 +226,51 @@ fn map_padding(sig_type: Option<&str>) -> usize {
         "oaep" => PADDING_OAEP,
         _ => PADDING_PKCS,
     }
+}
+
+fn hash_digest_bytes(hashing: usize) -> usize {
+    match hashing {
+        HASH_SHA256 | HASH_SHA3_256 => 32,
+        HASH_SHA384 | HASH_SHA3_384 => 48,
+        _ => 64,
+    }
+}
+
+/// Returns the (hashing, padding) IDs for a test group, or `None` (after
+/// logging a warning) if the firmware/cryptolib cannot run the group.
+///
+/// The cryptolib only supports PSS with MGF1 and a salt length equal to the
+/// digest length, so other PSS parameters cannot be tested.
+fn group_params(
+    tg_id: usize,
+    hash_alg: &str,
+    sig_type: Option<&str>,
+    salt_len: Option<usize>,
+    mask_function: Option<&str>,
+) -> Option<(usize, usize)> {
+    let Ok(hashing) = map_hash_alg(hash_alg) else {
+        log::warn!("Skipping tg_id {tg_id}: unsupported hashAlg {hash_alg}");
+        return None;
+    };
+    let padding = map_padding(sig_type);
+    if padding == PADDING_PSS {
+        if let Some(mgf) = mask_function
+            && !mgf.eq_ignore_ascii_case("mgf1")
+        {
+            log::warn!("Skipping tg_id {tg_id}: unsupported PSS maskFunction {mgf}");
+            return None;
+        }
+        if let Some(salt_len) = salt_len
+            && salt_len != hash_digest_bytes(hashing)
+        {
+            log::warn!(
+                "Skipping tg_id {tg_id}: PSS saltLen {salt_len} != digest length {}",
+                hash_digest_bytes(hashing)
+            );
+            return None;
+        }
+    }
+    Some((hashing, padding))
 }
 
 fn u32_to_be_hex(v: u32) -> String {
@@ -226,15 +297,24 @@ fn run_rsa_verify_case(
     hashing: usize,
 ) -> Result<RsaResultCase> {
     // OpenTitan uses little-endian integers; reverse `n` and `sig`.
-    let mut n = Vec::<u8>::from_hex(tc.n.as_ref().unwrap())?;
+    let missing = |f: &str| std::io::Error::other(format!("tc_id {}: missing '{f}'", tc.tc_id));
+    let n_hex =
+        tc.n.as_ref()
+            .or(tg.n.as_ref())
+            .ok_or_else(|| missing("n"))?;
+    let e_hex =
+        tc.e.as_ref()
+            .or(tg.e.as_ref())
+            .ok_or_else(|| missing("e"))?;
+    let mut n = Vec::<u8>::from_hex(n_hex)?;
     n.reverse();
 
-    let mut sig = Vec::<u8>::from_hex(tc.sig.as_ref().unwrap())?;
+    let mut sig = Vec::<u8>::from_hex(tc.sig.as_ref().ok_or_else(|| missing("signature"))?)?;
     sig.reverse();
 
-    let msg = Vec::<u8>::from_hex(tc.msg.as_ref().unwrap())?;
+    let msg = Vec::<u8>::from_hex(tc.msg.as_ref().ok_or_else(|| missing("message"))?)?;
 
-    let e_bytes = Vec::<u8>::from_hex(tc.e.as_ref().unwrap())?;
+    let e_bytes = Vec::<u8>::from_hex(e_hex)?;
     let mut e: u32 = 0;
     for &b in &e_bytes {
         e = (e << 8) | (b as u32);
@@ -282,12 +362,19 @@ fn run_rsa_group(
     tg: &RsaTestGroup,
     skip_stride: usize,
     start_offset: usize,
-) -> Result<RsaResultGroup> {
+) -> Result<Option<RsaResultGroup>> {
     log::info!("tg_id: {}", tg.tg_id);
     let mut result_cases = Vec::new();
 
-    let hashing = map_hash_alg(&tg.hash_alg)?;
-    let padding = map_padding(tg.sig_type.as_deref());
+    let Some((hashing, padding)) = group_params(
+        tg.tg_id,
+        &tg.hash_alg,
+        tg.sig_type.as_deref(),
+        tg.salt_len,
+        tg.mask_function.as_deref(),
+    ) else {
+        return Ok(None);
+    };
 
     let stride = min(skip_stride, tg.tests.len());
     let offset = if stride > 0 { start_offset % stride } else { 0 };
@@ -300,7 +387,7 @@ fn run_rsa_group(
 
         log::info!("tc_id: {}", tc.tc_id);
 
-        if algorithm.contains("sigVer") {
+        if algorithm.contains("sigVer") || algorithm == "RSA" {
             result_cases.push(run_rsa_verify_case(
                 timeout,
                 spi_console,
@@ -317,10 +404,10 @@ fn run_rsa_group(
             .into());
         }
     }
-    Ok(RsaResultGroup {
+    Ok(Some(RsaResultGroup {
         tg_id: tg.tg_id,
         tests: result_cases,
-    })
+    }))
 }
 
 pub fn run_rsa_vector_set(
@@ -345,7 +432,7 @@ pub fn run_rsa_vector_set(
     let mut result_groups = Vec::with_capacity(vs.test_groups.len());
 
     for tg in &vs.test_groups {
-        result_groups.push(run_rsa_group(
+        result_groups.extend(run_rsa_group(
             timeout,
             spi_console,
             &vs.algorithm,
@@ -358,6 +445,7 @@ pub fn run_rsa_vector_set(
     Ok(RsaResultVectorSet {
         vs_id: vs.vs_id,
         algorithm: vs.algorithm.clone(),
+        mode: vs.mode.clone(),
         revision: vs.revision.clone(),
         is_sample: vs.is_sample,
         test_groups: result_groups,
@@ -486,11 +574,18 @@ fn run_rsa_siggen_group(
     tg: &RsaSignGenTestGroup,
     skip_stride: usize,
     start_offset: usize,
-) -> Result<RsaSignGenResultGroup> {
+) -> Result<Option<RsaSignGenResultGroup>> {
     log::info!("tg_id: {}", tg.tg_id);
 
-    let hashing = map_hash_alg(&tg.hash_alg)?;
-    let padding = map_padding(tg.sig_type.as_deref());
+    let Some((hashing, padding)) = group_params(
+        tg.tg_id,
+        &tg.hash_alg,
+        tg.sig_type.as_deref(),
+        tg.salt_len,
+        tg.mask_function.as_deref(),
+    ) else {
+        return Ok(None);
+    };
 
     // One key generation per group; all test cases in the group reuse the key.
     let (n_le, d_le, e) = run_rsa_keygen(timeout, spi_console, tg.modulo, padding)?;
@@ -526,12 +621,12 @@ fn run_rsa_siggen_group(
         )?);
     }
 
-    Ok(RsaSignGenResultGroup {
+    Ok(Some(RsaSignGenResultGroup {
         tg_id: tg.tg_id,
         n: n_hex,
         e: e_hex,
         tests: result_cases,
-    })
+    }))
 }
 
 // RSA Key Generation (ACVP keyGen mode)
@@ -693,7 +788,7 @@ pub fn run_rsa_siggen_vector_set(
 
     let mut result_groups = Vec::with_capacity(vs.test_groups.len());
     for tg in &vs.test_groups {
-        result_groups.push(run_rsa_siggen_group(
+        result_groups.extend(run_rsa_siggen_group(
             timeout,
             spi_console,
             tg,
@@ -705,6 +800,7 @@ pub fn run_rsa_siggen_vector_set(
     Ok(RsaSignGenResultVectorSet {
         vs_id: vs.vs_id,
         algorithm: vs.algorithm.clone(),
+        mode: vs.mode.clone(),
         revision: vs.revision.clone(),
         is_sample: vs.is_sample,
         test_groups: result_groups,

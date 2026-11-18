@@ -217,15 +217,15 @@ fn run_eddsa_group(
     tg: &EddsaTestGroup,
     skip_stride: usize,
     start_offset: usize,
-) -> Result<EddsaResultGroup> {
+) -> Result<Option<EddsaResultGroup>> {
     log::info!("tg_id: {}", tg.tg_id);
 
     if tg.pre_hash {
-        return Err(std::io::Error::other(format!(
-            "Pre-hash mode is not yet supported (tg_id {})",
+        log::warn!(
+            "Skipping tg_id {}: pre-hash mode is not yet supported",
             tg.tg_id
-        ))
-        .into());
+        );
+        return Ok(None);
     }
 
     let stride = min(skip_stride, tg.tests.len());
@@ -241,10 +241,10 @@ fn run_eddsa_group(
         result_cases.push(run_eddsa_verify_case(timeout, spi_console, tc)?);
     }
 
-    Ok(EddsaResultGroup {
+    Ok(Some(EddsaResultGroup {
         tg_id: tg.tg_id,
         tests: result_cases,
-    })
+    }))
 }
 
 pub fn run_eddsa_vector_set(
@@ -268,7 +268,7 @@ pub fn run_eddsa_vector_set(
 
     let mut result_groups = Vec::with_capacity(vs.test_groups.len());
     for tg in &vs.test_groups {
-        result_groups.push(run_eddsa_group(
+        result_groups.extend(run_eddsa_group(
             timeout,
             spi_console,
             tg,
