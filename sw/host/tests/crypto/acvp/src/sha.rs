@@ -21,6 +21,28 @@ use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
 const SHA_CMD_MAX_MSG_BYTES: usize = 256;
+const SHA_CMD_MAX_DIGEST_BYTES: usize = 256;
+
+/// Returns why a test case cannot be run by the firmware, if anything.
+fn unsupported_reason(tc: &ShaTestCase) -> Option<String> {
+    if !tc.len.is_multiple_of(8) {
+        return Some(format!("bit-oriented message (len {})", tc.len));
+    }
+    if tc.len / 8 > SHA_CMD_MAX_MSG_BYTES {
+        return Some(format!(
+            "message ({} bytes) exceeds the firmware limit",
+            tc.len / 8
+        ));
+    }
+    match tc.out_len {
+        Some(bits) if bits % 8 != 0 => Some(format!("bit-oriented outLen {bits}")),
+        Some(bits) if bits / 8 > SHA_CMD_MAX_DIGEST_BYTES => Some(format!(
+            "outLen ({} bytes) exceeds the firmware limit",
+            bits / 8
+        )),
+        _ => None,
+    }
+}
 
 #[derive(Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -141,6 +163,10 @@ fn run_sha_group(
 
     for tc in &tg.tests {
         if stride > 0 && (tc.tc_id % stride) != offset {
+            continue;
+        }
+        if let Some(reason) = unsupported_reason(tc) {
+            log::warn!("Skipping tc_id {}: {}", tc.tc_id, reason);
             continue;
         }
         result_cases.push(run_sha_case(timeout, spi_console, mode, tc)?);

@@ -89,14 +89,20 @@ status_t handle_hmac(ujson_t *uj) {
     memcpy(key_buf, uj_key.key, uj_key.key_len);
   }
 
+  // Keys can be longer than kTestMask; extend the mask by rotating it for
+  // each repetition (the mask value does not affect the result).
+  uint32_t mask_buf[keybuf_words];
   for (size_t i = 0; i < key_words; i++) {
-    key_buf[i] ^= kTestMask[i];
+    size_t rot = (i / ARRAYSIZE(kTestMask)) % 32;
+    uint32_t m = kTestMask[i % ARRAYSIZE(kTestMask)];
+    mask_buf[i] = rot == 0 ? m : (m << rot) | (m >> (32 - rot));
+    key_buf[i] ^= mask_buf[i];
   }
   otcrypto_const_word32_buf_t share0 =
       OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, key_buf, key_words);
 
   otcrypto_const_word32_buf_t share1 =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, kTestMask, key_words);
+      OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, mask_buf, key_words);
   // Create blinded key
   uint32_t keyblob[2 * keybuf_words];
   otcrypto_blinded_key_t key = {
