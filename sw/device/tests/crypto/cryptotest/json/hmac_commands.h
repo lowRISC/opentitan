@@ -10,7 +10,9 @@ extern "C" {
 #endif
 
 #define HMAC_CMD_MAX_MESSAGE_BYTES 256
-#define HMAC_CMD_MAX_KEY_BYTES 192
+// Largest HMAC key accepted by the cryptolib (kOtcryptoWrappedKeyMaxWords
+// 32-bit words); longer keys are rejected with OTCRYPTO_BAD_ARGS.
+#define HMAC_CMD_MAX_KEY_BYTES 1584
 #define HMAC_CMD_MAX_TAG_BYTES 64
 
 // clang-format off

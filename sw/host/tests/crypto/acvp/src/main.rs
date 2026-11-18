@@ -94,6 +94,8 @@ enum AcvpVectors {
         vector_set_urls: Vec<String>,
         time: String,
     },
+    // ACVP server format header: `{"acvVersion": "1.0"}`.
+    AcvVersion(String),
     Aes(aes::AesTestVectorSet),
     Cshake(cshake::CshakeTestVectorSet),
     Ecdsa(ecdsa::EcdsaTestVectorSet),
@@ -119,6 +121,9 @@ enum AcvpResults {
         url: String,
         vector_set_urls: Vec<String>,
         time: String,
+    },
+    AcvVersion {
+        acv_version: String,
     },
     Hmac(hmac::HmacResultVectorSet),
     Kmac(kmac::KmacResultVectorSet),
@@ -148,6 +153,12 @@ fn parse_vector_set(raw: serde_json::Value) -> Result<AcvpVectors> {
             time: h.time,
         });
     }
+    if let Some(v) = raw.get("acvVersion") {
+        let v = v
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("'acvVersion' is not a string"))?;
+        return Ok(AcvpVectors::AcvVersion(v.to_owned()));
+    }
 
     // Extract as owned Strings so `raw` can be moved into serde_json::from_value below.
     let algorithm = raw["algorithm"]
@@ -172,9 +183,11 @@ fn parse_vector_set(raw: serde_json::Value) -> Result<AcvpVectors> {
         ("EDDSA", "sigVer") => AcvpVectors::Eddsa(serde_json::from_value(raw)?),
         ("EDDSA", "sigGen") => AcvpVectors::EddsaSigGen(serde_json::from_value(raw)?),
         ("EDDSA", "keyGen") => AcvpVectors::EddsaKeyGen(serde_json::from_value(raw)?),
-        ("RSA-sigGen", _) => AcvpVectors::RsaSigGen(serde_json::from_value(raw)?),
+        ("RSA-sigGen", _) | ("RSA", "sigGen") => {
+            AcvpVectors::RsaSigGen(serde_json::from_value(raw)?)
+        }
         ("RSA", "keyGen") => AcvpVectors::RsaKeyGen(serde_json::from_value(raw)?),
-        ("RSA-sigVer", _) => AcvpVectors::Rsa(serde_json::from_value(raw)?),
+        ("RSA-sigVer", _) | ("RSA", "sigVer") => AcvpVectors::Rsa(serde_json::from_value(raw)?),
         ("XECDH", _) => AcvpVectors::X25519(serde_json::from_value(raw)?),
         _ => anyhow::bail!("Unknown algorithm/mode: {:?}/{:?}", algorithm, mode),
     })
@@ -196,7 +209,7 @@ fn validate_subset(actual: &[AcvpResults], expected_json: &serde_json::Value) ->
     let act_array = act_json.as_array().unwrap();
 
     for (a_idx, (act_val, exp_val)) in act_array.iter().zip(exp_array.iter()).enumerate() {
-        if act_val.get("url").is_some() {
+        if act_val.get("url").is_some() || act_val.get("acvVersion").is_some() {
             continue;
         }
 
@@ -288,6 +301,23 @@ fn run<R: std::io::Read, W: std::io::Write>(
     // RSA keyGen results are serialised to --output-rsa-keygen.
     let mut rsa_keygen_results: Vec<serde_json::Value> = Vec::new();
 
+    // When the input uses the ACVP server format, every output file is written
+    // in submission format: `[{"acvVersion": ...}, {vector set}, ...]`.
+    for v in &acvp_vectors {
+        if let AcvpVectors::AcvVersion(version) = v {
+            let header = serde_json::json!({ "acvVersion": version });
+            for results in [
+                &mut eddsa_results,
+                &mut siggen_results,
+                &mut ecdsa_siggen_results,
+                &mut ecdsa_keygen_results,
+                &mut rsa_keygen_results,
+            ] {
+                results.push(header.clone());
+            }
+        }
+    }
+
     for v in acvp_vectors {
         match v {
             AcvpVectors::Header {
@@ -299,6 +329,9 @@ fn run<R: std::io::Read, W: std::io::Write>(
                 vector_set_urls,
                 time,
             }),
+            AcvpVectors::AcvVersion(acv_version) => {
+                acvp_results.push(AcvpResults::AcvVersion { acv_version })
+            }
             AcvpVectors::Hmac(vs) => {
                 acvp_results.push(AcvpResults::Hmac(hmac::run_hmac_vector_set(
                     opts.timeout,
@@ -357,7 +390,7 @@ fn run<R: std::io::Read, W: std::io::Write>(
                 }
             }
             AcvpVectors::Eddsa(vs) => {
-                if opts.expected.is_some() || opts.output.is_some() {
+                if opts.expected.is_some() || opts.output.is_some() || opts.output_eddsa.is_some() {
                     let result = eddsa::run_eddsa_vector_set(
                         opts.timeout,
                         &spi_console_device,
@@ -370,7 +403,7 @@ fn run<R: std::io::Read, W: std::io::Write>(
                 }
             }
             AcvpVectors::EddsaSigGen(vs) => {
-                if opts.run_siggen {
+                if opts.run_siggen || opts.output_eddsa.is_some() {
                     let result = eddsa::run_eddsa_siggen_vector_set(
                         opts.timeout,
                         &spi_console_device,
@@ -382,7 +415,7 @@ fn run<R: std::io::Read, W: std::io::Write>(
                 }
             }
             AcvpVectors::EddsaKeyGen(vs) => {
-                if opts.run_keygen {
+                if opts.run_keygen || opts.output_eddsa.is_some() {
                     let result =
                         eddsa::run_eddsa_keygen_vector_set(opts.timeout, &spi_console_device, &vs)?;
                     eddsa_results.push(serde_json::to_value(result)?);
