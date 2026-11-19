@@ -103,6 +103,9 @@ pkg_filegroup(
 rust_test(
     name = "opentitantool_test",
     crate = ":opentitantool_bin",
+    env = {
+        "RUST_MIN_STACK": "4194304",
+    },
     # stamping is necessary because opentitantool builds version.rs that needs it
     stamp = 1,
 )

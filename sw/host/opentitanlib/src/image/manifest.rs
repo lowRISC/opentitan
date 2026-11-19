@@ -12,7 +12,7 @@
 #![deny(unsafe_code)]
 
 use crate::with_unknown;
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use byteorder::{LittleEndian, WriteBytesExt};
 use serde::{Deserialize, Serialize};
 use serde_annotate::Annotate;
@@ -49,6 +49,9 @@ pub const MANIFEST_EXT_ID_ISFB_ERASE: u32 = 0x45465349;
 pub const MANIFEST_EXT_ID_OWNER_TRANSFER_BLOB: u32 = 0x4254574f;
 pub const MANIFEST_EXT_ID_MLDSA87_KEY: u32 = 0xa3e247b8;
 pub const MANIFEST_EXT_ID_MLDSA87_SIGNATURE: u32 = 0x4714ac7d;
+pub const MANIFEST_EXT_ID_DELEGATION_CERT: u32 = 0xcb49a2b1;
+pub const MANIFEST_EXT_ID_DELEGATION_CERT_SPX: u32 = 0xb6ea8a5c;
+pub const MANIFEST_EXT_ID_DELEGATION_CERT_MLDSA: u32 = 0x5caa663b;
 pub const MANIFEST_EXT_NAME_SPX_KEY: u32 = 0x30545845;
 pub const MANIFEST_EXT_NAME_SPX_SIGNATURE: u32 = 0x31545845;
 pub const MANIFEST_EXT_NAME_IMAGE_TYPE: u32 = 0x494d4754;
@@ -58,6 +61,25 @@ pub const MANIFEST_EXT_NAME_ISFB_ERASE: u32 = 0x45465349;
 pub const MANIFEST_EXT_NAME_OWNER_TRANSFER_BLOB: u32 = 0x4254574f;
 pub const MANIFEST_EXT_NAME_MLDSA87_KEY: u32 = 0x4b384c4d;
 pub const MANIFEST_EXT_NAME_MLDSA87_SIGNATURE: u32 = 0x53384c4d;
+pub const MANIFEST_EXT_NAME_DELEGATION_CERT: u32 = 0x43474c44; // "DLGC"
+pub const MANIFEST_EXT_NAME_DELEGATION_CERT_SPX: u32 = 0x53474c44; // "DLGS"
+pub const MANIFEST_EXT_NAME_DELEGATION_CERT_MLDSA: u32 = 0x4d474c44; // "DLGM" (reserved)
+pub const DELEGATION_CERT_TYPE_INTERMEDIATE: u32 = 0xdca2659d;
+pub const DELEGATION_CERT_TYPE_LEAF: u32 = 0x0e1eb892;
+pub const DELEGATION_MAX_DEPTH: usize = 2;
+pub const DELEGATION_CERT_VERSION_1: u32 = 1;
+pub const MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN: usize = 8;
+pub const MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ: usize = 9;
+pub const DELEGATION_PREIMAGE_DOMAIN_PREFIX: &[u8; 12] = b"OT-DLGC-v1\0\0";
+pub const DELEGATION_MAX_SECURITY_VERSION_CAP: u32 = 0xFFFF_FFFD;
+pub const DELEGATION_USAGE_CONSTRAINT_HARDWARE_MASK: u32 = 0x0000_07FF;
+pub const DELEGATION_USAGE_CONSTRAINT_CAPABILITY_MASK: u32 = 0x0000_7800;
+pub const DELEGATION_USAGE_CONSTRAINT_RESERVED_MASK: u32 = 0xFFFF_8000;
+pub const DELEGATION_REQUIRED_SELECTOR_BITS_HARDWARE_MASK: u32 = 0x0000_07FF;
+pub const DELEGATION_REQUIRED_SELECTOR_BITS_LOCK_DIVERSIFIER: u32 = 1 << 11;
+pub const DELEGATION_REQUIRED_SELECTOR_BITS_RESERVED_MASK: u32 = 0xFFFF_F000;
+pub const DELEGATION_ALLOWED_SLOTS_MASK: u32 = 0x0000_0003;
+pub const DELEGATION_LC_STATE_MASK: u32 = 0x0000_001F;
 pub const CHIP_ROM_EXT_IDENTIFIER: u32 = 0x4552544f;
 pub const CHIP_BL0_IDENTIFIER: u32 = 0x3042544f;
 pub const CHIP_ROM_EXT_SIZE_MIN: u32 = 8788;
@@ -128,7 +150,7 @@ pub struct ManifestVersion {
 
 /// A type that holds 1964 32-bit words for SPHINCS+ signatures.
 #[repr(C)]
-#[derive(Immutable, IntoBytes, FromBytes, Debug, Copy, Clone)]
+#[derive(KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Copy, Clone, PartialEq, Eq)]
 pub struct SigverifySpxSignature {
     pub data: [u32; 1964usize],
 }
@@ -143,7 +165,20 @@ impl Default for SigverifySpxSignature {
 
 /// Extension header.
 #[repr(C)]
-#[derive(Immutable, IntoBytes, FromBytes, Debug, Default, Serialize, Deserialize)]
+#[derive(
+    KnownLayout,
+    Immutable,
+    IntoBytes,
+    FromBytes,
+    Debug,
+    Default,
+    Copy,
+    Clone,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+)]
 pub struct ManifestExtHeader {
     pub identifier: u32,
     pub name: u32,
@@ -158,7 +193,7 @@ impl ManifestExtHeader {
 
 /// SPHINCS+ signature manifest extension.
 #[repr(C)]
-#[derive(Immutable, IntoBytes, FromBytes, Debug, Default)]
+#[derive(KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default)]
 pub struct ManifestExtSpxSignature {
     pub header: ManifestExtHeader,
     pub signature: SigverifySpxSignature,
@@ -166,14 +201,16 @@ pub struct ManifestExtSpxSignature {
 
 /// A type that holds 8 32-bit words for SPHINCS+ public keys.
 #[repr(C)]
-#[derive(Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
 pub struct SigverifySpxKey {
     pub data: [u32; 8usize],
 }
 
 /// SPHINCS+ public key manifest extension.
 #[repr(C)]
-#[derive(Immutable, IntoBytes, FromBytes, Debug, Default)]
+#[derive(KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default)]
 pub struct ManifestExtSpxKey {
     pub header: ManifestExtHeader,
     pub key: SigverifySpxKey,
@@ -331,11 +368,304 @@ impl Default for ManifestUsageConstraints {
 
 /// Manifest timestamp
 #[repr(C)]
-#[derive(Immutable, IntoBytes, FromBytes, Debug, Default)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
 pub struct Timestamp {
     pub timestamp_low: u32,
     pub timestamp_high: u32,
 }
+
+/// Alias matching C `manifest_timestamp_t`.
+pub type ManifestTimestamp = Timestamp;
+
+/// ECDSA P-256 public key in OpenTitan little-endian word order (`ecdsa_p256_public_key_t`).
+#[repr(C)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
+pub struct SigverifyEcdsaP256PublicKey {
+    pub x: [u32; 8usize],
+    pub y: [u32; 8usize],
+}
+
+/// ECDSA P-256 signature in OpenTitan little-endian word order (`ecdsa_p256_signature_t`).
+#[repr(C)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
+pub struct SigverifyEcdsaP256Signature {
+    pub r: [u32; 8usize],
+    pub s: [u32; 8usize],
+}
+
+/// Delegation policy constraints block (108 bytes, zero implicit padding).
+///
+/// Must match `delegation_constraints_t` in `sw/device/silicon_creator/lib/manifest.h`.
+#[repr(C)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
+pub struct DelegationConstraints {
+    pub target_identifier: u32,
+    pub min_security_version: u32,
+    pub max_security_version: u32,
+    pub allowed_slots: u32,
+    pub expiration_epoch: ManifestTimestamp,
+    pub usage_constraint: u32,
+    pub required_selector_bits: u32,
+    pub device_id: [u32; 8usize],
+    pub manuf_state_creator: u32,
+    pub manuf_state_owner: u32,
+    pub life_cycle_state: u32,
+    pub key_domain: u32,
+    pub key_diversifier: [u32; 7usize],
+}
+
+/// Single Option 2 delegation certificate record (252 bytes, no inner `ManifestExtHeader`).
+///
+/// Must match `manifest_ext_delegation_cert_t` in `sw/device/silicon_creator/lib/manifest.h`.
+#[repr(C)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
+pub struct ManifestExtDelegationCert {
+    pub cert_type: u32,
+    pub version: u32,
+    pub issuer_key_id: u32,
+    pub delegate_key_alg: u32,
+    pub delegate_public_key: SigverifyEcdsaP256PublicKey,
+    pub constraints: DelegationConstraints,
+    pub issuer_signature: SigverifyEcdsaP256Signature,
+}
+
+/// Fixed 12-byte header prefix shared by `DLGC` and `DLGS` packed containers.
+#[repr(C)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
+pub struct ManifestExtDelegationChainHeader {
+    pub header: ManifestExtHeader,
+    pub cert_count: u32,
+}
+
+/// Packed `DLGC` delegation chain container stored at `manifest.extensions.entries[8]` (`signed = true`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManifestExtDelegationChain {
+    pub header: ManifestExtHeader,
+    pub cert_count: u32,
+    pub certs: Vec<ManifestExtDelegationCert>,
+}
+
+impl ManifestExtDelegationChain {
+    pub const HEADER_SIZE: usize = std::mem::size_of::<ManifestExtDelegationChainHeader>();
+    pub const CERT_SIZE: usize = std::mem::size_of::<ManifestExtDelegationCert>();
+
+    pub fn write(&self, dest: &mut impl Write) -> Result<()> {
+        ensure!(
+            self.cert_count as usize == self.certs.len(),
+            "DLGC cert_count ({}) does not match certs.len() ({})",
+            self.cert_count,
+            self.certs.len()
+        );
+        self.header.write(dest)?;
+        dest.write_u32::<LittleEndian>(self.cert_count)?;
+        for cert in &self.certs {
+            dest.write_all(cert.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    pub fn to_vec(&self) -> Result<Vec<u8>> {
+        let mut buf = Vec::with_capacity(Self::HEADER_SIZE + self.certs.len() * Self::CERT_SIZE);
+        self.write(&mut buf)?;
+        Ok(buf)
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        ensure!(
+            bytes.len() >= Self::HEADER_SIZE,
+            "DLGC buffer too short: {} < {}",
+            bytes.len(),
+            Self::HEADER_SIZE
+        );
+        let prefix = ManifestExtDelegationChainHeader::read_from_bytes(&bytes[..Self::HEADER_SIZE])
+            .map_err(|e| anyhow::anyhow!("Failed to read DLGC header: {e:?}"))?;
+        ensure!(
+            prefix.header.identifier == MANIFEST_EXT_ID_DELEGATION_CERT,
+            "Unexpected DLGC identifier: 0x{:08x}",
+            prefix.header.identifier
+        );
+        ensure!(
+            prefix.header.name == MANIFEST_EXT_NAME_DELEGATION_CERT,
+            "Unexpected DLGC name: 0x{:08x}",
+            prefix.header.name
+        );
+        let count = prefix.cert_count as usize;
+        ensure!(
+            (1..=DELEGATION_MAX_DEPTH).contains(&count),
+            "Invalid DLGC cert_count: {} (must be 1..={})",
+            count,
+            DELEGATION_MAX_DEPTH
+        );
+        let expected_len = Self::HEADER_SIZE + count * Self::CERT_SIZE;
+        ensure!(
+            bytes.len() >= expected_len,
+            "DLGC buffer truncated: {} < {}",
+            bytes.len(),
+            expected_len
+        );
+        let mut certs = Vec::with_capacity(count);
+        for i in 0..count {
+            let start = Self::HEADER_SIZE + i * Self::CERT_SIZE;
+            let cert =
+                ManifestExtDelegationCert::read_from_bytes(&bytes[start..start + Self::CERT_SIZE])
+                    .map_err(|e| anyhow::anyhow!("Failed to read DLGC cert[{i}]: {e:?}"))?;
+            certs.push(cert);
+        }
+        Ok(Self {
+            header: prefix.header,
+            cert_count: prefix.cert_count,
+            certs,
+        })
+    }
+}
+
+/// Single Option 2 Hybrid SPHINCS+ companion entry (7,888 bytes).
+///
+/// Must match `manifest_ext_delegation_spx_entry_t` in `sw/device/silicon_creator/lib/manifest.h`.
+#[repr(C)]
+#[derive(
+    KnownLayout, Immutable, IntoBytes, FromBytes, Debug, Default, Copy, Clone, PartialEq, Eq,
+)]
+pub struct ManifestExtDelegationSpxEntry {
+    pub delegate_spx_key: SigverifySpxKey,
+    pub signature: SigverifySpxSignature,
+}
+
+/// Packed `DLGS` companion container stored at `manifest.extensions.entries[9]` (`signed = false`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManifestExtDelegationChainSpx {
+    pub header: ManifestExtHeader,
+    pub cert_count: u32,
+    pub entries: Vec<ManifestExtDelegationSpxEntry>,
+}
+
+impl ManifestExtDelegationChainSpx {
+    pub const HEADER_SIZE: usize = std::mem::size_of::<ManifestExtDelegationChainHeader>();
+    pub const ENTRY_SIZE: usize = std::mem::size_of::<ManifestExtDelegationSpxEntry>();
+
+    pub fn write(&self, dest: &mut impl Write) -> Result<()> {
+        ensure!(
+            self.cert_count as usize == self.entries.len(),
+            "DLGS cert_count ({}) does not match entries.len() ({})",
+            self.cert_count,
+            self.entries.len()
+        );
+        self.header.write(dest)?;
+        dest.write_u32::<LittleEndian>(self.cert_count)?;
+        for entry in &self.entries {
+            dest.write_all(entry.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    pub fn to_vec(&self) -> Result<Vec<u8>> {
+        let mut buf = Vec::with_capacity(Self::HEADER_SIZE + self.entries.len() * Self::ENTRY_SIZE);
+        self.write(&mut buf)?;
+        Ok(buf)
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        ensure!(
+            bytes.len() >= Self::HEADER_SIZE,
+            "DLGS buffer too short: {} < {}",
+            bytes.len(),
+            Self::HEADER_SIZE
+        );
+        let prefix = ManifestExtDelegationChainHeader::read_from_bytes(&bytes[..Self::HEADER_SIZE])
+            .map_err(|e| anyhow::anyhow!("Failed to read DLGS header: {e:?}"))?;
+        ensure!(
+            prefix.header.identifier == MANIFEST_EXT_ID_DELEGATION_CERT_SPX,
+            "Unexpected DLGS identifier: 0x{:08x}",
+            prefix.header.identifier
+        );
+        ensure!(
+            prefix.header.name == MANIFEST_EXT_NAME_DELEGATION_CERT_SPX,
+            "Unexpected DLGS name: 0x{:08x}",
+            prefix.header.name
+        );
+        let count = prefix.cert_count as usize;
+        ensure!(
+            (1..=DELEGATION_MAX_DEPTH).contains(&count),
+            "Invalid DLGS cert_count: {} (must be 1..={})",
+            count,
+            DELEGATION_MAX_DEPTH
+        );
+        let expected_len = Self::HEADER_SIZE + count * Self::ENTRY_SIZE;
+        ensure!(
+            bytes.len() >= expected_len,
+            "DLGS buffer truncated: {} < {}",
+            bytes.len(),
+            expected_len
+        );
+        let mut entries = Vec::with_capacity(count);
+        for i in 0..count {
+            let start = Self::HEADER_SIZE + i * Self::ENTRY_SIZE;
+            let entry = ManifestExtDelegationSpxEntry::read_from_bytes(
+                &bytes[start..start + Self::ENTRY_SIZE],
+            )
+            .map_err(|e| anyhow::anyhow!("Failed to read DLGS entry[{i}]: {e:?}"))?;
+            entries.push(entry);
+        }
+        Ok(Self {
+            header: prefix.header,
+            cert_count: prefix.cert_count,
+            entries,
+        })
+    }
+}
+
+macro_rules! const_assert {
+    ($cond:expr $(,)?) => {
+        const _: () = assert!($cond);
+    };
+}
+
+const_assert!(std::mem::size_of::<SigverifyEcdsaP256PublicKey>() == 64);
+const_assert!(std::mem::size_of::<SigverifyEcdsaP256Signature>() == 64);
+const_assert!(std::mem::size_of::<ManifestTimestamp>() == 8);
+const_assert!(std::mem::size_of::<DelegationConstraints>() == 108);
+const_assert!(std::mem::offset_of!(DelegationConstraints, target_identifier) == 0);
+const_assert!(std::mem::offset_of!(DelegationConstraints, min_security_version) == 4);
+const_assert!(std::mem::offset_of!(DelegationConstraints, max_security_version) == 8);
+const_assert!(std::mem::offset_of!(DelegationConstraints, allowed_slots) == 12);
+const_assert!(std::mem::offset_of!(DelegationConstraints, expiration_epoch) == 16);
+const_assert!(std::mem::offset_of!(DelegationConstraints, usage_constraint) == 24);
+const_assert!(std::mem::offset_of!(DelegationConstraints, required_selector_bits) == 28);
+const_assert!(std::mem::offset_of!(DelegationConstraints, device_id) == 32);
+const_assert!(std::mem::offset_of!(DelegationConstraints, manuf_state_creator) == 64);
+const_assert!(std::mem::offset_of!(DelegationConstraints, manuf_state_owner) == 68);
+const_assert!(std::mem::offset_of!(DelegationConstraints, life_cycle_state) == 72);
+const_assert!(std::mem::offset_of!(DelegationConstraints, key_domain) == 76);
+const_assert!(std::mem::offset_of!(DelegationConstraints, key_diversifier) == 80);
+
+const_assert!(std::mem::size_of::<ManifestExtDelegationCert>() == 252);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationCert, cert_type) == 0);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationCert, version) == 4);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationCert, issuer_key_id) == 8);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationCert, delegate_key_alg) == 12);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationCert, delegate_public_key) == 16);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationCert, constraints) == 80);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationCert, issuer_signature) == 188);
+
+const_assert!(std::mem::size_of::<ManifestExtDelegationChainHeader>() == 12);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationChainHeader, header) == 0);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationChainHeader, cert_count) == 8);
+
+const_assert!(std::mem::size_of::<ManifestExtDelegationSpxEntry>() == 7888);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationSpxEntry, delegate_spx_key) == 0);
+const_assert!(std::mem::offset_of!(ManifestExtDelegationSpxEntry, signature) == 32);
 
 #[repr(C)]
 #[derive(Immutable, IntoBytes, FromBytes, Debug, Default)]
@@ -390,5 +720,119 @@ mod tests {
         assert_eq!(offset_of!(Manifest, entry_point), 900);
         assert_eq!(offset_of!(Manifest, extensions), 904);
         assert_eq!(size_of::<Manifest>(), CHIP_MANIFEST_SIZE as usize);
+    }
+
+    #[test]
+    pub fn test_delegation_cert_layout() {
+        // Exact Option 2 sizes and offsets matching C manifest.h.
+        assert_eq!(size_of::<DelegationConstraints>(), 108);
+        assert_eq!(offset_of!(DelegationConstraints, target_identifier), 0);
+        assert_eq!(offset_of!(DelegationConstraints, min_security_version), 4);
+        assert_eq!(offset_of!(DelegationConstraints, max_security_version), 8);
+        assert_eq!(offset_of!(DelegationConstraints, allowed_slots), 12);
+        assert_eq!(offset_of!(DelegationConstraints, expiration_epoch), 16);
+        assert_eq!(offset_of!(DelegationConstraints, usage_constraint), 24);
+        assert_eq!(
+            offset_of!(DelegationConstraints, required_selector_bits),
+            28
+        );
+        assert_eq!(offset_of!(DelegationConstraints, device_id), 32);
+        assert_eq!(offset_of!(DelegationConstraints, manuf_state_creator), 64);
+        assert_eq!(offset_of!(DelegationConstraints, manuf_state_owner), 68);
+        assert_eq!(offset_of!(DelegationConstraints, life_cycle_state), 72);
+        assert_eq!(offset_of!(DelegationConstraints, key_domain), 76);
+        assert_eq!(offset_of!(DelegationConstraints, key_diversifier), 80);
+
+        assert_eq!(size_of::<ManifestExtDelegationCert>(), 252);
+        assert_eq!(offset_of!(ManifestExtDelegationCert, cert_type), 0);
+        assert_eq!(offset_of!(ManifestExtDelegationCert, version), 4);
+        assert_eq!(offset_of!(ManifestExtDelegationCert, issuer_key_id), 8);
+        assert_eq!(offset_of!(ManifestExtDelegationCert, delegate_key_alg), 12);
+        assert_eq!(
+            offset_of!(ManifestExtDelegationCert, delegate_public_key),
+            16
+        );
+        assert_eq!(offset_of!(ManifestExtDelegationCert, constraints), 80);
+        assert_eq!(offset_of!(ManifestExtDelegationCert, issuer_signature), 188);
+
+        assert_eq!(size_of::<ManifestExtDelegationChainHeader>(), 12);
+        assert_eq!(size_of::<ManifestExtDelegationSpxEntry>(), 7888);
+        assert_eq!(
+            offset_of!(ManifestExtDelegationSpxEntry, delegate_spx_key),
+            0
+        );
+        assert_eq!(offset_of!(ManifestExtDelegationSpxEntry, signature), 32);
+
+        // Verify packed container serialized wire sizes for depth 1 and depth 2.
+        let dlgc_d1 = ManifestExtDelegationChain {
+            header: ManifestExtHeader {
+                identifier: MANIFEST_EXT_ID_DELEGATION_CERT,
+                name: MANIFEST_EXT_NAME_DELEGATION_CERT,
+            },
+            cert_count: 1,
+            certs: vec![ManifestExtDelegationCert::default()],
+        };
+        assert_eq!(dlgc_d1.to_vec().unwrap().len(), 264);
+
+        let dlgc_d2 = ManifestExtDelegationChain {
+            header: ManifestExtHeader {
+                identifier: MANIFEST_EXT_ID_DELEGATION_CERT,
+                name: MANIFEST_EXT_NAME_DELEGATION_CERT,
+            },
+            cert_count: 2,
+            certs: vec![
+                ManifestExtDelegationCert::default(),
+                ManifestExtDelegationCert::default(),
+            ],
+        };
+        assert_eq!(dlgc_d2.to_vec().unwrap().len(), 516);
+
+        let dlgs_d1 = ManifestExtDelegationChainSpx {
+            header: ManifestExtHeader {
+                identifier: MANIFEST_EXT_ID_DELEGATION_CERT_SPX,
+                name: MANIFEST_EXT_NAME_DELEGATION_CERT_SPX,
+            },
+            cert_count: 1,
+            entries: vec![ManifestExtDelegationSpxEntry::default()],
+        };
+        assert_eq!(dlgs_d1.to_vec().unwrap().len(), 7900);
+
+        let dlgs_d2 = ManifestExtDelegationChainSpx {
+            header: ManifestExtHeader {
+                identifier: MANIFEST_EXT_ID_DELEGATION_CERT_SPX,
+                name: MANIFEST_EXT_NAME_DELEGATION_CERT_SPX,
+            },
+            cert_count: 2,
+            entries: vec![
+                ManifestExtDelegationSpxEntry::default(),
+                ManifestExtDelegationSpxEntry::default(),
+            ],
+        };
+        assert_eq!(dlgs_d2.to_vec().unwrap().len(), 15788);
+
+        // Verify sparse constants & Hamming distance properties.
+        assert_eq!(MANIFEST_EXT_ID_DELEGATION_CERT, 0xcb49a2b1);
+        assert_eq!(
+            MANIFEST_EXT_NAME_DELEGATION_CERT,
+            u32::from_le_bytes(*b"DLGC")
+        );
+        assert_eq!(MANIFEST_EXT_ID_DELEGATION_CERT_SPX, 0xb6ea8a5c);
+        assert_eq!(
+            MANIFEST_EXT_NAME_DELEGATION_CERT_SPX,
+            u32::from_le_bytes(*b"DLGS")
+        );
+        assert_eq!(MANIFEST_EXT_ID_DELEGATION_CERT_MLDSA, 0x5caa663b);
+        assert_eq!(
+            MANIFEST_EXT_NAME_DELEGATION_CERT_MLDSA,
+            u32::from_le_bytes(*b"DLGM")
+        );
+        assert_eq!(DELEGATION_CERT_TYPE_INTERMEDIATE, 0xdca2659d);
+        assert_eq!(DELEGATION_CERT_TYPE_LEAF, 0x0e1eb892);
+        assert_eq!(
+            (DELEGATION_CERT_TYPE_INTERMEDIATE ^ DELEGATION_CERT_TYPE_LEAF).count_ones(),
+            19
+        );
+        assert_eq!(MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN, 8);
+        assert_eq!(MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ, 9);
     }
 }

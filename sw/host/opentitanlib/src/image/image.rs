@@ -12,21 +12,31 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use ml_dsa::{MlDsa87, VerifyingKey};
-use sphincsplus::{SphincsPlus, SpxDomain, SpxPublicKey};
+use sphincsplus::{SphincsPlus, SpxDomain, SpxPublicKey, SpxSecretKey};
 use thiserror::Error;
-use zerocopy::FromBytes;
+use zerocopy::{FromBytes, IntoBytes};
 
-use crate::crypto::ecdsa::{EcdsaPublicKey, EcdsaRawPublicKey, EcdsaRawSignature};
+use crate::crypto::ecdsa::{EcdsaPrivateKey, EcdsaPublicKey, EcdsaRawPublicKey, EcdsaRawSignature};
 use crate::crypto::mldsa::mldsa_verify;
 use crate::crypto::sha256::Sha256Digest;
 use crate::image::manifest::{
-    CHIP_MANIFEST_VERSION_MAJOR2, CHIP_ROM_EXT_IDENTIFIER, CHIP_ROM_EXT_SIZE_MAX,
+    CHIP_MANIFEST_SIZE, CHIP_MANIFEST_VERSION_MAJOR2, CHIP_ROM_EXT_IDENTIFIER,
+    CHIP_ROM_EXT_SIZE_MAX, DELEGATION_REQUIRED_SELECTOR_BITS_HARDWARE_MASK,
+    DELEGATION_USAGE_CONSTRAINT_HARDWARE_MASK, MANIFEST_EXT_ID_DELEGATION_CERT,
+    MANIFEST_EXT_ID_DELEGATION_CERT_MLDSA, MANIFEST_EXT_ID_DELEGATION_CERT_SPX,
     MANIFEST_EXT_ID_MLDSA87_KEY, MANIFEST_EXT_ID_MLDSA87_SIGNATURE, MANIFEST_EXT_ID_SPX_KEY,
-    MANIFEST_EXT_ID_SPX_SIGNATURE, MLDSA87_IMAGE_CONTEXT, MLDSA87_PUBLIC_KEY_BYTES,
-    MLDSA87_SIGNATURE_BYTES, Manifest, ManifestExtHeader, ManifestKind, SigverifySpxSignature,
+    MANIFEST_EXT_ID_SPX_SIGNATURE, MANIFEST_EXT_NAME_SPX_SIGNATURE,
+    MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN, MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ,
+    MLDSA87_IMAGE_CONTEXT, MLDSA87_PUBLIC_KEY_BYTES, MLDSA87_SIGNATURE_BYTES, Manifest,
+    ManifestExtDelegationChain, ManifestExtDelegationChainSpx, ManifestExtHeader, ManifestKind,
+    SigverifyEcdsaP256PublicKey, SigverifyEcdsaP256Signature, SigverifySpxSignature,
 };
-use crate::image::manifest_def::{ManifestSigverifyBuffer, ManifestSpec};
-use crate::image::manifest_ext::{ManifestExtEntry, ManifestExtEntrySpec};
+use crate::image::manifest_def::{ManifestSigverifyBuffer, ManifestSpec, le_bytes_to_word_arr};
+use crate::image::manifest_ext::{
+    ManifestExtEntry, ManifestExtEntrySpec, delegation_cert_alg_spx_domain,
+    delegation_cert_preimage, is_ecdsa_signature_zero, is_spx_signature_zero,
+    validate_delegation_chain, validate_manifest_selector_bits,
+};
 use crate::util::file::{FromReader, ToWriter};
 use crate::util::parse_int::ParseInt;
 
@@ -205,6 +215,18 @@ impl ToWriter for Image {
 impl Image {
     pub const MAX_SIZE: usize = 1024 * 1024;
 
+    /// Constructs an `Image` from an in-memory byte slice.
+    pub fn from_buffer(buf: &[u8]) -> Result<Self> {
+        ensure!(
+            buf.len() <= Image::MAX_SIZE,
+            ImageError::IncompleteRead(buf.len(), Image::MAX_SIZE)
+        );
+        let mut image = Image::default();
+        image.data.bytes[..buf.len()].copy_from_slice(buf);
+        image.size = buf.len();
+        Ok(image)
+    }
+
     /// Perform a sanity check to ensure that the image comes with manifest.
     ///
     /// Note that passing the sanity check doesn't guarantee that the manifest is valid.
@@ -363,11 +385,59 @@ impl Image {
 
         let entry_id = entry.header().identifier;
 
-        // Update the offset in the extension table.
-        let ext_table_entry = ext_table
-            .iter_mut()
-            .find(|e| e.identifier == entry_id)
-            .ok_or(ImageError::NoExtensionTableEntry(entry_id))?;
+        // Delegation extensions use fixed Option 2 table slots:
+        // - DLGC -> entries[8] (signed = true, appended at tail of signed region)
+        // - DLGS -> entries[9] (signed = false, placed after signed_region_end)
+        let ext_table_entry = match &entry {
+            ManifestExtEntry::DelegationChain(_) => {
+                for (idx, e) in ext_table.iter().enumerate() {
+                    if idx != MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN
+                        && e.identifier == MANIFEST_EXT_ID_DELEGATION_CERT
+                    {
+                        bail!(
+                            "DLGC extension ID 0x{:08x} must only occupy entries[{}], found in entries[{idx}]",
+                            MANIFEST_EXT_ID_DELEGATION_CERT,
+                            MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN
+                        );
+                    }
+                }
+                let slot = &mut ext_table[MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN];
+                ensure!(
+                    slot.identifier == 0 || slot.identifier == MANIFEST_EXT_ID_DELEGATION_CERT,
+                    "Fixed DLGC slot entries[{}] already occupied by 0x{:08x}",
+                    MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN,
+                    slot.identifier
+                );
+                slot.identifier = MANIFEST_EXT_ID_DELEGATION_CERT;
+                slot
+            }
+            ManifestExtEntry::DelegationChainSpx(_) => {
+                for (idx, e) in ext_table.iter().enumerate() {
+                    if idx != MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ
+                        && e.identifier == MANIFEST_EXT_ID_DELEGATION_CERT_SPX
+                    {
+                        bail!(
+                            "DLGS extension ID 0x{:08x} must only occupy entries[{}], found in entries[{idx}]",
+                            MANIFEST_EXT_ID_DELEGATION_CERT_SPX,
+                            MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ
+                        );
+                    }
+                }
+                let slot = &mut ext_table[MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ];
+                ensure!(
+                    slot.identifier == 0 || slot.identifier == MANIFEST_EXT_ID_DELEGATION_CERT_SPX,
+                    "Fixed DLGS slot entries[{}] already occupied by 0x{:08x}",
+                    MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ,
+                    slot.identifier
+                );
+                slot.identifier = MANIFEST_EXT_ID_DELEGATION_CERT_SPX;
+                slot
+            }
+            _ => ext_table
+                .iter_mut()
+                .find(|e| e.identifier == entry_id)
+                .ok_or(ImageError::NoExtensionTableEntry(entry_id))?,
+        };
 
         // If the extension already exists, overwrite it, else append it to the end of the
         // image.
@@ -616,6 +686,678 @@ impl Image {
     pub fn compute_digest(&self) -> Result<Sha256Digest> {
         self.map_signed_region(|v| Sha256Digest::hash(v))
     }
+
+    /// Validates that no delegation extension IDs appear outside their fixed Option 2 slots
+    /// (`entries[8]` for `DLGC`, `entries[9]` for `DLGS` / reserved `DLGM`).
+    pub fn check_delegation_extension_slots(&self) -> Result<()> {
+        let entries = self.borrow_manifest()?.extensions.entries;
+        for (idx, e) in entries.iter().enumerate() {
+            if e.identifier == 0 && e.offset == 0 {
+                continue;
+            }
+            if idx != MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN
+                && e.identifier == MANIFEST_EXT_ID_DELEGATION_CERT
+            {
+                bail!(
+                    "Misplaced DLGC extension in entries[{idx}] (must be in entries[{}])",
+                    MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN
+                );
+            }
+            if idx != MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ
+                && (e.identifier == MANIFEST_EXT_ID_DELEGATION_CERT_SPX
+                    || e.identifier == MANIFEST_EXT_ID_DELEGATION_CERT_MLDSA)
+            {
+                bail!(
+                    "Misplaced delegation PQ extension 0x{:08x} in entries[{idx}] (must be in entries[{}])",
+                    e.identifier,
+                    MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ
+                );
+            }
+            if ((e.identifier != 0 && e.offset == 0) || (e.identifier == 0 && e.offset != 0))
+                && (idx == MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN
+                    || idx == MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ)
+            {
+                bail!(
+                    "Half-populated delegation extension table slot entries[{idx}]: id=0x{:08x}, offset=0x{:x}",
+                    e.identifier,
+                    e.offset
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// Returns true if a packed `DLGC` delegation chain is present in `entries[8]`.
+    pub fn has_delegation_chain(&self) -> Result<bool> {
+        let e =
+            self.borrow_manifest()?.extensions.entries[MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN];
+        Ok(e.identifier == MANIFEST_EXT_ID_DELEGATION_CERT && e.offset != 0)
+    }
+
+    /// Reads and parses the packed `DLGC` container from fixed slot `entries[8]`, if populated.
+    ///
+    /// Callers validating a finalized image should also invoke
+    /// [`Image::check_delegation_extension_slots`] (which rejects half-populated or misplaced
+    /// delegation extension slots).
+    pub fn get_delegation_chain(&self) -> Result<Option<(usize, ManifestExtDelegationChain)>> {
+        let manifest = self.borrow_manifest()?;
+        let entry = manifest.extensions.entries[MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN];
+        if entry.offset == 0 {
+            return Ok(None);
+        }
+        ensure!(
+            entry.identifier == MANIFEST_EXT_ID_DELEGATION_CERT,
+            "Unexpected identifier 0x{:08x} in DLGC slot entries[{}]",
+            entry.identifier,
+            MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN
+        );
+        let offset = entry.offset as usize;
+        ensure!(
+            offset >= CHIP_MANIFEST_SIZE as usize && offset.is_multiple_of(4) && offset < self.size,
+            ImageError::BadExtensionAlignment(MANIFEST_EXT_ID_DELEGATION_CERT)
+        );
+        let chain = ManifestExtDelegationChain::from_bytes(&self.data.bytes[offset..self.size])?;
+        Ok(Some((offset, chain)))
+    }
+
+    /// Reads and parses the packed `DLGS` companion container from fixed slot `entries[9]`, if
+    /// populated.
+    pub fn get_delegation_chain_spx(
+        &self,
+    ) -> Result<Option<(usize, ManifestExtDelegationChainSpx)>> {
+        let manifest = self.borrow_manifest()?;
+        let entry = manifest.extensions.entries[MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ];
+        if entry.offset == 0 {
+            return Ok(None);
+        }
+        ensure!(
+            entry.identifier != MANIFEST_EXT_ID_DELEGATION_CERT_MLDSA,
+            "Reserved ML-DSA-87 delegation container (DLGM, 0x{:08x}) is not supported yet",
+            MANIFEST_EXT_ID_DELEGATION_CERT_MLDSA
+        );
+        ensure!(
+            entry.identifier == MANIFEST_EXT_ID_DELEGATION_CERT_SPX,
+            "Unexpected identifier 0x{:08x} in DLGS slot entries[{}]",
+            entry.identifier,
+            MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ
+        );
+        let offset = entry.offset as usize;
+        ensure!(
+            offset >= CHIP_MANIFEST_SIZE as usize && offset.is_multiple_of(4) && offset < self.size,
+            ImageError::BadExtensionAlignment(MANIFEST_EXT_ID_DELEGATION_CERT_SPX)
+        );
+        let chain = ManifestExtDelegationChainSpx::from_bytes(&self.data.bytes[offset..self.size])?;
+        Ok(Some((offset, chain)))
+    }
+
+    /// Signs all tiers (`0..cert_count`) of the packed `DLGC` delegation chain in-place using
+    /// canonical detached Option 2 preimages (`"OT-DLGC-v1\0\0" || ...`).
+    ///
+    /// When `cert_count == 2`, `certs[0]` is signed FIRST so all 252 bytes of `certs[0]`
+    /// (including its finalized `issuer_signature` and `issuer_key_id`) are hashed into `certs[1]`'s
+    /// preimage.
+    ///
+    /// For Hybrid SPX chains (`H+Pu`/`H+S2`), pass `root_spx_pub` so `certs[0].issuer_key_id` is
+    /// derived/checked as `root_ecdsa.x[0] ^ root_spx.data[0]`.
+    pub fn sign_delegation_chain_ecdsa(
+        &mut self,
+        issuer_keys: &[&EcdsaPrivateKey],
+        root_spx_pub: Option<&SpxPublicKey>,
+    ) -> Result<()> {
+        let tiers: Vec<Option<&EcdsaPrivateKey>> = issuer_keys.iter().copied().map(Some).collect();
+        self.sign_delegation_chain_ecdsa_tiers(&tiers, root_spx_pub)
+    }
+
+    /// Signs selected tiers of the packed `DLGC` chain in-place; `None` entries keep pre-signed
+    /// signatures (which must already be non-zero).
+    pub fn sign_delegation_chain_ecdsa_tiers(
+        &mut self,
+        issuer_keys: &[Option<&EcdsaPrivateKey>],
+        root_spx_pub: Option<&SpxPublicKey>,
+    ) -> Result<()> {
+        let (dlgc_offset, mut dlgc) = self
+            .get_delegation_chain()?
+            .context("Image does not contain a DLGC delegation chain")?;
+        validate_delegation_chain(&dlgc, /*require_signed=*/ false)?;
+        let dlgs_opt = self.get_delegation_chain_spx()?.map(|(_, c)| c);
+
+        let depth = dlgc.cert_count as usize;
+        ensure!(
+            issuer_keys.len() == depth,
+            "Expected {} ECDSA issuer key entries for depth-{} chain (got {})",
+            depth,
+            depth,
+            issuer_keys.len()
+        );
+
+        let is_hybrid = delegation_cert_alg_spx_domain(dlgc.certs[0].delegate_key_alg)?.is_some();
+        if is_hybrid {
+            let dlgs = dlgs_opt.as_ref().context(
+                "Hybrid SPX delegation chain requires DLGS companion container in entries[9]",
+            )?;
+            ensure!(
+                dlgs.cert_count == dlgc.cert_count,
+                "DLGS cert_count ({}) does not match DLGC cert_count ({})",
+                dlgs.cert_count,
+                dlgc.cert_count
+            );
+        } else {
+            ensure!(
+                dlgs_opt.is_none(),
+                "ECDSA-only delegation chain must not carry a DLGS container in entries[9]"
+            );
+        }
+
+        for (t, issuer_key_opt) in issuer_keys.iter().enumerate().take(depth) {
+            let spx_key_opt: Option<[u8; 32]> = if let Some(ref dlgs) = dlgs_opt {
+                let mut k = [0u8; 32];
+                k.copy_from_slice(dlgs.entries[t].delegate_spx_key.as_bytes());
+                Some(k)
+            } else {
+                None
+            };
+
+            if let Some(priv_key) = *issuer_key_opt {
+                let issuer_raw_pk = EcdsaRawPublicKey::try_from(&priv_key.public_key())?;
+                if t == 1 {
+                    let parent_pk_bytes = dlgc.certs[0].delegate_public_key.as_bytes();
+                    ensure!(
+                        issuer_raw_pk.to_vec()?.as_slice() == parent_pk_bytes,
+                        "Tier-1 ECDSA issuer key does not match certs[0].delegate_public_key"
+                    );
+                }
+
+                let expected_key_id = if is_hybrid {
+                    let spx_word0 = if t == 0 {
+                        let root_spx = root_spx_pub.context(
+                            "Hybrid SPX Tier-0 ECDSA signing requires root SPX public key to derive issuer_key_id",
+                        )?;
+                        u32::from_le_bytes(root_spx.as_bytes()[0..4].try_into().unwrap())
+                    } else {
+                        dlgs_opt.as_ref().unwrap().entries[0].delegate_spx_key.data[0]
+                    };
+                    issuer_raw_pk.key_id()? ^ spx_word0
+                } else {
+                    issuer_raw_pk.key_id()?
+                };
+
+                if dlgc.certs[t].issuer_key_id == 0 {
+                    dlgc.certs[t].issuer_key_id = expected_key_id;
+                } else {
+                    ensure!(
+                        dlgc.certs[t].issuer_key_id == expected_key_id,
+                        "certs[{t}].issuer_key_id (0x{:08x}) does not match expected issuer key ID (0x{:08x})",
+                        dlgc.certs[t].issuer_key_id,
+                        expected_key_id
+                    );
+                }
+
+                // Sign certs[0] before certs[1] so certs[0]'s finalized bytes (with signature)
+                // are hashed into certs[1]'s canonical preimage.
+                let parent_bytes = if t == 1 {
+                    Some(dlgc.certs[0].as_bytes())
+                } else {
+                    None
+                };
+                let preimage = delegation_cert_preimage(
+                    dlgc.certs[t].as_bytes(),
+                    parent_bytes,
+                    spx_key_opt.as_ref(),
+                );
+                let digest = Sha256Digest::hash(&preimage);
+                let sig = priv_key.sign(&digest)?;
+                dlgc.certs[t].issuer_signature = SigverifyEcdsaP256Signature {
+                    r: le_bytes_to_word_arr(&sig.r)?,
+                    s: le_bytes_to_word_arr(&sig.s)?,
+                };
+            } else {
+                ensure!(
+                    !is_ecdsa_signature_zero(&dlgc.certs[t].issuer_signature),
+                    "Pre-signed certs[{t}] has an all-zero issuer_signature"
+                );
+            }
+        }
+
+        let updated = dlgc.to_vec()?;
+        let end = dlgc_offset
+            .checked_add(updated.len())
+            .ok_or(ImageError::ExtensionOverflow)?;
+        self.data
+            .bytes
+            .get_mut(dlgc_offset..end)
+            .ok_or(ImageError::ExtensionOverflow)?
+            .copy_from_slice(&updated);
+
+        Ok(())
+    }
+
+    /// Signs all tiers (`0..cert_count`) of the packed `DLGS` companion container in-place
+    /// using the canonical detached preimage and the SPX domain matching `delegate_key_alg`.
+    pub fn sign_delegation_chain_spx(&mut self, issuer_spx_keys: &[&SpxSecretKey]) -> Result<()> {
+        let tiers: Vec<Option<&SpxSecretKey>> = issuer_spx_keys.iter().copied().map(Some).collect();
+        self.sign_delegation_chain_spx_tiers(&tiers)
+    }
+
+    /// Signs selected tiers of the packed `DLGS` container in-place; `None` entries keep
+    /// pre-signed SPX signatures (which must already be non-zero).
+    pub fn sign_delegation_chain_spx_tiers(
+        &mut self,
+        issuer_spx_keys: &[Option<&SpxSecretKey>],
+    ) -> Result<()> {
+        let (_, dlgc) = self
+            .get_delegation_chain()?
+            .context("Image does not contain a DLGC delegation chain")?;
+        let (dlgs_offset, mut dlgs) = self
+            .get_delegation_chain_spx()?
+            .context("Image does not contain a DLGS delegation companion container")?;
+
+        let depth = dlgc.cert_count as usize;
+        ensure!(
+            dlgs.cert_count as usize == depth,
+            "DLGS cert_count ({}) does not match DLGC cert_count ({})",
+            dlgs.cert_count,
+            depth
+        );
+        ensure!(
+            issuer_spx_keys.len() == depth,
+            "Expected {} SPX issuer key entries for depth-{} chain (got {})",
+            depth,
+            depth,
+            issuer_spx_keys.len()
+        );
+
+        for (t, spx_sk_opt) in issuer_spx_keys.iter().enumerate().take(depth) {
+            let domain = delegation_cert_alg_spx_domain(dlgc.certs[t].delegate_key_alg)?
+                .with_context(|| {
+                    format!(
+                        "certs[{t}].delegate_key_alg (0x{:08x}) is not a Hybrid SPX algorithm",
+                        dlgc.certs[t].delegate_key_alg
+                    )
+                })?;
+
+            if t == 1 {
+                ensure!(
+                    !is_ecdsa_signature_zero(&dlgc.certs[0].issuer_signature),
+                    "certs[0] must be ECDSA-signed before signing Tier-2 DLGS entry"
+                );
+            }
+
+            if let Some(spx_sk) = *spx_sk_opt {
+                let spx_pk = SpxPublicKey::from(spx_sk);
+                if t == 1 {
+                    ensure!(
+                        spx_pk.as_bytes() == dlgs.entries[0].delegate_spx_key.as_bytes(),
+                        "Tier-1 SPX issuer key does not match dlgs.entries[0].delegate_spx_key"
+                    );
+                }
+                let mut delegate_spx_key = [0u8; 32];
+                delegate_spx_key.copy_from_slice(dlgs.entries[t].delegate_spx_key.as_bytes());
+                let parent_bytes = if t == 1 {
+                    Some(dlgc.certs[0].as_bytes())
+                } else {
+                    None
+                };
+                let preimage = delegation_cert_preimage(
+                    dlgc.certs[t].as_bytes(),
+                    parent_bytes,
+                    Some(&delegate_spx_key),
+                );
+                let sig_bytes = match domain {
+                    SpxDomain::Pure | SpxDomain::None => spx_sk.sign(domain, &preimage)?,
+                    SpxDomain::PreHashedSha256 => {
+                        let digest = Sha256Digest::hash(&preimage);
+                        spx_sk.sign(domain, digest.as_ref())?
+                    }
+                };
+                dlgs.entries[t].signature = SigverifySpxSignature {
+                    data: le_bytes_to_word_arr(&sig_bytes)?,
+                };
+            } else {
+                ensure!(
+                    !is_spx_signature_zero(&dlgs.entries[t].signature),
+                    "Pre-signed dlgs.entries[{t}] has an all-zero signature"
+                );
+            }
+        }
+
+        let updated = dlgs.to_vec()?;
+        let end = dlgs_offset
+            .checked_add(updated.len())
+            .ok_or(ImageError::ExtensionOverflow)?;
+        self.data
+            .bytes
+            .get_mut(dlgs_offset..end)
+            .ok_or(ImageError::ExtensionOverflow)?
+            .copy_from_slice(&updated);
+
+        Ok(())
+    }
+
+    /// Cryptographically verifies a delegated image end-to-end:
+    /// Root (`manifest.pub_key`) -> Tier 1 (`certs[0]`) -> [Tier 2 (`certs[1]`)] -> Payload
+    /// (`manifest.signature` and, for Hybrid SPX, `DLGS` + `entries[1]` `spx_signature`).
+    pub fn verify_delegation_chain(
+        &self,
+        verify_ecdsa: bool,
+        verify_spx: bool,
+        root_spx_pub: Option<&SpxPublicKey>,
+        spx_hash_reversal_bug: bool,
+    ) -> Result<()> {
+        let manifest = self.borrow_manifest()?;
+        validate_manifest_selector_bits(manifest.usage_constraints.selector_bits)?;
+        self.check_delegation_extension_slots()?;
+
+        let (dlgc_offset, dlgc) = self
+            .get_delegation_chain()?
+            .context("Image does not contain a DLGC delegation chain")?;
+        let dlgc_size = ManifestExtDelegationChain::HEADER_SIZE
+            + dlgc.certs.len() * ManifestExtDelegationChain::CERT_SIZE;
+        let dlgc_end = dlgc_offset
+            .checked_add(dlgc_size)
+            .ok_or(ImageError::ExtensionOverflow)?;
+        ensure!(
+            dlgc_end <= manifest.signed_region_end as usize,
+            "DLGC container (0x{dlgc_offset:x}..0x{dlgc_end:x}) extends past signed_region_end (0x{:x})",
+            manifest.signed_region_end
+        );
+
+        validate_delegation_chain(&dlgc, /*require_signed=*/ true)?;
+
+        // Check leaf constraints against payload manifest fields.
+        let leaf = dlgc.certs.last().unwrap();
+        ensure!(
+            manifest.identifier == leaf.constraints.target_identifier,
+            "Manifest identifier (0x{:08x}) does not match leaf target_identifier (0x{:08x})",
+            manifest.identifier,
+            leaf.constraints.target_identifier
+        );
+        ensure!(
+            manifest.security_version >= leaf.constraints.min_security_version
+                && manifest.security_version <= leaf.constraints.max_security_version,
+            "Manifest security_version ({}) outside leaf bounds [{}..={}]",
+            manifest.security_version,
+            leaf.constraints.min_security_version,
+            leaf.constraints.max_security_version
+        );
+        ensure!(
+            manifest.max_key_version <= leaf.constraints.max_security_version,
+            "Manifest max_key_version ({}) exceeds leaf max_security_version ({})",
+            manifest.max_key_version,
+            leaf.constraints.max_security_version
+        );
+        let req_sel = leaf.constraints.required_selector_bits
+            & DELEGATION_REQUIRED_SELECTOR_BITS_HARDWARE_MASK;
+        let bound_sel = (leaf.constraints.usage_constraint
+            | manifest.usage_constraints.selector_bits)
+            & DELEGATION_USAGE_CONSTRAINT_HARDWARE_MASK;
+        ensure!(
+            (bound_sel & req_sel) == req_sel,
+            "Manifest selector_bits (0x{:03x}) and cert usage_constraint (0x{:03x}) do not satisfy required_selector_bits (0x{:03x})",
+            manifest.usage_constraints.selector_bits,
+            leaf.constraints.usage_constraint,
+            req_sel
+        );
+
+        let spx_domain = delegation_cert_alg_spx_domain(dlgc.certs[0].delegate_key_alg)?;
+        let dlgs_opt = self.get_delegation_chain_spx()?;
+        let dlgs = match (&spx_domain, dlgs_opt) {
+            (Some(_), Some((dlgs_offset, dlgs))) => {
+                let dlgs_size = ManifestExtDelegationChainSpx::HEADER_SIZE
+                    + dlgs.entries.len() * ManifestExtDelegationChainSpx::ENTRY_SIZE;
+                let dlgs_end = dlgs_offset
+                    .checked_add(dlgs_size)
+                    .ok_or(ImageError::ExtensionOverflow)?;
+                ensure!(
+                    dlgs_offset >= manifest.signed_region_end as usize,
+                    "DLGS container (0x{dlgs_offset:x}) must be placed at or after signed_region_end (0x{:x})",
+                    manifest.signed_region_end
+                );
+                ensure!(
+                    dlgs_end <= manifest.length as usize,
+                    "DLGS container overflows manifest.length (0x{:x})",
+                    manifest.length
+                );
+                ensure!(
+                    dlgs.cert_count == dlgc.cert_count,
+                    "DLGS cert_count ({}) != DLGC cert_count ({})",
+                    dlgs.cert_count,
+                    dlgc.cert_count
+                );
+                for (t, entry) in dlgs.entries.iter().enumerate() {
+                    ensure!(
+                        !is_spx_signature_zero(&entry.signature),
+                        "DLGS entry[{t}] has an all-zero signature"
+                    );
+                }
+                // Hybrid SPX delegation must NOT attach Leaf SPX key into entries[0].
+                let spx_key_slot = manifest.extensions.entries[0];
+                ensure!(
+                    spx_key_slot.identifier == 0 && spx_key_slot.offset == 0,
+                    "Hybrid SPX delegated image must not populate entries[0] (spx_key)"
+                );
+                Some(dlgs)
+            }
+            (Some(_), None) => {
+                bail!(
+                    "Hybrid SPX delegation chain requires DLGS companion container in entries[9]"
+                );
+            }
+            (None, Some(_)) => {
+                bail!("ECDSA-only delegation chain must not carry a DLGS container in entries[9]");
+            }
+            (None, None) => None,
+        };
+
+        // Load Tier-0 Root ECDSA public key from manifest.pub_key (Decision D2).
+        let root_ecdsa_raw =
+            EcdsaRawPublicKey::read(&mut std::io::Cursor::new(manifest.pub_key.as_bytes()))?;
+        let root_ecdsa_pk = EcdsaPublicKey::try_from(&root_ecdsa_raw)
+            .context("Invalid Tier-0 Root ECDSA public key in manifest.pub_key")?;
+        let depth = dlgc.cert_count as usize;
+
+        // Precompute canonical detached preimages for every tier.
+        let mut preimages: Vec<Vec<u8>> = Vec::with_capacity(depth);
+        for t in 0..depth {
+            let parent_bytes = if t == 1 {
+                Some(dlgc.certs[0].as_bytes())
+            } else {
+                None
+            };
+            let spx_key_opt: Option<[u8; 32]> = dlgs.as_ref().map(|d| {
+                let mut k = [0u8; 32];
+                k.copy_from_slice(d.entries[t].delegate_spx_key.as_bytes());
+                k
+            });
+            preimages.push(delegation_cert_preimage(
+                dlgc.certs[t].as_bytes(),
+                parent_bytes,
+                spx_key_opt.as_ref(),
+            ));
+        }
+
+        if verify_ecdsa {
+            // Check Tier-0 issuer_key_id unconditionally for ECDSA-only chains and whenever
+            // root_spx_pub is available for Hybrid SPX chains.
+            match (&spx_domain, root_spx_pub) {
+                (Some(_), Some(root_spx)) => {
+                    let expected_id = root_ecdsa_raw.key_id()?
+                        ^ u32::from_le_bytes(root_spx.as_bytes()[0..4].try_into().unwrap());
+                    ensure!(
+                        dlgc.certs[0].issuer_key_id == expected_id,
+                        "certs[0].issuer_key_id (0x{:08x}) != root hybrid key ID (0x{:08x})",
+                        dlgc.certs[0].issuer_key_id,
+                        expected_id
+                    );
+                }
+                (Some(_), None) => {}
+                (None, _) => {
+                    let expected_id = root_ecdsa_raw.key_id()?;
+                    ensure!(
+                        dlgc.certs[0].issuer_key_id == expected_id,
+                        "certs[0].issuer_key_id (0x{:08x}) != root ECDSA key ID (0x{:08x})",
+                        dlgc.certs[0].issuer_key_id,
+                        expected_id
+                    );
+                }
+            }
+
+            // Verify Tier-0 cert ECDSA signature with Root ECDSA public key.
+            let cert0_sig = EcdsaRawSignature::read(&mut std::io::Cursor::new(
+                dlgc.certs[0].issuer_signature.as_bytes(),
+            ))?;
+            root_ecdsa_pk
+                .verify(&Sha256Digest::hash(&preimages[0]), &cert0_sig)
+                .context("Tier-0 delegation certificate ECDSA signature verification failed")?;
+
+            // If depth == 2, verify Tier-1 cert ECDSA signature with certs[0].delegate_public_key.
+            if depth == 2 {
+                let expected_t1_id = if let Some(ref d) = dlgs {
+                    dlgc.certs[0].delegate_public_key.x[0] ^ d.entries[0].delegate_spx_key.data[0]
+                } else {
+                    dlgc.certs[0].delegate_public_key.x[0]
+                };
+                ensure!(
+                    dlgc.certs[1].issuer_key_id == expected_t1_id,
+                    "certs[1].issuer_key_id (0x{:08x}) != certs[0] delegate key ID (0x{:08x})",
+                    dlgc.certs[1].issuer_key_id,
+                    expected_t1_id
+                );
+                let interm_pk = ecdsa_pub_from_struct(&dlgc.certs[0].delegate_public_key)
+                    .context("Invalid Intermediate ECDSA public key in certs[0]")?;
+                let cert1_sig = EcdsaRawSignature::read(&mut std::io::Cursor::new(
+                    dlgc.certs[1].issuer_signature.as_bytes(),
+                ))?;
+                interm_pk
+                    .verify(&Sha256Digest::hash(&preimages[1]), &cert1_sig)
+                    .context("Tier-1 delegation certificate ECDSA signature verification failed")?;
+            }
+
+            // Verify payload ECDSA signature with Leaf certs[last].delegate_public_key.
+            let leaf_pk = ecdsa_pub_from_struct(&leaf.delegate_public_key)
+                .context("Invalid Leaf ECDSA public key in delegation chain")?;
+            let payload_sig =
+                EcdsaRawSignature::read(&mut std::io::Cursor::new(manifest.signature.as_bytes()))?;
+            let payload_digest = self.compute_digest()?;
+            leaf_pk
+                .verify(&payload_digest, &payload_sig)
+                .context("Delegated payload ECDSA signature verification failed")?;
+        }
+
+        if verify_spx {
+            let domain = spx_domain
+                .context("SPX verification requested, but delegation chain is ECDSA-only")?;
+            let dlgs = dlgs.as_ref().context("Missing DLGS companion container")?;
+            let root_spx = root_spx_pub.context(
+                "Hybrid SPX delegated verification requires --root-spx-key to verify Tier-0 DLGS signature",
+            )?;
+
+            // Verify Tier-0 issuer_key_id matches Root ECDSA ^ Root SPX.
+            let expected_id = root_ecdsa_raw.key_id()?
+                ^ u32::from_le_bytes(root_spx.as_bytes()[0..4].try_into().unwrap());
+            ensure!(
+                dlgc.certs[0].issuer_key_id == expected_id,
+                "certs[0].issuer_key_id (0x{:08x}) != root hybrid key ID (0x{:08x})",
+                dlgc.certs[0].issuer_key_id,
+                expected_id
+            );
+
+            // Verify Tier-0 DLGS entry with Root SPX key.
+            verify_spx_message(
+                root_spx,
+                domain,
+                dlgs.entries[0].signature.as_bytes(),
+                &preimages[0],
+                false,
+            )
+            .context("Tier-0 delegation certificate SPX signature verification failed")?;
+
+            // If depth == 2, verify Tier-1 DLGS entry with dlgs.entries[0].delegate_spx_key.
+            if depth == 2 {
+                let interm_spx = SpxPublicKey::from_bytes(
+                    SphincsPlus::Sha2128sSimple,
+                    dlgs.entries[0].delegate_spx_key.as_bytes(),
+                )?;
+                verify_spx_message(
+                    &interm_spx,
+                    domain,
+                    dlgs.entries[1].signature.as_bytes(),
+                    &preimages[1],
+                    false,
+                )
+                .context("Tier-1 delegation certificate SPX signature verification failed")?;
+            }
+
+            // Verify payload entries[1] (`spx_signature`) with Leaf dlgs.entries[last].delegate_spx_key.
+            let sig_entry = manifest.extensions.entries[1];
+            ensure!(
+                sig_entry.identifier == MANIFEST_EXT_ID_SPX_SIGNATURE && sig_entry.offset != 0,
+                "Hybrid SPX delegated image missing payload spx_signature in entries[1]"
+            );
+            let sig_ofs = sig_entry.offset as usize;
+            let hdr_size = size_of::<ManifestExtHeader>();
+            let sig_ext_size = hdr_size + size_of::<SigverifySpxSignature>();
+            let hdr_end = sig_ofs
+                .checked_add(hdr_size)
+                .ok_or(ImageError::ExtensionOverflow)?;
+            let sig_end = sig_ofs
+                .checked_add(sig_ext_size)
+                .ok_or(ImageError::ExtensionOverflow)?;
+            ensure!(
+                sig_ofs.is_multiple_of(4)
+                    && sig_ofs >= manifest.signed_region_end as usize
+                    && sig_end <= manifest.length as usize,
+                "Payload spx_signature extension misaligned or out of unsigned bounds"
+            );
+            let hdr = ManifestExtHeader::read_from_bytes(&self.data.bytes[sig_ofs..hdr_end])
+                .map_err(|_| ImageError::Parse)?;
+            ensure!(
+                hdr.identifier == MANIFEST_EXT_ID_SPX_SIGNATURE
+                    && hdr.name == MANIFEST_EXT_NAME_SPX_SIGNATURE,
+                "Invalid header ID or name in payload spx_signature extension"
+            );
+            let payload_spx_sig = &self.data.bytes[hdr_end..sig_end];
+            let leaf_spx = SpxPublicKey::from_bytes(
+                SphincsPlus::Sha2128sSimple,
+                dlgs.entries[depth - 1].delegate_spx_key.as_bytes(),
+            )?;
+            self.map_signed_region(|region| {
+                verify_spx_message(
+                    &leaf_spx,
+                    domain,
+                    payload_spx_sig,
+                    region,
+                    spx_hash_reversal_bug,
+                )
+            })?
+            .context("Delegated payload SPX signature verification failed")?;
+        }
+
+        Ok(())
+    }
+}
+
+fn ecdsa_pub_from_struct(pk: &SigverifyEcdsaP256PublicKey) -> Result<EcdsaPublicKey> {
+    let raw = EcdsaRawPublicKey::read(&mut std::io::Cursor::new(pk.as_bytes()))?;
+    Ok(EcdsaPublicKey::try_from(&raw)?)
+}
+
+fn verify_spx_message(
+    pk: &SpxPublicKey,
+    domain: SpxDomain,
+    sig: &[u8],
+    msg: &[u8],
+    spx_hash_reversal_bug: bool,
+) -> Result<()> {
+    let prepared = match domain {
+        SpxDomain::PreHashedSha256 => Cow::from(if spx_hash_reversal_bug {
+            Sha256Digest::hash(msg).to_vec_rev()
+        } else {
+            Sha256Digest::hash(msg).to_vec()
+        }),
+        _ => Cow::from(msg),
+    };
+    pk.verify(domain, sig, &prepared)?;
+    Ok(())
 }
 
 impl SubImage<'_> {
@@ -635,6 +1377,38 @@ impl SubImage<'_> {
     /// Compute the SHA256 digest for the signed portion of the `Image`.
     pub fn compute_digest(&self) -> Result<Sha256Digest> {
         self.map_signed_region(|v| Sha256Digest::hash(v))
+    }
+
+    /// Decodes all present manifest extensions (including packed `DLGC` and `DLGS` containers)
+    /// into `ManifestExtEntrySpec` items for display/inspection (e.g. `image manifest show`).
+    pub fn extract_extension_params(&self) -> Result<Vec<ManifestExtEntrySpec>> {
+        let mut sorted_offsets: Vec<usize> = self
+            .manifest
+            .extensions
+            .entries
+            .iter()
+            .filter(|e| e.identifier != 0 && e.offset != 0)
+            .map(|e| e.offset as usize)
+            .collect();
+        sorted_offsets.sort_unstable();
+
+        let mut params = Vec::new();
+        for entry in &self.manifest.extensions.entries {
+            if entry.identifier == 0 || entry.offset == 0 {
+                continue;
+            }
+            let start = entry.offset as usize;
+            ensure!(start < self.data.len(), ImageError::ExtensionOverflow);
+            let end = sorted_offsets
+                .iter()
+                .copied()
+                .find(|&o| o > start)
+                .unwrap_or(self.data.len())
+                .min(self.data.len());
+            let parsed = ManifestExtEntry::parse(entry.identifier, &self.data[start..end])?;
+            params.push(ManifestExtEntrySpec::try_from(&parsed)?);
+        }
+        Ok(params)
     }
 }
 
@@ -791,5 +1565,465 @@ mod tests {
             .read_to_end(&mut res_bytes)
             .unwrap();
         assert_eq!(orig_bytes, res_bytes);
+    }
+
+    fn make_synthetic_image(identifier: u32, security_version: u32) -> Result<(Image, Vec<u8>)> {
+        let mut buf = vec![0u8; 0x1000];
+        // Fill .text/.rodata region [0x400..0x1000] with deterministic non-zero payload.
+        for (i, b) in buf[0x400..0x1000].iter_mut().enumerate() {
+            *b = ((i * 37 + 13) & 0xff) as u8;
+        }
+        let code_snapshot = buf[0x400..0x1000].to_vec();
+        let mut image = Image::from_buffer(&buf)?;
+        {
+            let m = image.borrow_manifest_mut()?;
+            m.identifier = identifier;
+            m.manifest_version.major = CHIP_MANIFEST_VERSION_MAJOR2;
+            m.manifest_version.minor = crate::image::manifest::CHIP_MANIFEST_VERSION_MINOR1;
+            m.security_version = security_version;
+            m.max_key_version = security_version;
+            m.code_start = 0x400;
+            m.code_end = 0x1000;
+            m.entry_point = 0x400;
+            m.signed_region_end = 0x1000;
+            m.length = 0x1000;
+            m.extensions.entries[1].identifier = MANIFEST_EXT_ID_SPX_SIGNATURE;
+            m.extensions.entries[8].identifier = MANIFEST_EXT_ID_DELEGATION_CERT;
+            m.extensions.entries[9].identifier = MANIFEST_EXT_ID_DELEGATION_CERT_SPX;
+        }
+        Ok((image, code_snapshot))
+    }
+
+    fn make_delegation_cert(
+        cert_type: u32,
+        alg: u32,
+        delegate_pk: &EcdsaPublicKey,
+        target_identifier: u32,
+        min_sv: u32,
+        max_sv: u32,
+    ) -> Result<crate::image::manifest::ManifestExtDelegationCert> {
+        let raw_pk = EcdsaRawPublicKey::try_from(delegate_pk)?;
+        let cert = crate::image::manifest::ManifestExtDelegationCert {
+            cert_type,
+            version: crate::image::manifest::DELEGATION_CERT_VERSION_1,
+            delegate_key_alg: alg,
+            delegate_public_key: SigverifyEcdsaP256PublicKey {
+                x: le_bytes_to_word_arr(&raw_pk.x)?,
+                y: le_bytes_to_word_arr(&raw_pk.y)?,
+            },
+            constraints: crate::image::manifest::DelegationConstraints {
+                target_identifier,
+                min_security_version: min_sv,
+                max_security_version: max_sv,
+                allowed_slots: 3,
+                usage_constraint: 0x7800,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        Ok(cert)
+    }
+
+    fn make_spx_entry(
+        spx_pk: &SpxPublicKey,
+    ) -> Result<crate::image::manifest::ManifestExtDelegationSpxEntry> {
+        Ok(crate::image::manifest::ManifestExtDelegationSpxEntry {
+            delegate_spx_key: crate::image::manifest::SigverifySpxKey {
+                data: le_bytes_to_word_arr(spx_pk.as_bytes())?,
+            },
+            signature: SigverifySpxSignature::default(),
+        })
+    }
+
+    fn signed_ids_set() -> HashSet<u32> {
+        HashSet::from([
+            MANIFEST_EXT_ID_SPX_KEY,
+            MANIFEST_EXT_ID_MLDSA87_KEY,
+            MANIFEST_EXT_ID_DELEGATION_CERT,
+        ])
+    }
+
+    #[test]
+    fn test_delegation_tail_placement_and_immutable_offset() -> Result<()> {
+        use crate::image::manifest::{
+            CHIP_BL0_IDENTIFIER, DELEGATION_CERT_TYPE_INTERMEDIATE, DELEGATION_CERT_TYPE_LEAF,
+            ManifestExtSpxSignature,
+        };
+        use crate::ownership::OwnershipKeyAlg;
+
+        let interm_ec = EcdsaPrivateKey::new();
+        let leaf_ec = EcdsaPrivateKey::new();
+        let (_, interm_spx_pk) = SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+        let (_, leaf_spx_pk) = SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+
+        for depth in [1usize, 2usize] {
+            let (mut image, orig_code) = make_synthetic_image(CHIP_BL0_IDENTIFIER, 1)?;
+            let alg = u32::from(OwnershipKeyAlg::HybridSpxPure);
+            let certs = if depth == 1 {
+                vec![make_delegation_cert(
+                    DELEGATION_CERT_TYPE_LEAF,
+                    alg,
+                    &leaf_ec.public_key(),
+                    CHIP_BL0_IDENTIFIER,
+                    0,
+                    10,
+                )?]
+            } else {
+                vec![
+                    make_delegation_cert(
+                        DELEGATION_CERT_TYPE_INTERMEDIATE,
+                        alg,
+                        &interm_ec.public_key(),
+                        CHIP_BL0_IDENTIFIER,
+                        0,
+                        10,
+                    )?,
+                    make_delegation_cert(
+                        DELEGATION_CERT_TYPE_LEAF,
+                        alg,
+                        &leaf_ec.public_key(),
+                        CHIP_BL0_IDENTIFIER,
+                        1,
+                        5,
+                    )?,
+                ]
+            };
+            let spx_entries = if depth == 1 {
+                vec![make_spx_entry(&leaf_spx_pk)?]
+            } else {
+                vec![
+                    make_spx_entry(&interm_spx_pk)?,
+                    make_spx_entry(&leaf_spx_pk)?,
+                ]
+            };
+
+            // Add signed DLGC first, then allocate unsigned spx_signature + add unsigned DLGS.
+            image.add_manifest_extension(ManifestExtEntry::new_delegation_chain_entry(certs)?)?;
+            image.allocate_manifest_extension(
+                MANIFEST_EXT_ID_SPX_SIGNATURE,
+                size_of::<ManifestExtSpxSignature>(),
+            )?;
+            image.add_manifest_extension(ManifestExtEntry::new_delegation_chain_spx_entry(
+                spx_entries,
+            )?)?;
+            image.update_length()?;
+            image.update_signed_region(&signed_ids_set())?;
+            image.drop_null_extensions()?;
+
+            let m = image.borrow_manifest()?;
+            // .text/.rodata & code_start/code_end MUST NOT shift by even 1 byte!
+            assert_eq!(m.code_start, 0x400);
+            assert_eq!(m.code_end, 0x1000);
+            assert_eq!(&image.bytes()[0x400..0x1000], orig_code.as_slice());
+
+            // entries[8] (DLGC) is 4B-aligned at tail of signed region, strictly <= signed_region_end.
+            let dlgc_e = m.extensions.entries[MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN];
+            assert_eq!(dlgc_e.identifier, MANIFEST_EXT_ID_DELEGATION_CERT);
+            assert_eq!(dlgc_e.offset, 0x1000);
+            assert_eq!(dlgc_e.offset % 4, 0);
+            let expected_dlgc_len = if depth == 1 { 264u32 } else { 516u32 };
+            assert!(dlgc_e.offset + expected_dlgc_len <= m.signed_region_end);
+            assert_eq!(m.signed_region_end, dlgc_e.offset + expected_dlgc_len);
+
+            // entries[9] (DLGS) is 4B-aligned after signed_region_end and <= length.
+            let dlgs_e = m.extensions.entries[MANIFEST_EXT_TABLE_ENTRY_DELEGATION_CHAIN_PQ];
+            assert_eq!(dlgs_e.identifier, MANIFEST_EXT_ID_DELEGATION_CERT_SPX);
+            assert_eq!(dlgs_e.offset % 4, 0);
+            assert!(dlgs_e.offset >= m.signed_region_end);
+            let expected_dlgs_len = if depth == 1 { 7900u32 } else { 15788u32 };
+            assert!(dlgs_e.offset + expected_dlgs_len <= m.length);
+            assert_eq!(m.length as usize, image.size);
+
+            // entries[0] (spx_key) MUST remain empty.
+            assert_eq!(m.extensions.entries[0].identifier, 0);
+            assert_eq!(m.extensions.entries[0].offset, 0);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn test_delegation_sign_verify_tier1_tier2_ecdsa() -> Result<()> {
+        use crate::image::manifest::{
+            CHIP_ROM_EXT_IDENTIFIER, DELEGATION_CERT_TYPE_INTERMEDIATE, DELEGATION_CERT_TYPE_LEAF,
+        };
+        use crate::ownership::{ApplicationKeyDomain, OwnershipKeyAlg};
+
+        // Three strictly distinct ECDSA keypairs (Root != Interm != Leaf).
+        let root_ec = EcdsaPrivateKey::new();
+        let interm_ec = EcdsaPrivateKey::new();
+        let leaf_ec = EcdsaPrivateKey::new();
+        let root_raw_pk = EcdsaRawPublicKey::try_from(&root_ec.public_key())?;
+        let interm_raw_pk = EcdsaRawPublicKey::try_from(&interm_ec.public_key())?;
+        let leaf_raw_pk = EcdsaRawPublicKey::try_from(&leaf_ec.public_key())?;
+        assert_ne!(root_raw_pk, interm_raw_pk);
+        assert_ne!(interm_raw_pk, leaf_raw_pk);
+        assert_ne!(root_raw_pk, leaf_raw_pk);
+
+        let alg = u32::from(OwnershipKeyAlg::EcdsaP256);
+
+        // --- Depth 1 (Root -> Leaf -> ROM_EXT) ---
+        {
+            let (mut img, _) = make_synthetic_image(CHIP_ROM_EXT_IDENTIFIER, 2)?;
+            img.update_ecdsa_public_key(root_raw_pk.clone())?;
+            let mut cert0 = make_delegation_cert(
+                DELEGATION_CERT_TYPE_LEAF,
+                alg,
+                &leaf_ec.public_key(),
+                CHIP_ROM_EXT_IDENTIFIER,
+                1,
+                5,
+            )?;
+            cert0.constraints.key_domain = u32::from(ApplicationKeyDomain::Prod);
+            img.add_manifest_extension(ManifestExtEntry::new_delegation_chain_entry(vec![cert0])?)?;
+            img.update_length()?;
+            img.update_signed_region(&signed_ids_set())?;
+            img.drop_null_extensions()?;
+
+            // Sign DLGC first (inside signed region), then sign payload with Leaf key.
+            img.sign_delegation_chain_ecdsa(&[&root_ec], None)?;
+            let digest = img.compute_digest()?;
+            img.update_ecdsa_signature(leaf_ec.sign(&digest)?)?;
+
+            // Decision D2: manifest.pub_key MUST hold Tier-0 Root PK matching certs[0].issuer_key_id.
+            let m = img.borrow_manifest()?;
+            assert_eq!(m.pub_key.as_bytes(), root_raw_pk.to_vec()?.as_slice());
+            let (_, dlgc) = img.get_delegation_chain()?.unwrap();
+            assert_eq!(dlgc.certs[0].issuer_key_id, root_raw_pk.key_id()?);
+
+            // Full chain verification passes.
+            img.verify_delegation_chain(true, false, None, false)?;
+
+            // C3-M1: Passing an extraneous root_spx_pub on an ECDSA-only chain MUST still enforce
+            // certs[0].issuer_key_id == root_ecdsa_raw.key_id().
+            let (_, dummy_spx_pk) = SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+            img.verify_delegation_chain(true, false, Some(&dummy_spx_pk), false)?;
+            let mut bad_id_img = Image::from_buffer(img.bytes())?;
+            let (dlgc_ofs, _) = bad_id_img.get_delegation_chain()?.unwrap();
+            // certs[0].issuer_key_id is at dlgc_ofs + 12 + 8.
+            bad_id_img.data.bytes[dlgc_ofs + 12 + 8] ^= 0x01;
+            assert!(
+                bad_id_img
+                    .verify_delegation_chain(true, false, Some(&dummy_spx_pk), false)
+                    .is_err()
+            );
+
+            // Round-trip via Image::from_buffer + SubImage::extract_extension_params.
+            let reloaded = Image::from_buffer(img.bytes())?;
+            let subs = reloaded.subimages()?;
+            assert_eq!(subs.len(), 1);
+            let extracted = subs[0].extract_extension_params()?;
+            assert_eq!(extracted.len(), 1);
+            assert!(matches!(
+                extracted[0],
+                ManifestExtEntrySpec::DelegationChain { ref certs, .. } if certs.len() == 1
+            ));
+        }
+
+        // --- Depth 2 (Root -> Interm -> Leaf -> ROM_EXT) ---
+        {
+            let (mut img, _) = make_synthetic_image(CHIP_ROM_EXT_IDENTIFIER, 3)?;
+            img.update_ecdsa_public_key(root_raw_pk.clone())?;
+            let mut cert0 = make_delegation_cert(
+                DELEGATION_CERT_TYPE_INTERMEDIATE,
+                alg,
+                &interm_ec.public_key(),
+                CHIP_ROM_EXT_IDENTIFIER,
+                1,
+                10,
+            )?;
+            cert0.constraints.key_domain = u32::from(ApplicationKeyDomain::Prod);
+            let mut cert1 = make_delegation_cert(
+                DELEGATION_CERT_TYPE_LEAF,
+                alg,
+                &leaf_ec.public_key(),
+                CHIP_ROM_EXT_IDENTIFIER,
+                2,
+                5,
+            )?;
+            cert1.constraints.key_domain = u32::from(ApplicationKeyDomain::Dev);
+            img.add_manifest_extension(ManifestExtEntry::new_delegation_chain_entry(vec![
+                cert0, cert1,
+            ])?)?;
+            img.update_length()?;
+            img.update_signed_region(&signed_ids_set())?;
+            img.drop_null_extensions()?;
+
+            img.sign_delegation_chain_ecdsa(&[&root_ec, &interm_ec], None)?;
+            let digest = img.compute_digest()?;
+            img.update_ecdsa_signature(leaf_ec.sign(&digest)?)?;
+
+            img.verify_delegation_chain(true, false, None, false)?;
+
+            // Tampering certs[0].issuer_signature MUST invalidate certs[1] (Tier-2 parent hash binding),
+            // even if payload signature were recomputed!
+            let mut tampered = Image::from_buffer(img.bytes())?;
+            let (dlgc_ofs, _) = tampered.get_delegation_chain()?.unwrap();
+            // certs[0].issuer_signature starts at dlgc_ofs + 12 + 188.
+            tampered.data.bytes[dlgc_ofs + 12 + 188] ^= 0x01;
+            let new_digest = tampered.compute_digest()?;
+            tampered.update_ecdsa_signature(leaf_ec.sign(&new_digest)?)?;
+            assert!(
+                tampered
+                    .verify_delegation_chain(true, false, None, false)
+                    .is_err()
+            );
+
+            // Also verify directly that certs[1] signature fails against tampered certs[0]!
+            let (_, t_dlgc) = tampered.get_delegation_chain()?.unwrap();
+            let p1 = delegation_cert_preimage(
+                t_dlgc.certs[1].as_bytes(),
+                Some(t_dlgc.certs[0].as_bytes()),
+                None,
+            );
+            let sig1 = EcdsaRawSignature::read(&mut std::io::Cursor::new(
+                t_dlgc.certs[1].issuer_signature.as_bytes(),
+            ))?;
+            assert!(
+                interm_ec
+                    .public_key()
+                    .verify(&Sha256Digest::hash(&p1), &sig1)
+                    .is_err()
+            );
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_delegation_sign_verify_tier1_tier2_hybrid_spx() -> Result<()> {
+        use crate::image::manifest::{
+            CHIP_BL0_IDENTIFIER, DELEGATION_CERT_TYPE_INTERMEDIATE, DELEGATION_CERT_TYPE_LEAF,
+            ManifestExtSpxSignature,
+        };
+        use crate::ownership::OwnershipKeyAlg;
+
+        // Three strictly distinct ECDSA + SPX keypairs (Root != Interm != Leaf).
+        let root_ec = EcdsaPrivateKey::new();
+        let interm_ec = EcdsaPrivateKey::new();
+        let leaf_ec = EcdsaPrivateKey::new();
+        let root_raw_pk = EcdsaRawPublicKey::try_from(&root_ec.public_key())?;
+
+        let (root_spx_sk, root_spx_pk) = SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+        let (interm_spx_sk, interm_spx_pk) =
+            SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+        let (leaf_spx_sk, leaf_spx_pk) = SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+
+        for (alg, domain) in [
+            (u32::from(OwnershipKeyAlg::HybridSpxPure), SpxDomain::Pure),
+            (
+                u32::from(OwnershipKeyAlg::HybridSpxPrehash),
+                SpxDomain::PreHashedSha256,
+            ),
+        ] {
+            for depth in [1usize, 2usize] {
+                let (mut img, _) = make_synthetic_image(CHIP_BL0_IDENTIFIER, 2)?;
+                img.update_ecdsa_public_key(root_raw_pk.clone())?;
+
+                let certs = if depth == 1 {
+                    vec![make_delegation_cert(
+                        DELEGATION_CERT_TYPE_LEAF,
+                        alg,
+                        &leaf_ec.public_key(),
+                        CHIP_BL0_IDENTIFIER,
+                        0,
+                        10,
+                    )?]
+                } else {
+                    vec![
+                        make_delegation_cert(
+                            DELEGATION_CERT_TYPE_INTERMEDIATE,
+                            alg,
+                            &interm_ec.public_key(),
+                            CHIP_BL0_IDENTIFIER,
+                            0,
+                            10,
+                        )?,
+                        make_delegation_cert(
+                            DELEGATION_CERT_TYPE_LEAF,
+                            alg,
+                            &leaf_ec.public_key(),
+                            CHIP_BL0_IDENTIFIER,
+                            1,
+                            5,
+                        )?,
+                    ]
+                };
+                let spx_entries = if depth == 1 {
+                    vec![make_spx_entry(&leaf_spx_pk)?]
+                } else {
+                    vec![
+                        make_spx_entry(&interm_spx_pk)?,
+                        make_spx_entry(&leaf_spx_pk)?,
+                    ]
+                };
+
+                img.add_manifest_extension(ManifestExtEntry::new_delegation_chain_entry(certs)?)?;
+                img.allocate_manifest_extension(
+                    MANIFEST_EXT_ID_SPX_SIGNATURE,
+                    size_of::<ManifestExtSpxSignature>(),
+                )?;
+                img.add_manifest_extension(ManifestExtEntry::new_delegation_chain_spx_entry(
+                    spx_entries,
+                )?)?;
+                img.update_length()?;
+                img.update_signed_region(&signed_ids_set())?;
+                img.drop_null_extensions()?;
+
+                // Sign DLGC (ECDSA) first so certs[0].issuer_signature is finalized, then DLGS (SPX).
+                if depth == 1 {
+                    img.sign_delegation_chain_ecdsa(&[&root_ec], Some(&root_spx_pk))?;
+                    img.sign_delegation_chain_spx(&[&root_spx_sk])?;
+                } else {
+                    img.sign_delegation_chain_ecdsa(&[&root_ec, &interm_ec], Some(&root_spx_pk))?;
+                    img.sign_delegation_chain_spx(&[&root_spx_sk, &interm_spx_sk])?;
+                }
+
+                // Sign payload with Leaf ECDSA + Leaf SPX keys.
+                let digest = img.compute_digest()?;
+                img.update_ecdsa_signature(leaf_ec.sign(&digest)?)?;
+                let payload_spx_sig = match domain {
+                    SpxDomain::Pure => img.map_signed_region(|b| leaf_spx_sk.sign(domain, b))??,
+                    SpxDomain::PreHashedSha256 => leaf_spx_sk.sign(domain, digest.as_ref())?,
+                    SpxDomain::None => unreachable!(),
+                };
+                img.add_manifest_extension(ManifestExtEntry::new_spx_signature_entry(
+                    &payload_spx_sig,
+                )?)?;
+
+                // Full ECDSA + SPX chain verification MUST succeed.
+                img.verify_delegation_chain(true, true, Some(&root_spx_pk), false)?;
+
+                // Verify issuer_key_id == root_ec.x[0] ^ root_spx.data[0].
+                let (_, dlgc) = img.get_delegation_chain()?.unwrap();
+                let expected_root_id = root_raw_pk.key_id()?
+                    ^ u32::from_le_bytes(root_spx_pk.as_bytes()[0..4].try_into().unwrap());
+                assert_eq!(dlgc.certs[0].issuer_key_id, expected_root_id);
+
+                // Round-trip extract_extension_params decodes both DLGC and DLGS cleanly.
+                let reloaded = Image::from_buffer(img.bytes())?;
+                let subs = reloaded.subimages()?;
+                let extracted = subs[0].extract_extension_params()?;
+                assert!(extracted
+                    .iter()
+                    .any(|e| matches!(e, ManifestExtEntrySpec::DelegationChain { certs, .. } if certs.len() == depth)));
+                assert!(extracted
+                    .iter()
+                    .any(|e| matches!(e, ManifestExtEntrySpec::DelegationChainSpx { entries, .. } if entries.len() == depth)));
+
+                // Tampering delegate_spx_key in DLGS MUST invalidate ECDSA issuer_signature
+                // (proving detached preimage binding of PQ key into ECDSA signature!).
+                let mut tampered_spx_key = Image::from_buffer(img.bytes())?;
+                let (dlgs_ofs, _) = tampered_spx_key.get_delegation_chain_spx()?.unwrap();
+                tampered_spx_key.data.bytes[dlgs_ofs + 12] ^= 0x01;
+                assert!(
+                    tampered_spx_key
+                        .verify_delegation_chain(true, false, Some(&root_spx_pk), false)
+                        .is_err(),
+                    "Tampering delegate_spx_key must invalidate ECDSA signature!"
+                );
+            }
+        }
+
+        Ok(())
     }
 }
