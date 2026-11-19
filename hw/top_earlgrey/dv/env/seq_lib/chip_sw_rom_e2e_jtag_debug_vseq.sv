@@ -26,14 +26,27 @@ class chip_sw_rom_e2e_jtag_debug_vseq extends chip_sw_base_vseq;
     // in a host-side (Rust) test harness located at
     // sw/host/tests/rom/e2e_openocd_debug_test/src/main.rs
 
-    // Halt the CPU before the first instruction is executed. The chip just came out of POR - so
-    // there is no need to issue an NDM reset again. Just wait for lc_ready signal and immediately
-    // issue a halt req.
+    // Halt the CPU before the first instruction is executed. Like the host-side test's
+    // "reset and halt", issue an NDM reset while haltreq is held: rv_dm keeps debug enabled across
+    // the NDM reset, so the CPU halts on its first fetch. A haltreq sent right after POR is not
+    // enough: the CPU can start before the JTAG writes complete, and then halts later in the ROM.
     cfg.debugger.set_elf_file(elf_file);
     `DV_WAIT(cfg.chip_vif.pinmux_lc_hw_debug_en)
     cfg.chip_vif.aon_clk_por_rst_if.wait_clks(1);
     cfg.debugger.set_dmactive(1);
     cfg.debugger.set_haltreq(1);
+    fork
+      begin
+        `DV_WAIT(!cfg.chip_vif.lc_ready)
+        `DV_WAIT(cfg.chip_vif.lc_ready)
+      end
+      begin
+        cfg.debugger.set_ndmreset(1);
+        cfg.chip_vif.aon_clk_por_rst_if.wait_clks($urandom_range(5, 20));
+        // Clear the request, otherwise the chip stays in a reset loop.
+        cfg.debugger.set_ndmreset(0);
+      end
+    join
     cfg.debugger.wait_cpu_halted();
     cfg.debugger.set_haltreq(0);
 
