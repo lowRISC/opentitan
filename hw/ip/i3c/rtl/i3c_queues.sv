@@ -6,6 +6,9 @@
 // - HCI queues: Command Queue, Response Queue, Data Transfer Buffer, IBI Queue.
 // - TTI queues: TxN buffer, Rx buffer, TxN Desc Queue, Rx Desc Queue, IBI Buffer and Desc Queue,
 //               Async Event Queue.
+//
+// Note: Assignment patterns to unpacked array port connections were unsupported by tooling, so
+//       packed arrays are used for all ports.
 
 module i3c_queues
 #(
@@ -24,32 +27,32 @@ module i3c_queues
   localparam int unsigned AddrWidth = $clog2(NumQueues)  // The number of address bits.
 ) (
   // Clock and reset.
-  input                         clk_i,
-  input                         rst_ni,
+  input                                clk_i,
+  input                                rst_ni,
 
   // Single SRAM interface (e.g. `tlul_adapter_sram`).
-  input                         req_i,
-  output logic                  gnt_o,
-  input                         we_i,
-  input         [AddrWidth-1:0] addr_i,
-  input         [DataWidth-1:0] wdata_i,
-  output logic                  rvalid_o,
-  output logic  [DataWidth-1:0] rdata_o,
+  input                                req_i,
+  output logic                         gnt_o,
+  input                                we_i,
+  input                [AddrWidth-1:0] addr_i,
+  input                [DataWidth-1:0] wdata_i,
+  output logic                         rvalid_o,
+  output logic         [DataWidth-1:0] rdata_o,
 
   // Writes to logical queues.
-  input                         buf_wready_i[NumQueues],
-  input                         buf_full_i[NumQueues],
-  output logic                  buf_wvalid_o[NumQueues],
-  output logic  [DataWidth-1:0] buf_wdata_o,
+  input                [NumQueues-1:0] buf_wready_i,
+  input                [NumQueues-1:0] buf_full_i,
+  output logic         [NumQueues-1:0] buf_wvalid_o,
+  output logic         [DataWidth-1:0] buf_wdata_o,
 
   // Reads from logical queues.
-  input                         buf_rvalid_i[NumQueues],
-  input         [DataWidth-1:0] buf_rdata_i[NumQueues],
-  input                         buf_empty_i[NumQueues],
-  output logic                  buf_rready_o[NumQueues],
+  input                [NumQueues-1:0] buf_rvalid_i,
+  input [NumQueues-1:0][DataWidth-1:0] buf_rdata_i,
+  input                [NumQueues-1:0] buf_empty_i,
+  output logic         [NumQueues-1:0] buf_rready_o,
 
   // Diagnostic error indicator.
-  output                        err_o
+  output                               err_o
 );
 
   // A read from an empty queue will be more apparent if we return all '1's rather than zeros.
