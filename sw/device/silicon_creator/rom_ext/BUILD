@@ -111,6 +111,7 @@ cc_library(
         "//hw/top:top_lib",
         "//sw/device/lib/base:bitfield",
         "//sw/device/lib/base:csr",
+        "//sw/device/lib/base:hardened",
         "//sw/device/silicon_creator/lib:boot_data",
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib:manifest",
@@ -127,34 +128,48 @@ cc_test(
     ],
 )
 
+_ROM_EXT_BOOT_SERVICES_COMMON_DEPS = [
+    ":rom_ext_boot_policy",
+    "//sw/device/lib/base:hardened",
+    "//sw/device/silicon_creator/lib:boot_data",
+    "//sw/device/silicon_creator/lib:boot_log",
+    "//sw/device/silicon_creator/lib:error",
+    "//sw/device/silicon_creator/lib:manifest",
+    "//sw/device/silicon_creator/lib/boot_svc:boot_svc_msg",
+    "//sw/device/silicon_creator/lib/drivers:lifecycle",
+    "//sw/device/silicon_creator/lib/ownership:ownership_activate",
+    "//sw/device/silicon_creator/lib/ownership:ownership_unlock",
+    "//sw/device/silicon_creator/lib/rescue",
+    "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+]
+
 cc_library(
     name = "rom_ext_boot_services",
     srcs = ["rom_ext_boot_services.c"],
     hdrs = ["rom_ext_boot_services.h"],
     deps = [
-        ":rom_ext_boot_policy",
         ":rom_ext_verify",
-        "//sw/device/silicon_creator/lib:boot_data",
-        "//sw/device/silicon_creator/lib:boot_log",
-        "//sw/device/silicon_creator/lib:error",
-        "//sw/device/silicon_creator/lib:manifest",
-        "//sw/device/silicon_creator/lib/boot_svc:boot_svc_msg",
-        "//sw/device/silicon_creator/lib/drivers:lifecycle",
-        "//sw/device/silicon_creator/lib/ownership:ownership_activate",
-        "//sw/device/silicon_creator/lib/ownership:ownership_unlock",
-        "//sw/device/silicon_creator/lib/rescue",
-        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
-    ],
+    ] + _ROM_EXT_BOOT_SERVICES_COMMON_DEPS,
+)
+
+cc_library(
+    name = "rom_ext_boot_services_disabled",
+    srcs = ["rom_ext_boot_services.c"],
+    hdrs = ["rom_ext_boot_services.h"],
+    deps = [
+        ":rom_ext_verify_disabled",
+    ] + _ROM_EXT_BOOT_SERVICES_COMMON_DEPS,
 )
 
 cc_test(
     name = "rom_ext_boot_services_unittest",
     srcs = ["rom_ext_boot_services_unittest.cc"],
-    # Mocks flash_ctrl directly and predates RRAM support (TODO(#30967)).
-    target_compatible_with = opentitan_require_ip("flash_ctrl"),
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
         ":rom_ext_boot_services",
         dual_cc_device_library_of("//sw/device/silicon_creator/lib/boot_svc:boot_svc_header"),
+        "//sw/device/silicon_creator/lib:delegation",
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
         "//sw/device/silicon_creator/lib/rescue:rescue_null",
         "//sw/device/silicon_creator/testing:rom_test",
         "@googletest//:gtest_main",
@@ -200,21 +215,84 @@ cc_library(
     ],
 )
 
+_ROM_EXT_VERIFY_DEPS = [
+    ":rom_ext_boot_policy",
+    "//sw/device/lib/base:hardened",
+    "//sw/device/silicon_creator/lib:boot_data",
+    "//sw/device/silicon_creator/lib:dbg_print",
+    "//sw/device/silicon_creator/lib:delegation",
+    "//sw/device/silicon_creator/lib:error",
+    "//sw/device/silicon_creator/lib:keymgr_dpe_binding",
+    "//sw/device/silicon_creator/lib:manifest",
+    "//sw/device/silicon_creator/lib/base:boot_measurements",
+    "//sw/device/silicon_creator/lib/base:chip",
+    "//sw/device/silicon_creator/lib/drivers:hmac",
+    "//sw/device/silicon_creator/lib/drivers:rnd",
+    "//sw/device/silicon_creator/lib/ownership:datatypes",
+    "//sw/device/silicon_creator/lib/ownership:isfb",
+    "//sw/device/silicon_creator/lib/ownership:owner_block",
+    "//sw/device/silicon_creator/lib/ownership:owner_verify",
+    "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
+    "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+    "//sw/device/silicon_creator/lib/sigverify:spx_key",
+    "//sw/device/silicon_creator/lib/sigverify:usage_constraints",
+]
+
 cc_library(
     name = "rom_ext_verify",
     srcs = ["rom_ext_verify.c"],
     hdrs = ["rom_ext_verify.h"],
+    deps = _ROM_EXT_VERIFY_DEPS,
+)
+
+cc_library(
+    name = "rom_ext_verify_disabled",
+    srcs = ["rom_ext_verify.c"],
+    hdrs = ["rom_ext_verify.h"],
+    defines = ["OT_ROM_EXT_DELEGATION_ENABLE=0"],
+    deps = _ROM_EXT_VERIFY_DEPS,
+)
+
+cc_test(
+    name = "rom_ext_verify_unittest",
+    srcs = ["rom_ext_verify_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
-        ":rom_ext_boot_policy",
-        "//sw/device/silicon_creator/lib:boot_data",
-        "//sw/device/silicon_creator/lib:dbg_print",
-        "//sw/device/silicon_creator/lib:error",
-        "//sw/device/silicon_creator/lib:manifest",
-        "//sw/device/silicon_creator/lib/base:boot_measurements",
+        ":rom_ext_verify",
+        "//hw/top:otp_ctrl_c_regs",
+        "//sw/device/silicon_creator/lib:delegation",
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/drivers:rnd",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
         "//sw/device/silicon_creator/lib/ownership:isfb",
         "//sw/device/silicon_creator/lib/ownership:owner_block",
         "//sw/device/silicon_creator/lib/ownership:owner_verify",
-        "//sw/device/silicon_creator/lib/sigverify:usage_constraints",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "rom_ext_verify_disabled_unittest",
+    srcs = ["rom_ext_verify_disabled_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":rom_ext_verify_disabled",
+        "//sw/device/silicon_creator/lib:delegation",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/drivers:rnd",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
+        "//sw/device/silicon_creator/lib/ownership:owner_block",
+        "//sw/device/silicon_creator/lib/ownership:owner_verify",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -268,6 +346,68 @@ cc_library(
     ],
 )
 
+_ROM_EXT_COMMON_DEPS = [
+    ":rom_ext_boot_policy",
+    ":rom_ext_boot_policy_ptrs",
+    ":rom_ext_isrs",
+    ":rom_ext_manifest",
+    ":rom_ext_start",
+    "//hw/top:rv_dm_c_regs",
+    "//hw/top:sram_ctrl_c_regs",
+    "//hw/top/dt",
+    "//sw/device/lib/arch:device",
+    "//sw/device/lib/base:csr",
+    "//sw/device/lib/base:macros",
+    "//sw/device/lib/base:memory",
+    "//sw/device/lib/base:stdasm",
+    "//sw/device/lib/coverage:api",
+    "//sw/device/lib/coverage:uart_runtime",
+    "//sw/device/lib/runtime:hart",
+    "//sw/device/silicon_creator/lib:boot_data",
+    "//sw/device/silicon_creator/lib:boot_log",
+    "//sw/device/silicon_creator/lib:dbg_print",
+    "//sw/device/silicon_creator/lib:delegation",
+    "//sw/device/silicon_creator/lib:epmp_state",
+    "//sw/device/silicon_creator/lib:manifest",
+    "//sw/device/silicon_creator/lib:manifest_def",
+    "//sw/device/silicon_creator/lib:nvm_ctrl",
+    "//sw/device/silicon_creator/lib:shutdown",
+    "//sw/device/silicon_creator/lib/base:boot_measurements",
+    "//sw/device/silicon_creator/lib/base:chip",
+    "//sw/device/silicon_creator/lib/base:sec_mmio",
+    "//sw/device/silicon_creator/lib/base:static_critical",
+    "//sw/device/silicon_creator/lib/base:static_dice",
+    "//sw/device/silicon_creator/lib/boot_svc:boot_svc_msg",
+    "//sw/device/silicon_creator/lib/cert:dice_chain",
+    "//sw/device/silicon_creator/lib/drivers:ast",
+    "//sw/device/silicon_creator/lib/drivers:epmp",
+    "//sw/device/silicon_creator/lib/drivers:hmac",
+    "//sw/device/silicon_creator/lib/drivers:ibex",
+    "//sw/device/silicon_creator/lib/drivers:lifecycle",
+    "//sw/device/silicon_creator/lib/drivers:otp",
+    "//sw/device/silicon_creator/lib/drivers:pinmux",
+    "//sw/device/silicon_creator/lib/drivers:retention_sram",
+    "//sw/device/silicon_creator/lib/drivers:rnd",
+    "//sw/device/silicon_creator/lib/drivers:rstmgr",
+    "//sw/device/silicon_creator/lib/drivers:uart",
+    "//sw/device/silicon_creator/lib/drivers:watchdog",
+    "//sw/device/silicon_creator/lib/ownership",
+    "//sw/device/silicon_creator/lib/ownership:isfb",
+    "//sw/device/silicon_creator/lib/ownership:owner_block",
+    "//sw/device/silicon_creator/lib/ownership:owner_verify",
+    "//sw/device/silicon_creator/lib/ownership:ownership_activate",
+    "//sw/device/silicon_creator/lib/ownership:ownership_unlock",
+    "//sw/device/silicon_creator/lib/rescue",
+    "//sw/device/silicon_creator/lib/sigverify",
+    "//sw/device/silicon_creator/rom_ext/imm_section:imm_section_version",
+    "//sw/otbn/crypto:boot",
+]
+
+# Decision D9: Default SPX-signed 64 KiB ROM_EXT builds compile with
+# `OT_ROM_EXT_DELEGATION_ENABLE=0` (`rom_ext_verify_disabled`) so the attached
+# 7.9 KiB SPX+ signature fits cleanly under Earl Grey's 64 KiB slot
+# (`CHIP_ROM_EXT_SIZE_MAX = 0x10000`). Use `rom_ext_dice_x509_slot_a_delegation`
+# for delegation-enabled (`OT_ROM_EXT_DELEGATION_ENABLE=1`) ROM_EXT images.
 [
     cc_library(
         name = "rom_ext_{}".format(variation_name),
@@ -275,63 +415,23 @@ cc_library(
         hdrs = ["rom_ext.h"],
         target_compatible_with = [OPENTITAN_CPU],
         deps = [
-            ":rom_ext_boot_policy",
-            ":rom_ext_boot_policy_ptrs",
-            ":rom_ext_boot_services",
-            ":rom_ext_isrs",
-            ":rom_ext_manifest",
-            ":rom_ext_start",
-            "//hw/top:sram_ctrl_c_regs",
-            "//hw/top/dt",
-            "//sw/device/lib/arch:device",
-            "//sw/device/lib/base:csr",
-            "//sw/device/lib/base:macros",
-            "//sw/device/lib/base:memory",
-            "//sw/device/lib/base:stdasm",
-            "//sw/device/lib/coverage:api",
-            "//sw/device/lib/coverage:uart_runtime",
-            "//sw/device/lib/runtime:hart",
-            "//sw/device/silicon_creator/lib:boot_data",
-            "//sw/device/silicon_creator/lib:boot_log",
-            "//sw/device/silicon_creator/lib:dbg_print",
-            "//sw/device/silicon_creator/lib:epmp_state",
-            "//sw/device/silicon_creator/lib:manifest",
-            "//sw/device/silicon_creator/lib:manifest_def",
-            "//sw/device/silicon_creator/lib:nvm_ctrl",
-            "//sw/device/silicon_creator/lib:shutdown",
-            "//sw/device/silicon_creator/lib/base:boot_measurements",
-            "//sw/device/silicon_creator/lib/base:chip",
-            "//sw/device/silicon_creator/lib/base:sec_mmio",
-            "//sw/device/silicon_creator/lib/base:static_critical",
-            "//sw/device/silicon_creator/lib/base:static_dice",
-            "//sw/device/silicon_creator/lib/boot_svc:boot_svc_msg",
-            "//sw/device/silicon_creator/lib/cert:dice_chain",
-            "//sw/device/silicon_creator/lib/drivers:ast",
-            "//sw/device/silicon_creator/lib/drivers:epmp",
-            "//sw/device/silicon_creator/lib/drivers:hmac",
-            "//sw/device/silicon_creator/lib/drivers:ibex",
-            "//sw/device/silicon_creator/lib/drivers:lifecycle",
-            "//sw/device/silicon_creator/lib/drivers:otp",
-            "//sw/device/silicon_creator/lib/drivers:pinmux",
-            "//sw/device/silicon_creator/lib/drivers:retention_sram",
-            "//sw/device/silicon_creator/lib/drivers:rnd",
-            "//sw/device/silicon_creator/lib/drivers:rstmgr",
-            "//sw/device/silicon_creator/lib/drivers:uart",
-            "//sw/device/silicon_creator/lib/drivers:watchdog",
-            "//sw/device/silicon_creator/lib/ownership",
-            "//sw/device/silicon_creator/lib/ownership:isfb",
-            "//sw/device/silicon_creator/lib/ownership:owner_block",
-            "//sw/device/silicon_creator/lib/ownership:owner_verify",
-            "//sw/device/silicon_creator/lib/ownership:ownership_activate",
-            "//sw/device/silicon_creator/lib/ownership:ownership_unlock",
-            "//sw/device/silicon_creator/lib/rescue",
-            "//sw/device/silicon_creator/lib/sigverify",
-            "//sw/device/silicon_creator/rom_ext/imm_section:imm_section_version",
-            "//sw/otbn/crypto:boot",
-        ] + variation_deps,
+            ":rom_ext_boot_services_disabled",
+            ":rom_ext_verify_disabled",
+        ] + _ROM_EXT_COMMON_DEPS + variation_deps,
     )
     for variation_name, variation_deps in ROM_EXT_VARIATIONS.items()
 ]
+
+cc_library(
+    name = "rom_ext_dice_x509_delegation",
+    srcs = ["rom_ext.c"],
+    hdrs = ["rom_ext.h"],
+    target_compatible_with = [OPENTITAN_CPU],
+    deps = [
+        ":rom_ext_boot_services",
+        ":rom_ext_verify",
+    ] + _ROM_EXT_COMMON_DEPS + ROM_EXT_VARIATIONS["dice_x509"],
+)
 
 manifest(d = {
     "name": "manifest",
@@ -379,6 +479,30 @@ ROM_EXT_FEATURES = [
     for slot in SLOTS
 ]
 
+# Decision D9: Delegation-enabled (`OT_ROM_EXT_DELEGATION_ENABLE=1`),
+# ECDSA-signed ROM_EXT fitting cleanly under Earl Grey's 64 KiB slot (`0x10000`)
+# with headroom for Tier-2 Mask ROM delegation extensions.
+opentitan_binary(
+    name = "rom_ext_dice_x509_slot_a_delegation",
+    testonly = True,
+    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
+    exec_env = ["//hw/top_earlgrey:fpga_cw340"],
+    linker_script = ":ld_slot_a",
+    manifest = ":manifest",
+    slot = "a",
+    transitive_features = ROM_EXT_FEATURES,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":rom_ext_dice_x509_delegation",
+        "//sw/device/lib/crt",
+        "//sw/device/silicon_creator/lib:manifest_def",
+        "//sw/device/silicon_creator/lib/ownership:test_owner",
+        "//sw/device/silicon_creator/lib/ownership/keys/fake",
+        "//sw/device/silicon_creator/lib/rescue:rescue_xmodem",
+        "//sw/device/silicon_creator/rom_ext/imm_section:main_section_dice_x509_slot_a",
+    ],
+)
+
 # 64-bit division is forbidden in the ROM_EXT (or needs to use udiv64_slow)
 [
     check_elf_symbols_test(
@@ -392,6 +516,15 @@ ROM_EXT_FEATURES = [
     for variation_name, variation_deps in ROM_EXT_VARIATIONS.items()
     for slot in SLOTS
 ]
+
+check_elf_symbols_test(
+    name = "rom_ext_dice_x509_slot_a_delegation_symbol_check",
+    forbidden = [
+        "__udivdi3",
+        "__divdi3",
+    ],
+    target = ":rom_ext_dice_x509_slot_a_delegation",
+)
 
 [
     opentitan_binary(

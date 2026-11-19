@@ -23,6 +23,7 @@
 #include "sw/device/silicon_creator/lib/boot_svc/boot_svc_msg.h"
 #include "sw/device/silicon_creator/lib/cert/dice_chain.h"
 #include "sw/device/silicon_creator/lib/dbg_print.h"
+#include "sw/device/silicon_creator/lib/delegation.h"
 #include "sw/device/silicon_creator/lib/drivers/ast.h"
 #include "sw/device/silicon_creator/lib/drivers/epmp.h"
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
@@ -61,6 +62,7 @@
 #include "sw/device/silicon_creator/rom_ext/rom_ext_verify.h"
 
 #include "hw/top/otp_ctrl_regs.h"                     // Generated.
+#include "hw/top/rv_dm_regs.h"                        // Generated.
 #include "hw/top/sram_ctrl_regs.h"                    // Generated.
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"  // Generated.
 
@@ -235,30 +237,23 @@ static uintptr_t owner_vma_get(const manifest_t *manifest, uintptr_t lma_addr) {
 }
 
 OT_WARN_UNUSED_RESULT
-static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
-                                const manifest_t *manifest,
-                                uint32_t *nvm_exec) {
+static rom_error_t rom_ext_boot(
+    boot_data_t *boot_data, boot_log_t *boot_log, const manifest_t *manifest,
+    uint32_t *nvm_exec, const rom_ext_delegation_info_t *delegation_info) {
   // Determine which owner block the key came from and measure that block.
   hmac_digest_t owner_measurement;
   const owner_application_key_t *key = keyring.key[verify_key];
   owner_block_measurement(owner_block_key_page(key), &owner_measurement);
 
+  // Derive effective sealing binding, attestation measurement (leaving
+  // `boot_measurements.bl0` unmodified), and effective application key domain
+  // for Direct Boot vs. Delegated Boot Bit 13 (`allow_production_attestation`).
   keymgr_dpe_binding_value_t sealing_binding;
-  if (boot_data->ownership_state == kOwnershipStateLockedOwner) {
-    HARDENED_CHECK_EQ(boot_data->ownership_state, kOwnershipStateLockedOwner);
-    // If we're in LockedOwner, initialize the sealing binding with the
-    // diversification constant associated with key applicaiton key that
-    // validated the owner firmware payload.
-    static_assert(
-        sizeof(key->raw_diversifier) == sizeof(keymgr_dpe_binding_value_t),
-        "Expect the keymgr dpe binding value to be the same size as an "
-        "application key diversifier");
-    memcpy(&sealing_binding, key->raw_diversifier, sizeof(sealing_binding));
-  } else {
-    // If we're not in LockedOwner state, we don't want to derive any valid
-    // sealing keys, so set the binding constant to a nonsense value.
-    memset(&sealing_binding, 0x55, sizeof(sealing_binding));
-  }
+  keymgr_dpe_binding_value_t attest_measurement;
+  owner_app_domain_t eff_domain = kOwnerAppDomainTest;
+  rom_ext_delegation_attestation_inputs(
+      delegation_info, boot_data->ownership_state, &boot_measurements.bl0,
+      &sealing_binding, &attest_measurement, &eff_domain);
 
   // Prepare dice chain builder for CDI_1.
   HARDENED_RETURN_IF_ERROR(dice_chain_init());
@@ -266,8 +261,8 @@ static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
 
   // Generate CDI_1 attestation keys and certificate.
   HARDENED_RETURN_IF_ERROR(dice_chain_attestation_owner(
-      manifest, &boot_measurements.bl0, &owner_measurement, &owner_history_hash,
-      &sealing_binding, key->key_domain));
+      manifest, &attest_measurement, &owner_measurement, &owner_history_hash,
+      &sealing_binding, eff_domain));
 
   // Write the DICE certs to flash if they have been updated.
   HARDENED_RETURN_IF_ERROR(dice_chain_flush_nvm());
@@ -296,6 +291,31 @@ static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
                            kOtpSecMmioCreatorSwCfgLockDown + 3);
 
   epmp_clear_lock_bits();
+
+#if OT_ROM_EXT_DELEGATION_ENABLE
+  // Bit 12 (`allow_debug == 0`): disable and lock RV_DM late debug enable and
+  // revoke ePMP entry 13 (RV_DM debug ROM) before ePMP and sec_mmio checks.
+  if (launder32(delegation_info->is_delegated) == kHardenedBoolTrue) {
+    HARDENED_CHECK_EQ(delegation_info->is_delegated, kHardenedBoolTrue);
+    const uint32_t kAllowDebugMask = 1u << kDelegationUsageBitAllowDebug;
+    uint32_t allow_debug = delegation_info->usage_constraint & kAllowDebugMask;
+    if (launder32(allow_debug) != kAllowDebugMask) {
+      HARDENED_CHECK_EQ(allow_debug, 0u);
+      sec_mmio_write32(TOP_EARLGREY_RV_DM_REGS_BASE_ADDR +
+                           RV_DM_LATE_DEBUG_ENABLE_REG_OFFSET,
+                       kMultiBitBool32False);
+      sec_mmio_write32(TOP_EARLGREY_RV_DM_REGS_BASE_ADDR +
+                           RV_DM_LATE_DEBUG_ENABLE_REGWEN_REG_OFFSET,
+                       0);
+      SEC_MMIO_WRITE_INCREMENT(2);
+      epmp_clear(13);
+    } else {
+      HARDENED_CHECK_EQ(allow_debug, kAllowDebugMask);
+    }
+  } else {
+    HARDENED_CHECK_EQ(delegation_info->is_delegated, kHardenedBoolFalse);
+  }
+#endif
 
   HARDENED_RETURN_IF_ERROR(epmp_state_check());
 
@@ -357,8 +377,10 @@ static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
         manifest_ext_get_isfb_erase(manifest, &ext_isfb_erase);
 
     hardened_bool_t erase_en = kHardenedBoolFalse;
+    // H5 #2: Enforce ISFB erase policy against the effective
+    // delegated/sandboxed key domain rather than the Tier-0 root key domain.
     HARDENED_RETURN_IF_ERROR(isfb_info_flash_erase_policy_get(
-        &owner_config, keyring.key[verify_key]->key_domain, node_locked,
+        &owner_config, eff_domain, node_locked,
         (ext_error == kErrorOk) ? ext_isfb_erase : NULL, &erase_en));
 
     if (launder32(erase_en) == kHardenedBoolTrue) {
@@ -414,15 +436,33 @@ static rom_error_t rom_ext_try_next_stage(boot_data_t *boot_data,
   rom_error_t slot[2] = {0, 0};
   for (size_t i = 0; i < ARRAYSIZE(manifests.ordered); ++i) {
     uint32_t nvm_exec = 0;
+    rom_ext_delegation_info_t delegation_info;
     char slot_id =
         (manifests.ordered[i] == rom_ext_boot_policy_manifest_a_get()) ? 'A'
                                                                        : 'B';
-    error =
-        rom_ext_verify(manifests.ordered[i], slot_id, boot_data, &nvm_exec,
-                       &keyring, &verify_key, &owner_config, &isfb_check_count);
+    error = rom_ext_verify(manifests.ordered[i], slot_id, boot_data, &nvm_exec,
+                           &keyring, &verify_key, &owner_config,
+                           &isfb_check_count, &delegation_info);
     slot[i] = error;
     if (error != kErrorOk) {
       dbg_printf("verifyfail: Slot%c;%x\r\n", slot_id, error);
+#if OT_ROM_EXT_DELEGATION_ENABLE
+      // Base RFC Section 4.3.5 (M3 / C4-B1 / C6-M2): Halt immediately without
+      // alternate-slot fallback on hard delegation failures, while preserving
+      // upstream A/B fallback for Direct Boot slot corruption (including bad
+      // selector_bits).
+      if (launder32(delegation_info.is_delegated) != kHardenedBoolFalse) {
+        HARDENED_CHECK_EQ(delegation_info.is_delegated, kHardenedBoolTrue);
+        hardened_bool_t is_hard = delegation_is_hard_error(error);
+        if (launder32(is_hard) == kHardenedBoolTrue) {
+          HARDENED_CHECK_EQ(is_hard, kHardenedBoolTrue);
+          return error;
+        }
+        HARDENED_CHECK_EQ(is_hard, kHardenedBoolFalse);
+      } else {
+        HARDENED_CHECK_EQ(delegation_info.is_delegated, kHardenedBoolFalse);
+      }
+#endif
       continue;
     }
     HARDENED_CHECK_EQ(nvm_exec, kSigverifyFlashExec);
@@ -437,8 +477,8 @@ static rom_error_t rom_ext_try_next_stage(boot_data_t *boot_data,
     boot_log_digest_update(boot_log);
 
     // Boot fails if a verified ROM_EXT cannot be booted.
-    RETURN_IF_ERROR(
-        rom_ext_boot(boot_data, boot_log, manifests.ordered[i], &nvm_exec));
+    RETURN_IF_ERROR(rom_ext_boot(boot_data, boot_log, manifests.ordered[i],
+                                 &nvm_exec, &delegation_info));
     // `rom_ext_boot()` should never return `kErrorOk`, but if it does
     // we must shut down the chip instead of trying the next ROM_EXT.
     return kErrorRomExtBootFailed;
@@ -500,6 +540,42 @@ static void rom_ext_rescue_lockdown(boot_data_t *boot_data) {
 
 static rom_error_t rom_ext_advance_secver(boot_data_t *boot_data,
                                           const manifest_t *manifest) {
+  // Decision D4 (B3): If ROM_EXT itself was booted via a Mask-ROM-verified
+  // delegation chain whose leaf clears Bit 14 (`allow_secver_ratchet`), do not
+  // advance `min_security_version_rom_ext`.
+  // TODO(mldsa): Passing `chain_spx == NULL` will fail closed (skipping secver
+  // advancement) once `DLGM` is added unless updated to accept it.
+  const manifest_ext_delegation_chain_t *chain = NULL;
+  rom_error_t dlg_err =
+      manifest_ext_get_delegation_chain(manifest, &chain, /*chain_spx=*/NULL);
+  if (launder32(dlg_err) != kErrorOk) {
+    // Fail closed: never advance anti-rollback floor if self's delegation
+    // extension cannot be parsed cleanly.
+    return kErrorOk;
+  }
+  HARDENED_CHECK_EQ(dlg_err, kErrorOk);
+  if (chain != NULL) {
+    uint32_t cert_count = chain->cert_count;
+    if (launder32(cert_count) == 0 ||
+        launder32(cert_count) > kDelegationMaxDepth) {
+      return kErrorOk;
+    }
+    HARDENED_CHECK_GE(cert_count, 1);
+    HARDENED_CHECK_LE(cert_count, kDelegationMaxDepth);
+    const uint32_t kAllowRatchetMask = 1u
+                                       << kDelegationUsageBitAllowSecverRatchet;
+    uint32_t allow_ratchet =
+        chain->certs[cert_count - 1].constraints.usage_constraint &
+        kAllowRatchetMask;
+    if (launder32(allow_ratchet) != kAllowRatchetMask) {
+      HARDENED_CHECK_EQ(allow_ratchet, 0u);
+      return kErrorOk;
+    }
+    HARDENED_CHECK_EQ(allow_ratchet, kAllowRatchetMask);
+  } else {
+    HARDENED_CHECK_EQ((uintptr_t)chain, 0);
+  }
+
   const manifest_ext_secver_write_t *secver;
   rom_error_t error;
   error = manifest_ext_get_secver_write(manifest, &secver);

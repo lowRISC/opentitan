@@ -189,6 +189,51 @@ TEST_F(RomExtBootPolicyTest, ManifestCheckExtensionOffsetTooCloseToImageEnd) {
             kErrorManifestBadExtension);
 }
 
+TEST_F(RomExtBootPolicyTest, ManifestCheckSelectorBitsValidHwMask) {
+  boot_data_t boot_data{};
+  boot_data.min_security_version_bl0 = 1;
+
+  manifest_t manifest{};
+  manifest.identifier = CHIP_BL0_IDENTIFIER;
+  manifest.length = sizeof(manifest_t) + 0x1000;
+  manifest.security_version = 1;
+  manifest.manifest_version.major = kManifestVersionMajor2;
+  manifest.signed_region_end = sizeof(manifest_t) + 0x900;
+  manifest.code_start = sizeof(manifest_t);
+  manifest.code_end = sizeof(manifest_t) + 0x800;
+  manifest.entry_point = manifest.code_start;
+  manifest.usage_constraints.selector_bits = kDelegationUsageConstraintHwMask;
+
+  EXPECT_EQ(rom_ext_boot_policy_manifest_check(&manifest, &boot_data),
+            kErrorOk);
+}
+
+TEST_F(RomExtBootPolicyTest, ManifestCheckSelectorBitsUpperBitsRejected) {
+  boot_data_t boot_data{};
+  boot_data.min_security_version_bl0 = 1;
+
+  manifest_t manifest{};
+  manifest.identifier = CHIP_BL0_IDENTIFIER;
+  manifest.length = sizeof(manifest_t) + 0x1000;
+  manifest.security_version = 1;
+  manifest.manifest_version.major = kManifestVersionMajor2;
+  manifest.signed_region_end = sizeof(manifest_t) + 0x900;
+  manifest.code_start = sizeof(manifest_t);
+  manifest.code_end = sizeof(manifest_t) + 0x800;
+  manifest.entry_point = manifest.code_start;
+
+  constexpr uint32_t kBadSelectors[] = {
+      0x00000800u, 0x00001000u, 0x00007800u,
+      0x00010000u, 0x80000000u, 0xFFFFF800u,
+  };
+  for (uint32_t bad_sel : kBadSelectors) {
+    manifest.usage_constraints.selector_bits = bad_sel;
+    EXPECT_EQ(rom_ext_boot_policy_manifest_check(&manifest, &boot_data),
+              kErrorDelegationBadConstraint)
+        << "selector_bits=0x" << std::hex << bad_sel;
+  }
+}
+
 struct ManifestOrderTestCase {
   uint32_t primary;
 };
