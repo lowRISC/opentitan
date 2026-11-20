@@ -30,14 +30,17 @@ interface pwrmgr_rstreqs_sva_if
   // The hardware reset checks below are clocked by clk_slow_i and have to cover the fast FSM's
   // whole reset sequence up to FastPwrStateRomCheckDone, where reset_cause is cleared: the reset
   // and clock handshakes with rstmgr and clkmgr, OTP init and LC init. Most of that is fast-clock
-  // work, so its duration does not shrink with the slow clock period.
+  // work, so its duration does not shrink with the slow clock period. If the request arrives in
+  // deep sleep, the window also covers the slow FSM turning main power and the clocks back on.
   localparam int MinMainRstCycles = 0;
 % if topname == "darjeeling":
-  // 400 cycles of the 62.5 MHz slow clock would be 6.4 us, which the sequence exceeds. Use the
-  // same 2 ms budget as Earlgrey's 400 cycles at 200 kHz.
+  // 400 cycles of the 62.5 MHz slow clock would be 6.4 us, which the sequence exceeds. Use a
+  // 2 ms budget.
   localparam int MaxMainRstCycles = 125_000;
 % else:
-  localparam int MaxMainRstCycles = 400;
+  // On Earlgrey a request in deep sleep takes about 2 ms (main power and clocks back on, then
+  // about 0.8 ms of OTP init), so allow 800 cycles of the 200 kHz slow clock, i.e. 4 ms.
+  localparam int MaxMainRstCycles = 800;
 % endif
   `define MAIN_RST_CYCLES ##[MinMainRstCycles:MaxMainRstCycles]
 
