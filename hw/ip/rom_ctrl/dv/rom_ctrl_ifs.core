@@ -9,7 +9,12 @@ filesets:
   files_dv:
     depend:
       - lowrisc:ip:rom_ctrl_pkg
+      - lowrisc:prim:assert
+      - lowrisc:dv:tl_agent
+      - lowrisc:dv:alert_agent
+      - lowrisc:dv:kmac_app_agent
       - lowrisc:ip:kmac_pkg
+      - lowrisc:prim:rom_pkg
     files:
       - tb/rom_ctrl_if.sv
       - tb/rom_ctrl_bound_if.sv

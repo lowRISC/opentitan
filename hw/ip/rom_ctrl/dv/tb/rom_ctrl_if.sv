@@ -4,6 +4,10 @@
 
 // An interface that is bound into the top-level of rom_ctrl.
 //
+// This has handles to all other interfaces used to interact with rom_ctrl (making it easy to use in
+// a testbench). To set whether the interface is active, call set_active(). This will update the
+// active flag of the sub-interfaces too.
+//
 // Note: This interface is not parameterised (to make it easier to use in a non-parameterised
 // testbench). To communicate with the design into which it is bound, it uses its ports which, in
 // turn, handle handshakes with a surrounding rom_ctrl_bound_if.
@@ -12,12 +16,49 @@
 // interface ("virtual rom_ctrl_if") is safe to use in an environment, even if no instance is bound
 // into the design.
 
-interface rom_ctrl_if (
-  input logic clk_i,
+`include "prim_assert.sv"
+`include "tl_macros.svh"
 
-  // The pwmgr_data_o and keymgr_data_o output ports from rom_ctrl.
-  input rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data_o_i,
-  input rom_ctrl_pkg::keymgr_data_t keymgr_data_o_i,
+interface rom_ctrl_if (
+  //////////////////////////////////////////////////////////////////////////////////////////////////
+  // Connected ports of rom_ctrl
+  //
+  // These are all wires and some are driven by this interface when in active mode
+
+  // Clock and reset. When this interface is active, it drives both.
+  inout wire clk,
+  inout wire rst_n,
+
+  // Signals for the ROM TileLink interface.
+  //
+  // When this interface is active, it drives rom_h2d (acting as a host on the bus)
+  inout wire tlul_pkg::tl_h2d_t rom_h2d,
+  input wire tlul_pkg::tl_d2h_t rom_d2h,
+
+  // Signals for the register TileLink interface.
+  //
+  // When this interface is active, it drives regs_h2d (acting as a host on the bus)
+  inout wire tlul_pkg::tl_h2d_t regs_h2d,
+  input wire tlul_pkg::tl_d2h_t regs_d2h,
+
+  // Signals for the (single) alert interface
+  //
+  // When this interface is active, it drives alert_rx (acting as a prim_alert_receiver)
+  inout wire prim_alert_pkg::alert_rx_t alert_rx,
+  input wire prim_alert_pkg::alert_tx_t alert_tx,
+
+  // Data sent from rom_ctrl to pwrmgr and keymgr
+  input wire rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data,
+  input wire rom_ctrl_pkg::keymgr_data_t keymgr_data,
+
+  // Signals for the KMAC app interface
+  //
+  // When this interface is active, it drives kmac_rsp_data.
+  inout wire kmac_pkg::app_rsp_t kmac_rsp_data,
+  input wire kmac_pkg::app_req_t kmac_req_data,
+
+  //////////////////////////////////////////////////////////////////////////////////////////////////
+  // Handshake ports that allow rom_ctrl_bound_if to interact with internals of the design
 
   // Ports that control an override of the bus rom index. After a posedge of override_bus_rom_idx_o,
   // the rom_ctrl_bound_if in which this interface lies will wait until it sees the next A channel
@@ -43,15 +84,82 @@ interface rom_ctrl_if (
   // this interface lies will assert kmac_done_i until the next negedge of the clock or a reset is
   // asserted. It will then flip the value of kmac_rsp_valid_forced_i.
   output bit force_kmac_rsp_valid_o,
-  input bit  kmac_rsp_valid_forced_i
+  input bit  kmac_rsp_valid_forced_i,
+
+  // A constant (passed through a port to avoid a parameter in the type) that tracks whether
+  // scrambling is enabled in the design into which we're bound.
+  input logic scrambling_enabled_i,
+
+  // If this is set then rom_ctrl has seen an error internally that causes it to raise a fatal
+  // alert. If this has happened, the pwrmgr_data.done signal might drop again (not normally ok, but
+  // doesn't matter in this situation) and we want to disable the PwrmgrDoneOneWay_A assertion.
+  input logic seen_fatal_error_i
 );
+  import dv_utils_pkg::Host, dv_utils_pkg::Device, dv_utils_pkg::Monitor;
+  import prim_mubi_pkg::mubi4_test_true_strict;
+
+  // A flag showing whether the interface is active or passive. If active, it is being driven by
+  // agents and, in turn, the values it drives to the inout ports will be driven to the dut's
+  // inputs. If passive, the interface is just consuming values from the outside and the input ports
+  // are being driven by the dut.
+  bit is_active;
+
+  clk_rst_if u_clk_rst_if(.clk, .rst_n);
+
+  // Passive clk_rst_vif for second RAL. This consumes the clock/reset signals (possibly driven from
+  // outside and possibly driven by u_clk_rst_if). Its signals are only used by the register layer.
+  clk_rst_if u_rom_clk_rst_if(.clk, .rst_n);
+
+  // Instantiate u_rom_tl_if and u_regs_tl_if and connect them to the rom_h2d/rom_d2h and
+  // regs_h2d/regs_d2h ports.
+  `INSTANTIATE_TL_IF_NOWIRES(u_rom, clk, rst_n, rom_h2d, rom_d2h)
+  `INSTANTIATE_TL_IF_NOWIRES(u_regs, clk, rst_n, regs_h2d, regs_d2h)
+
+  // The alert interface for the single alert.
+  alert_if u_alert_if (
+    .clk      (clk),
+    .rst_n    (rst_n),
+    .alert_tx (alert_tx),
+    .alert_rx (alert_rx)
+  );
+
+  // The app interface with which rom_ctrl communicates with KMAC
+  kmac_app_if u_kmac_app_if(
+    .clk_i (clk),
+    .rst_ni(rst_n),
+    .req   (kmac_req_data),
+    .rsp   (kmac_rsp_data)
+  );
+
+  function static void set_active(bit _active);
+    is_active = _active;
+    u_clk_rst_if.set_active(.drive_clk_val(is_active), .drive_rst_n_val(is_active));
+
+    // Note: The other interfaces *could* be mirrored with a continuous assignment, but the LRM
+    //       doesn't technically allow a variable to be driven with both a procedural and a
+    //       continuous assignment. Update them procedurally here.
+
+    // rom_ctrl never acts as a TileLink host. As such, the interface connected to its TL ports
+    // should always be either an active host or a monitor.
+    u_rom_tl_if.if_mode = is_active ? Host : Monitor;
+    u_regs_tl_if.if_mode = is_active ? Host : Monitor;
+
+    // rom_ctrl initiates transactions with KMAC, so acts as a host. As such, the kmac_app_if should
+    // either be an active device or a monitor.
+    u_kmac_app_if.if_mode = is_active ? Device : Monitor;
+  endfunction
+
+  initial begin
+    // u_rom_clk_rst_if is always passive (it just consumes clk and rst_n).
+    u_rom_clk_rst_if.set_active(0, 0);
+  end
+
+  clocking cb @(posedge clk);
+    input pwrmgr_data;
+    input keymgr_data;
+  endclocking
 
   import uvm_pkg::*;
-
-  clocking cb @(posedge clk_i);
-    input pwrmgr_data = pwrmgr_data_o_i;
-    input keymgr_data = keymgr_data_o_i;
-  endclocking
 
   // Use the given value to override the next request that comes out of u_tl_adapter_rom. This means
   // that operation will end up asking for the given word instead of the one it expected.
@@ -98,4 +206,65 @@ interface rom_ctrl_if (
     @(kmac_rsp_valid_forced_i);
     force_kmac_rsp_valid_o = 0;
   endtask
+
+  default disable iff !rst_n;
+  default clocking @(posedge clk); endclocking
+
+  // Only get one KMAC response
+  //
+  // The basic assertion (rsp_valid |=> always(!rsp_valid)) won't complete. To avoid this causing a
+  // coverage hole, we register the fact that we've seen rsp_valid since the last reset and assert a
+  // property that only lasts a cycle: seen_rsp_valid |-> !rsp_valid.
+  bit seen_rsp_valid;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      seen_rsp_valid <= 1'b0;
+    end else begin
+      seen_rsp_valid <= seen_rsp_valid | kmac_rsp_data.rsp_valid;
+    end
+  end
+  JustOneKmacResponse_A:
+    assert property (seen_rsp_valid |-> !kmac_rsp_data.rsp_valid)
+    else `ASSERT_ERROR(JustOneKmacResponse_A)
+
+  // Once we signal done to pwrmgr, the done signal stays high and the good signal stays stable.
+  //
+  // To avoid an "always" in the property (like with JustOneKmacResponse_A), we register the fact
+  // that we have seen pwrmgr_data.done be MuBi4True and then assert stability of pwrmgr_data (which
+  // contains both done and good).
+  //
+  // This property is disabled if the block has seen a fatal error (and is sending an alert).
+  bit seen_done;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      seen_done <= 1'b0;
+    end else begin
+      seen_done <= seen_done | mubi4_test_true_strict(pwrmgr_data.done);
+    end
+  end
+  PwrmgrDoneOneWay_A:
+    assert property (disable iff (!rst_n || seen_fatal_error_i)
+                     seen_done |-> $stable(pwrmgr_data))
+    else `ASSERT_ERROR(PwrmgrDoneOneWay_A)
+
+  // Don't send any KMAC requests once we've had the response
+  //
+  // As with the previous assertions, we avoid an "always" in the property by basing the check on
+  // seen_rsp_valid.
+  KmacNotOutAfterIn_A:
+    assert property (seen_rsp_valid |-> !kmac_req_data.req_valid)
+    else `ASSERT_ERROR(KmacNotOutAfterIn_A)
+
+  // Extract a simple "we're not properly telling pwrmgr to wait" bit (which makes the
+  // KmacResponseBeforePwmgrDone_A easier to express).
+  logic not_holding_pwrmgr;
+  assign not_holding_pwrmgr = (pwrmgr_data.done != prim_mubi_pkg::MuBi4False);
+
+  // We see a response from KMAC before we assert that we're done to pwrmgr
+  //
+  // This is specified with |=> to allow us to check the (registered) seen_rsp_valid signal.
+  KmacResponseBeforePwmgrDone_A:
+    assert property (disable iff (!rst_n || !scrambling_enabled_i)
+                     not_holding_pwrmgr |=> seen_rsp_valid)
+    else `ASSERT_ERROR(KmacResponseBeforePwmgrDone_A)
 endinterface
