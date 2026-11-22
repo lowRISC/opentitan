@@ -147,6 +147,13 @@ class chip_env extends cip_base_env #(
     // power group leaves low power, the alert handler re-initialises its alert channels, and the
     // in-band init looks like one. The alert receivers check signal integrity in hardware.
     m_rom_ctrl_env.scoreboard.check_alert_sig_int_err = 0;
+
+    // Similarly, disable the alert checks in the scoreboard. At block-level, the scoreboard ensures
+    // that alerts only come out if they are expected (known because a virtual sequence calls
+    // rom_ctrl_base_vseq::wait_for_fatal_alert). At chip-level, this backdoor information isn't
+    // available, so we disable the check.
+    m_rom_ctrl_env.scoreboard.do_alert_check = 0;
+
     if (cfg.en_scb) begin
       m_jtag_riscv_agent.monitor.analysis_port.connect(scoreboard.jtag_fifo.analysis_export);
     end

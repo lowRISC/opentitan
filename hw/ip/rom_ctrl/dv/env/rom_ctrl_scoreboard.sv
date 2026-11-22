@@ -394,7 +394,16 @@ function void rom_ctrl_scoreboard::check_reg_access(tl_seq_item item, tl_channel
     end
 
     "fatal_alert_cause": begin
-      // do_nothing
+      // Normally, we leave the default values (no expected effect of reading/writing the register,
+      // and we want to check against the register's mirrored value).
+      //
+      // However, this only works properly for block-level tests (because the predictions of
+      // fatal_alert_cause are actually made by rom_ctrl_base_vseq::wait_for_fatal_alert through a
+      // backdoor). The equivalent backdoor doesn't work at a chip level, which means that the
+      // chip-level environment clears do_alert_check (disabling a check that unexpected alerts
+      // don't crop up). If that flag is low, we also want to disable a check that we know the
+      // reason for alerts.
+      do_read_check = do_alert_check;
     end
 
     "exp_digest_0", "exp_digest_1", "exp_digest_2", "exp_digest_3",
