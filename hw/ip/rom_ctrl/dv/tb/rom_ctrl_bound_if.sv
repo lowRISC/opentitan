@@ -6,7 +6,7 @@
 //
 // The rom_ctrl module is parameterised and there's not really a convenient way to avoid the bound
 // interface being parameterised as well (because it needs to use upwards hierarchical references in
-// a way that depend on the parameters in rom_ctrl).
+// a way that depends on the parameters in rom_ctrl).
 //
 // Unfortunately, that's really annoying for an environment that wants to communicate with the
 // interface, because the resulting virtual rom_ctrl_if type would itself need to be parameterised.
@@ -18,32 +18,86 @@
 // and everything inside the interface that uses hierarchical references is inside a generate block
 // that depends on it. This avoids elaboration-time errors from the EDA tool if we don't happen to
 // instantiate the interface anywhere.
+//
+// To communicate with the signals of rom_ctrl, this interface uses upwards references (connected to
+// wires inside the interface). See notes above the block of wires below.
 
-interface rom_ctrl_bound_if #(
+interface rom_ctrl_bound_if
+  import prim_rom_pkg::rom_cfg_req_t;
+  import prim_rom_pkg::rom_cfg_rsp_t;
+#(
   parameter bit Bound = 0,
   parameter bit SecDisableScrambling = 0
-) (
-  wire clk_i,
-  wire rst_ni
-);
-  if (Bound) begin : gen_bound
-    // The pwrmgr_data_o output port from rom_ctrl. When scrambling is enabled, this is computed by
-    // the checker FSM at gen_fsm_scramble_enabled.u_checker_fsm. If not, this is a constant
-    // (PWRMGR_DATA_DEFAULT).
-    rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data;
+)
+();
 
-    // The keymgr_data_o output port from rom_ctrl. When scrambling is enabled, this is computed by
-    // the checker FSM at gen_fsm_scramble_enabled.u_checker_fsm. If not, this is a constant
-    // ('{data: {128{2'b10}}, valid: 1'b1}).
-    rom_ctrl_pkg::keymgr_data_t keymgr_data;
+  if (Bound) begin : gen_bound
+    // Wires for the ports of rom_ctrl
+    //
+    // Outputs from the dut are always mirrored to the corresponding wire here.
+    //
+    // The behaviour for dut inputs depends on u_rom_ctrl_if.is_active. If the interface is active
+    // then this is a block-level simulation and we want to drive rom_ctrl's inputs with signals
+    // from inside u_rom_ctrl_if. If the interface is passive then we want to consume the dut's view
+    // of the signals.
+    //
+    // This dynamic behaviour behaves the same as these wires being inout ports of the interface,
+    // connected up at bind time, except that doing so requires the destination signals to be wires
+    // (a constraint that we don't want to make on the RTL).
+    wire                             clk_i_port;
+    wire                             rst_ni_port;
+    wire rom_cfg_req_t               rom_cfg_i_port;
+    wire rom_cfg_rsp_t               rom_cfg_o_port;
+    wire tlul_pkg::tl_h2d_t          rom_tl_i_port;
+    wire tlul_pkg::tl_d2h_t          rom_tl_o_port;
+    wire tlul_pkg::tl_h2d_t          regs_tl_i_port;
+    wire tlul_pkg::tl_d2h_t          regs_tl_o_port;
+    wire prim_alert_pkg::alert_rx_t  alert_rx_i_port;
+    wire prim_alert_pkg::alert_tx_t  alert_tx_o_port;
+    wire rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data_o_port;
+    wire rom_ctrl_pkg::keymgr_data_t keymgr_data_o_port;
+    wire kmac_pkg::app_rsp_t         kmac_data_i_port;
+    wire kmac_pkg::app_req_t         kmac_data_o_port;
+
+    // The MIRROR_* macros use continuous assignments to ensure that the interface's view of the
+    // signals matches that of the dut.
+    //
+    // NOTE: A continuous assignment takes a delta cycle. This means it won't work to wait on an
+    //       edge of the source version of clk_i and then to wait for the next edge on the other
+    //       version: the second wait will complete in zero time.
+`define MIRROR_PASSIVE(port_name, wire_name)                            \
+  assign wire_name = rom_ctrl.port_name;
+`define MIRROR_ACTIVE(port_name, wire_name)                             \
+  assign wire_name = u_rom_ctrl_if.is_active ? 'z : rom_ctrl.port_name; \
+  initial begin                                                         \
+    wait(u_rom_ctrl_if.is_active);                                      \
+    force rom_ctrl.port_name = wire_name;                               \
+    wait(!u_rom_ctrl_if.is_active);                                     \
+    release rom_ctrl.port_name;                                         \
+  end
+
+    `MIRROR_ACTIVE(clk_i, clk_i_port)
+    `MIRROR_ACTIVE(rst_ni, rst_ni_port)
+    `MIRROR_PASSIVE(rom_cfg_i, rom_cfg_i_port)
+    `MIRROR_PASSIVE(rom_cfg_o, rom_cfg_o_port)
+    `MIRROR_ACTIVE(rom_tl_i, rom_tl_i_port)
+    `MIRROR_PASSIVE(rom_tl_o, rom_tl_o_port)
+    `MIRROR_ACTIVE(regs_tl_i, regs_tl_i_port)
+    `MIRROR_PASSIVE(regs_tl_o, regs_tl_o_port)
+    `MIRROR_ACTIVE(alert_rx_i, alert_rx_i_port)
+    `MIRROR_PASSIVE(alert_tx_o, alert_tx_o_port)
+    `MIRROR_PASSIVE(pwrmgr_data_o, pwrmgr_data_o_port)
+    `MIRROR_PASSIVE(keymgr_data_o, keymgr_data_o_port)
+    `MIRROR_ACTIVE(kmac_data_i, kmac_data_i_port)
+    `MIRROR_PASSIVE(kmac_data_o, kmac_data_o_port)
+
+`undef MIRROR_ACTIVE
+`undef MIRROR_PASSIVE
 
     bit force_kmac_rsp_valid;
     bit kmac_rsp_valid_forced;
 
     if (!SecDisableScrambling) begin : gen_enable_scrambling
-      assign pwrmgr_data = gen_fsm_scramble_enabled.u_checker_fsm.pwrmgr_data_o;
-      assign keymgr_data = gen_fsm_scramble_enabled.u_checker_fsm.keymgr_data_o;
-
       // Force a signal as if kmac_data_i.rsp_valid had been overridden to be high for a cycle.
       //
       // Start this override on a posedge of force_kmac_rsp_valid. The override lasts until the next
@@ -61,9 +115,6 @@ interface rom_ctrl_bound_if #(
         end
       end
     end else begin : gen_disable_scrambling
-      assign pwrmgr_data = rom_ctrl_pkg::PWRMGR_DATA_DEFAULT;
-      assign keymgr_data = '{data: {128{2'b10}}, valid: 1'b1};
-
       // Respond to force_kmac_rsp_valid with kmac_rsp_valid_forced in the same way as the code above
       // does when scrambling is enabled.
       initial begin
@@ -98,14 +149,14 @@ interface rom_ctrl_bound_if #(
         fork : isolation_fork0 begin
           fork
             wait(u_tl_adapter_rom.tl_i.a_valid);
-            wait(!rst_ni);
+            wait(!rst_ni_port);
           join_any
           disable fork;
         end join
 
         // If reset has not been asserted, a_valid must have been asserted. Override the address
         // coming out of the TL adapter that is being addressed by the A channel we've just seen.
-        if (rst_ni) begin
+        if (rst_ni_port) begin
           force u_tl_adapter_rom.addr_o = desired_bus_rom_idx;
 
           // Wait until the valid signal from the A channel drops again, showing that the A channel
@@ -113,7 +164,7 @@ interface rom_ctrl_bound_if #(
           fork : isolation_fork begin
             fork
               wait(!u_tl_adapter_rom.tl_i.a_valid);
-              wait(!rst_ni);
+              wait(!rst_ni_port);
             join_any
             disable fork;
           end join
@@ -155,19 +206,29 @@ interface rom_ctrl_bound_if #(
     task static wait_n_clk_or_rst();
       fork : isolation_fork begin
         fork
-          @(negedge clk_i);
-          wait(!rst_ni);
+          @(negedge clk_i_port);
+          wait(!rst_ni_port);
         join_any
         disable fork;
       end join
     endtask
 
     rom_ctrl_if u_rom_ctrl_if (
-      .clk_i  (clk_i),
+      // rom_ctrl port connections
+      .clk(clk_i_port),
+      .rst_n(rst_ni_port),
+      .rom_h2d(rom_tl_i_port),
+      .rom_d2h(rom_tl_o_port),
+      .regs_h2d(regs_tl_i_port),
+      .regs_d2h(regs_tl_o_port),
+      .alert_rx(alert_rx_i_port),
+      .alert_tx(alert_tx_o_port),
+      .pwrmgr_data(pwrmgr_data_o_port),
+      .keymgr_data(keymgr_data_o_port),
+      .kmac_rsp_data(kmac_data_i_port),
+      .kmac_req_data(kmac_data_o_port),
 
-      .pwrmgr_data_o_i (pwrmgr_data),
-      .keymgr_data_o_i (keymgr_data),
-
+      // Specific ports for communicating with tasks defined above
       .override_bus_rom_idx_o   (override_bus_rom_idx),
       .desired_bus_rom_idx_o    (desired_bus_rom_idx),
       .bus_rom_idx_overridden_i (bus_rom_idx_overridden),
@@ -175,7 +236,11 @@ interface rom_ctrl_bound_if #(
       .desired_sel_bus_qq_o     (desired_sel_bus_qq),
       .sel_bus_qq_overridden_i  (sel_bus_qq_overridden),
       .force_kmac_rsp_valid_o   (force_kmac_rsp_valid),
-      .kmac_rsp_valid_forced_i  (kmac_rsp_valid_forced)
+      .kmac_rsp_valid_forced_i  (kmac_rsp_valid_forced),
+
+      // Other status signals for rom_ctrl_if
+      .scrambling_enabled_i (!SecDisableScrambling),
+      .seen_fatal_error_i   (rom_ctrl.internal_alert)
     );
   end
 
