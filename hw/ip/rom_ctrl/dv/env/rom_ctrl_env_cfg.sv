@@ -27,8 +27,8 @@ class rom_ctrl_env_cfg extends cip_base_env_cfg #(.RAL_T(rom_ctrl_regs_reg_block
   // testing is much easier: there, the top-level has configured the size of the memory for us.
   //
   // These are the names of the RAL to use for block-level and chip-level tests, respectively.
-  local string m_block_level_rom_ral_name = "rom_ctrl_prim_reg_block";
-  local string m_chip_level_rom_ral_name  = "rom_ctrl_rom_reg_block";
+  local static string m_block_level_rom_ral_name = "rom_ctrl_prim_reg_block";
+  local static string m_chip_level_rom_ral_name  = "rom_ctrl_rom_reg_block";
 
   // An interface bound into the rom_ctrl_compare module
   virtual rom_ctrl_compare_if compare_vif;
@@ -92,6 +92,9 @@ class rom_ctrl_env_cfg extends cip_base_env_cfg #(.RAL_T(rom_ctrl_regs_reg_block
 
   // Read the expected digest from the top DIGEST_SIZE bits of ROM (through a backdoor)
   extern function bit [DIGEST_SIZE-1:0] get_expected_digest();
+
+  // Return the name used for the ROM register block in this environment
+  extern static function string get_rom_ral_name(bit block_level);
 
   // Control the device-side delay for the kmac app agent that talks to the dut. If it is large,
   // rom_ctrl will spend all its time waiting for kmac to accept words that rom_ctrl is trying to
@@ -244,6 +247,10 @@ function bit [DIGEST_SIZE-1:0] rom_ctrl_env_cfg::get_expected_digest();
   end
 
   return digest;
+endfunction
+
+function string rom_ctrl_env_cfg::get_rom_ral_name(bit block_level);
+  return block_level ? m_block_level_rom_ral_name : m_chip_level_rom_ral_name;
 endfunction
 
 constraint rom_ctrl_env_cfg::rsp_delay_max_c {

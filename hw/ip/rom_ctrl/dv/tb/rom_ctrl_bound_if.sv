@@ -23,27 +23,26 @@ interface rom_ctrl_bound_if #(
   parameter bit Bound = 0,
   parameter bit SecDisableScrambling = 0
 ) (
-  wire clk_i,
-  wire rst_ni
+  // Connections to ports of rom_ctrl. These are all wires and some are driven by u_rom_ctrl_if
+  // (inside this interface) when in active mode.
+  inout wire                             clk,
+  inout wire                             rst_n,
+  inout wire tlul_pkg::tl_h2d_t          rom_h2d,
+  input wire tlul_pkg::tl_d2h_t          rom_d2h,
+  inout wire tlul_pkg::tl_h2d_t          regs_h2d,
+  input wire tlul_pkg::tl_d2h_t          regs_d2h,
+  inout wire prim_alert_pkg::alert_rx_t  alert_rx,
+  input wire prim_alert_pkg::alert_tx_t  alert_tx,
+  input wire rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data,
+  input wire rom_ctrl_pkg::keymgr_data_t keymgr_data,
+  input wire kmac_pkg::app_req_t         kmac_req_data,
+  inout wire kmac_pkg::app_rsp_t         kmac_rsp_data
 );
   if (Bound) begin : gen_bound
-    // The pwrmgr_data_o output port from rom_ctrl. When scrambling is enabled, this is computed by
-    // the checker FSM at gen_fsm_scramble_enabled.u_checker_fsm. If not, this is a constant
-    // (PWRMGR_DATA_DEFAULT).
-    rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data;
-
-    // The keymgr_data_o output port from rom_ctrl. When scrambling is enabled, this is computed by
-    // the checker FSM at gen_fsm_scramble_enabled.u_checker_fsm. If not, this is a constant
-    // ('{data: {128{2'b10}}, valid: 1'b1}).
-    rom_ctrl_pkg::keymgr_data_t keymgr_data;
-
     bit force_kmac_rsp_valid;
     bit kmac_rsp_valid_forced;
 
     if (!SecDisableScrambling) begin : gen_enable_scrambling
-      assign pwrmgr_data = gen_fsm_scramble_enabled.u_checker_fsm.pwrmgr_data_o;
-      assign keymgr_data = gen_fsm_scramble_enabled.u_checker_fsm.keymgr_data_o;
-
       // Force a signal as if kmac_data_i.rsp_valid had been overridden to be high for a cycle.
       //
       // Start this override on a posedge of force_kmac_rsp_valid. The override lasts until the next
@@ -61,9 +60,6 @@ interface rom_ctrl_bound_if #(
         end
       end
     end else begin : gen_disable_scrambling
-      assign pwrmgr_data = rom_ctrl_pkg::PWRMGR_DATA_DEFAULT;
-      assign keymgr_data = '{data: {128{2'b10}}, valid: 1'b1};
-
       // Respond to force_kmac_rsp_valid with kmac_rsp_valid_forced in the same way as the code above
       // does when scrambling is enabled.
       initial begin
@@ -98,14 +94,14 @@ interface rom_ctrl_bound_if #(
         fork : isolation_fork0 begin
           fork
             wait(u_tl_adapter_rom.tl_i.a_valid);
-            wait(!rst_ni);
+            wait(!rst_n);
           join_any
           disable fork;
         end join
 
         // If reset has not been asserted, a_valid must have been asserted. Override the address
         // coming out of the TL adapter that is being addressed by the A channel we've just seen.
-        if (rst_ni) begin
+        if (rst_n) begin
           force u_tl_adapter_rom.addr_o = desired_bus_rom_idx;
 
           // Wait until the valid signal from the A channel drops again, showing that the A channel
@@ -113,7 +109,7 @@ interface rom_ctrl_bound_if #(
           fork : isolation_fork begin
             fork
               wait(!u_tl_adapter_rom.tl_i.a_valid);
-              wait(!rst_ni);
+              wait(!rst_n);
             join_any
             disable fork;
           end join
@@ -155,19 +151,29 @@ interface rom_ctrl_bound_if #(
     task static wait_n_clk_or_rst();
       fork : isolation_fork begin
         fork
-          @(negedge clk_i);
-          wait(!rst_ni);
+          @(negedge clk);
+          wait(!rst_n);
         join_any
         disable fork;
       end join
     endtask
 
     rom_ctrl_if u_rom_ctrl_if (
-      .clk_i  (clk_i),
+      // rom_ctrl port connections
+      .clk,
+      .rst_n,
+      .rom_h2d,
+      .rom_d2h,
+      .regs_h2d,
+      .regs_d2h,
+      .alert_rx,
+      .alert_tx,
+      .pwrmgr_data,
+      .keymgr_data,
+      .kmac_req_data,
+      .kmac_rsp_data,
 
-      .pwrmgr_data_o_i (pwrmgr_data),
-      .keymgr_data_o_i (keymgr_data),
-
+      // Specific ports for communicating with tasks defined above
       .override_bus_rom_idx_o   (override_bus_rom_idx),
       .desired_bus_rom_idx_o    (desired_bus_rom_idx),
       .bus_rom_idx_overridden_i (bus_rom_idx_overridden),
@@ -175,7 +181,11 @@ interface rom_ctrl_bound_if #(
       .desired_sel_bus_qq_o     (desired_sel_bus_qq),
       .sel_bus_qq_overridden_i  (sel_bus_qq_overridden),
       .force_kmac_rsp_valid_o   (force_kmac_rsp_valid),
-      .kmac_rsp_valid_forced_i  (kmac_rsp_valid_forced)
+      .kmac_rsp_valid_forced_i  (kmac_rsp_valid_forced),
+
+      // Other status signals for rom_ctrl_if
+      .scrambling_enabled_i (!SecDisableScrambling),
+      .seen_fatal_error_i   (rom_ctrl.internal_alert)
     );
   end
 
