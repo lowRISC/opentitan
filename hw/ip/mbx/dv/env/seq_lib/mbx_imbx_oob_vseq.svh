@@ -38,5 +38,4 @@ function void mbx_imbx_oob_vseq::randomize_mbx_config();
                       ((mbx_config.ibmbx_limit_addr - mbx_config.ibmbx_base_addr) / 4) + 1,
                       mbx_config.request_dwords),
             UVM_MEDIUM)
-  p_expect_error = 1'b1;
 endfunction : randomize_mbx_config

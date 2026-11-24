@@ -84,8 +84,5 @@ task mbx_doe_intr_vseq::do_doe_intr_stimulus();
       m_num_intr_status_clears++;
     end
   endcase
-  // The scoreboard checks the DOE fields. soc_status_rd would also compare busy across its two
-  // reads, which an RDATA write still in flight can change in between.
-  csr_rd(m_mbx_soc_ral.soc_status, data);
-  csr_rd(ral.status, data);
+  soc_status_rd(data);
 endtask : do_doe_intr_stimulus
