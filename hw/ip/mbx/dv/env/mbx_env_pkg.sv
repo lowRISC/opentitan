@@ -39,7 +39,7 @@ package mbx_env_pkg;
   // Mailbox specification is in terms of 32-bit DWORDs.
   typedef bit [31:0] mbx_dword_t;
 
-  `include "mbx_seq_item.sv"
+  `include "mbx_seq_item.svh"
 
 
   typedef int unsigned uint_t;
@@ -59,11 +59,11 @@ package mbx_env_pkg;
   // functions
 
   // package sources
-  `include "mbx_env_cfg.sv"
-  `include "mbx_env_cov.sv"
-  `include "mbx_virtual_sequencer.sv"
-  `include "mbx_scoreboard.sv"
-  `include "mbx_env.sv"
-  `include "mbx_vseq_list.sv"
+  `include "mbx_env_cfg.svh"
+  `include "mbx_env_cov.svh"
+  `include "mbx_virtual_sequencer.svh"
+  `include "mbx_scoreboard.svh"
+  `include "mbx_env.svh"
+  `include "mbx_vseq_list.svh"
 
 endpackage : mbx_env_pkg

@@ -17,6 +17,6 @@ package mbx_test_pkg;
   // functions
 
   // package sources
-  `include "mbx_base_test.sv"
+  `include "mbx_base_test.svh"
 
 endpackage : mbx_test_pkg
