@@ -17,6 +17,7 @@ filesets:
       - mbx_env_cov.svh: {is_include_file: true}
       - mbx_virtual_sequencer.svh: {is_include_file: true}
       - mbx_seq_item.svh: {is_include_file: true}
+      - mbx_predictor.svh: {is_include_file: true}
       - mbx_scoreboard.svh: {is_include_file: true}
       - mbx_env.svh: {is_include_file: true}
       - seq_lib/mbx_tl_device_seq.svh: {is_include_file: true}

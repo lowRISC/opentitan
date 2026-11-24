@@ -64,6 +64,9 @@ function void mbx_env::connect_phase(uvm_phase phase);
       scoreboard.tl_d_chan_fifos["tl_sram_d_chan"].analysis_export);
   m_tl_agent_sram.monitor.channel_dir_port.connect(
       scoreboard.tl_dir_fifos["tl_sram_dir"].analysis_export);
+  if (cfg.en_cov) begin
+    scoreboard.m_predictor.m_reg_access_port.connect(cov.m_reg_access_imp);
+  end
 
   m_doe_intr_agent.m_analysis_port.connect(scoreboard.m_doe_intr_imp);
 endfunction : connect_phase
