@@ -513,7 +513,7 @@ endtask : process_tl_access
 
 task rram_ctrl_scoreboard::process_tl_core_access(tl_seq_item item, uvm_reg_addr_t csr_addr,
                                                   tl_phase_e tl_phase);
-  if (is_mem_addr(item.a_addr, ral)) begin
+  if (is_tl_mem_addr(item.a_addr, ral)) begin
     on_mem_access(item, tl_phase, ral.default_map.get_mem_by_offset(csr_addr));
   end else begin
     uvm_reg csr = ral.default_map.get_reg_by_offset(csr_addr);

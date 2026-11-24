@@ -22,6 +22,7 @@ filesets:
     files:
       - cip_base_pkg.sv
       - cip_macros.svh: {is_include_file: true}
+      - cip_tl_access_err.svh: {is_include_file: true}
       - cip_base_env_cfg.sv: {is_include_file: true}
       - cip_base_env_cov.sv: {is_include_file: true}
       - cip_base_virtual_sequencer.sv: {is_include_file: true}

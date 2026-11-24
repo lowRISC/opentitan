@@ -127,7 +127,7 @@ class i3c_scoreboard extends cip_base_scoreboard #(
   virtual task process_mem_write(tl_seq_item item, string ral_name);
     dv_base_reg_block block     = cfg.ral_models[ral_name];
     uvm_reg_addr_t    norm_addr = block.get_normalized_addr(item.a_addr);
-    dv_base_mem       mem       = get_mem_at_addr(block, norm_addr);
+    dv_base_mem       mem       = get_tl_mem_at_addr(block, norm_addr);
 
     if (mem == null || is_queue_port(mem)) return;
 
@@ -151,7 +151,7 @@ class i3c_scoreboard extends cip_base_scoreboard #(
   endtask
 
   virtual function void mem_compare(string ral_name, uvm_reg_addr_t addr, tl_seq_item item);
-    dv_base_mem    mem      = get_mem_at_addr(cfg.ral_models[ral_name], addr);
+    dv_base_mem    mem      = get_tl_mem_at_addr(cfg.ral_models[ral_name], addr);
     uvm_reg_data_t bit_mask = '1;
     uvm_reg_addr_t word_idx;
 

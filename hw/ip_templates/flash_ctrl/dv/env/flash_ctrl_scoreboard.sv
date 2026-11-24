@@ -217,7 +217,7 @@ class flash_ctrl_scoreboard #(
 
     if (skip_read_check) do_read_check = 0;
 
-    mem_addr = is_mem_addr(item.a_addr, cfg.ral_models[ral_name]);
+    mem_addr = is_tl_mem_addr(item.a_addr, cfg.ral_models[ral_name]);
 
     if (mem_addr || (csr != null && !cfg.dir_rd_in_progress)) begin
       // if incoming access is a write to a valid csr, then make updates right away.
