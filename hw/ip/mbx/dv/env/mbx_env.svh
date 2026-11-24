@@ -57,13 +57,17 @@ function void mbx_env::connect_phase(uvm_phase phase);
 
   virtual_sequencer.tl_sequencer_sram_h = m_tl_agent_sram.sequencer;
 
-  // Connect tl_agent monitor ports to scoreboard analysis FIFOs.
-  m_tl_agent_sram.monitor.a_chan_port.connect(
-      scoreboard.tl_a_chan_fifos["tl_sram_a_chan"].analysis_export);
-  m_tl_agent_sram.monitor.d_chan_port.connect(
-      scoreboard.tl_d_chan_fifos["tl_sram_d_chan"].analysis_export);
-  m_tl_agent_sram.monitor.channel_dir_port.connect(
-      scoreboard.tl_dir_fifos["tl_sram_dir"].analysis_export);
+  // The predictor takes the traffic of the three TL-UL ports
+  m_tl_agents[cfg.ral.get_type_name()].monitor.a_chan_port.connect(
+      scoreboard.m_predictor.m_core_a_chan_imp);
+  m_tl_agents[cfg.ral.get_type_name()].monitor.d_chan_port.connect(
+      scoreboard.m_predictor.m_core_d_chan_imp);
+  m_tl_agents[cfg.mbx_soc_ral_name].monitor.a_chan_port.connect(
+      scoreboard.m_predictor.m_soc_a_chan_imp);
+  m_tl_agents[cfg.mbx_soc_ral_name].monitor.d_chan_port.connect(
+      scoreboard.m_predictor.m_soc_d_chan_imp);
+  m_tl_agent_sram.monitor.a_chan_port.connect(scoreboard.m_predictor.m_sram_a_chan_imp);
+  m_tl_agent_sram.monitor.d_chan_port.connect(scoreboard.m_predictor.m_sram_d_chan_imp);
   if (cfg.en_cov) begin
     scoreboard.m_predictor.m_reg_access_port.connect(cov.m_reg_access_imp);
   end
