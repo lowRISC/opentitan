@@ -254,8 +254,8 @@ class mbx_predictor extends uvm_component;
   extern function void write_sram_a_chan(tl_seq_item item);
   extern function void write_sram_d_chan(tl_seq_item item);
 
-  // Whether the model takes an access on a register interface. The scoreboard compares only while
-  // en_scb is set, and the mailbox does not act on an access that is a TL-UL error.
+  // Whether the model takes an access on a register interface. The mailbox does not act on an
+  // access that is a TL-UL error.
   extern local function bit takes_reg_access(tl_seq_item item, dv_base_reg_block block);
 
   // The value of a core interrupt pin that a sample at time t sees, which excludes any event at t
@@ -436,7 +436,7 @@ task mbx_predictor::run_phase(uvm_phase phase);
   // an access is using, which predict() must not change, follows on a later clock edge.
   forever begin
     @(negedge cfg.clk_rst_vif.clk);
-    if (cfg.en_scb && cfg.clk_rst_vif.rst_n) begin
+    if (cfg.clk_rst_vif.rst_n) begin
       sync_mirrors();
     end
   end
@@ -475,9 +475,6 @@ function void mbx_predictor::write_sram_d_chan(tl_seq_item item);
 endfunction : write_sram_d_chan
 
 function bit mbx_predictor::takes_reg_access(tl_seq_item item, dv_base_reg_block block);
-  if (!cfg.en_scb) begin
-    return 1'b0;
-  end
   // cip_base_scoreboard::predict_tl_err finds the same errors, and also treats every access as one
   // while tl_mem_access_gated is set
   return !(is_tl_access_err(item, block) || cfg.tl_mem_access_gated);
@@ -1493,10 +1490,6 @@ function void mbx_predictor::process_tl_mbx_mem_access(tl_seq_item item, tl_chan
   bit addr_phase_write = (write && channel == AddrChannel);
   bit data_phase_read  = (!write && channel == DataChannel);
   bit data_phase_write = (write && channel == DataChannel);
-
-  if (!cfg.en_scb) begin
-    return;
-  end
 
   `uvm_info(`gfn, "process_tl_mbx_mem_access -- Start", UVM_DEBUG)
   if (addr_phase_read || addr_phase_write) begin
