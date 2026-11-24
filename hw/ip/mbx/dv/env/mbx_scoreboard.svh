@@ -115,6 +115,9 @@ function void mbx_scoreboard::write_read_exp(mbx_read_exp_t exp);
   // The expected bits outside the fields, with x on the field bits
   logic [top_pkg::TL_DW-1:0] other_bits = exp.d_data;
 
+  if (!cfg.en_scb) begin
+    return;
+  end
   if (exp.csr == null) begin
     if ((exp.item.d_data ==? exp.d_data) !== 1'b1) begin
       `uvm_error(`gfn, $sformatf("%0s read as 0x%0h, expected 0x%0h", exp.name, exp.item.d_data,
@@ -148,6 +151,9 @@ endfunction : write_read_exp
 function void mbx_scoreboard::write_sram_exp(mbx_sram_exp_t exp);
   bit in_range = exp.item.a_addr >= exp.range_base && exp.item.a_addr <= exp.range_limit;
 
+  if (!cfg.en_scb) begin
+    return;
+  end
   if (exp.channel == AddrChannel) begin
     // Check for integrity error on Address
     void'(exp.item.is_a_chan_intg_ok(.throw_error(1)));
@@ -176,7 +182,9 @@ function void mbx_scoreboard::write_sram_exp(mbx_sram_exp_t exp);
 endfunction : write_sram_exp
 
 function void mbx_scoreboard::write_unspecified(string msg);
-  `uvm_error(`gfn, msg)
+  if (cfg.en_scb) begin
+    `uvm_error(`gfn, msg)
+  end
 endfunction : write_unspecified
 
 task mbx_scoreboard::check_core_intr_pins_when_enabled();
@@ -300,6 +308,9 @@ endfunction : reset
 
 function void mbx_scoreboard::check_phase(uvm_phase phase);
   super.check_phase(phase);
+  if (!cfg.en_scb) begin
+    return;
+  end
   // post test checks - ensure that all local fifos and queues are empty
   if (m_predictor.ib_words_pending() > 0) begin
     `uvm_error(`gfn, $sformatf("m_ib_data_q is not empty(%0d)", m_predictor.ib_words_pending()))
