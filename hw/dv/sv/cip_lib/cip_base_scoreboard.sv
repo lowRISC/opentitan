@@ -880,8 +880,10 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
       end
     end
 
-    return (unmapped_err | mem_access_err | bus_intg_err | csr_size_err | tl_item_err |
-            write_w_instr_type_err | instr_type_err | cfg.tl_mem_access_gated | csr_fetch_err);
+    // is_tl_access_err only knows the memory rules of is_tl_mem_access_ok. Also return true for
+    // the memory errors that a derived scoreboard adds by overriding is_tl_mem_access_allowed, and
+    // while cfg.tl_mem_access_gated is set.
+    return is_tl_access_err(item, block) | mem_access_err | cfg.tl_mem_access_gated;
   endfunction
 
   // Return true if accessing size_bytes bytes starting at addr will address at least one register
