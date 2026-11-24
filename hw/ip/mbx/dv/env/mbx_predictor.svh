@@ -2,9 +2,16 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Reference model of the mailbox. It takes the traffic of the three TL-UL ports that the
-// scoreboard hands over, predicts the register models of both register interfaces, and publishes
-// what it expects of each register read and SRAM access for the scoreboard to compare.
+`uvm_analysis_imp_decl(_core_a_chan)
+`uvm_analysis_imp_decl(_core_d_chan)
+`uvm_analysis_imp_decl(_soc_a_chan)
+`uvm_analysis_imp_decl(_soc_d_chan)
+`uvm_analysis_imp_decl(_sram_a_chan)
+`uvm_analysis_imp_decl(_sram_d_chan)
+
+// Reference model of the mailbox. It takes the traffic of the three TL-UL ports from their
+// monitors, predicts the register models of both register interfaces, and publishes what it
+// expects of each register read and SRAM access for the scoreboard to compare.
 class mbx_predictor extends uvm_component;
   `uvm_component_utils(mbx_predictor)
 
@@ -14,6 +21,14 @@ class mbx_predictor extends uvm_component;
   // The register models of the core and SoC interfaces
   mbx_core_reg_block ral;
   mbx_soc_reg_block  m_mbx_soc_ral;
+
+  // The A and D channel items of the core, SoC and SRAM ports
+  uvm_analysis_imp_core_a_chan #(tl_seq_item, mbx_predictor) m_core_a_chan_imp;
+  uvm_analysis_imp_core_d_chan #(tl_seq_item, mbx_predictor) m_core_d_chan_imp;
+  uvm_analysis_imp_soc_a_chan  #(tl_seq_item, mbx_predictor) m_soc_a_chan_imp;
+  uvm_analysis_imp_soc_d_chan  #(tl_seq_item, mbx_predictor) m_soc_d_chan_imp;
+  uvm_analysis_imp_sram_a_chan #(tl_seq_item, mbx_predictor) m_sram_a_chan_imp;
+  uvm_analysis_imp_sram_d_chan #(tl_seq_item, mbx_predictor) m_sram_d_chan_imp;
 
   // What the predictor expects of each register or window read and of each SRAM access
   uvm_analysis_port #(mbx_read_exp_t) m_read_exp_port;
@@ -120,6 +135,18 @@ class mbx_predictor extends uvm_component;
 
   // Class specific methods
 
+  // Take an A or D channel item from the monitor of the core, SoC or SRAM port
+  extern function void write_core_a_chan(tl_seq_item item);
+  extern function void write_core_d_chan(tl_seq_item item);
+  extern function void write_soc_a_chan(tl_seq_item item);
+  extern function void write_soc_d_chan(tl_seq_item item);
+  extern function void write_sram_a_chan(tl_seq_item item);
+  extern function void write_sram_d_chan(tl_seq_item item);
+
+  // Whether the model takes an access on a register interface. The scoreboard compares only while
+  // en_scb is set, and the mailbox does not act on an access that is a TL-UL error.
+  extern local function bit takes_reg_access(tl_seq_item item, dv_base_reg_block block);
+
   // DOE_INTR_STATUS as seen by a register read or a sample of doe_intr_o at time t, which excludes
   // any event at t
   extern function bit doe_intr_exp(realtime t = $realtime);
@@ -186,11 +213,58 @@ function void mbx_predictor::build_phase(uvm_phase phase);
   ral = cfg.ral;
   `downcast(m_mbx_soc_ral, cfg.ral_models[cfg.mbx_soc_ral_name])
 
+  m_core_a_chan_imp  = new("m_core_a_chan_imp", this);
+  m_core_d_chan_imp  = new("m_core_d_chan_imp", this);
+  m_soc_a_chan_imp   = new("m_soc_a_chan_imp", this);
+  m_soc_d_chan_imp   = new("m_soc_d_chan_imp", this);
+  m_sram_a_chan_imp  = new("m_sram_a_chan_imp", this);
+  m_sram_d_chan_imp  = new("m_sram_d_chan_imp", this);
   m_read_exp_port    = new("m_read_exp_port", this);
   m_sram_exp_port    = new("m_sram_exp_port", this);
   m_reg_access_port  = new("m_reg_access_port", this);
   m_unspecified_port = new("m_unspecified_port", this);
 endfunction : build_phase
+
+function void mbx_predictor::write_core_a_chan(tl_seq_item item);
+  if (takes_reg_access(item, ral)) begin
+    process_tl_mbx_core_access(item, AddrChannel);
+  end
+endfunction : write_core_a_chan
+
+function void mbx_predictor::write_core_d_chan(tl_seq_item item);
+  if (takes_reg_access(item, ral)) begin
+    process_tl_mbx_core_access(item, DataChannel);
+  end
+endfunction : write_core_d_chan
+
+function void mbx_predictor::write_soc_a_chan(tl_seq_item item);
+  if (takes_reg_access(item, m_mbx_soc_ral)) begin
+    process_tl_mbx_soc_access(item, AddrChannel);
+  end
+endfunction : write_soc_a_chan
+
+function void mbx_predictor::write_soc_d_chan(tl_seq_item item);
+  if (takes_reg_access(item, m_mbx_soc_ral)) begin
+    process_tl_mbx_soc_access(item, DataChannel);
+  end
+endfunction : write_soc_d_chan
+
+function void mbx_predictor::write_sram_a_chan(tl_seq_item item);
+  process_tl_mbx_mem_access(item, AddrChannel);
+endfunction : write_sram_a_chan
+
+function void mbx_predictor::write_sram_d_chan(tl_seq_item item);
+  process_tl_mbx_mem_access(item, DataChannel);
+endfunction : write_sram_d_chan
+
+function bit mbx_predictor::takes_reg_access(tl_seq_item item, dv_base_reg_block block);
+  if (!cfg.en_scb) begin
+    return 1'b0;
+  end
+  // cip_base_scoreboard::predict_tl_err finds the same errors, and also treats every access as one
+  // while tl_mem_access_gated is set
+  return !(is_tl_access_err(item, block) || cfg.tl_mem_access_gated);
+endfunction : takes_reg_access
 
 function bit mbx_predictor::doe_intr_exp(realtime t = $realtime);
   return (t <= m_doe_intr_step_time) ? m_doe_intr_before_step : doe_intr_after_step();

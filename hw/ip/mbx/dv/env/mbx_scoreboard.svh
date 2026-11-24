@@ -79,7 +79,8 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   // Run check_doe_intr_pins_when_enabled while the scoreboard is enabled and out of reset
   extern local task check_doe_intr_pins();
 
-  // Hand an access on a register interface to the predictor
+  // The predictor takes the TL-UL traffic of both register interfaces from the monitors, so the
+  // accesses that cip_base_scoreboard hands over need nothing more
   extern virtual task process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
 
   // Return the model to its state after a reset
@@ -101,11 +102,6 @@ function void mbx_scoreboard::build_phase(uvm_phase phase);
   m_read_exp_imp    = new("m_read_exp_imp", this);
   m_sram_exp_imp    = new("m_sram_exp_imp", this);
   m_unspecified_imp = new("m_unspecified_imp", this);
-
-  // Create analysis FIFOs to receive items from the SRAM tl_agent monitor.
-  tl_a_chan_fifos["tl_sram_a_chan"] = new("tl_sram_a_chan", this);
-  tl_d_chan_fifos["tl_sram_d_chan"] = new("tl_sram_d_chan", this);
-  tl_dir_fifos["tl_sram_dir"] = new("tl_sram_dir", this);
 endfunction : build_phase
 
 function void mbx_scoreboard::connect_phase(uvm_phase phase);
@@ -286,36 +282,7 @@ endtask : check_doe_intr_pins
 
 task mbx_scoreboard::run_phase(uvm_phase phase);
   super.run_phase(phase);
-  // We need a process to monitor the TL-UL traffic on the SRAM port.
-  //
-  // TODO: Since we expect combinational responses and therefore the A/D items arrive
-  // unsequenced, we should probably change this to be simply two independent processes at some
-  // point, and neither process need concern itself with the `dir_fifo`.
   fork
-    begin
-      uvm_tlm_analysis_fifo#(tl_seq_item) a_chan_fifo = tl_a_chan_fifos["tl_sram_a_chan"];
-      uvm_tlm_analysis_fifo#(tl_seq_item) d_chan_fifo = tl_d_chan_fifos["tl_sram_d_chan"];
-      uvm_tlm_analysis_fifo#(tl_channels_e) dir_fifo  = tl_dir_fifos["tl_sram_dir"];
-
-      forever begin
-        tl_seq_item   item;
-        tl_channels_e dir;
-
-        dir_fifo.get(dir);
-        case (dir)
-          AddrChannel: begin
-            `DV_CHECK_FATAL(a_chan_fifo.try_get(item),
-                            "dir_fifo pointed at A channel, but a_chan_fifo empty")
-          end
-          DataChannel: begin
-            `DV_CHECK_FATAL(d_chan_fifo.try_get(item),
-                            "dir_fifo pointed at D channel, but d_chan_fifo empty")
-          end
-          default: `dv_fatal($sformatf("Invalid direction %p from tl_agent monitor", dir))
-        endcase
-        m_predictor.process_tl_mbx_mem_access(item, dir);
-      end
-    end
     check_doe_intr_pins();
     // TODO: Re-enable interrupt checking once scoreboard is fully functional
     //  monitor_core_interrupt();
@@ -324,11 +291,6 @@ task mbx_scoreboard::run_phase(uvm_phase phase);
 endtask : run_phase
 
 task mbx_scoreboard::process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
-  case (ral_name)
-    RAL_T::type_name:     m_predictor.process_tl_mbx_core_access(item, channel);
-    cfg.mbx_soc_ral_name: m_predictor.process_tl_mbx_soc_access(item, channel);
-    default: `uvm_fatal(`gfn, $sformatf("Invalid RAL: %0s", ral_name))
-  endcase
 endtask : process_tl_access
 
 function void mbx_scoreboard::reset(string kind = "HARD");
