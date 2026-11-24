@@ -531,7 +531,6 @@ function void mbx_predictor::process_tl_mbx_core_access(tl_seq_item item, tl_cha
     end
     m_read_exp_port.write('{item: item, csr: csr, name: csr.get_name(), d_data: exp_data});
     m_reg_access_port.write('{item: item, csr: csr, presented: 1'b0});
-    void'(csr.predict(.value(item.d_data), .kind(UVM_PREDICT_READ)));
   end
 
   `uvm_info(`gfn, "process_tl_mbx_core_access -- End", UVM_DEBUG)
@@ -717,7 +716,6 @@ function void mbx_predictor::process_tl_mbx_soc_access(tl_seq_item item, tl_chan
       end
       m_read_exp_port.write('{item: item, csr: csr, name: csr.get_name(), d_data: exp_data});
       m_reg_access_port.write('{item: item, csr: csr, presented: 1'b0});
-      void'(csr.predict(.value(item.d_data), .kind(UVM_PREDICT_READ)));
     end else begin
       // DUT has two memory windows on the SoC TL-UL:
       // - WDATA transfers the request from the SoC to the RoT.
