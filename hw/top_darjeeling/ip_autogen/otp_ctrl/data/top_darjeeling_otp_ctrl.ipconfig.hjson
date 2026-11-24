@@ -2203,6 +2203,7 @@
     topname: darjeeling
     uniquified_modules: {}
     module_instance_name: otp_ctrl
+    macro_backend: otp_macro
     num_sram_key_req_slots: 4
   }
 }
