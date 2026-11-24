@@ -181,7 +181,8 @@ class mbx_env_cov extends cip_base_env_cov #(.CFG_T(mbx_env_cfg));
   extern function void write_reg_access(mbx_reg_access_t acc);
 
   // Sample the covergroups of a register access on the core interface
-  extern local function void sample_core_access(tl_seq_item item, uvm_reg csr);
+  extern local function void sample_core_access(tl_seq_item item, uvm_reg csr,
+                                                bit [MbxCoreError:0] intr_state);
 
   // Sample the covergroups of a register access on the SoC interface
   extern local function void sample_soc_access(tl_seq_item item, uvm_reg csr, bit presented);
@@ -213,19 +214,19 @@ function void mbx_env_cov::write_reg_access(mbx_reg_access_t acc);
   if (acc.csr.get_parent() == m_mbx_soc_ral) begin
     sample_soc_access(acc.item, acc.csr, acc.presented);
   end else begin
-    sample_core_access(acc.item, acc.csr);
+    sample_core_access(acc.item, acc.csr, acc.intr_state);
   end
 endfunction : write_reg_access
 
-function void mbx_env_cov::sample_core_access(tl_seq_item item, uvm_reg csr);
+function void mbx_env_cov::sample_core_access(tl_seq_item item, uvm_reg csr,
+                                              bit [MbxCoreError:0] intr_state);
   mbx_core_reg_block ral = cfg.ral;
 
   if (item.is_write()) begin
     case (csr.get_name())
       "intr_test": begin
-        // Sample tested interrupts.
+        // Sample tested interrupts, with INTR_STATE as the write left it
         uvm_reg_data_t intr_enable = `gmv(ral.intr_enable);
-        uvm_reg_data_t intr_state  = `gmv(ral.intr_state);
 
         foreach (item.a_data[i]) begin
           intr_test_cg.sample(i, item.a_data[i], intr_enable[i], intr_state[i]);

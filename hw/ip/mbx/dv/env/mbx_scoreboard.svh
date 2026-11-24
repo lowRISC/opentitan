@@ -17,9 +17,6 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   // Reference model of the mailbox, whose predictions the scoreboard compares with the DUT
   mbx_predictor m_predictor;
 
-  bit exp_mbx_core_irq;
-  bit exp_mbx_core_irq_q[$];
-
   // Current DOE interrupt enable configuration, as reported through the doe_intr_en_o port.
   local bit m_doe_intr_enabled;
 
@@ -55,11 +52,13 @@ class mbx_scoreboard extends cip_base_scoreboard #(
   // visible until the specification settles it
   extern function void write_unspecified(string msg);
 
-  // Check the mbx_ready pin against the model on every change of the interrupt pins
-  extern virtual task monitor_core_interrupt();
+  // Compare the core interrupt pins with INTR_STATE and INTR_ENABLE on every clock edge. The pins
+  // are registered, so after the edge at time t they show the state and enables from before the
+  // events of that edge.
+  extern local task check_core_intr_pins_when_enabled();
 
-  // Check the mbx_ready pin against each change queued in exp_mbx_core_irq_q
-  extern virtual task monitor_exp_core_interrupts();
+  // Run check_core_intr_pins_when_enabled while the scoreboard is enabled and out of reset
+  extern local task check_core_intr_pins();
 
   // Take an item from the DOE interrupt monitor, a change of doe_intr_en_o or of doe_intr_o
   extern function void write_doe_intr(uvm_sequence_item item);
@@ -167,56 +166,56 @@ function void mbx_scoreboard::write_sram_exp(mbx_sram_exp_t exp);
         `DV_CHECK_EQ(exp.item.a_data, exp.data,
                      "Bus data doesn't match with data written to WDATA")
       end
+    end else begin
+      `DV_CHECK_EQ(in_range, 1,
+        $sformatf("Address('h%0h) out of outbound mailbox address ranges", exp.item.a_addr))
+      `DV_CHECK_EQ(exp.valid, 1, "Illegal read from memory when obdwcnt is 0")
+      `DV_CHECK_EQ(exp.item.a_addr, exp.addr, "Incorrect address seen on the read to SRAM")
     end
-  end else begin
-    `DV_CHECK_EQ(in_range, 1,
-      $sformatf("Address('h%0h) out of outbound mailbox address ranges", exp.item.a_addr))
-    `DV_CHECK_EQ(exp.valid, 1, "Illegal read from memory when obdwcnt is 0")
-    `DV_CHECK_EQ(exp.item.a_addr, exp.addr, "Incorrect address seen on the read to SRAM")
   end
 endfunction : write_sram_exp
 
 function void mbx_scoreboard::write_unspecified(string msg);
-  `uvm_error("doe_intr_unspecified", msg)
+  `uvm_error(`gfn, msg)
 endfunction : write_unspecified
 
-
-task mbx_scoreboard::monitor_core_interrupt();
-  `uvm_info(`gfn, "monitor_core_interrupt -- Start", UVM_DEBUG)
-  // `DV_CHECK_CASE_EQ(exp_mbx_core_irq, cfg.intr_vif.pins, "Default state of interrupt pin is 0")
+task mbx_scoreboard::check_core_intr_pins_when_enabled();
   forever begin
-    @(cfg.intr_vif.pins);
-    `uvm_info(`gfn, $sformatf("Change in interrupt pin('b%b)", cfg.intr_vif.pins), UVM_LOW)
-    `DV_CHECK_CASE_EQ(exp_mbx_core_irq, cfg.intr_vif.pins[MbxCoreReady],
-                      "Exp. interrupt doesn't match actual")
+    realtime sample_time;
+
+    @(posedge cfg.clk_rst_vif.clk);
+    sample_time = $realtime;
+    @(negedge cfg.clk_rst_vif.clk);
+    for (int i = 0; i <= MbxCoreError; i++) begin
+      mbx_core_intr_e intr = mbx_core_intr_e'(i);
+      bit exp = m_predictor.core_intr_pin_exp(intr, sample_time);
+
+      if (exp != cfg.intr_vif.pins[i]) begin
+        `uvm_error("core_intr",
+                   $sformatf({"Interrupt %0s had an unexpected value at %0t. Seen: %0b; ",
+                              "expected: %0b."},
+                             intr.name(), sample_time, cfg.intr_vif.pins[i], exp))
+      end
+    end
   end
-  `uvm_info(`gfn, "monitor_core_interrupt -- End", UVM_DEBUG)
-endtask : monitor_core_interrupt
+endtask : check_core_intr_pins_when_enabled
 
-task mbx_scoreboard::monitor_exp_core_interrupts();
-  `uvm_info(`gfn, "monitor_exp_core_interrupts -- Start", UVM_DEBUG)
-  fork
-   forever begin
-     bit exp_irq;
-
-     wait (exp_mbx_core_irq_q.size() != 0);
-     exp_irq = exp_mbx_core_irq_q.pop_front();
-     if (exp_irq == 1) begin
-       cfg.clk_rst_vif.wait_n_clks(2);
-       `DV_CHECK_EQ(exp_irq, cfg.intr_vif.pins[MbxCoreReady],
-                    "Expecting interrupt pin to go high")
-     end
-     if (exp_irq == 0) begin
-       // TODO: Earlier it was set to '1', updating it to larger value for the RTL change
-       // to go, reduce it once the RTL is fixed.
-       cfg.clk_rst_vif.wait_n_clks(5);
-       `DV_CHECK_EQ(exp_irq, cfg.intr_vif.pins[MbxCoreReady], "Expecting interrupt pin to go low")
-     end
-   end
-  join_none
-  wait fork;
-  `uvm_info(`gfn, "monitor_exp_core_interrupts -- End", UVM_DEBUG)
-endtask : monitor_exp_core_interrupts
+task mbx_scoreboard::check_core_intr_pins();
+  forever begin
+    wait (cfg.en_scb && cfg.clk_rst_vif.rst_n);
+    fork : isolation_fork begin
+      fork
+        begin : wait_for_disable
+          wait (!(cfg.en_scb && cfg.clk_rst_vif.rst_n));
+        end : wait_for_disable
+        begin : check_pins
+          check_core_intr_pins_when_enabled();
+        end : check_pins
+      join_any
+      disable fork;
+    end join : isolation_fork
+  end
+endtask : check_core_intr_pins
 
 function void mbx_scoreboard::write_doe_intr(uvm_sequence_item item);
   doe_intr_config_seq_item cfg_item;
@@ -248,6 +247,7 @@ task mbx_scoreboard::check_doe_intr_pins_when_enabled();
     @(posedge cfg.clk_rst_vif.clk);
     sample_time = $realtime;
     @(negedge cfg.clk_rst_vif.clk);
+    // doe_intr_o follows DOE_INTR_STATUS whatever DOE_INTR_EN says (theory of operation)
     exp_intr    = m_predictor.doe_intr_exp(sample_time);
     exp_intr_en = m_predictor.doe_en_exp(sample_time)[0];
     if (m_doe_intr_state != exp_intr) begin
@@ -284,9 +284,7 @@ task mbx_scoreboard::run_phase(uvm_phase phase);
   super.run_phase(phase);
   fork
     check_doe_intr_pins();
-    // TODO: Re-enable interrupt checking once scoreboard is fully functional
-    //  monitor_core_interrupt();
-    //  monitor_exp_core_interrupts();
+    check_core_intr_pins();
   join
 endtask : run_phase
 
@@ -296,7 +294,6 @@ endtask : process_tl_access
 function void mbx_scoreboard::reset(string kind = "HARD");
   super.reset(kind);
   m_predictor.reset(kind);
-  exp_mbx_core_irq = 0;
   m_doe_intr_state = 1'b0;
   m_doe_intr_enabled = 1'b0;
 endfunction : reset
@@ -309,8 +306,5 @@ function void mbx_scoreboard::check_phase(uvm_phase phase);
   end
   if (m_predictor.ob_words_pending() > 0) begin
     `uvm_error(`gfn, $sformatf("m_ob_data_q is not empty(%0d)", m_predictor.ob_words_pending()))
-  end
-  if(exp_mbx_core_irq_q.size() > 0) begin
-    `uvm_error(`gfn, $sformatf("exp_mbx_core_irq_q is not empty(%0d)", exp_mbx_core_irq_q.size()))
   end
 endfunction : check_phase
