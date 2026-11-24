@@ -499,6 +499,8 @@
       // sram_ctrl_meta and the Ibex icache.
       ipgen_params: {
         num_sram_key_req_slots: 5
+        // The OTP macro interface of otp_ctrl is served by the OTP region of rram_ctrl.
+        macro_backend: "rram_ctrl"
       }
     },
     { name: "lc_ctrl",

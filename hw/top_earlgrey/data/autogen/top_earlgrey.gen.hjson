@@ -2671,6 +2671,7 @@
       ipgen_params:
       {
         num_sram_key_req_slots: 5
+        macro_backend: rram_ctrl
       }
       domain: Main
       clock_connections:
