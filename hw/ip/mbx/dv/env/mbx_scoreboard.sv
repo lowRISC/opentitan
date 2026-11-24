@@ -594,7 +594,7 @@ function void mbx_scoreboard::process_tl_mbx_core_access(tl_seq_item item, tl_ch
             .busy(get_field_val(ral.status.busy, item.d_data)),
             .sys_intr_state(get_field_val(ral.status.sys_intr_state, item.d_data)),
             .sys_intr_enable(get_field_val(ral.status.sys_intr_enable, item.d_data)),
-            .sys_async_enable(get_field_val(ral.status.busy, item.d_data)));
+            .sys_async_enable(get_field_val(ral.status.sys_async_enable, item.d_data)));
         end
         // TODO: the scoreboard cannot check busy yet
         do_read_check = 1'b0;
@@ -829,7 +829,7 @@ function void mbx_scoreboard::process_tl_mbx_soc_access(tl_seq_item item, tl_cha
           if (cfg.en_cov) begin
             // Collect coverage for the observed DUT status indicators.
             cov.soc_status_cg.sample(
-              .busy(get_field_val(m_mbx_soc_ral.soc_status.ready, item.d_data)),
+              .busy(get_field_val(m_mbx_soc_ral.soc_status.busy, item.d_data)),
               .doe_intr_status(get_field_val(m_mbx_soc_ral.soc_status.doe_intr_status,
                                              item.d_data)),
               .error(get_field_val(m_mbx_soc_ral.soc_status.error, item.d_data)),
