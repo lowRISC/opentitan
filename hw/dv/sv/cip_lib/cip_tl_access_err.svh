@@ -213,3 +213,29 @@ function automatic bit is_tl_csr_write_size_gte_csr_width(tl_seq_item       item
   missing_lanes = req_byte_lanes & ~item.a_mask;
   return ~|missing_lanes;
 endfunction : is_tl_csr_write_size_gte_csr_width
+
+// Return true if the device should reject the A channel access of item: answer it with d_error, or
+// ignore it if the address is unmapped and block allows unmapped accesses. A model of block must
+// not apply such an access to its registers or memories. The rules are those common to every
+// comportable block: an unmapped address, bad command or data integrity, a CSR write narrower than
+// the register, a TL-UL protocol error, a fetch from a register, a memory access the memory does
+// not allow, a write with the instruction type set or an invalid instruction type.
+function automatic bit is_tl_access_err(tl_seq_item item, dv_base_reg_block block);
+  cip_tl_seq_item cip_item;
+  tl_intg_err_e   tl_intg_err_type;
+  logic           cmd_intg_err, data_intg_err;
+  bit             write_w_instr_type_err, instr_type_err;
+  bit             mem_byte_access_err, mem_wo_err, mem_ro_err;
+
+  `downcast(cip_item, item, , , msg_id)
+  cip_item.get_a_chan_err_info(tl_intg_err_type, cmd_intg_err, data_intg_err,
+                               write_w_instr_type_err, instr_type_err);
+
+  return !is_tl_access_mapped_addr(item.a_addr, block) ||
+         !is_tl_mem_access_ok(item, block, mem_byte_access_err, mem_wo_err, mem_ro_err) ||
+         !item.is_a_chan_intg_ok(.throw_error(0)) ||
+         !is_tl_csr_write_size_gte_csr_width(item, block) ||
+         item.get_exp_d_error() ||
+         write_w_instr_type_err || instr_type_err ||
+         is_tl_bad_csr_fetch(item, block);
+endfunction : is_tl_access_err
