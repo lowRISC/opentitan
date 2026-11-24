@@ -10,7 +10,7 @@ filesets:
       - lowrisc:dv:mbx_env
     files:
       - mbx_test_pkg.sv
-      - mbx_base_test.sv: {is_include_file: true}
+      - mbx_base_test.svh: {is_include_file: true}
     file_type: systemVerilogSource
 
 targets:
