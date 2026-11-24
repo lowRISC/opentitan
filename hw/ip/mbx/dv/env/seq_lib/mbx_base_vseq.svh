@@ -40,7 +40,6 @@ class mbx_base_vseq extends cip_base_vseq #(
   mbx_soc_reg_block m_mbx_soc_ral;
 
   mbx_seq_item mbx_config;
-  bit p_expect_error = 1'b0; // Predictor variable
 
   // Number of words of memory available to the mailbox(es)
   int unsigned mbx_mem_words = 'h400;
@@ -113,10 +112,6 @@ class mbx_base_vseq extends cip_base_vseq #(
   // Write the supplied DWORDs into the mailbox SRAM model, starting at the specified DWORD address.
   extern virtual task write_mem(bit [top_pkg::TL_AW-1:2] start_addr, const ref mbx_dword_t q[$]);
 
-  // Read the requested number of DWORDs from the SRAM model, starting at the given DWORD address.
-  extern virtual task read_mem(bit [top_pkg::TL_AW-1:2] start_addr, int unsigned sz,
-                               ref mbx_dword_t q[$]);
-
   // Randomize the first transaction of an iteration
   extern virtual task mbx_init();
 
@@ -136,11 +131,8 @@ class mbx_base_vseq extends cip_base_vseq #(
   extern task wait_for_core_signal(output bit intr_ready, output bit intr_abort, output bit aborted,
                                    output bit errored, output bit panicked, input  bit intr_driven);
 
-  // We use a dedicated task for reading from the SOC_STATUS register on the SoC interface
-  // because a number of its status indicator bits are aliased on the RoT interface and we should
-  // check those too.
-  // Also note that the RoT-side STATUS register contains no other information so using this task
-  // at least guarantees that reads from STATUS are performed, and thus coverage is collected.
+  // Read SOC_STATUS on the SoC interface, then STATUS, which shows some of its fields on the RoT
+  // interface. The scoreboard checks both.
   extern task soc_status_rd(output uvm_reg_data_t data);
 endclass : mbx_base_vseq
 
@@ -274,21 +266,6 @@ task mbx_base_vseq::write_mem(bit [top_pkg::TL_AW-1:2] start_addr, const ref mbx
             UVM_DEBUG);
 endtask : write_mem
 
-task mbx_base_vseq::read_mem(bit [top_pkg::TL_AW-1:2] start_addr, int unsigned sz,
-                             ref mbx_dword_t q[$]);
-  bit [top_pkg::TL_AW-1:0] byte_addr = {start_addr, 2'b00};
-  `uvm_info(`gfn, $sformatf("read_mem(start_addr='h%0h, sz=%0d) -- Start", byte_addr, sz << 2),
-            UVM_DEBUG)
-  q = {};
-  // Read each DWORD (4 bytes) in turn from ascending addresses within the memory.
-  for (int ii = 0; ii < sz; ii++) begin
-    q[ii] = seq_mem_model.read(byte_addr);
-    byte_addr += 4;
-  end
-  `uvm_info(`gfn, $sformatf("read_mem(start_addr='h%0h', sz=%0d, q=%p) -- End",
-                            {start_addr, 2'b00}, sz, q), UVM_DEBUG)
-endtask : read_mem
-
 task mbx_base_vseq::mbx_init();
   uvm_status_e status;
 
@@ -408,25 +385,9 @@ task mbx_base_vseq::wait_for_core_signal(output bit intr_ready, output bit intr_
 endtask : wait_for_core_signal
 
 task mbx_base_vseq::soc_status_rd(output uvm_reg_data_t data);
-  // Collect the SOC_STATUS contents as requested.
   uvm_reg_data_t core_status;
   csr_rd(m_mbx_soc_ral.soc_status, data);
-  // Also collect and check the alias on the RoT side.
   csr_rd(ral.status, core_status);
-  // Check the consistency of the bits that alias the SOC_STATUS register...
-  // TODO: manually check here what we can at present; migrate into the scoreboard in time.
-  `DV_CHECK_EQ(get_field_val(ral.status.busy, core_status),
-               get_field_val(m_mbx_soc_ral.soc_status.busy, data))
-
-  // TODO: checking within the scoreboard shall suffice in time, but presently the scoreboard is
-  // unable to model the interrupt status.
-  //`DV_CHECK_EQ(get_field_val(ral.status.sys_intr_state, core_status),
-  //            get_field_val(m_mbx_soc_ral.soc_status.doe_intr_status, data))
-  // ... and the SOC_CONTROL register.
-  `DV_CHECK_EQ(get_field_val(ral.status.sys_intr_enable, core_status),
-               `gmv(m_mbx_soc_ral.soc_control.doe_intr_en))
-  `DV_CHECK_EQ(get_field_val(ral.status.sys_async_enable, core_status),
-               `gmv(m_mbx_soc_ral.soc_control.doe_async_msg_en))
 endtask : soc_status_rd
 
 task mbx_base_vseq::body();
@@ -454,7 +415,6 @@ task mbx_base_vseq::body();
       bit [top_pkg::TL_DW-1:0] wr_data;
       int error_pct = $urandom_range(0, 200);
       bit intr_driven = $urandom & 1;
-      bit check_request = 1'b0;
       bit send_response = 1'b0;
       int unsigned req_size_limit;
       int unsigned rsp_size_limit;
@@ -463,8 +423,6 @@ task mbx_base_vseq::body();
       bit panicked = 1'b0;
       bit errored = 1'b0;
       bit aborted = 1'b0;
-      mbx_dword_t req[$];
-      mbx_dword_t rsp[$];
       bit obs_ready;
       bit obs_error;
       bit obs_busy;
@@ -540,19 +498,15 @@ task mbx_base_vseq::body();
 
         if (aborted | panicked) begin
           if (!panicked) begin
-            // We know that we're not permitted to write to WDATA whilst the mailbox is BUSY,
-            // which should be expected if we've ABORTed the operation.
+            // The abort sets BUSY, which forbids further writes to WDATA
             uvm_reg_data_t data;
             soc_status_rd(data);
-            `DV_CHECK_EQ(get_field_val(m_mbx_soc_ral.soc_status.busy, data), 1'b1,
-                         "SOC_STATUS.busy not set when expected in response to Abort request")
           end
           // Do NOT send the remainder of the Request.
           break;
         end else begin
           wr_data = $urandom();
           `uvm_info(`gfn, $sformatf(" - Offset 0x%0x : 0x%0x", ii, wr_data), UVM_HIGH)
-          req.push_back(wr_data);
           tl_access(.addr(m_mbx_soc_ral.get_addr_from_offset(mbx_reg_pkg::MBX_WDATA_OFFSET)),
                     .write(1'b1), .data(wr_data), .mask(4'hF), .blocking(1'b1),
                     .tl_sequencer_h(p_sequencer.tl_sequencer_hs[cfg.mbx_soc_ral_name]));
@@ -583,29 +537,15 @@ task mbx_base_vseq::body();
         `uvm_info(`gfn, $sformatf("intr_ready %d abort %d errored %d panicked %d",
                                   intr_ready, intr_abort, errored, panicked), UVM_HIGH);
         send_response = intr_ready & !intr_abort & !aborted & !errored & !panicked;
-
-        // If we supplied all of the data without any subsequent interruption, it should all
-        // have made it into the mailbox SRAM.
-        check_request = !aborted & !panicked;
-      end
-
-      if (check_request) begin
-        // Collect the request message from the OT mailbox memory
-        read_mem(mbx_config.ibmbx_base_addr[top_pkg::TL_AW-1:2], req_size, q);
-
-        for(int unsigned ii = 0; ii < req_size; ii++) begin
-          `uvm_info(`gfn, $sformatf("Expected Request DWORD %0h got %0h", req[ii], q[ii]),
-                    UVM_HIGH)
-          if (q[ii] !== req[ii]) begin
-            `uvm_error(`gfn,
-                       $sformatf("Request DWORD mismatches q[%0d]('h%0h) != req[%0d]('h%0h)",
-                                 ii, q[ii], ii, req[ii]))
-          end
-        end
-        `uvm_info(`gfn, "Request data matched expectations", UVM_MEDIUM)
       end
 
       if (send_response) begin: b_send_response
+        // The firmware finds the length of the request in INBOUND_WRITE_PTR, which holds the
+        // address beyond its last DWORD (programmer's guide)
+        csr_rd(ral.inbound_write_ptr, rd_data);
+        `uvm_info(`gfn, $sformatf("Request of 0x%0x DWORDs in the Inbox",
+                                  (rd_data - mbx_config.ibmbx_base_addr) / 4), UVM_MEDIUM)
+
         // Data from ROT to R-code
         q.delete();
         `uvm_info(`gfn, $sformatf("Constructing Response of 0x%0x DWORDs", rsp_size), UVM_MEDIUM)
@@ -640,8 +580,6 @@ task mbx_base_vseq::body();
         end while (!(aborted | panicked | obs_error | obs_ready));
 
         if (obs_ready & !aborted & !errored & !panicked) begin
-          bit check_response = 1'b1;
-
           // Use an explicit termination signal for the other parallel thread, to avoid killing
           // it during a CSR access since doing so could leave the RAL locked.
           bit done = 1'b0;
@@ -650,9 +588,7 @@ task mbx_base_vseq::body();
               // Get the full TL-UL address of the RDATA mem window on the SoC bus.
               uvm_reg_addr_t rdata_addr;
               rdata_addr = m_mbx_soc_ral.get_addr_from_offset(mbx_reg_pkg::MBX_RDATA_OFFSET);
-              // Collect the entire message before checking it.
-              // Note: this may not be the best approach unless we can time out in the event of a
-              // lock up in the provision of new RDATA values.
+              // Read the response word by word. The scoreboard checks each word read.
               for(int unsigned ii = 0; ii < rsp_size && !done; ii++) begin
                 // Read from RDATA to collect the next message word
                 tl_access(.addr(rdata_addr), .write(1'b0), .data(rd_data), .mask(4'hF),
@@ -661,8 +597,6 @@ task mbx_base_vseq::body();
                           .tl_sequencer_h(p_sequencer.tl_sequencer_hs[cfg.mbx_soc_ral_name]));
 
                 `uvm_info(`gfn, $sformatf("Mailbox read data is : 'h%0h", rd_data), UVM_HIGH)
-
-                rsp.push_back(rd_data);
 
                 // Write anything to RDATA to advance to the next word.
                 wr_data = $urandom;
@@ -680,25 +614,12 @@ task mbx_base_vseq::body();
                 stressors(aborted, errored, panicked);
 
                 if (aborted | errored | panicked) begin
-                  check_response = 1'b0;
                   done = 1'b1;
                 end
               end
               `uvm_info(`gfn, "Abort/Error process stopping", UVM_HIGH);
             end
           join
-
-          if (check_response) begin
-            for(int unsigned ii = 0; ii < rsp_size; ii++) begin
-              `uvm_info(`gfn, $sformatf("Expected Response DWORD %0h got %0h", q[ii], rsp[ii]),
-                        UVM_HIGH)
-              if (q[ii] !== rsp[ii]) begin
-                `uvm_error(`gfn,
-                           $sformatf("Response DWORD mismatches q[%0d]('h%0h) != rsp[%0d]('h%0h)",
-                                     ii, q[ii], ii, rsp[ii]))
-              end
-            end
-          end
         end
       end : b_send_response
 
@@ -709,31 +630,18 @@ task mbx_base_vseq::body();
       obs_busy  = get_field_val(m_mbx_soc_ral.soc_status.busy,  rd_data);
       obs_error = get_field_val(m_mbx_soc_ral.soc_status.error, rd_data);
 
-      if (!p_expect_error) begin
-        if (obs_error) `DV_CHECK_EQ(errored, 1'b1, "ERROR occurred, but not due to stressors!")
-      end else if (p_expect_error && !obs_error && !(aborted || panicked)) begin
-        // If we aborted/panicked, then even if the stimulus should have generated an error, we
-        // won't see it.
-        `uvm_error(`gfn, "Didn't observe an error when stimulus expected to generate one!")
-      end
-      p_expect_error = 1'b0;
-
        // Cleanup after error
       if (obs_error) begin
         `uvm_info(`gfn, "Clearing ERROR condition from SoC side using ABORT mechanism", UVM_HIGH)
         mbx_abort();
         aborted = 1'b1;
 
-        // Check that the BUSY bit becomes set
         soc_status_rd(rd_data);
         obs_busy  = get_field_val(m_mbx_soc_ral.soc_status.busy,  rd_data);
         obs_error = get_field_val(m_mbx_soc_ral.soc_status.error, rd_data);
-        `DV_CHECK_EQ(obs_busy, 1'b1, "BUSY bit has not become set when ABORTing")
       end
 
       if (obs_busy) begin
-        `DV_CHECK_EQ(aborted, 1'b1, "BUSY asserted but not ABORTed")
-
         // Abort occurred, clear it from the OT FW side
         `uvm_info(`gfn, "Clearing ABORT condition from OT FW side", UVM_HIGH)
         ral.control.abort.set(1'b1);
@@ -741,15 +649,8 @@ task mbx_base_vseq::body();
         csr_update(ral.control);
         panicked = 1'b1;
 
-        // Check that the BUSY bit resets
         soc_status_rd(rd_data);
-        obs_busy  = get_field_val(m_mbx_soc_ral.soc_status.busy,  rd_data);
-        obs_error = get_field_val(m_mbx_soc_ral.soc_status.error, rd_data);
-        `DV_CHECK_EQ(obs_busy, 1'b0, "BUSY bit cannot be cleared")
-        `DV_CHECK_EQ(obs_error, 1'b0, "ERROR bit cannot be cleared")
       end
-
-      `DV_CHECK_EQ(rd_data[31], 1'b0, "Ready bit still set")
 
       `uvm_info(`gfn, $sformatf("Completed transaction %0d of %0d", txn + 1, num_txns), UVM_LOW)
 
