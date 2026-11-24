@@ -236,10 +236,8 @@ The predictor builds every expected value from the events it has seen.
 It never copies the data that the DUT returns on a read into its model, since the check of that read would then compare the DUT with itself.
 When a register read and an event that changes the register fall on the same clock edge, the read returns the value from before the event, and the predictor expects the same.
 
-The [specification] does not say what some events do to some fields, for example what a SoC abort does to `READY`.
-For these fields only, the predictor takes the behaviour of the RTL as the reference.
-TODO: confirm each of them, then align the specification or the RTL.
-The one exception is a clear and a set of `DOE_INTR_STATUS` on the same clock edge: the scoreboard reports it as an error rather than follow the RTL, so that the case stays visible until it is settled.
+For two events on the same clock edge, for example a SoC abort and a firmware error, the predictor follows the order that the [specification] gives.
+Where the specification leaves a behaviour undefined, for example a write of `ADDRESS_RANGE_VALID` during a transfer, the predictor takes the behaviour of the RTL as the reference.
 
 ### Scoreboard
 

@@ -78,11 +78,12 @@ package mbx_env_pkg;
   } mbx_sram_exp_t;
 
   // A register access that the predictor took, a write on the A channel or a read on the D channel,
-  // with what it did to the transfer
+  // with what it did to the transfer and, for an INTR_TEST write, INTR_STATE as the write left it
   typedef struct {
-    tl_seq_item item;       // The access as the monitor saw it
-    uvm_reg     csr;        // The register accessed
-    bit         presented;  // The write set SOC_CONTROL.GO and presented a request
+    tl_seq_item          item;        // The access as the monitor saw it
+    uvm_reg              csr;         // The register accessed
+    bit                  presented;   // The write set SOC_CONTROL.GO and presented a request
+    bit [MbxCoreError:0] intr_state;  // INTR_STATE with every event of the clock edge
   } mbx_reg_access_t;
 
   // functions
