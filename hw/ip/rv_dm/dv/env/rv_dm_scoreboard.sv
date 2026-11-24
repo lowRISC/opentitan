@@ -399,7 +399,7 @@ class rv_dm_scoreboard extends cip_base_scoreboard #(
 
     if (csr == null) begin
       // The TL access doesn't target a register. Does it target the debug ROM?
-      if (is_mem_addr(item.a_addr, blk)) begin
+      if (is_tl_mem_addr(item.a_addr, blk)) begin
         // Yes! If so, we expect writes to be rejected with an error and reads to be given the
         // contents of the ROM.
         //

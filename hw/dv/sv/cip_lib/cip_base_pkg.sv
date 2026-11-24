@@ -122,6 +122,8 @@ package cip_base_pkg;
   endfunction
 
   // package sources
+  `include "cip_tl_access_err.svh"
+
   // base env
   `include "cip_base_env_cfg.sv"
   `include "cip_base_env_cov.sv"
