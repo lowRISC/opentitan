@@ -56,12 +56,42 @@ package mbx_env_pkg;
     MbxSocDOE
   } mbx_soc_intr_e;
 
+  // What the predictor expects of one read of a register or of a window on a register interface
+  typedef struct {
+    tl_seq_item                item;    // The read as the monitor saw it
+    uvm_reg                    csr;     // The register read, or null for a window
+    string                     name;    // The name of the register or window
+    logic [top_pkg::TL_DW-1:0] d_data;  // The read data, with x on the bits that are not checked
+  } mbx_read_exp_t;
+
+  // What the predictor expects of one access of the mailbox to the SRAM: the address and DWORD of a
+  // write, or the address of a read
+  typedef struct {
+    tl_seq_item   item;         // The access as the monitor saw it
+    tl_channels_e channel;      // The channel of the item
+    bit           valid;        // The mailbox may make this access
+    mbx_addr_t    addr;         // The address of the access
+    mbx_dword_t   data;         // The DWORD of a write
+    // The range that the address must fall in, the Inbox for a write and the Outbox for a read
+    mbx_addr_t    range_base;
+    mbx_addr_t    range_limit;
+  } mbx_sram_exp_t;
+
+  // A register access that the predictor took, a write on the A channel or a read on the D channel,
+  // with what it did to the transfer
+  typedef struct {
+    tl_seq_item item;       // The access as the monitor saw it
+    uvm_reg     csr;        // The register accessed
+    bit         presented;  // The write set SOC_CONTROL.GO and presented a request
+  } mbx_reg_access_t;
+
   // functions
 
   // package sources
   `include "mbx_env_cfg.svh"
   `include "mbx_env_cov.svh"
   `include "mbx_virtual_sequencer.svh"
+  `include "mbx_predictor.svh"
   `include "mbx_scoreboard.svh"
   `include "mbx_env.svh"
   `include "mbx_vseq_list.svh"

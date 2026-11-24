@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+`uvm_analysis_imp_decl(_reg_access)
+
 `ifdef MBX_ENV_COV_32B_ADDR_BINS
   `dv_fatal("Did not expected MBX_ENV_COV_32B_ADDR_BINS to be defined already.");
 `else
@@ -163,9 +165,26 @@ class mbx_env_cov extends cip_base_env_cov #(.CFG_T(mbx_env_cfg));
   mbx_doe_intr_msg_addr_cg doe_intr_msg_addr_cg;
   mbx_doe_intr_msg_data_cg doe_intr_msg_data_cg;
 
+  // The register model of the SoC interface
+  mbx_soc_reg_block m_mbx_soc_ral;
+
+  // The register accesses that the predictor takes
+  uvm_analysis_imp_reg_access #(mbx_reg_access_t, mbx_env_cov) m_reg_access_imp;
+
   // Standard SV/UVM methods
   extern function new(string name, uvm_component parent);
   extern virtual function void build_phase(uvm_phase phase);
+
+  // Class specific methods
+
+  // Sample the covergroups of a register access, unless the scoreboard is off
+  extern function void write_reg_access(mbx_reg_access_t acc);
+
+  // Sample the covergroups of a register access on the core interface
+  extern local function void sample_core_access(tl_seq_item item, uvm_reg csr);
+
+  // Sample the covergroups of a register access on the SoC interface
+  extern local function void sample_soc_access(tl_seq_item item, uvm_reg csr, bit presented);
 endclass : mbx_env_cov
 
 
@@ -183,7 +202,111 @@ endfunction : new
 
 function void mbx_env_cov::build_phase(uvm_phase phase);
   super.build_phase(phase);
-  // [or instantiate covergroups here]
-  // Please instantiate sticky_intr_cov array of objects for all interrupts that are sticky
-  // See cip_base_env_cov for details
+  `downcast(m_mbx_soc_ral, cfg.ral_models[cfg.mbx_soc_ral_name])
+  m_reg_access_imp = new("m_reg_access_imp", this);
 endfunction : build_phase
+
+function void mbx_env_cov::write_reg_access(mbx_reg_access_t acc);
+  if (!cfg.en_scb) begin
+    return;
+  end
+  if (acc.csr.get_parent() == m_mbx_soc_ral) begin
+    sample_soc_access(acc.item, acc.csr, acc.presented);
+  end else begin
+    sample_core_access(acc.item, acc.csr);
+  end
+endfunction : write_reg_access
+
+function void mbx_env_cov::sample_core_access(tl_seq_item item, uvm_reg csr);
+  mbx_core_reg_block ral = cfg.ral;
+
+  if (item.is_write()) begin
+    case (csr.get_name())
+      "intr_test": begin
+        // Sample tested interrupts.
+        uvm_reg_data_t intr_enable = `gmv(ral.intr_enable);
+        uvm_reg_data_t intr_state  = `gmv(ral.intr_state);
+
+        foreach (item.a_data[i]) begin
+          intr_test_cg.sample(i, item.a_data[i], intr_enable[i], intr_state[i]);
+        end
+      end
+      "control": begin
+        // Collect coverage on stimulation of CONTROL bits.
+        rot_control_cg.sample(.abort(get_field_val(ral.control.abort, item.a_data)),
+                              .error(get_field_val(ral.control.error, item.a_data)),
+                              .sys_async_msg(get_field_val(ral.control.sys_async_msg,
+                                                           item.a_data)));
+      end
+      "outbound_object_size": begin
+        object_size_cg.sample(get_field_val(ral.outbound_object_size.cnt, item.a_data));
+      end
+      default: ;
+    endcase
+  end else begin
+    case (csr.get_name())
+      "status": begin
+        // Collect coverage for the observed DUT status indicators.
+        rot_status_cg.sample(
+          .busy(get_field_val(ral.status.busy, item.d_data)),
+          .sys_intr_state(get_field_val(ral.status.sys_intr_state, item.d_data)),
+          .sys_intr_enable(get_field_val(ral.status.sys_intr_enable, item.d_data)),
+          .sys_async_enable(get_field_val(ral.status.sys_async_enable, item.d_data)));
+      end
+      "intr_state": begin
+        uvm_reg_data_t intr_enable = `gmv(ral.intr_enable);
+        uvm_reg_data_t intr_state  = item.d_data;
+
+        foreach (item.d_data[i]) begin
+          intr_cg.sample(i, intr_enable[i], intr_state[i]);
+          intr_pins_cg.sample(i, cfg.intr_vif.pins[i]);
+        end
+      end
+      "doe_intr_msg_addr": begin
+        uvm_reg_data_t addr = item.d_data;
+
+        // Collect coverage to be sure that we have seen each of the bits in each of its two
+        // possible states.
+        foreach (addr[i]) begin
+          doe_intr_msg_addr_cg.sample(i, addr[i]);
+        end
+      end
+      "doe_intr_msg_data": begin
+        uvm_reg_data_t data = item.d_data;
+
+        foreach (data[i]) begin
+          doe_intr_msg_data_cg.sample(i, data[i]);
+        end
+      end
+      default: ;
+    endcase
+  end
+endfunction : sample_core_access
+
+function void mbx_env_cov::sample_soc_access(tl_seq_item item, uvm_reg csr, bit presented);
+  mbx_core_reg_block ral = cfg.ral;
+
+  if (item.is_write()) begin
+    if (csr.get_name() == "soc_control") begin
+      if (presented) begin
+        mem_range_cg.sample(`gmv(ral.inbound_base_address), `gmv(ral.outbound_base_address));
+      end
+      // Collect coverage on stimulation of SOC_CONTROL bits.
+      soc_control_cg.sample(
+        .abort(get_field_val(m_mbx_soc_ral.soc_control.abort, item.a_data)),
+        .doe_intr_en(get_field_val(m_mbx_soc_ral.soc_control.doe_intr_en, item.a_data)),
+        .doe_async_msg_en(get_field_val(m_mbx_soc_ral.soc_control.doe_async_msg_en,
+                                        item.a_data)),
+        .go(get_field_val(m_mbx_soc_ral.soc_control.go, item.a_data)));
+    end
+  end else if (csr.get_name() == "soc_status") begin
+    // Collect coverage for the observed DUT status indicators.
+    soc_status_cg.sample(
+      .busy(get_field_val(m_mbx_soc_ral.soc_status.busy, item.d_data)),
+      .doe_intr_status(get_field_val(m_mbx_soc_ral.soc_status.doe_intr_status, item.d_data)),
+      .error(get_field_val(m_mbx_soc_ral.soc_status.error, item.d_data)),
+      .doe_async_msg_status(get_field_val(m_mbx_soc_ral.soc_status.doe_async_msg_status,
+                                          item.d_data)),
+      .ready(get_field_val(m_mbx_soc_ral.soc_status.ready, item.d_data)));
+  end
+endfunction : sample_soc_access
