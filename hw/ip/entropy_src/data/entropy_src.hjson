@@ -1237,7 +1237,8 @@
 
                 Note that if the field is set to `kMultiBitBool4True`, post-health test entropy bits do NOT continue to flow through the hardware pipeline.
                 Also, the !!FW_OV_CONTROL.FW_OV_MODE bit must be set.
-                The observe FIFO will collect 2 kBit of contiguous entropy bits.
+                The observe FIFO can store up to 1 kBit of entropy bits before it has to be emptied.
+                If firmware reads from the observe FIFO fast enough that it never runs full, the hardware keeps collecting contiguous entropy bits without limit.
                 Any entropy bits arriving after the observe FIFO is full are being discarded.
                 Firmware has to read out the entire observe FIFO to restart entropy collection.
                 Only entropy bits inserted by firmware by writing !!FW_OV_WR_DATA may eventually reach the block hardware interface.
