@@ -124,6 +124,10 @@ class kmac_base_vseq extends cip_base_vseq #(
 
   bit do_kmac_init = 1'b1;
 
+  // Let this vseq end with a fatal alert, after which only a reset makes the DUT usable again.
+  // kmac_stress_all_vseq clears it on the vseqs it runs one after the other.
+  bit can_end_with_fatal_alert = 1'b1;
+
   // constrain xof_en to 0 if not in kmac mode
   constraint xof_en_c {
     (!kmac_en) -> (xof_en == 1'b0);

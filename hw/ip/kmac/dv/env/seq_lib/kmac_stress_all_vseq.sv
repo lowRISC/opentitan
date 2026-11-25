@@ -44,6 +44,8 @@ class kmac_stress_all_vseq extends kmac_base_vseq;
       `downcast(kmac_vseq, seq)
 
       kmac_vseq.do_apply_reset = (do_apply_reset) ? $urandom_range(0, 1) : 0;
+      // The next vseq needs a DUT that has not entered its terminal error state
+      kmac_vseq.can_end_with_fatal_alert = 0;
 
       kmac_vseq.set_sequencer(p_sequencer);
       // Limit the number of hashes performed by each subsequence as this can easily timeout
