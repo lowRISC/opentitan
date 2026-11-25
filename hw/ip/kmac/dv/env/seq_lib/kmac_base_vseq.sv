@@ -949,6 +949,15 @@ class kmac_base_vseq extends cip_base_vseq #(
     end
   endtask
 
+  // Check that STATUS shows the terminal error state, which a life cycle escalation and a local
+  // fatal alert both cause
+  virtual task check_terminal_error_status();
+    csr_rd_check(.ptr(ral.status.alert_fatal_fault), .compare_value(1'b1));
+    csr_rd_check(.ptr(ral.status.sha3_idle), .compare_value(1'b0));
+    // ICEBOX(#10804): confirm with designer if we need an error code here.
+    // csr_rd_check(.ptr(ral.err_code), .compare_value(?));
+  endtask : check_terminal_error_status
+
   // This task checks after a local or global escalation, the KMAC is locked and cannot process any
   // more kmac SW operation.
   virtual task kmac_sw_lock_check();
