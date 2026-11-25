@@ -277,6 +277,27 @@ class kmac_base_vseq extends cip_base_vseq #(
     if (do_kmac_init) kmac_init();
   endtask
 
+  virtual task apply_reset(string kind = "HARD");
+    clear_sha3_mubi_fault();
+    super.apply_reset(kind);
+  endtask : apply_reset
+
+  virtual task apply_resets_concurrently(int reset_duration_ps = 0);
+    clear_sha3_mubi_fault();
+    super.apply_resets_concurrently(reset_duration_ps);
+  endtask : apply_resets_concurrently
+
+  // Remove the MuBi fault of kmac_mubi_vseq before a reset. It would otherwise outlive the reset
+  // and raise a SHA3 error as soon as the KMAC leaves reset. Both signals are MuBi4False there.
+  function void clear_sha3_mubi_fault();
+    if (cfg.sha3_mubi_fault_deposited) begin
+      `DV_CHECK_FATAL(uvm_hdl_deposit(SHA3_DONE_PATH, prim_mubi_pkg::MuBi4False))
+      `DV_CHECK_FATAL(uvm_hdl_deposit(SHA3_ABSORBED_PATH, prim_mubi_pkg::MuBi4False))
+      cfg.sha3_mubi_fault_deposited = 0;
+      cfg.expect_sha3_sw_ctrl_err = 0;
+    end
+  endfunction : clear_sha3_mubi_fault
+
   virtual task kmac_vif_init();
     // Any value that is not `lc_ctrl_pkg::On` is considered `lc_ctrl_pkg::Off`.
     cfg.kmac_vif.drive_lc_escalate(lc_ctrl_pkg::Off);
