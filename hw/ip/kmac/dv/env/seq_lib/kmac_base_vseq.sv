@@ -956,14 +956,12 @@ class kmac_base_vseq extends cip_base_vseq #(
       `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(msg, msg.size() inside {[1:100]};)
       fork begin
         automatic kmac_app_e kmac_app_mode = mode;
-        fork
-          send_kmac_app_req(kmac_app_mode);
-          wait (cfg.under_reset);
-        join_any
-        p_sequencer.kmac_app_sequencer_h[kmac_app_mode].stop_sequences();
-        disable fork;
-        `DV_CHECK_EQ_FATAL(cfg.under_reset, 1,
-            $sformatf("App interface %0s should not response during fatal error", mode.name))
+        // In reset the driver returns each item at once, so the host sequence returns out of reset
+        // only if the interface accepted the whole message
+        send_kmac_app_req(kmac_app_mode);
+        `DV_CHECK_EQ_FATAL(cfg.m_kmac_app_agent_cfg[kmac_app_mode].in_reset, 1,
+            $sformatf("App interface %0s accepted a whole message after a fatal error",
+                      kmac_app_mode.name()))
       end join_none
        // Add #0 to ensure that this thread starts executing before any subsequent call
       #0;
