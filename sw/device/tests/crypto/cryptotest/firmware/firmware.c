@@ -54,7 +54,8 @@
 
 OTTF_DEFINE_TEST_CONFIG(.console.type = kOttfConsoleSpiDevice,
                         .console.base_addr = TOP_EARLGREY_SPI_DEVICE_BASE_ADDR,
-                        .console.test_may_clobber = false, );
+                        .console.test_may_clobber = false,
+                        .console.putbuf_buffered = true, );
 
 status_t process_cmd(ujson_t *uj) {
   while (true) {
@@ -128,8 +129,8 @@ status_t process_cmd(ujson_t *uj) {
 
 bool test_main(void) {
   CHECK_STATUS_OK(otcrypto_init(kOtcryptoKeySecurityLevelHigh));
-  // Disable Ibex dummy instructions (CSR_REG_CPUCTRL[2]) as they make the
-  // unbuffered SPI console flaky over long test runs.
+  // Disable Ibex dummy instructions (CSR_REG_CPUCTRL[2]) to avoid timing noise
+  // and SPI console flakiness over long test runs.
   CSR_CLEAR_BITS(CSR_REG_CPUCTRL, 0x4);
   ujson_t uj = ujson_ottf_console();
   return status_ok(process_cmd(&uj));

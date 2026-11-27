@@ -132,7 +132,7 @@ status_t handle_hash(ujson_t *uj) {
     LOG_ERROR("Bad status value: 0x%x", status.value);
     return INTERNAL(status.value);
   }
-  cryptotest_hash_output_t uj_output;
+  cryptotest_hash_output_t uj_output = {0};
   uj_output.digest_len = digest_len * sizeof(uint32_t);
   // Copy oneshot digest to uJSON type
   memcpy(uj_output.oneshot_digest, digest_buf, digest_len * sizeof(uint32_t));
