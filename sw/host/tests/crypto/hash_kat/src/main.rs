@@ -13,8 +13,7 @@ use serde::Deserialize;
 
 use cryptotest_commands::commands::CryptotestCommand;
 use cryptotest_commands::hash_commands::{
-    CryptotestHashAlgorithm, CryptotestHashMessage, CryptotestHashOutput,
-    CryptotestHashShakeDigestLength,
+    CryptotestHashMessage, CryptotestHashOutput, CryptotestHashShakeDigestLength, HashSubcommand,
 };
 
 use opentitanlib::app::TransportWrapper;
@@ -96,17 +95,17 @@ fn run_hash_testcase(
 
     // Send algorithm type
     match test_case.algorithm.as_str() {
-        "sha-256" => CryptotestHashAlgorithm::Sha256,
-        "sha-384" => CryptotestHashAlgorithm::Sha384,
-        "sha-512" => CryptotestHashAlgorithm::Sha512,
-        "sha3-224" => CryptotestHashAlgorithm::Sha3_224,
-        "sha3-256" => CryptotestHashAlgorithm::Sha3_256,
-        "sha3-384" => CryptotestHashAlgorithm::Sha3_384,
-        "sha3-512" => CryptotestHashAlgorithm::Sha3_512,
-        "shake-128" => CryptotestHashAlgorithm::Shake128,
-        "shake-256" => CryptotestHashAlgorithm::Shake256,
-        "cshake-128" => CryptotestHashAlgorithm::Cshake128,
-        "cshake-256" => CryptotestHashAlgorithm::Cshake256,
+        "sha-256" => HashSubcommand::Sha256,
+        "sha-384" => HashSubcommand::Sha384,
+        "sha-512" => HashSubcommand::Sha512,
+        "sha3-224" => HashSubcommand::Sha3_224,
+        "sha3-256" => HashSubcommand::Sha3_256,
+        "sha3-384" => HashSubcommand::Sha3_384,
+        "sha3-512" => HashSubcommand::Sha3_512,
+        "shake-128" => HashSubcommand::Shake128,
+        "shake-256" => HashSubcommand::Shake256,
+        "cshake-128" => HashSubcommand::Cshake128,
+        "cshake-256" => HashSubcommand::Cshake256,
         _ => panic!("Unsupported hash algorithm"),
     }
     .send(spi_console)?;

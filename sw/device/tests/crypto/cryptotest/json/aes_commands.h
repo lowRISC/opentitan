@@ -16,6 +16,7 @@ extern "C" {
 
 #define AES_SUBCOMMAND(_, value) \
     value(_, AesBlock) \
+    value(_, AesBlockTimed) \
     value(_, AesGcm)
 UJSON_SERDE_ENUM(AesSubcommand, aes_subcommand_t, AES_SUBCOMMAND);
 
@@ -49,7 +50,8 @@ UJSON_SERDE_STRUCT(CryptotestAesData, cryptotest_aes_data_t, AES_DATA);
 
 #define AES_OUTPUT(field, string) \
     field(output, uint8_t, AES_CMD_MAX_MSG_BYTES) \
-    field(output_len, uint32_t)
+    field(output_len, uint32_t) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestAesOutput, cryptotest_aes_output_t, AES_OUTPUT);
 
 // clang-format on

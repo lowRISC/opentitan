@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 use cryptotest_commands::commands::CryptotestCommand;
 use cryptotest_commands::hmac_commands::{
-    CryptotestHmacHashAlg, CryptotestHmacKey, CryptotestHmacMessage, CryptotestHmacTag,
+    CryptotestHmacKey, CryptotestHmacMessage, CryptotestHmacTag, HmacSubcommand,
 };
 
 use opentitanlib::app::TransportWrapper;
@@ -93,12 +93,12 @@ fn run_hmac_testcase(
     );
 
     match test_case.hash_alg.as_str() {
-        "sha-256" => CryptotestHmacHashAlg::Sha256,
-        "sha-384" => CryptotestHmacHashAlg::Sha384,
-        "sha-512" => CryptotestHmacHashAlg::Sha512,
-        "sha3-256" => CryptotestHmacHashAlg::Sha3_256,
-        "sha3-384" => CryptotestHmacHashAlg::Sha3_384,
-        "sha3-512" => CryptotestHmacHashAlg::Sha3_512,
+        "sha-256" => HmacSubcommand::Sha256,
+        "sha-384" => HmacSubcommand::Sha384,
+        "sha-512" => HmacSubcommand::Sha512,
+        "sha3-256" => HmacSubcommand::Sha3_256,
+        "sha3-384" => HmacSubcommand::Sha3_384,
+        "sha3-512" => HmacSubcommand::Sha3_512,
         _ => panic!("Unsupported HMAC hash mode"),
     }
     .send(spi_console)?;

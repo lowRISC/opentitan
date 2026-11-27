@@ -12,6 +12,7 @@
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/testing/test_framework/ujson_ottf.h"
 #include "sw/device/lib/ujson/ujson.h"
+#include "sw/device/tests/crypto/cryptotest/firmware/measure_cycles.h"
 #include "sw/device/tests/crypto/cryptotest/json/aes_commands.h"
 #include "sw/device/tests/crypto/lib/crypto_test_lib.h"
 
@@ -28,7 +29,8 @@ static const uint32_t kKeyMask[8] = {
     0x8acdcb7e, 0x15e76440, 0x8459b2ce, 0xdc2110cc,
 };
 
-status_t handle_aes_block(ujson_t *uj) {
+static status_t handle_aes_block_impl(ujson_t *uj,
+                                      bool fixed_low_security_level) {
   cryptotest_aes_mode_t uj_mode;
   cryptotest_aes_operation_t uj_op;
   cryptotest_aes_padding_t uj_padding;
@@ -105,9 +107,13 @@ status_t handle_aes_block(ujson_t *uj) {
   otcrypto_const_byte_buf_t input = OTCRYPTO_MAKE_BUF(
       otcrypto_const_byte_buf_t, uj_data.input, (size_t)uj_data.input_len);
 
-  // Select a random security level.
   otcrypto_key_security_level_t sec_level;
-  TRY(determine_security_level(&sec_level));
+  if (fixed_low_security_level) {
+    sec_level = kOtcryptoKeySecurityLevelLow;
+  } else {
+    // Select a random security level for KATs.
+    TRY(determine_security_level(&sec_level));
+  }
 
   // Build the key configuration
   otcrypto_key_config_t config = {
@@ -155,14 +161,19 @@ status_t handle_aes_block(ujson_t *uj) {
   otcrypto_byte_buf_t output = OTCRYPTO_MAKE_BUF(
       otcrypto_byte_buf_t, (unsigned char *)output_buf, sizeof(output_buf));
 
-  otcrypto_aes(&key, &iv, mode, op, &input, padding, &output);
+  cryptotest_aes_output_t uj_output = {0};
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_output.cycles,
+      otcrypto_aes(&key, &iv, mode, op, &input, padding, &output));
 
-  cryptotest_aes_output_t uj_output;
   uj_output.output_len = padded_len_bytes;
-  memset(uj_output.output, 0, AES_CMD_MAX_MSG_BYTES);
   memcpy(uj_output.output, output_buf, uj_output.output_len);
   RESP_OK(ujson_serialize_cryptotest_aes_output_t, uj, &uj_output);
   return OK_STATUS(0);
+}
+
+status_t handle_aes_block(ujson_t *uj) {
+  return handle_aes_block_impl(uj, /*fixed_low_security_level=*/false);
 }
 
 status_t handle_aes(ujson_t *uj) {
@@ -172,6 +183,8 @@ status_t handle_aes(ujson_t *uj) {
     case kAesSubcommandAesBlock:
       return handle_aes_block(uj);
       break;
+    case kAesSubcommandAesBlockTimed:
+      return handle_aes_block_impl(uj, /*fixed_low_security_level=*/true);
     default:
       LOG_ERROR("Unrecognized AES subcommand: %d", cmd);
       return INVALID_ARGUMENT();

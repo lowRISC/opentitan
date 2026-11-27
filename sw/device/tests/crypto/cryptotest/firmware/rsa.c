@@ -17,6 +17,7 @@
 #include "sw/device/lib/testing/rand_testutils.h"
 #include "sw/device/lib/testing/test_framework/ujson_ottf.h"
 #include "sw/device/lib/ujson/ujson.h"
+#include "sw/device/tests/crypto/cryptotest/firmware/measure_cycles.h"
 #include "sw/device/tests/crypto/cryptotest/json/rsa_commands.h"
 
 enum {
@@ -260,16 +261,18 @@ status_t handle_rsa_encrypt(ujson_t *uj) {
   otcrypto_word32_buf_t ciphertext =
       OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, ciphertext_buf, rsa_num_words);
 
+  cryptotest_rsa_encrypt_resp_t uj_output = {0};
   bool status_resp = true;
-  otcrypto_status_t status = otcrypto_rsa_encrypt(
-      &public_key, hash_mode, &input_message, &label, &ciphertext);
+  otcrypto_status_t status;
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_output.cycles,
+      status = otcrypto_rsa_encrypt(&public_key, hash_mode, &input_message,
+                                    &label, &ciphertext));
   if (status.value != kOtcryptoStatusValueOk) {
     status_resp = false;
   }
 
   // Return ciphertext and the status back to host.
-  cryptotest_rsa_encrypt_resp_t uj_output;
-  memset(uj_output.ciphertext, 0, RSA_CMD_MAX_MESSAGE_BYTES);
   memcpy(uj_output.ciphertext, ciphertext_buf, n_bytes);
   uj_output.ciphertext_len = n_bytes;
   uj_output.result = status_resp;
@@ -371,17 +374,19 @@ status_t handle_rsa_decrypt(ujson_t *uj) {
   otcrypto_byte_buf_t plaintext =
       OTCRYPTO_MAKE_BUF(otcrypto_byte_buf_t, plaintext_buf, kMaxPlaintextBytes);
 
+  cryptotest_rsa_decrypt_resp_t uj_output = {0};
   size_t msg_len = 0;
   bool status_resp = true;
-  otcrypto_status_t status = otcrypto_rsa_decrypt(
-      &private_key, hash_mode, &ciphertext, &label, &plaintext, &msg_len);
+  otcrypto_status_t status;
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_output.cycles,
+      status = otcrypto_rsa_decrypt(&private_key, hash_mode, &ciphertext,
+                                    &label, &plaintext, &msg_len));
   if (status.value != kOtcryptoStatusValueOk) {
     status_resp = false;
   }
 
   // Return plaintext and the status back to host.
-  cryptotest_rsa_decrypt_resp_t uj_output;
-  memset(uj_output.plaintext, 0, RSA_CMD_MAX_MESSAGE_BYTES);
   memcpy(uj_output.plaintext, plaintext_buf, msg_len);
   uj_output.plaintext_len = msg_len;
   uj_output.result = status_resp;
@@ -478,11 +483,14 @@ status_t handle_rsa_sign(ujson_t *uj) {
   otcrypto_word32_buf_t sig =
       OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, sig_buf, rsa_num_words);
 
-  TRY(otcrypto_rsa_sign(&private_key, msg_digest, padding_mode, &sig));
+  cryptotest_rsa_sign_resp_t uj_output = {0};
+  otcrypto_status_t status;
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_output.cycles,
+      status = otcrypto_rsa_sign(&private_key, msg_digest, padding_mode, &sig));
+  TRY(status);
 
   // Return signature back to the host.
-  cryptotest_rsa_sign_resp_t uj_output;
-  memset(uj_output.signature, 0, RSA_CMD_MAX_MESSAGE_BYTES);
   memcpy(uj_output.signature, sig_buf, n_bytes);
   uj_output.signature_len = n_bytes;
 
@@ -555,12 +563,15 @@ status_t handle_rsa_verify(ujson_t *uj) {
 
   TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
 
+  cryptotest_rsa_verify_resp_t uj_output = {0};
   hardened_bool_t verification_result;
-  otcrypto_status_t status = otcrypto_rsa_verify(
-      &public_key, msg_digest, padding_mode, &sig, &verification_result);
+  otcrypto_status_t status;
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_output.cycles,
+      status = otcrypto_rsa_verify(&public_key, msg_digest, padding_mode, &sig,
+                                   &verification_result));
 
   // Return verification result back to host.
-  cryptotest_rsa_verify_resp_t uj_output;
   uj_output.result = true;
 
   if ((status.value != kOtcryptoStatusValueOk) ||
@@ -737,7 +748,12 @@ status_t handle_rsa_keygen(ujson_t *uj) {
       .keyblob_length = private_key_blob_bytes,
   };
 
-  TRY(otcrypto_rsa_keygen(rsa_size, &public_key, &private_key));
+  cryptotest_rsa_keygen_resp_t uj_output = {0};
+  otcrypto_status_t status;
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_output.cycles,
+      status = otcrypto_rsa_keygen(rsa_size, &public_key, &private_key));
+  TRY(status);
 
   // Extract the raw private exponent d from the two-share keyblob:
   // keyblob = [share0 | share1], where share0 = d ^ share1.
@@ -747,11 +763,8 @@ status_t handle_rsa_keygen(ujson_t *uj) {
   }
 
   // Return n, d, and e to the host.
-  cryptotest_rsa_keygen_resp_t uj_output;
-  memset(uj_output.n, 0, RSA_CMD_MAX_N_BYTES);
   memcpy(uj_output.n, public_key_data, n_bytes);
   uj_output.n_len = n_bytes;
-  memset(uj_output.d, 0, RSA_CMD_MAX_N_BYTES);
   memcpy(uj_output.d, d_buf, n_bytes);
   uj_output.d_len = n_bytes;
   uj_output.e = kCryptotestRsaSupportedE;

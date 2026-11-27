@@ -10,8 +10,7 @@ use std::time::Duration;
 
 use cryptotest_commands::commands::CryptotestCommand;
 use cryptotest_commands::hash_commands::{
-    CryptotestHashAlgorithm, CryptotestHashMessage, CryptotestHashOutput,
-    CryptotestHashShakeDigestLength,
+    CryptotestHashMessage, CryptotestHashOutput, CryptotestHashShakeDigestLength, HashSubcommand,
 };
 
 use opentitanlib::console::spi::SpiConsoleDevice;
@@ -78,7 +77,7 @@ pub struct CshakeResultVectorSet {
 fn run_cshake_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
-    algorithm: &CryptotestHashAlgorithm,
+    algorithm: &HashSubcommand,
     mac_len: usize,
     tc: &CshakeTestCase,
 ) -> Result<CshakeResultCase> {
@@ -123,7 +122,7 @@ fn run_cshake_case(
 fn run_cshake_group(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
-    algorithm: &CryptotestHashAlgorithm,
+    algorithm: &HashSubcommand,
     tg: &CshakeTestGroup,
     skip_stride: usize,
     start_offset: usize,
@@ -182,8 +181,8 @@ pub fn run_cshake_vector_set(
     let mut result_groups: Vec<CshakeResultGroup> = Vec::with_capacity(vs.test_groups.len());
 
     let algorithm = match vs.algorithm.as_str() {
-        "cSHAKE-128" => CryptotestHashAlgorithm::Cshake128,
-        "cSHAKE-256" => CryptotestHashAlgorithm::Cshake256,
+        "cSHAKE-128" => HashSubcommand::Cshake128,
+        "cSHAKE-256" => HashSubcommand::Cshake256,
         _ => return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into()),
     };
 

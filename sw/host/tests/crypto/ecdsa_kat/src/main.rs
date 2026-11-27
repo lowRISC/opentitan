@@ -439,6 +439,7 @@ fn run_ecdsa_testcase(
         r_len: r.len(),
         s: ArrayVec::try_from(s.as_slice()).unwrap(),
         s_len: s.len(),
+        cycles: 0,
     }
     .send(spi_console)?;
 
@@ -507,6 +508,9 @@ fn run_ecdsa_testcase(
         }
         CryptotestEcdsaOperation::KeyGen => {
             unreachable!("KeyGen operation is not used in KAT tests")
+        }
+        CryptotestEcdsaOperation::VerifyTimed => {
+            unreachable!("VerifyTimed operation is not used in KAT tests")
         }
         CryptotestEcdsaOperation::IntValue(_) => {
             unreachable!("Should be caught above")
