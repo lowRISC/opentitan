@@ -34,9 +34,14 @@ extern "C" {
 // - qy (ECDSA_COORDINATE)
 // The device will then respond with:
 // - result (ECDSA_VERIFY_OUTPUT)
+//
+// Following a `VerifyTimed` Operation, the host sends the same parameters as
+// `Verify` and the device responds with:
+// - result (ECDSA_VERIFY_TIMED_OUTPUT)
 #define ECDSA_OPERATION(_, value) \
     value(_, Sign) \
     value(_, Verify) \
+    value(_, VerifyTimed) \
     value(_, Hash) \
     value(_, KeyGen)
 UJSON_SERDE_ENUM(CryptotestEcdsaOperation, cryptotest_ecdsa_operation_t, ECDSA_OPERATION);
@@ -64,7 +69,8 @@ UJSON_SERDE_STRUCT(CryptotestEcdsaMessage, cryptotest_ecdsa_message_t, ECDSA_MES
     field(r, uint8_t, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES) \
     field(r_len, size_t) \
     field(s, uint8_t, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES) \
-    field(s_len, size_t)
+    field(s_len, size_t) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestEcdsaSignature, cryptotest_ecdsa_signature_t, ECDSA_SIGNATURE);
 
 #define ECDSA_COORDINATE(field, string) \
@@ -85,6 +91,12 @@ UJSON_SERDE_STRUCT(CryptotestEcdsaPrivateKey, cryptotest_ecdsa_private_key_t, EC
     value(_, Failure)
 UJSON_SERDE_ENUM(CryptotestEcdsaVerifyOutput, cryptotest_ecdsa_verify_output_t, ECDSA_VERIFY_OUTPUT);
 
+#define ECDSA_VERIFY_TIMED_OUTPUT(field, string) \
+    field(ok, bool) \
+    field(status, uint32_t) \
+    field(cycles, uint64_t)
+UJSON_SERDE_STRUCT(CryptotestEcdsaVerifyTimedOutput, cryptotest_ecdsa_verify_timed_output_t, ECDSA_VERIFY_TIMED_OUTPUT);
+
 #define ECDSA_HASH_DIGEST(field, string) \
     field(digest, uint8_t, ECDSA_CMD_MAX_HASH_DIGEST_BYTES) \
     field(digest_len, size_t)
@@ -100,7 +112,8 @@ UJSON_SERDE_STRUCT(CryptotestEcdsaHashDigest, cryptotest_ecdsa_hash_digest_t, EC
     field(d1, uint8_t, ECDSA_CMD_MAX_PRIVATE_KEY_SHARE_BYTES) \
     field(d1_len, size_t) \
     field(d, uint8_t, ECDSA_CMD_MAX_COORDINATE_BYTES) \
-    field(d_len, size_t)
+    field(d_len, size_t) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestEcdsaKeygenResp, cryptotest_ecdsa_keygen_resp_t,
                    ECDSA_KEYGEN_RESP);
 

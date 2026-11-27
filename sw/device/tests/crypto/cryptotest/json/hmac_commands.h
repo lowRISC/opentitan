@@ -36,8 +36,40 @@ UJSON_SERDE_STRUCT(CryptotestHmacKey, cryptotest_hmac_key_t, HMAC_KEY);
 
 #define HMAC_TAG(field, string) \
     field(tag, uint8_t, HMAC_CMD_MAX_TAG_BYTES) \
-    field(tag_len, size_t)
+    field(tag_len, size_t) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestHmacTag, cryptotest_hmac_tag_t, HMAC_TAG);
+
+#define HMAC_SUBCOMMAND(_, value) \
+    value(_, Sha256) \
+    value(_, Sha384) \
+    value(_, Sha512) \
+    value(_, Sha3_256) \
+    value(_, Sha3_384) \
+    value(_, Sha3_512) \
+    value(_, HmacInit) \
+    value(_, HmacUpdate) \
+    value(_, HmacFinal) \
+    value(_, HmacOneshotTimed)
+UJSON_SERDE_ENUM(HmacSubcommand, hmac_subcommand_t, HMAC_SUBCOMMAND);
+
+#define HMAC_INIT_DATA(field, string) \
+    field(algorithm, cryptotest_hmac_hash_alg_t) \
+    field(key, uint8_t, HMAC_CMD_MAX_KEY_BYTES) \
+    field(key_len, size_t)
+UJSON_SERDE_STRUCT(CryptotestHmacInitData, cryptotest_hmac_init_data_t, HMAC_INIT_DATA);
+
+#define HMAC_STATUS(field, string) \
+    field(status, uint32_t) \
+    field(cycles, uint64_t)
+UJSON_SERDE_STRUCT(CryptotestHmacStatus, cryptotest_hmac_status_t, HMAC_STATUS);
+
+#define HMAC_OUTPUT(field, string) \
+    field(status, uint32_t) \
+    field(tag, uint8_t, HMAC_CMD_MAX_TAG_BYTES) \
+    field(tag_len, size_t) \
+    field(cycles, uint64_t)
+UJSON_SERDE_STRUCT(CryptotestHmacOutput, cryptotest_hmac_output_t, HMAC_OUTPUT);
 
 // clang-format on
 
