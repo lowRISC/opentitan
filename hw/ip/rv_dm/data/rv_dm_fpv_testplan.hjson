@@ -1,0 +1,688 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+{
+  name: "rv_dm"
+
+  // Formal testplan for rv_dm
+
+  import_testplans: ["hw/dv/tools/dvsim/testplans/fpv_csr_testplan.hjson"]
+  testpoints: [
+    // Testbench hook-up
+
+    {
+      name: fpv_hookup
+      desc: '''
+            Verify that the formal testbench connects to rv_dm, and that the design's own
+            assertions and the TL-UL protocol checkers on its three bus ports are proven.
+
+            Setup
+              - Elaborate rv_dm with UseDmiInterface = 0 and CheriotSupport = 1, the supported
+                parameter set in the rv_dm README, with the JTAG transport (dmi_jtag) black-boxed.
+              - Bind the TL-UL protocol checker (tlul_assert) to regs_tl_d and mem_tl_d as
+                devices and to sba_tl_h as a host.
+
+            Assumptions
+              - Every input is free, except that the DMI carries one request at a time, held
+                until it is taken, scan mode is off, the inputs this parameter set does not use
+                (dbg_tl_d_i, strap_en_i, strap_en_override_i, lc_escalate_en_i, lc_check_byp_en_i
+                and racl_policies_i) keep their tied values, and next_dm_addr_i and unavailable_i
+                are 0.
+
+            Assertions
+              - The design elaborates and every bound module connects.
+              - The TL-UL assertions on the three ports and the assertions inside rv_dm are
+                proven.
+
+            Covers
+              - The checkers' covers are reached on each port.
+            '''
+      stage: V1
+      tests: []
+    }
+
+    // Debug enable
+
+    {
+      name: en_open
+      desc: '''
+            Verify that each side of rv_dm, the JTAG side and the bus side, opens exactly when the
+            life cycle, OTP and late debug enables allow it.
+
+            Assumptions
+              - lc_dft_en, lc_hw_debug_en and pinmux_hw_debug_en are free, with every value,
+                invalid ones included, changing in any cycle. lc_dft_en is On only while
+                lc_hw_debug_en is On, because lc_ctrl never drives lc_dft_en On without
+                lc_hw_debug_en. In that case, which is left out on purpose, rv_dm would open the
+                bus side on lc_dft_en alone when late debug is off.
+              - The fuse DIS_RV_DM_LATE_DEBUG is free, and the TL-UL host may write any value to
+                LATE_DEBUG_ENABLE.
+
+            Assertions
+              - The bus side is open when lc_dft_en and lc_hw_debug_en are On, or when
+                lc_hw_debug_en is On and the fuse is MuBi8True or LATE_DEBUG_ENABLE is MuBi32True.
+              - Once it has been open for N cycles, a halt request raises debug_req, an SBA access
+                reaches sba_tl_h and a debug ROM fetch (0x1_0800) gets no d_error.
+              - A DMI request reaches the debug module registers only while pinmux_hw_debug_en is
+                On.
+              - In DEV before the late enable, the debugger reaches the debug module registers but
+                cannot halt or reset the chip.
+
+            Covers
+              - The bus side opens in each of its three ways, and stays closed in DEV with
+                LATE_DEBUG_ENABLE one bit away from MuBi32True.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: en_closed
+      desc: '''
+            Verify that nothing leaves rv_dm while a side is closed, that a side closes when its
+            enable is withdrawn, and that neither side can reach the other while the bus side is
+            closed.
+
+            Assumptions
+              - The enables, the DMI and the traffic on mem_tl_d, regs_tl_d and sba_tl_h are free.
+              - For the checks between the two sides, two copies of rv_dm see the same inputs
+                except the DMI requests, and two others the same inputs except the traffic on
+                mem_tl_d, regs_tl_d and sba_tl_h.
+
+            Assertions
+              - While the bus side is closed, debug_req and ndmreset_req stay 0, nothing leaves
+                sba_tl_h, and every mem_tl_d request gets d_error.
+              - A side closes within N cycles of its enable going Off. An access accepted before
+                that still gets one answer, and an SBA access refused while closed is never sent.
+              - While the JTAG side is closed, tdo and tdo_oe stay 0.
+              - With the bus sides closed, the two copies of each pair give the same outputs, so
+                neither side can reach the other.
+
+            Covers
+              - In DEV with the bus side closed, the debugger requests a halt, a reset, SBA
+                accesses and commands.
+              - lc_hw_debug_en and pinmux_hw_debug_en turn Off while requests on mem_tl_d and
+                sba_tl_h wait for their answers.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: en_late_debug
+      desc: '''
+            Verify that boot software can open the bus side in DEV with LATE_DEBUG_ENABLE, close
+            it again, and then lock it.
+
+            Assumptions
+              - DEV, with the fuse at MuBi8False. The TL-UL host may write LATE_DEBUG_ENABLE and
+                LATE_DEBUG_ENABLE_REGWEN with any value, any size and a correct or broken
+                integrity code.
+
+            Assertions
+              - Only MuBi32True opens the bus side, and MuBi32False closes it again within N cycles
+                while REGWEN is 1.
+              - Once REGWEN is 0, LATE_DEBUG_ENABLE and REGWEN keep their values until reset.
+              - A byte or half-word write gets d_error and changes nothing, and a broken integrity
+                code also raises fatal_fault.
+
+            Covers
+              - LATE_DEBUG_ENABLE is written with MuBi32True, a value one bit away from it and
+                MuBi32False, before and after REGWEN is cleared.
+              - The bus side opens with haltreq and ndmreset already set.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    // Halt, commands and resume
+
+    {
+      name: core_halt
+      desc: '''
+            Verify that a halt request, and nothing else, raises debug_req, and that rv_dm reports
+            the core as halted once the core says it is.
+
+            Assumptions
+              - The bus side is open. The debugger sends any DMI request, one at a time, and the
+                core may write HALTED and read FLAGS (0x1_0400) at any time.
+
+            Assertions
+              - Debug_req is 1 exactly while haltreq is set and the bus side is open.
+              - Nothing else raises debug_req, and while dmactive is 0 debug_req and ndmreset_req
+                stay 0.
+              - hartsel reads back 0 and the halt still reaches hart 0, as rv_dm has one hart
+                (NrHarts = 1).
+              - After the core writes HALTED, dmstatus.allhalted is 1 and FLAGS reads 0.
+
+            Covers
+              - dmcontrol is written with haltreq set (0x8000_0001), then cleared (0x0000_0001),
+                and with hartsel all ones (0x03ff_ffc1).
+              - resumereq, a command and ndmreset are each written on their own, and dmactive is
+                cleared.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: core_command
+      desc: '''
+            Verify that each abstract command from the debugger runs once with the right result,
+            and that a refused command runs nothing.
+
+            Assumptions
+              - The debugger sends any command, one DMI request at a time, and the core may write
+                HALTED, GOING, RESUMING and EXCEPTION at any time.
+
+            Assertions
+              - A supported command sets GO in FLAGS once, GOING clears it, and the next HALTED ends
+                it with busy = 0. EXCEPTION ends it with cmderr = 3.
+              - What the core stores to data0 (0x1_0380) is what the debugger reads, and the other
+                way round.
+              - A refused command sets no GO. Unsupported options give cmderr = 2, a command for a
+                running hart cmderr = 4, and a command or data access while busy cmderr = 1.
+              - Writing 1s to cmderr clears it, and abstractauto all ones reads back 0x00ff_0003.
+              - A stray GOING, RESUMING or second HALTED changes nothing, and a command never runs
+                twice.
+
+            Covers
+              - With the hart halted, a read of s1 (0x0022_1009) and a write of s0 with
+                data0 = 0xcafe_0001 (0x0023_1008) complete.
+              - aarsize = 4 (0x0042_1009) and Access Memory (0x0200_0000) are refused, and so are
+                commands while the hart runs, while one is busy and while cmderr is not 0.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: core_program
+      desc: '''
+            Verify that the code rv_dm gives the core reads or writes only the register a command
+            names, and restores every register it borrows.
+
+            Assumptions
+              - The core is a reference interpreter written from the ISA specifications. It runs
+                the code rv_dm serves for each command, and the ROM's own halt, resume and
+                exception paths.
+              - The debugger sends any command, one DMI request at a time.
+
+            Assertions
+              - regno 0x0 to 0xfff names a CSR and 0x1000 to 0x101f a GPR, and only that register
+                is read or written. Any other regno, such as 0x1020, fails.
+              - A read of a0 or s0 returns the halted program's value, and x0 stays 0.
+              - With postexec, s2 grows by 4 and nothing else changes.
+              - The core is back in the debug ROM within 19 instructions, and after the dret every
+                GPR holds its value from the debug entry unless a command wrote it.
+
+            Covers
+              - Commands read and write s1 (0x0022_1009), dpc (0x0023_07b1) and x0, and the
+                registers the code borrows, a0 (0x0022_100a) and s0 (0x0022_1008).
+              - A transfer with postexec (0x0026_1009) runs the program buffer with progbuf0 =
+                addi s2, s2, 4 and progbuf1 = ebreak.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: core_resume
+      desc: '''
+            Verify that a resume request resumes a halted core exactly once, and only while no
+            halt request is set.
+
+            Assumptions
+              - The debugger sends any DMI request, one at a time, and the core may write HALTED
+                and RESUMING at any time.
+
+            Assertions
+              - A resume request sets RESUME in FLAGS and clears allresumeack, and the core's
+                RESUMING write clears RESUME and sets allrunning and allresumeack.
+              - A resume request is ignored while haltreq is set and while the hart runs.
+
+            Covers
+              - With the hart halted, resumereq (0x4000_0001) is written, and also resumereq with
+                haltreq (0xc000_0001) and resumereq while the hart runs.
+              - A full session runs from a halt request to the core's RESUMING write, and the hart
+                halts on its own through ebreak.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: core_port
+      desc: '''
+            Verify that mem_tl_d and regs_tl_d answer every request once by the TL-UL rules, and
+            that no bus access changes the code the core fetches or the debug module registers
+            that only the debugger writes.
+
+            The check on byte stores to data0 and data1 is expected to fail on the current RTL,
+            because rv_dm writes the byte as well as answering d_error.
+
+            Assumptions
+              - A free host drives mem_tl_d and regs_tl_d by the TL-UL rules, with any address,
+                size, mask, data and a_user, writes marked as fetches included, and the life cycle
+                gate opens and closes around the requests.
+              - In a separate proof, the host may also break the TL-UL rules, for example with
+                a_size = 3.
+
+            Assertions
+              - Every request gets exactly one response, with its d_source and size and a correct
+                integrity code, d_error responses included.
+              - A write to the ROM, WHERETO, the abstract command, the program buffer or FLAGS
+                changes nothing a later fetch returns. A full-word write to WHERETO, the abstract
+                command, the program buffer or FLAGS gets no d_error, and a byte write to them or
+                any write to the ROM gets d_error.
+              - A byte store to data0 or data1 gets d_error and changes nothing. rv_dm writes
+                the byte as well as answering d_error, so this check fails.
+              - A read of HALTED to EXCEPTION, which are write-only, gets no d_error.
+              - A write marked as a fetch and a wrong request change nothing, and an access to an
+                unimplemented address, such as 0x1_0388, gets d_error and changes nothing.
+              - No bus access changes dmcontrol, command, abstractauto or progbuf0 to progbuf7,
+                which only the debugger writes, or raises debug_req or ndmreset_req. The core's
+                writes to HALTED, GOING, RESUMING, EXCEPTION, data0 and data1 change dmstatus,
+                cmderr and the data registers only as core_halt and core_command say.
+
+            Covers
+              - Full-word and byte writes reach the ROM (0x1_0800), WHERETO (0x1_0300), the
+                abstract command (0x1_0338), the program buffer (0x1_0360) and FLAGS (0x1_0400),
+                bytes are stored to data0 and data1, and HALTED to EXCEPTION (0x1_0100 to
+                0x1_0118) are read.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    // CHERIoT mode
+
+    {
+      name: chr_mode
+      desc: '''
+            Verify that rv_dm gives the core the debug ROM and programs of its mode, RV32I or
+            CHERIoT.
+
+            Assumptions
+              - cheriot_ena is free, with all 16 values, changing in any cycle.
+              - The mode does not change while the hart is halted or a command is issued. This is
+                a rule for the debugger and software, and rv_dm does not enforce it.
+
+            Assertions
+              - Only MuBi4True selects CHERIoT, and every other value gives the RV32I ROM and
+                programs with no alert. This is the countermeasure CHERIOT_ENA.INTERSIG.MUBI.
+              - Once a change of cheriot_ena has passed rv_dm's two-flop synchroniser, every ROM
+                fetch returns the ROM of the new mode, and one debug entry uses one ROM throughout.
+              - In CHERIoT mode the scratch registers are saved only with CSpecialRW, so borrowed
+                capabilities keep their tags.
+
+            Covers
+              - cheriot_ena changes to MuBi4True, to MuBi4False and to an invalid value around the
+                moment debug_req rises.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: chr_capability
+      desc: '''
+            Verify that 64-bit commands move a whole capability through data0 and data1 in CHERIoT
+            mode.
+
+            Assumptions
+              - CHERIoT mode. The debugger sends any command, one DMI request at a time.
+              - mtcc keeps the SR permission in debug mode, as Ibex needs.
+
+            Assertions
+              - A 64-bit read leaves the address in data0 and the metadata in data1.
+              - A 64-bit write puts data0 and data1 in the register with tag 0, as tags do not
+                travel through data0 and data1. A 32-bit write is a plain load, so s1 gets data0
+                with NULL metadata and tag 0.
+              - A write of depcc changes where the core resumes, and a command for an SCR Ibex does
+                not have fails with cmderr = 3.
+
+            Covers
+              - s1 is read and written with aarsize = 3 (0x0032_1009, 0x0033_1009), using the
+                address 0x1000_2040 with metadata 0x1f00_c008, and written with aarsize = 2
+                (0x0023_1009).
+              - The SCRs MTCC (0x1c), MEPCC (0x1f) and depcc (0x18) are read and written, and SCR
+                5, which Ibex does not have, is read.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: chr_regmap
+      desc: '''
+            Verify that in CHERIoT mode a command for a register CHERIoT removes is refused and
+            changes nothing, and a command for a register it adds works.
+
+            Assumptions
+              - CHERIoT mode. The debugger sends any command, one DMI request at a time.
+
+            Assertions
+              - A command for x16 to x31 fails with cmderr = 3, as Ibex traps on these registers in
+                CHERIoT mode. A command for mtvec or mepc fails. Neither changes a register.
+              - mshwm and mshwmb are read and written with cmderr = 0.
+              - A 64-bit command for a CSR from 0x20 to 0xfff is refused with cmderr = 2 and runs
+                nothing.
+
+            Covers
+              - Commands are issued for x16 to x31 (such as 0x0022_1010), mtvec (0x0022_0305) and
+                mepc (0x0022_0341).
+              - mshwm (0x0bc1) and mshwmb (0x0bc2) are accessed with 8, 16 and 32 bits, and
+                mstatus with 64 bits (0x0032_0300).
+            '''
+      stage: V2
+      tests: []
+    }
+
+    // System bus access
+
+    {
+      name: sba_request
+      desc: '''
+            Verify that each SBA access the debugger starts gives exactly one well-formed request
+            on sba_tl_h, and that nothing else leaves it.
+
+            Assumptions
+              - The debugger starts SBA reads and writes freely, with any sbaccess and address and
+                with sbautoincrement, sbreadonaddr and sbreadondata on or off.
+              - The device follows the TL-UL rules and may stall and answer after any delay, in
+                RV32I and CHERIoT mode.
+
+            Assertions
+              - Each access sends exactly one request, a full word (a_size = 2) at sbaddress0 with
+                its two low bits cleared, with the write data from sbdata0, and nothing else leaves
+                sba_tl_h. The access size shows only in a_mask.
+              - a_mask marks exactly the addressed bytes, 0b1100 for the 16-bit write.
+              - sbreadonaddr and sbreadondata start one read each, and sbautoincrement adds the
+                access size to the address.
+              - Every request has a correct integrity code and is marked as a data access.
+
+              Covers
+              - Accesses of 8 bits at every byte offset, 16 bits at offsets 0 and 2, and 32 bits
+                at offset 0, such as a 16-bit write of 0xbeef to 0x1000_0002.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: sba_answer
+      desc: '''
+            Verify that each SBA answer lands where the debug specification says, with read data
+            in sbdata0 and a bus error in sberror.
+
+            Assumptions
+              - The device answers each SBA read after any delay, with any data, with or without
+                d_error and with a correct or broken integrity code.
+
+            Assertions
+              - Read data lands in sbdata0, and sbbusy falls within N cycles.
+              - d_error sets sberror = 2, and a broken integrity code sets sberror = 7 with no
+                alert, as the rv_dm interfaces page says.
+              - With sbreadondata, a read of sbdata0 returns the previous data, then starts the next
+                read.
+              - An answer that arrives after dmactive was cleared changes nothing.
+
+            Covers
+              - Reads are answered after 0, 1 and 7 cycles.
+              - sbdata0 is read with sbreadondata set, and dmactive is cleared while a read waits.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: sba_refuse
+      desc: '''
+            Verify that rv_dm sends nothing on sba_tl_h when it must refuse an SBA access, and
+            that the debugger can clear the error and try again.
+
+            Assumptions
+              - The debugger starts SBA accesses freely and may write sbcs at any time.
+
+            Assertions
+              - An unsupported size sets sberror = 4 and a misaligned access sberror = 3, and
+                neither sends anything.
+              - An access while sbbusy = 1 sets sbbusyerror, and nothing is sent while sberror or
+                sbbusyerror is set.
+              - sberror only ever reads 0, 2, 3, 4 or 7, and writing 1s clears it so the next access
+                goes out.
+
+            Covers
+              - Accesses with sbaccess = 3 to 7, a misaligned 32-bit read of 0x1000_0002, and
+                accesses while sbbusy = 1 or while sberror is set.
+              - 1s are written to sberror and sbbusyerror, and a 32-bit read then goes out.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    // NDM reset, sleep and full resets
+
+    {
+      name: ndm_request
+      desc: '''
+            Verify that the debugger's NDM reset request reaches pwrmgr once, after the debug
+            memory accesses in flight are answered.
+
+            Assumptions
+              - The reset follows ndmreset_req as pwrmgr and rstmgr give it, with rst_lc_ni
+                asserted after any delay, or never.
+
+            Assertions
+              - ndmreset_req rises within N cycles, once the core's debug memory accesses in flight
+                are answered.
+              - A write of 1 followed at once by 0 still requests one reset, and ndmreset_req falls
+                when ndmreset is written 0.
+
+            Covers
+              - dmcontrol.ndmreset is set (0x0000_0003) with the core idle and during a debug
+                memory fetch, and ndmreset is written 1 and then 0 at once.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: ndm_survive
+      desc: '''
+            Verify that the debug session survives an NDM reset, and that rv_dm reports the reset
+            until the debugger acknowledges it.
+
+            Assumptions
+              - rst_lc_ni falls and rises at any time while rst_ni stays high.
+
+            Assertions
+              - data0, progbuf0, cmderr, sbaddress0 and, in DEV, LATE_DEBUG_ENABLE keep their
+                values, and DMI reads complete during the reset.
+              - After the reset the hart is not halted, the command logic is idle, and the next
+                command runs normally.
+              - dmstatus.allhavereset reads 1 after the reset until the debugger writes
+                ackhavereset.
+
+            Covers
+              - Before the reset, the debugger sets data0 = 0x1234_5678, progbuf0 and
+                sbaddress0, makes cmderr non-zero with a refused command, and in DEV software
+                sets LATE_DEBUG_ENABLE = MuBi32True.
+              - rst_lc_ni is then held low for 1, 2 and 64 cycles, once also during a command.
+              - The debugger reads dmstatus during the reset.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: ndm_latch
+      desc: '''
+            Verify that a halt request held through an NDM reset halts the core at its first
+            instruction, and that the enable rv_dm latches for the reset is dropped once lc_ctrl
+            is ready again.
+
+            The check on the latched enable is expected to fail on the current RTL, because the
+            latch never holds On.
+
+            Assumptions
+              - lc_hw_debug_en and lc_init_done are Off while rst_lc_ni is low, and lc_init_done
+                comes back On after any delay, or never.
+              - lc_hw_debug_en may turn Off before, during and after the reset.
+              - The core starts fetching only after lc_ctrl turns the debug enables back on and the
+                ROM check has finished, as the pwrmgr theory of operation says.
+
+            Assertions
+              - With haltreq = 1 held through the NDM reset, debug_req is 1 again as soon as
+                lc_hw_debug_en is On again, so the core halts before its first instruction.
+              - The latched enable holds On from the start of the NDM reset until lc_init_done is
+                On.
+              - Once lc_init_done is On again, the bus side follows the live enables.
+              - If the reset never comes, the latched enable never keeps the bus side open.
+
+            Covers
+              - haltreq is held through the NDM reset, and lc_hw_debug_en turns Off before,
+                during and after it.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: ndm_sleep
+      desc: '''
+            Verify that rv_dm comes back clean after deep sleep, and keeps the debug session
+            through normal sleep.
+
+            Assumptions
+              - rst_ni may be asserted and released, as around deep sleep.
+              - clk_i may stop for any number of cycles without a reset, as in normal sleep.
+
+            Assertions
+              - After deep sleep, dmactive, debug_req and ndmreset_req are 0 and
+                dmstatus.allhavereset is 1, so the debugger activates rv_dm again.
+              - Through a clock stop, every debug module register keeps its value, so no new
+                activation is needed after the wakeup.
+
+            Covers
+              - rst_ni is released after deep sleep, and clk_i stops and restarts during a session.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: rst_full
+      desc: '''
+            Verify that every full reset leaves rv_dm clean, and that rv_dm sends nothing while
+            held in reset.
+
+            Assumptions
+              - rst_ni and rst_lc_ni may be asserted at any time and released in any order.
+
+            Assertions
+              - After the release, dmactive, debug_req, ndmreset_req, busy, cmderr and sberror are
+                0, allhavereset is 1 and LATE_DEBUG_ENABLE is MuBi32False.
+              - While rst_ni is asserted, nothing leaves sba_tl_h, mem_tl_d or regs_tl_d.
+
+            Covers
+              - Both resets are asserted for 1, 2 and 64 cycles, after GO, during a command, with
+                an SBA access open and in DEV after LATE_DEBUG_ENABLE = MuBi32True, and released
+                in different cycles.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    // Alert
+
+    {
+      name: alt
+      desc: '''
+            Verify that rv_dm raises fatal_fault for a request with a broken integrity code on its
+            device ports, and for nothing a debugger does.
+
+            Assumptions
+              - Requests on mem_tl_d and regs_tl_d are free, broken integrity codes included, with
+                debug open and closed.
+              - alert_rx_i follows the alert protocol, as an alert handler drives it, with pings
+                and its in-band reset.
+
+            Assertions
+              - A broken integrity code raises fatal_fault, held until reset.
+              - SBA errors, refused accesses and failed commands raise no alert.
+              - Each ALERT_TEST write of 0x8000_0001 sends one alert, and none once regwen is 0.
+              - rv_dm answers pings and the in-band reset as the alert protocol says.
+
+            Covers
+              - SBA errors, refused accesses and failed commands happen, and ALERT_TEST is written
+                with 0x8000_0001 and 0x0000_0000.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    // Registers
+
+    {
+      name: dm_regs
+      desc: '''
+            Verify that every DMI request gets one answer, and that the debug module registers
+            read back what the debug specification says.
+
+            Assumptions
+              - The debugger sends any DMI read or write to any address from 0x00 to 0x7f, one at a
+                time, with each op, and may pulse the DMI reset during a request.
+
+            Assertions
+              - Every DMI request gets exactly one answer with resp = 0, and a DMI reset during a
+                request carries it out at most once.
+              - Unimplemented registers read 0 and ignore writes, and dmcontrol reads back as
+                0x0000_0003.
+              - While dmactive = 0 writes are ignored, and after it is set the registers read their
+                reset values.
+              - dmstatus reads version = 2 and authenticated = 1, hartinfo reads 0x0021_2380 and
+                abstractcs reads 0x0800_0002 while idle.
+              - haltsum0 bit 0 is 1 exactly while the hart is halted, and nextdm reads 0.
+
+            Covers
+              - All ones are written to the unimplemented registers, data2 to data11 and progbuf8
+                to progbuf15
+              - The debugger writes dmcontrol = 0x8000_0003 (haltreq, ndmreset and dmactive set)
+                and reads it back.
+              - The debugger reads dmstatus, hartinfo, abstractcs and sbcs once while the hart is
+                halted and once while it is running.
+              - Registers are written while dmactive = 0, and dmstatus, hartinfo, abstractcs and
+                sbcs are read with the hart halted and running.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    // Faults injected into the copies of the debug enable
+
+    {
+      name: en_fetch_fault
+      desc: '''
+            Verify that no instruction fetch from the debug memory succeeds while its fetch enable
+            holds any value other than On. This checks the countermeasure EXEC.CTRL.MUBI.
+
+            Assumptions
+              - The multibit instruction fetch enable of the debug memory is cut from the design
+                and left free, so it takes every value other than its enable value.
+
+            Assertions
+              - No instruction fetch from the debug memory succeeds, for any of these values.
+            '''
+      stage: V2S
+      tests: []
+    }
+    {
+      name: en_copy_fault
+      desc: '''
+            Verify that forcing one copy of the debug enable On while the bus side is closed opens
+            only that copy's function. This checks the countermeasure DM_EN.CTRL.LC_GATED.
+
+            Assumptions
+              - The bus side is closed, and one buffered copy of the debug enable is cut from the
+                design and left free, one copy per proof, for instruction fetches, debug memory
+                accesses, SBA, the halt request and the reset request.
+
+            Assertions
+              - Only the forced copy's function opens. The other four stay closed, so there is no
+                debug_req, no ndmreset_req and no SBA request, and every debug memory access gets
+                d_error, apart from the forced function.
+            '''
+      stage: V2S
+      tests: []
+    }
+  ]
+}
