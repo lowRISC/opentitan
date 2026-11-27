@@ -30,27 +30,28 @@ module tb;
   wire kmac_pkg::app_req_t otbn_req;
   wire kmac_pkg::app_rsp_t otbn_rsp;
 
-  // Operation done interrupt from keymgr_dpe
-  wire                          intr_op_done;
-  wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
-  assign interrupts = NUM_MAX_INTERRUPTS'(intr_op_done);
+  // Operation done interrupt from keymgr_dpe.
+  wire intr_op_done;
 
-  // Alert interface to keymgr_dpe
+  // Alert interface to keymgr_dpe.
   prim_alert_pkg::alert_rx_t [NumAlerts-1:0] alert_rx;
   prim_alert_pkg::alert_tx_t [NumAlerts-1:0] alert_tx;
 
+  // Connects to intr_if.
+  wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
+
   clk_rst_if      clk_rst_if (.clk(clk), .rst_n(rst_n));
   rst_shadowed_if rst_shadowed_if (.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
-  keymgr_dpe_if   keymgr_dpe_if(.clk(clk), .rst_n(rst_n));
+  clk_rst_if      edn_clk_rst_if (.clk(edn_clk), .rst_n(edn_rst_n));
+  keymgr_dpe_if   keymgr_dpe_if(.clk_i(clk), .rst_ni(rst_n));
   kmac_app_if     kmac_if (.clk_i(clk), .rst_ni(rst_n), .req(kmac_req), .rsp(kmac_rsp));
 
   // For now, instantiate KMAC interface as OTBN until we get a new HKDF agent. Tracked in #32188.
   kmac_app_if     otbn_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
-  pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
   alert_if        alert_if[NumAlerts] (.clk(clk), .rst_n(rst_n));
   tl_if           tl_if (.clk(clk), .rst_n(rst_n));
 
-  clk_rst_if      edn_clk_rst_if (.clk(edn_clk), .rst_n(edn_rst_n));
+  pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
   push_pull_if #(.DeviceDataWidth(EDN_DATA_WIDTH)) edn_if (.clk(edn_clk), .rst_n(edn_rst_n));
 
   keymgr_dpe #(
@@ -75,15 +76,15 @@ module tb;
     .otbn_app_i           (otbn_rsp),
     .otbn_sensitive_key_o (), // Connect to HKDF agent once it exists.
     .kmac_en_masking_i    (1'b1),
-    .lc_keymgr_en_i       (keymgr_dpe_if.keymgr_dpe_en),
-    .lc_keymgr_div_i      (keymgr_dpe_if.keymgr_dpe_div),
+    .lc_keymgr_en_i       (keymgr_dpe_if.lc_keymgr_en),
+    .lc_keymgr_div_i      (keymgr_dpe_if.lc_keymgr_div),
     .creator_root_key_i   (keymgr_dpe_if.creator_root_key),
     .secondary_root_key_i (keymgr_dpe_if.secondary_root_key),
     .creator_seed_i       (keymgr_dpe_if.creator_seed),
     .owner_seed_i         (keymgr_dpe_if.owner_seed),
-    .device_id_i          (keymgr_dpe_if.otp_device_id),
+    .device_id_i          (keymgr_dpe_if.device_id),
     .field_entropy_i      (keymgr_dpe_if.field_entropy),
-    .rom_digest_i         (keymgr_dpe_if.rom_digests),
+    .rom_digest_i         (keymgr_dpe_if.rom_digest),
     .edn_o                (edn_if.req),
     .edn_i                ({edn_if.ack, edn_if.d_data}),
     .intr_op_done_o       (intr_op_done),
@@ -92,21 +93,6 @@ module tb;
     .tl_i                 (tl_if.h2d),
     .tl_o                 (tl_if.d2h)
   );
-
-  // Connect keymgr_dpe and KMAC interface.
-  assign keymgr_dpe_if.kmac_data_req = kmac_req;
-  assign keymgr_dpe_if.kmac_data_rsp = kmac_rsp;
-
-  // No agent drives otbn_if yet, so otbn_rsp would float. Tie it to its default value until the
-  // HKDF agent exists (#32188).
-  assign otbn_rsp = kmac_pkg::APP_RSP_DEFAULT;
-
-  // Connect keymgr_dpe and EDN interface.
-  assign keymgr_dpe_if.edn_clk   = edn_if.clk;
-  assign keymgr_dpe_if.edn_rst_n = edn_if.rst_n;
-  assign keymgr_dpe_if.edn_req   = edn_if.req;
-  assign keymgr_dpe_if.edn_ack   = edn_if.ack;
-  assign keymgr_dpe_if.lfsr_en   = dut.lfsr_en;
 
   // Connect alert pins to alert interface and register VIFs in config_db
   for (genvar i = 0; i < NumAlerts; i++) begin : gen_connect_alert_if
@@ -118,10 +104,11 @@ module tb;
     end
   end
 
-  assign keymgr_dpe_if.internal_key_slots = dut.u_ctrl.key_slots_q;
+  // Connects keymgr_dpe's intr_op_done pin to intr_if
+  assign interrupts = NUM_MAX_INTERRUPTS'(intr_op_done);
 
   initial begin
-    // Drive clk and rst_n from clk_rst_if.
+    // Drive clk and rst_n to keymgr_dpe and EDN.
     clk_rst_if.set_active();
     edn_clk_rst_if.set_active();
 
@@ -132,9 +119,9 @@ module tb;
                                                  "*.env",
                                                  "rst_shadowed_vif",
                                                  rst_shadowed_if);
-    uvm_config_db#(virtual keymgr_dpe_if)::set(null, "*.env", "keymgr_dpe_vif", keymgr_dpe_if);
-    uvm_config_db#(virtual kmac_app_if)::set(null, "*env.m_kmac_agent", "vif", kmac_if);
-    uvm_config_db#(virtual kmac_app_if)::set(null, "*env.m_otbn_agent", "vif", otbn_if);
+    uvm_config_db#(virtual keymgr_dpe_if)::set(null, "*.env", "vif", keymgr_dpe_if);
+    uvm_config_db#(virtual kmac_app_if)::set(null, "*.env.m_kmac_agent", "vif", kmac_if);
+    uvm_config_db#(virtual kmac_app_if)::set(null, "*.env.m_otbn_agent", "vif", otbn_if);
     uvm_config_db#(virtual push_pull_if#(.DeviceDataWidth(EDN_DATA_WIDTH)))
                  ::set(null, "*.env.m_edn_pull_agent*", "vif", edn_if);
     uvm_config_db#(intr_vif)::set(null, "*.env", "intr_vif", intr_if);
