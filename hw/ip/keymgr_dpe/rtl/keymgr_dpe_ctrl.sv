@@ -341,6 +341,30 @@ module keymgr_dpe_ctrl
   end
 
   //////////////////////////
+  // ECC Decoding
+  //////////////////////////
+
+  logic [1:0]                     ecc_error_decode;
+  logic                           ecc_error;
+  logic [SecDecMetaDataWidth-1:0] ecc_eval_meta_data;
+
+  // Assign the metadata from the selected source slot
+  assign ecc_eval_meta_data = SecDecMetaDataWidth'(
+      {slot_src_sel_i, active_metadata_stable_d});
+
+  // Decode the metadata ecc
+  prim_secded_inv_64_57_dec u_ecc_dec (
+    .data_i({ecc_metadata_q[slot_src_sel_i], ecc_eval_meta_data}),
+    .data_o(),
+    .syndrome_o(),
+    .err_o(ecc_error_decode)
+  );
+
+  // Only raise the ECC error if the slot is valid and the key is applied to
+  // the kdf engine
+  assign ecc_error = (|ecc_error_decode) && active_key_slot.valid && key_o.valid;
+
+  //////////////////////////
   // Main Control FSM
   //////////////////////////
 
@@ -963,6 +987,7 @@ module keymgr_dpe_ctrl
                                       invalid_kdf_engine     |
                                       enforce_sw_binding_err |
                                       slot_src_sel_oob_i     |
+                                      ecc_error              |
                                       slot_dst_sel_oob_i);
 
   assign invalid_erase = erase_req & (~destination_slot_valid_stable_d |
@@ -973,6 +998,7 @@ module keymgr_dpe_ctrl
                                   ~active_slot_policy.allow_keygen |
                                   ~key_version_vld_o               |
                                   dest_sel_oob_i                   |
+                                  ecc_error                        |
                                   slot_src_sel_oob_i);
 
   // SEC_CM: LOAD_ROOT_KEY_LOCK.CTRL.LOCK_MUBI
@@ -1029,8 +1055,7 @@ module keymgr_dpe_ctrl
     .ctrl_fsm_err_i(state_intg_err_q | state_intg_err_d),
     .data_fsm_err_i(data_fsm_err),
     .op_fsm_err_i(op_fsm_err),
-    // TODO(#384): Implement ECC protection for key slot, and connect the error signal here
-    .ecc_err_i(1'b0),
+    .ecc_err_i(ecc_error),
     // TODO(#384): Implement redundant check for state change
     .state_change_err_i(1'b0),
     // TODO(#384): Implement redundant check for (state, operation) pair

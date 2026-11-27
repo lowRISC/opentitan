@@ -634,7 +634,7 @@
     }
     { name: "CTRL.KEY.INTEGRITY",
       desc: '''
-        Internal secret key is protected with ECC.
+        The metadata of each key slot, together with its slot index, is protected with ECC.
       '''
     }
   ]

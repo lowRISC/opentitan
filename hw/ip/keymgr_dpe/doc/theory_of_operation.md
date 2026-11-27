@@ -87,6 +87,14 @@ Once `METADATA_READ_LOCK` is set, both registers read as zero for all slots unti
 Both registers are replicated `NumMaxHwSlot` times but only indices below `NumInstHwSlot` correspond to an actual hardware slot, the remaining slots are bound to `0`.
 `METADATA_LOW.MAX_KEY_VERSION` reports `max_key_version`, while `METADATA_HIGH` reports `valid`, `boot_stage` and `key_policy` subfields respectively.
 
+### Hardening
+
+Each slot is protected by ECC over its metadata and its slot index.
+The key itself is not covered by the ECC, as a faulted key only derives a different, unrelated key and does not reveal the secret.
+The ECC is written when a slot becomes valid, either by loading a root key or receiving a digest from the [KDF engine](#kdf-engine-selection).
+It is checked when an advance or key generation operation consumes the source slot.
+A mismatch rejects the operation, sets `FAULT_STATUS.KEY_ECC`, raises a fatal alert and moves keymgr_dpe to the [`Invalid`](#invalid) state.
+
 ## Key Manager State
 
 The key manager working state represents the current working state of the key manager and it is decoupled from the DICE hierarchy.
@@ -209,6 +217,7 @@ When there is no fault and the enable signal is active by life cycle controller,
   * Keymgr_DPE is in `Available` state.
   * `CONTROL_SHADOWED.SLOT_SRC_SEL` and `CONTROL_SHADOWED.SLOT_DST_SEL` are both below `NumInstHwSlot`.
   * `valid = true` for the source slot.
+  * The source slot passes its [ECC check](#hardening).
   * `allow_child = true` for the source slot.
   * If `retain_parent = true`, then the source and the destination slots are different.
   * If `retain_parent = true`, then the destination slot is not valid (i.e. `valid = 0`).
@@ -287,6 +296,7 @@ Key generation request is valid if all of the following conditions are satisfied
 * The internal FSM is in `Available` state. Namely, keymgr_dpe rejects key generation requests during `Invalid`/`Disabled` as they are inactive states, and during `Reset` for not having latched the UDS key yet.
 * The selected source slot is below `NumInstHwSlot`.
 * The selected source slot is valid.
+* The source slot passes its [ECC check](#hardening).
 * `allow_keygen = true` for the source slot.
 * `KEY_VERSION` is less than or equal to `max_key_version` of the source slot.
 * `DEST_SEL` contains one of the five valid sideload destinations (None, AES, KMAC, OTBN, HMAC).
