@@ -39,6 +39,17 @@ See that document for integration overview within the broader top-level system.
 - Condensed interrupt footprint: Two lines for two distinct interrupt classes: "error" and "spi_event"
    - Fine-grain interrupt masking supplied by secondary enable registers
 
+## Supported Parameter Sets
+
+`NumCS` is the only parameter a top can set; `ByteOrder`, `TxDepth`, `RxDepth` and `CmdDepth` keep their defaults.
+This design supports two parameter sets.
+
+| Parameter | Earlgrey                             | Darjeeling |
+|:----------|:-------------------------------------|:-----------|
+| NumCS     | 3 (both `spi_host0` and `spi_host1`) | 1          |
+
+The block-level testbench runs both: `spi_host_sim_cfg.hjson` with `NumCS` = 1 and `spi_host_3cs_sim_cfg.hjson` with `NumCS` = 3.
+
 ## Description
 
 The Serial Peripheral Interface (SPI) is a synchronous serial interface, commonly used for NOR flash devices and off-chip peripherals such as ADCs, DACs, or temperature sensors.

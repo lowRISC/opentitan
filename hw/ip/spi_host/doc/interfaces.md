@@ -1,5 +1,15 @@
 # Hardware Interfaces
 
+## Clocks and Resets
+
+SPI_HOST has one clock domain: `clk_i` and `rst_ni` clock and reset the whole block.
+
+SCK is generated from `clk_i`, and `cio_sd_i` is sampled in the `clk_i` domain at a point the FSM sets relative to SCK.
+This is an IO timing path, not a clock domain crossing, so the block has no synchronizers.
+
+The passthrough path is combinational: when `passthrough_i.passthrough_en` is set, SPI_DEVICE's signals pass through multiplexers to the SPI_HOST pads, and `cio_sd_i` returns on `passthrough_o.s`.
+It must be constrained as a pad-to-pad path at the chip level.
+
 <!-- BEGIN CMDGEN util/regtool.py --interfaces ./hw/ip/spi_host/data/spi_host.hjson -->
 Referring to the [Comportable guideline for peripheral device functionality](https://opentitan.org/book/doc/contributing/hw/comportability), the module **`spi_host`** has the following hardware interfaces defined
 - Primary Clock: **`clk_i`**
