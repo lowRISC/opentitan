@@ -270,6 +270,77 @@ module keymgr_dpe_ctrl
   assign prng_en_o = random_req | wipe_req | erase_ongoing | prng_en_dis_inv_q[0];
 
   //////////////////////////
+  // ECC Encoding
+  //////////////////////////
+
+  // The ECC includes the slot metadata and the slot index (address infection),
+  // which can detect reading a slot through the wrong index.
+  localparam int unsigned SecDecMetaDataWidth = 57;
+  localparam int unsigned SecDecMetaEccWidth = 7;
+  typedef logic [SecDecMetaEccWidth-1:0] ecc_t;
+
+  logic [SecDecMetaDataWidth-1:0] metadata_sel_slot;
+  ecc_t                           ecc_selected_slot;
+  ecc_t [NumInstHwSlot-1:0]       ecc_metadata_q, ecc_metadata_d;
+
+  // Assign the slot index and the metadata of the destination slot for the ECC calculation.
+  assign metadata_sel_slot = SecDecMetaDataWidth'(
+      {slot_dst_sel_i, extract_metadata_from_slot(key_slots_d[slot_dst_sel_i])});
+
+  // Encode the metadata from the selected slot
+  // The data part of the encoder output is stripped, only the ECC bits remain.
+  logic [SecDecMetaDataWidth-1:0] unused_meta_data;
+  prim_secded_inv_64_57_enc u_ecc_enc (
+    .data_i(metadata_sel_slot),
+    .data_o({ecc_selected_slot, unused_meta_data})
+  );
+
+  // Calculate the ECC if the slot is updated
+  always_comb begin
+    ecc_metadata_d = ecc_metadata_q;
+
+    unique case (update_sel)
+
+      // Only used at boot before any slot is valid. Invalid slots are not ECC-checked, so
+      // all entries are simply cleared.
+      SlotRandomizeAll: begin
+        ecc_metadata_d = '0;
+      end
+
+      // The only updates that write valid content into the selected slot.
+      // ECC is written in the same cycle and embeds `slot_dst_sel_i` (address infection).
+      SlotLoadRoot,
+      SlotLoadSecondaryRoot,
+      SlotLoadFromKmac: begin
+        ecc_metadata_d[slot_dst_sel_i] = ecc_selected_slot;
+      end
+
+      // Erased slot is invalid and thus not ECC-checked. A later load writes a fresh ECC.
+      SlotErase: begin
+        ecc_metadata_d[slot_dst_sel_i] = '0;
+      end
+
+      // All slots are invalidated and the FSM ends in Disabled/Invalid, so no slot is ever
+      // ECC-checked again.
+      SlotWipeAll,
+      SlotWipeInternalOnly: begin
+        ecc_metadata_d = '0;
+      end
+
+      default:;
+    endcase // unique case (update_sel)
+  end
+
+  // SEC_CM: CTRL.KEY.INTEGRITY
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      ecc_metadata_q <= '0;
+    end else begin
+      ecc_metadata_q <= ecc_metadata_d;
+    end
+  end
+
+  //////////////////////////
   // Main Control FSM
   //////////////////////////
 
@@ -299,8 +370,6 @@ module keymgr_dpe_ctrl
                           {EntropyRounds{entropy_i[i]}};
   end
 
-  // TODO(#384): Enable ECC so that we have key integrity
-  //SEC_CM: CTRL.KEY.INTEGRITY
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       // TODO(#384): Check writing '0 to policy bits is OK
@@ -1051,6 +1120,11 @@ module keymgr_dpe_ctrl
 
   // VerifyKeyWidth can only check up to a single key share
   `ASSERT_INIT(VerifyKeyWidthFitsKey_A, VerifyKeyWidth <= InternalKeyWidth)
+
+  // The ECC data must encompass the overall size of the metadata and the width of the slot
+  // address.
+  `ASSERT_INIT(SecDecMetaNotCovered_A,
+      (NumInstHwSlotWidth + $bits(keymgr_dpe_metadata_slot_t)) <= SecDecMetaDataWidth)
 
   // The counters must never exceed the number of chunks and the number of slots.
   `ASSERT(CntFieldInRange_A, int'(cnt_field_sel) < EntropyRounds)
