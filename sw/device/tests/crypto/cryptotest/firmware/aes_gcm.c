@@ -14,6 +14,7 @@
 #include "sw/device/lib/testing/rand_testutils.h"
 #include "sw/device/lib/testing/test_framework/ujson_ottf.h"
 #include "sw/device/lib/ujson/ujson.h"
+#include "sw/device/tests/crypto/cryptotest/firmware/measure_cycles.h"
 #include "sw/device/tests/crypto/cryptotest/json/aes_gcm_commands.h"
 
 // Module ID for status codes.
@@ -39,7 +40,8 @@ static const otcrypto_key_security_level_t security_level[3] = {
     kOtcryptoKeySecurityLevelHigh,
 };
 
-status_t handle_aes_gcm_op(ujson_t *uj) {
+static status_t handle_aes_gcm_op_impl(ujson_t *uj,
+                                       bool fixed_low_security_level) {
   cryptotest_aes_gcm_operation_t uj_op;
   cryptotest_aes_gcm_data_t uj_data;
   TRY(ujson_deserialize_cryptotest_aes_gcm_operation_t(uj, &uj_op));
@@ -110,9 +112,13 @@ status_t handle_aes_gcm_op(ujson_t *uj) {
   otcrypto_const_byte_buf_t aad = OTCRYPTO_MAKE_BUF(
       otcrypto_const_byte_buf_t, uj_data.aad, uj_data.aad_length);
 
-  // Select a random security level.
-  size_t sec_lvl_idx = rand_testutils_gen32_range(
-      /*min=*/0, /*max=*/ARRAYSIZE(security_level) - 1);
+  otcrypto_key_security_level_t sec_level = kOtcryptoKeySecurityLevelLow;
+  if (!fixed_low_security_level) {
+    // Select a random security level for KATs.
+    size_t sec_lvl_idx = rand_testutils_gen32_range(
+        /*min=*/0, /*max=*/ARRAYSIZE(security_level) - 1);
+    sec_level = security_level[sec_lvl_idx];
+  }
 
   // Build the key configuration
   otcrypto_key_config_t config = {
@@ -120,7 +126,7 @@ status_t handle_aes_gcm_op(ujson_t *uj) {
       .key_mode = kOtcryptoKeyModeAesGcm,
       .key_length = uj_data.key_length,
       .hw_backed = kHardenedBoolFalse,
-      .security_level = security_level[sec_lvl_idx],
+      .security_level = sec_level,
   };
 
   size_t key_words = uj_data.key_length / sizeof(uint32_t);
@@ -156,21 +162,27 @@ status_t handle_aes_gcm_op(ujson_t *uj) {
   uint32_t tag_data[tag_num_words];
 
   hardened_bool_t tag_valid = kHardenedBoolTrue;
+  cryptotest_aes_gcm_output_t uj_output = {0};
+  otcrypto_status_t status;
 
   if (op_enc) {
     otcrypto_word32_buf_t tag =
         OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, tag_num_words);
-    TRY(otcrypto_aes_gcm_encrypt(&key, &input, &iv, &aad, tag_len, &output,
-                                 &tag));
+    CRYPTOTEST_MEASURE_CYCLES(
+        uj_output.cycles, status = otcrypto_aes_gcm_encrypt(
+                              &key, &input, &iv, &aad, tag_len, &output, &tag));
+    TRY(status);
   } else {
     memcpy(tag_data, uj_data.tag, uj_data.tag_length);
     otcrypto_const_word32_buf_t tag =
         OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, tag_data, tag_num_words);
-    TRY(otcrypto_aes_gcm_decrypt(&key, &input, &iv, &aad, tag_len, &tag,
-                                 &output, &tag_valid));
+    CRYPTOTEST_MEASURE_CYCLES(
+        uj_output.cycles,
+        status = otcrypto_aes_gcm_decrypt(&key, &input, &iv, &aad, tag_len,
+                                          &tag, &output, &tag_valid));
+    TRY(status);
   }
 
-  cryptotest_aes_gcm_output_t uj_output;
   uj_output.output_len = uj_data.input_length;
   memset(uj_output.output, 0, AES_GCM_CMD_MAX_MSG_BYTES);
   memcpy(uj_output.output, output_data, uj_output.output_len);
@@ -189,6 +201,10 @@ status_t handle_aes_gcm_op(ujson_t *uj) {
   return OK_STATUS();
 }
 
+status_t handle_aes_gcm_op(ujson_t *uj) {
+  return handle_aes_gcm_op_impl(uj, /*fixed_low_security_level=*/false);
+}
+
 status_t handle_aes_gcm(ujson_t *uj) {
   aes_gcm_subcommand_t cmd;
   TRY(ujson_deserialize_aes_gcm_subcommand_t(uj, &cmd));
@@ -196,6 +212,8 @@ status_t handle_aes_gcm(ujson_t *uj) {
     case kAesGcmSubcommandAesGcmOp:
       return handle_aes_gcm_op(uj);
       break;
+    case kAesGcmSubcommandAesGcmOpTimed:
+      return handle_aes_gcm_op_impl(uj, /*fixed_low_security_level=*/true);
     default:
       LOG_ERROR("Unrecognized AES GCM subcommand: %d", cmd);
       return INVALID_ARGUMENT();

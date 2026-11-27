@@ -12,10 +12,20 @@ load("//hw/top:defs.bzl", "opentitan_require_top")
 package(default_visibility = ["//visibility:public"])
 
 cc_library(
+    name = "measure_cycles",
+    hdrs = ["measure_cycles.h"],
+    deps = [
+        "//sw/device/lib/base:stdasm",
+        "//sw/device/lib/runtime:ibex",
+    ],
+)
+
+cc_library(
     name = "aes",
     srcs = ["aes.c"],
     hdrs = ["aes.h"],
     deps = [
+        ":measure_cycles",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
         "//sw/device/lib/crypto",
@@ -32,6 +42,7 @@ cc_library(
     srcs = ["aes_gcm.c"],
     hdrs = ["aes_gcm.h"],
     deps = [
+        ":measure_cycles",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
         "//sw/device/lib/crypto",
@@ -48,6 +59,7 @@ cc_library(
     srcs = ["ecdsa.c"],
     hdrs = ["ecdsa.h"],
     deps = [
+        ":measure_cycles",
         "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
@@ -141,6 +153,7 @@ cc_library(
     srcs = ["hash.c"],
     hdrs = ["hash.h"],
     deps = [
+        ":measure_cycles",
         "//sw/device/lib/base:math",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
@@ -176,6 +189,8 @@ cc_library(
     srcs = ["hmac.c"],
     hdrs = ["hmac.h"],
     deps = [
+        ":measure_cycles",
+        "//sw/device/lib/base:math",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
         "//sw/device/lib/crypto",
@@ -192,6 +207,7 @@ cc_library(
     srcs = ["rsa.c"],
     hdrs = ["rsa.h"],
     deps = [
+        ":measure_cycles",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
         "//sw/device/lib/crypto",
