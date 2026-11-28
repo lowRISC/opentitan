@@ -1156,7 +1156,7 @@
                x="26.346827"
                y="610.86243"
                id="tspan73838"
-               style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10px;font-family:sans-serif;-inkscape-font-specification:'sans-serif, Normal';font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal">Unpacking</tspan></text>
+               style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:10px;font-family:sans-serif;-inkscape-font-specification:'sans-serif, Normal';font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal">Unpacker</tspan></text>
         </g>
         <g
            id="shape959-163"
@@ -2382,7 +2382,7 @@
              id="tspan395911"
              style="stroke-width:0.75"
              x="693.03894"
-             y="246.67554">3 deep</tspan><tspan
+             y="246.67554">2 deep</tspan><tspan
              style="stroke-width:0.75"
              x="693.03894"
              y="259.17551"

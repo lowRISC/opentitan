@@ -16,14 +16,27 @@
  *
  * @param entropy_src Entropy source handle.
  * @param buffer_threshold Firmware override buffer threshold.
- * @param firmware_override_enable Set to true to output entropy data to
- * registers instead of the CSRNG block.
- * @param bypass_conditioner Set to true to bypass the entropy_src conditioner.
+ * @param firmware_override_enable Set to true to allow firmware to request
+ * entropy data to be routed to registers instead of the CSRNG block.
+ * @param bypass_conditioner Set to true to bypass the entropy_src conditioner
+ * by disabling FIPS mode.
  */
 OT_WARN_UNUSED_RESULT
 status_t entropy_src_testutils_fw_override_enable(
     dif_entropy_src_t *entropy_src, uint8_t buffer_threshold,
     bool firmware_override_enable, bool bypass_conditioner);
+
+/**
+ * Places a request to route the next seed to firmware.
+ *
+ * If a seed is already available for firmware consumption, this function
+ * returns CANCELLED().
+ *
+ * @param entropy_src Entropy source handle.
+ */
+OT_WARN_UNUSED_RESULT
+status_t entropy_src_testutils_route_next_seed_to_firmware(
+    dif_entropy_src_t *entropy_src);
 
 /**
  * Drain the `entropy_src` FW override mode observe FIFO.

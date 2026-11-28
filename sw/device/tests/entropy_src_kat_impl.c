@@ -54,6 +54,10 @@ static void stop_sha3_conditioner(dif_entropy_src_t *entropy_src) {
  * @param entropy An entropy source instance.
  */
 static void flush_sha3_conditioner(dif_entropy_src_t *entropy_src) {
+  // Ensure this seed is routed to firmware for discarding it.
+  CHECK_STATUS_OK(
+      entropy_src_testutils_route_next_seed_to_firmware(entropy_src));
+
   // Start and stop the conditioner, without adding any new entropy.
   CHECK_DIF_OK(dif_entropy_src_conditioner_start(entropy_src));
   stop_sha3_conditioner(entropy_src);
@@ -93,6 +97,8 @@ void entropy_src_kat_test(dif_entropy_src_t *entropy_src) {
       0x91b7f960, 0x0d566bb3, 0xef35e170, 0x94ba7d8e, 0x534eb741, 0x6b60b0da,
   };
 
+  CHECK_STATUS_OK(
+      entropy_src_testutils_route_next_seed_to_firmware(entropy_src));
   CHECK_DIF_OK(dif_entropy_src_conditioner_start(entropy_src));
 
   dif_result_t op_result;

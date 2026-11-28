@@ -23,11 +23,10 @@ status_t entropy_src_testutils_fw_override_enable(
                                             kDifToggleEnabled));
 
   const dif_entropy_src_config_t config = {
-      .fips_enable = true,
+      .fips_enable = !bypass_conditioner,
       .fips_flag = true,
       .rng_fips = true,
       .route_to_firmware = route_to_firmware,
-      .bypass_conditioner = bypass_conditioner,
       .clear_esfinal_fifo_while_disabled = true,
       .single_bit_mode = kDifEntropySrcSingleBitModeDisabled,
       .health_test_threshold_scope = false,
@@ -35,6 +34,20 @@ status_t entropy_src_testutils_fw_override_enable(
       .alert_threshold = 2,
   };
   TRY(dif_entropy_src_configure(entropy_src, config, kDifToggleEnabled));
+  return OK_STATUS();
+}
+
+status_t entropy_src_testutils_route_next_seed_to_firmware(
+    dif_entropy_src_t *entropy_src) {
+  dif_result_t op_result;
+  op_result = dif_entropy_src_is_entropy_available(entropy_src);
+  if (op_result != kDifUnavailable) {
+    // Unless the DIF returns kDifUnavailable (meaning no entropy is available
+    // but a request has now been placed), there is already entropy available
+    // and the next seed will not be routed to firmware.
+    return CANCELLED();
+  }
+
   return OK_STATUS();
 }
 
