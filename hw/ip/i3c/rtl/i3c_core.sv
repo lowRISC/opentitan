@@ -781,6 +781,9 @@ module i3c_core
   logic [6:0] targ_trx_te;
   logic [6:0] targ_error;
 
+  // Target Heart Beat signal.
+  logic targ_heart_beat;
+
   // The Asynchronous Event Queue also has a queue-specific reset under software control.
   logic async_evt_rst;
   assign async_evt_rst = reg2hw_i.targ_async_evt_control.queue_reset.qe
@@ -867,6 +870,9 @@ module i3c_core
     .vend_test_mode_o     (hw2reg_o.targ_status.vtm.d),
     .protocol_error_o     (hw2reg_o.targ_status.protocol_error.d),
     .hj_request_clear_o   (hw2reg_o.targ_control.hj_request.de),
+
+    // Heart beat signal from the Target core.
+    .heart_beat_o         (targ_heart_beat),
 
     // Interrupts to the TTI.
     .intr_o               (targ_interrupts),
@@ -1608,7 +1614,6 @@ module i3c_core
   logic dead_ctrl;
   logic ctrl_poll_now;
   // TODO(#31337):Placeholder timer signals on the Target side.
-  wire targ_heart_beat = 1'b1;
   wire targ_ibi_nacked = 1'b1;
   logic dead_targ;
   logic targ_ibi_retry;
