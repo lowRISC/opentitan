@@ -203,6 +203,12 @@ class chip_padctrl_attributes_vseq extends chip_stub_cpu_base_vseq;
 
   virtual task body();
     bit enable_spi_host_save;
+
+    // The parent sequence only waits for the ROM check and for lc_ctrl to be ready before the
+    // sequence body starts. At that point the pwrmgr may not have sampled the TAP straps yet.
+    // Changing the attributes of the strap pads before that corrupts the sampling, so wait for it.
+    wait_pwrmgr_strap_sampled();
+
     // The chip_padctrl_attributes test verifies the input / output connections of the pads to
     // peripherals and fully verifies all pad attributes. In doing so, Xs may end up propagating
     // into the peripheral. We hence, disable SVAs in these blocks while the test is running.
