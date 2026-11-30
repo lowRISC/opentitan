@@ -54,6 +54,11 @@
       name: rram_ctrl_smoke
       uvm_test_seq: rram_ctrl_smoke_vseq
     }
+    {
+      name: rram_ctrl_uncorr_double_read
+      uvm_test_seq: rram_ctrl_uncorr_double_read_vseq
+      reseed: 5
+    }
   ]
 
   // List of regressions.
