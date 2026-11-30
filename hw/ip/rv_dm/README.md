@@ -22,6 +22,26 @@ The debug system follows the execution-based debug approach described in the [RI
 - Compatible with RISC-V Debug Specification 0.13-compliant debug software, including OpenOCD and GDB
 - TileLink Uncached Light (TL-UL) bus interfaces
 - Late debug enable mechanism in DEV life cycle state
+- [CHERIoT mode](doc/theory_of_operation.md#cheriot-mode): debugging of a CHERIoT hart, selected at runtime
+
+## Supported Parameter Sets
+
+Only the parameter set of the Earl Grey instance is planned to be verified and signed off.
+
+| Parameter              | Type                            | Earl Grey                        |
+|:-----------------------|:--------------------------------|:---------------------------------|
+| CheriotSupport         | bit                             | 1                                |
+| UseDmiInterface        | bit                             | 0                                |
+| SecVolatileRawUnlockEn | bit                             | 0                                |
+| TlulHostUserRsvdBits   | logic [tlul_pkg::RsvdWidth-1:0] | 0                                |
+| EnableRacl             | bit                             | 0 (default)                      |
+| IdcodeValue            | logic [31:0]                    | `jtag_id_pkg::RV_DM_JTAG_IDCODE` |
+
+The values come from the `param_list` of `rv_dm` in [top_earlgrey.gen.hjson](https://github.com/lowRISC/opentitan/blob/ef3ba8b54b37539ca9a26e068dacc51b061b83a6/hw/top_earlgrey/data/autogen/top_earlgrey.gen.hjson#L8615-L8669).
+`CheriotSupport = 1` adds the CHERIoT debug ROM and the [CHERIoT mode](doc/theory_of_operation.md#cheriot-mode) that `cheriot_ena_i` selects at runtime.
+CHERIoT mode needs the debug ROM with two scratch registers, which rv_dm always uses because it sets `DmBaseAddress` to a non-zero value.
+`UseDmiInterface = 0` selects the JTAG TAP inside rv_dm and ties off the TL-UL `dbg` window.
+The TL-UL DMI (`UseDmiInterface = 1`) and RACL (`EnableRacl = 1`) are not used in Earl Grey and are not part of this signoff.
 
 ## Description
 
