@@ -264,14 +264,14 @@ interface for software use.
 To check whether a command was successful, wait for [`INTR_STATE.CS_CMD_REQ_DONE`](#intr_state) or
 [`SW_CMD_STS.CMD_ACK`](#sw_cmd_sts) to be high and then check the value of this field.
 
-| Value   | Name                | Description                                                                                                                                                                                                                                                                                                   |
-|:--------|:--------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 0x0     | SUCCESS             | Request completed successfully.                                                                                                                                                                                                                                                                               |
-| 0x1     | INVALID_ACMD        | Request completed with an invalid application command error. This error indicates that the issued application command doesn't represent a valid operation.                                                                                                                                                    |
-| 0x2     | INVALID_GEN_CMD     | Request completed with an invalid Generate command error. This error indicates that a Generate command was issued with a `glen` field of zero. The command is ignored and no entropy is generated.                                                                                                            |
-| 0x3     | INVALID_CMD_SEQ     | This error indicates that the last command was issued out of sequence. This happens when a command other than Instantiate was issued without sending an Instantiate command first. This can also happen when an Uninstantiate command is sent without instantiating first.                                    |
-| 0x4     | RESEED_CNT_EXCEEDED | This error indicates that the number of generate requests between reseeds exceeded the maximum number allowed (see [`RESEED_INTERVAL`](#reseed_interval)). This happens only for Generate commands.                                                                                                           |
-| 0x5     | GEN_ABORTED         | This bit indicates that a Generate command for this instance was aborted via [`GEN_ABORT`](#gen_abort) before returning all requested genbits. The instance has been uninstantiated as a result and must be instantiated again before further commands will succeed. This happens only for Generate commands. |
+| Value   | Name                | Description                                                                                                                                                                                                                                                                                                                              |
+|:--------|:--------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 0x0     | SUCCESS             | Request completed successfully.                                                                                                                                                                                                                                                                                                          |
+| 0x1     | INVALID_ACMD        | Request completed with an invalid application command error. This error indicates that the issued application command doesn't represent a valid operation.                                                                                                                                                                               |
+| 0x2     | INVALID_GEN_CMD     | Request completed with an invalid Generate command error. This error indicates that a Generate command was issued with a `glen` field of zero. The command is ignored and no entropy is generated.                                                                                                                                       |
+| 0x3     | INVALID_CMD_SEQ     | This error indicates that the last command was issued out of sequence. This happens when a Reseed, Generate or Update command is issued without sending an Instantiate command first, or when an Instantiate command is issued for an instance that is already instantiated. An Uninstantiate command is always accepted.                |
+| 0x4     | RESEED_CNT_EXCEEDED | This error indicates that the number of generate requests between reseeds exceeded the maximum number allowed (see [`RESEED_INTERVAL`](#reseed_interval)). This happens only for Generate commands.                                                                                                                                      |
+| 0x5     | GEN_ABORTED         | This bit indicates that a Generate command for this instance was aborted via [`GEN_ABORT`](#gen_abort) before returning all requested genbits. The instance has been uninstantiated as a result and must be instantiated again before further Reseed, Generate or Update commands will succeed. This happens only for Generate commands. |
 
 Other values are reserved.
 
@@ -625,8 +625,9 @@ Writing a zero resets this status bit.
 ### RECOV_ALERT_STS . CMD_STAGE_INVALID_CMD_SEQ_ALERT
 This bit is set when an out of order command is received by the main state machine.
 This happens when an instantiate command is sent for a state that was already
-instantiated or when any command other than instantiate is sent for a state that
+instantiated or when a reseed, generate or update command is sent for a state that
 wasn't instantiated yet.
+An uninstantiate command is always accepted.
 The invalid command is ignored and CSRNG continues to operate.
 Writing a zero resets this status bit.
 
