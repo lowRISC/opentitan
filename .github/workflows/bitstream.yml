@@ -47,9 +47,16 @@ jobs:
             ':!/CLA' \
             ':!/*.md' \
             ':!/.github/' \
+            ':!/hw/**/doc/*' \
             ':!/hw/**/dv/*' \
+            ':!/hw/**/formal/*' \
+            ':!/hw/**/fpv/*' \
             ':!/hw/**/generic_dv/*' \
-            ':!/hw/dv/'
+            ':!/hw/**/lint/*' \
+            ':!/hw/**/pre_dv/*' \
+            ':!/hw/dv/' \
+            ':!/hw/formal/' \
+            ':!/hw/lint/'
 
       - name: Extract cached bitstream
         if: steps.strategy.outputs.bitstreamStrategy == 'cached'
