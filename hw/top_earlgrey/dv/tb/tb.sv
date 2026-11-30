@@ -363,7 +363,8 @@ module tb;
 `endif
     .active(u_tb_dpi_if.enable_uartdpi),
     .tx_o(uartdpi_tx),
-    .rx_i(uartdpi_rx)
+    .rx_i(uartdpi_rx),
+    .rx_en_i(1'b1)
   );
 
   assign dut.IOC3 = u_tb_dpi_if.enable_uartdpi ? uartdpi_tx : 1'bz;
