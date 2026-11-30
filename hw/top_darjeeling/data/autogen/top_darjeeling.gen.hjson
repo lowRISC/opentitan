@@ -6199,6 +6199,11 @@
       [
         {
           name: edn
+          desc:
+            '''
+            Connection to the entropy distribution network, used to reseed the internal LFSR
+            that provides the randomness for masking and decoy data.
+            '''
           struct: edn
           package: edn_pkg
           type: req_rsp
@@ -6212,6 +6217,7 @@
         }
         {
           name: aes_key
+          desc: Sideload key interface for the AES IP block to sideload a 256-bit key in two shares.
           struct: hw_key_req
           package: keymgr_dpe_pkg
           type: uni
@@ -6226,6 +6232,12 @@
         }
         {
           name: kmac_key
+          desc:
+            '''
+            Sideload key interface for the KMAC IP block to sideload a 256-bit key in two shares.
+            If KMAC is used as KDF engine (`KdfEngineSel` is either `KdfEngineKmac` or `KdfEngineBoth`),
+            the internal key replaces the sideload key on this interface during key derivation.
+            '''
           struct: hw_key_req
           package: keymgr_dpe_pkg
           type: uni
@@ -6240,6 +6252,7 @@
         }
         {
           name: hmac_key
+          desc: Sideload key interface for the HMAC IP block to sideload a 512-bit key in two shares.
           struct: wide_hw_key_req
           package: keymgr_dpe_pkg
           type: uni
@@ -6254,6 +6267,13 @@
         }
         {
           name: otbn_key
+          desc:
+            '''
+            Sideload key interface for the OTBN IP block to sideload a 512-bit key in two shares.
+            If OTBN is used as KDF engine (`KdfEngineSel` is either `KdfEngineOtbn` or `KdfEngineBoth`),
+            the internal key (zero-extended to 512 bits) replaces the sideload key on this
+            interface during key derivation.
+            '''
           struct: wide_hw_key_req
           package: keymgr_dpe_pkg
           type: uni
@@ -6268,6 +6288,11 @@
         }
         {
           name: kmac_app
+          desc:
+            '''
+            KDF interface to KMAC's application interface. The request transfers the input
+            message, the response returns the digest that becomes the derived key.
+            '''
           struct: app
           package: kmac_pkg
           type: req_rsp
@@ -6281,6 +6306,11 @@
         }
         {
           name: kmac_sensitive_key
+          desc:
+            '''
+            Signal to KMAC that the key applied to the sideload port (`kmac_key_o`) is
+            sensitive. This restricts the usage of the key inside KMAC.
+            '''
           struct: mubi4
           package: prim_mubi_pkg
           type: uni
@@ -6294,6 +6324,11 @@
         }
         {
           name: otbn_app
+          desc:
+            '''
+            KDF interface to OTBN's application interface. The request transfers the input
+            message, the response returns the digest that becomes the derived key.
+            '''
           struct: app
           package: kmac_pkg
           type: req_rsp
@@ -6307,6 +6342,11 @@
         }
         {
           name: otbn_sensitive_key
+          desc:
+            '''
+            Signal to OTBN that the key applied to the sideload port (`otbn_key_o`) is
+            sensitive. This enforces additional security countermeasures inside OTBN.
+            '''
           struct: mubi4
           package: prim_mubi_pkg
           type: uni
@@ -6320,6 +6360,11 @@
         }
         {
           name: creator_root_key
+          desc:
+            '''
+            384-bit creator root key provided by OTP in two shares, each with its own valid bit.
+            It is the root secret of the primary DICE hierarchy.
+            '''
           struct: keymgr_dpe_creator_root_key
           package: keymgr_dpe_pkg
           type: uni
@@ -6333,6 +6378,12 @@
         }
         {
           name: secondary_root_key
+          desc:
+            '''
+            Optional 384-bit secondary root key provided in two shares, each with its own valid
+            bit. Its source depends on the integration (e.g., OTP). If left unconnected, both
+            shares are marked invalid.
+            '''
           struct: keymgr_dpe_creator_root_key
           package: keymgr_dpe_pkg
           type: uni
@@ -6344,6 +6395,11 @@
         }
         {
           name: creator_seed
+          desc:
+            '''
+            Unique 256-bit seed provided by non-volatile storage (RRAM / Flash / OTP).
+            Provisioned by the Silicon Creator.
+            '''
           struct: keymgr_dpe_creator_seed
           package: keymgr_dpe_pkg
           type: uni
@@ -6357,6 +6413,11 @@
         }
         {
           name: owner_seed
+          desc:
+            '''
+            Unique 256-bit seed provided by non-volatile storage (RRAM / Flash / OTP).
+            Provisioned by the Silicon Owner.
+            '''
           struct: keymgr_dpe_owner_seed
           package: keymgr_dpe_pkg
           type: uni
@@ -6370,6 +6431,7 @@
         }
         {
           name: device_id
+          desc: 256-bit non-secret device identifier provided by OTP.
           struct: keymgr_dpe_device_id
           package: keymgr_dpe_pkg
           type: uni
@@ -6382,6 +6444,12 @@
         }
         {
           name: field_entropy
+          desc:
+            '''
+            256-bit secret with a valid bit, consumed when advancing from the `CreatorInt` boot
+            stage (only if `NumBootStages` equals 4). If the secret is not marked as valid, the
+            netlist constant `RndCnstFieldEntropySeed` is used instead.
+            '''
           struct: keymgr_dpe_field_entropy
           package: keymgr_dpe_pkg
           type: uni
@@ -6392,6 +6460,11 @@
         }
         {
           name: lc_keymgr_en
+          desc:
+            '''
+            Enable signal for the keymgr_dpe, driven by the life cycle controller.
+            When disabled, the internal key state is wiped and the keymgr_dpe becomes invalid.
+            '''
           struct: lc_tx
           package: lc_ctrl_pkg
           type: uni
@@ -6405,6 +6478,11 @@
         }
         {
           name: lc_keymgr_div
+          desc:
+            '''
+            128-bit diversification constant that depends on the current life cycle state,
+            driven by the life cycle controller.
+            '''
           struct: lc_keymgr_div
           package: lc_ctrl_pkg
           type: uni
@@ -6418,6 +6496,11 @@
         }
         {
           name: rom_digest
+          desc:
+            '''
+            `NumRomDigestInputs` 256-bit digests calculated over the ROM code provided by the
+            rom_ctrl instance(s). The digests are concatenated into the KDF message.
+            '''
           struct: keymgr_data
           package: rom_ctrl_pkg
           type: uni
@@ -6442,6 +6525,7 @@
         }
         {
           name: kmac_en_masking
+          desc: KMAC masking enable (only used for assertion checks).
           struct: logic
           type: uni
           act: rcv
@@ -26979,6 +27063,11 @@
       }
       {
         name: edn
+        desc:
+          '''
+          Connection to the entropy distribution network, used to reseed the internal LFSR
+          that provides the randomness for masking and decoy data.
+          '''
         struct: edn
         package: edn_pkg
         type: req_rsp
@@ -26992,6 +27081,7 @@
       }
       {
         name: aes_key
+        desc: Sideload key interface for the AES IP block to sideload a 256-bit key in two shares.
         struct: hw_key_req
         package: keymgr_dpe_pkg
         type: uni
@@ -27006,6 +27096,12 @@
       }
       {
         name: kmac_key
+        desc:
+          '''
+          Sideload key interface for the KMAC IP block to sideload a 256-bit key in two shares.
+          If KMAC is used as KDF engine (`KdfEngineSel` is either `KdfEngineKmac` or `KdfEngineBoth`),
+          the internal key replaces the sideload key on this interface during key derivation.
+          '''
         struct: hw_key_req
         package: keymgr_dpe_pkg
         type: uni
@@ -27020,6 +27116,7 @@
       }
       {
         name: hmac_key
+        desc: Sideload key interface for the HMAC IP block to sideload a 512-bit key in two shares.
         struct: wide_hw_key_req
         package: keymgr_dpe_pkg
         type: uni
@@ -27034,6 +27131,13 @@
       }
       {
         name: otbn_key
+        desc:
+          '''
+          Sideload key interface for the OTBN IP block to sideload a 512-bit key in two shares.
+          If OTBN is used as KDF engine (`KdfEngineSel` is either `KdfEngineOtbn` or `KdfEngineBoth`),
+          the internal key (zero-extended to 512 bits) replaces the sideload key on this
+          interface during key derivation.
+          '''
         struct: wide_hw_key_req
         package: keymgr_dpe_pkg
         type: uni
@@ -27048,6 +27152,11 @@
       }
       {
         name: kmac_app
+        desc:
+          '''
+          KDF interface to KMAC's application interface. The request transfers the input
+          message, the response returns the digest that becomes the derived key.
+          '''
         struct: app
         package: kmac_pkg
         type: req_rsp
@@ -27061,6 +27170,11 @@
       }
       {
         name: kmac_sensitive_key
+        desc:
+          '''
+          Signal to KMAC that the key applied to the sideload port (`kmac_key_o`) is
+          sensitive. This restricts the usage of the key inside KMAC.
+          '''
         struct: mubi4
         package: prim_mubi_pkg
         type: uni
@@ -27074,6 +27188,11 @@
       }
       {
         name: otbn_app
+        desc:
+          '''
+          KDF interface to OTBN's application interface. The request transfers the input
+          message, the response returns the digest that becomes the derived key.
+          '''
         struct: app
         package: kmac_pkg
         type: req_rsp
@@ -27087,6 +27206,11 @@
       }
       {
         name: otbn_sensitive_key
+        desc:
+          '''
+          Signal to OTBN that the key applied to the sideload port (`otbn_key_o`) is
+          sensitive. This enforces additional security countermeasures inside OTBN.
+          '''
         struct: mubi4
         package: prim_mubi_pkg
         type: uni
@@ -27100,6 +27224,11 @@
       }
       {
         name: creator_root_key
+        desc:
+          '''
+          384-bit creator root key provided by OTP in two shares, each with its own valid bit.
+          It is the root secret of the primary DICE hierarchy.
+          '''
         struct: keymgr_dpe_creator_root_key
         package: keymgr_dpe_pkg
         type: uni
@@ -27113,6 +27242,12 @@
       }
       {
         name: secondary_root_key
+        desc:
+          '''
+          Optional 384-bit secondary root key provided in two shares, each with its own valid
+          bit. Its source depends on the integration (e.g., OTP). If left unconnected, both
+          shares are marked invalid.
+          '''
         struct: keymgr_dpe_creator_root_key
         package: keymgr_dpe_pkg
         type: uni
@@ -27124,6 +27259,11 @@
       }
       {
         name: creator_seed
+        desc:
+          '''
+          Unique 256-bit seed provided by non-volatile storage (RRAM / Flash / OTP).
+          Provisioned by the Silicon Creator.
+          '''
         struct: keymgr_dpe_creator_seed
         package: keymgr_dpe_pkg
         type: uni
@@ -27137,6 +27277,11 @@
       }
       {
         name: owner_seed
+        desc:
+          '''
+          Unique 256-bit seed provided by non-volatile storage (RRAM / Flash / OTP).
+          Provisioned by the Silicon Owner.
+          '''
         struct: keymgr_dpe_owner_seed
         package: keymgr_dpe_pkg
         type: uni
@@ -27150,6 +27295,7 @@
       }
       {
         name: device_id
+        desc: 256-bit non-secret device identifier provided by OTP.
         struct: keymgr_dpe_device_id
         package: keymgr_dpe_pkg
         type: uni
@@ -27162,6 +27308,12 @@
       }
       {
         name: field_entropy
+        desc:
+          '''
+          256-bit secret with a valid bit, consumed when advancing from the `CreatorInt` boot
+          stage (only if `NumBootStages` equals 4). If the secret is not marked as valid, the
+          netlist constant `RndCnstFieldEntropySeed` is used instead.
+          '''
         struct: keymgr_dpe_field_entropy
         package: keymgr_dpe_pkg
         type: uni
@@ -27172,6 +27324,11 @@
       }
       {
         name: lc_keymgr_en
+        desc:
+          '''
+          Enable signal for the keymgr_dpe, driven by the life cycle controller.
+          When disabled, the internal key state is wiped and the keymgr_dpe becomes invalid.
+          '''
         struct: lc_tx
         package: lc_ctrl_pkg
         type: uni
@@ -27185,6 +27342,11 @@
       }
       {
         name: lc_keymgr_div
+        desc:
+          '''
+          128-bit diversification constant that depends on the current life cycle state,
+          driven by the life cycle controller.
+          '''
         struct: lc_keymgr_div
         package: lc_ctrl_pkg
         type: uni
@@ -27198,6 +27360,11 @@
       }
       {
         name: rom_digest
+        desc:
+          '''
+          `NumRomDigestInputs` 256-bit digests calculated over the ROM code provided by the
+          rom_ctrl instance(s). The digests are concatenated into the KDF message.
+          '''
         struct: keymgr_data
         package: rom_ctrl_pkg
         type: uni
@@ -27222,6 +27389,7 @@
       }
       {
         name: kmac_en_masking
+        desc: KMAC masking enable (only used for assertion checks).
         struct: logic
         type: uni
         act: rcv
