@@ -10,6 +10,7 @@ package(default_visibility = ["//visibility:public"])
 py_library(
     name = "lib",
     srcs = ["lib.py"],
+    imports = [".."],
 )
 
 py_library(
