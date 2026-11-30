@@ -403,6 +403,18 @@
                   - Executing code from GDB (using the call command)
              '''
     }
+    {
+      name: "RV_DM.DBG.CHERIOT",
+      desc: '''
+                If the CheriotSupport parameter is set, cheriot_ena_i selects
+                CHERIoT mode at runtime, which uses a CHERIoT debug ROM,
+                accesses the debug scratch registers with CSpecialRW and
+                supports 64-bit Access Register transfers of a capability's
+                address and metadata, without its tag. CHERIoT mode needs a
+                CHERIoT-aware debugger, and the debug module does not protect
+                capabilities.
+             '''
+    }
   ],
   countermeasures: [
     { name: "BUS.INTEGRITY",
