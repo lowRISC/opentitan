@@ -26,8 +26,97 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ github.event_name != 'pull_request_target' || github.event.pull_request.draft == false }}
     steps:
+      # For pull_request_target, this checks out the base branch.
+      # For push, this checks out the pushed commit.
+      - name: Checkout the repository
+        uses: actions/checkout@v6
+        # If the checkout fails, the next step fails too and both CIs are still triggered.
+        continue-on-error: true
+        with:
+          fetch-depth: 0 # To diff the changes against their base
+          filter: blob:none
+
+      # AscentLint is skipped if a pull request or a push only changes files that
+      # cannot affect it. Any path not excluded below triggers AscentLint.
+      # New branches and tags always run it.
+      - name: Configure AscentLint strategy
+        id: ascentlint
+        # If the check fails, ascentlintNeeded is unset and AscentLint runs.
+        continue-on-error: true
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request_target)
+              # This only fetches the commits of the pull request, it does not
+              # check them out.
+              git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+              range="${BASE_SHA}...FETCH_HEAD"
+              ;;
+            push)
+              # A push is compared with the previous state of the branch.
+              if [[ "$GITHUB_REF" == refs/tags/* || "$BEFORE_SHA" =~ ^0+$ ]]; then
+                echo "ascentlintNeeded=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              range="${BEFORE_SHA}..${GITHUB_SHA}"
+              ;;
+            *)
+              echo "ascentlintNeeded=true" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+          # Templates and the hjson files in data folders are inputs to generators,
+          # whose outputs are committed. The lint configurations stay included.
+          # AscentLint only lints the RTL, the DV and FPV code is linted with Verible.
+          # The lint flow uses neither Bazel nor the simulation and FPGA files.
+          # A renamed file counts under its old and its new name.
+          # The changed files that remain are printed to the log.
+          # RTL can include dv_fcov_macros.svh, so it is not skipped with the rest of hw/dv/.
+          if git diff --exit-code --name-only --no-renames "$range" -- \
+              ':/hw/dv/sv/dv_utils/dv_fcov_macros.*' &&
+             git diff --exit-code --name-only --no-renames "$range" -- \
+              ':!/third_party/' \
+              ':!/sw/' \
+              ':!/site/' \
+              ':!/doc/' \
+              ':!/COMMITTERS' \
+              ':!/CLA' \
+              ':!/BLOCKFILE' \
+              ':!/*.md' \
+              ':!/quality/' \
+              ':!/hw/**/doc/*' \
+              ':!/hw/**/data/*.hjson' \
+              ':!/hw/**/dv/*' \
+              ':!/hw/**/generic_dv/*' \
+              ':!/hw/**/pre_dv/*' \
+              ':!/hw/**/fpv/*' \
+              ':!/hw/**/formal/*' \
+              ':!/hw/dv/' \
+              ':!/hw/formal/' \
+              ':!/*.tpl' \
+              ':!/*_sim_cfg.hjson' \
+              ':!/*.csv' \
+              ':!/*.xdc' \
+              ':!/rules/' \
+              ':!/toolchain/' \
+              ':!/signing/' \
+              ':!/*.bzl' \
+              ':!/BUILD*' \
+              ':!/*/BUILD*' \
+              ':!/MODULE.bazel*'; then
+            echo "ascentlintNeeded=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ascentlintNeeded=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Trigger Private CI
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
+        env:
+          ASCENTLINT_NEEDED: ${{ steps.ascentlint.outputs.ascentlintNeeded }}
         with:
           script: |
             const payload = {
@@ -48,12 +137,17 @@ jobs:
                 target: `${context.repo.owner}/opentitan-private-ci/master/private-ci.yml`,
               }
             });
-            await github.rest.repos.createDispatchEvent({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              event_type: 'cross-repo-ci',
-              client_payload: {
-                ...payload,
-                target: `${context.repo.owner}/opentitan-realintent-ci/main/ascentlint-ci.yml`,
-              }
-            });
+            // Only skip AscentLint if the check above decided so explicitly.
+            if (process.env.ASCENTLINT_NEEDED === 'false') {
+              core.notice('AscentLint skipped: all changed files are on the exclude list.');
+            } else {
+              await github.rest.repos.createDispatchEvent({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                event_type: 'cross-repo-ci',
+                client_payload: {
+                  ...payload,
+                  target: `${context.repo.owner}/opentitan-realintent-ci/main/ascentlint-ci.yml`,
+                }
+              });
+            }
