@@ -11,14 +11,21 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
   bit have_injected_error;
 
   task body();
+    // Try error types once each in random order because a random program may never access bignum
+    // registers or ISPRs
+    bit [3:0] err_types[$] = '{0, 1, 2, 3, 4, 5, 6};
+
     do_end_addr_check = 0;
+    err_types.shuffle();
 
     // Try to run an OTBN application to completion, injecting an error in the middle. We might be
     // unlucky and fail to find a good time to inject an error. In that case, try_once will tidy up
-    // and we can try again.
-    repeat (4) begin
-      try_once();
-      if (have_injected_error) break;
+    // before body() tries the next error type.
+    foreach (err_types[i]) begin
+      try_once(err_types[i]);
+      if (have_injected_error) begin
+        break;
+      end
     end
     if (!have_injected_error) begin
       `uvm_fatal(`gfn, "Never found a time to inject an error.")
@@ -28,13 +35,13 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
 
   // Run the otbn_single_vseq body, which runs a single OTBN application to completion. At the
   // same time, try to inject an error and check that the RTL (and model) both spot the error.
-  task try_once();
+  task try_once(bit [3:0] err_type);
     fork begin : isolation_fork
       fork
         // Run the otbn_single_vseq body
         super.body();
         // Try to inject an error
-        inject_redun_err();
+        inject_redun_err(err_type);
       join_any
 
       // If have_injected_error is false then super.body() has run to completion and we should kill
@@ -63,12 +70,16 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
     `uvm_info(`gfn, $sformatf("Injecting an error of type: %s", desc), UVM_MEDIUM)
   endfunction
 
-  task inject_redun_err();
-    bit [3:0] err_type;
+  task inject_redun_err(bit [3:0] err_type);
     string err_path;
     bit [3:0] good_addr;
     bit [3:0] bad_addr;
     bit [3:0] mask;
+    bit load_data_asserts_off = 1'b0;
+    bit stall_on_branch_assert_off = 1'b0;
+    bit decode_force_released = 1'b0;
+    string insn_addr_path = "tb.dut.u_otbn_core.insn_addr";
+    uvm_hdl_data_t selected_pc;
     err_bits_reg_t err_bits = '{bad_internal_state: 1'b1, default: 1'b0};
 
     // We're doing something evil and forcing a signal inside the design. We expect the design to
@@ -78,7 +89,6 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
     // end of this task.
     $assertoff(0, "tb.dut.g_secure_wipe_assertions");
 
-    `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(err_type, err_type inside {[0:6]};)
     case(err_type)
       0: begin
         report_err_type("error on ispr_addr during a write");
@@ -167,16 +177,42 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
       end
       3: begin
         bit choose_err;
+        bit skip_insn;
         otbn_pkg::insn_dec_shared_t insn_dec_shared_i;
         `DV_CHECK_STD_RANDOMIZE_FATAL(choose_err)
 
         report_err_type($sformatf("error on lsu_addr_en (choose_err = %0d)", choose_err));
 
         err_path = "tb.dut.u_otbn_core.u_otbn_controller.insn_dec_shared_i";
-        wait_for_flag("tb.dut.u_otbn_core.u_otbn_controller.insn_valid_i");
-        `DV_CHECK_FATAL(uvm_hdl_read(err_path, insn_dec_shared_i));
+        // Skip flips that preserve ld_insn | st_insn, which the predecode check compares. Also skip
+        // clearing ld_insn on a base LW, whose single-cycle completion and count before escalation
+        // the model cannot reproduce.
+        do begin
+          wait_for_flag("tb.dut.u_otbn_core.u_otbn_controller.insn_valid_i");
+          `DV_CHECK_FATAL(uvm_hdl_read(err_path, insn_dec_shared_i));
+          if (choose_err) begin
+            skip_insn = insn_dec_shared_i.ld_insn;
+          end else begin
+            skip_insn = insn_dec_shared_i.st_insn ||
+                        (insn_dec_shared_i.ld_insn &&
+                         insn_dec_shared_i.subset == otbn_pkg::InsnSubsetBase);
+          end
+        end while (skip_insn);
         case(choose_err)
           0: begin
+            // Flipping ld_insn stalls OTBN until escalation one cycle later
+            // (lowRISC/opentitan#29233). Until LOCKED, disable NoStallOnBranch for a branch and
+            // load-data checks for a load, which writes data without a DMEM request or valid
+            // response.
+            load_data_asserts_off = insn_dec_shared_i.ld_insn;
+            stall_on_branch_assert_off = insn_dec_shared_i.branch_insn;
+            if (load_data_asserts_off) begin
+              $assertoff(0, "tb.dut.u_otbn_core.OnlyWriteLoadDataBaseWhenDMemValid_A");
+              $assertoff(0, "tb.dut.u_otbn_core.OnlyWriteLoadDataBignumWhenDMemValid_A");
+            end
+            if (stall_on_branch_assert_off) begin
+              $assertoff(0, "tb.dut.u_otbn_core.u_otbn_controller.NoStallOnBranch");
+            end
             insn_dec_shared_i.ld_insn = !insn_dec_shared_i.ld_insn;
             // The send_stall_request() is a workaround to align the model behaviour to what
             // happens if this error is injected. When injecting the ld_insn error, OTBN will start
@@ -186,16 +222,6 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
             // simply signal to the model to stall once. In the next cycle we will send
             // the escalation request (see below). In case a SW error occurs we do not want to
             // enforce the stall and the model should handle the SW error.
-            // TODO: In case the instruction where we inject the error into is a branch instruction
-            // the assertion NoStallOnBranch in the controller fails. However, this assertion is
-            // not meaningful in this case and maybe could be disabled.
-            // TODO: If we force the ld_insn signal to zero during a LW or BN.LID instruction, OTBN
-            // will stall but not place a DMEM request. The predecode error will escalate in the
-            // next cycle but then the OTBN also wants to write LSU response to the register file
-            // in this cycle. But there is no valid response and thus the assertions
-            // OnlyWriteLoadDataBaseWhenDMemValid_A or OnlyWriteLoadDataBignumWhenDMemValid_A fail.
-            // Without the delayed escalation OTBN would have aborted in the first cycle. This test
-            // case can be fixed by disabling these assertions.
             cfg.model_agent_cfg.vif.send_stall_request(0);
           end
           1: begin
@@ -205,7 +231,24 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
             `uvm_fatal(`gfn, "issue with randomization")
           end
         endcase
+        `DV_CHECK_FATAL(uvm_hdl_read(insn_addr_path, selected_pc));
         `DV_CHECK_FATAL(uvm_hdl_force(err_path, insn_dec_shared_i) == 1);
+        // Escalation follows the selected instruction by one cycle (lowRISC/opentitan#29233).
+        // Release the force in the next instruction's first cycle if it starts before LOCKED,
+        // confining the fault to the selected instruction. A stalled selected instruction keeps the
+        // force until LOCKED.
+        fork
+          begin : release_for_next_insn
+            uvm_hdl_data_t pc;
+            @(cfg.clk_rst_vif.cb);
+            @(cfg.clk_rst_vif.cbn);
+            `DV_CHECK_FATAL(uvm_hdl_read(insn_addr_path, pc));
+            if (pc[ImemIndexWidth+1:0] != selected_pc[ImemIndexWidth+1:0]) begin
+              `DV_CHECK_FATAL(uvm_hdl_release(err_path) == 1);
+              decode_force_released = 1'b1;
+            end
+          end : release_for_next_insn
+        join_none
       end
       4: begin
         bit [1:0] choose_err;
@@ -325,7 +368,16 @@ class otbn_ctrl_redun_vseq extends otbn_single_vseq;
     cfg.model_agent_cfg.vif.send_err_escalation(err_bits);
 
     `DV_WAIT(cfg.model_agent_cfg.vif.status == otbn_pkg::StatusLocked)
-    `DV_CHECK_FATAL(uvm_hdl_release(err_path) == 1);
+    if (!decode_force_released) begin
+      `DV_CHECK_FATAL(uvm_hdl_release(err_path) == 1);
+    end
+    if (load_data_asserts_off) begin
+      $asserton(0, "tb.dut.u_otbn_core.OnlyWriteLoadDataBaseWhenDMemValid_A");
+      $asserton(0, "tb.dut.u_otbn_core.OnlyWriteLoadDataBignumWhenDMemValid_A");
+    end
+    if (stall_on_branch_assert_off) begin
+      $asserton(0, "tb.dut.u_otbn_core.u_otbn_controller.NoStallOnBranch");
+    end
     reset_if_locked();
 
     // Turn the secure wipe assertions on again (there's a note above the $assertoff call earlier

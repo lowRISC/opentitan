@@ -16,10 +16,16 @@ class otbn_env extends cip_base_env #(
   kmac_app_host_agent keymgr_app_agent;
   otp_key_agent       key_agent;
 
+  // Watch the main reset so sequences can wait for assertion
+  reset_agent         main_reset_agent;
+
   `uvm_component_new
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
+
+    main_reset_agent = reset_agent::type_id::create("main_reset_agent", this);
+    main_reset_agent.set_vif(cfg.clk_rst_vif);
 
     cfg.mem_util = OtbnMemUtilMake(cfg.dut_instance_hier);
     `DV_CHECK_FATAL(cfg.mem_util != null);
@@ -108,6 +114,7 @@ class otbn_env extends cip_base_env #(
     cfg.scoreboard = scoreboard;
     virtual_sequencer.key_sideload_sequencer_h = keymgr_sideload_agent.sequencer;
     virtual_sequencer.keymgr_app_sequencer_h   = keymgr_app_agent.sequencer;
+    virtual_sequencer.reset_event_h = main_reset_agent.get_event();
 
     // Configure the key sideload sequencer to use UVM_SEQ_ARB_STRICT_FIFO arbitration. This makes
     // sure that we can inject our own sequence if we need to override the default for a bit.

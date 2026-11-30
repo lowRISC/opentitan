@@ -663,6 +663,16 @@ class OTBNState:
             self._pending_err_bits = 0
             self.pending_halt = True
 
+    def lock_pending(self) -> bool:
+        '''Return whether a fatal error or RMA request will lock OTBN.
+
+        Non-escalation life cycle signals read every value except On as Off.
+
+        '''
+        return (self.pending_halt or self.lock_after_wipe or
+                self._pending_err_bits != 0 or self.injected_err_bits != 0 or
+                self.rma_req == LcTx.ON)
+
     def invalidate_imem(self) -> None:
         self._time_to_imem_invalidation = 2
 

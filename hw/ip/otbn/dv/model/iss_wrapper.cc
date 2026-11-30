@@ -4,6 +4,7 @@
 
 #include "iss_wrapper.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <fcntl.h>
@@ -381,8 +382,9 @@ void ISSWrapper::dump_d(const std::string &path) const {
   run_command(oss.str(), nullptr);
 }
 
-void ISSWrapper::start_operation(command_t command) {
+bool ISSWrapper::start_operation(command_t command) {
   std::ostringstream cmd_stream;
+  std::vector<std::string> lines;
 
   cmd_stream << "start_operation ";
 
@@ -402,7 +404,8 @@ void ISSWrapper::start_operation(command_t command) {
       assert(0);
   }
 
-  run_command(cmd_stream.str(), nullptr);
+  run_command(cmd_stream.str(), &lines);
+  return std::find(lines.begin(), lines.end(), "START") != lines.end();
 }
 
 void ISSWrapper::otp_key_cdc_done() {

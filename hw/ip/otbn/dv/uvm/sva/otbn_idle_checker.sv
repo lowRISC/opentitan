@@ -75,7 +75,12 @@ module otbn_idle_checker
   // and secure wipe, and low when idle or paused on a WFI instruction. We set on do_start once the
   // initial secure wipe is done and on do_resume. We clear on the done that fires at completion
   // or at pause entry. A secure wipe forces it high so that a wipe entered from a pause
-  // (escalation) is still modelled as running.
+  // (escalation) still counts as running. Ignore the wipe flag once LOCKED because an immediate
+  // fatal lock, such as a spurious URND reseed ack, can leave busy_secure_wipe high at completion
+  // done.
+  logic wiping_unlocked;
+  assign wiping_unlocked = busy_secure_wipe && (status_q_i != otbn_pkg::StatusLocked);
+
   logic running_qq, running_q, running_d;
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -86,7 +91,7 @@ module otbn_idle_checker
       running_qq <= running_q;
     end
   end
-  assign running_d = busy_secure_wipe                        ? 1'b1 : // any wipe or escalation
+  assign running_d = wiping_unlocked                         ? 1'b1 : // any wipe or escalation
                      do_start & init_sec_wipe_done           ? 1'b1 : // execute / commanded wipe
                      do_resume                               ? 1'b1 : // resume from WFI pause
                      done                                    ? 1'b0 : // pause-entry or completion
@@ -107,9 +112,10 @@ module otbn_idle_checker
   // We should never see done when we're not already running (except the direct pause-to-locked
   // done noted above). The converse assertion, that we never see cmd_start when we are running,
   // need not be true: the host can do that if it likes and OTBN will ignore it. But we should never
-  // see do_start when we think we're running.
+  // see do_start while running unless completion done arrives this cycle, when internal IDLE
+  // permits a command.
   `ASSERT(RunningIfDone_A, done && !was_paused_q |-> running_q)
-  `ASSERT(IdleIfStart_A, do_start |-> !running_q)
+  `ASSERT(IdleIfStart_A, do_start |-> !running_q || done)
 
   // Key rotation (used in the logic below) can delay the idle signal. This signal is flopped an
   // extra time to stay "busy" for an extra cycle, so we mirror that here.
@@ -195,6 +201,10 @@ module otbn_idle_checker
   `ASSERT(NotRunningWhenLocked_A,
           (status_q_i == otbn_pkg::StatusLocked && !busy_secure_wipe) |->
           !running_d)
+
+  // Cover completion done while LOCKED with a stale wipe flag (see wiping_unlocked)
+  `COVER(DoneWhenLockedAndWiping_C,
+         done && busy_secure_wipe && (status_q_i == otbn_pkg::StatusLocked))
 
   // When OTBN locks bus read data integrity is forced to the correct value for 0 data (so reads to
   // a locked OTBN don't cause an integrity error). There is a small window where running_q is set

@@ -236,5 +236,25 @@
       stage: V2S
       tests: ["otbn_partial_wipe"]
     }
+    {
+      name: cmd_at_idle
+      desc: '''
+            Write EXECUTE, SEC_WIPE_DMEM and SEC_WIPE_IMEM to CMD so that each takes effect in the
+            clock where OTBN's internal status has just become IDLE while STATUS still reads busy:
+            at the end of the secure wipe after reset, of the secure wipe that ends an operation,
+            and of a DMEM or IMEM secure wipe.
+            OTBN must start the operation, and the model must follow it.
+            Raise a life cycle escalation in that clock at the end of each wipe with no write:
+            OTBN must lock as when idle.
+            Write each command so that it reaches OTBN one clock earlier: OTBN must ignore it and
+            the model must start nothing.
+            Write each command at idle while OTBN sees an RMA request that is neither On nor Off,
+            which it must read as Off: OTBN and the model must start the operation.
+            Repeat each write with a life cycle escalation reaching OTBN in the same clock: OTBN
+            and the model must lock without starting the operation.
+            '''
+      stage: V2
+      tests: ["otbn_cmd_at_idle"]
+    }
   ]
 }

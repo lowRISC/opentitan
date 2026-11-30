@@ -26,6 +26,8 @@ int otbn_stack_element_peek(int index, svBitVecVal *val);
 #define RUNNING_BIT (1U << 0)
 #define CHECK_DUE_BIT (1U << 1)
 #define FAILED_STEP_BIT (1U << 2)
+#define EXEC_START_BIT (1U << 3)
+#define OP_START_BIT (1U << 4)
 
 // Values come from otbn_pkg to signify the value for specific operations.
 #define CMD_EXECUTE 0xD8
@@ -238,7 +240,7 @@ void OtbnModel::send_mem_to_iss(ISSWrapper *iss, bool is_imem) {
   }
 }
 
-int OtbnModel::start_operation(command_t command) {
+int OtbnModel::start_operation(command_t command, bool *started) {
   ISSWrapper *iss = ensure_wrapper();
   if (!iss)
     return -1;
@@ -247,13 +249,10 @@ int OtbnModel::start_operation(command_t command) {
   ISSWrapper::command_t iss_command;
   try {
     switch (command) {
-      case Execute: {
+      case Execute:
         cmd_desc = "execute";
         iss_command = ISSWrapper::Execute;
-
-        send_mem_to_iss(iss, true);
-        send_mem_to_iss(iss, false);
-      } break;
+        break;
 
       case DmemWipe:
         cmd_desc = "DMEM wipe";
@@ -269,7 +268,14 @@ int OtbnModel::start_operation(command_t command) {
         assert(0);
     }
 
-    iss->start_operation(iss_command);
+    *started = iss->start_operation(iss_command);
+
+    // Load memories only for an accepted EXECUTE. Busy or locking OTBN must
+    // retain them. Starting reads no memory, so loading afterwards is safe.
+    if (*started && command == Execute) {
+      send_mem_to_iss(iss, true);
+      send_mem_to_iss(iss, false);
+    }
   } catch (const std::runtime_error &err) {
     std::cerr << "Error when starting " << cmd_desc
               << " operation: " << err.what() << "\n";
@@ -991,37 +997,39 @@ unsigned otbn_model_step(OtbnModel *model, unsigned model_state,
   assert(model && status && insn_cnt && err_bits && stop_pc);
 
   // Clear any check due bit (we hopefully ran the check on the previous
-  // negedge)
-  model_state = model_state & ~CHECK_DUE_BIT;
+  // negedge) and the previous step's start bits
+  model_state = model_state & ~(CHECK_DUE_BIT | EXEC_START_BIT | OP_START_BIT);
 
   int result = 0;
-  unsigned new_state_bits = 0;
+  bool started = false;
 
-  if (*status == STATUS_IDLE) {
-    // OTBN only executes commands if STATUS is IDLE.
-    switch (*cmd) {
-      case CMD_EXECUTE:
-        result = model->start_operation(OtbnModel::Execute);
-        new_state_bits = RUNNING_BIT;
-        break;
-      case CMD_SECWIPE_DMEM:
-        result = model->start_operation(OtbnModel::DmemWipe);
-        new_state_bits = RUNNING_BIT;
-        break;
-      case CMD_SECWIPE_IMEM:
-        result = model->start_operation(OtbnModel::ImemWipe);
-        new_state_bits = RUNNING_BIT;
-        break;
-    }
-  } else if (*status == STATUS_PAUSED && *cmd == CMD_RESUME) {
-    result = model->wfi_resume();
+  // The ISS accepts commands at internal IDLE, one cycle before STATUS shows it
+  switch (*cmd) {
+    case CMD_EXECUTE:
+      result = model->start_operation(OtbnModel::Execute, &started);
+      if (started) {
+        model_state |= EXEC_START_BIT;
+      }
+      break;
+    case CMD_SECWIPE_DMEM:
+      result = model->start_operation(OtbnModel::DmemWipe, &started);
+      break;
+    case CMD_SECWIPE_IMEM:
+      result = model->start_operation(OtbnModel::ImemWipe, &started);
+      break;
+    case CMD_RESUME:
+      if (*status == STATUS_PAUSED) {
+        result = model->wfi_resume();
+      }
+      break;
+  }
+
+  if (started) {
+    model_state |= OP_START_BIT;
   }
 
   switch (result) {
     case 0:
-      // Starting an operation succeeded. Set any required bits in the
-      // state.
-      model_state |= new_state_bits;
       break;
 
     default:
@@ -1045,6 +1053,12 @@ unsigned otbn_model_step(OtbnModel *model, unsigned model_state,
     default:
       // Something went wrong
       return (model_state & ~RUNNING_BIT) | FAILED_STEP_BIT;
+  }
+
+  // Set RUNNING_BIT after stepping because the final wipe step reports
+  // completion even if a new operation starts
+  if (started) {
+    model_state |= RUNNING_BIT;
   }
 
   // If we're at the start of a wipe, set the CHECK_DUE_BIT so that we run a

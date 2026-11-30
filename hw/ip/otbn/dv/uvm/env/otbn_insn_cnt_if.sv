@@ -14,11 +14,28 @@ interface otbn_insn_cnt_if (
   input logic        insn_executing_i,
   input logic        stall_i,
 
-  input bit [31:0]   model_insn_cnt_i
+  input bit [31:0]   model_insn_cnt_i,
+  input logic        model_locked_i
 );
 
+  // An immediate fatal lock clears the model count one clock before INSN_CNT, as for STATUS (see
+  // MatchingStatus_A in tb.sv). Accept the pre-lock count in the model's first LOCKED cycle.
+  logic [31:0] model_insn_cnt_q;
+  logic        model_locked_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      model_insn_cnt_q <= '0;
+      model_locked_q   <= 1'b0;
+    end else begin
+      model_insn_cnt_q <= model_insn_cnt_i;
+      model_locked_q   <= model_locked_i;
+    end
+  end
+
   // Check that the model and OTBN have matching instruction counters
-  `ASSERT(InsnCntMatches_A, model_insn_cnt_i == insn_cnt_i)
+  `ASSERT(InsnCntMatches_A,
+          model_insn_cnt_i == insn_cnt_i ||
+          (model_locked_i && !model_locked_q && insn_cnt_i == model_insn_cnt_q))
 
   // As well as exposing the count itself, we've also exposed the "increment me" signal
   // (insn_executing_i && !stall_i). This means we can see when an instruction counter of all ones

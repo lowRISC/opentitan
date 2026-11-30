@@ -81,8 +81,7 @@ class otbn_sec_wipe_err_vseq extends otbn_base_vseq;
       `uvm_info(`gfn, "Releasing force.", UVM_LOW)
       `DV_CHECK_FATAL(uvm_hdl_release(err_path) == 1)
 
-      // Let model escalate in next clock cycle.
-      @(cfg.clk_rst_vif.cbn);
+      // Notify the model between OTBN's error edge and lock edge
       cfg.model_agent_cfg.vif.send_err_escalation(injected_err_bits);
 
       `uvm_info(`gfn, "Waiting for OTBN to lock up.", UVM_LOW)

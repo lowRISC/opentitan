@@ -12,4 +12,7 @@ class otbn_virtual_sequencer extends cip_base_virtual_sequencer #(
   key_sideload_sequencer#(keymgr_dpe_pkg::wide_hw_key_req_t) key_sideload_sequencer_h;
   kmac_app_host_sequencer keymgr_app_sequencer_h;
 
+  // Triggered on each main reset edge by otbn_env's passive reset agent
+  uvm_event reset_event_h;
+
 endclass

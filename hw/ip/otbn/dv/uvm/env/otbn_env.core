@@ -16,6 +16,7 @@ filesets:
       - lowrisc:dv:otbn_model_agent
       - lowrisc:dv:key_sideload_agent
       - lowrisc:dv:kmac_app_agent
+      - lowrisc:dv:reset_agent
     files:
       - otbn_env_pkg.sv
       - otbn_loop_if.sv
@@ -70,6 +71,7 @@ filesets:
       - seq_lib/otbn_wfi_sec_wipe_vseq.sv: {is_include_file: true}
       - seq_lib/otbn_wfi_back_to_back_vseq.sv: {is_include_file: true}
       - seq_lib/otbn_urnd_ctrl_vseq.sv: {is_include_file: true}
+      - seq_lib/otbn_cmd_at_idle_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:

@@ -21,9 +21,15 @@ class otbn_dmem_err_vseq extends otbn_base_vseq;
     elf_path = pick_elf_path();
     `uvm_info(`gfn, $sformatf("Loading OTBN binary from `%0s'", elf_path), UVM_LOW)
     load_elf(elf_path, 1'b1);
+    if (cfg.under_reset) begin
+      return;
+    end
 
-    // Start OTBN running. When this task returns, we'll be in the middle of a run.
+    // start_running_otbn() returns mid-run unless reset interrupts the start
     start_running_otbn(.check_end_addr(1'b0));
+    if (cfg.under_reset) begin
+      return;
+    end
 
     key = cfg.get_dmem_key();
     nonce = cfg.get_dmem_nonce();
@@ -33,6 +39,11 @@ class otbn_dmem_err_vseq extends otbn_base_vseq;
 
     // Inject error at negedge of clock to avoid racing with second cycle of store instruction.
     @(cfg.clk_rst_vif.cbn);
+    if (in_reset()) begin
+      report_reset_exit("otbn_dmem_err_vseq", "the clock before the DMEM corruption");
+      wait_for_background_run();
+      return;
+    end
     `uvm_info(`gfn, $sformatf("Modifying DMEM"), UVM_LOW)
 
     for (int i = 0; i < DmemSizeByte / 32; i++) begin
@@ -48,13 +59,10 @@ class otbn_dmem_err_vseq extends otbn_base_vseq;
     // that this is expected.
     cfg.model_agent_cfg.vif.tolerate_result_mismatch(0);
 
-    wait (!(cfg.model_agent_cfg.vif.status inside {otbn_pkg::StatusBusyExecute,
-                                                   otbn_pkg::StatusBusySecWipeInt}));
-
-    // At this point, our status has changed. We're probably actually seeing the alert now, but make
-    // sure that it has gone out in at most 100 cycles.
+    // Wait for lock and the alert, returning early on reset
     reset_if_locked();
 
+    wait_for_background_run();
   endtask
 
 endclass

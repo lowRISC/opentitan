@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
 from .constants import BN_MAC_PERMUTATION, ErrBits, LcTx, Status, read_lc_tx_t
 from .decode import EmptyInsn
@@ -32,6 +32,9 @@ class OTBNSim:
         self.symbols: Dict[str, int] = {}
         self._execute_generator: Optional[Iterator[None]] = None
         self._next_insn: Optional[OTBNInsn] = None
+        # Command accepted in the final wipe cycle, deferred until that cycle is stepped (see
+        # start_operation)
+        self._cmd_at_wipe_end: Optional[str] = None
 
     def load_program(self, program: List[OTBNInsn]) -> None:
         self.program = program.copy()
@@ -77,6 +80,42 @@ class OTBNSim:
 
         self.state.set_fsm_state(FsmState.MEM_SEC_WIPE)
         self.state.ext_regs.write('STATUS', new_status, True)
+
+    def start_operation(self, command: str) -> bool:
+        '''Start a host operation if accepted this cycle.
+
+        command is 'Execute', 'DmemWipe' or 'ImemWipe'. Commands require internal IDLE, which STATUS
+        shows one cycle later. A pending fatal error or On RMA request locks OTBN and rejects the
+        command. Defer starts in the final wipe cycle until that cycle is stepped. Return whether
+        the command was accepted.
+
+        '''
+        if command not in ['Execute', 'DmemWipe', 'ImemWipe']:
+            raise ValueError(f'Invalid command for start_operation: {command}.')
+
+        if self.state.ext_regs.read('STATUS', True) != Status.IDLE:
+            return False
+
+        if self.state.lock_pending():
+            return False
+
+        if self.state.get_fsm_state() == FsmState.IDLE:
+            self._start_command(command)
+            return True
+
+        assert self.state.get_fsm_state() == FsmState.WIPING
+        self._cmd_at_wipe_end = command
+        return True
+
+    def _start_command(self, command: str) -> Callable[[bool], StepRes]:
+        '''Start an IDLE command and return its first-cycle stepper.'''
+        if command == 'Execute':
+            self.start(collect_stats=False)
+            return self._step_pre_exec
+
+        # Commit enters MEM_SEC_WIPE, so the first cycle runs as IDLE
+        self.start_mem_wipe(command == 'ImemWipe')
+        return self._step_idle
 
     def _fetch(self, pc: int) -> OTBNInsn:
         word_pc = pc >> 2
@@ -205,7 +244,20 @@ class OTBNSim:
         self.state.take_pending_err_bits()
         self.state.step(not handles_injected_err)
 
-        return stepper(verbose)
+        insn, changes = stepper(verbose)
+
+        # Start the deferred command after the wipe reaches IDLE, counting this as the operation's
+        # first cycle as at ordinary IDLE. Check for a fatal error since acceptance, because
+        # starting would clear it.
+        command = self._cmd_at_wipe_end
+        self._cmd_at_wipe_end = None
+        if command is not None:
+            assert self.state.get_fsm_state() == FsmState.IDLE
+            assert not self.state.lock_pending()
+            _, start_changes = self._start_command(command)(verbose)
+            changes = changes + start_changes
+
+        return (insn, changes)
 
     def _step_idle(self, verbose: bool) -> StepRes:
         '''Step the simulation when OTBN is IDLE or LOCKED'''
@@ -320,14 +372,11 @@ class OTBNSim:
         # this function, once we know what will execute next cycle.
         self.state.mac_rnd_offset = self.state.mac_rnd_offset_predec
 
-        insn = self._next_insn
-        if insn is None:
-            self.state.take_injected_err_bits()
-            return (None, self._on_stall(verbose, fetch_next=True))
-
         # If there is an RMA request, we treat it a bit like a fatal error, and
-        # abort any instruction that's currently running
-        if self.state.rma_req == LcTx.ON:
+        # abort the running instruction, including an empty fetch cycle at run start or during a
+        # fetch stall, where OTBN locks without executing
+        rma_req = self.state.rma_req == LcTx.ON
+        if rma_req:
             # TODO: Passing a nonzero value in ErrBits is incorrect: we don't
             #       actually expect anything to get set in the ERR_BITS
             #       register. But there's a bug somewhere in the Python code
@@ -339,6 +388,11 @@ class OTBNSim:
             self.state.set_fsm_state(FsmState.PRE_WIPE)
             self.state.lock_after_wipe = True
             self._execute_generator = None
+
+        insn = self._next_insn
+        if insn is None:
+            self.state.take_injected_err_bits()
+            return (None, self._on_stall(verbose, fetch_next=not rma_req))
 
         # Whether or not we're currently executing an instruction, we fetched
         # an instruction on the previous cycle. If that fetch failed then
@@ -469,6 +523,11 @@ class OTBNSim:
         is_good = not self.state.lock_after_wipe
         locking = self.state.rma_req == LcTx.ON or not is_good
 
+        # STATUS is IDLE in the final cycle of a wipe ending in IDLE, so a fatal error locks OTBN as
+        # an idle fault (see _step_idle)
+        lock_as_idle = (self.state.pending_halt and not locking and
+                        self.state.ext_regs.read('STATUS', True) == Status.IDLE)
+
         # If there is an RMA request, ensure lock_after_wipe is set (since
         # we're going to lock when we're done)
         if self.state.rma_req == LcTx.ON:
@@ -489,15 +548,20 @@ class OTBNSim:
         #   SecWipe. This requires a one cycle delay to match the RTL.
         # - We decide that we want to lock while a SecWipe is ongoing. This
         #   happens when a non-locking SecWipe is ongoing but an escalation
-        #   happens. In this case, we want to immediately reset INSN_CNT except
-        #   if it is an RMA request. An RMA request requires a one cycle delay.
+        #   or RMA request arrives. The RTL clears INSN_CNT one cycle later. Start that delay on the
+        #   escalation step, the only step with pending_halt set, then clear the count when it
+        #   expires.
         #
         # We can distinguish these two cases based on the previous FSM state.
         # If a secure wipe is ongoing, the previous state must have been in
         # PRE_WIPE or WIPING.
-        if (self.state.old_state in [FsmState.PRE_WIPE, FsmState.WIPING] and
+        #
+        # _step_idle clears INSN_CNT one cycle after an idle lock.
+        if lock_as_idle:
+            pass
+        elif (self.state.old_state in [FsmState.PRE_WIPE, FsmState.WIPING] and
                 not (self.state.rma_req == LcTx.ON)):
-            self._delayed_insn_cnt_zero(0)
+            self._delayed_insn_cnt_zero(1 if self.state.pending_halt else 0)
         else:
             self._delayed_insn_cnt_zero(1)
 
@@ -562,9 +626,13 @@ class OTBNSim:
                     next_state = FsmState.LOCKED
                     self.state.ext_regs.write('STATUS', Status.LOCKED, True)
                 else:
-                    next_state = FsmState.IDLE
                     if self.state.init_sec_wipe_is_running():
                         self.state.complete_init_sec_wipe()
+                    if lock_as_idle:
+                        next_state = FsmState.LOCKED
+                        self.state.ext_regs.write('STATUS', Status.LOCKED, True)
+                    else:
+                        next_state = FsmState.IDLE
 
                 # Also, set wipe_cycles to an invalid value to make really sure
                 # we've left the wiping code. Leave wipe_rounds_done unchanged
@@ -574,6 +642,12 @@ class OTBNSim:
                 self.state.wipe_cycles = -1
 
                 self.state.set_fsm_state(next_state)
+
+        # Leave the idle-lock error for _step_idle to stop OTBN once LOCKED
+        if lock_as_idle:
+            changes = self.state.changes()
+            self.state.commit(sim_stalled=True)
+            return (None, changes)
 
         return (None, self._on_stall(verbose, fetch_next=False))
 

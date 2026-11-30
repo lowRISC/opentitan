@@ -21,9 +21,15 @@ class otbn_imem_err_vseq extends otbn_base_vseq;
     elf_path = pick_elf_path();
     `uvm_info(`gfn, $sformatf("Loading OTBN binary from `%0s'", elf_path), UVM_LOW)
     load_elf(elf_path, 1'b1);
+    if (cfg.under_reset) begin
+      return;
+    end
 
-    // Start OTBN running. When this task returns, we'll be in the middle of a run.
+    // start_running_otbn() returns mid-run unless reset interrupts the start
     start_running_otbn(.check_end_addr(1'b0));
+    if (cfg.under_reset) begin
+      return;
+    end
 
     key = cfg.get_imem_key();
     nonce = cfg.get_imem_nonce();
@@ -33,6 +39,11 @@ class otbn_imem_err_vseq extends otbn_base_vseq;
     // Mask to corrupt 1 to 2 bits of the imem memory
     `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(mask, $countones(mask) inside {[1:2]};)
 
+    if (in_reset()) begin
+      report_reset_exit("otbn_imem_err_vseq", "the clock before the IMEM corruption");
+      wait_for_background_run();
+      return;
+    end
     `uvm_info(`gfn, "Injecting IMEM errors", UVM_MEDIUM)
 
     for (int i = 0; i < ImemSizeByte / 4; i++) begin
@@ -47,11 +58,17 @@ class otbn_imem_err_vseq extends otbn_base_vseq;
     // If we were unlucky, we might have injected the errors while OTBN was executing an instruction
     // that was already causing it to stop. To allow for this specific case, we wait 100 cycles to
     // let that instruction flush through and secure wiping to finish.
-    repeat (100) @(cfg.clk_rst_vif.cbn);
+    wait_clks_or_reset(100);
+    if (in_reset()) begin
+      report_reset_exit("otbn_imem_err_vseq", "the flush after the IMEM corruption");
+      wait_for_background_run();
+      return;
+    end
     // If OTBN is now idle, we hit this exact window and the test didn't do anything useful. Ho
     // hum... Note that we don't need to apply a reset in this case.
     if (cfg.model_agent_cfg.vif.status == otbn_pkg::StatusIdle) begin
       `uvm_info(`gfn, "Skipping test: we happened to inject the IMEM error at a bad time", UVM_LOW)
+      wait_for_background_run();
       return;
     end
 
@@ -59,6 +76,7 @@ class otbn_imem_err_vseq extends otbn_base_vseq;
     // locked state.
     reset_if_locked();
 
+    wait_for_background_run();
   endtask
 
 endclass

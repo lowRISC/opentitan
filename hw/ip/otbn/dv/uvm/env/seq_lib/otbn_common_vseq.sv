@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+typedef class otbn_stress_all_vseq;
+
 class otbn_common_vseq extends otbn_base_vseq;
   `uvm_object_utils(otbn_common_vseq)
   bit sb_setting;
@@ -15,6 +17,17 @@ class otbn_common_vseq extends otbn_base_vseq;
 
     run_common_vseq_wrapper(num_trans);
   endtask : body
+
+  // Tell otbn_stress_all_vseq that this sequence supplies resets and pass the maximum wait
+  virtual protected task run_seq_with_rand_reset_vseq(uvm_sequence seq,
+                                                      int          num_times,
+                                                      uint         reset_delay_bound);
+    otbn_stress_all_vseq stress_all_vseq;
+    if ($cast(stress_all_vseq, seq)) begin
+      stress_all_vseq.require_resettable(reset_delay_bound);
+    end
+    super.run_seq_with_rand_reset_vseq(seq, num_times, reset_delay_bound);
+  endtask : run_seq_with_rand_reset_vseq
 
   // Overriding a method from cip_base_vseq. This is only necessary when running the common
   // sequences (where we might turn off the scoreboard and its predictor, but still check register

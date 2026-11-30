@@ -42,16 +42,20 @@ class otbn_scoreboard extends cip_base_scoreboard #(
   // array, mapping the transaction source ID (a_source in the TL transaction) to an expected value.
   otbn_exp_read_data_t exp_read_values [tl_source_t];
 
+  // An immediate fatal lock reaches the model one clock before STATUS (see MatchingStatus_A in
+  // tb.sv). Save the pre-lock status per source for reads accepted within one clock of the lock.
+  bit [7:0] status_before_lock;
+  realtime  lock_time;
+  bit [7:0] pre_lock_status_reads [tl_source_t];
+
   // A flag that tracks the fact that we've seen a TL write to the CMD register that we expect to
   // start OTBN. We track this because we derive the "start" signal in the model from an internal
   // DUT signal, so need to make sure it stays in sync with the TL side.
   //
-  // If false, there are no transactions pending. This gets set in process_tl_addr when we see a
-  // write to CMD. This runs on a posedge of the clock. We expect to see the model start on the
-  // following negedge. When we process a change to model status that shows things starting (in
-  // process_model_fifo), we check that the flag is set and then clear it. When setting the flag, we
-  // queue a check to run on the following posedge of the clock to make sure the flag isn't still
-  // set.
+  // A CMD write arrives on a posedge. Internal IDLE permits a start one cycle before model status
+  // shows IDLE, so set the flag on the next negedge if the model is IDLE. process_model_fifo checks
+  // and clears it on the following negedge for a start. Check that it stays clear on later
+  // posedges, meaning no transaction is pending.
   bit pending_start_tl_trans = 1'b0;
 
   // The mirrored STATUS register from the ISS.
@@ -86,6 +90,9 @@ class otbn_scoreboard extends cip_base_scoreboard #(
   // object to ending the run phase if this is nonzero.
   int unsigned num_alert_wait_counters = 0;
 
+  // Count resets, including those shorter than a slow-clock polling interval
+  int unsigned num_resets = 0;
+
   `uvm_component_new
 
   function void build_phase(uvm_phase phase);
@@ -118,9 +125,13 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     // Delete all the entries in exp_read_values: if there are D transactions pending after an A
     // transaction, the reset will have caused them to be forgotten.
     exp_read_values.delete();
+    pre_lock_status_reads.delete();
 
     // Clear the locked bit (this is modelling RTL state that should be cleared on reset)
     locked = 1'b0;
+
+    // Discard a command cancelled by reset before it started
+    pending_start_tl_trans = 1'b0;
 
     // Clear all alert counters and flags
     fatal_alert_count = 0;
@@ -130,6 +141,8 @@ class otbn_scoreboard extends cip_base_scoreboard #(
 
     // Reset any state tracking in the coverage collector
     if (cfg.en_cov) cov.on_reset();
+
+    num_resets++;
   endfunction
 
   task process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
@@ -183,23 +196,22 @@ class otbn_scoreboard extends cip_base_scoreboard #(
       case (csr.get_name())
         // Spot writes to the "cmd" register that tell us to start
         "cmd": begin
-          // We start any operation when we see a write of the related command and we are currently
-          // in the IDLE operational state. See the comment above pending_start_tl_trans to see how
-          // this tracking works.
           bit cmd_operation = item.a_data[7:0] inside {otbn_pkg::CmdSecWipeImem,
                                                        otbn_pkg::CmdSecWipeDmem,
                                                        otbn_pkg::CmdExecute};
-          if (cmd_operation && (model_status == otbn_pkg::StatusIdle)) begin
-            // Set a flag: we're expecting the model to start on the next posedge. Also, spawn off a
-            // checking thread that will make sure the flag has been cleared again by the following
-            // posedge (or the one after that in the case of memory secure wipe operations).
-            // Note that the reset() method is only called in the DV base class on the
-            // following posedge of rst_n, so we have to check whether we're still in reset here.
-            pending_start_tl_trans = 1'b1;
+          if (cmd_operation) begin
+            // Expect a start if the model is IDLE next negedge, then check that the flag clears two
+            // posedges later. Test rst_n directly because the base class calls reset() at its next
+            // posedge.
             fork begin
-              repeat (2) @(cfg.clk_rst_vif.cb);
-              `DV_CHECK_FATAL(!cfg.clk_rst_vif.rst_n || !pending_start_tl_trans,
-                              "Model ignored a write to the CMD register.")
+              @(cfg.clk_rst_vif.cbn);
+              if (cfg.clk_rst_vif.rst_n &&
+                  cfg.model_agent_cfg.vif.status == otbn_pkg::StatusIdle) begin
+                pending_start_tl_trans = 1'b1;
+                repeat (2) @(cfg.clk_rst_vif.cb);
+                `DV_CHECK_FATAL(!cfg.clk_rst_vif.rst_n || !pending_start_tl_trans,
+                                "Model ignored a write to the CMD register.")
+              end
             end
             join_none;
           end
@@ -248,6 +260,10 @@ class otbn_scoreboard extends cip_base_scoreboard #(
         //
         // TODO: Track states other than IDLE and BUSY_EXECUTE.
         exp_read_data = '{upd: 1'b1, chk: 1'b1, val: locked ? 32'hff : model_status};
+        if (exp_read_data.val == 32'hff &&
+            $realtime - lock_time <= cfg.clk_rst_vif.clk_period_ps * 1ps) begin
+          pre_lock_status_reads[item.a_source] = status_before_lock;
+        end
       end
 
       "err_bits": begin
@@ -319,6 +335,13 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     `DV_CHECK_FATAL(exp_read_values.exists(item.a_source))
     exp_read_data = exp_read_values[item.a_source];
     exp_read_values.delete(item.a_source);
+
+    if (pre_lock_status_reads.exists(item.a_source)) begin
+      if (item.d_data == pre_lock_status_reads[item.a_source]) begin
+        exp_read_data.val = item.d_data;
+      end
+      pre_lock_status_reads.delete(item.a_source);
+    end
 
     if (exp_read_data.upd) begin
       if (exp_read_data.chk) begin
@@ -427,6 +450,11 @@ class otbn_scoreboard extends cip_base_scoreboard #(
           // recoverable alert when we do SecWipe of any kind.
           if (was_executing && item.status == otbn_pkg::StatusIdle && item.err_bits != 0) begin
             expect_alert("recov");
+          end
+
+          if (item.status == otbn_pkg::StatusLocked && model_status != otbn_pkg::StatusLocked) begin
+            status_before_lock = locked ? 8'hff : model_status;
+            lock_time = $realtime;
           end
 
           model_status = item.status;
@@ -549,24 +577,37 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     end
   endtask
 
-  // Wait up to max_wait cycles on the alert interface for the named alert. While this is running,
-  // num_alert_wait_counters will be positive which should mean that we object to end of the run
-  // phase.
+  // Poll the named alert on the agent clock for max_wait cycles of the slower main or agent clock
+  // (see wait_for_expected_alert). Exclude active ping cycles because a coincident ping delays the
+  // alert by one handshake. Keep num_alert_wait_counters positive to hold run_phase open.
   protected task wait_for_alert(string alert_name, int unsigned max_wait);
-    bit seen = 1'b0;
+    bit                              seen = 1'b0;
+    alert_agent_pkg::alert_agent_cfg agent_cfg = cfg.m_alert_agent_cfgs[alert_name];
+    int unsigned                     main_period_ps = cfg.clk_rst_vif.clk_period_ps;
+    int unsigned                     agent_period_ps = main_period_ps;
+    int unsigned                     num_cycles, cycles_waited = 0;
+    int unsigned                     start_num_resets = num_resets;
+
+    if (agent_cfg.is_async) begin
+      agent_period_ps = agent_cfg.vif.clk_rst_async_if.clk_period_ps;
+    end
+    num_cycles = max_wait * ((main_period_ps + agent_period_ps - 1) / agent_period_ps);
 
     num_alert_wait_counters++;
-    for (int unsigned i = 0; i < max_wait; i++) begin
+    while (cycles_waited < num_cycles) begin
       seen = (alert_name == "recov") ? recov_alert_seen : (fatal_alert_count > 0);
-      if (seen || cfg.under_reset) begin
+      if (seen || cfg.under_reset || num_resets != start_num_resets) begin
         break;
       end
-      @(cfg.m_alert_agent_cfgs[alert_name].vif.receiver_cb);
+      @(agent_cfg.vif.receiver_cb);
+      if (!agent_cfg.active_ping) begin
+        cycles_waited++;
+      end
     end
     num_alert_wait_counters--;
 
-    if (cfg.under_reset) begin
-      // If we're in reset, exit immediately. No need to check anything or update any state
+    if (cfg.under_reset || num_resets != start_num_resets) begin
+      // Exit without checks or state updates on reset, including one between agent clock edges
       return;
     end
 
@@ -637,8 +678,8 @@ class otbn_scoreboard extends cip_base_scoreboard #(
     end
     else `uvm_fatal(`gfn, $sformatf("Bad alert name: %0s", alert_name));
 
-    // Otherwise, we haven't seen the corresponding alert yet. Wait for a bit on the (slower) alert
-    // interface clock for the alert to come through, giving up on reset. The wait is calculated as
+    // Wait for the alert on the slower main or agent clock and abort on reset. The agent can run up
+    // to ten times faster than the main clock. The wait is the sum below.
     //
     //    ack_delay_max +
     //    ack_stable_max +

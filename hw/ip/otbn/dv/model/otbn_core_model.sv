@@ -86,9 +86,11 @@ module otbn_core_model
   //   [0]     running:      The ISS is currently running
   //   [1]     check_due:    The ISS needs to check results
   //   [2]     failed_step:  Something went wrong when trying to start or step the ISS.
+  //   [3]     exec_start:   EXECUTE took effect on the previous step
+  //   [4]     op_start:     EXECUTE or a DMEM or IMEM wipe took effect on the previous step
 
-  bit failed_step, check_due, running;
-  assign {failed_step, check_due, running} = model_state[2:0];
+  bit op_start, exec_start, failed_step, check_due, running;
+  assign {op_start, exec_start, failed_step, check_due, running} = model_state[4:0];
 
   // Process incoming CMD command only when it is allowed to do so.
   logic [7:0]  cmd;
@@ -162,11 +164,9 @@ module otbn_core_model
   end
 
   // EDN URND Seed Request Logic
-  logic start_q, start_d;
-  bit is_idle;
-
-  assign start_d = (cmd == CmdExecute) & is_idle;
-  assign is_idle = otbn_pkg::status_e'(status_o) == StatusIdle;
+  //
+  // The ISS uses internal IDLE to accept EXECUTE one cycle before status_o and signals exec_start
+  // one cycle after the command
 
   // URND Reseeding is done twice as part of every secure wipe: once before the secure wipe and
   // once after a first wipe with random data.  A secure wipe happens after reset and when OTBN
@@ -228,7 +228,7 @@ module otbn_core_model
       end
 
       OtbnCoreModelUrndStateAwaitStart: begin
-        if (start_q) begin
+        if (exec_start) begin
           urnd_state_d = OtbnCoreModelUrndStateAwaitPostStartAck;
         end
       end
@@ -263,11 +263,9 @@ module otbn_core_model
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      start_q            <= 1'b0;
       urnd_state_q       <= OtbnCoreModelUrndStateReset;
       wipe_cyc_cnt_q     <= '0;
     end else begin
-      start_q        <= start_d;
       urnd_state_q   <= urnd_state_d;
       wipe_cyc_cnt_q <= wipe_cyc_cnt_d;
     end
