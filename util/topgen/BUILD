@@ -70,6 +70,7 @@ py_library(
     ],
     deps = [
         "//util:version_file",
+        "//util/basegen",
         "//util/reggen:inter_signal",
         "//util/reggen:ip_block",
         "//util/reggen:md_helpers",
@@ -87,6 +88,7 @@ py_library(
     ],
     deps = [
         ":lib",
+        "//util/raclgen",
         "//util/reggen:params",
     ],
 )
