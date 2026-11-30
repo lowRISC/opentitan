@@ -167,9 +167,18 @@
     }
     {
       name: ram_cfg
-      desc: '''Test `ram_cfg_i` connectivity between sram_ctrl and prim_ram_1p.
+      desc: '''
+            Check that `ram_cfg_i` and `ram_cfg_o` are connected to each physical memory macro.
 
-               Randomly set `dut.ram_cfg_i` and check its value is propagated to `prim_mem_1p`.'''
+            **Stimulus**:
+            - For `ram_cfg_i`, drive random values on the port.
+            - For `ram_cfg_o`, drive random values on the response output of each physical memory
+              macro.
+
+            **Checks**:
+            - For `ram_cfg_i`, each macro's configuration input matches its slice of the port.
+            - For `ram_cfg_o`, each slice of the port matches the response of its macro.
+            '''
       stage: V2
       tests: ["{name}_ram_cfg"]
     }
