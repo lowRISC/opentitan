@@ -10,11 +10,12 @@ class otbn_env extends cip_base_env #(
   );
   `uvm_component_utils(otbn_env)
 
-  otbn_model_agent    model_agent;
-  otbn_trace_monitor  trace_monitor;
-  otbn_sideload_agent keymgr_sideload_agent;
-  kmac_app_host_agent keymgr_app_agent;
-  otp_key_agent       key_agent;
+  otbn_model_agent       model_agent;
+  otbn_trace_monitor     trace_monitor;
+  otbn_sideload_agent    keymgr_sideload_agent;
+  otp_key_agent          key_agent;
+  kmac_app_device_agent  m_kmac_agent;
+  kmac_app_host_agent    keymgr_app_agent;
 
   `uvm_component_new
 
@@ -39,9 +40,28 @@ class otbn_env extends cip_base_env #(
     uvm_config_db#(otbn_sideload_agent_cfg)::set(
       this, "keymgr_sideload_agent*", "cfg", cfg.keymgr_sideload_agent_cfg);
 
+    m_kmac_agent = kmac_app_device_agent::type_id::create("m_kmac_agent", this);
+    uvm_config_db#(kmac_app_agent_cfg)::set(this, "m_kmac_agent", "cfg", cfg.m_kmac_agent_cfg);
+    cfg.m_kmac_agent_cfg.en_cov = cfg.en_cov;
     keymgr_app_agent = kmac_app_host_agent::type_id::create("keymgr_app_agent", this);
     uvm_config_db#(kmac_app_agent_cfg)::set(
       this, "keymgr_app_agent*", "cfg", cfg.keymgr_app_agent_cfg);
+
+    // The testbench only knows about the env, so fetch the KMAC app interfaces it set for "*.env"
+    // and pass each one on to the agent that uses it.
+    begin
+      virtual kmac_app_if kmac_vif;
+      virtual kmac_app_if keymgr_app_vif;
+      if (!uvm_config_db#(virtual kmac_app_if)::get(this, "", "kmac_vif", kmac_vif)) begin
+        `uvm_fatal(`gfn, "failed to get kmac_vif from uvm_config_db")
+      end
+      if (!uvm_config_db#(virtual kmac_app_if)::get(
+            this, "", "keymgr_app_vif", keymgr_app_vif)) begin
+        `uvm_fatal(`gfn, "failed to get keymgr_app_vif from uvm_config_db")
+      end
+      uvm_config_db#(virtual kmac_app_if)::set(this, "m_kmac_agent*", "vif", kmac_vif);
+      uvm_config_db#(virtual kmac_app_if)::set(this, "keymgr_app_agent*", "vif", keymgr_app_vif);
+    end
 
     key_agent = otp_key_agent::type_id::create("key_agent", this);
     uvm_config_db#(otp_key_agent_cfg)::set(this, "key_agent", "cfg", cfg.key_cfg);
