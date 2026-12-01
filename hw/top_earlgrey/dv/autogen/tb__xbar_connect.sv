@@ -170,7 +170,7 @@ initial begin
     `DRIVE_CHIP_TL_DEVICE_IF(pwrmgr, pwrmgr, tl, aon, clk_i)
     `DRIVE_CHIP_TL_DEVICE_IF(rstmgr, rstmgr_part_primary, tl, main, clk_i)
     `DRIVE_CHIP_TL_DEVICE_IF(clkmgr, clkmgr_part_primary, tl, main, clk_i)
-    `DRIVE_CHIP_TL_DEVICE_IF(pinmux, pinmux, tl, aon, clk_i)
+    `DRIVE_CHIP_TL_DEVICE_IF(pinmux, pinmux_part_primary, tl, aon, clk_i)
     `DRIVE_CHIP_TL_DEVICE_IF(otp_ctrl__core, otp_ctrl, core_tl, main, clk_i)
     `DRIVE_CHIP_TL_DEVICE_IF(lc_ctrl__regs, lc_ctrl, regs_tl, main, clk_i)
     `DRIVE_CHIP_TL_DEVICE_IF(sensor_ctrl, sensor_ctrl, tl, aon, clk_i)

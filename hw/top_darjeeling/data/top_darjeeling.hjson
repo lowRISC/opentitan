@@ -515,9 +515,13 @@
     { name: "pinmux",
       type: "pinmux",
       template_type: "pinmux",
-      clock_srcs: {clk_i: "io", clk_aon_i: "aon"},
-      clock_group: "powerup",
+      clock_srcs: {
+        primary: {clk_i: "io", clk_aon_i: "aon"},
+        secondary: {clk_i: "io"},
+      },
+      clock_group: {primary: "powerup", secondary: "powerup"},
       reset_connections: {
+        primary: {
           rst_ni: {
             name: "lc_io",
             domain: "Main"
@@ -527,7 +531,15 @@
             domain: "Main"
           },
         },
+        secondary: {
+          rst_ni: {
+            name: "lc_io",
+            domain: "Main"
+          },
+        },
+      },
       domain: "Main",
+      domain_secondary: "Main",
       base_addr: {
         hart: "0x30460000",
       },

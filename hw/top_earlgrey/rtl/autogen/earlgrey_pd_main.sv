@@ -2045,6 +2045,22 @@ module earlgrey_pd_main #(
     .tl_o(clkmgr_tl_rsp)
   );
 
+  pinmux_part_secondary u_pinmux_part_secondary (
+    // Clock and reset connections
+    .clk_i(clkmgr_clocks.clk_io_div4_powerup),
+    .rst_ni(rstmgr_resets.rst_lc_io_div4_n),
+
+
+
+    .periph_to_mio_i   ('0),
+    .periph_to_mio_oe_i('0),
+    .mio_to_periph_o   (),
+
+    .periph_to_dio_i   ('0),
+    .periph_to_dio_oe_i('0),
+    .dio_to_periph_o   ()
+  );
+
   ast_part_primary #(
     .EntropyStreams(AstEntropyStreams)
   ) u_ast_part_primary (

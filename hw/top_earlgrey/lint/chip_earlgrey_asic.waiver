@@ -39,11 +39,11 @@ waive -rules {CLOCK_DRIVER} -location {chip_earlgrey_asic.sv} \
       -regexp {'mio_in_raw\[40\]' is driven by instance 'u_padring' of module 'padring', and used as a clock} \
       -comment "MioPadIoc6 at index 40 may serve as an external clock input, hence the warnings"
 
-waive -rules {CLOCK_DRIVER} -location {pinmux.sv} \
+waive -rules {CLOCK_DRIVER} -location {pinmux_part_primary.sv} \
       -regexp {'mio_attr\[40\].pull_select' is driven here, and used as a clock} \
       -comment "MioPadIoc6 at index 40 may serve as an external clock input. The pull_select signal impacts the value of the pad simulation model."
 
-waive -rules {CLOCK_USE} -location {pinmux.sv} \
+waive -rules {CLOCK_USE} -location {pinmux_part_primary.sv} \
       -regexp {'hw2reg.mio_pad_attr\[40\].pull_select.d' is connected to 'pinmux_reg_top' port 'hw2reg.mio_pad_attr\[40\].pull_select.d', and used as a clock} \
       -comment "MioPadIoc6 at index 40 may serve as an external clock input. The pull_select signal impacts the value of the pad simulation model."
 

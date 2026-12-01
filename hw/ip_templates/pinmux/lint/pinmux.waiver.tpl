@@ -3,6 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # waiver file for pinmux
+
+waive -rules {CLOCK_USE} -regexp {is connected to 'pinmux_part_secondary' port 'clk_i', and used as a clock} ${"\\"}
+      -comment "The secondary partition does not use its clock yet."
+
+waive -rules {RESET_USE} -regexp {is connected to 'pinmux_part_secondary' port 'rst_ni', and used as an asynchronous reset} ${"\\"}
+      -comment "The secondary partition does not use its reset yet."
 % if enable_strap_sampling:
 
 waive -rules RESET_MUX -location {pinmux_strap_sampling.sv} -regexp {Asynchronous reset 'rst_ni' reaches a multiplexer here, used as a reset at pinmux_strap_sampling} ${"\\"}

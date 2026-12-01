@@ -3670,13 +3670,32 @@
         }
       }
       domain: Main
+      domain_secondary: Main
       attr: ipgen
+      clock_srcs_secondary:
+      {
+        clk_i: io
+      }
+      clock_group_secondary: powerup
+      reset_connections_secondary:
+      {
+        rst_ni:
+        {
+          name: lc_io
+          domain: Main
+        }
+      }
       clock_connections:
       {
         clk_i: clkmgr_clocks_i.clk_io_powerup
         clk_aon_i: clkmgr_clocks_i.clk_aon_gated_powerup
       }
+      clock_connections_secondary:
+      {
+        clk_i: clkmgr_clocks_i.clk_io_powerup
+      }
       param_decl: {}
+      is_split_ip: true
       memory: {}
       param_list:
       [
@@ -12079,7 +12098,7 @@
       ]
       pwrmgr.wakeups:
       [
-        pinmux.pin_wkup_req
+        pinmux.pin_wkup_req.primary
         aon_timer.wkup_req
         soc_proxy.wkup_external_req
       ]
