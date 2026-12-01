@@ -55,6 +55,9 @@ endfunction
 task rram_ctrl_smoke_vseq::body();
   rram_ctrl_sw_burst_vseq   sw_vseq;
   rram_ctrl_host_burst_vseq host_vseq;
+  reg_read_vseq             reg_vseq;
+
+  bit main_done, reg_reads_done;
 
   sw_vseq = rram_ctrl_sw_burst_vseq::type_id::create("sw_vseq");
   sw_vseq.set_ral(cfg.ral);
@@ -70,20 +73,57 @@ task rram_ctrl_smoke_vseq::body();
 
   if (!host_vseq.randomize()) `uvm_fatal("failed_rand", "Failed to randomize host_vseq.")
 
-  // Run sw_vseq and host_vseq alongside each other. If reset is asserted, the wait will complete
-  // and we will tell sw_vseq and host_vseq to abort.
+  reg_vseq = reg_read_vseq::type_id::create("reg_vseq");
+  reg_vseq.m_registers.push_back(cfg.ral.err_code);
+  reg_vseq.m_registers.push_back(cfg.ral.err_addr);
+  // Average a register read every 25 cycles
+  reg_vseq.m_max_delay_ns = 50 * cfg.clk_rst_vif.clk_period_ps / 1000;
+
+  // Note: We don't randomize reg_vseq because reg_read_vseq has no rand members
+
+  // Run sw_vseq and host_vseq alongside each other, with occasional register reads from reg_vseq
+  //
+  // Finishes if reset is asserted.
   fork : isolation_fork begin
     fork
-      fork
-        sw_vseq.start(null);
-        host_vseq.start(null);
-      join
+      // The "main operation" process, which sends some SW operations in parallel with host_tl
+      // accesses.
+      begin
+        fork
+          sw_vseq.start(null, this);
+          host_vseq.start(null, this);
+        join
+        // Now we have finished SW and host operations, there is no need to send more register
+        // reads. Tell that sequence to stop and then wait forever (the process that ran the
+        // sequence will complete, causing the fork to be disabled).
+        reg_vseq.abort();
+
+        main_done = 1;
+        wait(0);
+      end
+
+      // The register reading process. The sequence that it starts will run forever until it sees a
+      // reset or the "main operation" process finishes and tells this process to stop.
+      begin
+        reg_vseq.start(null, this);
+
+        reg_reads_done = 1;
+        wait(0);
+      end
+
+      // If the environment goes into reset, tell the virtual sequences that we have started to
+      // abort.
       begin
         wait(cfg.under_reset);
         sw_vseq.abort();
         host_vseq.abort();
+        reg_vseq.abort();
         wait(0);
       end
+
+      // Wait for all of the child sequences to have finished, then complete (which will cause the
+      // "disable fork" to disable the rest of the fork)
+      wait(main_done && reg_reads_done);
     join_any
     disable fork;
   end join
