@@ -44,17 +44,23 @@ class dv_report_server extends uvm_default_report_server;
     if (use_default_uvm_report_message_format) begin
       return (super.compose_report_message(report_message, report_object_name));
     end else begin
-      uvm_severity  severity  = report_message.get_severity();
-      string        filename  = report_message.get_filename();
-      int           line      = report_message.get_line();
-      string        obj_name  = report_message.get_report_object().get_full_name();
-      string        id        = report_message.get_id();
-      string        message   = report_message.get_message();
+      uvm_severity  severity     = report_message.get_severity();
+      string        filename     = report_message.get_filename();
+      int           line         = report_message.get_line();
+      string        obj_name     = report_message.get_report_object().get_full_name();
+      string        context_name = report_message.get_context();
+      string        id           = report_message.get_id();
+      string        message      = report_message.get_message();
       string        file_line;
 
       if (show_file_line && filename != "") begin
         if (!show_file_path) filename = str_utils_pkg::str_path_basename(filename);
         file_line = $sformatf("(%0s:%0d) ", filename, line);
+      end
+      // A sequence reports through its sequencer and sets the context to its sequence path. Append
+      // it as the default UVM format does.
+      if (context_name != "") begin
+        obj_name = {obj_name, ((obj_name != "") ? "@@" : ""), context_name};
       end
       obj_name = {obj_name, ((obj_name != "") ? " " : "")};
       compose_report_message = $sformatf({"%0s @ %t: ", file_line, obj_name, "[%0s] %0s"},
