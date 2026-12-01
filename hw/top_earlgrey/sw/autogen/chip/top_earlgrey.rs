@@ -453,7 +453,7 @@ pub const RRAM_MACRO_PRIM_BASE_ADDR: usize = 0x41018000;
 /// memory-mapped registers associated with this peripheral should have an
 /// address between #RRAM_MACRO_PRIM_BASE_ADDR and
 /// `RRAM_MACRO_PRIM_BASE_ADDR + RRAM_MACRO_PRIM_SIZE_BYTES`.
-pub const RRAM_MACRO_PRIM_SIZE_BYTES: usize = 0x10;
+pub const RRAM_MACRO_PRIM_SIZE_BYTES: usize = 0x40;
 
 /// Peripheral base address for regs device on rv_dm in top earlgrey.
 ///

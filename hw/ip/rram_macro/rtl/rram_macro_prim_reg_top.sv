@@ -21,7 +21,7 @@ module rram_macro_prim_reg_top (
 
   import rram_macro_reg_pkg::* ;
 
-  localparam int AW = 4;
+  localparam int AW = 6;
   localparam int DW = 32;
   localparam int DBW = DW/8;                    // Byte Width
 
@@ -52,9 +52,9 @@ module rram_macro_prim_reg_top (
 
   // also check for spurious write enables
   logic reg_we_err;
-  logic [2:0] reg_we_check;
+  logic [9:0] reg_we_check;
   prim_reg_we_check #(
-    .OneHotWidth(3)
+    .OneHotWidth(10)
   ) u_prim_reg_we_check (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -121,47 +121,152 @@ module rram_macro_prim_reg_top (
   // Define SW related signals
   // Format: <reg>_<field>_{wd|we|qs}
   //        or <reg>_{wd|we|qs} if field == 1 or 0
-  logic csr0_regwen_we;
-  logic csr0_regwen_qs;
-  logic csr0_regwen_wd;
+  logic csr0_we;
+  logic [3:0] csr0_field0_qs;
+  logic [3:0] csr0_field0_wd;
+  logic [3:0] csr0_field1_qs;
+  logic [3:0] csr0_field1_wd;
   logic csr1_we;
-  logic [7:0] csr1_field0_qs;
-  logic [7:0] csr1_field0_wd;
-  logic [4:0] csr1_field1_qs;
-  logic [4:0] csr1_field1_wd;
+  logic [3:0] csr1_qs;
+  logic [3:0] csr1_wd;
+  logic csr_regwen_we;
+  logic csr_regwen_qs;
+  logic csr_regwen_wd;
   logic csr2_we;
   logic csr2_field0_qs;
   logic csr2_field0_wd;
-  logic csr2_field1_qs;
-  logic csr2_field1_wd;
-  logic csr2_field2_qs;
-  logic csr2_field2_wd;
-  logic csr2_field3_qs;
-  logic csr2_field3_wd;
-  logic csr2_field4_qs;
-  logic csr2_field4_wd;
-  logic csr2_field5_qs;
-  logic csr2_field5_wd;
-  logic csr2_field6_qs;
-  logic csr2_field6_wd;
-  logic csr2_field7_qs;
-  logic csr2_field7_wd;
+  logic [4:0] csr2_field1_qs;
+  logic [4:0] csr2_field1_wd;
+  logic [2:0] csr2_field2_qs;
+  logic [2:0] csr2_field2_wd;
+  logic [4:0] csr2_field3_qs;
+  logic [4:0] csr2_field3_wd;
+  logic [10:0] csr2_field4_qs;
+  logic [10:0] csr2_field4_wd;
+  logic csr3_we;
+  logic [31:0] csr3_qs;
+  logic [31:0] csr3_wd;
+  logic csr4_re;
+  logic csr4_field0_qs;
+  logic csr4_field1_qs;
+  logic csr5_we;
+  logic csr5_field0_qs;
+  logic csr5_field0_wd;
+  logic csr5_field1_qs;
+  logic csr5_field1_wd;
+  logic csr6_we;
+  logic [31:0] csr6_qs;
+  logic [31:0] csr6_wd;
+  logic csr7_re;
+  logic [31:0] csr7_qs;
+  logic csr8_re;
+  logic [31:0] csr8_qs;
 
   // Register instances
-  // R[csr0_regwen]: V(False)
+  // R[csr0]: V(False)
+  //   F[field0]: 3:0
   prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessW0C),
-    .RESVAL  (1'h1),
-    .Mubi    (1'b0)
-  ) u_csr0_regwen (
+    .DW      (4),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (4'h9),
+    .Mubi    (1'b1)
+  ) u_csr0_field0 (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (csr0_regwen_we),
-    .wd     (csr0_regwen_wd),
+    .we     (csr0_we),
+    .wd     (csr0_field0_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.csr0.field0.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (csr0_field0_qs)
+  );
+
+  //   F[field1]: 7:4
+  prim_subreg #(
+    .DW      (4),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (4'h9),
+    .Mubi    (1'b1)
+  ) u_csr0_field1 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (csr0_we),
+    .wd     (csr0_field1_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.csr0.field1.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (csr0_field1_qs)
+  );
+
+
+  // R[csr1]: V(False)
+  // Create REGWEN-gated WE signal
+  logic csr1_gated_we;
+  assign csr1_gated_we = csr1_we & csr_regwen_qs;
+  prim_subreg #(
+    .DW      (4),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (4'h1),
+    .Mubi    (1'b0)
+  ) u_csr1 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (csr1_gated_we),
+    .wd     (csr1_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.csr1.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (csr1_qs)
+  );
+
+
+  // R[csr_regwen]: V(False)
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessW0C),
+    .RESVAL  (1'h1),
+    .Mubi    (1'b0)
+  ) u_csr_regwen (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (csr_regwen_we),
+    .wd     (csr_regwen_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -173,76 +278,18 @@ module rram_macro_prim_reg_top (
     .ds     (),
 
     // to register interface (read)
-    .qs     (csr0_regwen_qs)
-  );
-
-
-  // R[csr1]: V(False)
-  // Create REGWEN-gated WE signal
-  logic csr1_gated_we;
-  assign csr1_gated_we = csr1_we & csr0_regwen_qs;
-  //   F[field0]: 7:0
-  prim_subreg #(
-    .DW      (8),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (8'h0),
-    .Mubi    (1'b0)
-  ) u_csr1_field0 (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(1'b0),
-
-    // from register interface
-    .we     (csr1_gated_we),
-    .wd     (csr1_field0_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.csr1.field0.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (csr1_field0_qs)
-  );
-
-  //   F[field1]: 12:8
-  prim_subreg #(
-    .DW      (5),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (5'h0),
-    .Mubi    (1'b0)
-  ) u_csr1_field1 (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(1'b0),
-
-    // from register interface
-    .we     (csr1_gated_we),
-    .wd     (csr1_field1_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.csr1.field1.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (csr1_field1_qs)
+    .qs     (csr_regwen_qs)
   );
 
 
   // R[csr2]: V(False)
+  // Create REGWEN-gated WE signal
+  logic csr2_gated_we;
+  assign csr2_gated_we = csr2_we & csr_regwen_qs;
   //   F[field0]: 0:0
   prim_subreg #(
     .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessW1C),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
   ) u_csr2_field0 (
@@ -251,7 +298,7 @@ module rram_macro_prim_reg_top (
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (csr2_we),
+    .we     (csr2_gated_we),
     .wd     (csr2_field0_wd),
 
     // from internal hardware
@@ -267,11 +314,11 @@ module rram_macro_prim_reg_top (
     .qs     (csr2_field0_qs)
   );
 
-  //   F[field1]: 1:1
+  //   F[field1]: 5:1
   prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessW1C),
-    .RESVAL  (1'h0),
+    .DW      (5),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (5'h0),
     .Mubi    (1'b0)
   ) u_csr2_field1 (
     .clk_i   (clk_i),
@@ -279,12 +326,12 @@ module rram_macro_prim_reg_top (
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (csr2_we),
+    .we     (csr2_gated_we),
     .wd     (csr2_field1_wd),
 
     // from internal hardware
-    .de     (hw2reg.csr2.field1.de),
-    .d      (hw2reg.csr2.field1.d),
+    .de     (1'b0),
+    .d      ('0),
 
     // to internal hardware
     .qe     (),
@@ -295,11 +342,11 @@ module rram_macro_prim_reg_top (
     .qs     (csr2_field1_qs)
   );
 
-  //   F[field2]: 2:2
+  //   F[field2]: 8:6
   prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessW1C),
-    .RESVAL  (1'h0),
+    .DW      (3),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (3'h0),
     .Mubi    (1'b0)
   ) u_csr2_field2 (
     .clk_i   (clk_i),
@@ -307,12 +354,12 @@ module rram_macro_prim_reg_top (
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (csr2_we),
+    .we     (csr2_gated_we),
     .wd     (csr2_field2_wd),
 
     // from internal hardware
-    .de     (hw2reg.csr2.field2.de),
-    .d      (hw2reg.csr2.field2.d),
+    .de     (1'b0),
+    .d      ('0),
 
     // to internal hardware
     .qe     (),
@@ -323,11 +370,11 @@ module rram_macro_prim_reg_top (
     .qs     (csr2_field2_qs)
   );
 
-  //   F[field3]: 3:3
+  //   F[field3]: 13:9
   prim_subreg #(
-    .DW      (1),
+    .DW      (5),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (1'h0),
+    .RESVAL  (5'h0),
     .Mubi    (1'b0)
   ) u_csr2_field3 (
     .clk_i   (clk_i),
@@ -335,12 +382,12 @@ module rram_macro_prim_reg_top (
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (csr2_we),
+    .we     (csr2_gated_we),
     .wd     (csr2_field3_wd),
 
     // from internal hardware
-    .de     (hw2reg.csr2.field3.de),
-    .d      (hw2reg.csr2.field3.d),
+    .de     (1'b0),
+    .d      ('0),
 
     // to internal hardware
     .qe     (),
@@ -351,11 +398,11 @@ module rram_macro_prim_reg_top (
     .qs     (csr2_field3_qs)
   );
 
-  //   F[field4]: 4:4
+  //   F[field4]: 24:14
   prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessW1C),
-    .RESVAL  (1'h0),
+    .DW      (11),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (11'h0),
     .Mubi    (1'b0)
   ) u_csr2_field4 (
     .clk_i   (clk_i),
@@ -363,12 +410,12 @@ module rram_macro_prim_reg_top (
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (csr2_we),
+    .we     (csr2_gated_we),
     .wd     (csr2_field4_wd),
 
     // from internal hardware
-    .de     (hw2reg.csr2.field4.de),
-    .d      (hw2reg.csr2.field4.d),
+    .de     (1'b0),
+    .d      ('0),
 
     // to internal hardware
     .qe     (),
@@ -379,97 +426,206 @@ module rram_macro_prim_reg_top (
     .qs     (csr2_field4_qs)
   );
 
-  //   F[field5]: 5:5
+
+  // R[csr3]: V(False)
+  // Create REGWEN-gated WE signal
+  logic csr3_gated_we;
+  assign csr3_gated_we = csr3_we & csr_regwen_qs;
   prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessW1C),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_csr2_field5 (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(1'b0),
-
-    // from register interface
-    .we     (csr2_we),
-    .wd     (csr2_field5_wd),
-
-    // from internal hardware
-    .de     (hw2reg.csr2.field5.de),
-    .d      (hw2reg.csr2.field5.d),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.csr2.field5.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (csr2_field5_qs)
-  );
-
-  //   F[field6]: 6:6
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessW1C),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_csr2_field6 (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(1'b0),
-
-    // from register interface
-    .we     (csr2_we),
-    .wd     (csr2_field6_wd),
-
-    // from internal hardware
-    .de     (hw2reg.csr2.field6.de),
-    .d      (hw2reg.csr2.field6.d),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.csr2.field6.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (csr2_field6_qs)
-  );
-
-  //   F[field7]: 7:7
-  prim_subreg #(
-    .DW      (1),
+    .DW      (32),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (1'h0),
+    .RESVAL  (32'h0),
     .Mubi    (1'b0)
-  ) u_csr2_field7 (
+  ) u_csr3 (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (csr2_we),
-    .wd     (csr2_field7_wd),
+    .we     (csr3_gated_we),
+    .wd     (csr3_wd),
 
     // from internal hardware
-    .de     (hw2reg.csr2.field7.de),
-    .d      (hw2reg.csr2.field7.d),
+    .de     (1'b0),
+    .d      ('0),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.csr2.field7.q),
+    .q      (reg2hw.csr3.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (csr2_field7_qs)
+    .qs     (csr3_qs)
+  );
+
+
+  // R[csr4]: V(True)
+  //   F[field0]: 0:0
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_csr4_field0 (
+    .re     (csr4_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.csr4.field0.d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (csr4_field0_qs)
+  );
+
+  //   F[field1]: 1:1
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_csr4_field1 (
+    .re     (csr4_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.csr4.field1.d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (csr4_field1_qs)
+  );
+
+
+  // R[csr5]: V(False)
+  //   F[field0]: 0:0
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessW1C),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_csr5_field0 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (csr5_we),
+    .wd     (csr5_field0_wd),
+
+    // from internal hardware
+    .de     (hw2reg.csr5.field0.de),
+    .d      (hw2reg.csr5.field0.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (csr5_field0_qs)
+  );
+
+  //   F[field1]: 1:1
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessW1C),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_csr5_field1 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (csr5_we),
+    .wd     (csr5_field1_wd),
+
+    // from internal hardware
+    .de     (hw2reg.csr5.field1.de),
+    .d      (hw2reg.csr5.field1.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (csr5_field1_qs)
+  );
+
+
+  // R[csr6]: V(False)
+  // Create REGWEN-gated WE signal
+  logic csr6_gated_we;
+  assign csr6_gated_we = csr6_we & csr_regwen_qs;
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h0),
+    .Mubi    (1'b0)
+  ) u_csr6 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (csr6_gated_we),
+    .wd     (csr6_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.csr6.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (csr6_qs)
+  );
+
+
+  // R[csr7]: V(True)
+  prim_subreg_ext #(
+    .DW    (32)
+  ) u_csr7 (
+    .re     (csr7_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.csr7.d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (csr7_qs)
+  );
+
+
+  // R[csr8]: V(True)
+  prim_subreg_ext #(
+    .DW    (32)
+  ) u_csr8 (
+    .re     (csr8_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.csr8.d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (csr8_qs)
   );
 
 
 
-  logic [2:0] addr_hit;
+  logic [9:0] addr_hit;
   always_comb begin
-    addr_hit[0] = (reg_addr == RRAM_MACRO_CSR0_REGWEN_OFFSET);
+    addr_hit[0] = (reg_addr == RRAM_MACRO_CSR0_OFFSET);
     addr_hit[1] = (reg_addr == RRAM_MACRO_CSR1_OFFSET);
-    addr_hit[2] = (reg_addr == RRAM_MACRO_CSR2_OFFSET);
+    addr_hit[2] = (reg_addr == RRAM_MACRO_CSR_REGWEN_OFFSET);
+    addr_hit[3] = (reg_addr == RRAM_MACRO_CSR2_OFFSET);
+    addr_hit[4] = (reg_addr == RRAM_MACRO_CSR3_OFFSET);
+    addr_hit[5] = (reg_addr == RRAM_MACRO_CSR4_OFFSET);
+    addr_hit[6] = (reg_addr == RRAM_MACRO_CSR5_OFFSET);
+    addr_hit[7] = (reg_addr == RRAM_MACRO_CSR6_OFFSET);
+    addr_hit[8] = (reg_addr == RRAM_MACRO_CSR7_OFFSET);
+    addr_hit[9] = (reg_addr == RRAM_MACRO_CSR8_OFFSET);
   end
 
   assign addrmiss = (reg_re || reg_we) ? ~|addr_hit : 1'b0 ;
@@ -479,41 +635,66 @@ module rram_macro_prim_reg_top (
     wr_err = (reg_we &
               ((addr_hit[0] & (|(RRAM_MACRO_PRIM_PERMIT[0] & ~reg_be))) |
                (addr_hit[1] & (|(RRAM_MACRO_PRIM_PERMIT[1] & ~reg_be))) |
-               (addr_hit[2] & (|(RRAM_MACRO_PRIM_PERMIT[2] & ~reg_be)))));
+               (addr_hit[2] & (|(RRAM_MACRO_PRIM_PERMIT[2] & ~reg_be))) |
+               (addr_hit[3] & (|(RRAM_MACRO_PRIM_PERMIT[3] & ~reg_be))) |
+               (addr_hit[4] & (|(RRAM_MACRO_PRIM_PERMIT[4] & ~reg_be))) |
+               (addr_hit[5] & (|(RRAM_MACRO_PRIM_PERMIT[5] & ~reg_be))) |
+               (addr_hit[6] & (|(RRAM_MACRO_PRIM_PERMIT[6] & ~reg_be))) |
+               (addr_hit[7] & (|(RRAM_MACRO_PRIM_PERMIT[7] & ~reg_be))) |
+               (addr_hit[8] & (|(RRAM_MACRO_PRIM_PERMIT[8] & ~reg_be))) |
+               (addr_hit[9] & (|(RRAM_MACRO_PRIM_PERMIT[9] & ~reg_be)))));
   end
 
   // Generate write-enables
-  assign csr0_regwen_we = addr_hit[0] & reg_we & !reg_error;
+  assign csr0_we = addr_hit[0] & reg_we & !reg_error;
 
-  assign csr0_regwen_wd = reg_wdata[0];
+  assign csr0_field0_wd = reg_wdata[3:0];
+
+  assign csr0_field1_wd = reg_wdata[7:4];
   assign csr1_we = addr_hit[1] & reg_we & !reg_error;
 
-  assign csr1_field0_wd = reg_wdata[7:0];
+  assign csr1_wd = reg_wdata[3:0];
+  assign csr_regwen_we = addr_hit[2] & reg_we & !reg_error;
 
-  assign csr1_field1_wd = reg_wdata[12:8];
-  assign csr2_we = addr_hit[2] & reg_we & !reg_error;
+  assign csr_regwen_wd = reg_wdata[0];
+  assign csr2_we = addr_hit[3] & reg_we & !reg_error;
 
   assign csr2_field0_wd = reg_wdata[0];
 
-  assign csr2_field1_wd = reg_wdata[1];
+  assign csr2_field1_wd = reg_wdata[5:1];
 
-  assign csr2_field2_wd = reg_wdata[2];
+  assign csr2_field2_wd = reg_wdata[8:6];
 
-  assign csr2_field3_wd = reg_wdata[3];
+  assign csr2_field3_wd = reg_wdata[13:9];
 
-  assign csr2_field4_wd = reg_wdata[4];
+  assign csr2_field4_wd = reg_wdata[24:14];
+  assign csr3_we = addr_hit[4] & reg_we & !reg_error;
 
-  assign csr2_field5_wd = reg_wdata[5];
+  assign csr3_wd = reg_wdata[31:0];
+  assign csr4_re = addr_hit[5] & reg_re & !reg_error;
+  assign csr5_we = addr_hit[6] & reg_we & !reg_error;
 
-  assign csr2_field6_wd = reg_wdata[6];
+  assign csr5_field0_wd = reg_wdata[0];
 
-  assign csr2_field7_wd = reg_wdata[7];
+  assign csr5_field1_wd = reg_wdata[1];
+  assign csr6_we = addr_hit[7] & reg_we & !reg_error;
+
+  assign csr6_wd = reg_wdata[31:0];
+  assign csr7_re = addr_hit[8] & reg_re & !reg_error;
+  assign csr8_re = addr_hit[9] & reg_re & !reg_error;
 
   // Assign write-enables to checker logic vector.
   always_comb begin
-    reg_we_check[0] = csr0_regwen_we;
+    reg_we_check[0] = csr0_we;
     reg_we_check[1] = csr1_gated_we;
-    reg_we_check[2] = csr2_we;
+    reg_we_check[2] = csr_regwen_we;
+    reg_we_check[3] = csr2_gated_we;
+    reg_we_check[4] = csr3_gated_we;
+    reg_we_check[5] = 1'b0;
+    reg_we_check[6] = csr5_we;
+    reg_we_check[7] = csr6_gated_we;
+    reg_we_check[8] = 1'b0;
+    reg_we_check[9] = 1'b0;
   end
 
   // Read data return
@@ -521,23 +702,50 @@ module rram_macro_prim_reg_top (
     reg_rdata_next = '0;
     unique case (1'b1)
       addr_hit[0]: begin
-        reg_rdata_next[0] = csr0_regwen_qs;
+        reg_rdata_next[3:0] = csr0_field0_qs;
+        reg_rdata_next[7:4] = csr0_field1_qs;
       end
 
       addr_hit[1]: begin
-        reg_rdata_next[7:0] = csr1_field0_qs;
-        reg_rdata_next[12:8] = csr1_field1_qs;
+        reg_rdata_next[3:0] = csr1_qs;
       end
 
       addr_hit[2]: begin
+        reg_rdata_next[0] = csr_regwen_qs;
+      end
+
+      addr_hit[3]: begin
         reg_rdata_next[0] = csr2_field0_qs;
-        reg_rdata_next[1] = csr2_field1_qs;
-        reg_rdata_next[2] = csr2_field2_qs;
-        reg_rdata_next[3] = csr2_field3_qs;
-        reg_rdata_next[4] = csr2_field4_qs;
-        reg_rdata_next[5] = csr2_field5_qs;
-        reg_rdata_next[6] = csr2_field6_qs;
-        reg_rdata_next[7] = csr2_field7_qs;
+        reg_rdata_next[5:1] = csr2_field1_qs;
+        reg_rdata_next[8:6] = csr2_field2_qs;
+        reg_rdata_next[13:9] = csr2_field3_qs;
+        reg_rdata_next[24:14] = csr2_field4_qs;
+      end
+
+      addr_hit[4]: begin
+        reg_rdata_next[31:0] = csr3_qs;
+      end
+
+      addr_hit[5]: begin
+        reg_rdata_next[0] = csr4_field0_qs;
+        reg_rdata_next[1] = csr4_field1_qs;
+      end
+
+      addr_hit[6]: begin
+        reg_rdata_next[0] = csr5_field0_qs;
+        reg_rdata_next[1] = csr5_field1_qs;
+      end
+
+      addr_hit[7]: begin
+        reg_rdata_next[31:0] = csr6_qs;
+      end
+
+      addr_hit[8]: begin
+        reg_rdata_next[31:0] = csr7_qs;
+      end
+
+      addr_hit[9]: begin
+        reg_rdata_next[31:0] = csr8_qs;
       end
 
       default: begin

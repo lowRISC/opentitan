@@ -124,150 +124,173 @@
   regwidth: "32",
   registers: {
     prim: [
-      {
-        name: "CSR0_REGWEN",
-        desc: "",
+      { name: "CSR0",
+        desc: "Vendor-specific register.",
+        swaccess: "rw",
+        hwaccess: "hro",
         fields: [
-          {
-            bits: "0",
+          { bits: "3:0",
             name: "field0",
-            swaccess: "rw0c",
-            hwaccess: "none",
+            mubi: true,
+            desc: "Vendor-specific field.",
+            resval: "false",
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
+          }
+          { bits: "7:4",
+            name: "field1",
+            mubi: true,
+            desc: "Vendor-specific field.",
+            resval: "false",
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
+          }
+        ]
+      },
+      { name: "CSR1",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "3:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
             resval: "1",
-            tags: [],
-            desc: "",
-            enum: []
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
           }
-        ],
-        hwext: "False",
-        hwqe: "False",
-        hwre: "False",
-        tags: [],
-        shadowed: "False"
+        ]
       },
-      {
-        name: "CSR1",
-        desc: "",
+      { name: "CSR_REGWEN",
+        desc: "Register write enable for CSR1, CSR2, CSR3 and CSR6.",
+        swaccess: "rw0c",
+        hwaccess: "none",
         fields: [
-          {
-            bits: "7:0",
-            name: "field0",
-            swaccess: "rw",
-            hwaccess: "hro",
-            resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "12:8",
-            name: "field1",
-            swaccess: "rw",
-            hwaccess: "hro",
-            resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
+          { bits: "0",
+            desc: '''
+                  Register write enable bit.
+                  If this is cleared to 0, the registers guarded by it cannot be written anymore.
+                  '''
+            resval: "1",
           }
-        ],
-        hwext: "False",
-        hwqe: "False",
-        hwre: "False",
-        tags: [],
-        shadowed: "False",
-        regwen: "CSR0_REGWEN"
+        ]
       },
-      {
-        name: "CSR2",
-        desc: "",
+      { name: "CSR2",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
         fields: [
-          {
-            bits: "0",
+          { bits: "0",
             name: "field0",
-            swaccess: "rw1c",
             hwaccess: "hrw",
+            desc: "Vendor-specific field.",
             resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "1",
+            tags: ["excl:CsrAllTests:CsrExclWrite"],
+          }
+          { bits: "5:1",
             name: "field1",
-            swaccess: "rw1c",
-            hwaccess: "hrw",
+            desc: "Vendor-specific field.",
             resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "2",
+          }
+          { bits: "8:6",
             name: "field2",
-            swaccess: "rw1c",
-            hwaccess: "hrw",
+            desc: "Vendor-specific field.",
             resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "3",
-            name: "field3",
-            swaccess: "rw",
-            hwaccess: "hrw",
-            resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "4",
-            name: "field4",
-            swaccess: "rw1c",
-            hwaccess: "hrw",
-            resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "5",
-            name: "field5",
-            swaccess: "rw1c",
-            hwaccess: "hrw",
-            resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "6",
-            name: "field6",
-            swaccess: "rw1c",
-            hwaccess: "hrw",
-            resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
-          },
-          {
-            bits: "7",
-            name: "field7",
-            swaccess: "rw",
-            hwaccess: "hrw",
-            resval: "0",
-            tags: [],
-            desc: "",
-            enum: []
           }
-        ],
-        hwext: "False",
-        hwqe: "False",
-        hwre: "False",
-        tags: [],
-        shadowed: "False"
+          { bits: "13:9",
+            name: "field3",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+          { bits: "24:14",
+            name: "field4",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+        ]
       },
-    ],
+      { name: "CSR3",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+        ]
+      },
+      { name: "CSR4",
+        desc: "Vendor-specific register.",
+        swaccess: "ro",
+        hwaccess: "hwo",
+        hwext: "true",
+        fields: [
+          { bits: "0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+          { bits: "1",
+            name: "field1",
+            desc: "Vendor-specific field.",
+            // May be set right after reset.
+            tags: ["excl:CsrHwResetTest:CsrExclCheck"],
+          }
+        ]
+      },
+      { name: "CSR5",
+        desc: "Vendor-specific register.",
+        swaccess: "rw1c",
+        hwaccess: "hwo",
+        fields: [
+          { bits: "0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+          { bits: "1",
+            name: "field1",
+            desc: "Vendor-specific field.",
+          }
+        ]
+      },
+      { name: "CSR6",
+        desc: "Vendor-specific register.",
+        regwen: "CSR_REGWEN",
+        swaccess: "rw",
+        hwaccess: "hro",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+            resval: "0",
+          }
+        ]
+      },
+      { name: "CSR7",
+        desc: "Vendor-specific register.",
+        swaccess: "ro",
+        hwaccess: "hwo",
+        hwext: "true",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+        ]
+      },
+      { name: "CSR8",
+        desc: "Vendor-specific register.",
+        swaccess: "ro",
+        hwaccess: "hwo",
+        hwext: "true",
+        fields: [
+          { bits: "31:0",
+            name: "field0",
+            desc: "Vendor-specific field.",
+          }
+        ]
+      },
+    ]
   }
 }
