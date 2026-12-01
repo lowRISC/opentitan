@@ -82,6 +82,10 @@ class kmac_test_vectors_base_vseq extends kmac_smoke_vseq;
           provide_sw_entropy();
         end
 
+        if (kmac_en) begin
+          wait_entropy_ready();
+        end
+
         issue_cmd(CmdStart);
 
         write_msg(msg, 1);
