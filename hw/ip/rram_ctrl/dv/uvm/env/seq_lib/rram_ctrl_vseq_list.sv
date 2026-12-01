@@ -8,6 +8,8 @@
 `include "resolved_region.svh"
 `include "resolved_regions.svh"
 
+`include "rram_ctrl_reg_read_vseq.svh"
+
 `include "rram_ctrl_randomize_vseq.svh"
 `include "rram_ctrl_fifo_read_vseq.svh"
 `include "rram_ctrl_fifo_write_vseq.svh"
