@@ -321,6 +321,8 @@ class kmac_base_vseq extends cip_base_vseq #(
     // Entropy configuration
     csr_rd(.ptr(ral.entropy_cfg_lock), .value(lock_pre));
     if (!lock_pre) begin
+      // ENTROPY_CFG_SHADOWED ignores writes while the PRNG reseeds (ENTROPY_CFG_REGWEN)
+      csr_spinwait(.ptr(ral.status.entropy_reseeding), .exp_data(1'b0));
       entropy_cfg[KmacEntropyBootMode] = entropy_boot_mode;
       entropy_cfg[KmacEntropyMode] = entropy_mode;
       entropy_cfg[KmacEntropyIgnoreCmdEntropyReq] = ignore_cmd_entropy_req;
@@ -565,6 +567,21 @@ class kmac_base_vseq extends cip_base_vseq #(
     for (int i = 0; i < kmac_reg_pkg::NumSeedsEntropy; i++) begin
       csr_wr(.ptr(ral.entropy_seed), .value($urandom()));
     end
+  endtask
+
+  // Wait for STATUS.entropy_ready before a KMAC operation, as the programmer's guide asks
+  //
+  // The bit reads 0 in Entropy Boot Mode and while the PRNG reseeds, and a KMAC operation started
+  // then is rejected. It never rises in Entropy Boot Mode, which a KMAC operation must not be set
+  // up in.
+  virtual task wait_entropy_ready();
+    uvm_reg_data_t boot_mode;
+    csr_rd(.ptr(ral.entropy_cfg_shadowed.entropy_boot_mode), .value(boot_mode));
+    if (boot_mode) begin
+      `uvm_error(`gfn, "KMAC operation set up while ENTROPY_CFG_SHADOWED.entropy_boot_mode is 1")
+      return;
+    end
+    csr_spinwait(.ptr(ral.status.entropy_ready), .exp_data(1'b1));
   endtask
 
   // Call this task to initiate a KMAC_APP hashing operation
@@ -863,7 +880,6 @@ class kmac_base_vseq extends cip_base_vseq #(
 
     int unsigned remaining_output_len = full_output_len;
     int unsigned cur_chunk_size = 0;
-    bit [TL_DW-1:0] status;
 
     while (remaining_output_len > 0) begin
       cur_chunk_size = (remaining_output_len <= keccak_block_size) ? remaining_output_len : keccak_block_size;
@@ -887,13 +903,16 @@ class kmac_base_vseq extends cip_base_vseq #(
         squeeze_digest();
         wr_hash_cnt_clear_cmd();
         wr_entropy_req_cmd();
-        if (entropy_req && !ignore_cmd_entropy_req && !entropy_boot_mode) begin
-          csr_rd(.ptr(ral.status), .value(status));
-          `DV_CHECK(status[KmacStatusEntropyReseeding] == 1'b1, "DUT not waiting for a new PRNG seed")
-          if (entropy_mode == EntropyModeSw) begin
-            for (int i = 0; i < kmac_reg_pkg::NumSeedsEntropy; i++) begin
-              csr_wr(.ptr(ral.entropy_seed), .value($urandom()));
-            end
+        // In SW mode the reseed waits for six ENTROPY_SEED writes once STATUS.entropy_reseeding
+        // reads 1. A locked entropy configuration keeps the values written before the lock, so
+        // they come from the register model rather than this sequence's fields.
+        if (entropy_req && cfg.enable_masking &&
+            !`gmv(ral.entropy_cfg_shadowed.entropy_boot_mode) &&
+            !`gmv(ral.entropy_cfg_shadowed.ignore_cmd_entropy_req) &&
+            `gmv(ral.entropy_cfg_shadowed.entropy_mode) == EntropyModeSw) begin
+          csr_spinwait(.ptr(ral.status.entropy_reseeding), .exp_data(1'b1));
+          for (int i = 0; i < kmac_reg_pkg::NumSeedsEntropy; i++) begin
+            csr_wr(.ptr(ral.entropy_seed), .value($urandom()));
           end
         end
       end

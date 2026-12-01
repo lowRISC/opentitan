@@ -209,6 +209,9 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
         provide_sw_entropy();
       end
 
+      // Without entropy the request would be rejected before the key is checked
+      wait_entropy_ready();
+
       // Wait a few cycles to let the internal state settle in.
       cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));
 
@@ -232,7 +235,9 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
       end
 
       csr_spinwait(.ptr(ral.status.sha3_idle), .exp_data(1'b1), .backdoor(1));
-      csr_rd_check(.ptr(ral.status), .compare_value(ral.status.get_reset()));
+      // The reset value, except for `entropy_ready`, which still reads 1
+      csr_rd_check(.ptr(ral.status),
+                   .compare_value(ral.status.get_reset() | (1 << KmacStatusEntropyReady)));
 
       // Disable the sideload key.
       cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));

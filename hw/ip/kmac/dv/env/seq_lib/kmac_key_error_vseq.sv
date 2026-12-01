@@ -28,12 +28,12 @@ class kmac_key_error_vseq extends kmac_app_vseq;
 
       `uvm_info(`gfn, $sformatf("iteration: %0d/%0d", i, num_trans), UVM_LOW)
 
-      `DV_CHECK_RANDOMIZE_FATAL(this)
+      // The keymgr session runs a KMAC operation, which keeps Entropy Boot Mode off
+      `DV_CHECK_RANDOMIZE_WITH_FATAL(this, en_app == 1; app_mode == AppKeymgr;)
       kmac_err_type = kmac_pkg::ErrKeyNotValid;
       kmac_err = '{valid: 1'b1,
                    code: kmac_pkg::ErrKeyNotValid,
                    info: '0};
-      app_mode = AppKeymgr;
 
       kmac_init();
       `uvm_info(`gfn, "kmac_init done", UVM_LOW)
@@ -46,6 +46,9 @@ class kmac_key_error_vseq extends kmac_app_vseq;
         `uvm_info(`gfn, "providing SW entropy", UVM_HIGH)
         provide_sw_entropy();
       end
+
+      // Without entropy the request would be rejected before the key is checked
+      wait_entropy_ready();
 
       fork begin : isolation_fork
         fork
@@ -67,8 +70,10 @@ class kmac_key_error_vseq extends kmac_app_vseq;
       // Wait for the SHA3 core to become idle again (having processed all data items that got
       // flushed).
       csr_spinwait(.ptr(ral.status.sha3_idle), .exp_data(1'b1));
-      // Check that the `STATUS` CSR is back at its reset value.
-      csr_rd_check(.ptr(ral.status), .compare_value(ral.status.get_reset()));
+      // Check that the `STATUS` CSR is back at its reset value, except for `entropy_ready`, which
+      // still reads 1 after the recovery.
+      csr_rd_check(.ptr(ral.status),
+                   .compare_value(ral.status.get_reset() | (1 << KmacStatusEntropyReady)));
     end
 
     // ICEBOX: enable scb and run normal sequence, then add this sequence to stress_all sequence.
