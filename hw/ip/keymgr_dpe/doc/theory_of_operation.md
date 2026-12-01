@@ -371,8 +371,8 @@ During advance operations, KDF inputs are 0 padded to `AdvDataWidth` bits. Depen
 * `health_st_measurement` is a 128-bit domain separator (i.e. diversification constant) that depends on the life cycle stage. This value is received from peripheral LC port.
 * `rom_descriptors` are `NumRomDigestInputs` hash values received from the respective ROM controller(s). Each digest is 256-bits.
 * `field_entropy` is a 256-bit secret received from the `field_entropy` port. If the secret is not marked as valid, the 256-bit netlist constant `RndCnstFieldEntropySeed` is used instead.
-* `creator_seed` is 256-bit creator secret received from the `SECRET2` OTP partition..
-* `owner_seed` is 256-bit owner secret received from the `SECRET3` OTP partition.
+* `creator_seed` is a 256-bit creator secret received from the `creator_seed` port. Its source depends on the integration (OTP on Darjeeling, RRAM on Earl Grey).
+* `owner_seed` is a 256-bit owner secret received from the `owner_seed` port. Its source depends on the integration (OTP on Darjeeling, RRAM on Earl Grey).
 
 During key generation operations, KDF inputs are 0 padded to `GenDataWidth` bits. Some diversification constants are:
 * `dest_seed` is a 256-bit diversification value for each cryptographic key type {AES, KMAC, OTBN, HMAC}.
