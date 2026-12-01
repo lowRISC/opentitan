@@ -98,7 +98,7 @@ jobs:
           path: ot-sku
       - name: Build binary signature tests
         id: build-signature-tests
-        continue-on-error: ${{ inputs.continue-on-error }}
+        continue-on-error: ${{ inputs.continue-on-error == true }}
         run: |
           cd opentitan
           ./bazelisk.sh build \
@@ -116,17 +116,18 @@ jobs:
           cd opentitan
           ./bazelisk.sh test \
             --override_module=ot_provisioning_exts=${{ github.workspace }}/ot-sku \
+            --test_output=errors \
             @provisioning_exts//open/binaries/perso:signature_test \
             @provisioning_exts//open/binaries/rom_ext:signature_test
       # CI will still show passes even if the releases are outdated, so loudly warn about this.
       - name: Warn about out-of-date release binaries
         if: steps.signature-tests.outcome == 'failure'
         run: |
-          echo "::warning::The pinned release binaries do not verify with the current keys, meaning a new release is needed. Skipping FPGA tests."
+          echo "::warning::The pinned release binaries failed their signature tests, meaning a new release is needed. Skipping FPGA tests."
           echo "### Pinned binaries out of date, skipped FPGA tests" >> "$GITHUB_STEP_SUMMARY"
       - name: Execute tests
         if: steps.signature-tests.outcome == 'success'
-        continue-on-error: ${{ inputs.continue-on-error }}
+        continue-on-error: ${{ inputs.continue-on-error == true }}
         run: |
           cd opentitan
           . util/build_consts.sh
