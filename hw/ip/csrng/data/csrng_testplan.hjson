@@ -98,6 +98,7 @@
             Verify that genbits generates the amount specified by glen.
             Verify fips bit is set to the inverse of flag0 that was used on the last initialize or reseed.
             Verify that if CTRL.SW_APP_ENABLE and CTRL.READ_INT_STATE are set, genbits and int_state_value registers are readable, respectively, and unreadable otherwise.
+            Verify that a GENBITS read while CTRL.SW_APP_ENABLE is not true returns 0 and does not consume the generated bits.
             Verify commands with continuous/non-continuous valid.
             Verify that if FIPS bit drops at input from entropy source that the generated block also has FIPS low.
             Verify that CSRNG prefetches a seed when it gets enabled and whenever the held seed has been consumed by an instantiate or reseed with flag0 false, and that every seed is used by exactly one such command.

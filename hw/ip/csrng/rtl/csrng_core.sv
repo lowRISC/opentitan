@@ -797,7 +797,7 @@ module csrng_core import csrng_pkg::*; #(
   assign hw2reg.genbits_vld.genbits_vld.d = genbits_stage_vld_sw;
   assign hw2reg.genbits_vld.genbits_fips.d = genbits_stage_fips_sw_q;
   assign hw2reg.genbits.d = sw_app_enable ? genbits_stage_bus_sw : '0;
-  assign genbits_stage_bus_rd_sw = reg2hw.genbits.re;
+  assign genbits_stage_bus_rd_sw = sw_app_enable & reg2hw.genbits.re;
 
   // Signal to clear SW genbits fifo on GEN abort.
   assign sw_gen_abort_ack = cmd_stage_ack[NumApps-1] &&

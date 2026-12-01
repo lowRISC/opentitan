@@ -332,7 +332,7 @@ made. For example, an application command generate request with
 a `clen` value of 4 requires this register to be read 16 times to get all
 of the data out of the FIFO path.
 Note that for [`GENBITS`](#genbits) to be able to deliver random numbers, also [`CTRL.SW_APP_ENABLE`](#ctrl) needs to be set to `kMultiBitBool4True`.
-Otherwise, the register reads as 0.
+Otherwise, the register reads as 0 and the generated bits are not consumed.
 
 ## INT_STATE_READ_ENABLE_REGWEN
 Internal state read enable REGWEN register
