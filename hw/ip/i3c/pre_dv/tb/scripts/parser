@@ -1,0 +1,30 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+$display(HC_CONTROL)
+$display(PIO_CONTROL)
+$time
+=A:+3:-7:2
+$display(+A,13)
+$display(-$time,17)
+$display(1)
+$display('h14)
+$display('b101)
+$display(|A,2)
+=A:15
+.target
+$display(&A,6)
+$display(&A,'d30)
+$display(^A,'d1000)
+$display(=A,15)
+$display(=A,16)
+if>A,17
+$display(A)
+else
+$display(*2,A)
+fi
+=A:+A,1
+B:<A,20:target
+$time
+X:fff:f:0

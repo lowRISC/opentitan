@@ -1,0 +1,19 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of data sink operation.
+`i:scripts/ports
+`i:scripts/en_target
+// Read the current amount of available space.
+r:TARG_TX_QUEUE_STATUS_LEVEL_0:=lvl
+// Provide some data for transmission by Virtual Target 0.
+// - this is a 508 byte (127 DWORD) file.
+lf:TX0_DATA_PORT:data_in/shortmsg.dat
+// Instruct the logic to remove 0x7e+1 = 127 DWORDs from buffer '1'.
+w:TARG_SINK_CONTROL:f:807e1000
+// It should take about 128 clock cycles to drain the buffer.
+#160
+// Check that the queue has returned to its previous level.
+c:TARG_TX_QUEUE_STATUS_LEVEL_0:lvl
+x

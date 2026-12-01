@@ -1,0 +1,58 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Slower signalling test.
+//
+// - performs an SDR transfer at signalling speeds from SDR0 (fastest) to SDR4 (slowest).
+// - this is important in checking that that the transceiver logic does not transition prematurely
+//   to its next state; transitions _should_ be qualified with `phase_end` to ensure the correct
+//   state duration.
+//
+// - TODO: It would also be worth running this test at a higher IP clock frequency, to ensure that
+//   each state consumes more IP clock cycles.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl
+w:PIO_CONTROL:f:3
+// Modify the software-programmable timing parameters.
+// TODO: We'll just use the MODE setting for the initial bring up.
+// Configure the Target.
+t:ttarg
+w:TARG_ADDR_0:f:0000_8034
+w:TARG_ENABLE:f:1
+w:TARG_CONTROL:f:1
+// Enable Controller and Target.
+t:tctrl
+w:HC_CONTROL:f:8000_0000
+// Populate the first DAT entry.
+// - single retry to NACK; should be enough for the Target to come out of reset.
+w:DAT:f:20340000
+w:+DAT,4:f:00000000
+// Start with SDR0 and then get progressively slower.
+=mode:0
+.mode_loop
+$display("SDR mode: ")
+$display(mode)
+t:tctrl
+w:COMMAND_QUEUE_PORT:f:|c0000028,<<mode,0x1a
+w:COMMAND_QUEUE_PORT:f:01fc0000
+// Load message for Controller to transmit
+lf:XFER_DATA_PORT:data_in/shortmsg.dat
+// Transmit the message to the Target
+// TODO: This is a long enough delay for the slowest mode, but we could shorten the run time.
+#2500us
+// Save message received by the Target
+t:ttarg
+if:!=ref_capture,0
+sf:RX_DATA_PORT:1fc:out/otrxdata.dat
+else
+vf:RX_DATA_PORT:1fc:data_in/shortmsg.dat
+endif
+// Next mode please
+=mode:+mode,1
+b:!=mode,5:mode_loop
+// Terminate simulation
+exit

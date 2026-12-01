@@ -1,0 +1,48 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Retrieve the DCR, BCR and PID, as required for DAA.
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl:w:PIO_CONTROL:f:3
+// Enable the Target functionality.
+t:ttarg
+`i:scripts/en_target
+// Enable the Host Controller.
+t:tctrl
+w:HC_CONTROL:f:80000000
+// Supply target address configuration; this replaces the default from en_target.
+t:ttarg:w:TARG_ADDR_0:f:806a0000
+// Set up the Target characteristics.
+// BCR: 0xbc DCR: 0xdc PID: 0fe987654321
+w:TARG_CHAR_0:f:bcdc0fe9
+w:TARG_PID_LO_0:f:87654321
+// Populate the first DAT entry; we want to read from 6a which is the
+// first OT I3C Target. Parity bit set to 1.
+t:tctrl
+w:DAT:f:00ea0000
+w:+DAT,4:f:00000000
+t:ttarg:uf:60us:TARG_STATUS:20000000:20000000
+// GETBCR
+t:tctrl
+w:COMMAND_QUEUE_PORT:f:e000c700
+w:COMMAND_QUEUE_PORT:f:00010000
+// GETDCR
+w:COMMAND_QUEUE_PORT:f:e000c780
+w:COMMAND_QUEUE_PORT:f:00010000
+// GETPID
+w:COMMAND_QUEUE_PORT:f:e000c680
+w:COMMAND_QUEUE_PORT:f:00060000
+#10000
+r:QUEUE_STATUS_LEVEL
+r:DATA_BUFFER_STATUS_LEVEL
+// Report the BCR, DCR and PID values that we have read.
+r:XFER_DATA_PORT
+r:XFER_DATA_PORT
+r:XFER_DATA_PORT
+r:XFER_DATA_PORT
+#32
+// Terminate simulation.
+x

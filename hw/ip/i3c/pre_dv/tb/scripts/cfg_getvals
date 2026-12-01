@@ -1,0 +1,49 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Retrieve and report all of the state available via Direct Read CCCs.
+// TODO: See caliptra/scripts/cfg_getall_cal which has already taken this further.
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Enable the Target functionality.
+`i:scripts/en_target
+// Enable the Host Controller.
+W:HC_CONTROL:f:80000000
+// Supply target address configuration; this replaces the default from en_target.
+W:TARG_ADDR_0:f:806a0000
+// Set up the Target characteristics.
+// BCR: 0xbc DCR: 0xdc PID: 0fe987654321
+W:TARG_CHAR_0:f:bcdc0fe9
+W:TARG_PID_LO_0:f:87654321
+// Populate the first DAT entry; we want to read from 6a which is the
+// first OT I3C Target. Parity bit set to 1.
+W:DAT:f:00ea0000
+W:+DAT,4:f:00000000
+=cmd:
+cmd_lp:
+=cmd:+cmd,1
+// Ignore any CCCs that are not Direct Gets.
+b:==cmd,:cmd_lp
+// Set the command length.
+=len:1
+// TODO: How do we do conditional changes here?
+// ==len:+len,*==cmd,<>,<n>
+// Issue Direct Get CCC.
+W:COMMAND_QUEUE_PORT:f:|00008001,<<cmd:7
+W:COMMAND_QUEUE_PORT:f:00000000
+W:COMMAND_QUEUE_PORT:f:a0000000
+W:COMMAND_QUEUE_PORT:f:|00000000,<<len:16
+// Await Response.
+C:QUEUE_STATUS_LEVEL:
+// Report data level.
+R:DATA_BUFFER_STATUS_LEVEL
+// Report the returned data.
+=
+rdata_lp:
+R:XFER_DATA_PORT
+// Any more values?
+b:!=cmd,:cmd_lp
+// Terminate simulation.
+X

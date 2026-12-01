@@ -1,0 +1,91 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic testing of Command Aborting.
+// - Set up a single phase transfer from the Target.
+// - Queue another phase for the same transfer.
+// - Queue another transfer.
+// - Commence the first transfer.
+//
+// TODO: Presently this is a sketch of the two Abort methods offered by the HCI, but for testing
+// the script itself, the abort operations are currently skipped.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+`i:scripts/en_target
+$display("Command Aborting")
+// Enable the Controller.
+t:tctrl
+w:PIO_CONTROL:f:3
+w:HC_CONTROL:f:8000_0000
+// Supply addresses to two Virtual Targets.
+t:ttarg
+// Dynamic address to the first Virtual Target.
+w:TARG_ADDR_0:f:8077_0000
+// Static address for the second Virtual Target.
+w:TARG_ADDR_1:f:0000_8075
+// Enable two Virtual Targets.
+w:TARG_ENABLE:f:3
+// Populate an intermediate DAT entry; we want to read from 'h77 which is the first Virtual Target.
+// - just for added testing, exercise NACK-driven retrying with this Virtual Target.
+t:tctrl
+w:+DAT,0x18:f:60f70000
+w:+DAT,0x1c:f:00000000
+// Second Virtual Target, for the second command; address 'h75
+w:+DAT,0x28:f:00750000
+w:+DAT,0x2c:f:00000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+t:ttarg
+uf:6us:TARG_STATUS:20000000:20000000
+// Set up the read data, but not yet the descriptor.
+lf:TX0_DATA_PORT:data_in/targrxdata.dat
+// First command, first phase; reading from the first Virtual Target.
+// TODO: Q: Should there be a response descriptor for a non-final read phase without WROC?
+t:tctrl
+w:COMMAND_QUEUE_PORT:f:20030028
+w:COMMAND_QUEUE_PORT:f:00600000
+// - second phase.
+w:COMMAND_QUEUE_PORT:f:e0030028
+w:COMMAND_QUEUE_PORT:f:00600000
+// Second command, single phase write transfer to the second Virtual Target.
+w:COMMAND_QUEUE_PORT:f:c0050018
+w:COMMAND_QUEUE_PORT:f:00c00000
+// - the first attempt at the read should receive a NACK response from the Virtual Target;
+//   retrying occurs...
+#3us
+// Present the read data for collection from the first Virtual Target.
+// - this should cause the transfer to start now.
+t:ttarg
+w:TX0_DATA_DESC:f:000000c0
+#850us
+// Abort the first transfer, using the PIO Abort.
+// - this is intended to hit part-way through the first phase of the read transfer.
+t:tctrl
+// TODO:
+//w:PIO_CONTROL:f:7
+// Wait until the Controller core has stopped.
+// TODO: wait until the complete transfer has occurred for now, since not yet aborting.
+//uf:10us:QUEUE_STATUS_LEVEL:ff00:0100
+uf:100us:QUEUE_STATUS_LEVEL:ff00:0200
+// Check the response queue.
+// c:RESPONSE_QUEUE_PORT:
+// c:RESPONSE_QUEUE_PORT:
+r:RESPONSE_QUEUE_PORT
+r:RESPONSE_QUEUE_PORT
+
+// Commence the second transfer, by supplying data on the Controller side.
+lf:XFER_DATA_PORT:data_in/targrxdata.dat
+// Abort operation of the Host Controller.
+// - this is intended to hit part-way through the single phase write transfer.
+#75us
+//TODO:
+//w:HC_CONTROL:f:a000_0000
+// Wait until the Controller core has stopped.
+// TODO:
+uf:50us:QUEUE_STATUS_LEVEL:ff00:0100
+// Check the response queue.
+// c:RESPONSE_QUEUE_PORT:
+r:RESPONSE_QUEUE_PORT
+x

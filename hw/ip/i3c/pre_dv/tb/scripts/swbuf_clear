@@ -1,0 +1,15 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Clear the Message Buffer to all zeros.
+=page:0
+.swbuf_page_loop
+w:BUFFER_CONTROL:f:<<page,0x1c
+=xaddr:BUFFER
+.swbuf_clear_loop
+w:xaddr:f:0
+=xaddr:+xaddr,4
+b:<xaddr,+BUFFER,0x800:swbuf_clear_loop
+=page:+page,1
+b:<page,2:swbuf_page_loop

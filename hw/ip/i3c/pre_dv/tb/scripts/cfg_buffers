@@ -1,0 +1,41 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of read/write operations from/to the HCI and TTI ports.
+=NoRData:0xdecea5ed
+=NoReading:0xdecea5ed
+
+`i:scripts/ports
+
+// Read from the HCI ports.
+c:COMMAND_QUEUE_PORT:NoReading
+c:RESPONSE_QUEUE_PORT:NoRData
+c:XFER_DATA_PORT:NoRData
+c:IBI_PORT:NoRData
+// Write to the HCI ports.
+w:COMMAND_QUEUE_PORT:f:0c033a7d
+w:RESPONSE_QUEUE_PORT:f:5e57075e
+w:XFER_DATA_PORT:f:da7ada7a
+w:IBI_PORT:f:01b17057
+// Read from the TTI ports.
+c:TX0_DATA_PORT:NoReading
+c:TX1_DATA_PORT:NoReading
+c:RX_DATA_PORT:NoRData
+c:IBI_DATA_PORT:NoReading
+c:TX0_DATA_DESC:NoReading
+c:TX1_DATA_DESC:NoReading
+c:RX_DATA_DESC:NoRData
+c:IBI_DESC:NoReading
+c:ASYNC_QUEUE:NoRData
+// Write to the TTI ports.
+w:TX0_DATA_PORT:f:7000da7a
+w:TX1_DATA_PORT:f:7100da7a
+w:RX_DATA_PORT:f:5eadda7a
+w:IBI_DATA_PORT:f:1b10da7a
+w:TX0_DATA_DESC:f:7000de5c
+w:TX1_DATA_DESC:f:7100de5c
+w:RX_DATA_DESC:f:5eadde5c
+w:IBI_DESC:f:1b10de5c
+w:ASYNC_QUEUE:f:a51ca51c
+x

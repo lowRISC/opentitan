@@ -1,0 +1,238 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of SDR Writes to OT I3C Target.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl
+W:PIO_CONTROL:f:3
+// Supply Target address configuration.
+t:ttarg
+W:TARG_ADDR_0:f:801b0000
+// Enable Controller and Ttarget.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+t:tctrl:R:CTRL_CONTROL
+t:ttarg
+C:TARG_CONTROL:1
+// Enable IBA_INCLUDE to issue an I3C Broadcast Header on the first transfer; this is just for
+// testing and visual inspection of the waveform timings.
+t:tctrl
+W:HC_CONTROL:f:80000001
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+t:ttarg
+UF:60us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to read from 1b which is the
+// OT I3C Target.
+t:tctrl
+W:DAT:f:001b0000
+W:+DAT,4:f:00000000
+
+// Load data into the Controller for transmission.
+LF:XFER_DATA_PORT:data_in/targrxdata.dat
+
+// Configure Target-side interrupt assertion when one or more Rx Descriptors available.
+t:ttarg
+W:TARG_QUEUE_THLD_CTRL:f:01000100
+// Enable interrupt generation.
+W:TARG_INTR_STATUS_ENABLE:f:1
+W:TARG_INTR_SIGNAL_ENABLE:f:1
+// Enable Target-side interrupts at the OpenTitan CIP level.
+W:INTR_ENABLE:f:2
+
+// ----- Private Write to Target -----
+// SDR transfer to the OT Target:
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00100000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0010
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+// Save the message received by the OT Target.
+// - we read a little bit extra which should cause the message buffer to return a dummy word.
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:14:out/otrxdata0.dat
+e
+VF:RX_DATA_PORT:14:ref_out/otrxdata0.dat
+f
+
+// Remove the I3C Broadcast Prefix from Private Writes.
+t:tctrl
+W:HC_CONTROL:f:80000000
+
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00110000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0011
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:18:out/otrxdata1.dat
+e
+VF:RX_DATA_PORT:18:ref_out/otrxdata1.dat
+f
+
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00120000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0012
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:18:out/otrxdata2.dat
+e
+VF:RX_DATA_PORT:18:ref_out/otrxdata2.dat
+f
+
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00130000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0013
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:18:out/otrxdata3.dat
+e
+VF:RX_DATA_PORT:18:ref_out/otrxdata3.dat
+f
+
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00140000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0014
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:18:out/otrxdata4.dat
+e
+VF:RX_DATA_PORT:18:ref_out/otrxdata4.dat
+f
+
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00150000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0015
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:1c:out/otrxdata5.dat
+e
+VF:RX_DATA_PORT:1c:ref_out/otrxdata5.dat
+f
+
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00160000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0016
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:1c:out/otrxdata6.dat
+e
+VF:RX_DATA_PORT:1c:ref_out/otrxdata6.dat
+f
+
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00170000
+// Wait until we see the Rx Descriptor interrupt.
+t:ttarg
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0017
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Response Descriptor on the Controller side.
+t:tctrl
+C:QUEUE_STATUS_LEVEL:00000110
+C:RESPONSE_QUEUE_PORT:05000000
+
+t:ttarg
+i:!=ref_capture,0
+SF:RX_DATA_PORT:1c:out/otrxdata7.dat
+e
+VF:RX_DATA_PORT:1c:ref_out/otrxdata7.dat
+f
+
+// Issue both resets.
+t:tctrl:w:RESET_CONTROL:f:1
+t:ttarg:w:TARG_CONTROL:f:80000000
+// Dump or verify the register state.
+t:tctrl
+`i:scripts/reg_state
+
+// Terminate simulation
+X:fff:0:0

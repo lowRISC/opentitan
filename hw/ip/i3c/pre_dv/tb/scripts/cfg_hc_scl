@@ -1,0 +1,66 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of SDR Writes to OT I3C Target, with half-cycle SCL extension.
+// THIS RELIES ON VISUAL INSPECTION IN WAVEFORMS; BEHAVIOUR SHOULD BE UNCHANGED.
+`i:scripts/flow
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Supply target address configuration.
+W:TARG_ADDR_0:f:801b0000
+// Enable controller and target.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+R:CTRL_CONTROL
+C:TARG_CONTROL:1
+W:HC_CONTROL:f:80000000
+// Set up half-cycle SCL extension; INSPECT VISUALLY.
+w:CTRL_TIME2:f:00008000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+#2500
+// Populate the first DAT entry; we want to read from 1b which is the
+// OT I3C Target.
+W:DAT:f:001b0000
+W:+DAT,4:f:00000000
+
+// Load data into the Controller for transmission.
+LF:XFER_DATA_PORT:data_in/targrxdata.dat
+
+// Configure Target-side interrupt assertion when one or more Rx Descriptors available.
+W:TARG_QUEUE_THLD_CTRL:f:01000100
+// Enable interrupt generation.
+W:TARG_INTR_STATUS_ENABLE:f:1
+W:TARG_INTR_SIGNAL_ENABLE:f:1
+// Enable Target-side interrupts at the OpenTitan CIP level.
+W:INTR_ENABLE:f:2
+
+// ----- Private Write to Target -----
+// SDR transfer to the OT Target:
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00100000
+// Wait until we see the Rx Descriptor interrupt.
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0010
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+
+// Save the message received by the OT Target.
+// - we read a little bit extra which should cause the message buffer to return a dummy word.
+i:!=ref_capture,0
+SF:RX_DATA_PORT:14:out/otrxdata0.dat
+e
+VF:RX_DATA_PORT:14:ref_out/otrxdata0.dat
+f
+W:COMMAND_QUEUE_PORT:f:c0000028
+W:COMMAND_QUEUE_PORT:f:00110000
+// Wait until we see the Rx Descriptor interrupt.
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+C:RX_DATA_DESC:c09b0011
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+x
