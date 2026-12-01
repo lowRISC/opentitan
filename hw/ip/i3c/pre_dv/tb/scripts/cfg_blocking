@@ -1,0 +1,61 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of address blocking
+`i:scripts/flow
+`i:scripts/ports
+// Enable the PIO handling.
+w:PIO_CONTROL:f:3
+// Supply target address configuration.
+w:TARG_ADDR_0:f:801b0000
+// Enable controller and target.
+w:TARG_CONTROL:f:1
+w:TARG_ENABLE:f:3
+r:CTRL_CONTROL
+c:TARG_CONTROL:1
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+uf:60us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to read from 1b which is the
+// OT I3C Target.
+w:DAT:f:001b0000
+w:+DAT,4:f:00000000
+// Load data into the Controller for transmission.
+lf:XFER_DATA_PORT:data_in/targrxdata.dat
+// Block communication with the Target address.
+w:BLOCKED_ADDR:f:7f007f1b
+// Enable the Host Controller.
+w:HC_CONTROL:f:80000000
+
+// Attempt to perform SDR Private Write to the Target.
+w:COMMAND_QUEUE_PORT:f:c0000028
+w:COMMAND_QUEUE_PORT:f:00100000
+// The Command Descriptor should be rejected almost immediately, but the Controller Core does have
+// to read from the DAT in order to ascertain the Target address.
+uf:250ns:QUEUE_STATUS_LEVEL:ff0:110
+// We should receive NOT_SUPPORTED, TID of 5 and length still 0x10.
+c:RESPONSE_QUEUE_PORT:a5000010
+
+// Block communication with the Target address.
+w:BLOCKED_ADDR:f:50107f00
+
+// Attempt to perform SDR Private Write to the Target.
+w:COMMAND_QUEUE_PORT:f:c0000028
+w:COMMAND_QUEUE_PORT:f:00100000
+// The Command Descriptor should be rejected almost immediately, but the Controller Core does have
+// to read from the DAT in order to ascertain the Target address.
+uf:250ns:QUEUE_STATUS_LEVEL:ff0:110
+// We should receive NOT_SUPPORTED, TID of 5 and length still 0x10.
+c:RESPONSE_QUEUE_PORT:a5000010
+
+// Unlock the Target.
+w:BLOCKED_ADDR:f:7f007f00
+// Attempt to perform SDR Private Write to the Target.
+w:COMMAND_QUEUE_PORT:f:c0000028
+w:COMMAND_QUEUE_PORT:f:00100000
+// This transfer should complete.
+uf:25us:QUEUE_STATUS_LEVEL:ff0:110
+// We should receive OK, TID of 5 and transfer length 0.
+c:RESPONSE_QUEUE_PORT:05000000
+x

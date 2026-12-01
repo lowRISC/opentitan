@@ -1,0 +1,27 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic enable/disable test for both the Controller- and the Target-side logic.
+`i:scripts/config
+// Enable both sides.
+W:TARG_CONTROL:f:1
+W:HC_CONTROL:f:80000000
+// Wait for Target transceiver logic to become enabled and connected.
+UF:6us:TARG_STATUS:20000000:20000000
+#2us
+// Check the Target has connected; Bus Available time elapsed.
+C:TARG_STATUS:|e000_0000,targm1
+// Issue a software reset of the entire Target side.
+W:TARG_CONTROL:f:8000_0001
+#10us
+// Disable the Target.
+W:TARG_CONTROL:f:0
+#1us
+// Disable the Host Controller.
+W:HC_CONTROL:f:00000000
+#2us
+// Issue a software reset of the Host Controller.
+W:RESET_CONTROL:f:00000001
+#5us
+x

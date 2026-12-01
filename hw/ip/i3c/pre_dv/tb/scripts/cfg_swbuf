@@ -1,0 +1,38 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic write/read test of direct software access to the message buffer.
+// - if the message buffer is too large to be mapped in its entirety, a simple paging mechanism
+//   collects the higher address bits from the `BUFFER_CTRL` register.
+//
+=base0:BUFFER
+// For complete 4KiB mapping:
+=base1:+BUFFER,0x800
+// For partial mapping:
+// =base1:BUFFER
+l:base0:data_in/rnd0.dat
+v:base0:800:data_in/rnd0.dat
+// Switch to the second half of the message buffer.
+w:BUFFER_CONTROL:f:10000000
+l:base1:data_in/rnd1.dat
+w:BUFFER_CONTROL:f:0
+v:base0:800:data_in/rnd0.dat
+w:BUFFER_CONTROL:f:10000000
+v:base1:800:data_in/rnd1.dat
+w:BUFFER_CONTROL:f:0
+// Checck the ability to write individual bytes.
+// - write individual bytes, flipping each byte in turn.
+w:base0:f:12345678
+c:base0:12345678
+w:base0:1:ffffff87
+c:base0:12345687
+w:base0:2:ffffa9ff
+c:base0:1234a987
+w:base0:4:ffcbffff
+c:base0:12cba987
+w:base0:8:edffffff
+c:base0:edcba987
+// Allow final check time to complete.
+#8
+x

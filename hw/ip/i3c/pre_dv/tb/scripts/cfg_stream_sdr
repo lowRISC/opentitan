@@ -1,0 +1,66 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Streaming data test, in SDR mode; both directions.
+`i:scripts/flow
+`i:scripts/ports
+// Set up the Controller for transmission.
+w:PIO_CONTROL:f:3
+// Supply Target address configuration.
+w:TARG_ADDR_1:f:80780000
+// Enable Controller and Target.
+w:HC_CONTROL:f:80000000
+W:TARG_CONTROL:f:1
+w:TARG_ENABLE:f:2
+// Populate the DAT entry.
+W:DAT:f:00f80000
+W:+DAT,4:f:00000000
+// Stream data has maximal length.
+// =len:0xffff
+// Note: until the rx_desc/data handling on the Target side is updated we
+// can send no more than 0x3fff bytes without it starting to drop data.
+// We're working with DWORDs in this noddy streaming code, so it must be 4n.
+=len:0x3ffc
+// Create Command Descriptor.
+// - SDR transfer to the OT Target, note the transfer length.
+w:COMMAND_QUEUE_PORT:f:c0000028
+w:COMMAND_QUEUE_PORT:f:|00000000,<<len,0x10
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+uf:60us:TARG_STATUS:20000000:20000000
+
+// Stream data to the Controller and collect it from the Target.
+=ldoff:0
+=svoff:0
+.stream_loop
+r:DATA_BUFFER_STATUS_LEVEL:=ldlen
+#4
+$display(ldlen)
+=ldlen:<<&ldlen,0xff,2
+i:<-len,ldoff,ldlen
+=ldlen:-ldlen,ldoff
+f
+i:>ldlen,0
+lf:XFER_DATA_PORT:data_in/stream.dat:ldoff:ldlen
+f
+r:TARG_BUF_STATUS_LEVEL:=svlen
+#4
+=svlen:<<&svlen,0xfff,2
+i:>svlen,0
+//TODO: fix/implement nested conditionals.
+//i:==ref_capture,1
+//sf:RX_DATA_PORT:svlen:out/stream.dat:svoff
+//e
+vf:RX_DATA_PORT:svlen:ref_out/stream.dat:svoff
+//f
+f
+$display(ldoff)
+$display(svoff)
+=ldoff:+ldlen,ldoff
+=svoff:+svlen,svoff
+b:<svoff,len:stream_loop
+// Just be sure that all checks have completed.
+#128
+// Terminate simulation.
+x

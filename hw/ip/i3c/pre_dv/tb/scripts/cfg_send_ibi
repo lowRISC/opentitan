@@ -1,0 +1,152 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Send IBI from OT Target to OT Controller, both via arbitration and TODO: via a start request.
+// - set up Private Read data at the Target before the IBI testing.
+// - perform and verify the Private Read Transfers after the IBI testing, to detect crosstalk.
+//
+$display("IBI transmission from OT Target to OT Controller")
+`i:scripts/ports
+`i:scripts/soc
+t:tctrl
+// Enable the PIO handling.
+w:PIO_CONTROL:f:3
+// Enable controller and two Virtual Targets.
+t:ttarg
+w:TARG_CONTROL:f:1
+w:TARG_ENABLE:f:3
+// Here we are enabling bus access but also setting `IBA_INCLUDE` which ensures that private
+// transfers will drive out the I3C Broadcast Address. This is important in ensuring that we LOSE
+// the arbitration.
+t:tctrl
+w:HC_CONTROL:f:80000001
+// Supply target address configuration.
+// - target 0x1f shall miss in the DAT cache and DAT.
+// - target 0x6a shall miss in DAT cache, hit in DAT, and populate DAT cache.
+//   Note also that a Target with the same address as that programmed into the DAT cannot send an
+//   IBI because the Controller will win arbitration on the final bit of the arbitrable address
+//   header (RnW).
+t:ttarg
+w:TARG_ADDR_0:f:806a0000
+w:TARG_ADDR_1:f:801b0000
+// Enable the reporting of IBI transmission outcomes via the Target Asynchronous Event Queue.
+w:TARG_ASYNC_EVT_CONTROL:f:8000_00ff
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:6us:TARG_STATUS:20000000:20000000
+// Program IBI payload;
+w:IBI_DATA_PORT:f:87654321
+w:IBI_DATA_PORT:f:0fedcba9
+// Supply some data for the next IBI payload, to check that it is not prematurely consumed/dropped.
+w:IBI_DATA_PORT:f:11223344
+w:IBI_DATA_PORT:f:88776655
+// Program IBI Status Descriptor.
+// - 7 payload bytes _after the MDB_, from the above; 0f should NOT be sent.
+w:IBI_DESC:f:80015f07
+
+// Bizarrely the HCI-specified default value for `IBI_DATA_SEGMENT_SIZE` is just 1 DWORD!
+//W:QUEUE_THLD_CTRL:f:013f0101
+t:tctrl
+w:QUEUE_THLD_CTRL:f:01170101
+// Populate the first DAT entry; we want to receive from 6a which is the OT I3C Target.
+w:DAT:f:00ea0000
+w:+DAT,4:f:00000000
+// Leave a gap to be perverse, program an entry with address 0x1b.
+w:+DAT,10:f:009b5000
+w:+DAT,14:f:00000000
+// Enable the Response Ready Status interrupt, and signal to the CPU/Int Ctrl.
+// - this is a level-sensitive interrupt that just reflects the Queue contents.
+W:PIO_INTR_STATUS_ENABLE:f:10
+W:PIO_INTR_SIGNAL_ENABLE:f:10
+// Set up a Private Read transfer for each OT Virtual Target.
+// Load data into the Target for collection.
+t:ttarg
+lf:TX0_DATA_PORT:data_in/targrxdata.dat
+lf:TX1_DATA_PORT:data_in/targrxdata.dat
+w:TX0_DATA_DESC:f:c0
+w:TX1_DATA_DESC:f:c0
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:6us:TARG_STATUS:20000000:20000000
+
+// Ask the Controller to send out an initial I3C Broadcast at the start of the Immediate Data
+// Transfer Command to the Target.
+t:tctrl
+w:COMMAND_QUEUE_PORT:f:c0020001
+w:COMMAND_QUEUE_PORT:f:00000000
+// The Controller should start transmitting at this point, which gives the Target an opportunity
+// to arbitrate.
+#70us
+// Do it again! TODO: Presently, the Target cannot present a Start Request, and injection into
+// a generated arbitration header cannot be done immediately because of the need for SCL edges.
+w:COMMAND_QUEUE_PORT:f:c0020001
+w:COMMAND_QUEUE_PORT:f:00000000
+// TODO: Wait long enough for the Bus Available condition to occur.
+//       See above; for now we hijack the command.
+#70us
+// Both commands should have completed with some form of response at this point.
+c:QUEUE_STATUS_LEVEL:01020210
+// TODO: Check the Response Descriptors?
+r:RESPONSE_QUEUE_PORT
+r:RESPONSE_QUEUE_PORT
+// There should also be an IBI Status Descriptor and two DWORDs containing 8 bytes of IBI payload
+// data, including the MDB.
+c:IBI_PORT:0100d508
+c:IBI_PORT:65432115
+c:IBI_PORT:edcba987
+// Check that we have not received any additional payload bytes.
+c:IBI_PORT:decea5ed
+t:ttarg
+c:TARG_QUEUE_STATUS_LEVEL:0001_0002
+c:ASYNC_QUEUE:200f_0000
+
+// Check that we can read from both Virtual Targets.
+// - Virtual Target 0 (DAT index 0).
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:e000_0028
+// Check that there are no more responses pending.
+c:RESPONSE_QUEUE_PORT:decea5ed
+// Then introduce a delay, just to check that the Controller core does not start prematurely.
+#48
+W:COMMAND_QUEUE_PORT:f:00c0_0000
+// Wait until we see the Response Ready Status interrupt.
+UF:200us:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:050000c0
+// Verify the Private Read data received by the Controller.
+VF:XFER_DATA_PORT:c0:data_in/targrxdata.dat
+// - Virtual Target 1 (DAT index 2).
+W:COMMAND_QUEUE_PORT:f:e002_0028
+W:COMMAND_QUEUE_PORT:f:00c0_0000
+// Wait until we see the Response Ready Status interrupt.
+UF:200us:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:050000c0
+// Verify the Private Read data received by the Controller.
+VF:XFER_DATA_PORT:c0:data_in/targrxdata.dat
+
+// Send another IBI.
+// - 8 payload bytes _after the MDB_, from the above.
+t:ttarg
+w:IBI_DESC:f:80051f08
+// Generate some more traffic
+t:tctrl
+w:COMMAND_QUEUE_PORT:f:c0020001
+w:COMMAND_QUEUE_PORT:f:00000000
+// - Target should arbitrate into this command...
+w:COMMAND_QUEUE_PORT:f:c0020001
+w:COMMAND_QUEUE_PORT:f:00000000
+#70us
+
+// There should now be an IBI Status Descriptor and three DWORDs containing 9 bytes of IBI payload
+// data, including the MDB.
+c:IBI_PORT:0100d509
+c:IBI_PORT:22334451
+c:IBI_PORT:77665511
+c:IBI_PORT:00000088
+// Check that we have not received any additional payload bytes.
+c:IBI_PORT:decea5ed
+
+// Terminate simulation.
+exit

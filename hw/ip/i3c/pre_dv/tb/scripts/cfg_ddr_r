@@ -1,0 +1,164 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of HDR-DDR Reads from OT I3C Target.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl
+W:PIO_CONTROL:f:3
+// Supply target address configuration.
+t:ttarg
+W:TARG_ADDR_0:f:801b0000
+// Enable controller and target.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+C:TARG_CONTROL:1
+t:tctrl
+W:HC_CONTROL:f:80000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+t:ttarg:UF:60us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to read from 1b which is the
+// OT I3C Target.
+t:tctrl
+W:DAT:f:001b0000
+W:+DAT,4:f:00000000
+// Enable the Response Ready Status interrupt, and signal to the CPU/Int Ctrl.
+// - this is a level-sensitive interrupt that just reflects the Queue contents.
+W:PIO_INTR_STATUS_ENABLE:f:10
+W:PIO_INTR_SIGNAL_ENABLE:f:10
+// Enable the Host Controller Interrupt at the OpenTitan layer.
+W:INTR_ENABLE:f:1
+// Load data into the Target for collection.
+t:ttarg:LF:TX0_DATA_PORT:data_in/targrxdata.dat
+
+// ----- Private Read from Target -----
+//
+// Read the message back.
+// HDR-DDR transfer from the OT Target:
+W:TX0_DATA_DESC:f:10
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00100000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000010
+// Save the message received by the Controller.
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:14:ottxdataS0_0.dat
+e
+VF:XFER_DATA_PORT:14:ref_out/ottxdataS0_0.dat
+f
+
+t:ttarg:W:TX0_DATA_DESC:f:11
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00110000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000011
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:18:ottxdataS0_1.dat
+e
+VF:XFER_DATA_PORT:18:ref_out/ottxdataS0_1.dat
+f
+
+t:ttarg:W:TX0_DATA_DESC:f:12
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00120000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000012
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:18:ottxdataS0_2.dat
+e
+VF:XFER_DATA_PORT:18:ref_out/ottxdataS0_2.dat
+f
+
+t:ttarg:W:TX0_DATA_DESC:f:13
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00130000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000013
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:18:ottxdataS0_3.dat
+e
+VF:XFER_DATA_PORT:18:ref_out/ottxdataS0_3.dat
+f
+
+t:ttarg:W:TX0_DATA_DESC:f:14
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00140000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000014
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:18:ottxdataD0_4.dat
+e
+VF:XFER_DATA_PORT:18:ref_out/ottxdataS0_4.dat
+f
+
+t:ttarg:W:TX0_DATA_DESC:f:15
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00150000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000015
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:1c:ottxdataS0_5.dat
+e
+VF:XFER_DATA_PORT:1c:ref_out/ottxdataS0_5.dat
+f
+
+t:ttarg:W:TX0_DATA_DESC:f:16
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00160000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000016
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:1c:ottxdataS0_6.dat
+e
+VF:XFER_DATA_PORT:1c:ref_out/ottxdataS0_6.dat
+f
+
+t:ttarg:W:TX0_DATA_DESC:f:17
+t:tctrl
+W:COMMAND_QUEUE_PORT:f:f8000028
+W:COMMAND_QUEUE_PORT:f:00170000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000017
+i:!=ref_capture,0
+SF:XFER_DATA_PORT:1c:ottxdataS0_7.dat
+e
+VF:XFER_DATA_PORT:1c:ref_out/ottxdataS0_7.dat
+f
+
+// Issue both resets.
+w:RESET_CONTROL:f:1
+t:ttarg
+w:TARG_CONTROL:f:80000000
+t:tctrl
+// Dump or verify the register state.
+`i:scripts/reg_state
+
+// Terminate simulation
+X:fff:0:0
