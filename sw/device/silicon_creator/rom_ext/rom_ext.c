@@ -347,6 +347,10 @@ static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
   ibex_addr_remap_lockdown(0);
   ibex_addr_remap_lockdown(1);
 
+  // Note: `rv_core_ibex.NMI_ENABLE_REGWEN` is intentionally left unlocked so
+  // owner firmware can configure its NMI policy (e.g., during an RV32I+ePMP to
+  // CHERIoT transition) and lock `NMI_ENABLE` itself.
+
   if (launder32((hardened_bool_t)owner_config.isfb) != kHardenedBoolFalse) {
     hardened_bool_t node_locked = manifest->usage_constraints.selector_bits
                                       ? kHardenedBoolTrue
