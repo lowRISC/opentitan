@@ -32,6 +32,9 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
   // The start address for the operation (written to ADDR.START)
   rand bit [20:0] m_addr;
 
+  // If true, the requested operation should generate an error
+  rand bit        m_gen_error;
+
   // A status that accumulates the results of all the register transactions in the sequence. When
   // start finishes, it will either be UVM_IS_OK (if everything worked) or UVM_NOT_OK (if anything
   // failed responded with an error code).
@@ -130,6 +133,13 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
   // An address alignment constraint. Reads aren't affected but Write and Rewrite operations must be
   // aligned to an RRAM word and have a length (m_num+1) that is a whole number of RRAM words.
   extern constraint addr_align_c;
+
+  // If m_gen_error is true then the operation cannot be Rewrite (because the normal memory
+  // protection settings wouldn't block it)
+  extern constraint no_rewrites_with_err_c;
+
+  // Control how often to set m_gen_error (one operation in 10)
+  extern constraint gen_err_prob_c;
 endclass
 
 function rram_ctrl_sw_vseq::new(string name="");
@@ -172,6 +182,8 @@ function void rram_ctrl_sw_vseq::do_print(uvm_printer printer);
 
   printer.print_field_int("m_num", m_num, 10);
   printer.print_field_int("m_addr", m_addr, 21);
+
+  printer.print_field_int("m_gen_error", m_gen_error, 1);
 
   printer.print_generic("m_status", "uvm_status_e", $bits(m_status),
                         $sformatf("%0s (0x%0h)", status_name, m_status));
@@ -304,10 +316,10 @@ constraint rram_ctrl_sw_vseq::not_otp_c {
 
 constraint rram_ctrl_sw_vseq::default_region_c {
   if ((m_partition == Data) && !m_target_region) {
-    // In this case, we are targeting the default region, so need an operation that's allowed by the
-    // permissions in DEFAULT_REGION.
-    (m_op == Read)  -> m_default_region_rd_en;
-    (m_op == Write) -> m_default_region_wr_en;
+    // In this case, we are targeting the default region. The chosen operation must be allowed or
+    // disallowed by the permissions in DEFAULT_REGION (depending on whether m_gen_error is true)
+    (m_op == Read)  -> (m_default_region_rd_en == ~m_gen_error);
+    (m_op == Write) -> (m_default_region_wr_en == ~m_gen_error);
 
     // Pick an address and size that won't overlap with any resolved region. To do so, constrain
     // things so that every resolved region either ends before m_addr or starts after the end
@@ -329,10 +341,12 @@ constraint rram_ctrl_sw_vseq::region_c {
     // m_resolved_regions.m_count > 0 to make sure they don't look like they are addressing elements
     // of empty queues.
     if (m_resolved_regions.m_count > 0) {
-      // A Read operation needs the region to have rd_en asserted
-      (m_op == Read) -> m_region_rd_en[m_resolved_regions.m_mapping[m_rregion_idx]];
-      // A Write operation needs the region to have wr_en asserted
-      (m_op == Write) -> m_region_wr_en[m_resolved_regions.m_mapping[m_rregion_idx]];
+      // A Read operation needs the region to have rd_en true (if !m_gen_error) or false (else).
+      (m_op == Read) ->
+        (m_region_rd_en[m_resolved_regions.m_mapping[m_rregion_idx]] == ~m_gen_error);
+      // A Write operation needs the region to have wr_en true (if !m_gen_error) or false (else).
+      (m_op == Write) ->
+        (m_region_wr_en[m_resolved_regions.m_mapping[m_rregion_idx]] == ~m_gen_error);
 
       // The starting address for the operation needs to be after the start of the region
       m_resolved_regions.m_start_addrs[m_rregion_idx] <= m_addr;
@@ -357,10 +371,10 @@ constraint rram_ctrl_sw_vseq::page_c {
     // The page must be enabled
     m_page_en[m_page_idx];
 
-    // A Read operation needs the page to have rd_en asserted
-    (m_op == Read) -> m_page_rd_en[m_page_idx];
-    // A Write operation needs the page to have wr_en asserted
-    (m_op == Write) -> m_page_wr_en[m_page_idx];
+    // A Read operation needs the page to have rd_en true (if !m_gen_error) or false (else).
+    (m_op == Read) -> (m_page_rd_en[m_page_idx] == ~m_gen_error);
+    // A Write operation needs the page to have wr_en true (if !m_gen_error) or false (else).
+    (m_op == Write) -> (m_page_wr_en[m_page_idx] == ~m_gen_error);
 
     // The starting address for the operation needs to be after the start of the page
     m_page_idx * rram_ctrl_reg_pkg::BytesPerPage <= m_addr;
@@ -381,4 +395,12 @@ constraint rram_ctrl_sw_vseq::addr_align_c {
     // It must also address a whole number of RRAM words.
     (m_num + 1) % (DataWidth / 32) == 0;
   }
+}
+
+constraint rram_ctrl_sw_vseq::no_rewrites_with_err_c {
+  m_gen_error -> m_op != Rewrite;
+}
+
+constraint rram_ctrl_sw_vseq::gen_err_prob_c {
+  m_gen_error dist { 1'b1 := 1, 1'b0 := 9 };
 }
