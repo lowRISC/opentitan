@@ -19,22 +19,18 @@ class dma_longer_transfer_vseq extends dma_generic_vseq;
   endfunction
 
   // Randomization of DMA configuration and transfer properties; here we are restricting the
-  // permissible configuration and transfers to just very short transfers, but all source and
-  // destination types.
+  // permissible configuration and transfers to longer transfers, but all source and destination
+  // types.
   //
   // We also deliberately leave inline operations such as SHA Digest enabled, but being careful
   // to ensure that the base constraints will enable it only if its requirements are met.
   virtual function void randomize_item(ref dma_seq_item dma_config);
-    bit [31:0] n = $urandom;  // Uniform distribution.
-    bit [31:0] range_max = 'h1800;
-    bit [31:0] range_min = 'h1000;
-    // Decide upon the valid range, with inverse logarithmic probability.
-    while (n[31] & !range_max[31]) begin
-      range_max <<= 1;
-      range_min <<= 1;
-      n <<= 1;
-    end
-    // Disable the soft constraint upon the total transfer size.
+    // Double the range [4 KiB, 6 KiB) 0 to 8 times, each equally likely. The largest range,
+    // [1 MiB, 1.5 MiB), reaches the mebi_byte size bin while bounding the run time.
+    int unsigned doublings = $urandom_range(8);
+    bit [31:0] range_min = 32'h1000 << doublings;
+    bit [31:0] range_max = 32'h1800 << doublings;
+    // Disable the constraint that keeps transfers short.
     dma_config.total_data_short_c.constraint_mode(0);
     // Allow only valid DMA configurations
     dma_config.valid_dma_config = 1;
