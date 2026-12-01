@@ -267,7 +267,7 @@ package keymgr_dpe_pkg;
 
   parameter keymgr_dpe_field_entropy_t KEYMGR_DPE_FIELD_ENTROPY_DEFAULT = '{
     secret       : 256'h3b7828287b9f2de22908788d726f352f5b116ea077166140f5581458f7ac74b7,
-    secret_valid : 1'b1
+    secret_valid : 1'b0
   };
 
   parameter keymgr_dpe_creator_seed_t KEYMGR_DPE_CREATOR_SEED_DEFAULT = '{
