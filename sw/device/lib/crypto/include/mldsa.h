@@ -386,6 +386,11 @@ otcrypto_status_t otcrypto_mldsa87_verify_external_mu_async_start(
  *
  * See `otcrypto_mldsa87_verify` for requirements on input values.
  *
+ * If the cryptolib was initialized with a security level other than
+ * `kOtcryptoKeySecurityLevelLow` (see `otcrypto_init`), a second redundant
+ * verify is executed following the completion of the first one for FI
+ * protection, and the operation only succeeds if both results match.
+ *
  * May block until the operation is complete.
  *
  * @param public_key Pointer to the unshared public key.

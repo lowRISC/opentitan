@@ -236,6 +236,7 @@ cc_library(
         ":keyblob",
         ":sha2",
         ":sha3",
+        ":state",
         "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/crypto/impl/mldsa",
         "//sw/device/lib/crypto/include:datatypes",

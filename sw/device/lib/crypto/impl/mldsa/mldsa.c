@@ -96,6 +96,30 @@ static status_t read_signature(uint32_t *sig) {
   return OTCRYPTO_OK;
 }
 
+static status_t read_verify_result(uint32_t *c_tilde_prime) {
+  // Load the status flag and make sure no error has been thrown by the app.
+  uint32_t ok;
+  const otbn_addr_t kOtbnOk =
+      OTBN_ADDR_T_INIT(run_mldsa87, mldsa87_verify_res_ok);
+  HARDENED_TRY(otbn_dmem_read(1, kOtbnOk, &ok));
+  if (launder32(ok) != kMldsa87StatusOk) {
+    return OTCRYPTO_BAD_ARGS;
+  }
+  HARDENED_CHECK_EQ(ok, kMldsa87StatusOk);
+
+  // Load c_tilde_prime.
+  const otbn_addr_t kOtbnCTildePrime =
+      OTBN_ADDR_T_INIT(run_mldsa87, mldsa87_verify_res_c_tilde_prime);
+  HARDENED_TRY(otbn_dmem_read(kMldsa87CTildePrimeWords, kOtbnCTildePrime,
+                              c_tilde_prime));
+
+  // Clear the status flag and c_tilde_prime.
+  HARDENED_TRY(otbn_dmem_set(1, 0, kOtbnOk));
+  HARDENED_TRY(otbn_dmem_set(kMldsa87CTildePrimeWords, 0, kOtbnCTildePrime));
+
+  return OTCRYPTO_OK;
+}
+
 status_t mldsa87_keygen_internal_start(void) {
   // Load the ML-DSA-87 app.
   const otbn_app_t kOtbnAppMldsa87 = OTBN_APP_T_INIT(run_mldsa87);
@@ -240,29 +264,60 @@ status_t mldsa87_verify_internal_start(
 }
 
 status_t mldsa87_verify_internal_finalize(
-    const otcrypto_const_word32_buf_t *signature, hardened_bool_t *result) {
+    const otcrypto_const_word32_buf_t *signature,
+    mldsa_verify_redundancy_t redundancy, hardened_bool_t *result) {
   // Stall until the OTBN finishes.
   HARDENED_TRY(otbn_busy_wait_for_done());
 
   *result = kHardenedBoolFalse;
 
-  // Load the status flag and make sure no error has been thrown by the app.
-  uint32_t ok;
-  const otbn_addr_t kOtbnOk =
-      OTBN_ADDR_T_INIT(run_mldsa87, mldsa87_verify_res_ok);
-  HARDENED_TRY(otbn_dmem_read(1, kOtbnOk, &ok));
-  if (launder32(ok) != kMldsa87StatusOk) {
-    return OTCRYPTO_BAD_ARGS;
-  }
-  HARDENED_CHECK_EQ(ok, kMldsa87StatusOk);
-
-  // Load c_tilde_prime and compare it against the signature.
+  // Read back the status flag and c_tilde_prime.
   uint32_t c_tilde_prime[kMldsa87CTildePrimeWords];
-  const otbn_addr_t kOtbnCTildePrime =
-      OTBN_ADDR_T_INIT(run_mldsa87, mldsa87_verify_res_c_tilde_prime);
-  HARDENED_TRY(otbn_dmem_read(kMldsa87CTildePrimeWords, kOtbnCTildePrime,
-                              c_tilde_prime));
+  HARDENED_TRY(read_verify_result(c_tilde_prime));
 
+  // Skip the second verification if single-verify redundancy is selected.
+  if (launder32(redundancy) == kMldsa87SingleVerify) {
+    HARDENED_CHECK_EQ(redundancy, kMldsa87SingleVerify);
+  } else {
+    HARDENED_CHECK_EQ(redundancy, kMldsa87DoubleVerify);
+
+    /*
+     * To thwart FI attacks, we execute a second verify operation. The public
+     * key and mu are still in DMEM, but the decoding of the signature
+     * overwrites Z, hence the signature needs to be written again. After the
+     * completion of the second verify the entire DMEM is wiped.
+     */
+
+    uint32_t mode = kMldsa87VerifyMode;
+    const otbn_addr_t kOtbnMode = OTBN_ADDR_T_INIT(run_mldsa87, mldsa87_mode);
+    HARDENED_TRY(otbn_dmem_write_public(1, &mode, kOtbnMode));
+
+    const otbn_addr_t kOtbnSig =
+        OTBN_ADDR_T_INIT(run_mldsa87, mldsa87_sig_c_tilde);
+    HARDENED_TRY(
+        otbn_dmem_write_public(signature->len, signature->data, kOtbnSig));
+
+    // Buffer for the second c_tilde_prime value.
+    uint32_t c_tilde_prime_cmp[kMldsa87CTildePrimeWords];
+
+    // Execute the second verify and wait for its completion.
+    HARDENED_TRY(otbn_execute());
+    HARDENED_TRY(otbn_busy_wait_for_done());
+
+    // Read back the second status flag and c_tilde_prime.
+    HARDENED_TRY(read_verify_result(c_tilde_prime_cmp));
+
+    // Make sure both c_tilde_prime values are equal.
+    if (hardened_memeq(c_tilde_prime, c_tilde_prime_cmp,
+                       kMldsa87CTildePrimeWords) != kHardenedBoolTrue) {
+      HARDENED_TRAP();
+    }
+    HARDENED_CHECK_EQ(hardened_memeq(c_tilde_prime, c_tilde_prime_cmp,
+                                     kMldsa87CTildePrimeWords),
+                      kHardenedBoolTrue);
+  }
+
+  // Compare c_tilde_prime against the signature.
   *result =
       hardened_memeq(signature->data, c_tilde_prime, kMldsa87CTildePrimeWords);
 
