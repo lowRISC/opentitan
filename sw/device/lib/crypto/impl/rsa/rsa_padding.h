@@ -229,6 +229,12 @@ status_t rsa_padding_pkcs1v15_encrypt_encode(const uint8_t *message,
  * ensure that at least `encoded_message_len * sizeof(uint32_t) - 11` bytes are
  * allocated at `message`.
  *
+ * Note: All step 3 padding error conditions are evaluated in constant time and
+ * folded into a single error status so individual error types cannot be
+ * distinguished. However, this function returns early on invalid padding
+ * (skipping the plaintext copy) and copies `message_bytelen` bytes in variable
+ * time on valid padding.
+ *
  * @param encoded_message Encoded message (modified in-place and shredded).
  * @param encoded_message_len Encoded message length in 32-bit words.
  * @param[out] message Decoded message.
