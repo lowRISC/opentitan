@@ -7,10 +7,10 @@
 package rram_macro_reg_pkg;
 
   // Address widths within the block
-  parameter int PrimAw = 4;
+  parameter int PrimAw = 6;
 
   // Number of registers for every interface
-  parameter int NumRegsPrim = 3;
+  parameter int NumRegsPrim = 10;
 
   ///////////////////////////////////////////////
   // Typedefs for registers for prim interface //
@@ -18,34 +18,29 @@ package rram_macro_reg_pkg;
 
   typedef struct packed {
     struct packed {
-      logic [4:0]  q;
+      logic [3:0]  q;
     } field1;
     struct packed {
-      logic [7:0]  q;
+      logic [3:0]  q;
     } field0;
+  } rram_macro_reg2hw_csr0_reg_t;
+
+  typedef struct packed {
+    logic [3:0]  q;
   } rram_macro_reg2hw_csr1_reg_t;
 
   typedef struct packed {
     struct packed {
-      logic        q;
-    } field7;
-    struct packed {
-      logic        q;
-    } field6;
-    struct packed {
-      logic        q;
-    } field5;
-    struct packed {
-      logic        q;
+      logic [10:0] q;
     } field4;
     struct packed {
-      logic        q;
+      logic [4:0]  q;
     } field3;
     struct packed {
-      logic        q;
+      logic [2:0]  q;
     } field2;
     struct packed {
-      logic        q;
+      logic [4:0]  q;
     } field1;
     struct packed {
       logic        q;
@@ -53,30 +48,30 @@ package rram_macro_reg_pkg;
   } rram_macro_reg2hw_csr2_reg_t;
 
   typedef struct packed {
+    logic [31:0] q;
+  } rram_macro_reg2hw_csr3_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } rram_macro_reg2hw_csr6_reg_t;
+
+  typedef struct packed {
     struct packed {
       logic        d;
       logic        de;
-    } field7;
+    } field0;
+  } rram_macro_hw2reg_csr2_reg_t;
+
+  typedef struct packed {
     struct packed {
       logic        d;
-      logic        de;
-    } field6;
+    } field1;
     struct packed {
       logic        d;
-      logic        de;
-    } field5;
-    struct packed {
-      logic        d;
-      logic        de;
-    } field4;
-    struct packed {
-      logic        d;
-      logic        de;
-    } field3;
-    struct packed {
-      logic        d;
-      logic        de;
-    } field2;
+    } field0;
+  } rram_macro_hw2reg_csr4_reg_t;
+
+  typedef struct packed {
     struct packed {
       logic        d;
       logic        de;
@@ -85,36 +80,77 @@ package rram_macro_reg_pkg;
       logic        d;
       logic        de;
     } field0;
-  } rram_macro_hw2reg_csr2_reg_t;
+  } rram_macro_hw2reg_csr5_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+  } rram_macro_hw2reg_csr7_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+  } rram_macro_hw2reg_csr8_reg_t;
 
   // Register -> HW type for prim interface
   typedef struct packed {
-    rram_macro_reg2hw_csr1_reg_t csr1; // [20:8]
-    rram_macro_reg2hw_csr2_reg_t csr2; // [7:0]
+    rram_macro_reg2hw_csr0_reg_t csr0; // [100:93]
+    rram_macro_reg2hw_csr1_reg_t csr1; // [92:89]
+    rram_macro_reg2hw_csr2_reg_t csr2; // [88:64]
+    rram_macro_reg2hw_csr3_reg_t csr3; // [63:32]
+    rram_macro_reg2hw_csr6_reg_t csr6; // [31:0]
   } rram_macro_prim_reg2hw_t;
 
   // HW -> register type for prim interface
   typedef struct packed {
-    rram_macro_hw2reg_csr2_reg_t csr2; // [15:0]
+    rram_macro_hw2reg_csr2_reg_t csr2; // [71:70]
+    rram_macro_hw2reg_csr4_reg_t csr4; // [69:68]
+    rram_macro_hw2reg_csr5_reg_t csr5; // [67:64]
+    rram_macro_hw2reg_csr7_reg_t csr7; // [63:32]
+    rram_macro_hw2reg_csr8_reg_t csr8; // [31:0]
   } rram_macro_prim_hw2reg_t;
 
   // Register offsets for prim interface
-  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR0_REGWEN_OFFSET = 4'h 0;
-  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR1_OFFSET = 4'h 4;
-  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR2_OFFSET = 4'h 8;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR0_OFFSET = 6'h 0;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR1_OFFSET = 6'h 4;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR_REGWEN_OFFSET = 6'h 8;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR2_OFFSET = 6'h c;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR3_OFFSET = 6'h 10;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR4_OFFSET = 6'h 14;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR5_OFFSET = 6'h 18;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR6_OFFSET = 6'h 1c;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR7_OFFSET = 6'h 20;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR8_OFFSET = 6'h 24;
+
+  // Reset values for hwext registers and their fields for prim interface
+  parameter logic [1:0] RRAM_MACRO_CSR4_RESVAL = 2'h 0;
+  parameter logic [31:0] RRAM_MACRO_CSR7_RESVAL = 32'h 0;
+  parameter logic [31:0] RRAM_MACRO_CSR8_RESVAL = 32'h 0;
 
   // Register index for prim interface
   typedef enum int {
-    RRAM_MACRO_CSR0_REGWEN,
+    RRAM_MACRO_CSR0,
     RRAM_MACRO_CSR1,
-    RRAM_MACRO_CSR2
+    RRAM_MACRO_CSR_REGWEN,
+    RRAM_MACRO_CSR2,
+    RRAM_MACRO_CSR3,
+    RRAM_MACRO_CSR4,
+    RRAM_MACRO_CSR5,
+    RRAM_MACRO_CSR6,
+    RRAM_MACRO_CSR7,
+    RRAM_MACRO_CSR8
   } rram_macro_prim_id_e;
 
   // Register width information to check illegal writes for prim interface
-  parameter logic [3:0] RRAM_MACRO_PRIM_PERMIT [3] = '{
-    4'b 0001, // index[0] RRAM_MACRO_CSR0_REGWEN
-    4'b 0011, // index[1] RRAM_MACRO_CSR1
-    4'b 0001  // index[2] RRAM_MACRO_CSR2
+  parameter logic [3:0] RRAM_MACRO_PRIM_PERMIT [10] = '{
+    4'b 0001, // index[0] RRAM_MACRO_CSR0
+    4'b 0001, // index[1] RRAM_MACRO_CSR1
+    4'b 0001, // index[2] RRAM_MACRO_CSR_REGWEN
+    4'b 1111, // index[3] RRAM_MACRO_CSR2
+    4'b 1111, // index[4] RRAM_MACRO_CSR3
+    4'b 0001, // index[5] RRAM_MACRO_CSR4
+    4'b 0001, // index[6] RRAM_MACRO_CSR5
+    4'b 1111, // index[7] RRAM_MACRO_CSR6
+    4'b 1111, // index[8] RRAM_MACRO_CSR7
+    4'b 1111  // index[9] RRAM_MACRO_CSR8
   };
 
 endpackage

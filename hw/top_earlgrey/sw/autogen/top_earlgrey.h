@@ -586,7 +586,7 @@ extern "C" {
  * address between #TOP_EARLGREY_RRAM_MACRO_PRIM_BASE_ADDR and
  * `TOP_EARLGREY_RRAM_MACRO_PRIM_BASE_ADDR + TOP_EARLGREY_RRAM_MACRO_PRIM_SIZE_BYTES`.
  */
-#define TOP_EARLGREY_RRAM_MACRO_PRIM_SIZE_BYTES 0x10u
+#define TOP_EARLGREY_RRAM_MACRO_PRIM_SIZE_BYTES 0x40u
 
 /**
  * Peripheral base address for regs device on rv_dm in top earlgrey.
