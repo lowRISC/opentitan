@@ -136,6 +136,8 @@ otcrypto_status_t stateful_health_check(kat_bits_t kat_bit) {
     if (result.value != kHardenedBoolTrue) {
       // COVERAGE (HW ERR) KAT failure only occurs on hardware fault or FI.
       state->locked_state = kHardenedByteBoolTrue;
+      state->cmvp_service_indicator = (uint8_t)kOtcryptoCmvpNotApprovedService;
+      state->cmvp_call_depth = saved_depth;
       return result;
     }
     state->cmvp_service_indicator = saved_indicator;
