@@ -1,0 +1,55 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of SDR Direct Write to a Group Address.
+`i:scripts/flow
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Supply target address configuration.
+W:TARG_ADDR_0:f:801b0000
+// Enable controller and target.
+W:TARG_CONTROL:f:1
+R:CTRL_CONTROL
+C:TARG_CONTROL:1
+W:TARG_ENABLE:f:3
+W:HC_CONTROL:f:80000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:60us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to read from 1b which is the
+// OT I3C Target.
+W:DAT:f:001b0000
+W:+DAT,4:f:00000000
+// Populate the second DAT entry; this is the Group Address entry.
+// Load data into the Controller for transmission.
+W:+DAT,8:f:00650000
+W:+DAT,c:f:00000000
+LF:XFER_DATA_PORT:data_in/targrxdata.dat
+
+// Issue SETGRPA to subscribe the first target to the group.
+W:COMMAND_QUEUE_PORT:f:0000cd81
+W:COMMAND_QUEUE_PORT:f:00000000
+W:COMMAND_QUEUE_PORT:f:c080cd81
+W:COMMAND_QUEUE_PORT:f:000000ca
+
+// SDR transfer to the Group Address.
+W:COMMAND_QUEUE_PORT:f:c0010028
+W:COMMAND_QUEUE_PORT:f:00100000
+#200us
+// Save the message received by the OT Target.
+// - we read a little bit extra which should cause the message buffer to return a dummy word.
+i:!=ref_capture,0
+SF:RX_DATA_PORT:14:out/otrxgrpdata.dat
+e
+VF:RX_DATA_PORT:14:ref_out/otrxgrpdata.dat
+f
+// Capture the Rx Descriptor.
+i:!=ref_capture,0
+SF:RX_DATA_DESC:4:out/otrxgrpdesc.dat
+e
+VF:RX_DATA_DESC:4:ref_out/otrxgrpdesc.dat
+f
+// Terminate simulation
+X:fff:0:0

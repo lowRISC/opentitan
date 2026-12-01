@@ -1,0 +1,44 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// HDR Exit, HDR Restart and SDR Restart generation.
+// - set up a single Virtual Target.
+// - issue a two-phase HDR-DDR Transfer to the Target.
+// - issue a two-phase SDR Transfer to the Target.
+
+`i:scripts/ports
+`i:scripts/en_target
+// Change the Target address for a bit more coverage.
+w:TARG_ADDR_0:f:80370000
+// Enable the PIO handling.
+w:PIO_CONTROL:f:3
+// Set up the Controller.
+w:HC_CONTROL:f:80000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+uf:60us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to write to 37 which is the OT I3C Target.
+w:DAT:f:00370000
+w:+DAT,4:f:00000000
+// Load data into the Controller for transmission.
+LF:XFER_DATA_PORT:data_in/targrxdata.dat
+
+// HDR-DDR Write Transfer, first phase; HDR Restart termination.
+w:COMMAND_QUEUE_PORT:f:58000028
+w:COMMAND_QUEUE_PORT:f:00100000
+// HDR-DDR Write Transfer, second phase; HDR Exit termination.
+w:COMMAND_QUEUE_PORT:f:d8000028
+w:COMMAND_QUEUE_PORT:f:00100000
+
+// SDR Write Transfer, first phase; SDR Restart termination.
+w:COMMAND_QUEUE_PORT:f:40000028
+w:COMMAND_QUEUE_PORT:f:00100000
+// SDR Write Transfer, second phase; SDR Stop termination.
+w:COMMAND_QUEUE_PORT:f:c0000028
+w:COMMAND_QUEUE_PORT:f:00100000
+// Await the receipt of all DWORDs at the Target.
+uf:100us:TARG_BUF_STATUS_LEVEL:fff:10
+// A litle longer for visibility in waveforms, other state changes.
+#128
+x

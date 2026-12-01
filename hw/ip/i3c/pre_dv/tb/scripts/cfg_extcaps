@@ -1,0 +1,30 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Report the linked-list of Extended Capability Headers.
+=base:HCI_VERSION
+r:EXT_CAPS_SECTION_OFFSET:=hdr
+// Assignment requires data to be returned; short delay required here.
+#1
+=hdr:+hdr,base
+.caps_loop
+r:hdr:=cap
+#1
+$display(cap)
+i:!=cap,0x100
+=hdr:+hdr,*4,>>cap,8
+$display(hdr)
+$display(cap)
+f
+b:!=cap,0x100:caps_loop
+// Explicit check against expectations.
+c:ID_EXTCAP_HEADER:00000401
+c:CTRL_CFG_EXTCAP_HEADER:00000202
+c:DBR_EXTCAP_HEADER:0000020B
+c:DEBUG_EXTCAP_HEADER:0000060C
+c:STBY_CR_EXTCAP_HEADER:00000e12
+c:TTI_EXTCAP_HEADER:000059C8
+c:TARGEXT_EXTCAP_HEADER:00001C0
+#20
+x
