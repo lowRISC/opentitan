@@ -105,7 +105,7 @@ Until the initial advance is invoked and keymgr_DPE reaches to `Available` state
 ### Available
 
 During `Available`, keymgr_DPE accepts further advance and key generation requests.
-When transitioning from `Reset` to `Available`, as a SCA counter-measure, random values obtained from the entropy source are used to populate the key slot first in a manner that both shares have the same random mask.
+When transitioning from `Reset` to `Available`, as a SCA counter-measure, random values obtained from the entropy source are used to populate all key slots first in a manner that both shares of a slot have the same random mask.
 Then the root key is XORed on top of this randomness, in order to have fresh randomness for UDS at every power cycle.
 In the same cycle in which the root key is latched, all sideload key slots (AES, KMAC, OTBN and HMAC) are cleared: they are invalidated and their contents are overwritten with entropy.
 During these transitions, keymgr_DPE's working state will be reported as `Reset`, until the latching is done and keymgr_DPE is ready to accept further commands.
@@ -246,7 +246,7 @@ Key generation request is valid if all of the following conditions are satisfied
 
 ### Erase slot
 
-Erasing operation can be used to clear the DICE context from a destination slot. This is done by selecting the slot with `CONTROL_SHADOWED.SLOT_DST_SEL`, and then configuring and initiating the operation. At the end of a successful erase, the DPE context is removed from the destination slot.
+Erasing operation can be used to clear the DICE context from a destination slot. This is done by selecting the slot with `CONTROL_SHADOWED.SLOT_DST_SEL`, and then configuring and initiating the operation. At the end of a successful erase, the DPE context is removed from the destination slot: the key of the slot is overwritten with randomness and the slot is marked as invalid.
 
 Note that the slots with `retain_parent = false` policy do not require explicit erase calls, as they are automatically erased when advanced.
 However, HW does not specifically block such an erase request.
