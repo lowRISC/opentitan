@@ -94,6 +94,21 @@
       package: "jtag_pkg",
       desc:    "JTAG signals for the RRAM TAP."
     },
+    // Power sequencing from the AST
+    { struct:  "logic",
+      type:    "uni",
+      name:    "rram_power_down_h",
+      act:     "rcv",
+      package: "",
+      desc:    "RRAM power down from the AST. It is in the VCC domain and is connected directly to the RRAM macro. 1 keeps the RRAM array off."
+    },
+    { struct:  "logic",
+      type:    "uni",
+      name:    "rram_disable",
+      act:     "rcv",
+      package: "",
+      desc:    "RRAM disable from the AST. It is in the VDD domain. 1 disables the RRAM access."
+    },
     // AST observability control
     { struct:  "ast_obs_ctrl",
       type:    "uni",
