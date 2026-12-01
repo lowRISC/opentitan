@@ -60,7 +60,7 @@ reset -name "ast_pwst_o[main_pok]" -value 0
 reset -name "ast_pwst_o[vcc_pok]" -value 0
 reset -name "ast_pwst_h_o[main_pok]" -value 0
 reset -name "ast_pwst_h_o[vcc_pok]" -value 0
-reset -name "flash_power_ready_h_o" -value 0
+reset -name "rram_disable_o" -value 1
 
 # Synchronous reset constraint is not generated.
 
@@ -211,7 +211,7 @@ abstract_port -ports "ast_pwst_o[main_pok]" -scope cdc -clock "clk_src_aon_o" -c
 abstract_port -ports "ast_pwst_h_o[vcc_pok]" -scope cdc -clock "clk_src_aon_o"
 abstract_port -ports "ast_pwst_h_o[aon_pok]" -scope cdc -clock "clk_src_aon_o" -related_ports "main_pd_ni"
 abstract_port -ports "ast_pwst_h_o[main_pok]" -scope cdc -clock "clk_src_aon_o" -combo yes -related_ports "main_pd_ni"
-abstract_port -ports "flash_power_down_h_o" -scope cdc -clock "clk_src_aon_o"
+abstract_port -ports "rram_power_down_h_o" -scope cdc -clock "clk_src_aon_o"
 abstract_port -ports "otp_power_seq_h_o" -scope cdc -clock "clk_src_aon_o"
 abstract_port -ports "clk_src_aon_val_o" -scope cdc -clock SG_VIRT_OUT_20
 abstract_port -ports "clk_src_sys_val_o" -scope cdc -clock SG_VIRT_OUT_83
@@ -444,8 +444,8 @@ abstract_interface_port -name "ast_pwst_o" -definition "output ast_pkg :: ast_pw
 abstract_interface_port -name "ast_pwst_h_o" -definition "output ast_pkg :: ast_pwst_t ast_pwst_h_o;"
 abstract_interface_port -name "main_pd_ni" -definition "input main_pd_ni; "
 abstract_interface_port -name "main_env_iso_en_i" -definition "input main_env_iso_en_i; "
-abstract_interface_port -name "flash_power_down_h_o" -definition "output logic flash_power_down_h_o; "
-abstract_interface_port -name "flash_power_ready_h_o" -definition "output logic flash_power_ready_h_o; "
+abstract_interface_port -name "rram_power_down_h_o" -definition "output logic rram_power_down_h_o; "
+abstract_interface_port -name "rram_disable_o" -definition "output logic rram_disable_o; "
 abstract_interface_port -name "otp_power_seq_i" -definition "input [1:0] otp_power_seq_i; "
 abstract_interface_port -name "otp_power_seq_h_o" -definition "output logic [1:0] otp_power_seq_h_o; "
 abstract_interface_port -name "clk_src_sys_en_i" -definition "input clk_src_sys_en_i; "
@@ -584,8 +584,8 @@ block_file_decompiled_start
     input -name "io_clk_byp_req_i" -clock "ast.clk_ast_tlul_i"
     output -name "tl_o"  -clock "ast.clk_ast_tlul_i"
     output -name "ast_init_done_o"  -clock "ast.clk_ast_tlul_i"
-    output -name "ast.flash_power_down_h_o" -clock "ast.clk_src_aon_o"
-    output -name "ast.flash_power_ready_h_o" -clock "ast.clk_src_aon_o"
+    output -name "ast.rram_power_down_h_o" -clock "ast.clk_src_aon_o"
+    output -name "ast.rram_disable_o" -clock "ast.clk_src_aon_o"
     output -name "ast.otp_power_seq_h_o" -clock "ast.clk_src_aon_o"
     output -name "clk_src_sys_val_o" -clock "ast.clk_src_sys_o"
     output -name "clk_src_aon_val_o" -clock "ast.clk_src_aon_o"

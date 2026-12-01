@@ -36,8 +36,8 @@ module rglts_pdm_3p3v (
   output logic vcc_pok_str_h_o,            // VCC Exist Stretched @3.3V
   output logic vcc_pok_str_1p1_h_o,        // VCC Exist Stretched @3.3V for BE 1.1v (UPF issue)
   output logic deep_sleep_h_o,             // Deep Sleep (main regulator & switch are off) @3.3v
-  output logic flash_power_down_h_o,       //
-  output logic flash_power_ready_h_o,      //
+  output logic rram_power_down_h_o,       // RRAM Power Down
+  output logic rram_disable_o,            // RRAM Disable
   output logic [2-1:0] otp_power_seq_h_o   // MMR0,24 masked by PDM, out (VCC)
 );
 
@@ -391,11 +391,14 @@ end
 
 
 ///////////////////////////////////////
-// Flash
+// RRAM
 ///////////////////////////////////////
 // fla_pdm_h = !(rglssm_vcmon || rglssm_brout);
-assign flash_power_down_h_o  = scan_mode_h_i || fla_pdm_h;
-assign flash_power_ready_h_o = vcc_pok_h_i;
+// The RRAM is powered down at deep-sleep entry and at VCC brown-out.
+assign rram_power_down_h_o = scan_mode_h_i || fla_pdm_h || !vcc_pok_h_i;
+// TODO: Drive rram_disable_o from the AST power sequencing.
+// It must be asserted together with rram_power_down_h_o at brown-out.
+assign rram_disable_o      = 1'b0;
 
 
 ///////////////////////////////////////
