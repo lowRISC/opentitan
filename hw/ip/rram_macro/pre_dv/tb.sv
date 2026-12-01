@@ -39,6 +39,7 @@ module tb;
   prim_mubi_pkg::mubi4_t scanmode;
   logic scan_en, scan_rst_n;
   logic rram_analog_pd_en;
+  logic rram_power_down_h;
 
   // rram_analog defaults to a weak pull-down, idle unless a vendor-specific test drives it
   // from run_vendor_tests().
@@ -49,7 +50,11 @@ module tb;
   initial begin
     clk = '0;
     rst_n = '0;
-    #100ns;
+    // Like the AST, power up the RRAM before the reset is released.
+    rram_power_down_h = 1'b1;
+    #50ns;
+    rram_power_down_h = 1'b0;
+    #50ns;
     rst_n = 1'b1;
 
     forever begin
@@ -261,6 +266,7 @@ module tb;
     .scan_rst_ni        (scan_rst_n),
     .rram_analog_io     (rram_analog),
     .rram_analog_pd_en_o(rram_analog_pd_en),
+    .rram_power_down_h_i(rram_power_down_h),
     .prim_tl_i          (prim_tl_h2d),
     .prim_tl_o          (prim_tl_d2h)
   );
