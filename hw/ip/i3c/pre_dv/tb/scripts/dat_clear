@@ -1,0 +1,10 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Clear the DAT to all zeros.
+=xaddr:DAT
+.dat_clear_loop
+w:xaddr:f:0
+=xaddr:+xaddr,4
+b:<xaddr,+DAT,0x100:dat_clear_loop

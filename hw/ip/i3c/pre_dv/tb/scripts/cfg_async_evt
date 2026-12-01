@@ -1,0 +1,16 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// TODO: Nascent testing of async events on the Target side.
+`i:scripts/ports
+// Enable Target.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+C:TARG_CONTROL:1
+// Enable the reporting of Bus Events.
+W:TARG_ASYNC_EVT_CONTROL:f:20
+//
+#13000
+// TODO: Manual inspection of Async Event Queue behaviour.
+x

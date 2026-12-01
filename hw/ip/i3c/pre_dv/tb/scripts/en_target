@@ -1,0 +1,16 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Supply target address configuration.
+W:TARG_ADDR_0:f:801b0000
+// Enable Target functionality.
+W:TARG_CONTROL:f:1
+// Reconfigure the Tx Data buffers and Tx Desc queues to use all available space.
+W:TARG_TXBUF_CONFIG_0:f:024f01d0
+W:TARG_TXBUF_CONFIG_1:f:02cf0250
+W:TARG_TXDESC_CONFIG_0:f:03bf03b0
+W:TARG_TXDESC_CONFIG_1:f:03cf03c0
+// Enable two Virtual Targets.
+W:TARG_ENABLE:f:3
+C:TARG_CONTROL:1

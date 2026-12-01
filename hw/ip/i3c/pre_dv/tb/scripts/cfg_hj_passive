@@ -1,0 +1,24 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Test polling on an inactive bus; supports Passive Hot-Join Targets.
+// TODO: Presently we expect a NACK in response; this is not a good test of the FSM when there
+// is actually an ACKing device at 7'h77...we must be able to discard the rx data and response.
+`i:scripts/ports
+// Reprogram the Polling timer interval to shorten the simulation time.
+r:INTERVAL_TIME2:=tm
+// Leave a cycle for read data.
+#1
+=tm:&tm,0xffff00ff
+=tm:|tm,0x8800
+w:INTERVAL_TIME2:f:tm
+// Enable the Controller.
+w:HC_CONTROL:f:80000000
+// Create some bus activity.
+w:PHY_CONFIG:f:89700003
+w:PHY_CONFIG:f:0
+// Enable polling.
+w:BUS_CONTROL:f:80000000
+#1ms
+exit

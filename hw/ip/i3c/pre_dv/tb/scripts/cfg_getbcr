@@ -1,0 +1,58 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// GETBCR - Get Bus Characteristics Register
+// - issue GETBCR Direct Read as a very basic test of Target-side CCC handling.
+
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl:W:PIO_CONTROL:f:3
+// Enable the Target functionality.
+t:ttarg
+`i:scripts/en_target
+// Enable the Host Controller.
+t:tctrl
+w:HC_CONTROL:f:80000000
+// Supply target address configuration; this replaces the default from en_target.
+t:ttarg:W:TARG_ADDR_0:f:806a0000
+w:TARG_ADDR_1:f:802b0000
+// Set up the Target characteristics.
+// BCR: 0xbc DCR: 0xdc PID: 0fe987654321
+w:TARG_CHAR_0:f:bcdc0fe9
+w:TARG_PID_LO_0:f:87654321
+// Populate the first DAT entry; we want to read from 6a which is the
+// first OT I3C Target. Parity bit set to 1.
+t:tctrl
+w:DAT:f:00ea0000
+w:+DAT,4:f:00000000
+// Populate the final DAT entry; we want to read from 2b which is the
+// second OT I3C. Parity bit set to 1.
+w:+DAT,f8:f:00ab0000
+w:+DAT,fc:f:00000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+t:ttarg
+uf:60us:TARG_STATUS:20000000:20000000
+t:tctrl
+// Read the single BCR byte from the first Target.
+// - this is a 'dual phase' Command Descriptor, yielding a write phase and then a read phase.
+w:COMMAND_QUEUE_PORT:f:e000c700
+w:COMMAND_QUEUE_PORT:f:00010000
+// Read the single BCR byte from the second Target.
+// - ditto above comment.
+w:COMMAND_QUEUE_PORT:f:e01fc700
+w:COMMAND_QUEUE_PORT:f:00010000
+// We're expecting to receive two Response Descriptors.
+uf:10us:QUEUE_STATUS_LEVEL:0000ff00:00000200
+// We're expecting to receive two DWORDs of data; one for each descriptor.
+c:DATA_BUFFER_STATUS_LEVEL:0280
+// Check the BCR values that we have read.
+// - the first Target was programmed explicitly with '0xbc'
+c:XFER_DATA_PORT:bc
+// - the second still has its reset default of '0x3e'
+c:XFER_DATA_PORT:3e
+#16
+// Terminate simulation.
+x
