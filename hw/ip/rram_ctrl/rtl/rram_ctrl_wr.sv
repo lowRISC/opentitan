@@ -36,7 +36,8 @@ module rram_ctrl_wr import rram_ctrl_pkg::*; (
   output logic                    rram_last_o, // last beat of a write
   input  logic                    rram_done_i,
   input  logic                    rram_mp_err_i,
-  input  logic                    rram_wr_intg_err_i
+  input  logic                    rram_wr_intg_err_i,
+  input  logic                    rram_wr_macro_err_i // RRAM reported a failed write
 );
 
   // SEC_CM: CTRL.FSM.SPARSE
@@ -140,7 +141,7 @@ module rram_ctrl_wr import rram_ctrl_pkg::*; (
 
           if (wr_done) begin
             op_err_d.mp_err = rram_mp_err_i;
-            op_err_d.wr_err = rram_wr_intg_err_i;
+            op_err_d.wr_err = rram_wr_intg_err_i | rram_wr_macro_err_i;
             fifo_rready_o   = 1'b1;
 
             if (cnt_hit) begin

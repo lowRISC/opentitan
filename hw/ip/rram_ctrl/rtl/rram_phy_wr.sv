@@ -20,6 +20,9 @@
 // a page boundary, in which case a write operation is inserted.
 //
 // The minimum transfer length of a write operation is one RRAM word (128b).
+//
+// Store buffer and array write errors reported by the RRAM are returned (err_o) with the done of
+// step 4.
 
 `include "prim_assert.sv"
 
@@ -38,6 +41,7 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
   input  logic [BusFullWidth-1:0] data_i,
   input  logic                    last_i,
   output logic                    done_o,
+  output logic                    err_o,  // RRAM reported a failed write
   output logic                    busy_o,
   // Scrambling module connections
   output scramble_req_t           scramble_req_o,
@@ -51,6 +55,7 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
   output logic                    ecc_en_o,
   input  logic                    ack_i,  // request has been accepted by RRAM
   input  logic                    done_i, // request has been completed
+  input  logic                    err_i,  // request has failed
   // Error signals
   output logic                    fsm_err_o,
   output logic                    cnt_err_o,
@@ -123,6 +128,11 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
   logic data_intg_err_q, data_intg_err_d;
   logic busy_d, busy_q;
 
+  // Set while a store buffer write accepted by the RRAM has not completed yet.
+  logic sb_wr_pending_d, sb_wr_pending_q;
+  // Collects errors the RRAM reported for the store buffer and array writes of a transaction.
+  logic macro_err_d, macro_err_q;
+
   logic ecc_en_d, ecc_en_q;
 
   // use the tlul integrity module directly for bus integrity
@@ -177,7 +187,12 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
 
     ack_o     = 1'b0;
     done_o    = 1'b0;
+    err_o     = 1'b0;
     fsm_err_o = 1'b0;
+
+    // The RRAM completes a store buffer write after it has been accepted.
+    // Its error is kept until the array write of the current transaction completes.
+    macro_err_d = macro_err_q | (sb_wr_pending_q & done_i & err_i);
 
     word_cnt_en  = 1'b0;
     word_cnt_clr = 1'b0;
@@ -248,16 +263,17 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
           if (ack_i) begin
             // Clear data from local buffer
             packed_data_d = '0;
-            done_o        = 1'b1;
             word_cnt_en   = 1'b1;
             // Write data when
             // - last packet was received
             // - the store buffer is full
             // - the last word of a page is written
+            // The beat only completes once the array write is done, see StWriteWait.
             if (last_q || (word_cnt_q == MaxWrWords - 1) || (addr_q[WordW-1:0] == '1)) begin
               busy_d  = 1'b1;
               state_d = StWrite;
             end else begin
+              done_o  = 1'b1;
               state_d = StIdle;
             end
           end
@@ -275,12 +291,15 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
         end
       end
 
-      // Wait for write_done
+      // Wait for the array write to finish and complete the beat that triggered it
       StWriteWait: begin
         if (done_i) begin
           state_d      = StIdle;
           busy_d       = 1'b0;
           word_cnt_clr = 1'b1;
+          done_o       = 1'b1;
+          err_o        = macro_err_q | err_i;
+          macro_err_d  = 1'b0;
         end
       end
 
@@ -297,13 +316,15 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      packed_data_q <= '0;
-      mask_q        <= '0;
-      addr_q        <= '0;
-      ecc_en_q      <= 1'b1;
-      part_q        <= RramPartData;
-      busy_q        <= 1'b0;
-      last_q        <= 1'b0;
+      packed_data_q   <= '0;
+      mask_q          <= '0;
+      addr_q          <= '0;
+      ecc_en_q        <= 1'b1;
+      part_q          <= RramPartData;
+      busy_q          <= 1'b0;
+      last_q          <= 1'b0;
+      sb_wr_pending_q <= 1'b0;
+      macro_err_q     <= 1'b0;
     end else begin
       packed_data_q <= packed_data_d;
       mask_q        <= mask_d;
@@ -314,8 +335,15 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
       if (ack_o) begin
         last_q <= last_i;
       end
+      sb_wr_pending_q <= sb_wr_pending_d;
+      macro_err_q     <= macro_err_d;
     end
   end
+
+  // A store buffer write is pending from its acceptance until the RRAM reports done.
+  // The RRAM only accepts the next request after it has completed the previous one.
+  assign sb_wr_pending_d = (wr_req_o & ~wr_last_o & ack_i) ? 1'b1 :
+                           done_i                          ? 1'b0 : sb_wr_pending_q;
 
   assign busy_o = busy_q;
 
@@ -327,5 +355,9 @@ module rram_phy_wr import rram_ctrl_pkg::*; (
   /////////////////////////////////
   // Assertions
   /////////////////////////////////
+
+  // The RRAM only accepts a new request after it has completed the previous one.
+  // sb_wr_pending_d relies on this.
+  `ASSERT(AckDoneExclusive_A, ack_i |-> !done_i)
 
 endmodule // rram_phy_wr

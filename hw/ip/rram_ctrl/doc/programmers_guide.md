@@ -255,7 +255,7 @@ When a controller operation completes with [`OP_STATUS.err`](registers.md#op_sta
 | `op_err` | Operation rejected without accessing the RRAM: undefined `CONTROL.OP`, operation started before initialization completed or while software access is disabled for RMA entry, or a write or Rewrite that does not cover whole RRAM words (see [`ERR_CODE.op_err`](registers.md#err_code)) |
 | `mp_err` | Memory protection violation, including a Rewrite rejected by [`DIS.DIS_*_REWRITE`](#disabling-rewrite-operations) |
 | `rd_err` | RRAM read error (ECC or integrity failure) |
-| `wr_err` | RRAM write error |
+| `wr_err` | RRAM write error (integrity failure, or a failed store buffer or array write reported by the RRAM) |
 
 [`ERR_ADDR`](registers.md#err_addr) records the address at which the first error was encountered.
 For multi-word operations, the controller aborts at the first error but the FIFO may still contain partially valid data.
