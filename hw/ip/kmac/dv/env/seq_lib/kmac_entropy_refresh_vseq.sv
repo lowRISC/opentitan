@@ -12,6 +12,9 @@ class kmac_entropy_refresh_vseq extends kmac_app_with_partial_data_vseq;
   `uvm_object_new
 
   constraint entropy_refresh_c {
+    // 0 disables the refresh. Each hash adds at most one to the count, so from a cleared count a
+    // threshold above num_trans is not reached.
+    hash_threshold dist {0 :/ 1, [1:num_trans] :/ 1, [num_trans + 1:$] :/ 1};
     hash_cnt_clr dist {0 :/ 19, 1 :/ 1};
     entropy_req  dist {0 :/ 19, 1 :/ 1};
   }
