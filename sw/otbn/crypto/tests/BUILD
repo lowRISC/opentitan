@@ -878,6 +878,7 @@ otbn_sim_test(
     srcs = [
         "rsa_miller_rabin_test.s",
     ],
+    tags = ["nightly"],  # slow, do not run in CI
     testcase = "rsa_miller_rabin_test.hjson",
     deps = [
         "//sw/otbn/crypto:gcd",
@@ -894,6 +895,7 @@ otbn_sim_test(
     srcs = [
         "rsa_miller_rabin_negative_test.s",
     ],
+    tags = ["nightly"],  # slow, do not run in CI
     testcase = "rsa_miller_rabin_negative_test.hjson",
     deps = [
         "//sw/otbn/crypto:gcd",
@@ -910,6 +912,7 @@ otbn_sim_test(
     srcs = [
         "rsa_2048_check_modulus_test.s",
     ],
+    tags = ["nightly"],  # slow, do not run in CI
     testcase = "rsa_2048_check_modulus_test.hjson",
     deps = [
         "//sw/otbn/crypto:gcd",
@@ -926,6 +929,7 @@ otbn_sim_test(
     srcs = [
         "rsa_2048_check_modulus_test.s",
     ],
+    tags = ["nightly"],  # slow, do not run in CI
     testcase = "rsa_2048_check_modulus_negative_test.hjson",
     deps = [
         "//sw/otbn/crypto:gcd",
@@ -962,6 +966,7 @@ otbn_sim_test(
     srcs = [
         "rsa_primality_negative_test.s",
     ],
+    tags = ["nightly"],  # slow, do not run in CI
     testcase = "rsa_primality_negative_test.hjson",
     deps = [
         "//sw/otbn/crypto:div",
@@ -1015,6 +1020,7 @@ otbn_sim_test(
     srcs = [
         "rsa_1024_dec_test.s",
     ],
+    tags = ["nightly"],  # slow, do not run in CI
     testcase = "rsa_1024_dec_test.hjson",
     deps = [
         "//sw/otbn/crypto:modexp",
@@ -1042,6 +1048,7 @@ otbn_sim_test(
     srcs = [
         "rsa_2048_dec_test.s",
     ],
+    tags = ["nightly"],  # slow, do not run in CI
     testcase = "rsa_2048_dec_test.hjson",
     deps = [
         "//sw/otbn/crypto:modexp",
