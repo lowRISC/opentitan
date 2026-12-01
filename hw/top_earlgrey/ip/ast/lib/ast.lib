@@ -44331,7 +44331,7 @@ pin("main_env_iso_en_i") {
 	original_pin : main_env_iso_en_i;
 } /* end of pin main_env_iso_en_i */
 
-pin("flash_power_down_h_o") {
+pin("rram_power_down_h_o") {
 	direction : output ;
 	max_transition : 3.720000 ;
 	min_transition : 0.000000 ;
@@ -44341,7 +44341,7 @@ pin("flash_power_down_h_o") {
 	capacitance : 0.004062 ;
 
 	/* Other user defined attributes. */
-	original_pin : flash_power_down_h_o;
+	original_pin : rram_power_down_h_o;
 	timing () {
 		related_pin : "clk_ast_tlul_i" ;
 		timing_type : rising_edge ;
@@ -44382,7 +44382,7 @@ pin("flash_power_down_h_o") {
 				  "0.054518, 0.105901, 0.199326, 0.496289, 1.444364");
 		}
 
-	} /* end of arc clk_ast_tlul_i_flash_power_down_h_o_redg*/
+	} /* end of arc clk_ast_tlul_i_rram_power_down_h_o_redg*/
 
 	timing () {
 		min_delay_flag : true ;
@@ -44425,7 +44425,7 @@ pin("flash_power_down_h_o") {
 				  "0.054513, 0.105887, 0.199332, 0.496290, 1.444358");
 		}
 
-	} /* end of arc clk_ast_tlul_i_flash_power_down_h_o_redg_min*/
+	} /* end of arc clk_ast_tlul_i_rram_power_down_h_o_redg_min*/
 
 	timing () {
 		related_pin : "padmux2ast_i[4]" ;
@@ -44468,7 +44468,7 @@ pin("flash_power_down_h_o") {
 				  "0.054518, 0.105901, 0.199326, 0.496289, 1.444364");
 		}
 
-	} /* end of arc padmux2ast_i[4]_flash_power_down_h_o_una*/
+	} /* end of arc padmux2ast_i[4]_rram_power_down_h_o_una*/
 
 	timing () {
 		min_delay_flag : true ;
@@ -44512,11 +44512,11 @@ pin("flash_power_down_h_o") {
 				  "0.054518, 0.105901, 0.199326, 0.496289, 1.444364");
 		}
 
-	} /* end of arc padmux2ast_i[4]_flash_power_down_h_o_una_min*/
+	} /* end of arc padmux2ast_i[4]_rram_power_down_h_o_una_min*/
 
-} /* end of pin flash_power_down_h_o */
+} /* end of pin rram_power_down_h_o */
 
-pin("flash_power_ready_h_o") {
+pin("rram_disable_o") {
 	direction : output ;
 	max_transition : 3.720000 ;
 	min_transition : 0.000000 ;
@@ -44526,8 +44526,8 @@ pin("flash_power_ready_h_o") {
 	capacitance : 0.004062 ;
 
 	/* Other user defined attributes. */
-	original_pin : flash_power_ready_h_o;
-} /* end of pin flash_power_ready_h_o */
+	original_pin : rram_disable_o;
+} /* end of pin rram_disable_o */
 bus ( otp_power_seq_i ) {
 
 	bus_type  : BUS2_type5 ;
