@@ -104,6 +104,8 @@ class chip_env extends cip_base_env #(
     // already been created and initialised by the test object's build_phase) as a cfg object.
     m_rom_ctrl_env = rom_ctrl_env_pkg::rom_ctrl_env::type_id::create("m_rom_ctrl_env", this);
     m_rom_ctrl_env.cfg = cfg.m_rom_ctrl_env_cfg;
+    // dv_base_test reads the en_scb plusarg into the chip cfg only, so copy it to the rom_ctrl env.
+    cfg.m_rom_ctrl_env_cfg.en_scb = cfg.en_scb;
 
     // dut spi host, tb spi device
     foreach (m_spi_device_agents[i]) begin
