@@ -34,7 +34,6 @@ module earlgrey_pd_aon #(
   parameter bit SecSramCtrlRetZeroInit = 0
 ) (
   // Inter-module Signal External type
-  output ast_pkg::ast_obs_ctrl_t       ast_obs_ctrl_o,
   input  prim_mubi_pkg::mubi4_t       ast_init_done_i,
   output prim_esc_pkg::esc_rx_t       alert_handler_esc_rx_o,
   input  prim_esc_pkg::esc_tx_t       alert_handler_esc_tx_i,
@@ -674,7 +673,7 @@ module earlgrey_pd_aon #(
     .dft_strap_test_i(pinmux_dft_strap_test),
     .lc_dft_en_i(lc_ctrl_lc_dft_en_i),
     .obs_i(ast_obs_i),
-    .obs_ctrl_o(ast_obs_ctrl_o),
+    .obs_ctrl_o(),
     .flash_bist_en_o(),
     .dft_scan_md_o(scanmode_o),
     .scan_shift_en_o(scan_en_o),

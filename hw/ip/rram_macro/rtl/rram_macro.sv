@@ -33,10 +33,7 @@ module rram_macro #(
   input logic                  scan_en_i,
   input logic                  scan_rst_ni,
   inout wire                   rram_analog_io,
-  output logic                 rram_analog_pd_en_o,
-  // Observability
-  input ast_pkg::ast_obs_ctrl_t obs_ctrl_i,
-  output logic [7:0]            rram_obs_o
+  output logic                 rram_analog_pd_en_o
 );
 
   import rram_macro_reg_pkg::*;
@@ -155,9 +152,6 @@ module rram_macro #(
 
   assign rram_macro_o.fatal_err = intg_err | fsm_err;
   assign rram_macro_o.recov_err = 1'b0;
-
-  logic unused_obs;
-  assign unused_obs = |obs_ctrl_i;
 
   /////////////////////////////////////
   // open-source RRAM implementation //
@@ -337,8 +331,6 @@ module rram_macro #(
   logic [7:0]  rand_val_write;
   logic        rand_ack;
   logic        lfsr_en_d, lfsr_en_q;
-
-  assign rram_obs_o = '0;
 
   // counters
   always_ff @(posedge clk_i or negedge rst_ni) begin

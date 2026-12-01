@@ -7359,13 +7359,7 @@
           width: 1
           partition: secondary
           inst_name: ast
-          default: ""
-          end_idx: -1
-          top_type: broadcast
-          top_signame: ast_obs_ctrl
           index: -1
-          external: true
-          conn_type: false
         }
         {
           name: flash_bist_en
@@ -8489,32 +8483,6 @@
           index: -1
           external: true
           conn_type: false
-        }
-        {
-          name: obs_ctrl
-          desc: AST observability control signals.
-          struct: ast_obs_ctrl
-          package: ast_pkg
-          type: uni
-          act: rcv
-          width: 1
-          inst_name: rram_macro
-          default: ""
-          domain: Main
-          top_signame: ast_obs_ctrl
-          index: -1
-          external: true
-          conn_type: false
-        }
-        {
-          name: rram_obs
-          desc: AST observability bus.
-          struct: logic
-          type: uni
-          act: req
-          width: 8
-          inst_name: rram_macro
-          index: -1
         }
         {
           name: rram_analog
@@ -13283,10 +13251,6 @@
   {
     connect:
     {
-      ast.obs_ctrl:
-      [
-        rram_macro.obs_ctrl
-      ]
       ast.adc:
       [
         adc_ctrl.adc
@@ -24265,18 +24229,6 @@
         default: "'0"
       }
       {
-        package: ast_pkg
-        struct: ast_obs_ctrl
-        domain: chip
-        signame: ast_obs_ctrl
-        width: 1
-        type: uni
-        end_idx: -1
-        act: req
-        suffix: ""
-        default: ast_pkg::AST_OBS_CTRL_DEFAULT
-      }
-      {
         package: prim_mubi_pkg
         struct: mubi4
         domain: chip
@@ -32093,13 +32045,7 @@
         width: 1
         partition: secondary
         inst_name: ast
-        default: ""
-        end_idx: -1
-        top_type: broadcast
-        top_signame: ast_obs_ctrl
         index: -1
-        external: true
-        conn_type: false
       }
       {
         name: flash_bist_en
@@ -32841,32 +32787,6 @@
         index: -1
         external: true
         conn_type: false
-      }
-      {
-        name: obs_ctrl
-        desc: AST observability control signals.
-        struct: ast_obs_ctrl
-        package: ast_pkg
-        type: uni
-        act: rcv
-        width: 1
-        inst_name: rram_macro
-        default: ""
-        domain: Main
-        top_signame: ast_obs_ctrl
-        index: -1
-        external: true
-        conn_type: false
-      }
-      {
-        name: rram_obs
-        desc: AST observability bus.
-        struct: logic
-        type: uni
-        act: req
-        width: 8
-        inst_name: rram_macro
-        index: -1
       }
       {
         name: rram_analog
@@ -36355,46 +36275,6 @@
     ]
     external:
     [
-      {
-        package: ast_pkg
-        struct: ast_obs_ctrl
-        domain: Aon
-        inter_pd: true
-        signame: ast_obs_ctrl_o
-        signame_chip:
-        {
-          asic: ast_obs_ctrl
-          verilator: ast_obs_ctrl
-          cw340: ast_obs_ctrl
-        }
-        width: 1
-        type: uni
-        default: ""
-        direction: out
-        conn_type: false
-        index: -1
-        netname: ast_obs_ctrl
-      }
-      {
-        package: ast_pkg
-        struct: ast_obs_ctrl
-        domain: Main
-        inter_pd: true
-        signame: ast_obs_ctrl_i
-        signame_chip:
-        {
-          asic: ast_obs_ctrl
-          verilator: ast_obs_ctrl
-          cw340: ast_obs_ctrl
-        }
-        width: 1
-        type: uni
-        default: ""
-        direction: in
-        conn_type: false
-        index: -1
-        netname: ast_obs_ctrl
-      }
       {
         package: prim_mubi_pkg
         struct: mubi4

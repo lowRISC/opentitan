@@ -127,9 +127,7 @@ module tb;
     .scan_rst_ni        (1'b0),
     .rram_analog_io     (rram_analog),
     .prim_tl_i          (tl_prim_if.h2d),
-    .prim_tl_o          (tl_prim_if.d2h),
-    .obs_ctrl_i         ('0),
-    .rram_obs_o         ()
+    .prim_tl_o          (tl_prim_if.d2h)
   );
 
   // TODO(#31287): connect to something meaningful
