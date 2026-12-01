@@ -35,6 +35,8 @@ module earlgrey_pd_aon #(
 ) (
   // Inter-module Signal External type
   output ast_pkg::ast_obs_ctrl_t       ast_obs_ctrl_o,
+  output logic       ast_rram_power_down_h_o,
+  output logic       ast_rram_disable_o,
   input  prim_mubi_pkg::mubi4_t       ast_init_done_i,
   output prim_esc_pkg::esc_rx_t       alert_handler_esc_rx_o,
   input  prim_esc_pkg::esc_tx_t       alert_handler_esc_tx_i,
@@ -664,8 +666,8 @@ module earlgrey_pd_aon #(
     .io_pwr_st_o(ast_io_pwr_st),
     .pwrmgr_i(pwrmgr_pwr_ast_req),
     .pwrmgr_o(pwrmgr_pwr_ast_rsp),
-    .flash_power_down_h_o(),
-    .flash_power_ready_h_o(),
+    .rram_power_down_h_o(ast_rram_power_down_h_o),
+    .rram_disable_o(ast_rram_disable_o),
     .otp_power_seq_i('0),
     .otp_power_seq_h_o(),
     .clk_src_aon_o(ast_clk_src_aon),
