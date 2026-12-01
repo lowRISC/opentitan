@@ -1045,7 +1045,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             // Mask out the kmac_state FSM information because the SCB is not cycle accurate to
             // track in which SHA state does the error happen.
             kmac_pkg::err_t err_chk_mask = '1;
-            err_chk_mask.info[kmac_st_idx +: 2] = 0;
+            err_chk_mask.info[kmac_st_idx +: 3] = 0;
             // ICEBOX: add some direct sequence to check this error information.
             do_read_check = 0;
             `DV_CHECK_EQ(csr.get_mirrored_value() & err_chk_mask, item.d_data & err_chk_mask,
