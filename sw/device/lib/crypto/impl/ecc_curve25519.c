@@ -8,6 +8,7 @@
 #include "sw/device/lib/crypto/drivers/entropy.h"
 #include "sw/device/lib/crypto/drivers/hmac.h"
 #include "sw/device/lib/crypto/impl/cmvp.h"
+#include "sw/device/lib/crypto/impl/config_internal.h"
 #include "sw/device/lib/crypto/impl/ecc/curve25519.h"
 #include "sw/device/lib/crypto/impl/hash.h"
 #include "sw/device/lib/crypto/impl/keyblob.h"
@@ -495,8 +496,11 @@ static status_t ed25519_pct_verify(const otcrypto_blinded_key_t *private_key,
 
 otcrypto_status_t otcrypto_ed25519_keygen(
     otcrypto_blinded_key_t *private_key, otcrypto_unblinded_key_t *public_key) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ED25519_KEYGEN);
   HARDENED_TRY(otcrypto_ed25519_keygen_async_start(private_key));
-  return otcrypto_ed25519_keygen_async_finalize(private_key, public_key);
+  HARDENED_TRY(otcrypto_ed25519_keygen_async_finalize(private_key, public_key));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ed25519_public_key_from_private(
@@ -636,6 +640,7 @@ otcrypto_status_t otcrypto_ed25519_sign_verify(
     const otcrypto_unblinded_key_t *public_key,
     const otcrypto_const_byte_buf_t *input_message,
     otcrypto_eddsa_sign_mode_t sign_mode, otcrypto_word32_buf_t *signature) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ED25519_SIGN_VERIFY);
   // Signature generation.
   HARDENED_TRY(
       otcrypto_ed25519_sign(private_key, input_message, sign_mode, signature));
@@ -649,6 +654,7 @@ otcrypto_status_t otcrypto_ed25519_sign_verify(
 
   // Trap if signature verification failed.
   HARDENED_CHECK_EQ(verification_result, kHardenedBoolTrue);
+  otcrypto_cmvp_end_service();
   return OTCRYPTO_OK;
 }
 
@@ -1003,23 +1009,33 @@ otcrypto_status_t otcrypto_ed25519_verify_async_finalize(
 
 otcrypto_status_t otcrypto_x25519_keygen(otcrypto_blinded_key_t *private_key,
                                          otcrypto_unblinded_key_t *public_key) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_X25519_KEYGEN);
   HARDENED_TRY(otcrypto_x25519_keygen_async_start(private_key));
-  return otcrypto_x25519_keygen_async_finalize(private_key, public_key);
+  HARDENED_TRY(otcrypto_x25519_keygen_async_finalize(private_key, public_key));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_x25519_public_key_from_private(
     const otcrypto_blinded_key_t *private_key,
     otcrypto_unblinded_key_t *public_key) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_X25519_PUBLIC_KEY_FROM_PRIVATE);
   HARDENED_TRY(
       otcrypto_x25519_public_key_from_private_async_start(private_key));
-  return otcrypto_x25519_public_key_from_private_async_finalize(public_key);
+  HARDENED_TRY(
+      otcrypto_x25519_public_key_from_private_async_finalize(public_key));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_x25519(const otcrypto_blinded_key_t *private_key,
                                   const otcrypto_unblinded_key_t *public_key,
                                   otcrypto_blinded_key_t *shared_secret) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_X25519);
   HARDENED_TRY(otcrypto_x25519_async_start(private_key, public_key));
-  return otcrypto_x25519_async_finalize(shared_secret);
+  HARDENED_TRY(otcrypto_x25519_async_finalize(shared_secret));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_x25519_keygen_async_start(
@@ -1249,7 +1265,7 @@ otcrypto_status_t otcrypto_curve25519_private_key_import(
                                    private_key->config, private_key->keyblob));
 
   private_key->checksum = otcrypto_integrity_blinded_checksum(private_key);
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_curve25519_private_key_export(
@@ -1299,5 +1315,5 @@ otcrypto_status_t otcrypto_curve25519_private_key_export(
   HARDENED_TRY(hardened_memcpy(share1->data, keyblob_share1,
                                kCurve25519KeyblobShareWords));
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }

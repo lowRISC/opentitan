@@ -14,6 +14,10 @@ uint8_t otcrypto_cmvp_enter(otcrypto_cmvp_service_indicator_t indicator) {
     if (state->cmvp_call_depth == 0) {
       state->cmvp_service_indicator = (uint8_t)indicator;
     }
+    if (state->cmvp_call_depth == UINT8_MAX) {
+      state->cmvp_service_indicator = (uint8_t)kOtcryptoCmvpNotApprovedService;
+      return 0;
+    }
     state->cmvp_call_depth++;
     return state->cmvp_call_depth;
   }
@@ -26,7 +30,7 @@ void otcrypto_cmvp_cleanup(const uint8_t *expected_depth) {
   }
   crypto_state_t *state = NULL;
   if (status_ok(read_state_pointer(&state)) && state != NULL) {
-    if (state->cmvp_call_depth >= *expected_depth) {
+    if (state->cmvp_call_depth != (uint8_t)(*expected_depth - 1)) {
       state->cmvp_service_indicator = (uint8_t)kOtcryptoCmvpNotApprovedService;
     }
     state->cmvp_call_depth = (uint8_t)(*expected_depth - 1);

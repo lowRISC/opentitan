@@ -13,6 +13,7 @@
 #include "sw/device/lib/crypto/drivers/otbn.h"
 #include "sw/device/lib/crypto/drivers/rv_core_ibex.h"
 #include "sw/device/lib/crypto/impl/cmvp.h"
+#include "sw/device/lib/crypto/impl/config_internal.h"
 #include "sw/device/lib/crypto/impl/state.h"
 #include "sw/device/lib/crypto/include/entropy_src.h"
 #include "sw/device/lib/crypto/include/self_integrity.h"
@@ -126,6 +127,53 @@ otcrypto_status_t otcrypto_init(otcrypto_key_security_level_t security_level,
   return OTCRYPTO_OK;
 }
 
+#ifdef FIPS_MODE
+
+static otcrypto_status_t eval_exit_checks_with_state(
+    crypto_state_t **state_out) {
+  crypto_state_t *state = NULL;
+
+  HARDENED_TRY(read_state_pointer(&state));
+
+  // Verify the entropy source before leaving.
+  HARDENED_TRY(otcrypto_entropy_health_test_config_check());
+
+  if (state->security_level != kOtcryptoKeySecurityLevelLow) {
+    if (read_alert_registers()) {
+      return OTCRYPTO_FATAL_ERR;
+    }
+  }
+
+  if (state_out != NULL) {
+    *state_out = state;
+  }
+  return OTCRYPTO_OK;
+}
+
+otcrypto_status_t eval_exit_non_service(otcrypto_status_t status) {
+  HARDENED_TRY(eval_exit_checks_with_state(NULL));
+  return status;
+}
+
+otcrypto_status_t otcrypto_eval_exit(otcrypto_status_t status) {
+  crypto_state_t *state = NULL;
+
+  HARDENED_TRY(eval_exit_checks_with_state(&state));
+
+  if (state != NULL) {
+    if (!status_ok(status)) {
+      state->cmvp_service_indicator = kOtcryptoCmvpNotApprovedService;
+    }
+    if (state->cmvp_call_depth > 0) {
+      state->cmvp_call_depth--;
+    }
+  }
+
+  return status;
+}
+
+#else  // !defined(FIPS_MODE)
+
 otcrypto_status_t otcrypto_eval_exit(otcrypto_status_t status) {
   crypto_state_t *state = NULL;
 
@@ -140,19 +188,10 @@ otcrypto_status_t otcrypto_eval_exit(otcrypto_status_t status) {
     }
   }
 
-#ifdef FIPS_MODE
-  if (state != NULL) {
-    if (!status_ok(status)) {
-      state->cmvp_service_indicator = kOtcryptoCmvpNotApprovedService;
-    }
-    if (state->cmvp_call_depth > 0) {
-      state->cmvp_call_depth--;
-    }
-  }
-#endif
-
   return status;
 }
+
+#endif  // FIPS_MODE
 
 uint8_t otcrypto_show_status(const otcrypto_state_t *state) {
   if (state == NULL) {
