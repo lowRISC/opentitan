@@ -25,8 +25,8 @@ module tb;
   int num_words;
   int errors = 0;
 
-  // Test/observability ports not exercised by the shared data-path tests below: JTAG, scan, BIST
-  // lifecycle gating, and AST observability.
+  // Test ports not exercised by the shared data-path tests below: JTAG, scan, BIST and lifecycle
+  // gating.
   // The JTAG inputs (cio_tck/tdi/tms) are driven by the vendor tests include.
   // They are packed into the dut's jtag struct below, with trst_n tied to the tb reset.
   logic cio_tck, cio_tdi, cio_tms, cio_tdo, cio_tdo_en;
@@ -38,8 +38,6 @@ module tb;
   lc_ctrl_pkg::lc_tx_t lc_nvm_debug_en;
   prim_mubi_pkg::mubi4_t scanmode;
   logic scan_en, scan_rst_n;
-  ast_pkg::ast_obs_ctrl_t obs_ctrl;
-  logic [7:0] rram_obs;
   logic rram_analog_pd_en;
 
   // rram_analog defaults to a weak pull-down, idle unless a vendor-specific test drives it
@@ -184,7 +182,6 @@ module tb;
     scanmode                = MuBi4False;
     scan_en                 = 1'b0;
     scan_rst_n              = 1'b0;
-    obs_ctrl                = '0;
 
     prim_tl_h2d.a_valid   = 1'b0;
     prim_tl_h2d.a_opcode  = tlul_pkg::PutFullData;
@@ -246,9 +243,7 @@ module tb;
     .rram_analog_io     (rram_analog),
     .rram_analog_pd_en_o(rram_analog_pd_en),
     .prim_tl_i          (prim_tl_h2d),
-    .prim_tl_o          (prim_tl_d2h),
-    .obs_ctrl_i         (obs_ctrl),
-    .rram_obs_o         (rram_obs)
+    .prim_tl_o          (prim_tl_d2h)
   );
 
   assign init_done = rram_macro_rsp.init_done;
