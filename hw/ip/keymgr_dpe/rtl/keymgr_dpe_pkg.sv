@@ -342,7 +342,7 @@ package keymgr_dpe_pkg;
 
   typedef enum logic [2:0] {
     SlotUpdateIdle,
-    SlotDestRandomize,
+    SlotRandomizeAll,
     SlotLoadRoot,
     SlotLoadSecondaryRoot,
     SlotLoadFromKmac,
