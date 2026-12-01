@@ -3,10 +3,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load(
-    "//rules/opentitan:defs.bzl",
-    "opentitan_test",
-)
-load(
     "//rules:const.bzl",
     "CONST",
 )
@@ -67,9 +63,23 @@ JITTER_TESTCASES = [
         fpga = testcase["fpga"],
         local_defines = testcase["defines"],
         deps = [
-            "//hw/top:top_lib",
+            "//hw/top:clkmgr_c_regs",
+            "//hw/top/dt",
+            "//sw/device/lib/arch:device",
+            "//sw/device/lib/base:mmio",
+            "//sw/device/lib/base:multibits",
+            "//sw/device/lib/base:status",
+            "//sw/device/lib/dif:aon_timer",
             "//sw/device/lib/dif:base",
             "//sw/device/lib/dif:clkmgr",
+            "//sw/device/lib/dif:pwrmgr",
+            "//sw/device/lib/dif:rstmgr",
+            "//sw/device/lib/runtime:hart",
+            "//sw/device/lib/runtime:log",
+            "//sw/device/lib/testing:aon_timer_testutils",
+            "//sw/device/lib/testing:pwrmgr_testutils",
+            "//sw/device/lib/testing:rstmgr_testutils",
+            "//sw/device/lib/testing/test_framework:check",
             "//sw/device/lib/testing/test_framework:ottf_main",
         ],
     )
