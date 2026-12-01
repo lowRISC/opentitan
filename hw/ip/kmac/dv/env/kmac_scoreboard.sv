@@ -1041,8 +1041,9 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
         end
       end
       "entropy_cfg_shadowed": begin
+        // The configuration takes effect when the second write commits it
         if (addr_phase_write &&
-            (dv_base_csr.is_staged() || dv_base_csr.get_shadow_update_err())) begin
+            !(dv_base_csr.is_staged() || dv_base_csr.get_shadow_update_err())) begin
 
           bit [HASH_CNT_WIDTH-1:0] threshold;
           entropy_boot_mode = item.a_data[KmacEntropyBootMode];
