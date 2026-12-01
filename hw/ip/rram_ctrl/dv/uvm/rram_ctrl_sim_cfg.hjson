@@ -17,6 +17,9 @@
   // Fusesoc core file used for building the file list.
   fusesoc_core: lowrisc:dv:rram_ctrl_sim:0.1
 
+  // Lets a vendor rram_macro build replace the backdoor util.
+  sv_flist_gen_flags: ["--mapping=lowrisc:dv:rram_ctrl_bkdr_util:0.1"]
+
   // Testplan hjson file.
   testplan: "{proj_root}/hw/ip/rram_ctrl/data/rram_ctrl_testplan.hjson"
 
