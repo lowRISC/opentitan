@@ -18,7 +18,9 @@ The DTMCSR and DMIACCESS instructions shift a constant 0.
 Like the closed-source version, it is gated with a synchronized copy of `lc_nvm_debug_en` from `lc_ctrl`.
 
 The interface to the RRAM controller (`rram_macro_req_t`/`rram_macro_rsp_t`) is described in [RRAM Controller - Macro Interface](../rram_ctrl/README.md#rram-controller---macro-interface).
-The macro contains a CSR block for vendor specific operations which is not used in the open-source version.
+The macro contains a CSR block for vendor-specific operations.
+Its layout matches the closed-source version, but the registers have generic names.
+The open-source version does not use them.
 
 ## Replacing the macro
 

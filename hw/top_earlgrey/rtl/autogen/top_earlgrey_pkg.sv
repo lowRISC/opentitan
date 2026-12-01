@@ -317,7 +317,7 @@ package top_earlgrey_pkg;
   /**
    * Peripheral size in bytes for prim device on rram_macro in top earlgrey.
    */
-  parameter int unsigned TOP_EARLGREY_RRAM_MACRO_PRIM_SIZE_BYTES = 32'h10;
+  parameter int unsigned TOP_EARLGREY_RRAM_MACRO_PRIM_SIZE_BYTES = 32'h40;
 
   /**
    * Peripheral base address for regs device on rv_dm in top earlgrey.

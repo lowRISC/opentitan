@@ -622,7 +622,7 @@
  * address between #TOP_RRAM_MACRO_PRIM_BASE_ADDR and
  * `TOP_RRAM_MACRO_PRIM_BASE_ADDR + TOP_RRAM_MACRO_PRIM_SIZE_BYTES`.
  */
-#define TOP_RRAM_MACRO_PRIM_SIZE_BYTES 0x10
+#define TOP_RRAM_MACRO_PRIM_SIZE_BYTES 0x40
 /**
  * Peripheral base address for regs device on rv_dm in top earlgrey.
  *
