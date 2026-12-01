@@ -87,3 +87,15 @@ intermediate stages may be accessed by owner code.
 
 The end state of the key manager is `kScKeymgrStateOwnerKey` for this
 configuration.
+
+### Non-Maskable Interrupts (NMI)
+
+`rv_core_ibex.NMI_ENABLE` is initialized by the ROM with the watchdog bark NMI
+enabled (`WDOG_EN`) and the alert NMI disabled (`ALERT_EN = 0`);
+`rv_core_ibex.NMI_ENABLE_REGWEN` is intentionally left **unlocked** by the
+`ROM_EXT`.
+
+Owner firmware (and SiVal tests such as `rv_core_ibex_nmi_enable_lock_test`)
+remains responsible for configuring `NMI_ENABLE` (`WDOG_EN` and `ALERT_EN`) and
+clearing `NMI_ENABLE_REGWEN` once the desired NMI policy is in place (for
+example, after any RV32I+ePMP to CHERIoT mode transition).
