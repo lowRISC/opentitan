@@ -957,8 +957,8 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
           exp_status[KmacStatusSha3Absorb]  = sha3_absorb;
           exp_status[KmacStatusSha3Squeeze] = sha3_squeeze;
 
-          exp_status[KmacStatusEntropyReady]     = status_entropy_ready;
-          exp_status[KmacStatusEntropyReseeding] = status_entropy_reseeding;
+          exp_status[KmacStatusEntropyReady]     = exp_entropy_ready();
+          exp_status[KmacStatusEntropyReseeding] = cfg.enable_masking && status_entropy_reseeding;
 
           void'(ral.status.predict(.value(exp_status), .kind(UVM_PREDICT_READ)));
 
@@ -1050,19 +1050,23 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
           ignore_cmd_entropy_req = item.a_data[KmacEntropyIgnoreCmdEntropyReq];
           threshold = item.a_data[KmacEntropyEdnModeRefreshThresholdMSB:
                                   KmacEntropyEdnModeRefreshThresholdLSB];
-          if (threshold > 0 && threshold <= `gmv(ral.entropy_refresh_hash_cnt)) begin
+          // Only EDN mode reseeds at the threshold, which also clears the count
+          if ((entropy_mode == EntropyModeEdn) && (threshold > 0) &&
+              (threshold <= `gmv(ral.entropy_refresh_hash_cnt))) begin
+            // TODO(#33152): the spec does not say whether a threshold the count already reaches
+            // takes effect at once or after the next key block. The count is predicted cleared
+            // and the reseed started at once.
             `DV_CHECK(ral.entropy_refresh_hash_cnt.predict(0));
             set_entropy_fetch(1);
           end
         end
       end
       "entropy_seed": begin
-        if (addr_phase_write) begin
-          if (!entropy_boot_mode && entropy_mode == EntropyModeSw) begin
-            num_sw_seed_words++;
-            if (num_sw_seed_words >= kmac_reg_pkg::NumSeedsEntropy) begin
-              set_entropy_fetch(0);
-            end
+        // In SW mode a reseed ends after six seed writes
+        if (addr_phase_write && in_sw_fetch) begin
+          num_sw_seed_words++;
+          if (num_sw_seed_words == kmac_reg_pkg::NumSeedsEntropy) begin
+            set_entropy_fetch(0);
           end
         end
       end
@@ -1858,9 +1862,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     if (curr_hash_cnt_val != '1) begin
       bit [HASH_CNT_WIDTH-1:0] new_hash_cnt_val = curr_hash_cnt_val + 1;
 
-      // Check threshold
-      if (new_hash_cnt_val >= `gmv(ral.entropy_cfg_shadowed.edn_mode_refresh_threshold) &&
-          `gmv(ral.entropy_cfg_shadowed.edn_mode_refresh_threshold) > 0) begin
+      // Check threshold. Only EDN mode reseeds at the threshold, which also clears the count.
+      if ((entropy_mode == EntropyModeEdn) &&
+          (new_hash_cnt_val >= `gmv(ral.entropy_cfg_shadowed.edn_mode_refresh_threshold)) &&
+          (`gmv(ral.entropy_cfg_shadowed.edn_mode_refresh_threshold) > 0)) begin
         `DV_CHECK(ral.entropy_refresh_hash_cnt.predict(0));
       end else begin
         `DV_CHECK(ral.entropy_refresh_hash_cnt.predict(new_hash_cnt_val));
@@ -1868,15 +1873,20 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     end
   endfunction
 
+  // Starts (1) or ends (0) a reseed of the PRNG from EDN or SW, in the configured entropy mode.
+  // Without masking there is no PRNG, and in Entropy Boot Mode the PRNG never reseeds.
   function void set_entropy_fetch(bit val);
     if (val) begin
-      if (entropy_mode == EntropyModeEdn) begin
-        in_edn_fetch = cfg.enable_masking;
-      end else begin
-        in_sw_fetch = cfg.enable_masking;
+      if (cfg.enable_masking && !entropy_boot_mode) begin
+        if (entropy_mode == EntropyModeEdn) begin
+          in_edn_fetch = 1;
+        end else begin
+          in_sw_fetch = 1;
+          num_sw_seed_words = 0;
+        end
+        status_entropy_ready = 0;
+        status_entropy_reseeding = 1;
       end
-      status_entropy_reseeding = cfg.enable_masking;
-      status_entropy_ready = cfg.enable_masking ? 0 : 1;
     end else begin
       if (in_edn_fetch) begin
         in_edn_fetch = 0;
@@ -1884,12 +1894,17 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       end else if (in_sw_fetch) begin
         in_sw_fetch = 0;
         `uvm_info(`gfn, "dropped in_sw_fetch", UVM_HIGH)
-        num_sw_seed_words = 0;
       end
-      status_entropy_reseeding = 0;
       status_entropy_ready = 1;
+      status_entropy_reseeding = 0;
     end
   endfunction
+
+  // Returns the expected STATUS.entropy_ready. Without masking it is the inverse of
+  // ENTROPY_CFG_SHADOWED.entropy_boot_mode.
+  function bit exp_entropy_ready();
+    return cfg.enable_masking ? status_entropy_ready : !entropy_boot_mode;
+  endfunction : exp_entropy_ready
 
   function bit is_kmac_en();
     return in_kmac_app ? app_mode == AppKeymgr : kmac_en;
