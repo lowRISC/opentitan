@@ -1,6 +1,6 @@
-# CHERIoT Checklist
+# CHERIOT_MEM_SYS Checklist
 
-This checklist is for [Hardware Stage](../../../../doc/project_governance/development_stages.md) transitions for the [CHERIoT peripheral.](../README.md)
+This checklist is for [Hardware Stage](../../../../doc/project_governance/development_stages.md) transitions for the [CHERIOT_MEM_SYS peripheral.](../README.md)
 All checklist items refer to the content in the [Checklist.](../../../../doc/project_governance/checklist/README.md)
 
 ## Design Checklist
@@ -35,29 +35,29 @@ Security      | [SEC_CM_SCOPED][]              | Done        | [Security counter
 
 Type          | Item                      | Resolution  | Note/Collaterals
 --------------|---------------------------|-------------|------------------
-Documentation | [NEW_FEATURES][]          | Not Started |
+Documentation | [NEW_FEATURES][]          | Done        | None since D1.
 Documentation | [BLOCK_DIAGRAM][]         | Done        | [Block diagram](theory_of_operation.md#block-diagram)
-Documentation | [DOC_INTERFACE][]         | Done        | [Hardware Interfaces](interfaces.md)
-Documentation | [DOC_INTEGRATION_GUIDE][] | Not Started |
-Documentation | [MISSING_FUNC][]          | Not Started |
-Documentation | [FEATURE_FROZEN][]        | Not Started |
-RTL           | [FEATURE_COMPLETE][]      | Not Started |
-RTL           | [PORT_FROZEN][]           | Not Started |
-RTL           | [ARCHITECTURE_FROZEN][]   | Not Started |
-RTL           | [REVIEW_TODO][]           | Not Started |
-RTL           | [STYLE_X][]               | Not Started |
-RTL           | [CDC_SYNCMACRO][]         | N/A         |
-Code Quality  | [LINT_PASS][]             | Not Started |
-Code Quality  | [CDC_SETUP][]             | Not Started |
-Code Quality  | [RDC_SETUP][]             | Not Started |
-Code Quality  | [AREA_CHECK][]            | Not Started |
-Code Quality  | [TIMING_CHECK][]          | Not Started |
-Security      | [SEC_CM_DOCUMENTED][]     | Not Started |
+Documentation | [DOC_INTERFACE][]         | Done        | [Hardware Interfaces](interfaces.md), parameter table (#32222), tag descriptions (#32223), doc fixes (#32219).
+Documentation | [DOC_INTEGRATION_D2][]    | Done        | [Supported Parameter Sets](interfaces.md#supported-parameter-sets) (#32222), meta SRAM [initialization](programmers_guide.md#initialization) (#32221, #32192), `cored_tl_d` [request hold rule](theory_of_operation.md#block-diagram) (#32223).
+Documentation | [MISSING_FUNC][]          | Done        | None.
+Documentation | [FEATURE_FROZEN][]        | Done        | Feature list completed (#32220). Performance (#31640) and refactoring (#31604, #31605) later.
+RTL           | [FEATURE_COMPLETE][]      | Done        |
+RTL           | [PORT_FROZEN][]           | Done        | Countermeasure: MuBi tag ports (#32285).
+RTL           | [ARCHITECTURE_FROZEN][]   | Done        | [Registers](registers.md), 3 KiB `revbm` window, 38 KiB meta SRAM.
+RTL           | [REVIEW_TODO][]           | Done        |
+RTL           | [STYLE_X][]               | Done        | No X in the RTL.
+RTL           | [CDC_SYNCMACRO][]         | Done        | Single clock. The alert uses `prim_alert_sender`.
+Code Quality  | [LINT_PASS][]             | Done        | Verible, slang and AscentLint pass. Waivers reviewed.
+Code Quality  | [CDC_SETUP][]             | Waived      | No block-level flow, covered by the Earl Grey chip-level run.
+Code Quality  | [RDC_SETUP][]             | Waived      | No block-level flow, single reset. Covered by the Earl Grey chip-level run.
+Code Quality  | [AREA_CHECK][]            | Done        | Target technology synthesis flow.
+Code Quality  | [TIMING_CHECK][]          | Done        | Target technology synthesis flow. TBRE read responses pipelined (#31767), pipeline cuts tracked in #32694.
+Security      | [SEC_CM_DOCUMENTED][]     | Done        | [Security countermeasures](interfaces.md#security-countermeasures), sec_cm testplan imported (#31734).
 
 [NEW_FEATURES]:          ../../../../doc/project_governance/checklist/README.md#new_features
 [BLOCK_DIAGRAM]:         ../../../../doc/project_governance/checklist/README.md#block_diagram
 [DOC_INTERFACE]:         ../../../../doc/project_governance/checklist/README.md#doc_interface
-[DOC_INTEGRATION_GUIDE]: ../../../../doc/project_governance/checklist/README.md#doc_integration_guide
+[DOC_INTEGRATION_D2]:    ../../../../doc/project_governance/checklist/README.md#doc_integration_d2
 [MISSING_FUNC]:          ../../../../doc/project_governance/checklist/README.md#missing_func
 [FEATURE_FROZEN]:        ../../../../doc/project_governance/checklist/README.md#feature_frozen
 [FEATURE_COMPLETE]:      ../../../../doc/project_governance/checklist/README.md#feature_complete
@@ -98,6 +98,7 @@ Security      | [SEC_CM_COUNCIL_REVIEWED][]  | Not Started |
  Type         | Item                    | Resolution  | Note/Collaterals
 --------------|-------------------------|-------------|------------------
 Documentation | [NEW_FEATURES_D3][]     | Not Started |
+Documentation | [DOC_INTEGRATION_D3][]  | Not Started |
 RTL           | [TODO_COMPLETE][]       | Not Started |
 Code Quality  | [LINT_COMPLETE][]       | Not Started |
 Code Quality  | [CDC_COMPLETE][]        | Not Started |
@@ -110,6 +111,7 @@ Review        | Reviewer(s)             | Not Started |
 Review        | Signoff date            | Not Started |
 
 [NEW_FEATURES_D3]:      ../../../../doc/project_governance/checklist/README.md#new_features_d3
+[DOC_INTEGRATION_D3]:   ../../../../doc/project_governance/checklist/README.md#doc_integration_d3
 [TODO_COMPLETE]:        ../../../../doc/project_governance/checklist/README.md#todo_complete
 [LINT_COMPLETE]:        ../../../../doc/project_governance/checklist/README.md#lint_complete
 [CDC_COMPLETE]:         ../../../../doc/project_governance/checklist/README.md#cdc_complete
@@ -194,7 +196,8 @@ Integration   | [PRE_VERIFIED_SUB_MODULES_V2][]         | Not Started |
 Issues        | [NO_HIGH_PRIORITY_ISSUES_PENDING][]     | Not Started |
 Issues        | [ALL_LOW_PRIORITY_ISSUES_ROOT_CAUSED][] | Not Started |
 Review        | [DV_DOC_TESTPLAN_REVIEWED][]            | Not Started |
-Review        | [V3_CHECKLIST_SCOPED][]                 | Not Started |
+Review        | [V2S_CHECKLIST_SCOPED][]                | Not Started |
+Review        | [V3_FUNCTIONAL_CHECKLIST_SCOPED][]      | Not Started |
 
 [DESIGN_DELTAS_CAPTURED_V2]:          ../../../../doc/project_governance/checklist/README.md#design_deltas_captured_v2
 [DV_DOC_COMPLETED]:                   ../../../../doc/project_governance/checklist/README.md#dv_doc_completed
@@ -215,7 +218,8 @@ Review        | [V3_CHECKLIST_SCOPED][]                 | Not Started |
 [NO_HIGH_PRIORITY_ISSUES_PENDING]:    ../../../../doc/project_governance/checklist/README.md#no_high_priority_issues_pending
 [ALL_LOW_PRIORITY_ISSUES_ROOT_CAUSED]:../../../../doc/project_governance/checklist/README.md#all_low_priority_issues_root_caused
 [DV_DOC_TESTPLAN_REVIEWED]:           ../../../../doc/project_governance/checklist/README.md#dv_doc_testplan_reviewed
-[V3_CHECKLIST_SCOPED]:                ../../../../doc/project_governance/checklist/README.md#v3_checklist_scoped
+[V2S_CHECKLIST_SCOPED]:               ../../../../doc/project_governance/checklist/README.md#v2s_checklist_scoped
+[V3_FUNCTIONAL_CHECKLIST_SCOPED]:     ../../../../doc/project_governance/checklist/README.md#v3_functional_checklist_scoped
 
 ### V2S
 
@@ -226,12 +230,14 @@ Tests         | [FPV_SEC_CM_VERIFIED][]                 | Not Started |
 Tests         | [SIM_SEC_CM_VERIFIED][]                 | Not Started |
 Coverage      | [SIM_COVERAGE_REVIEWED][]               | Not Started |
 Review        | [SEC_CM_DV_REVIEWED][]                  | Not Started |
+Review        | [V3_CHECKLIST_SCOPED][]                 | Not Started |
 
 [SEC_CM_TESTPLAN_COMPLETED]:          ../../../../doc/project_governance/checklist/README.md#sec_cm_testplan_completed
 [FPV_SEC_CM_VERIFIED]:                ../../../../doc/project_governance/checklist/README.md#fpv_sec_cm_verified
 [SIM_SEC_CM_VERIFIED]:                ../../../../doc/project_governance/checklist/README.md#sim_sec_cm_verified
 [SIM_COVERAGE_REVIEWED]:              ../../../../doc/project_governance/checklist/README.md#sim_coverage_reviewed
 [SEC_CM_DV_REVIEWED]:                 ../../../../doc/project_governance/checklist/README.md#sec_cm_dv_reviewed
+[V3_CHECKLIST_SCOPED]:                ../../../../doc/project_governance/checklist/README.md#v3_checklist_scoped
 
 ### V3
 
