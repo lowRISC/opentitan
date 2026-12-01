@@ -392,6 +392,9 @@ class rv_dm_scoreboard extends cip_base_scoreboard #(
 
     if (!$cast(blk, ral_model)) `uvm_fatal(get_full_name(), "Wrong type for mem reg block")
 
+    // The debug ROM is a memory in this block, not a register: the scoreboard does not model it.
+    if (is_mem_addr(item.a_addr, ral_model)) return;
+
     csr_addr = ral_model.get_word_aligned_addr(item.a_addr);
     csr      = ral_model.get_default_map().get_reg_by_offset(csr_addr);
 
