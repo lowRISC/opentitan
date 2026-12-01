@@ -1564,7 +1564,8 @@ static status_t test_mldsa87_kat(const fips_kat_descriptor_table_t *table,
         otcrypto_const_word32_buf_t, sig_data, kOtcryptoMldsa87SigWords);
     CHECK_STATUS_OK(mldsa87_verify_internal_start(&pk, &const_sig_buf, &mu));
     hardened_bool_t result = kHardenedBoolFalse;
-    CHECK_STATUS_OK(mldsa87_verify_internal_finalize(&const_sig_buf, &result));
+    CHECK_STATUS_OK(mldsa87_verify_internal_finalize(
+        &const_sig_buf, kMldsa87SingleVerify, &result));
     CHECK(result == kHardenedBoolTrue);
   }
   return OK_STATUS();

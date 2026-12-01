@@ -5,6 +5,7 @@
 #include "sw/device/lib/crypto/impl/mldsa/mldsa.h"
 
 #include "sw/device/lib/base/hardened_memory.h"
+#include "sw/device/lib/crypto/impl/state.h"
 #include "sw/device/lib/crypto/impl/status.h"
 #include "sw/device/lib/crypto/include/config.h"
 #include "sw/device/lib/crypto/include/datatypes.h"
@@ -543,8 +544,18 @@ otcrypto_status_t otcrypto_mldsa87_verify_async_finalize(
 
   HARDENED_TRY(check_word32_buf(signature, kOtcryptoMldsa87SigWords));
 
-  HARDENED_TRY_WIPE_DMEM(
-      mldsa87_verify_internal_finalize(signature, verification_result));
+  // Select the verify redundancy based on the global cryptolib security level:
+  // a single verify for the low security level, a double verify otherwise.
+  crypto_state_t state;
+  HARDENED_TRY(read_state(&state));
+  mldsa_verify_redundancy_t redundancy = kMldsa87DoubleVerify;
+  if (launder32(state.security_level) == kOtcryptoKeySecurityLevelLow) {
+    HARDENED_CHECK_EQ(state.security_level, kOtcryptoKeySecurityLevelLow);
+    redundancy = kMldsa87SingleVerify;
+  }
+
+  HARDENED_TRY_WIPE_DMEM(mldsa87_verify_internal_finalize(signature, redundancy,
+                                                          verification_result));
 
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
