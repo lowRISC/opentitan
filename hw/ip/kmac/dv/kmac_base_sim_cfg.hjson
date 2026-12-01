@@ -30,7 +30,6 @@
                 "{proj_root}/hw/dv/tools/dvsim/tests/csr_tests.hjson",
                 "{proj_root}/hw/dv/tools/dvsim/tests/intr_test.hjson",
                 "{proj_root}/hw/dv/tools/dvsim/tests/tl_access_tests.hjson",
-                "{proj_root}/hw/dv/tools/dvsim/tests/mem_tests.hjson",
                 "{proj_root}/hw/dv/tools/dvsim/tests/alert_test.hjson",
                 "{proj_root}/hw/dv/tools/dvsim/tests/shadow_reg_errors_tests.hjson",
                 "{proj_root}/hw/dv/tools/dvsim/tests/sec_cm_tests.hjson"]
@@ -185,6 +184,13 @@
       uvm_test_seq: kmac_lc_escalation_vseq
       reseed: 50
     }
+    {
+      name: "{name}_mem_partial_access"
+      build_mode: "cover_reg_top"
+      uvm_test_seq: "{name}_common_vseq"
+      run_opts: ["+run_mem_partial_access", "+en_scb=0"]
+      reseed: 1
+    }
   ]
 
   // List of regressions.
@@ -192,6 +198,10 @@
     {
       name: smoke
       tests: ["{name}_smoke"]
+    }
+    {
+      name: sw_access
+      tests: ["{name}_mem_partial_access"]
     }
   ]
 }

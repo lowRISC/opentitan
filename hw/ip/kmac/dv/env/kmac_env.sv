@@ -58,6 +58,7 @@ class kmac_env extends cip_base_env #(
       virtual_sequencer.key_sideload_sequencer_h = keymgr_sideload_agent.sequencer;
     end
     cfg.keymgr_sideload_agent_cfg.start_default_seq = 0;
+    m_tl_agents[cfg.ral.get_name()].monitor.a_chan_port.connect(scoreboard.tl_cmd_imp);
 
   endfunction
 
