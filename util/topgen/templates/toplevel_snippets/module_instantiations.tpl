@@ -187,24 +187,36 @@ else:
     // Interrupt source vector
     .intr_src_i(${prefix}intr_vector)
 % elif m.get("template_type") == "pinmux":
+<%
+  ## For now only the primary partition connects the CIO signals. The secondary partition is tied
+  ## off. The use of periph_conn ensures both partitions will use the same naming and tie-off
+  ## values once the muxing is implemented.
+  is_pinmux_primary = partition == lib.PART_PRIMARY
+  def periph_conn(cio, tie_off):
+    return cio if is_pinmux_primary else tie_off
+%>\
 
-    .periph_to_mio_i   (mio_d2p   ),
-    .periph_to_mio_oe_i(mio_en_d2p),
-    .mio_to_periph_o   (mio_p2d   ),
+    .periph_to_mio_i   (${periph_conn("mio_d2p", "'0")}),
+    .periph_to_mio_oe_i(${periph_conn("mio_en_d2p", "'0")}),
+    .mio_to_periph_o   (${periph_conn("mio_p2d", "")}),
+  % if is_pinmux_primary:
 
     .mio_attr_o,
     .mio_out_o,
     .mio_oe_o,
     .mio_in_i,
+  % endif
 
-    .periph_to_dio_i   (dio_d2p   ),
-    .periph_to_dio_oe_i(dio_en_d2p),
-    .dio_to_periph_o   (dio_p2d   ),
+    .periph_to_dio_i   (${periph_conn("dio_d2p", "'0")}),
+    .periph_to_dio_oe_i(${periph_conn("dio_en_d2p", "'0")}),
+    .dio_to_periph_o   (${periph_conn("dio_p2d", "")})${"," if is_pinmux_primary else ""}
+  % if is_pinmux_primary:
 
     .dio_attr_o,
     .dio_out_o,
     .dio_oe_o,
     .dio_in_i
+  % endif
 % elif m.get("template_type") == "alert_handler":
 <% alert_tx, alert_rx = alert_handler_signals(m["type"]) %>\
 

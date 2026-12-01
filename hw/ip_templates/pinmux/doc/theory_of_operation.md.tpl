@@ -5,7 +5,10 @@ ${"##"} Block Diagram and Overview
 The `pinmux` peripheral is a programmable module designed to wire arbitrary peripheral inputs and outputs to arbitrary multiplexable chip bidirectional pins.
 It gives much flexibility at the top level of the device, allowing most data pins to be flexibly wired and controlled by many peripherals.
 Even though the `pinmux` is referred to as one IP, it is logically split into two modules that are instantiated on the top-level and the chip-level, respectively, as can be seen in the block diagram below.
-The top-level module `pinmux` contains the CSRs accessible via the TL-UL interface, the main muxing matrix, retention registers, a set of programmable wakeup detectors, and the HW strap sampling and TAP / JTAG muxing logic.
+The pinmux IP is a split IP with a primary and a secondary partition, which can be placed in different power domains.
+The primary partition is intended to be instantiated in an always-on power domain (AON) and contains the CSRs accessible via the TL-UL interface, the muxing matrix part which must always be active, retention registers, a set of programmable wakeup detectors, and the HW strap sampling and TAP / JTAG muxing logic.
+The secondary partition is intended to be in a power domain which is powered off during sleep.
+Thus it only contains the muxing logic used by peripherals instantiated in the same domain / which are not active when the chip is in sleep mode.
 The chip-level module `padring` instantiates the bidirectional pads and connects the physical pad attributes.
 
 ![Pinmux Block Diagram](../doc/pinmux_overview_block_diagram.svg)

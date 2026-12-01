@@ -1387,11 +1387,11 @@ module darjeeling_pd_main #(
     .tl_o(spi_host0_tl_rsp)
   );
 
-  pinmux #(
+  pinmux_part_primary #(
     .AlertAsyncOn(alert_handler_reg_pkg::AsyncOn[19]),
     .AlertSkewCycles(top_pkg::AlertSkewCycles),
     .TargetCfg(PinmuxTargetCfg)
-  ) u_pinmux (
+  ) u_pinmux_part_primary (
     // Clock and reset connections
     .clk_i(clkmgr_clocks_i.clk_io_powerup),
     .clk_aon_i(clkmgr_clocks_i.clk_aon_gated_powerup),
@@ -1411,23 +1411,39 @@ module darjeeling_pd_main #(
     .tl_i(pinmux_tl_req),
     .tl_o(pinmux_tl_rsp),
 
-    .periph_to_mio_i   (mio_d2p   ),
+    .periph_to_mio_i   (mio_d2p),
     .periph_to_mio_oe_i(mio_en_d2p),
-    .mio_to_periph_o   (mio_p2d   ),
+    .mio_to_periph_o   (mio_p2d),
 
     .mio_attr_o,
     .mio_out_o,
     .mio_oe_o,
     .mio_in_i,
 
-    .periph_to_dio_i   (dio_d2p   ),
+    .periph_to_dio_i   (dio_d2p),
     .periph_to_dio_oe_i(dio_en_d2p),
-    .dio_to_periph_o   (dio_p2d   ),
+    .dio_to_periph_o   (dio_p2d),
 
     .dio_attr_o,
     .dio_out_o,
     .dio_oe_o,
     .dio_in_i
+  );
+
+  pinmux_part_secondary u_pinmux_part_secondary (
+    // Clock and reset connections
+    .clk_i(clkmgr_clocks_i.clk_io_powerup),
+    .rst_ni(rstmgr_resets_i.rst_lc_io_n),
+
+
+
+    .periph_to_mio_i   ('0),
+    .periph_to_mio_oe_i('0),
+    .mio_to_periph_o   (),
+
+    .periph_to_dio_i   ('0),
+    .periph_to_dio_oe_i('0),
+    .dio_to_periph_o   ()
   );
 
   rv_dm #(

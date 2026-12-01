@@ -526,12 +526,12 @@ module earlgrey_pd_aon #(
     .tl_o(adc_ctrl_tl_rsp_o)
   );
 
-  pinmux #(
+  pinmux_part_primary #(
     .AlertAsyncOn(alert_handler_reg_pkg::AsyncOn[31]),
     .AlertSkewCycles(top_pkg::AlertSkewCycles),
     .SecVolatileRawUnlockEn(SecPinmuxVolatileRawUnlockEn),
     .TargetCfg(PinmuxTargetCfg)
-  ) u_pinmux (
+  ) u_pinmux_part_primary (
     // Clock and reset connections
     .clk_i(clkmgr_clocks_secondary.clk_io_div4_powerup),
     .clk_aon_i(clkmgr_clocks_secondary.clk_aon_powerup),
@@ -582,18 +582,18 @@ module earlgrey_pd_aon #(
     .tl_i(pinmux_tl_req_i),
     .tl_o(pinmux_tl_rsp_o),
 
-    .periph_to_mio_i   (mio_d2p   ),
+    .periph_to_mio_i   (mio_d2p),
     .periph_to_mio_oe_i(mio_en_d2p),
-    .mio_to_periph_o   (mio_p2d   ),
+    .mio_to_periph_o   (mio_p2d),
 
     .mio_attr_o,
     .mio_out_o,
     .mio_oe_o,
     .mio_in_i,
 
-    .periph_to_dio_i   (dio_d2p   ),
+    .periph_to_dio_i   (dio_d2p),
     .periph_to_dio_oe_i(dio_en_d2p),
-    .dio_to_periph_o   (dio_p2d   ),
+    .dio_to_periph_o   (dio_p2d),
 
     .dio_attr_o,
     .dio_out_o,

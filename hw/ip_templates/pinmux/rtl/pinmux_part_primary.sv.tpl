@@ -1,13 +1,17 @@
 // Copyright lowRISC contributors (OpenTitan project).
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
+
+// The primary partition of the pinmux. This is intended to be instantiated in AON.
 //
-// Pinmux toplevel.
-//
+// This partition contains all retention logic, strap sampling and JTAG muxing.
+// It also contains the muxing logic which must always be active. It also handles which partition
+// provides the final muxing output values (all pad outputs are either muxed here or in the
+// secondary partition).
 
 `include "prim_assert.sv"
 
-module pinmux
+module pinmux_part_primary
   import pinmux_pkg::*;
   import pinmux_reg_pkg::*;
   import prim_pad_wrapper_pkg::*;
@@ -752,4 +756,4 @@ module pinmux
   `ASSUME(PwrMgrStrapSampleOnce1_A, $fell(strap_en_i) |-> always !strap_en_i)
 % endif
 
-endmodule : pinmux
+endmodule
