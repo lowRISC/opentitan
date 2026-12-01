@@ -32,6 +32,16 @@ module tb;
   rram_ctrl_pkg::rram_macro_req_t rram_req;
   rram_ctrl_pkg::rram_macro_rsp_t rram_rsp;
 
+  // Like the AST, keep the RRAM powered down at power-up.
+  // Release the power down while the first reset is asserted (rst_n is active low).
+  // The RRAM is then powered up before the reset is released.
+  logic rram_power_down_h;
+  initial begin
+    rram_power_down_h = 1'b1;
+    wait (!rst_n);
+    rram_power_down_h = 1'b0;
+  end
+
   otp_ctrl_macro_pkg::otp_ctrl_macro_req_t otp_macro_req;
   otp_ctrl_macro_pkg::otp_ctrl_macro_rsp_t otp_macro_rsp;
 
@@ -126,6 +136,8 @@ module tb;
     .scan_en_i          (1'b0),
     .scan_rst_ni        (1'b0),
     .rram_analog_io     (rram_analog),
+    .rram_power_down_h_i(rram_power_down_h),
+    .rram_disable_i     (1'b0),
     .prim_tl_i          (prim_tl_h2d),
     .prim_tl_o          (prim_tl_d2h)
   );
