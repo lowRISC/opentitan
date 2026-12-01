@@ -20,12 +20,8 @@
         version:            "1.0.0",
         life_stage:         "L1",
         design_stage:       "D2",
-        verification_stage: "V2",
-        commit_id:          "dae702d55b89a18621607b34f7ab8161be3706eb",
-        notes:              '''Only the XBAR instances (xbar_main and xbar_peri) and TLUL components
-                            that go into them are certified to V2. For exceptions see
-                            [DV_DOC](https://opentitan.org/book/hw/ip/tlul/doc/dv/index.html#design-features)
-                            '''
+        verification_stage: "V1",
+        commit_id:          "d9d39a26382cd0d33d45d44c17fcd0438eb001b1",
       }
     ]
 }
