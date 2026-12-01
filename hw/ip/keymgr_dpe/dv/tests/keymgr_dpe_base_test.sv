@@ -8,28 +8,37 @@ class keymgr_dpe_base_test extends cip_base_test #(
   );
 
   `uvm_component_utils(keymgr_dpe_base_test)
-  `uvm_component_new
 
-  // the base class dv_base_test creates the following instances:
-  // keymgr_dpe_env_cfg: cfg
-  // keymgr_dpe_env:     env
+  extern function new (string name, uvm_component parent);
+  extern virtual function void configure_sequence(uvm_sequence seq);
+  extern virtual task run_phase(uvm_phase phase);
+endclass
 
-  // the base class also looks up UVM_TEST_SEQ plusarg to create and run that seq in
-  // the run_phase; as such, nothing more needs to be done
+function keymgr_dpe_base_test::new (string name, uvm_component parent);
+  super.new(name, parent);
+endfunction
 
-  virtual task run_phase(uvm_phase phase);
-    // keymgr requests entropy periodically, if seq is done, don't need to add any delay due to
-    // activity from EDN interface which may prevent sim from finishing
-    drain_time_ns = 0;
+function void keymgr_dpe_base_test::configure_sequence(uvm_sequence seq);
+  keymgr_dpe_base_vseq vseq;
+  super.configure_sequence(seq);
+  if (!$cast(vseq, seq)) `uvm_fatal(`gfn, "Failed to cast seq to keymgr_dpe_base_vseq")
+  vseq.set_local_sqr(cfg.m_agent_cfg.get_sequencer());
+endfunction
 
-    // Run a sequence in m_kmac_agent that will respond with to requests with digests
-    //
-    // This gets run in the background: it will run forever and we want to be able to finish the
-    // test when the rest of run_phase completes.
-    fork
-      env.m_kmac_agent.run_device_seq();
-    join_none
+task keymgr_dpe_base_test::run_phase(uvm_phase phase);
+  // keymgr requests entropy periodically, if seq is done, don't need to add any delay due to
+  // activity from EDN interface which may prevent sim from finishing
+  drain_time_ns = 0;
 
-    super.run_phase(phase);
-  endtask
-endclass : keymgr_dpe_base_test
+  // Run a sequence in m_kmac_agent and m_otbn_agent that will respond with to requests with
+  // digests.
+  //
+  // This gets run in the background: it will run forever and we want to be able to finish the
+  // test when the rest of run_phase completes.
+  fork
+    env.m_kmac_agent.run_device_seq();
+    env.m_otbn_agent.run_device_seq();
+  join_none
+
+  super.run_phase(phase);
+endtask

@@ -13,9 +13,10 @@ filesets:
       - lowrisc:ip:keymgr_dpe
       - lowrisc:ip:keymgr_dpe_pkg
       - lowrisc:ip:kmac_pkg
+      - lowrisc:dv:keymgr_dpe_if
+      - lowrisc:dv:keymgr_dpe_agent
     files:
       - keymgr_dpe_env_pkg.sv
-      - ../tb/keymgr_dpe_if.sv
       - keymgr_dpe_env_cfg.sv: {is_include_file: true}
       - keymgr_dpe_env_cov.sv: {is_include_file: true}
       - keymgr_dpe_virtual_sequencer.sv: {is_include_file: true}

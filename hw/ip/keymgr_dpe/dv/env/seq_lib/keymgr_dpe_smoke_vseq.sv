@@ -4,183 +4,124 @@
 
 class keymgr_dpe_smoke_vseq extends keymgr_dpe_base_vseq;
   `uvm_object_utils(keymgr_dpe_smoke_vseq)
-  `uvm_object_new
 
-  constraint gen_operation_c {
-    gen_operation inside {
-      keymgr_dpe_pkg::OpDpeGenHwOut,
-      keymgr_dpe_pkg::OpDpeGenSwOut
-    };
-  }
+  extern function new(string name="");
+  extern virtual task body();
+endclass
 
-  // retain parent is 1 because we want to test
-  // filling and emptying key slots
-  constraint set_policy_c {
-    policy.allow_child == 1;
-    policy.exportable == 0;
-    soft policy.retain_parent == 1;
-    policy.allow_keygen == 1;
-  }
+function keymgr_dpe_smoke_vseq::new(string name="");
+  super.new(name);
+endfunction
 
-  // for initial latch of OTP key src slot does not matter
-  // it can be completely random
-  constraint initial_slot_vals_c {
-    soft src_slot < keymgr_dpe_env_pkg::DvNumInstHwSlot;
-    soft dst_slot < keymgr_dpe_env_pkg::DvNumInstHwSlot;
-    if (!otp_latched) { soft dst_slot == 0; }
-  }
+task keymgr_dpe_smoke_vseq::body();
+  // Issue the first advance operation to load the root key. This only requires to write
+  // slot_dst_sel and operation fields of control_shadowed register.
+  //
+  // Root key has a default slot policy and max key version.
+  //
+  // Schedule the operation.
+  load_root_key(.op(ADVANCE), .dst_slot(pick_invalid_slot_idx()));
 
-  task body();
-    // This test does the following:
-    // 0. The keymgr_dpe is in the reset state.
-    // 1. Invoke a disable operation which should not affect the keymgr_dpe
-    //    at all as the disable operation is only valid in the available state!
-    // 2. Fill key slots
-    //    - latches OTP key and fills all key slots
-    //    - each time doing a random amount of generations
-    // 3. Erase all key slots aside from key_slot 0.
-    //    - each time doing random operations with the erased slot
-    //      as the src_slot
-    // 4. Re-fill the erased key slots with advanced operations
-    //    - also does a retain parent == 0 for the final advance
-    // 5. With filled key_slots do random advance, and generate operations
-    // 6. Disable keymgr_dpe and perform random advance and generations
+  // Once the root key is loaded, an Advance, Erase or Disable operations can be requested.
+  // Generating versioned keys can only be requested from slots having their allow_keygen policy
+  // set.
+  //
+  // Advance the root slot one more time in order to generate versioned keys for HW / SW.
+  //
+  // Except of the root keys loading / reloading operation, every other advance and versioned key
+  // generation operations will send a KDF request to either KMAC or OTBN to derive keys.
+  // Randomize the KDF engine selection before the start of the operation.
 
-    // Checks are done via the scoreboard, but this test does have some additional checks
-    // in terms of valid bit for key slots for checking key slots are filled and empty
-    `uvm_info(`gfn, "Key Manager DPE smoke - disable test", UVM_LOW)
+  for (int unsigned i = 0; i < num_trans; i++) begin
+    enum bit [1:0] {ADVANCE, GEN_SW_OUT = 2'b10, GEN_HW_OUT = 2'b11} op;
 
-    // 1.
-    keymgr_dpe_disable(.num_adv_op(0));
+    // Destination for generated versioned keys.
+    keymgr_dpe_key_dest_e dst_sel = None;
 
-    // 2.
-    // unravel loop to both cover the retain_parent == 0/1 options
-    `uvm_info(`gfn, "Key Manager DPE smoke - advance test", UVM_LOW)
+    // Any generated key up to this version is valid.
+    int unsigned max_key_version;
 
-    // load the UDS into dst_slot with an advance call
-    dst_slot = 0;
-    `uvm_info(`gfn,
-              $sformatf("Key Manager DPE smoke load UDS into dst_slot %d",
-                        dst_slot),
-              UVM_LOW)
+    // Generate operation produce a key of this version. It should be <=
+    // m_max_key_version[m_src_slot]
+    int unsigned key_version;
 
-    // The keymgr_dpe is advanced once (which loads the UDS into the predefined
-    // slot - by the constraint: initial_slot_vals_c). Afterwards the
-    // keymgr_dpe_base_vseq.sv generates between 5 and 10 random key generation
-    // operations for the keymgr_dpe.
-    keymgr_dpe_operations(.advance_state(1), .num_gen_op($urandom_range(5,10)),
-                          .clr_output(1));
+    // Destination slot boot_stage.
+    keymgr_dpe_boot_stage_e m_dst_boot_stage;
 
-    // Indicate the UDS is latched
-    otp_latched = 1'b1;
+    for (int unsigned i = 0; i < op.num(); i++) begin
+      // If true, then the fields only effected for an advance operation are randomized. Otherwise,
+      // they are assigned to zero.
+      bit is_op_advance = (op == ADVANCE)? 1'b1 : 1'b0;
 
-    // If the default policy retain_parent is clear then we add an extra
-    // advance call to overwrite the UDS.
-    if (keymgr_dpe_pkg::DEFAULT_UDS_POLICY.retain_parent == 1'b0) begin
-      dst_slot = 0;
-      src_slot = 0;
-      // Indicate which stage is derived
-      `uvm_info(`gfn,
-                $sformatf({"Key Manager DPE smoke overwrite UDS when retain_parent=0: ",
-                           "src_slot %d dst_slot %d"},
-                           src_slot, dst_slot),
-                UVM_LOW)
-      keymgr_dpe_operations(.advance_state(1), .num_gen_op($urandom_range(5,10)),
-                            .clr_output(1));
-    end
+      // If true, then the fields only effected for a versioned key generation are randomized.
+      // Otherwise, they are assigned to zero.
+      bit is_op_generate = (op != ADVANCE)? 1'b1 : 1'b0;
 
-    // Iterate through all slots and fill them with DPE context
-    for (int iter = 0; iter < (keymgr_dpe_env_pkg::DvNumInstHwSlot - 1); iter++) begin
-      // set source and destination
-      src_slot = dst_slot;
-      dst_slot ++;
-      // Indicate which slot is derived
-      `uvm_info(`gfn,
-                $sformatf("Key Manager DPE smoke iter %0d: src_slot %d dst_slot %d",
-                          iter, src_slot, dst_slot),
-                UVM_MEDIUM)
-      keymgr_dpe_operations(.advance_state(1), .num_gen_op($urandom_range(5,10)),
-                            .clr_output(1));
-    end
+      // Check if the valid slots are available to advance and generating versioned keys.
+      if (!is_valid_slots_exist())
+       `uvm_fatal("No valid slots", "Slots unavailable for advancing or generating versioned keys")
 
-    // Check to make sure all key slots are valid after the advance operations
-    // this is checked via the valid bit being set in the key slot
-    for (int slot = 0; slot < keymgr_dpe_env_pkg::DvNumInstHwSlot; slot++) begin
-      `DV_CHECK_EQ(cfg.keymgr_dpe_vif.internal_key_slots[slot].valid, 1)
-    end
+      // Check if any invalid slots are available to store the derive key. If not, then remove valid
+      // slot from the m_metadata_high list.
+      if (!is_invalid_slots_exist() && is_op_advance) erase_slot(.dst_slot(pick_valid_slot_idx()));
 
-    // 3.
-    // Erase all key slots except for key slot 0. The reason is that in-order to
-    // be able to re-fill the emptied key slots there needs to be at least one
-    // key slot that is still valid. The reason for picking slot 0 is that it should
-    // only have boot_stage 1, which gives us enough boot_stages to advance and fill
-    // key_slots 1-3 again.
-    `uvm_info(`gfn, "Key Manager DPE smoke - erase test", UVM_LOW)
-    for (int iter = 1; iter < keymgr_dpe_env_pkg::DvNumInstHwSlot; iter++) begin
-      dst_slot = iter;
-      `DV_CHECK_MEMBER_RANDOMIZE_FATAL(src_slot)
-      keymgr_dpe_erase(.num_adv_op(4));
-    end
+      // Choose a valid slot for m_metadata_high list
+      m_src_slot = pick_valid_slot_idx();
 
-    // To verify the erase operation succeeded, check that the valid bits
-    // of the erased key slots are not de-asserted.
-    for (int slot = 1; slot < keymgr_dpe_env_pkg::DvNumInstHwSlot; slot++) begin
-      `DV_CHECK_EQ(cfg.keymgr_dpe_vif.internal_key_slots[slot].valid, 0)
-    end
+      // Randomize the selection of KDF engine used for an operation.
+      rand_and_wr_kdf_engine_sel();
 
-    // An additional check to make sure slot 0 is still valid after erase operations
-    // as this was the only slot not erased
-    `DV_CHECK_EQ(cfg.keymgr_dpe_vif.internal_key_slots[0].valid, 1)
+      case(op.name())
+        "ADVANCE": begin
+          if (m_metadata_high[m_src_slot].slot_policy.retain_parent)
+            m_dst_slot = pick_invalid_slot_idx();
 
-    // 4.
-    // To re-fill the key_slots set src_slot to 0 the un-erased slot
-    // set dst_slot to 1, to begin filling slot 1-3 again
-    src_slot = 0;
-    dst_slot = 1;
-    for (int iter = 0; iter < keymgr_dpe_env_pkg::DvNumInstHwSlot; iter++) begin
-      // The boot_stage for key_slot 2 is expected to be 3.
-      // This means we can not use it to derive key_slot 3.
-      // We have to use either key_slot 0 or 1. So on the final iteration
-      // randomize to use either key_slot 0 or 1
-      if (iter == keymgr_dpe_env_pkg::DvNumInstHwSlot-2) begin
-        src_slot = $urandom_range(0, 1);
-        // Set retain_parent to 0. So that an additional advance can be done with the same src and dst slot
-        policy.retain_parent = 0;
+          // If retain_parent is false, then the derived key is stored in the same source slot.
+          else m_dst_slot = m_src_slot;
+
+          // Allow every slot to derive / generate keys but randomize the slot destionation
+          // through retain_parent.
+          m_slot_policy = '{allow_keygen  : 1'b1,
+                            retain_parent : $urandom(),
+                            exportable    : 1'b0,
+                            allow_child   : 1'b1};
+
+          m_dst_boot_stage = get_dst_boot_stage(m_src_slot);
+          max_key_version  = $urandom();
+        end
+        "GEN_SW_OUT", "GEN_HW_OUT": begin
+          key_version = $urandom_range(0, m_max_key_version[m_src_slot]);
+          dst_sel     = (op == GEN_SW_OUT) ? None : keymgr_dpe_key_dest_e'($urandom_range(1, 4));
+        end
+      endcase
+
+      issue_op(.control('{sw_binding_only : (is_op_advance)? $urandom() : 1'b0,
+                          src_slot        : m_src_slot,
+                          dst_slot        : m_dst_slot,
+                          dst_sel         : dst_sel,
+                          op              : operations_e'(op)}),
+               .policy((is_op_advance)? m_slot_policy : '{default: 0}),
+               .sw_binding((is_op_advance)? $urandom() : '0),
+               .salt((is_op_generate) ? $urandom : '0),
+               .max_key_ver((is_op_advance)? max_key_version : '0),
+               .key_version((is_op_generate) ? key_version : '0),
+               .is_root_key_loaded(m_is_root_key_loaded));
+
+      // Wait for the operation to finish before requesting the next one.
+      wait_op_complete(DONE_SUCCESS);
+
+      // Update the DPE contents of the destination slot at the end of a successful operation.
+      if (is_op_advance) begin
+        $display("updating %0d slot", m_dst_slot);
+        upd_slot_metadata(m_slot_policy, m_dst_boot_stage, 1, max_key_version, m_dst_slot);
+        $display("metadata_high[dst : %0d] : %p", m_dst_slot, m_metadata_high[m_dst_slot]);
       end
-      if (iter == keymgr_dpe_env_pkg::DvNumInstHwSlot-1) begin
-        src_slot = 3;
-        dst_slot = 3;
-      end
-      keymgr_dpe_operations(.advance_state(1), .num_gen_op($urandom_range(5,10)), .clr_output(1));
-      src_slot++;
-      dst_slot++;
+
+      // Assign the next operation from the op list.
+      op = op.next();
     end
+  end
 
-    // Check to make sure all key slots are valid after the advance operations
-    // this is checked via the valid bit being set in the key slot
-    for (int slot = 1; slot < keymgr_dpe_env_pkg::DvNumInstHwSlot; slot++) begin
-      `DV_CHECK_EQ(cfg.keymgr_dpe_vif.internal_key_slots[slot].valid, 1)
-    end
-
-    // 5.
-    // Do a random amount of additional advances and generates with full key slots
-    // this will stress errors conditions like boot_stage, retain_parent, and key_version.
-    // some will fail some may succeed, the scoreboard is responsible for doing checks on the fly
-    repeat($urandom_range(5, 10)) begin
-      `DV_CHECK_MEMBER_RANDOMIZE_FATAL(dst_slot)
-      `DV_CHECK_MEMBER_RANDOMIZE_FATAL(src_slot)
-      `uvm_info(`gfn,
-                $sformatf({"Random Key Manager DPE smoke advance ",
-                           "and operations: src_slot %d dst_slot %d"},
-                          src_slot, dst_slot),
-                UVM_HIGH)
-      keymgr_dpe_operations(.advance_state(1), .num_gen_op($urandom_range(5,10)), .clr_output(1));
-    end
-
-    // 6.
-    // Disable the key_manager and perform additional operations. Again these are expected to fail
-    // and the scoreboard is responsible for checking these conditions
-    keymgr_dpe_disable();
-  endtask : body
-
-endclass : keymgr_dpe_smoke_vseq
+  // Disable keymgr_dpe at the end.
+  disable_keymgr_dpe();
+endtask : body

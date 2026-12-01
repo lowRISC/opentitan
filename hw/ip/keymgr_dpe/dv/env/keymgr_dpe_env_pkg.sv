@@ -14,17 +14,21 @@ package keymgr_dpe_env_pkg;
   import csr_utils_pkg::*;
   import keymgr_dpe_ral_pkg::*;
   import kmac_app_agent_pkg::*;
+  import keymgr_dpe_agent_pkg::*;
   import sec_cm_pkg::*;
   import keymgr_dpe_reg_pkg::NumSwBindingReg;
-  import keymgr_dpe_pkg::InternalKeyWidth;
-  import keymgr_dpe_pkg::HwKeyWidth;
-  import keymgr_dpe_pkg::WideHwKeyWidth;
-  import keymgr_dpe_pkg::SeedWidth;
-  import keymgr_dpe_pkg::SwBindingWidth;
+  import keymgr_dpe_reg_pkg::NumOutReg;
+  import keymgr_dpe_pkg::*;
 
   // macro includes
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
+
+  `uvm_analysis_imp_decl(_kmac_txn)
+
+  `uvm_analysis_imp_decl(_otbn_txn)
+
+  `uvm_analysis_imp_decl(_sideload_ports)
 
   // Define default values for all blocklevel dv parameter
   `ifndef DEF_DV_BOOT_STAGES
@@ -112,6 +116,53 @@ package keymgr_dpe_env_pkg;
     dv_keymgr_dpe_slot_idx_e dst_slot;
   } keymgr_dpe_key_slot_t;
 
+  parameter int unsigned MAX_NUM_SLOTS   = 8;
+  parameter int unsigned NUM_HW_SLOTS    = 4;
+  parameter int unsigned NUM_BOOT_STAGES = DpeBootStagesWidth;
+
+  typedef enum bit [2:0] {
+    ADVANCE,
+    ERASE,
+    GEN_SW_OUT,
+    GEN_HW_OUT,
+    DISABLE,
+    LOAD_ROOT_KEY,
+    LOAD_SECONDARY_ROOT_KEY
+  } operations_e;
+
+  typedef struct packed {
+    bit                     sw_binding_only;
+    bit [MAX_NUM_SLOTS-1:0] src_slot;
+    bit [MAX_NUM_SLOTS-1:0] dst_slot;
+    keymgr_dpe_key_dest_e   dst_sel;
+    operations_e            op;
+  } control_shadowed_t;
+
+  typedef struct packed {
+    keymgr_dpe_policy_t     slot_policy;
+    keymgr_dpe_boot_stage_e boot_stage;
+    bit                     valid;
+  } metadata_high_t;
+
+  typedef enum bit [1:0] {
+    IDLE,
+    WIP,
+    DONE_SUCCESS,
+    DONE_ERROR
+  } op_status_e;
+
+  typedef enum bit [1:0] {
+    RESET,
+    AVAILABLE,
+    DISABLED,
+    INVALID
+  } working_state_e;
+
+  typedef enum bit [prim_mubi_pkg::MuBi4Width-1:0] {
+    KMAC = prim_mubi_pkg::MuBi4False,
+    OTBN = prim_mubi_pkg::MuBi4True
+  } kdf_engine_sel_t;
+
   string msg_id = "keymgr_dpe_env_pkg";
   // functions
   // exposed working states are StWorkDpeReset, StWorkDpeAvailable,
@@ -151,7 +202,7 @@ package keymgr_dpe_env_pkg;
   endfunction
 
   // forward declaration
-  typedef class keymgr_dpe_scoreboard;
+  // typedef class keymgr_dpe_scoreboard;
   // package sources
   `include "keymgr_dpe_env_cfg.sv"
   `include "keymgr_dpe_env_cov.sv"
