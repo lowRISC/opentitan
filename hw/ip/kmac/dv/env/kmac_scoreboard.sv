@@ -38,6 +38,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   // Indicates what application is using the app interface
   kmac_app_e app_mode;
 
+  // STATUS.entropy_ready when the app session started, before its own hash count could start a
+  // reseed. A KMAC session that starts while it is 0 is rejected.
+  bit app_entropy_ready;
+
   // this bit goes high for a cycle when a manual squeezing is requested
   bit req_manual_squeeze = 0;
 
@@ -366,7 +370,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             if (`KMAC_APP_VALID_TRANS(AppKeymgr)) begin
               app_mode = AppKeymgr;
               strength = APP_CFG[app_mode].session_cfg.kstrength;
-              if (status_entropy_ready) incr_and_predict_hash_cnt();
+              app_entropy_ready = exp_entropy_ready();
+              if (app_entropy_ready) begin
+                incr_and_predict_hash_cnt();
+              end
             end else if (`KMAC_APP_VALID_TRANS(AppLc)) begin
               app_mode = AppLc;
               strength = APP_CFG[app_mode].session_cfg.kstrength;
@@ -621,11 +628,11 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             end
 
             // We expect an app interface error if app_mode is AppKeymgr (meaning that we are in the
-            // mode where we are talking to the keymgr) and either there is no entropy to perform
-            // the masking that is enabled or the key has been invalidated.
+            // mode where we are talking to the keymgr) and either the KMAC operation was rejected,
+            // as the PRNG was not ready when the session started, or the key has been invalidated.
             if (item.m_rsp.m_error !=
                 (app_mode == AppKeymgr &&
-                 ((cfg.enable_masking && !status_entropy_ready) || cfg.key_invalidated))) begin
+                 ((cfg.enable_full_kmac && !app_entropy_ready) || cfg.key_invalidated))) begin
               `uvm_error(get_full_name(),
                          $sformatf("Unexpected m_error value in the app response (%0d)",
                                    item.m_rsp.m_error))
