@@ -184,6 +184,7 @@ With `NumBootStages = 2`, the `CreatorInt` and `OwnerInt` stages are omitted; th
 Regardless of `boot_stage`, software can force an advance call to use only `message = SW_CDI_INPUT` (dropping HW binding values) by setting `CONTROL_SHADOWED.SW_BINDING_ONLY`.
 To prevent a later `boot_stage` from clearing this option to maliciously reconstruct earlier keys, the `ENFORCE_SW_BINDING` register locks this behavior.
 Once set, every subsequent advance call from a parent with `boot_stage <= 3` (i.e. a stage that would consume HW binding values) must use `SW_BINDING_ONLY`, permanently blocking access to HW binding values until the next reset.
+If `SW_BINDING_ONLY` is not set the advance call will raise an `invalid_op` error (see !!ENFORCE_SW_BINDING).
 Advance calls from parents with `boot_stage > 3` are not affected, as their message is `SW_CDI_INPUT` regardless of `SW_BINDING_ONLY`.
 
 At the end of a successful advance operation, the following updates are made for the slot selected by `SLOT_DST_SEL`:
@@ -373,10 +374,12 @@ During advance operations, KDF inputs are 0 padded to `AdvDataWidth` bits. Depen
 * `field_entropy` is a 256-bit secret received from the `field_entropy` port. If the secret is not marked as valid, the 256-bit netlist constant `RndCnstFieldEntropySeed` is used instead.
 * `creator_seed` is a 256-bit creator secret received from the `creator_seed` port. Its source depends on the integration (OTP on Darjeeling, RRAM on Earl Grey).
 * `owner_seed` is a 256-bit owner secret received from the `owner_seed` port. Its source depends on the integration (OTP on Darjeeling, RRAM on Earl Grey).
+* `sw_binding` is the 256-bit software binding value (32-bit × `NumSwBindingReg`)
 
 During key generation operations, KDF inputs are 0 padded to `GenDataWidth` bits. Some diversification constants are:
 * `dest_seed` is a 256-bit diversification value for each cryptographic key type {AES, KMAC, OTBN, HMAC}.
 * `output_key` is a 256-bit diversification value for distinguishing software and sideload keys.
+* `salt` is the 256-bit salt value (32-bit × `NumSaltReg`)
 
 ### Life Cycle Connection
 The function of the key manager is directly managed by the [life cycle controller](../../lc_ctrl/README.md#key_manager_en).
