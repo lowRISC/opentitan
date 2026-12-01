@@ -335,8 +335,11 @@ class dma_generic_vseq extends dma_base_vseq;
         // accesses complete immediately in reset, so we get here before the reset is released.
         if (!cfg.clk_rst_vif.rst_n) return;
 
-        // Set up randomized configuration for the next transaction
-        randomize_txn_config(dma_config);
+        // Set up randomized configuration for the next transaction, if there is one. The next
+        // iteration randomizes its own configuration.
+        if (j + 1 < num_txns) begin
+          randomize_txn_config(dma_config);
+        end
       end
 
       // Notification that this iteration is ending, and the DUT is about to be reset
