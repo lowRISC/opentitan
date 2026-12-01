@@ -375,6 +375,14 @@ otcrypto_status_t otcrypto_rsa_encrypt(
  * slower and more fragile than other encryption methods. Consult an expert
  * before using RSA encryption.
  *
+ * Note on decryption padding errors: For both OAEP and PKCS#1 v1.5
+ * (`kOtcryptoKeyModeRsaEncryptPkcs`), all padding-format checks (RFC 8017
+ * sections 7.1.2 and 7.2.2, step 3) are combined in constant time so different
+ * padding error conditions cannot be distinguished from one another. However,
+ * invalid padding returns early with `kOtcryptoStatusValueBadArgs` (skipping
+ * the plaintext copy and triggering an additional OTBN DMEM wipe), and valid
+ * decryption copies `plaintext_bytelen` bytes in variable time.
+ *
  * @param private_key Pointer to blinded private key struct.
  * @param hash_mode Hash function to use for OAEP encoding.
  * @param ciphertext Ciphertext to decrypt.
