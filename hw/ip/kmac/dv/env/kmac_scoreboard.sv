@@ -41,11 +41,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   // this bit goes high for a cycle when a manual squeezing is requested
   bit req_manual_squeeze = 0;
 
-  // Lowering the ENTROPY_CFG_SHADOWED.entropy_boot_mode field causes the entropy FSM to start
-  // fetching entropy. This field is RW0C, so we must only detect the first time this is written
-  // after a reset.
-  bit first_entropy_cfg_write_after_rst = 0;
-
   // When these bits are 1, the DUT is configured in the corresponding mode and we are waiting on
   // entropy.
   bit in_edn_fetch = 0;
@@ -61,7 +56,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   sha3_pkg::keccak_strength_e strength;
   bit entropy_fast_process;
 
-  // ENTROPY_CFG fields
+  // ENTROPY_CFG fields. entropy_boot_mode is RW0C, so it stays 0 until the next reset.
   bit entropy_boot_mode = 1'b1;
   entropy_mode_e entropy_mode = EntropyModeEdn;
   bit ignore_cmd_entropy_req;
@@ -1046,11 +1041,11 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             !(dv_base_csr.is_staged() || dv_base_csr.get_shadow_update_err())) begin
 
           bit [HASH_CNT_WIDTH-1:0] threshold;
-          entropy_boot_mode = item.a_data[KmacEntropyBootMode];
           entropy_mode = entropy_mode_e'(item.a_data[KmacEntropyMode]);
-          if (!entropy_boot_mode && first_entropy_cfg_write_after_rst) begin
+          // The first write that clears entropy_boot_mode after a reset starts the initial reseed
+          if (entropy_boot_mode && !item.a_data[KmacEntropyBootMode]) begin
+            entropy_boot_mode = 0;
             set_entropy_fetch(1);
-            first_entropy_cfg_write_after_rst = 0;
           end
           ignore_cmd_entropy_req = item.a_data[KmacEntropyIgnoreCmdEntropyReq];
           threshold = item.a_data[KmacEntropyEdnModeRefreshThresholdMSB:
@@ -1380,8 +1375,17 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     checked_kmac_cmd   = CmdNone;
     unchecked_kmac_cmd = CmdNone;
 
-    first_entropy_cfg_write_after_rst = 1;
     m_part_way_through_req = 0;
+
+    // ENTROPY_CFG_SHADOWED and the PRNG status are back at their reset values
+    entropy_boot_mode         = ral.entropy_cfg_shadowed.entropy_boot_mode.get_reset();
+    entropy_mode              = entropy_mode_e'(ral.entropy_cfg_shadowed.entropy_mode.get_reset());
+    ignore_cmd_entropy_req    = ral.entropy_cfg_shadowed.ignore_cmd_entropy_req.get_reset();
+    in_edn_fetch              = 0;
+    in_sw_fetch               = 0;
+    num_sw_seed_words         = 0;
+    status_entropy_ready      = ral.status.entropy_ready.get_reset();
+    status_entropy_reseeding  = ral.status.entropy_reseeding.get_reset();
 
     // status tracking bits
     sha3_idle         = ral.status.sha3_idle.get_reset();
