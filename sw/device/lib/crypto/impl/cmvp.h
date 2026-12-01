@@ -60,6 +60,9 @@ typedef enum otcrypto_cmvp_function {
   OTCRYPTO_FUNCTION_SHA2_INIT,
   OTCRYPTO_FUNCTION_SHA2_UPDATE,
   OTCRYPTO_FUNCTION_SHA2_FINAL,
+  OTCRYPTO_FUNCTION_HASH_INIT,
+  OTCRYPTO_FUNCTION_HASH_UPDATE,
+  OTCRYPTO_FUNCTION_HASH_FINAL,
   OTCRYPTO_FUNCTION_SHA3_224,
   OTCRYPTO_FUNCTION_SHA3_256,
   OTCRYPTO_FUNCTION_SHA3_384,
@@ -258,6 +261,9 @@ typedef enum otcrypto_cmvp_function {
 #define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA2_INIT 1
 #define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA2_UPDATE 1
 #define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA2_FINAL 1
+#define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_HASH_INIT 1
+#define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_HASH_UPDATE 1
+#define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_HASH_FINAL 1
 #define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA3_224 1
 #define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA3_256 1
 #define OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA3_384 1
@@ -467,9 +473,10 @@ uint8_t otcrypto_cmvp_enter(otcrypto_cmvp_service_indicator_t indicator);
 /**
  * Scope cleanup handler for `OTCRYPTO_SET_CMVP_INDICATOR`.
  *
- * If the function returns early without completing `otcrypto_eval_exit` (so
- * `cmvp_call_depth` was not decremented below `*expected_depth`), this marks
- * the service indicator as not approved and restores `cmvp_call_depth`.
+ * If the function returns early without completing `otcrypto_eval_exit`, or if
+ * an unbalanced nested exit corrupted `cmvp_call_depth` (so `cmvp_call_depth !=
+ * *expected_depth - 1`), this marks the service indicator as not approved and
+ * restores `cmvp_call_depth`.
  *
  * @param expected_depth Pointer to the depth recorded by `otcrypto_cmvp_enter`.
  */

@@ -7,6 +7,7 @@
 #include "sw/device/lib/base/hardened_memory.h"
 #include "sw/device/lib/crypto/drivers/hmac.h"
 #include "sw/device/lib/crypto/impl/cmvp.h"
+#include "sw/device/lib/crypto/impl/config_internal.h"
 #include "sw/device/lib/crypto/impl/ecc/p384.h"
 #include "sw/device/lib/crypto/impl/hash.h"
 #include "sw/device/lib/crypto/impl/keyblob.h"
@@ -266,8 +267,12 @@ OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t p384_signature_length_check(
 
 otcrypto_status_t otcrypto_ecdsa_p384_keygen(
     otcrypto_blinded_key_t *private_key, otcrypto_unblinded_key_t *public_key) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDSA_P384_KEYGEN);
   HARDENED_TRY(otcrypto_ecdsa_p384_keygen_async_start(private_key));
-  return otcrypto_ecdsa_p384_keygen_async_finalize(private_key, public_key);
+  HARDENED_TRY(
+      otcrypto_ecdsa_p384_keygen_async_finalize(private_key, public_key));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecdsa_p384_sign_config_k(
@@ -275,6 +280,7 @@ otcrypto_status_t otcrypto_ecdsa_p384_sign_config_k(
     const otcrypto_blinded_key_t *secret_scalar,
     const otcrypto_hash_digest_t message_digest,
     otcrypto_word32_buf_t *signature) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDSA_P384_SIGN_CONFIG_K);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (signature == NULL || signature->data == NULL) {
     return OTCRYPTO_BAD_ARGS;
@@ -283,13 +289,16 @@ otcrypto_status_t otcrypto_ecdsa_p384_sign_config_k(
   HARDENED_TRY(p384_signature_length_check(signature->len));
   HARDENED_TRY(otcrypto_ecdsa_p384_sign_config_k_async_start(
       private_key, secret_scalar, message_digest));
-  return otcrypto_ecdsa_p384_sign_async_finalize(signature);
+  HARDENED_TRY(otcrypto_ecdsa_p384_sign_async_finalize(signature));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecdsa_p384_sign(
     const otcrypto_blinded_key_t *private_key,
     const otcrypto_hash_digest_t message_digest,
     otcrypto_word32_buf_t *signature) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDSA_P384_SIGN);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (signature == NULL || signature->data == NULL) {
     return OTCRYPTO_BAD_ARGS;
@@ -298,7 +307,9 @@ otcrypto_status_t otcrypto_ecdsa_p384_sign(
   HARDENED_TRY(p384_signature_length_check(signature->len));
   HARDENED_TRY(
       otcrypto_ecdsa_p384_sign_async_start(private_key, message_digest));
-  return otcrypto_ecdsa_p384_sign_async_finalize(signature);
+  HARDENED_TRY(otcrypto_ecdsa_p384_sign_async_finalize(signature));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecdsa_p384_verify(
@@ -361,6 +372,7 @@ otcrypto_status_t otcrypto_ecdsa_p384_sign_verify(
     const otcrypto_unblinded_key_t *public_key,
     const otcrypto_hash_digest_t message_digest,
     otcrypto_word32_buf_t *signature) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDSA_P384_SIGN_VERIFY);
   // Signature generation.
   HARDENED_TRY(
       otcrypto_ecdsa_p384_sign(private_key, message_digest, signature));
@@ -385,6 +397,7 @@ otcrypto_status_t otcrypto_ecdsa_p384_sign_verify(
 
   // Trap if signature verification failed.
   HARDENED_CHECK_EQ(verification_result, kHardenedBoolTrue);
+  otcrypto_cmvp_end_service();
   return OTCRYPTO_OK;
 }
 
@@ -418,8 +431,12 @@ static otcrypto_status_t ecdsa_p384_pct_verify(
 
 otcrypto_status_t otcrypto_ecdh_p384_keygen(
     otcrypto_blinded_key_t *private_key, otcrypto_unblinded_key_t *public_key) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDH_P384_KEYGEN);
   HARDENED_TRY(otcrypto_ecdh_p384_keygen_async_start(private_key));
-  return otcrypto_ecdh_p384_keygen_async_finalize(private_key, public_key);
+  HARDENED_TRY(
+      otcrypto_ecdh_p384_keygen_async_finalize(private_key, public_key));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecdh_p384(const otcrypto_blinded_key_t *private_key,
@@ -427,11 +444,9 @@ otcrypto_status_t otcrypto_ecdh_p384(const otcrypto_blinded_key_t *private_key,
                                      otcrypto_blinded_key_t *shared_secret) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDH_P384);
   HARDENED_TRY(otcrypto_ecdh_p384_async_start(private_key, public_key));
-  otcrypto_status_t status = otcrypto_ecdh_p384_async_finalize(shared_secret);
-  if (status_ok(status)) {
-    otcrypto_cmvp_end_service();
-  }
-  return status;
+  HARDENED_TRY(otcrypto_ecdh_p384_async_finalize(shared_secret));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecc_p384_point_on_curve(
@@ -1074,7 +1089,7 @@ otcrypto_status_t otcrypto_ecc_p384_public_key_import(
   // Calculate the public key checksum.
   public_key->checksum = otcrypto_integrity_unblinded_checksum(public_key);
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_ecc_p384_public_key_export(
@@ -1116,7 +1131,7 @@ otcrypto_status_t otcrypto_ecc_p384_public_key_export(
   HARDENED_TRY(hardened_memcpy(x->data, pt->x, kP384CoordWords));
   HARDENED_TRY(hardened_memcpy(y->data, pt->y, kP384CoordWords));
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_ecc_p384_private_key_import(
@@ -1169,7 +1184,7 @@ otcrypto_status_t otcrypto_ecc_p384_private_key_import(
   // Set the blinded key checksum.
   private_key->checksum = otcrypto_integrity_blinded_checksum(private_key);
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_ecc_p384_private_key_export(
@@ -1233,7 +1248,7 @@ otcrypto_status_t otcrypto_ecc_p384_private_key_export(
       share1->data, private_key->keyblob + kP384MaskedScalarShareWords,
       kP384MaskedScalarShareWords));
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_ecc_p384_arith_share_private_key(
@@ -1314,5 +1329,5 @@ otcrypto_status_t otcrypto_ecc_p384_arith_share_private_key(
   HARDENED_CHECK_EQ(OTCRYPTO_CHECK_BUF(bool_private_key_share1),
                     kHardenedBoolTrue);
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
