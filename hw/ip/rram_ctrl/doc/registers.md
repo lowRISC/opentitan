@@ -1104,6 +1104,9 @@ Note, all errors in this register are considered recoverable errors, i.e., error
 ### ERR_CODE . wr_err
 An RRAM write had an error.
 This could be a write integrity error, see [`STD_FAULT_STATUS.`](#std_fault_status)
+It could also be a failed store buffer or array write reported by the RRAM.
+Such an error is only reported once the RRAM has written the store buffer to the array.
+[`ERR_ADDR`](#err_addr) then points to the last word written to the store buffer.
 This and [`OP_STATUS.ERR`](#op_status) are set when the software operation causing the error completes.
 
 ### ERR_CODE . rd_err
@@ -1219,6 +1222,7 @@ The seed reading process encountered an unexpected error.
 ### FAULT_STATUS . otp_wr_err
 The RRAM OTP interface encountered a write error.
 This could be a write integrity error, see [`STD_FAULT_STATUS`](#std_fault_status) for more details.
+It could also be a failed store buffer or array write reported by the RRAM.
 
 ### FAULT_STATUS . otp_rd_err
 The RRAM OTP interface encountered a read error.
@@ -1234,6 +1238,7 @@ See [`CONTROL.OP`](#control) for list of valid operations.
 ### FAULT_STATUS . lcmgr_wr_err
 The RRAM life cycle management interface encountered a write error.
 This could be a write integrity error, see [`STD_FAULT_STATUS`](#std_fault_status) for more details.
+It could also be a failed store buffer or array write reported by the RRAM.
 
 ### FAULT_STATUS . lcmgr_rd_err
 The RRAM life cycle management interface encountered a read error.

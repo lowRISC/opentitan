@@ -238,6 +238,7 @@ module rram_ctrl
   logic                    phy_ctrl_scramble_en;
   logic                    phy_ctrl_addr_xor_en;
   logic                    phy_ctrl_wr_done;
+  logic                    phy_ctrl_wr_err;
   logic                    phy_ctrl_rd_err;
   logic                    phy_ctrl_rd_done;
   logic [BusFullWidth-1:0] phy_ctrl_rd_data;
@@ -803,27 +804,28 @@ module rram_ctrl
     .clk_i,
     .rst_ni,
     // Control interface
-    .op_start_i        (wr_op_start),
-    .op_num_words_i    (ctrl_num_words),
-    .op_done_o         (wr_op_done),
-    .op_addr_i         (wr_op_addr),
-    .op_err_o          (wr_op_err),
-    .op_err_addr_o     (wr_op_err_addr),
-    .cnt_err_o         (wr_cnt_err),
-    .fsm_err_o         (wr_fsm_err),
+    .op_start_i         (wr_op_start),
+    .op_num_words_i     (ctrl_num_words),
+    .op_done_o          (wr_op_done),
+    .op_addr_i          (wr_op_addr),
+    .op_err_o           (wr_op_err),
+    .op_err_addr_o      (wr_op_err_addr),
+    .cnt_err_o          (wr_cnt_err),
+    .fsm_err_o          (wr_fsm_err),
     // FIFO interface
-    .fifo_rvalid_i     (wr_fifo_rvalid),
-    .fifo_rdata_i      (wr_fifo_rdata),
-    .fifo_rready_o     (wr_fifo_rready),
+    .fifo_rvalid_i      (wr_fifo_rvalid),
+    .fifo_rdata_i       (wr_fifo_rdata),
+    .fifo_rready_o      (wr_fifo_rready),
     // Write interface to rram_ctrl_mp
-    .rram_req_o        (wr_req),
-    .rram_addr_o       (wr_addr),
-    .rram_ovfl_o       (wr_ovfl),
-    .rram_data_o       (wr_data),
-    .rram_last_o       (wr_last),
-    .rram_done_i       (wr_done),
-    .rram_mp_err_i     (mp_err),
-    .rram_wr_intg_err_i(phy_wr_intg_err)
+    .rram_req_o         (wr_req),
+    .rram_addr_o        (wr_addr),
+    .rram_ovfl_o        (wr_ovfl),
+    .rram_data_o        (wr_data),
+    .rram_last_o        (wr_last),
+    .rram_done_i        (wr_done),
+    .rram_mp_err_i      (mp_err),
+    .rram_wr_intg_err_i (phy_wr_intg_err),
+    .rram_wr_macro_err_i(phy_ctrl_wr_err)
   );
 
   /////////////
@@ -1061,6 +1063,7 @@ module rram_ctrl
     .ctrl_wr_data_i    (wr_data),
     .ctrl_wr_last_i    (wr_last),
     .ctrl_wr_done_o    (phy_ctrl_wr_done),
+    .ctrl_wr_err_o     (phy_ctrl_wr_err),
     .ctrl_rd_done_o    (phy_ctrl_rd_done),
     .ctrl_rd_data_o    (phy_ctrl_rd_data),
     .ctrl_rd_err_o     (phy_ctrl_rd_err),
