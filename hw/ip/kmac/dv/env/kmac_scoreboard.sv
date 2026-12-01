@@ -78,9 +78,30 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   bit sha3_absorb;
   bit sha3_squeeze;
 
-  // PRNG status bits
+  // PRNG status bits, and their values before the last predicted change
   bit status_entropy_ready;
   bit status_entropy_reseeding;
+  bit prev_status_entropy_ready;
+  bit prev_status_entropy_reseeding;
+
+  // With masking, accept the old entropy_ready and entropy_reseeding bits together for STATUS reads
+  // issued in this window after a predicted change. A read with the new values closes the window.
+  // The spec gives no cycle limit, so allow twice the longest delay seen in simulation (4 clocks).
+  localparam int unsigned EntropyStatusWindowClks = 8;
+
+  // We predict a threshold reseed when the operation starts, but the DUT only begins it after
+  // absorbing the prefix and key blocks. Each block takes a 96-cycle Keccak-f plus about 20
+  // cycles of loading, so the reseed starts about 240 cycles in. Allow 300 for some margin.
+  localparam int unsigned EntropyStatusThresholdWindowClks = 300;
+
+  // The number of clock cycles since the start of the run phase
+  int unsigned num_clks;
+  // The value of num_clks at which the old values stop being accepted
+  int unsigned entropy_status_window_end;
+  // Sampled when a STATUS read is issued: whether the old values are still accepted, and those
+  // values
+  bit status_entropy_prev_ok;
+  bit [1:0] status_entropy_prev;
 
   // FIFO status bits
   bit cmd_process_triggered;
@@ -187,6 +208,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
           process_kmac_app_fifo();
           process_sideload_key();
           manage_fifo_empty_intr();
+          count_clks();
         join_none
 
         for (int unsigned i_ = 0; i_ < NUM_APP_INTF; i_++) begin
@@ -959,6 +981,8 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
           exp_status[KmacStatusEntropyReady]     = exp_entropy_ready();
           exp_status[KmacStatusEntropyReseeding] = cfg.enable_masking && status_entropy_reseeding;
+          status_entropy_prev_ok = cfg.enable_masking && (num_clks < entropy_status_window_end);
+          status_entropy_prev = {prev_status_entropy_reseeding, prev_status_entropy_ready};
 
           void'(ral.status.predict(.value(exp_status), .kind(UVM_PREDICT_READ)));
 
@@ -986,8 +1010,20 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                  $sformatf("Status (val:%0h) error! Depth cannot be %0h when fifo full is not set",
                  item.d_data, KMAC_FIFO_DEPTH))
           end
-          `DV_CHECK_EQ(csr.get_mirrored_value() | status_mask, item.d_data | status_mask,
-                       $sformatf("reg name: %0s", csr.get_full_name()))
+          begin
+            bit [TL_DW-1:0] exp_status = csr.get_mirrored_value();
+            bit [1:0] dut_entropy = {item.d_data[KmacStatusEntropyReseeding],
+                                     item.d_data[KmacStatusEntropyReady]};
+            if (status_entropy_prev_ok && (dut_entropy == status_entropy_prev)) begin
+              exp_status[KmacStatusEntropyReseeding] = status_entropy_prev[1];
+              exp_status[KmacStatusEntropyReady] = status_entropy_prev[0];
+            end else if (dut_entropy == {status_entropy_reseeding, status_entropy_ready}) begin
+              // Once a read shows the new values, the old ones are no longer accepted
+              entropy_status_window_end = 0;
+            end
+            `DV_CHECK_EQ(exp_status | status_mask, item.d_data | status_mask,
+                         $sformatf("reg name: %0s", csr.get_full_name()))
+          end
 
           // Sample coverage:
           if (cfg.en_cov) begin
@@ -1390,6 +1426,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     num_sw_seed_words         = 0;
     status_entropy_ready      = ral.status.entropy_ready.get_reset();
     status_entropy_reseeding  = ral.status.entropy_reseeding.get_reset();
+    entropy_status_window_end = 0;
 
     // status tracking bits
     sha3_idle         = ral.status.sha3_idle.get_reset();
@@ -1867,6 +1904,8 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
           (new_hash_cnt_val >= `gmv(ral.entropy_cfg_shadowed.edn_mode_refresh_threshold)) &&
           (`gmv(ral.entropy_cfg_shadowed.edn_mode_refresh_threshold) > 0)) begin
         `DV_CHECK(ral.entropy_refresh_hash_cnt.predict(0));
+        // The reseed starts after the key absorption of this operation
+        set_entropy_fetch(1, EntropyStatusThresholdWindowClks);
       end else begin
         `DV_CHECK(ral.entropy_refresh_hash_cnt.predict(new_hash_cnt_val));
       end
@@ -1875,7 +1914,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
   // Starts (1) or ends (0) a reseed of the PRNG from EDN or SW, in the configured entropy mode.
   // Without masking there is no PRNG, and in Entropy Boot Mode the PRNG never reseeds.
-  function void set_entropy_fetch(bit val);
+  function void set_entropy_fetch(bit val, int unsigned window_clks = EntropyStatusWindowClks);
     if (val) begin
       if (cfg.enable_masking && !entropy_boot_mode) begin
         if (entropy_mode == EntropyModeEdn) begin
@@ -1884,8 +1923,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
           in_sw_fetch = 1;
           num_sw_seed_words = 0;
         end
-        status_entropy_ready = 0;
-        status_entropy_reseeding = 1;
+        predict_entropy_status(.ready(0), .reseeding(1), .window_clks(window_clks));
       end
     end else begin
       if (in_edn_fetch) begin
@@ -1895,10 +1933,29 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
         in_sw_fetch = 0;
         `uvm_info(`gfn, "dropped in_sw_fetch", UVM_HIGH)
       end
-      status_entropy_ready = 1;
-      status_entropy_reseeding = 0;
+      predict_entropy_status(.ready(1), .reseeding(0));
     end
   endfunction
+
+  // Sets the predicted STATUS.entropy_ready and STATUS.entropy_reseeding. For window_clks cycles, a
+  // STATUS read may still return the old values.
+  function void predict_entropy_status(bit ready, bit reseeding,
+                                       int unsigned window_clks = EntropyStatusWindowClks);
+    if ((ready != status_entropy_ready) || (reseeding != status_entropy_reseeding)) begin
+      prev_status_entropy_ready = status_entropy_ready;
+      prev_status_entropy_reseeding = status_entropy_reseeding;
+      status_entropy_ready = ready;
+      status_entropy_reseeding = reseeding;
+      entropy_status_window_end = num_clks + window_clks;
+    end
+  endfunction : predict_entropy_status
+
+  task count_clks();
+    forever begin
+      cfg.clk_rst_vif.wait_clks(1);
+      num_clks++;
+    end
+  endtask : count_clks
 
   // Returns the expected STATUS.entropy_ready. Without masking it is the inverse of
   // ENTROPY_CFG_SHADOWED.entropy_boot_mode.
