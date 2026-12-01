@@ -100,7 +100,7 @@ def load_committers(committers_filename: str) -> dict[str, str]:
     return committers_dict
 
 
-authorize_re = re.compile(r'^CHANGE AUTHORIZED: (.*)$', re.MULTILINE)
+authorize_re = re.compile(r'^[ \t]*CHANGE AUTHORIZED: (.*)$', re.MULTILINE)
 
 
 def get_authorized_changes(comments: list[tuple[str, str]],

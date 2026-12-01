@@ -30,10 +30,20 @@ jobs:
 
       - name: Determine changed files
         # `gh pr diff` is limited to 300 files. Use api directly.
+        # Renamed files are listed with both their new and previous name.
         run: |
-          pr_files_api="repos/${{ github.repository }}/pulls/${{ github.event.number }}/files"
+          pr_files_api="repos/${{ github.repository }}/pulls/${{ github.event.number }}/files?per_page=100"
           echo $pr_files_api
-          gh api --paginate $pr_files_api -q '.[].filename' > $HOME/changed_files
+          gh api --paginate $pr_files_api > $HOME/pr_files.json
+          # The API silently truncates the list after 3000 files.
+          num_files=$(jq -s 'add | length' $HOME/pr_files.json)
+          if [ $num_files -ge 3000 ]; then
+            echo "::error::PR has >= 3000 files. Github API cannot retrieve this many files."
+            exit 1
+          fi
+          # Check changed and renamed filenames.
+          jq -r '.[] | .filename, (.previous_filename // empty)' $HOME/pr_files.json \
+            > $HOME/changed_files
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
