@@ -5,7 +5,6 @@
   name: kmac
   import_testplans: ["hw/dv/tools/dvsim/testplans/csr_testplan.hjson",
                      "hw/dv/tools/dvsim/testplans/intr_test_testplan.hjson",
-                     "hw/dv/tools/dvsim/testplans/mem_testplan.hjson",
                      "hw/dv/tools/dvsim/testplans/alert_test_testplan.hjson",
                      "hw/dv/tools/dvsim/testplans/shadow_reg_errors_testplan.hjson",
                      "hw/dv/tools/dvsim/testplans/stress_all_with_reset_testplan.hjson",
@@ -26,6 +25,8 @@
               - Randomly select either SW or EDN as the source of entropy
               - Trigger KMAC to start absorbing input message.
                 - During absorption stage randomly read from STATE window, expect 0.
+                - During absorption stage randomly write the STATE window without a `state_write`
+                  claim, which must not change the digest.
               - Write message to MSG_FIFO window, maximum length of 32 bytes.
               - Check SHA3 engine status.
               - Trigger KMAC to finish absorbing stage, check kmac_done is set and status.squeeze is
@@ -259,6 +260,20 @@
             '''
       stage: V3
       tests: ["{name}_throughput"]
+    }
+    {
+      name: mem_partial_access
+      desc: '''
+            Run the common partial access test on the STATE and MSG_FIFO windows: writes with
+            random byte masks to MSG_FIFO, full-word writes to STATE, and partial reads of the
+            written STATE words.
+            The scoreboard checks that every STATE read returns 0:
+            - STATE accepts writes only while SW holds the block through the `state_write` command
+              (`kmac.hjson`, STATE), which the test never issues.
+            - STATE reads as 0 while the block is idle (theory of operation, Keccak State Access).
+            '''
+      stage: V1
+      tests: ["{name}_mem_partial_access"]
     }
   ]
 
