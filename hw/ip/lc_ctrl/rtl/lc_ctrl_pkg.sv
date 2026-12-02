@@ -311,6 +311,70 @@ package lc_ctrl_pkg;
     InvalidSt     = 16'b0011000101001100
   } fsm_state_e;
 
+  /////////////////////////////////////////
+  // Redundant Life Cycle State Decoding //
+  /////////////////////////////////////////
+
+  // The life cycle state vector is decoded in two steps, both of which are replicated per lane:
+  //
+  // 1. `lc_state_match` compares the state vector against every valid life cycle state. The
+  //    result is a one-hot vector indexed by the decoded state value.
+  //
+  // 2. `lc_state_match_to_dec` converts the one-hot vector into a decoded state value.
+
+  // Number of independent decoder lanes. Lane 0 decodes the state vector directly, while every
+  // other lane decodes its own anchored copy. The lanes interleave their outputs.
+  parameter int DecLcStateNumLanes = 2;
+
+  // Per-lane decoded state vector, shared between `lc_ctrl_state_decode` and
+  // `lc_ctrl_signal_decode`.
+  typedef dec_lc_state_e [DecLcStateNumLanes-1:0] dec_lc_state_lanes_t;
+
+  // Per-lane copy of the main FSM state, generated in `lc_ctrl_fsm` and shared between
+  // `lc_ctrl_state_decode` and `lc_ctrl_signal_decode`.
+  typedef fsm_state_e [DecLcStateNumLanes-1:0] fsm_state_lanes_t;
+
+  function automatic logic [NumLcStates-1:0] lc_state_match(lc_state_e lc_state);
+    logic [NumLcStates-1:0] match;
+    match[DecLcStRaw]           = (lc_state == LcStRaw);
+    match[DecLcStTestUnlocked0] = (lc_state == LcStTestUnlocked0);
+    match[DecLcStTestLocked0]   = (lc_state == LcStTestLocked0);
+    match[DecLcStTestUnlocked1] = (lc_state == LcStTestUnlocked1);
+    match[DecLcStTestLocked1]   = (lc_state == LcStTestLocked1);
+    match[DecLcStTestUnlocked2] = (lc_state == LcStTestUnlocked2);
+    match[DecLcStTestLocked2]   = (lc_state == LcStTestLocked2);
+    match[DecLcStTestUnlocked3] = (lc_state == LcStTestUnlocked3);
+    match[DecLcStTestLocked3]   = (lc_state == LcStTestLocked3);
+    match[DecLcStTestUnlocked4] = (lc_state == LcStTestUnlocked4);
+    match[DecLcStTestLocked4]   = (lc_state == LcStTestLocked4);
+    match[DecLcStTestUnlocked5] = (lc_state == LcStTestUnlocked5);
+    match[DecLcStTestLocked5]   = (lc_state == LcStTestLocked5);
+    match[DecLcStTestUnlocked6] = (lc_state == LcStTestUnlocked6);
+    match[DecLcStTestLocked6]   = (lc_state == LcStTestLocked6);
+    match[DecLcStTestUnlocked7] = (lc_state == LcStTestUnlocked7);
+    match[DecLcStDev]           = (lc_state == LcStDev);
+    match[DecLcStProd]          = (lc_state == LcStProd);
+    match[DecLcStProdEnd]       = (lc_state == LcStProdEnd);
+    match[DecLcStRma]           = (lc_state == LcStRma);
+    match[DecLcStScrap]         = (lc_state == LcStScrap);
+    return match;
+  endfunction : lc_state_match
+
+  function automatic dec_lc_state_e lc_state_match_to_dec(logic [NumLcStates-1:0] match);
+    logic [DecLcStateWidth-1:0] idx = '0;
+    logic any_match = 1'b0;
+    logic multi_match = 1'b0;
+    // Unsigned running index instead of casting the int loop variable (lint: INTEGER, MIXED_SIGN).
+    logic [DecLcStateWidth-1:0] k_idx = '0;
+    for (int k = 0; k < NumLcStates; k++) begin
+      idx         |= {DecLcStateWidth{match[k]}} & k_idx;
+      multi_match |= any_match & match[k];
+      any_match   |= match[k];
+      k_idx       += DecLcStateWidth'(1);
+    end
+    return (any_match && !multi_match) ? dec_lc_state_e'(idx) : DecLcStInvalid;
+  endfunction : lc_state_match_to_dec
+
   ///////////////////////////////////////////
   // Manufacturing State Transition Matrix //
   ///////////////////////////////////////////
