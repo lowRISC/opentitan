@@ -136,6 +136,9 @@ class tl_device_seq #(type REQ = tl_seq_item, int unsigned AddrWidth = 32) exten
   // request, so the request (a_channel) information is already present.
   virtual function void randomize_rsp(REQ rsp);
     rsp.disable_a_chan_randomization();
+    // The response delay comes from [min_rsp_delay : max_rsp_delay], not the item's default range.
+    rsp.a_valid_delay.rand_mode(0);
+    rsp.valid_delay_c.constraint_mode(0);
     if (d_error_pct > 0) rsp.no_d_error_c.constraint_mode(0);
     if (!(rsp.randomize() with
            {rsp.d_valid_delay inside {[min_rsp_delay : max_rsp_delay]};
