@@ -12,6 +12,10 @@
 <% literal = lib.get_io_enum_literal(sig, 'mio_in') %>\
 <% suffix = "_o" if sig["domain"] != domain else "" %>\
   assign cio_${sig["name"]}_p2d${suffix}${"[" + str(sig["idx"]) +"]" if sig["idx"] !=-1  else ""} = mio_p2d[${literal}];
+      % if sig.get("follower"):
+<% follower_suffix = "_o" if sig["follower_domain"] != domain else "" %>\
+  assign cio_${sig["follower"]}_p2d${follower_suffix} = mio_p2d[${literal}];
+      % endif
     % endif
   % endfor
 
