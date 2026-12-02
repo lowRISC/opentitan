@@ -971,6 +971,9 @@ class kmac_base_vseq extends cip_base_vseq #(
   virtual task kmac_app_lock_check();
     kmac_app_e mode = mode.first;
 
+    // The terminal error abandons any app request still waiting for its response
+    foreach (cfg.m_kmac_app_agent_cfg[i]) cfg.m_kmac_app_agent_cfg[i].vif.rsp_abandoned = 1'b1;
+
     do begin
       `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(msg, msg.size() inside {[1:100]};)
       fork begin

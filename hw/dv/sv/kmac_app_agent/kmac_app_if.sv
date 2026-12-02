@@ -17,6 +17,11 @@ interface kmac_app_if
   // Do the clocking blocks control req, rsp or neither?
   if_mode_e if_mode;
 
+  // Set when the device will never respond again until reset, such as after a terminal error. A
+  // request still waiting for its response is then abandoned. Reset clears it.
+  bit rsp_abandoned;
+  always @(negedge rst_ni) rsp_abandoned <= 1'b0;
+
   // The request signals, as driven by host_cb (only used if if_mode == Host)
   logic                req_valid_driven, req_valid_internal;
   logic [MsgWidth-1:0] data_s0_driven, data_s0_internal;
@@ -178,9 +183,10 @@ interface kmac_app_if
     else `ASSERT_ERROR(StrbAlignLSB_A)
 
   // Overlapping requests are not allowed: rsp_valid must be asserted after a request with the last
-  // field set before any more requests are sent.
+  // field set before any more requests are sent, unless the response is abandoned.
   NoReqBeforeLastResponse_A:
-    assert property ((mon_cb.req_last && mon_cb.req_valid && mon_cb.req_ready) |=>
+    assert property (disable iff (!rst_ni || rsp_abandoned)
+                     (mon_cb.req_last && mon_cb.req_valid && mon_cb.req_ready) |=>
                      !mon_cb.req_valid throughout mon_cb.rsp_valid[->1])
     else `ASSERT_ERROR(NoReqBeforeLastResponse_A)
 
