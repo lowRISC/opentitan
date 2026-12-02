@@ -29,7 +29,7 @@ enum {
   kWatchdogSecMmioInit = 4,
   kWatchdogSecMmioConfigure = 4,
   kWatchdogSecMmioDisable = 1,
-  kWatchdogSecMmioSetBiteThreshold = 1,
+  kWatchdogSecMmioRaiseBiteThreshold = 1,
 };
 
 /**
@@ -98,13 +98,17 @@ OT_WARN_UNUSED_RESULT
 uint32_t watchdog_get(void);
 
 /**
- * Set the watchdog bite and bark thresholds in cycles.
+ * Raises the bite threshold to at least `min_threshold`; never lowers it.
  *
- * Bark threshold is automatically set to (9 * threshold) / 8.
+ * Bark is always set to 1.125 x the resulting bite threshold (`bite + bite /
+ * 8`, clamped to `UINT32_MAX`), so bark does not trigger an NMI before bite.
+ * Raising the bite threshold while `WDOG_REGWEN` is locked causes a `sec_mmio`
+ * fault; preserving an already higher threshold writes back the existing value
+ * so the read-back check passes.
  *
- * @param threshold New bite threshold value.
+ * @param min_threshold Minimum bite threshold value in cycles.
  */
-void watchdog_bite_threshold_set(uint32_t threshold);
+void watchdog_bite_threshold_raise(uint32_t min_threshold);
 
 #ifdef __cplusplus
 }
