@@ -38,6 +38,9 @@ task kmac_app_host_driver::on_enter_reset();
   cfg.vif.host_cb.data_s1   <= 'x;
   cfg.vif.host_cb.strb      <= 'x;
   cfg.vif.host_cb.req_last  <= 'x;
+
+  // Accept every response as soon as it is valid. kmac_app_if holds rsp_ready low in reset.
+  cfg.vif.host_cb.rsp_ready <= 1;
 endtask
 
 task kmac_app_host_driver::send_req();
