@@ -68,6 +68,22 @@ _keygen:
 _keygen_seed_ready:
   /* (rho || sigma) = SHA3-512(d_share0 ^ d_share1 || 0x04) */
   la   x21, mlkem1024_keygen_seed_d_share0
+  la   x22, mlkem1024_keygen_seed_d_share1
+
+  /* Zero the tail words of the .bss seed buffers that are absorbed as full
+     words below. Overwrite w0 (seed share in random mode) first so that a
+     faulted WDR index cannot store it. */
+  bn.wsrr w0, URND
+  li   x20, 31
+  bn.sid x20, 32(x21)
+  bn.sid x20, 32(x22)
+
+  /* The secret polynomial s is stored unmasked in sk_s_share0, so zero the
+     .bss sk_s_share1 that is read back by the host as the second share. */
+  la   x2, mlkem1024_keygen_sk_s_share1
+  loopi 48, 1
+    bn.sid x20, 0(x2++)
+
   li   x20, 4
   sw   x20, 32(x21)
 

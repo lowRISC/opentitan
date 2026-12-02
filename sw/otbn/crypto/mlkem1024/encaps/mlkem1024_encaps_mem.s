@@ -15,6 +15,9 @@
 .globl mlkem1024_encaps_ss
 .globl mlkem1024_const_params
 
+.bss
+.balign 32
+
 mlkem1024_encaps_pk_rho:
 .zero 32
 
@@ -32,6 +35,18 @@ mlkem1024_encaps_ct_v:
 
 mlkem1024_encaps_ss:
 .zero 32
+
+.globl mlkem1024_encaps_res_ok
+mlkem1024_encaps_res_ok:
+.zero 4
+.zero 28 /* Padding */
+
+.globl stack
+stack:
+.zero 256
+
+.data
+.balign 32
 
 /* MOD CSR constants: q = 3329 (0x00000D01), mu = -q^-1 mod 2^32 (0x94570CFF) */
 mlkem1024_const_params:
@@ -65,15 +80,6 @@ _decompress_const_1665:
 .globl const_2988_wdr
 const_2988_wdr:
 .word 0x00000bac, 0x00000000, 0x00000bac, 0x00000000, 0x00000bac, 0x00000000, 0x00000bac, 0x00000000
-
-.globl stack
-stack:
-.zero 256
-
-.globl mlkem1024_encaps_res_ok
-mlkem1024_encaps_res_ok:
-.zero 4
-.zero 28 /* Padding */
 
 .globl mlkem1024_const_3328_vec
 mlkem1024_const_3328_vec:

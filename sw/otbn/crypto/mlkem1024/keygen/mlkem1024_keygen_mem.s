@@ -23,6 +23,9 @@
 .globl mlkem1024_keygen_sk_z_share1
 .globl mlkem1024_const_params
 
+.bss
+.balign 32
+
 mlkem1024_keygen_mode:
 .zero 32
 
@@ -65,6 +68,13 @@ mlkem1024_keygen_sk_z_share0:
 mlkem1024_keygen_sk_z_share1:
 .zero 32
 
+.globl stack
+stack:
+.zero 256
+
+.data
+.balign 32
+
 /* MOD CSR constants: q = 3329 (0x00000D01), mu = -q^-1 mod 2^32 (0x94570CFF) */
 mlkem1024_const_params:
 .word 0x00000d01
@@ -97,10 +107,6 @@ _decompress_const_1665:
 .globl const_2988_wdr
 const_2988_wdr:
 .word 0x00000bac, 0x00000000, 0x00000bac, 0x00000000, 0x00000bac, 0x00000000, 0x00000bac, 0x00000000
-
-.globl stack
-stack:
-.zero 256
 
 .globl poly_slot0
 .globl poly_slot1
