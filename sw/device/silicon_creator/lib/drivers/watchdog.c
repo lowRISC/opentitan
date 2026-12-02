@@ -123,10 +123,20 @@ uint32_t watchdog_get(void) {
   return abs_mmio_read32(kBase + AON_TIMER_WDOG_COUNT_REG_OFFSET);
 }
 
-void watchdog_bite_threshold_set(uint32_t threshold) {
-  SEC_MMIO_ASSERT_WRITE_INCREMENT(kWatchdogSecMmioSetBiteThreshold, 1);
+void watchdog_bite_threshold_raise(uint32_t min_threshold) {
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kWatchdogSecMmioRaiseBiteThreshold, 1);
+  uint32_t bite = sec_mmio_read32(kBase + AON_TIMER_WDOG_BITE_THOLD_REG_OFFSET);
+  if (launder32(bite) < min_threshold) {
+    HARDENED_CHECK_LT(bite, min_threshold);
+    bite = min_threshold;
+  } else {
+    HARDENED_CHECK_GE(bite, min_threshold);
+  }
+  uint32_t bark = bite + bite / 8;
+  if (bark < bite) {
+    bark = UINT32_MAX;
+  }
   abs_mmio_write32(kBase + AON_TIMER_WDOG_COUNT_REG_OFFSET, 0);
-  abs_mmio_write32(kBase + AON_TIMER_WDOG_BARK_THOLD_REG_OFFSET,
-                   (9 * threshold) / 8);
-  sec_mmio_write32(kBase + AON_TIMER_WDOG_BITE_THOLD_REG_OFFSET, threshold);
+  abs_mmio_write32(kBase + AON_TIMER_WDOG_BARK_THOLD_REG_OFFSET, bark);
+  sec_mmio_write32(kBase + AON_TIMER_WDOG_BITE_THOLD_REG_OFFSET, bite);
 }
