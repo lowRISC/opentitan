@@ -47,6 +47,7 @@ class kmac_app_agent_cfg extends dv_base_agent_cfg;
 
   // Maximum number of consecutive cycles that a response-ready policy may withhold rsp_ready.
   int unsigned max_rsp_ready_delay = 8;
+
   // Response-ready policy selected for this app interface;
   // controls how rsp_ready is asserted when the rtl is ready with responses
   // to create different kinds of back pressure
@@ -100,6 +101,7 @@ function void kmac_app_agent_cfg::do_print(uvm_printer printer);
   printer.print_field_int("has_masking", has_masking, 1, UVM_NORADIX);
   printer.print_field_int("rsp_ready_pct", rsp_ready_pct, 32, UVM_NORADIX);
   printer.print_field_int("max_rsp_ready_delay", max_rsp_ready_delay, 32, UVM_NORADIX);
+  printer.print_object("rsp_ready_policy", rsp_ready_policy);
   printer.print_array_header("rsp_digest_hs", rsp_digest_hs.size(), "queue of rsp_digest_t");
   foreach(rsp_digest_hs[i]) begin
     printer.print_field($sformatf("[%0d].digest_share0", i),

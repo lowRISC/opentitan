@@ -95,7 +95,7 @@ interface kmac_app_if
     output strb      = strb_driven;
     output req_last  = req_last_driven;
 
-    output rsp_ready = rsp_ready_driven;
+    inout rsp_ready = rsp_ready_driven;
 
     input  req_ready;
     input  rsp_valid;

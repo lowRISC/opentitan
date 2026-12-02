@@ -85,16 +85,15 @@ task kmac_app_host_driver::collect_responses();
           @(cfg.vif.host_cb);
 
           // Capture and publish each response on the cycle it is accepted.
-          if (cfg.vif.host_cb.rsp_valid === 1'b1 && cfg.vif.mon_cb.rsp_ready === 1'b1) begin
+          if (cfg.vif.host_cb.rsp_valid == 1'b1 && cfg.vif.host_cb.rsp_ready == 1'b1) begin
             rsp_item = capture_response();
             m_rsp_port.write(rsp_item);
           end
 
           // Call the policy every cycle (even right after a handshake and while rsp_valid is low)
           // so that policies such as "always" can hold rsp_ready high without a one-cycle dip.
-          cfg.vif.host_cb.rsp_ready <= cfg.rsp_ready_policy.get_rsp_ready(cfg.vif.host_cb.rsp_valid,
-                                                                          cfg.rsp_ready_pct,
-                                                                          cfg.max_rsp_ready_delay);
+            cfg.vif.host_cb.rsp_ready <= cfg.rsp_ready_policy.get_rsp_ready(
+              cfg.vif.host_cb.rsp_valid);
         end
       join_any
       disable fork;

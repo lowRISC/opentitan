@@ -21,7 +21,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
   bit do_check_digest = 1;
 
-  // Software-visible STATE is a 200-byte Keccak state in each share window. Keep a shadow only
+  // Software-visible STATE is a 200-byte Keccak state in each share window. Keep a modelled value only
   // after its value is known (for example after SW claims/clears the state or after CmdDone);
   // otherwise reads during an active hash may expose live hardware state that this scoreboard
   // intentionally does not predict cycle by cycle.
@@ -31,7 +31,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   // STATUS.STATE_WRITE controls ownership of the state window. A claim starts from a cleared
   // model; releasing the claim with Continue makes the subsequently computed state unknown.
   bit state_write_claimed;
-  // STATUS.SQUEEZE or STATUS.STOPPED indicates that the state mux can expose a saved state.
+  // Set when STATUS shows STATE contains a saved value that can be read through the state mux.
   bit state_output_valid;
 
   // used solely for coverage sampling, indicates that keccak rounds are currently running
@@ -121,17 +121,13 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   kmac_app_st_e   app_st = StIdle;
   bit             app_fsm_active = 0;
   app_mux_sel_e   app_mux_sel = SelNone;
-  // Distinguishes the configuration-rejected static-app flow from errors that require SW to
-  // acknowledge and wait for KMAC to finish its error-recovery hash.
+  // Tracks rejected static-app errors that do not require SW error recovery.
   bit             app_service_rejected_error;
-  // The RTL error response is generated only after the complete app request is accepted. This
-  // remembers the final request handshake if it occurred before the model entered error state.
+  // Remembers the final request handshake if it occurs before the model enters the error state.
   bit             app_last_req_seen;
-  // `idle_o` can still be high for a cycle after err_processed, before the recovery hash starts.
-  // Require observing it low before accepting a later high as recovery completion.
+  // Tracks recovery busy so a later idle_o high confirms recovery completion.
   bit             app_error_recovery_busy_seen;
-  // CMD.err_processed is a pulse/write-one command, not durable modeled state. Latch its TL write
-  // until the app error FSM consumes it so the recovery transition cannot miss the pulse.
+  // Latches the CMD.err_processed write until the app error FSM consumes it.
   bit             app_err_processed_seen;
 
   // key length enum
@@ -208,15 +204,18 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     end
   endfunction
 
-  function automatic bit get_state_word_index(uvm_reg_addr_t offset,
-                                               output int unsigned share_idx,
-                                               output int unsigned word_idx);
+  // Decode a STATE-window offset into its share and word indices.
+  function automatic bit get_state_word_index(uvm_reg_addr_t      offset,
+                                              output bit           share_idx,
+                                              output bit [5:0]     word_idx);
     uvm_reg_addr_t relative_offset;
 
     // Each share occupies a 0x100-byte aperture; only aligned 32-bit words within those
     // apertures are decoded here. The caller separately treats words beyond the Keccak state
     // width as architecturally-zero padding slots.
-    if (!(offset inside {[KMAC_STATE_SHARE0_BASE : KMAC_STATE_SHARE1_BASE + 32'hFF]})) begin
+    // The share apertures are contiguous, as assumed by the share-index calculation.
+    if (offset < KMAC_STATE_SHARE0_BASE ||
+      offset > KMAC_STATE_SHARE1_BASE + 32'hFF) begin
       return 0;
     end
 
@@ -457,22 +456,12 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   // required for error handling SW output.
   virtual task process_kmac_app_fsm();
     @(negedge cfg.under_reset);
-    `uvm_info(`gfn, "Starting KMAC app-FSM scoreboard transition trace", UVM_HIGH)
     forever begin
       wait(!cfg.under_reset);
       `DV_SPINWAIT_EXIT(
           forever begin
-            kmac_app_st_e app_st_before;
-            bit key_invalidated_before;
-            bit recovery_busy_seen_before;
-            bit idle_before;
-
             app_mux_sel = SelNone;
-            app_st_before = app_st;
-            key_invalidated_before = cfg.key_invalidated;
-            recovery_busy_seen_before = app_error_recovery_busy_seen;
-            idle_before = cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True;
-            // The sideload sequence invalidates the DUT key with a force and separately marks
+/*            // The sideload sequence invalidates the DUT key with a force and separately marks
             // cfg.key_invalidated; the agent's key item intentionally remains valid. Convert that
             // testbench indication into RTL's key-error transition, but defer it while a valid
             // request is outstanding and stalled, since RTL must not drop an unaccepted beat.
@@ -481,11 +470,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                                StAppPushDigest} &&
                 !(cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_valid &&
                   !cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_ready)) begin
-              `uvm_info(`gfn,
-                        $sformatf("Modeling injected invalid-key transition from %0s; request stalled=%0b",
-                                  app_st.name(),
-                                  cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_valid &&
-                                  !cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_ready), UVM_HIGH)
               app_st = StErrorKeyNotValid;
             end
             // The same sequence can inject key invalidation during a SW-controlled KMAC
@@ -500,24 +484,16 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             // so its completion can restore the modeled status and end recovery tracking.
             if (cfg.key_invalidated && app_st == StSw && app_err_processed_seen) begin
               if (cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4False) begin
-                if (!app_error_recovery_busy_seen) begin
-                  `uvm_info(`gfn,
-                            $sformatf("SW key-error recovery busy: idle_o=0 status idle/absorb/squeeze=%0b/%0b/%0b",
-                                      sha3_idle, sha3_absorb, sha3_squeeze), UVM_HIGH)
-                end
                 app_error_recovery_busy_seen = 1;
               end else if (app_error_recovery_busy_seen &&
                            cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True) begin
-                `uvm_info(`gfn,
-                          $sformatf("SW key-error recovery complete: status idle/absorb/squeeze %0b/%0b/%0b -> 1/0/0",
-                                    sha3_idle, sha3_absorb, sha3_squeeze), UVM_HIGH)
                 sha3_idle = 1;
                 sha3_absorb = 0;
                 sha3_squeeze = 0;
                 app_error_recovery_busy_seen = 0;
                 app_err_processed_seen = 0;
               end
-            end
+            end */
             case (app_st)
               StIdle: begin
                 app_fsm_active = 0;
@@ -593,9 +569,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                 // engine to process remaining/garbage input. Keep the error flow active; idle is
                 // not expected until that recovery work completes.
                 if (app_err_processed_seen) begin
-                  `uvm_info(`gfn,
-                            $sformatf("Observed err_processed; beginning recovery wait (idle_o=%0b)",
-                                      cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True), UVM_HIGH)
                   app_err_processed_seen = 0;
                   app_error_recovery_busy_seen = 0;
                   app_st = StErrorAwaitAbsorbed;
@@ -608,13 +581,9 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                 // a low-then-high transition, since idle_o may still be high immediately after
                 // err_processed and before the recovery command reaches the SHA3 engine.
                 if (cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4False) begin
-                  if (!app_error_recovery_busy_seen) begin
-                    `uvm_info(`gfn, "Recovery busy observed (idle_o fell)", UVM_HIGH)
-                  end
                   app_error_recovery_busy_seen = 1;
                 end else if (app_error_recovery_busy_seen &&
                              cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True) begin
-                  `uvm_info(`gfn, "Recovery completed (idle_o returned high after busy)", UVM_HIGH)
                   app_st = StIdle;
                   app_fsm_active = 0;
                   sha3_absorb = 0;
@@ -711,29 +680,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
               end
             endcase
             if (cfg.kmac_vif.lc_escalate_en_i != lc_ctrl_pkg::Off) app_st = StError;
-            // Emit a single low-verbosity snapshot only when a modeled transition or recovery
-            // control changes; this keeps the error-path trace useful without logging every cycle.
-            if (app_st != app_st_before || key_invalidated_before != cfg.key_invalidated ||
-                recovery_busy_seen_before != app_error_recovery_busy_seen ||
-                idle_before != (cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True)) begin
-              `uvm_info(`gfn,
-                        $sformatf({"App FSM trace: time=%0t state=%0s->%0s ",
-                                   "key_invalidated=%0b->%0b recovery_busy_seen=%0b->%0b ",
-                                   "idle_o=%0b->%0b err_processed=%0b req(v/r/last)=%0b/%0b/%0b ",
-                                   "rsp(v/r/error)=%0b/%0b/%0b active=%0b in_app=%0b"},
-                                  $time, app_st_before.name(), app_st.name(),
-                                  key_invalidated_before, cfg.key_invalidated,
-                                  recovery_busy_seen_before, app_error_recovery_busy_seen,
-                                  idle_before, cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True,
-                                  `gmv(ral.cmd.err_processed),
-                                  cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_valid,
-                                  cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_ready,
-                                  cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_last,
-                                  cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid,
-                                  cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready,
-                                  cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_error,
-                                  app_fsm_active, in_kmac_app), UVM_HIGH)
-            end
             cfg.clk_rst_vif.wait_clks(1);
             #0;
           end
@@ -802,11 +748,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       // should notice that we have started the app quite a while before any information gets
       // generated by the dut and passed to the fifo.
       if (!kmac_app_fifo[app_mode].is_empty()) begin
-        `uvm_fatal(get_full_name(),
-                   $sformatf({"Testbench inconsistency: response FIFO not empty at app start ",
-                              "(app_st=%0s in_kmac_app=%0b key_invalidated=%0b). A prior app ",
-                              "error response may not have been consumed."},
-                             app_st.name(), in_kmac_app, cfg.key_invalidated))
+        `uvm_fatal(get_full_name(), "Testbench inconsistency: response FIFO not empty at app start")
       end
 
       fork : isolation_fork begin
@@ -817,10 +759,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             app_cg_wrap       cg_wrapper;
 
             kmac_app_fifo[app_mode].get(item);
-            `uvm_info(`gfn,
-                      $sformatf("Consumed app response item: app=%0s error=%0b finish=%0b app_st=%0s key_invalidated=%0b",
-                                app_mode.name(), item.m_rsp.m_error, item.m_rsp.m_finish,
-                                app_st.name(), cfg.key_invalidated), UVM_HIGH)
 
             if (cfg.en_cov) cg_wrapper = cov.app_cg_wrappers[app_mode];
 
@@ -901,8 +839,8 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   virtual task process_mem_write(tl_seq_item item, string ral_name);
     uvm_reg_addr_t addr = cfg.ral_models[ral_name].get_normalized_addr(item.a_addr);
     uvm_reg_addr_t offset = addr - cfg.ral_models[ral_name].get_default_map().get_base_addr();
-    int unsigned share_idx;
-    int unsigned word_idx;
+    bit share_idx;
+    bit [5:0] word_idx;
 
     // TODO(#32250): Complete STATE-window verification with directed claim/write/readback and
     // dropped-write/error cases. This shadow currently predicts only writes accepted under a
@@ -928,8 +866,8 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   virtual task process_mem_read(tl_seq_item item, string ral_name);
     uvm_reg_addr_t addr = cfg.ral_models[ral_name].get_normalized_addr(item.a_addr);
     uvm_reg_addr_t offset = addr - cfg.ral_models[ral_name].get_default_map().get_base_addr();
-    int unsigned share_idx;
-    int unsigned word_idx;
+    bit share_idx;
+    bit [5:0] word_idx;
 
     // TODO(#32250): Add directed STATE-window tests for accepted and dropped writes, reserved
     // apertures, partial-write errors, and unmasked share behavior; randomized memory traffic does
@@ -971,26 +909,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       if (check_read) begin
         for (int byte_idx = 0; byte_idx < TL_DBW; byte_idx++) begin
           if (item.a_mask[byte_idx]) begin
-            if (item.d_data[8*byte_idx +: 8] != expected_data[8*byte_idx +: 8]) begin
-              // Keep one compact snapshot adjacent to the fatal mismatch. It captures model
-              // validity and ownership as well as the app/SHA3 state needed to tell a stale
-              // shadow from an invalid-state-window read.
-              bit [31:0] model_word;
-              if (word_idx < StateModelWords) model_word = state_mem_model[share_idx][word_idx];
-              `uvm_info(`gfn,
-                        $sformatf({"STATE mismatch debug: addr=0x%0h data=0x%08h expected=0x%08h ",
-                                   "mask=0x%0h share=%0d word=%0d byte=%0d ",
-                                   "model_known=%0b model_word=0x%08h output_valid=%0b ",
-                                   "state_write_claimed=%0b en_scb=%0b ",
-                                   "sha3_idle/absorb/squeeze=%0b/%0b/%0b ",
-                                   "app_st=%0s app_active=%0b in_app=%0b cmd=0x%0h"},
-                                  addr, item.d_data, expected_data, item.a_mask, share_idx,
-                                  word_idx, byte_idx, state_mem_model_known,
-                                  model_word, state_output_valid,
-                                  state_write_claimed, cfg.en_scb, sha3_idle, sha3_absorb,
-                                  sha3_squeeze, app_st.name(), app_fsm_active, in_kmac_app,
-                                  kmac_cmd), UVM_HIGH)
-            end
             `DV_CHECK_EQ_FATAL(item.d_data[8*byte_idx +: 8],
                                expected_data[8*byte_idx +: 8],
                                $sformatf("STATE read mismatch at offset 0x%0h, share %0d, word %0d",
@@ -1078,18 +996,9 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
         end else if (data_phase_read) begin
           // ICEBOX: check below
           do_read_check = 0;
-          if (item.d_data[KmacDone]) begin
-            if (cfg.key_invalidated && app_err_processed_seen) begin
-              // KmacDone can refer to the failed operation while the SW-triggered recovery hash
-              // is running. It must not replace the recovery phase's absorb prediction with
-              // squeeze; the low-then-high idle_o tracking above determines recovery completion.
-              `uvm_info(`gfn,
-                        $sformatf("Ignoring KmacDone status transition during key-error recovery; status idle/absorb/squeeze=%0b/%0b/%0b",
-                                  sha3_idle, sha3_absorb, sha3_squeeze), UVM_HIGH)
-            end else begin
-              sha3_absorb = 0;
-              sha3_squeeze = 1;
-            end
+          if (item.d_data[KmacDone] && !(cfg.key_invalidated && app_err_processed_seen)) begin
+            sha3_absorb = 0;
+            sha3_squeeze = 1;
           end
           // sample intr coverage
           if (cfg.en_cov) begin
@@ -1172,20 +1081,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
               // A sideload error starts a SHA3 recovery hash after acknowledgement in both the
               // app-FSM and SW-command flows. In SW mode app_st remains StSw, so include it here
               // to replace the failed operation's stale squeeze/idle prediction with absorb.
-              `uvm_info(`gfn,
-                        $sformatf({"Key-error recovery status update: app_st=%0s ",
-                                   "old idle/absorb/squeeze=%0b/%0b/%0b ",
-                                   "err_processed_data=0x%08h cmd=0x%0h"},
-                                  app_st.name(), sha3_idle, sha3_absorb, sha3_squeeze,
-                                  item.a_data, kmac_cmd), UVM_HIGH)
               sha3_idle = 0;
               sha3_absorb = 1;
               sha3_squeeze = 0;
-              `uvm_info(`gfn,
-                        $sformatf("Key-error recovery status set to idle/absorb/squeeze=%0b/%0b/%0b",
-                                  sha3_idle, sha3_absorb, sha3_squeeze), UVM_HIGH)
             end
-            `uvm_info(`gfn, "Latched CMD.err_processed TL write for app error recovery", UVM_HIGH)
           end
 
           if (!app_fsm_active) begin
@@ -1255,12 +1154,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                   prefix_val = `gmv(ral.prefix[1]);
                   function_name_6B[47:32] = prefix_val[15:0];
 
-                  // Diagnostic for the model's command-based prediction. The register is
-                  // hardware-derived and may later be refreshed from the authoritative CSR read.
-                  `uvm_info(`gfn,
-                            $sformatf("CFG_REGWEN model predict 0 on CmdStart: rtl_cmd=0x%0h checked_cmd=%0s app_st=%0s en_scb=%0b",
-                                      kmac_cmd, checked_kmac_cmd.name(), app_st.name(), cfg.en_scb),
-                            UVM_HIGH)
                   void'(ral.cfg_regwen.predict(.value(0)));
 
                   // If masking on and it is a KMAC transaction with secret keys, increment the
@@ -1338,12 +1231,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                   // Flush all scoreboard state to prepare for the next hash operation
                   clear_state();
 
-                  // Pair this model update with CmdStart's diagnostic to investigate stale
-                  // CFG_REGWEN mirrors around recovery and command completion.
-                  `uvm_info(`gfn,
-                            $sformatf("CFG_REGWEN model predict 1 on CmdDone: rtl_cmd=0x%0h checked_cmd=%0s app_st=%0s en_scb=%0b",
-                                      kmac_cmd, checked_kmac_cmd.name(), app_st.name(), cfg.en_scb),
-                            UVM_HIGH)
                   void'(ral.cfg_regwen.predict(.value(1)));
 
                 end else begin // SW sent wrong command
@@ -1424,24 +1311,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                  $sformatf("Status (val:%0h) error! Depth cannot be %0h when fifo full is not set",
                  item.d_data, KMAC_FIFO_DEPTH))
           end
-                // On failure include the modeled and observed SHA3 bits plus app handshake/FSM context.
-                // rsp_valid without rsp_ready is not a response transfer; this snapshot helps determine
-                // whether the model missed the actual handshake or an error-recovery transition.
-                if ((csr.get_mirrored_value() | status_mask) != (item.d_data | status_mask)) begin
-                   `uvm_info(`gfn,
-                   $sformatf({"STATUS mismatch debug: mirror=0x%08h actual=0x%08h ",
-                         "model idle/absorb/squeeze=%0b/%0b/%0b ",
-                         "actual idle/absorb/squeeze=%0b/%0b/%0b ",
-                         "app_st=%0s app_active=%0b in_app=%0b app_mode=%0s ",
-                         "cfg.en_scb=%0b rsp_valid/rsp_ready=%0b/%0b"},
-                        csr.get_mirrored_value(), item.d_data, sha3_idle, sha3_absorb,
-                        sha3_squeeze, item.d_data[KmacStatusSha3Idle],
-                        item.d_data[KmacStatusSha3Absorb],
-                        item.d_data[KmacStatusSha3Squeeze], app_st.name(),
-                        app_fsm_active, in_kmac_app, app_mode.name(), cfg.en_scb,
-                        cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid,
-                        cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready), UVM_HIGH)
-                 end
           `DV_CHECK_EQ(csr.get_mirrored_value() | status_mask, item.d_data | status_mask,
                        $sformatf("reg name: %0s", csr.get_full_name()))
 
@@ -1685,26 +1554,13 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       // Error recovery can change that state without a SW CmdDone, so command-based predictions
       // may be stale when SW reads the register. Trust the sampled hardware value and refresh the
       // RAL mirror below instead of comparing against the non-cycle-accurate prediction.
-      if (csr_name == "cfg_regwen") begin
-        do_read_check = 0;
-      end
+      //if (csr_name == "cfg_regwen") begin
+      //  do_read_check = 0;
+      //end
       if (csr_name == "err_code" && cfg.skip_read_check == 1) begin
         do_read_check = 0;
       end
       if (do_read_check) begin
-        if (csr_name == "cfg_regwen" && csr.get_mirrored_value() != item.d_data) begin
-          `uvm_info(`gfn,
-                    $sformatf({"CFG_REGWEN read mismatch debug: time=%0t addr=0x%0h mirror=0x%0h actual=0x%0h ",
-                               "cmd=0x%0h checked_cmd=%0s unchecked_cmd=%0s app_st=%0s ",
-                               "en_scb=%0b idle_o=%0b sha3_idle/absorb/squeeze=%0b/%0b/%0b ",
-                               "err_processed=%0b key_invalidated=%0b recovery_busy_seen=%0b"},
-                              $time, csr_addr, csr.get_mirrored_value(), item.d_data, kmac_cmd,
-                              checked_kmac_cmd.name(), unchecked_kmac_cmd.name(), app_st.name(),
-                              cfg.en_scb, cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True,
-                              sha3_idle, sha3_absorb, sha3_squeeze,
-                              `gmv(ral.cmd.err_processed), cfg.key_invalidated,
-                              app_error_recovery_busy_seen), UVM_HIGH)
-        end
         `DV_CHECK_EQ(csr.get_mirrored_value(), item.d_data,
                      $sformatf("reg name: %0s", csr.get_full_name()))
       end
@@ -1822,17 +1678,16 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     if (is_sha3_err) `uvm_info(`gfn, $sformatf("sha3_err: %0p", sha3_err), UVM_HIGH)
     if (is_kmac_err) `uvm_info(`gfn, $sformatf("kmac_err: %0p", kmac_err), UVM_HIGH)
 
-    // Predict the error CSR only while scoreboard checking is enabled. Error-injection sequences
-    // can disable the scoreboard and actively poll ERR_CODE through the RAL; predicting it here
-    // during that access races the sequence's register operation. Those sequences perform their
-    // own explicit error-code check, so skipping only this mirror update loses no test coverage.
-    if (cfg.en_scb) begin
+    // Predict the error CSR only while scoreboard checking is enabled.
+    // Error-injection sequences can disable the scoreboard
+    //if (cfg.en_scb) begin
+    // predict error CSR
       if (is_sha3_err) begin
         `DV_CHECK(ral.err_code.predict(.value(TL_DW'(sha3_err)), .kind(UVM_PREDICT_DIRECT)));
       end else if (is_kmac_err) begin
         `DV_CHECK(ral.err_code.predict(.value(TL_DW'(kmac_err)), .kind(UVM_PREDICT_DIRECT)));
       end
-    end
+    //end
 
     // collect coverage
     if (cfg.en_cov) begin

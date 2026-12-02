@@ -25,6 +25,13 @@ class kmac_env extends cip_base_env #(
     string policy_name;
     string plusarg_name;
     int unsigned max_stall_cycles;
+    string matching_plusargs[$];
+    uvm_cmdline_processor clp = uvm_cmdline_processor::get_inst();
+
+    if (clp.get_arg_matches($sformatf("^\\+kmac_app_rsp_ready_policy_%0d=.*$",app_idx), matching_plusargs) > 1) begin
+      `uvm_fatal(`gfn, $sformatf("Repeated response-ready policy plusarg for app interface %0d",
+                                app_idx))
+    end
 
     policy_name = "always";
     void'($value$plusargs("kmac_app_rsp_ready_policy=%0s", policy_name));
@@ -50,9 +57,12 @@ class kmac_env extends cip_base_env #(
       "when_valid": cfg.m_kmac_app_agent_cfg[app_idx].rsp_ready_policy =
           kmac_app_rsp_ready_when_valid_policy::type_id::create(policy_name);
       default: `uvm_fatal(`gfn, $sformatf(
-          "Unknown response-ready policy for app interface %0d: %0s",
+          "Internal Error : Unknown response-ready policy for app interface %0d: %0s",
           app_idx, policy_name))
     endcase
+
+    cfg.m_kmac_app_agent_cfg[app_idx].rsp_ready_policy.set_cfg(
+      cfg.m_kmac_app_agent_cfg[app_idx]);
   endfunction
 
   function void build_phase(uvm_phase phase);

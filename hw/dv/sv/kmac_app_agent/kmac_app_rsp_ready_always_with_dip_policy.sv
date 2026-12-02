@@ -15,9 +15,7 @@ class kmac_app_rsp_ready_always_with_dip_policy extends kmac_app_rsp_ready_polic
 
   extern function new(string name = "");
   extern virtual function void reset();
-  extern virtual function bit get_rsp_ready(bit          rsp_valid,
-                                            int unsigned ready_pct,
-                                            int unsigned max_stall_cycles);
+  extern virtual function bit get_rsp_ready(bit rsp_valid);
 endclass
 
 function kmac_app_rsp_ready_always_with_dip_policy::new(string name = "");
@@ -31,12 +29,10 @@ endfunction
 
 // Return ready, with a one-cycle dip after each handshake.
 function bit
-  kmac_app_rsp_ready_always_with_dip_policy::get_rsp_ready(bit          rsp_valid,
-                                                           int unsigned ready_pct,
-                                                           int unsigned max_stall_cycles);
+  kmac_app_rsp_ready_always_with_dip_policy::get_rsp_ready(bit rsp_valid);
 
   // Dip only after valid and ready were both high in the previous cycle.
-  bit ready = (rsp_valid && prev_ready) ? 1'b0 : 1'b1;
+  bit ready = !(rsp_valid && prev_ready);
 
   // Save state for the next cycle.
   prev_ready = ready;

@@ -17,9 +17,7 @@ class kmac_app_rsp_ready_random_policy extends kmac_app_rsp_ready_policy;
 
   extern function new(string name = "");
   extern virtual function void reset();
-  extern virtual function bit get_rsp_ready(bit          rsp_valid,
-                                            int unsigned ready_pct,
-                                            int unsigned max_stall_cycles);
+  extern virtual function bit get_rsp_ready(bit rsp_valid);
 endclass
 
 function kmac_app_rsp_ready_random_policy::new(string name = "");
@@ -32,9 +30,7 @@ function void kmac_app_rsp_ready_random_policy::reset();
 endfunction
 
 // Randomly stall valid responses up to max_stall_cycles.
-function bit kmac_app_rsp_ready_random_policy::get_rsp_ready(bit          rsp_valid,
-                                                             int unsigned ready_pct,
-                                                             int unsigned max_stall_cycles);
+function bit kmac_app_rsp_ready_random_policy::get_rsp_ready(bit rsp_valid);
   bit ready;
 
   if (!rsp_valid) begin
@@ -43,13 +39,13 @@ function bit kmac_app_rsp_ready_random_policy::get_rsp_ready(bit          rsp_va
   end
 
   // Force ready after the maximum stall count.
-  if (stall_cycles >= max_stall_cycles) begin
+  if (stall_cycles >= cfg.max_rsp_ready_delay) begin
     stall_cycles = 0;
     return 1'b1;
   end
 
   // Use ready_pct as the acceptance probability.
-  ready = $urandom_range(0, 99) < ready_pct;
+  ready = $urandom_range(0, 99) < cfg.rsp_ready_pct;
 
   // Reset after acceptance; otherwise extend the stall.
   stall_cycles = ready ? 0 : stall_cycles + 1;

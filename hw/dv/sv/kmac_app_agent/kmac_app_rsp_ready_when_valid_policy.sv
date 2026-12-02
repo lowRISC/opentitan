@@ -19,9 +19,7 @@ class kmac_app_rsp_ready_when_valid_policy extends kmac_app_rsp_ready_policy;
 
   extern function new(string name = "");
   extern virtual function void reset();
-  extern virtual function bit get_rsp_ready(bit          rsp_valid,
-                                            int unsigned ready_pct,
-                                            int unsigned max_stall_cycles);
+  extern virtual function bit get_rsp_ready(bit rsp_valid);
 endclass
 
 function kmac_app_rsp_ready_when_valid_policy::new(string name = "");
@@ -35,9 +33,7 @@ endfunction
 
 // Assert ready once per rsp_valid assertion.
 function bit
-  kmac_app_rsp_ready_when_valid_policy::get_rsp_ready(bit          rsp_valid,
-                                                      int unsigned ready_pct,
-                                                      int unsigned max_stall_cycles);
+  kmac_app_rsp_ready_when_valid_policy::get_rsp_ready(bit rsp_valid);
   bit ready;
 
   // A low valid signal marks the end of the current response indication.

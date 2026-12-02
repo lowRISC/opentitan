@@ -8,9 +8,7 @@ class kmac_app_rsp_ready_always_policy extends kmac_app_rsp_ready_policy;
 
   extern function new(string name = "");
   extern virtual function void reset();
-  extern virtual function bit get_rsp_ready(bit          rsp_valid,
-                                            int unsigned ready_pct,
-                                            int unsigned max_stall_cycles);
+  extern virtual function bit get_rsp_ready(bit rsp_valid);
 endclass
 
 function kmac_app_rsp_ready_always_policy::new(string name = "");
@@ -22,8 +20,6 @@ function void kmac_app_rsp_ready_always_policy::reset();
 endfunction
 
 // Assert rsp_ready on every cycle so return always 1
-function bit kmac_app_rsp_ready_always_policy::get_rsp_ready(bit          rsp_valid,
-                                                             int unsigned ready_pct,
-                                                             int unsigned max_stall_cycles);
+function bit kmac_app_rsp_ready_always_policy::get_rsp_ready(bit rsp_valid);
   return 1'b1;
 endfunction

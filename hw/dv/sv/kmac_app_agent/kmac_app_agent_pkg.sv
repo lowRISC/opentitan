@@ -19,6 +19,8 @@ package kmac_app_agent_pkg;
   import kmac_pkg::MsgStrbW, kmac_pkg::AppDigestW, kmac_pkg::MsgWidth;
   import kmac_pkg::rsp_digest_t;
 
+  typedef class kmac_app_agent_cfg;
+
   // macro includes
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
@@ -29,11 +31,11 @@ package kmac_app_agent_pkg;
   `include "kmac_app_mon_item.sv"
 
   `include "kmac_app_rsp_ready_policy.sv"
+  `include "kmac_app_agent_cfg.sv"
   `include "kmac_app_rsp_ready_always_policy.sv"
   `include "kmac_app_rsp_ready_always_with_dip_policy.sv"
   `include "kmac_app_rsp_ready_when_valid_policy.sv"
   `include "kmac_app_rsp_ready_random_policy.sv"
-  `include "kmac_app_agent_cfg.sv"
   typedef dv_base_agent_cov #(.CFG_T (kmac_app_agent_cfg)) kmac_app_agent_cov;
   `include "kmac_app_monitor.sv"
 

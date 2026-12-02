@@ -230,7 +230,8 @@ class kmac_smoke_vseq extends kmac_base_vseq;
         end else begin
           // Wait until the KMAC engine has completely finished
           `uvm_info(`gfn, "waiting for kmac_app operation to finish", UVM_HIGH)
-          wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid && cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready);
+          wait_for_rsp_txn();
+          //wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid && cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready);
           `uvm_info(`gfn, "finished waiting for kmac_app operation", UVM_HIGH)
 
           if (kmac_err_type inside
@@ -360,6 +361,12 @@ class kmac_smoke_vseq extends kmac_base_vseq;
   virtual function bit require_sideload_key();
     return kmac_en && (reg_en_sideload || provide_sideload_key || is_keymgr_app());
   endfunction
+
+  // Wait until a clock edge that ends a response transaction, seen through mon_cb.
+  task automatic wait_for_rsp_txn();
+    @(cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb iff (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid && cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready));
+          //wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid && cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready);
+  endtask
 
   // If application interface is enabled and selected to AppKeymgr, then it is a keymgr app
   // interface request.

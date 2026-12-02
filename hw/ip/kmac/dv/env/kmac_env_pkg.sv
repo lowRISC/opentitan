@@ -156,9 +156,7 @@ package kmac_env_pkg;
     AppOtbn
   } kmac_app_e;
 
-  // Scoreboard's abstract app-FSM states. Values are local model encodings (not RTL sparse-FSM
-  // encodings); the added StError* entries model the static service-rejected path and key-invalid
-  // recovery path through request/response handshakes, SW acknowledgement, and idle.
+  // state values of the App FSM
   typedef enum bit [9:0] {
     StIdle                  = 10'b1011011010,
     StAppCfg                = 10'b0001010000,
@@ -168,9 +166,6 @@ package kmac_env_pkg;
     StAppWait               = 10'b0010010110,
     StAppPushDigest         = 10'b0000000001,
     StAppFinish             = 10'b0000000010,
-    // Error handling for static apps:
-    // - rejected configuration: accept the final request, handshake its error, return to idle;
-    // - invalid key: accept the request, handshake its error, wait for SW and SHA3 recovery.
     StErrorAwaitMsg         = 10'b0000000011,
     StErrorNotify           = 10'b0000000100,
     StErrorFinish           = 10'b0000000101,

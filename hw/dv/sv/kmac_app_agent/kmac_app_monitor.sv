@@ -143,6 +143,7 @@ endtask
 
 task kmac_app_monitor::populate_response(kmac_app_rsp_item rsp);
   // A response is transferred only when both rsp_valid and rsp_ready are asserted.
+
   while (!(cfg.vif.mon_cb.rsp_valid === 1'b1 && cfg.vif.mon_cb.rsp_ready === 1'b1)) begin
     @(cfg.vif.mon_cb);
   end
