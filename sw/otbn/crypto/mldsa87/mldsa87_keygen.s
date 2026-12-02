@@ -97,6 +97,13 @@ _hash_seed:
   bn.lid x0, 0(x3)
   bn.sid x0, 0(x5)
 
+  /* Zero the tail words of the .bss XI buffers. Overwrite w0 (seed share in
+     random mode) first so that a faulted WDR index cannot store it. */
+  bn.wsrr w0, URND
+  li x20, 31
+  bn.sid x20, 32(x4)
+  bn.sid x20, 32(x5)
+
   /* Append the K and L bytes to XI (zero for the second share), see
      `H(xi || IntegerToBytes(K, 1) || IntegerToBytes(L, 1))` in Algorithm 6. */
   li x2, 0x00000708

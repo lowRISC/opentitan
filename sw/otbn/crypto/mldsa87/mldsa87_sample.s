@@ -365,7 +365,7 @@ challenge_hash:
 
   ret
 
-.data
+.bss
 .balign 32
 
 /* Scratch buffer of `sample_in_ball` (declared in `mldsa87_mem.s`). */

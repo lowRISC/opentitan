@@ -35,6 +35,11 @@
  * @param[in] x5: Index s, 0 <= s < 7.
  */
 expand_a:
+  /* Zero the tail of the 64-byte RHO region. */
+  bn.wsrr w0, URND
+  li x20, 31
+  bn.sid x20, 32(x3)
+
   /* Append indices r and s to the seed rho to create a 34-byte input such that
      rho' = rho | s | r.
      Use scratch register x16. */
@@ -78,6 +83,12 @@ expand_s2:
 expand_s1:
   addi x20, x0, 0
 _expand_s:
+  /* Zero the tails of both 96-byte RHO shares. */
+  bn.wsrr w0, URND
+  li x21, 31
+  bn.sid x21, 64(x2)
+  bn.sid x21, 64(x3)
+
   /* Set rho[65:64] = {r, r + L}. */
   add x20, x20, x6
   sw x20, 64(x2)

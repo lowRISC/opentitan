@@ -337,10 +337,13 @@ otbn_tvla_sim_test(
     name = "mldsa87_sign_tvla_test",
     timeout = "eternal",
     fixed_background_secrets = {
+        "mldsa87_sign_var_w1_enc": "const:1024:0x0",
         "mldsa87_mode": "const:4:0x29d8e5c9",  # Abridged Mode: skips mask seed derivation and directly executes the signing loop
         "mldsa87_mu": "const:64:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_rho": "const:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s2_share0,mldsa87_sk_s2_share1": "boolean:768:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
+        "mldsa87_sk_t0": "const:3328:0x0",
+        "mldsa87_sign_kappa": "const:32:0x0",
         "mldsa87_sign_var_rho_prime_share0,mldsa87_sign_var_rho_prime_share1": "boolean:66:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
     },
     num_experiments = 2000,
@@ -360,11 +363,13 @@ otbn_tvla_sim_test(
     name = "mldsa87_sign_mode_tvla_test",
     timeout = "eternal",
     fixed_background_secrets = {
+        "mldsa87_sign_var_w1_enc": "const:1024:0x0",
         "mldsa87_mu": "const:64:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_k_share0,mldsa87_sk_k_share1": "boolean:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_rho": "const:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s1_share0,mldsa87_sk_s1_share1": "boolean:672:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s2_share0,mldsa87_sk_s2_share1": "boolean:768:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
+        "mldsa87_sk_t0": "const:3328:0x0",
     },
     num_experiments = 2000,
     t_threshold = "7.0",
@@ -407,6 +412,7 @@ otbn_tvla_sim_test(
     name = "mldsa87_keygen_tvla_test",
     timeout = "eternal",
     fixed_background_secrets = {
+        "mldsa87_pk_t1": "const:2560:0x0",
         "mldsa87_keygen_var_rho": "const:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
     },
     num_experiments = 2000,
