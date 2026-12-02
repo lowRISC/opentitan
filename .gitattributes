@@ -27,6 +27,9 @@ sw/**/*.svg doc
 sw/**/*.jpg doc
 sw/**/*.png doc
 
+# binary data files
+hw/**/*.dat binary
+
 # Generated lock files
 MODULE.bazel.lock linguist-generated=true
 
