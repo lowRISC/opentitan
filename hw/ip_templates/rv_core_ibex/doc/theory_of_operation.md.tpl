@@ -153,6 +153,7 @@ All values are decoded strictly: [`CHERIOT_ENA`](registers.md#cheriot_ena) must 
 From then on the mode is fixed until `rv_core_ibex` is reset.
 The lock also clears [`CHERIOT_ENA_REGWEN`](registers.md#cheriot_ena_regwen), so later writes to [`CHERIOT_ENA`](registers.md#cheriot_ena) and [`CHERIOT_ENA_BAR`](registers.md#cheriot_ena_bar) are ignored, and further writes to [`CHERIOT_LOCK`](registers.md#cheriot_lock) have no effect.
 A change of [`CHERIOT_ENA`](registers.md#cheriot_ena) or [`CHERIOT_ENA_BAR`](registers.md#cheriot_ena_bar) in the staging cycles after the lock fails the re-check and moves the switch into the error state.
+Both [`CHERIOT_ENA`](registers.md#cheriot_ena) and [`CHERIOT_ENA_BAR`](registers.md#cheriot_ena_bar) reset to an invalid value, so software must write both before the lock, for either mode, and a lock without these writes enters the error state.
 
 The switch raises the core's enable two cycles before the CHERIoT memory subsystem's (see [Enable Distribution](#enable-distribution)).
 A capability access that reached the memory subsystem before its enable would lose the tag of a stored capability, or load a capability untagged.

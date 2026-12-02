@@ -445,12 +445,13 @@ Register write enable for [`CHERIOT_ENA`](#cheriot_ena) and [`CHERIOT_ENA_BAR.`]
 
 ## CHERIOT_ENA
 Whether to enable (MuBi4True) CHERIoT mode or remain in ePMP mode (MuBi4False).
+It resets to an invalid value, so software must write it before [`CHERIOT_LOCK`](#cheriot_lock) is written.
 This field is sampled when [`CHERIOT_LOCK`](#cheriot_lock) is written and checked again in each cycle of
 the staged transition that follows; a change in these cycles moves the switch into its
 terminal error state.
 Writes are ignored once [`CHERIOT_LOCK`](#cheriot_lock) has been written (see [`CHERIOT_ENA_REGWEN`](#cheriot_ena_regwen)).
 - Offset: `0x64`
-- Reset default: `0x9`
+- Reset default: `0x0`
 - Reset mask: `0xf`
 - Register enable: [`CHERIOT_ENA_REGWEN`](#cheriot_ena_regwen)
 
@@ -463,17 +464,18 @@ Writes are ignored once [`CHERIOT_LOCK`](#cheriot_lock) has been written (see [`
 |  Bits  |  Type  |  Reset  | Name   | Description                         |
 |:------:|:------:|:-------:|:-------|:------------------------------------|
 |  31:4  |        |         |        | Reserved                            |
-|  3:0   |   rw   |   0x9   | VAL    | Mode selector value, MuBi4 encoded. |
+|  3:0   |   rw   |   0x0   | VAL    | Mode selector value, MuBi4 encoded. |
 
 ## CHERIOT_ENA_BAR
 Complement of [`CHERIOT_ENA`](#cheriot_ena), a redundant copy of the mode selection.
 Write MuBi4False to enable CHERIoT mode or MuBi4True to remain in ePMP mode.
+It resets to an invalid value, so software must write it before [`CHERIOT_LOCK`](#cheriot_lock) is written.
 This field is sampled when [`CHERIOT_LOCK`](#cheriot_lock) is written and checked again in each cycle of
 the staged transition that follows; a change in these cycles moves the switch into its
 terminal error state.
 Writes are ignored once [`CHERIOT_LOCK`](#cheriot_lock) has been written (see [`CHERIOT_ENA_REGWEN`](#cheriot_ena_regwen)).
 - Offset: `0x68`
-- Reset default: `0x9`
+- Reset default: `0x0`
 - Reset mask: `0xf`
 - Register enable: [`CHERIOT_ENA_REGWEN`](#cheriot_ena_regwen)
 
@@ -486,7 +488,7 @@ Writes are ignored once [`CHERIOT_LOCK`](#cheriot_lock) has been written (see [`
 |  Bits  |  Type  |  Reset  | Name                         |
 |:------:|:------:|:-------:|:-----------------------------|
 |  31:4  |        |         | Reserved                     |
-|  3:0   |   rw   |   0x9   | [VAL](#cheriot_ena_bar--val) |
+|  3:0   |   rw   |   0x0   | [VAL](#cheriot_ena_bar--val) |
 
 ### CHERIOT_ENA_BAR . VAL
 Complement of [`CHERIOT_ENA.VAL`](#cheriot_ena), MuBi4 encoded.

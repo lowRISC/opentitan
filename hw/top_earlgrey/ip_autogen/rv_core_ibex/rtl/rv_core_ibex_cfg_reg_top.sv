@@ -1398,8 +1398,8 @@ module rv_core_ibex_cfg_reg_top (
   prim_subreg #(
     .DW      (4),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (4'h9),
-    .Mubi    (1'b1)
+    .RESVAL  (4'h0),
+    .Mubi    (1'b0)
   ) u_cheriot_ena (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
@@ -1430,8 +1430,8 @@ module rv_core_ibex_cfg_reg_top (
   prim_subreg #(
     .DW      (4),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (4'h9),
-    .Mubi    (1'b1)
+    .RESVAL  (4'h0),
+    .Mubi    (1'b0)
   ) u_cheriot_ena_bar (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
