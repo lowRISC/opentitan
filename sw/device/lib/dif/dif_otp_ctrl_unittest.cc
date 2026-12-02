@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "sw/device/lib/dif/dif_otp_ctrl.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <ostream>
@@ -1269,6 +1270,45 @@ TEST_F(BlockingIoTest, OutOfRange) {
   EXPECT_EQ(dif_otp_ctrl_read_blocking(&otp_, kDifOtpCtrlPartitionOwnerSwCfg,
                                        0x10, buf.data(), 0x330),
             kDifOutOfRange);
+}
+
+TEST_F(BlockingIoTest, LastWords) {
+  constexpr uint32_t kAddress =
+      OTP_CTRL_PARAM_OWNER_SW_CFG_SIZE - kWords * sizeof(uint32_t);
+  for (size_t i = 0; i < kWords; ++i) {
+    auto offset =
+        OTP_CTRL_PARAM_OWNER_SW_CFG_OFFSET + kAddress + i * sizeof(uint32_t);
+    EXPECT_READ32(OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET + offset, i + 1);
+  }
+
+  std::vector<uint32_t> buf(kWords + 1);
+  EXPECT_DIF_OK(dif_otp_ctrl_read_blocking(
+      &otp_, kDifOtpCtrlPartitionOwnerSwCfg, kAddress, buf.data(), kWords));
+  EXPECT_THAT(buf, ElementsAre(1, 2, 3, 4, 0));
+
+  EXPECT_EQ(dif_otp_ctrl_read_blocking(&otp_, kDifOtpCtrlPartitionOwnerSwCfg,
+                                       kAddress, buf.data(), buf.size()),
+            kDifOutOfRange);
+}
+
+TEST_F(BlockingIoTest, LengthOverflow) {
+  std::vector<uint32_t> buf(kWords);
+  EXPECT_EQ(
+      dif_otp_ctrl_read_blocking(&otp_, kDifOtpCtrlPartitionOwnerSwCfg, 0x10,
+                                 buf.data(), SIZE_MAX / sizeof(uint32_t) + 1),
+      kDifOutOfRange);
+  // Without the check, this length copies past `buf`. The call runs in a
+  // child process that exits on the first register read, so a regression
+  // fails here without corrupting memory.
+  EXPECT_EXIT(
+      {
+        EXPECT_CALL(dev(), Read32(testing::_))
+            .WillRepeatedly([](ptrdiff_t) -> uint32_t { std::_Exit(1); });
+        dif_result_t result = dif_otp_ctrl_read_blocking(
+            &otp_, kDifOtpCtrlPartitionOwnerSwCfg, 0x10, buf.data(), SIZE_MAX);
+        std::_Exit(result == kDifOutOfRange ? 0 : 2);
+      },
+      testing::ExitedWithCode(0), "");
 }
 
 TEST_F(BlockingIoTest, NullArgs) {

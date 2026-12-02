@@ -747,11 +747,11 @@ dif_result_t dif_otp_ctrl_get_digest(const dif_otp_ctrl_t *otp,
 /**
  * Performs a memory-mapped read of the given partition, if it supports them.
  *
- * In particular, this function will read `len` words, starting at `address`,
- * relative to the start of `partition`.
+ * In particular, this function will read `len_in_words` words, starting at
+ * `address`, relative to the start of `partition`.
  *
  * The same caveats for `dif_otp_ctrl_dai_read_start()` apply to `address`; in
- * addition, `address + len` must also be in-range and must not overflow.
+ * addition, all `len_in_words` words must be within the partition.
  *
  * This function will block until the read completes, unlike Direct Access
  * Interface functions.
@@ -760,14 +760,14 @@ dif_result_t dif_otp_ctrl_get_digest(const dif_otp_ctrl_t *otp,
  * @param partition The partition to read from.
  * @param address A partition-relative address to read from.
  * @param[out] buf A buffer of words to write read values to.
- * @param len The number of words to read.
+ * @param len_in_words The number of words to read.
  * @return The result of the operation.
  */
 OT_WARN_UNUSED_RESULT
 dif_result_t dif_otp_ctrl_read_blocking(const dif_otp_ctrl_t *otp,
                                         dif_otp_ctrl_partition_t partition,
                                         uint32_t address, uint32_t *buf,
-                                        size_t len);
+                                        size_t len_in_words);
 
 #ifdef __cplusplus
 }  // extern "C"
