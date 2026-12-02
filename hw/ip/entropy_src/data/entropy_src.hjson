@@ -1308,6 +1308,9 @@
           desc: '''When this bit is clear, writes to the FW_OV_WR_DATA register are allowed.
                 If this bit is set, it is the equivalent to a FIFO full condition, and writes
                 to the FW_OV_WR_DATA register must be delayed until this bit is reset.
+                When both !!FW_OV_CONTROL.FW_OV_MODE and !!FW_OV_CONTROL.FW_OV_ENTROPY_INSERT are
+                `kMultiBitBool4True`, this bit is also set while !!MODULE_ENABLE is not
+                `kMultiBitBool4True`, since writes to the FW_OV_WR_DATA register are discarded then.
                 '''
         }
       ]
