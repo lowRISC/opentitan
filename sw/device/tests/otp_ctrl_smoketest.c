@@ -55,7 +55,7 @@ bool test_main(void) {
 
   uint32_t readout[ARRAYSIZE(kTestData) / sizeof(uint32_t)] = {0};
   CHECK_DIF_OK(dif_otp_ctrl_read_blocking(&otp, kDifOtpCtrlPartitionVendorTest,
-                                          0x10, readout, ARRAYSIZE(kTestData)),
+                                          0x10, readout, ARRAYSIZE(readout)),
                "Failed to perform OTP blocking readout.");
 
   CHECK(memcmp(kTestData, readout, ARRAYSIZE(kTestData)) == 0);
