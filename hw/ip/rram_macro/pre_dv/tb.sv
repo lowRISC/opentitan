@@ -78,8 +78,9 @@ module tb;
     end
   endtask
 
+  // Returns rram_macro_rsp.err, sampled together with done.
   task automatic rram_store_buf(input logic [AddrW-1:0] addr, input logic [DataWidth-1:0] data,
-                                input logic ecc_en = 1'b0);
+                                output logic err, input logic ecc_en = 1'b0);
     @(posedge clk);
     #1ns;
     rram_macro_req.wr_req = 1'b1;
@@ -92,14 +93,17 @@ module tb;
     if (rram_macro_rsp.done == 1'b0) begin
       rram_macro_req.wr_req = 1'b0;
       wait_done();
+      err = rram_macro_rsp.err;
     end else begin
+      err = rram_macro_rsp.err;
       @(posedge clk);
       #1ns;
       rram_macro_req.wr_req = 1'b0;
     end
   endtask
 
-  task automatic rram_write(input logic [AddrW-1:0] addr, input logic info,
+  // Returns rram_macro_rsp.err, sampled together with done.
+  task automatic rram_write(input logic [AddrW-1:0] addr, input logic info, output logic err,
                             input logic ecc_en = 1'b0);
     @(posedge clk);
     #1ns;
@@ -112,12 +116,13 @@ module tb;
     rram_macro_req.wr_req = 1'b0;
     rram_macro_req.wr_last = 1'b0;
     wait_done();
+    err = rram_macro_rsp.err;
   endtask
 
-  // Also returns the ECC error flags, sampled together with the read data.
+  // Also returns the ECC error flags and rram_macro_rsp.err, sampled together with the read data.
   task automatic rram_read(input logic [AddrW-1:0] addr, input logic info,
                            output logic [DataWidth-1:0] rdata, output logic [2:0] ecc_err,
-                           input logic ecc_en = 1'b0);
+                           output logic err, input logic ecc_en = 1'b0);
     @(posedge clk);
     #1ns;
     rram_macro_req.rd_req = 1'b1;
@@ -129,26 +134,40 @@ module tb;
     wait_done();
     rdata = rram_macro_rsp.rd_data;
     ecc_err = rram_macro_rsp.ecc_err;
+    err = rram_macro_rsp.err;
     @(posedge clk);
   endtask
 
   // Writes num_words words starting at addr and reads them back, all with the given ecc_en.
-  // The words are written without errors, so no read may report an ECC error.
+  // The words are written without errors, so no access may report an error.
   task automatic rram_access_test(input logic [AddrW-1:0] addr, input logic info,
                                   input integer num_words, input logic ecc_en);
+    logic err;
     for (int unsigned k = 0; k < num_words; k++) begin
-      rram_store_buf(addr + k, addr + k, ecc_en);
+      rram_store_buf(addr + k, addr + k, err, ecc_en);
+      if (err !== 1'b0) begin
+        $error("RRAM-ERROR: err=%b for store buffer write %0d, exp=0", err, k);
+        errors++;
+      end
     end
-    rram_write(addr, info, ecc_en);
+    rram_write(addr, info, err, ecc_en);
+    if (err !== 1'b0) begin
+      $error("RRAM-ERROR: err=%b for write, exp=0", err);
+      errors++;
+    end
     for (int unsigned k = 0; k < num_words; k++) begin
       data = addr + k;
-      rram_read(addr + k, info, rdata, ecc_err, ecc_en);
+      rram_read(addr + k, info, rdata, ecc_err, err, ecc_en);
       if (data !== rdata) begin
         $error("RRAM-ERROR: rdata[%0d]=%x, exp=%x", k, rdata, data);
         errors++;
       end
       if (ecc_err !== 3'b000) begin
         $error("RRAM-ERROR: ecc_err[%0d]=%b with ecc_en=%b, exp=000", k, ecc_err, ecc_en);
+        errors++;
+      end
+      if (err !== 1'b0) begin
+        $error("RRAM-ERROR: err[%0d]=%b for read, exp=0", k, err);
         errors++;
       end
     end
