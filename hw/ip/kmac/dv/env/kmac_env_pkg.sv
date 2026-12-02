@@ -76,6 +76,10 @@ package kmac_env_pkg;
     '{kmac_pkg::AppCfgKeyMgr, kmac_pkg::AppCfgLcCtrl,
       kmac_pkg::AppCfgRomCtrl, kmac_pkg::AppCfgOtbn};
 
+  // Whether each app interface (KeyMgr, LC_CTRL, ROM_CTRL, OTBN) takes its message in two shares.
+  // The app ignores data_s1 when it does not.
+  parameter bit APP_MASKED[NUM_APP_INTF] = '{1'b0, 1'b0, 1'b0, 1'b1};
+
   /////////////////////////////
   // Timing Model Parameters //
   /////////////////////////////

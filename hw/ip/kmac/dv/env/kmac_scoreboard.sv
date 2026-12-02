@@ -1648,11 +1648,13 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     if (is_sha3_err) `uvm_info(`gfn, $sformatf("sha3_err: %0p", sha3_err), UVM_HIGH)
     if (is_kmac_err) `uvm_info(`gfn, $sformatf("kmac_err: %0p", kmac_err), UVM_HIGH)
 
-    // predict error CSR
-    if (is_sha3_err) begin
-      `DV_CHECK(ral.err_code.predict(.value(TL_DW'(sha3_err)), .kind(UVM_PREDICT_DIRECT)));
-    end else if (is_kmac_err) begin
-      `DV_CHECK(ral.err_code.predict(.value(TL_DW'(kmac_err)), .kind(UVM_PREDICT_DIRECT)));
+    // Predict the error CSR, unless a sequence polls it itself: then the poll's read updates it
+    if (cfg.en_scb && !ral.err_code.is_busy()) begin
+      if (is_sha3_err) begin
+        `DV_CHECK(ral.err_code.predict(.value(TL_DW'(sha3_err)), .kind(UVM_PREDICT_DIRECT)));
+      end else if (is_kmac_err) begin
+        `DV_CHECK(ral.err_code.predict(.value(TL_DW'(kmac_err)), .kind(UVM_PREDICT_DIRECT)));
+      end
     end
 
     // collect coverage
