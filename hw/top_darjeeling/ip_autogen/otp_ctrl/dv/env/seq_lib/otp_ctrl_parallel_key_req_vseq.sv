@@ -25,14 +25,14 @@ class otp_ctrl_parallel_key_req_vseq extends otp_ctrl_parallel_base_vseq;
             // get otbn keys
             if ($urandom_range(0, 1)) begin
               wait_clk_or_reset($urandom_range(0, 500));
-              if (!base_vseq_done && !cfg.under_reset) req_otbn_key();
+              if (!base_vseq_done && !is_in_reset()) req_otbn_key();
             end
           end
           begin
             // get sram keys
             if ($urandom_range(0, 1)) begin
               wait_clk_or_reset($urandom_range(0, 500));
-              if (!base_vseq_done && !cfg.under_reset) req_all_sram_keys();
+              if (!base_vseq_done && !is_in_reset()) req_all_sram_keys();
             end
           end
         join

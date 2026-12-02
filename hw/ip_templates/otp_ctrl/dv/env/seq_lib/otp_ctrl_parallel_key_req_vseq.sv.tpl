@@ -25,7 +25,7 @@ class otp_ctrl_parallel_key_req_vseq extends otp_ctrl_parallel_base_vseq;
             // get otbn keys
             if ($urandom_range(0, 1)) begin
               wait_clk_or_reset($urandom_range(0, 500));
-              if (!base_vseq_done && !cfg.under_reset) req_otbn_key();
+              if (!base_vseq_done && !is_in_reset()) req_otbn_key();
             end
           end
         % if enable_nvm_key:
@@ -33,14 +33,14 @@ class otp_ctrl_parallel_key_req_vseq extends otp_ctrl_parallel_base_vseq;
             // get nvm addr key
             if ($urandom_range(0, 1)) begin
               wait_clk_or_reset($urandom_range(0, 500));
-              if (!base_vseq_done && !cfg.under_reset) req_nvm_addr_key();
+              if (!base_vseq_done && !is_in_reset()) req_nvm_addr_key();
             end
           end
           begin
             // get nvm data key
             if ($urandom_range(0, 1)) begin
               wait_clk_or_reset($urandom_range(0, 500));
-              if (!base_vseq_done && !cfg.under_reset) req_nvm_data_key();
+              if (!base_vseq_done && !is_in_reset()) req_nvm_data_key();
             end
           end
         % endif
@@ -48,7 +48,7 @@ class otp_ctrl_parallel_key_req_vseq extends otp_ctrl_parallel_base_vseq;
             // get sram keys
             if ($urandom_range(0, 1)) begin
               wait_clk_or_reset($urandom_range(0, 500));
-              if (!base_vseq_done && !cfg.under_reset) req_all_sram_keys();
+              if (!base_vseq_done && !is_in_reset()) req_all_sram_keys();
             end
           end
         join

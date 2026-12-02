@@ -35,7 +35,7 @@ class otp_ctrl_parallel_base_vseq extends otp_ctrl_dai_lock_vseq;
   virtual task wait_clk_or_reset(int wait_clks);
     repeat(wait_clks) begin
       @(posedge cfg.clk_rst_vif.clk);
-      if (cfg.under_reset) break;
+      if (is_in_reset()) break;
     end
   endtask
 
