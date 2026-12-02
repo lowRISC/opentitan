@@ -1087,6 +1087,21 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "usb_unittest",
+    srcs = ["usb_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":usb",
+        "//hw/top:top_lib",
+        "//hw/top:usbdev_c_regs",
+        "//sw/device/lib/base:abs_mmio",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
 opentitan_test(
     name = "usb_functest",
     srcs = ["usb_functest.c"],
