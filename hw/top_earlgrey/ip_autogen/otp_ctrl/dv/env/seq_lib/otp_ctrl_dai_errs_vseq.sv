@@ -35,16 +35,21 @@ class otp_ctrl_dai_errs_vseq extends otp_ctrl_dai_lock_vseq;
   endfunction
 
   task body();
+    // The smoke body resets the DUT after it locks the digests, and OTP init would then fail on the
+    // ECC errors that the write-blank errors leave. Skip that reset, and give post_start() back the
+    // caller's do_apply_reset.
+    bit caller_do_apply_reset = do_apply_reset;
+
     do_apply_reset = 0;
     if (do_lc_trans && !cfg.otp_ctrl_vif.alert_reqs) begin
       req_lc_transition(do_lc_trans, lc_prog_blocking);
     end
     super.body();
+    do_apply_reset = caller_do_apply_reset;
   endtask
 
   virtual task post_start();
     expect_fatal_alerts = 1;
-    do_apply_reset = 1;
     do_otp_ctrl_init = 1;
     super.post_start();
   endtask
