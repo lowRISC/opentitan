@@ -718,6 +718,8 @@
             - Through the backdoor, inject an uncorrectable error into RRAM words in data and
               info pages with `ecc_en` set.
             - Read the affected words through the controller and the host.
+            - Read one uncorrectable word twice through the host, the second read issued while
+              the first is in flight, then read other words.
 
             **Checks**:
             - Controller reads set `ERR_CODE.rd_err` with the address in `ERR_ADDR`, and fire
@@ -729,6 +731,9 @@
             - With `DIS.RELBL_ERR_FATAL` false, the RRAM stays accessible. With
               `DIS.RELBL_ERR_FATAL` set, the RRAM is disabled.
             - The `CORR1_*` and `CORR2_*` registers are not updated.
+            - Both reads of the word read twice return an error. The read buffer keeps working:
+              later reads of other words return their data, and `FAULT_STATUS.phy_rd_ctrl_err`
+              and `phy_rd_intg_err` stay clear.
 
             Note: not all multi-bit errors are detectable. Some error patterns are miscorrected and
             reported as error-free, `ecc_corr1_err` or `ecc_corr2_err`. The open-source model
@@ -736,7 +741,7 @@
             three or more bits.
             '''
       stage: V2
-      tests: []
+      tests: ["rram_ctrl_uncorr_double_read"]
     }
     {
       name: seed_read_err
