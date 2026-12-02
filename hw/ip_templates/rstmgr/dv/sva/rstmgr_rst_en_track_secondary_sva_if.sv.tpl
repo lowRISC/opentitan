@@ -13,11 +13,6 @@ from ipgen.manager_split import (rstmgr_clocks, rstmgr_hosted_domains, rstmgr_is
 part = 'secondary'
 part_clks = getattr(rstmgr_clocks(clk_freqs, leaf_rsts, rst_ni, aon_clock), part)
 
-def sel(rst, domain):
-  """Return the select of a power domain in this partition's struct field of a reset."""
-  hosted = rstmgr_hosted_domains(rst, part)
-  return f"[rstmgr_pkg::Domain{domain}Sel]" if rstmgr_is_array(hosted, power_domains) else ""
-
 OUT = 'resets_secondary_o'
 
 def rst_x(rst, n, domain):
@@ -52,7 +47,6 @@ interface rstmgr_rst_en_track_secondary_sva_if (
 % for rst in output_rsts:
 <% rst_camel_name = Name.to_camel_case(rst['name']) %>\
   % for domain in rstmgr_hosted_domains(rst, part):
-<% s = sel(rst, domain) %>\
     % if rst['shadowed']:
   `ASSERT(D${domain.capitalize()}Rst${rst_camel_name}ShadowedEnTracksRst${rst_camel_name}ShadowedActive_A,
           $fell(${rst_x(rst, rst['name'] + '_shadowed', domain)}) |-> ##[0:DELAY]
