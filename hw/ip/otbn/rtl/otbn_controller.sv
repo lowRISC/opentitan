@@ -1643,8 +1643,8 @@ module otbn_controller
   // calculate the jump target of a JALR as it requires a register read so this is excluded from the
   // check (by looking at the ALU op a selection).
   assign branch_target_predec_error =
-    insn_dec_shared_i.branch_insn                                            &
-    insn_dec_shared_i.jump_insn & insn_dec_base_i.op_a_sel != OpASelRegister &
+    (insn_dec_shared_i.branch_insn | insn_dec_shared_i.jump_insn) &
+    insn_dec_base_i.op_a_sel != OpASelRegister                    &
     (ctrl_flow_target_predec_i != branch_target);
 
   assign ctrl_predec_error =
