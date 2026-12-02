@@ -34,6 +34,15 @@ class rram_ctrl_scoreboard extends cip_base_scoreboard #(
 
     // The bus word that will be addressed by the next read or write that appears on the D channel.
     int unsigned next_d_bus_idx;
+
+    // If there has been a memory protection error, this is the index of the first bus word where
+    // that error was seen. The FIFO continues to interact with the read or write operation
+    // (returning data of '1 and discarding writes). Once the operation finishes, this index will be
+    // reflected in the ERR_ADDR register.
+    //
+    // When the struct is cleared, mp_error_bus_word_idx is set to '1.
+    int unsigned mp_error_bus_word_idx;
+
   } fifo_ptr_t;
 
   // A simple encoding of an "option type" for 32-bit values
@@ -221,6 +230,26 @@ class rram_ctrl_scoreboard extends cip_base_scoreboard #(
   // data for reads.
   extern local function void on_mem_access(tl_seq_item item, tl_phase_e tl_phase, uvm_mem memory);
 
+  // A specialised helper for on_mem_access that is called when seeing the A-channel item for a
+  // write to wr_fifo.
+  extern local function void on_wr_fifo_a_chan_write(tl_seq_item          item,
+                                                     rram_partition_model partition_model);
+
+  // A specialised helper for on_mem_access that is called when seeing the D-channel item for a
+  // write to wr_fifo.
+  extern local function void on_wr_fifo_d_chan_write(tl_seq_item item,
+                                                     rram_partition_model partition_model);
+
+  // A specialised helper for on_mem_access that is called when seeing the A-channel item for a
+  // read from rd_fifo.
+  extern local function void on_rd_fifo_a_chan_read(tl_seq_item item,
+                                                    rram_partition_model partition_model);
+
+  // A specialised helper for on_mem_access that is called when seeing the D-channel item for a
+  // read from rd_fifo.
+  extern local function void on_rd_fifo_d_chan_read(tl_seq_item item,
+                                                    string partition_name);
+
   // Check whether the given SW operation is still in progress and still expects to transmit words
   // on the given channel.
   //
@@ -372,6 +401,19 @@ class rram_ctrl_scoreboard extends cip_base_scoreboard #(
   // Check whether an observed rram_macro_req_seq_item matches a macro_write_t.
   extern local function bit is_matching_macro_seq_item(rram_macro_req_seq_item req_item,
                                                        const ref macro_write_t expected);
+
+  // Check whether access to the given RRAM page index is allowed for the given operation
+  extern local function bit is_page_access_allowed(int unsigned page_idx,
+                                                   rram_part_e  partition,
+                                                   rram_op_e    op);
+
+  // Check whether access to the given RRAM word index is allowed for the given operation
+  extern local function bit is_word_access_allowed(int unsigned word_idx,
+                                                   rram_part_e  partition,
+                                                   rram_op_e    op);
+
+  // Return true if m_fifo_ptr currently tracks an MP error
+  extern local function bit seeing_mp_error();
 endclass : rram_ctrl_scoreboard
 
 
@@ -439,6 +481,16 @@ function void rram_ctrl_scoreboard::connect_phase(uvm_phase phase);
   add_cbs_for_reg(ral.corr2_err_loc);
   add_cbs_for_reg(ral.phy_status);
   add_cbs_for_reg(ral.curr_fifo_lvl);
+
+  // Some of the fields of the registers above are marked volatile in the register model because
+  // they have hwaccess that allows writes. As such, the get_compare() function returns UVM_NO_CHECK
+  // for those fields. This means that add_cbs_for_reg() didn't enable rdata checks in m_cbs.
+  //
+  // At the moment, there are no HW-updated fields whose values we are modelling well enough for
+  // rdata checks to apply for every read. We will add looser checks to on_reg_access() but this is
+  // the right place to enable an "every transaction" check for a field by using
+  // enable_field_rdata_check.
+
 endfunction : connect_phase
 
 task rram_ctrl_scoreboard::run_phase(uvm_phase phase);
@@ -736,93 +788,8 @@ function void rram_ctrl_scoreboard::on_mem_access(tl_seq_item item, tl_phase_e t
 
   if (memory == ral.wr_fifo) begin
     case (tl_phase)
-      AddrWrite: begin
-        // The write to the FIFO only has an effect if there is a Write operation in progress, which
-        // still expects a value on the A channel. If not, it will be discarded.
-        if (is_sw_op_in_progress(.write_op(1), .d_channel(0))) begin
-          // Is this the first 32-bit word in a particular RRAM word? Since writes must be aligned
-          // to RRAM words, this will only ever happen when next_a_bus_idx is divisible by
-          // bus_words_per_word.
-          if (m_fifo_ptr.next_a_bus_idx % bus_words_per_word == 0) begin
-            // Since this is the first bus word of the RRAM word, tell the partition model that the
-            // appropriate word has a write operation incoming.
-            partition_model.start_write_operation(m_fifo_ptr.next_a_bus_idx / bus_words_per_word);
-          end
-
-          // Either way, push the 32-bit word into m_fifo_pending and increment next_a_bus_idx
-          // (supporting pipelining if the hardware does)
-          m_fifo_pending.push_back('{known: 1, value: item.a_data});
-
-          // Is this the last 32-bit word in a particular RRAM word? This happens when
-          // next_a_bus_idx+1 is divisible by bus_words_per_word.
-          if ((m_fifo_ptr.next_a_bus_idx + 1) % bus_words_per_word == 0) begin
-            int unsigned        next_word_idx = m_fifo_ptr.next_a_bus_idx / bus_words_per_word;
-            bit [DataWidth-1:0] collected_bus_words;
-            macro_write_t       macro_write;
-
-            // Since this is the last bus word of the RRAM word, we know that m_fifo_pending will
-            // contain exactly bus_words_per_word items.
-            if (m_fifo_pending.size() != bus_words_per_word) begin
-              `uvm_fatal("fifo_pending_len",
-                         $sformatf("m_fifo_pending should have exactly %0d elements but has %0d.",
-                                   bus_words_per_word, m_fifo_pending.size()))
-            end
-
-            // Pull out the bus words and assemble them into the (unencoded) value that will be
-            // written to RRAM.
-            for (int unsigned i = 0; i < bus_words_per_word; i++) begin
-              collected_bus_words[i * 32 +: 32] = m_fifo_pending[i].value;
-            end
-            m_fifo_pending.delete();
-
-            // Infect that word with the destination address and scramble if necessary. Write that
-            // value to m_pending_enc_word (for partition_model.complete_write_operation() when the
-            // D-channel transaction is seen)
-            m_pending_enc_word = encode_word(m_fifo_ptr.partition,
-                                             next_word_idx,
-                                             collected_bus_words);
-
-            // Combine that word with the address to make a macro_write_t value and push it to
-            // m_pending_macro_writes. That guarantees that the value will be pending by the time
-            // rram_ctrl passes it to the RRAM macro (even if the D channel response is slow).
-            macro_write = '{partition: m_fifo_ptr.partition,
-                            word_idx:  next_word_idx,
-                            wdata:     m_pending_enc_word};
-            m_pending_macro_writes.push_back(macro_write);
-
-            `uvm_info("macro_write",
-                      $sformatf("Added expected macro write to queue: %0s",
-                                sprint_macro_write_t(macro_write)),
-                      UVM_HIGH)
-          end
-
-          m_fifo_ptr.next_a_bus_idx++;
-        end
-      end
-      DataWrite: begin
-        // The TL write of a word to the FIFO has just completed. This only has an effect if there
-        // is a Write operation in progress, which still expects to report a transaction on the D
-        // channel. If not, it will be ignored.
-        if (is_sw_op_in_progress(.write_op(1), .d_channel(1))) begin
-          int unsigned next_word_idx = m_fifo_ptr.next_d_bus_idx / bus_words_per_word;
-
-          // This D channel response shows that the 32-bit write has completed. If this is the last
-          // of the bus_words_per_word words for an RRAM word, tell the partition model that the
-          // RRAM word write is complete.
-          if ((m_fifo_ptr.next_d_bus_idx + 1) % bus_words_per_word == 0) begin
-            partition_model.complete_write_operation(next_word_idx, m_pending_enc_word);
-          end
-
-          // Either way, increment next_d_bus_idx
-          m_fifo_ptr.next_d_bus_idx++;
-
-          // If doing this means it becomes greater than last_bus_idx, mark the SW operation
-          // complete.
-          if (m_fifo_ptr.next_d_bus_idx > m_fifo_ptr.last_bus_idx) begin
-            end_sw_operation();
-          end
-        end
-      end
+      AddrWrite: on_wr_fifo_a_chan_write(item, partition_model);
+      DataWrite: on_wr_fifo_d_chan_write(item, partition_model);
       AddrRead, DataRead: begin
         // Because this is a write-only memory, the infrastructure in
         // cip_base_scoreboard::process_tl_*_item should have predicted an error and not passed the
@@ -834,120 +801,8 @@ function void rram_ctrl_scoreboard::on_mem_access(tl_seq_item item, tl_phase_e t
     endcase
   end else if (memory == ral.rd_fifo) begin
     case (tl_phase)
-      AddrRead: begin
-        // If there is no operation in progress, the specification doesn't actually say what
-        // happens. Replace this with something sensible when issue #32461 is resolved.
-        if (!is_sw_op_in_progress(.write_op(0), .d_channel(0))) begin
-          `uvm_error("unspecified_rd_fifo",
-                     "No specification for rd_fifo accesses when no operation in progress.")
-        end else begin
-          // If this is the first 32-bit word in an RRAM word (either because the next_a_bus_idx is
-          // a multiple of bus_words_per_word or because it equals first_bus_idx), grab that word's
-          // value and append bus words to m_fifo_pending (from which we will pop values when
-          // comparing D channel transactions).
-          if ((m_fifo_ptr.next_a_bus_idx == m_fifo_ptr.first_bus_idx) ||
-              (m_fifo_ptr.next_a_bus_idx % bus_words_per_word == 0)) begin
-            int unsigned word_idx = m_fifo_ptr.next_a_bus_idx / bus_words_per_word;
-            int unsigned lo_lane, hi_lane;
-
-            // Handle partial RRAM words here by working out which bus words to look at. The first
-            // one will be next_a_bus_idx, modulo bus_words_per_word. The last will normally be
-            // bus_words_per_word - 1, but might be truncated if this is the last RRAM word.
-            //
-            // end_word_bus_idx is the bus word index for the end of the current RRAM word.
-            // cur_last_bus_idx is highest bus word index in the current RRAM word that is addressed
-            // by this operation (clamping with last_bus_idx).
-            int unsigned end_word_bus_idx = (word_idx + 1) * bus_words_per_word - 1;
-            int unsigned cur_last_bus_idx = ((end_word_bus_idx < m_fifo_ptr.last_bus_idx) ?
-                                             end_word_bus_idx : m_fifo_ptr.last_bus_idx);
-
-            // At this point, next_a_bus_idx and cur_last_bus_idx give the bounds for the bus words
-            // that are being extracted from the current RRAM word. As a simple consistency check,
-            // make sure that next_a_bus_idx and cur_last_bus_idx both point at the same RRAM word.
-            if (word_idx != (cur_last_bus_idx / bus_words_per_word)) begin
-              `uvm_fatal("bus_sample_err",
-                         $sformatf({"When computing bus words to read starting at bus idx 0x%0h, ",
-                                    "we expect to read up to index 0x%0h. But these indices are ",
-                                    "from different RRAM words (0x%0h and 0x%0h)."},
-                                   m_fifo_ptr.next_a_bus_idx, cur_last_bus_idx,
-                                   word_idx, (cur_last_bus_idx / bus_words_per_word)))
-            end
-
-            // Work modulo bus_words_per_word to get indices of 32-bit "lanes" of the RRAM word.
-            lo_lane = m_fifo_ptr.next_a_bus_idx % bus_words_per_word;
-            hi_lane = cur_last_bus_idx % bus_words_per_word;
-
-            if (partition_model.get_known(word_idx)) begin
-              bit [DataWidth-1:0] rdata = get_rram_value(m_fifo_ptr.partition, word_idx);
-
-              for (int unsigned i = lo_lane; i <= hi_lane; i++) begin
-                m_fifo_pending.push_back('{known: 1, value: rdata[32 * i +: 32]});
-              end
-            end else begin
-              repeat (hi_lane - lo_lane + 1) begin
-                m_fifo_pending.push_back('{default: '0});
-              end
-            end
-          end
-
-          // Either way, increment next_a_bus_idx
-          m_fifo_ptr.next_a_bus_idx++;
-        end
-      end
-      DataRead: begin
-        // If there is no operation in progress, the specification doesn't actually say what
-        // happens. Replace this with something sensible when issue #32461 is resolved.
-        if (!is_sw_op_in_progress(.write_op(0), .d_channel(1))) begin
-          `uvm_error("unspecified_rd_fifo",
-                     "No specification for rd_fifo accesses when no operation in progress.")
-        end else begin
-          maybe_b32_t exp_value;
-
-          // There should be at least one item in m_fifo_pending (as part of a group that were
-          // pushed for the first A channel transaction for this RRAM word).
-          if (!m_fifo_pending.size()) begin
-            `uvm_fatal("empty_fifo_pending",
-                       "D channel transaction reading from rd_fifo with no pending data.")
-          end
-
-          exp_value = m_fifo_pending.pop_front();
-
-          if (!exp_value.known) begin
-            // The partition model does not have an expected value for this word in RRAM, so there's
-            // nothing that we can check.
-            `uvm_info("unknown_mem_value",
-                      $sformatf({"As part of a SW read operation, we just read 32 bits from byte ",
-                                 "offset 0x%0h in the %0s partition (bus word %0d of RRAM word ",
-                                 "0x%0h). The model of the partition does not have a prediction ",
-                                 "for this word, so we cannot check it was supplied correctly."},
-                                m_fifo_ptr.next_d_bus_idx * 4,
-                                partition_name,
-                                m_fifo_ptr.next_d_bus_idx % bus_words_per_word,
-                                m_fifo_ptr.next_d_bus_idx / bus_words_per_word),
-                      UVM_HIGH)
-          end else begin
-            if (item.d_data != exp_value.value) begin
-              `uvm_error("rdata_mismatch",
-                         $sformatf({"As part of a SW read operation, we just read 0x%0h from byte ",
-                                    "offset 0x%0h in the %0s partition (bus word %0d of RRAM word ",
-                                    "0x%0h). The model predicted 0x%0h."},
-                                   item.d_data,
-                                   m_fifo_ptr.next_d_bus_idx * 4,
-                                   partition_name,
-                                   m_fifo_ptr.next_d_bus_idx % bus_words_per_word,
-                                   m_fifo_ptr.next_d_bus_idx / bus_words_per_word,
-                                   exp_value.value))
-            end
-          end
-
-          // Increment next_d_bus_idx. If this gets past last_bus_idx, mark the SW operation
-          // complete.
-          m_fifo_ptr.next_d_bus_idx++;
-          if (m_fifo_ptr.next_d_bus_idx > m_fifo_ptr.last_bus_idx) begin
-            end_sw_operation();
-          end
-        end
-      end
+      AddrRead: on_rd_fifo_a_chan_read(item, partition_model);
+      DataRead: on_rd_fifo_d_chan_read(item, partition_name);
       AddrWrite, DataWrite: begin
         // Because this is a read-only memory, the infrastructure in
         // cip_base_scoreboard::process_tl_*_item should have predicted an error and not passed the
@@ -961,6 +816,248 @@ function void rram_ctrl_scoreboard::on_mem_access(tl_seq_item item, tl_phase_e t
     `uvm_fatal("new_mem", "Unknown memory not yet supported in on_mem_access.")
   end
 endfunction : on_mem_access
+
+function void rram_ctrl_scoreboard::on_wr_fifo_a_chan_write(tl_seq_item item,
+                                                            rram_partition_model partition_model);
+  // The number of 32-bit bus words in each RRAM word.
+  int unsigned bus_words_per_word = DataWidth / 32;
+  int unsigned word_idx = m_fifo_ptr.next_a_bus_idx / bus_words_per_word;
+
+  // The write to the FIFO only has an effect if there is a Write operation in progress, which
+  // still expects a value on the A channel. Otherwise, the write will be discarded.
+  if (!is_sw_op_in_progress(.write_op(1), .d_channel(0))) return;
+
+  // Is this the first 32-bit word in a particular RRAM word? Since writes must be aligned to RRAM
+  // words, this will only ever happen when next_a_bus_idx is divisible by bus_words_per_word.
+  //
+  // "Start of word" checks are only needed if we haven't already seen a memory protection error.
+  if (m_fifo_ptr.next_a_bus_idx % bus_words_per_word == 0 && !seeing_mp_error()) begin
+    // Check that write access is actually allowed for this word. If not, set
+    // mp_error_bus_word_idx to this bus word
+    if (!is_word_access_allowed(word_idx, m_fifo_ptr.partition, RramOpWrite)) begin
+      m_fifo_ptr.mp_error_bus_word_idx = m_fifo_ptr.next_a_bus_idx;
+    end else begin
+      // Since this access is allowed and it is the first bus word of the RRAM word, tell
+      // the partition model that the appropriate word has a write operation incoming.
+      partition_model.start_write_operation(word_idx);
+    end
+  end
+
+  // Either way, push the 32-bit word into m_fifo_pending and increment next_a_bus_idx
+  // (supporting pipelining if the hardware does).
+  m_fifo_pending.push_back('{known: 1, value: item.a_data});
+
+  // Is this the last 32-bit word in a particular RRAM word? This happens when
+  // next_a_bus_idx+1 is divisible by bus_words_per_word.
+  if ((m_fifo_ptr.next_a_bus_idx + 1) % bus_words_per_word == 0) begin
+    bit [DataWidth-1:0] collected_bus_words;
+
+    // Since this is the last bus word of the RRAM word, we know that m_fifo_pending will
+    // contain exactly bus_words_per_word items.
+    if (m_fifo_pending.size() != bus_words_per_word) begin
+      `uvm_fatal("fifo_pending_len",
+                 $sformatf("m_fifo_pending should have exactly %0d elements but has %0d.",
+                           bus_words_per_word, m_fifo_pending.size()))
+    end
+
+    // Pull out the bus words and assemble them into the (unencoded) value that will be
+    // written to RRAM.
+    for (int unsigned i = 0; i < bus_words_per_word; i++) begin
+      collected_bus_words[i * 32 +: 32] = m_fifo_pending[i].value;
+    end
+    m_fifo_pending.delete();
+
+    // The assembled word will only be written to the macro if there has not been a memory
+    // protection error. If there hasn't been any error, encode the word, mark it pending
+    // for when the D-channel transaction happens, and create a pending macro write.
+    if (!seeing_mp_error()) begin
+      macro_write_t macro_write;
+      // Infect the assembled word with the destination address and scramble if necessary.
+      // Write this to m_pending_enc_word (for partition_model.complete_write_operation()
+      // when the D-channel transaction is seen)
+      m_pending_enc_word = encode_word(m_fifo_ptr.partition,
+                                       word_idx,
+                                       collected_bus_words);
+
+      // Combine that word with the address to make a macro_write_t value and push it to
+      // m_pending_macro_writes. That guarantees that the value will be pending by the time
+      // rram_ctrl passes it to the RRAM macro (even if the D channel response is slow).
+      macro_write = '{partition: m_fifo_ptr.partition,
+                      word_idx:  word_idx,
+                      wdata:     m_pending_enc_word};
+      m_pending_macro_writes.push_back(macro_write);
+
+      `uvm_info("macro_write",
+                $sformatf("Added expected macro write to queue: %0s",
+                          sprint_macro_write_t(macro_write)),
+                UVM_HIGH)
+    end
+  end
+
+  m_fifo_ptr.next_a_bus_idx++;
+endfunction
+
+function void rram_ctrl_scoreboard::on_wr_fifo_d_chan_write(tl_seq_item item,
+                                                            rram_partition_model partition_model);
+  int unsigned bus_words_per_word = DataWidth / 32;
+  int unsigned next_word_idx = m_fifo_ptr.next_d_bus_idx / bus_words_per_word;
+
+  // The TL write of a word to the FIFO has just completed. This only has an effect if there is a
+  // Write operation in progress, which still expects to report a transaction on the D channel. If
+  // not, it will be ignored.
+  if (!is_sw_op_in_progress(.write_op(1), .d_channel(1))) return;
+
+  // This D channel response shows that the 32-bit write has completed. If this is the last
+  // of the bus_words_per_word words for an RRAM word, and the word's write wasn't blocked
+  // by a memory protection error, tell the partition model that the RRAM word write is
+  // complete.
+  if (((m_fifo_ptr.next_d_bus_idx + 1) % bus_words_per_word == 0) &&
+      (m_fifo_ptr.next_d_bus_idx < m_fifo_ptr.mp_error_bus_word_idx)) begin
+    partition_model.complete_write_operation(next_word_idx, m_pending_enc_word);
+  end
+
+  // Either way, increment next_d_bus_idx
+  m_fifo_ptr.next_d_bus_idx++;
+
+  // If doing this means it becomes greater than last_bus_idx, mark the SW operation
+  // complete.
+  if (m_fifo_ptr.next_d_bus_idx > m_fifo_ptr.last_bus_idx) begin
+    end_sw_operation();
+  end
+endfunction
+
+function void rram_ctrl_scoreboard::on_rd_fifo_a_chan_read(tl_seq_item item,
+                                                           rram_partition_model partition_model);
+  int unsigned bus_words_per_word = DataWidth / 32;
+
+  // If there is no operation in progress, the specification doesn't actually say what happens.
+  // Replace this with something sensible when issue #32461 is resolved.
+  if (!is_sw_op_in_progress(.write_op(0), .d_channel(0))) begin
+    `uvm_error("unspecified_rd_fifo",
+               "No specification for rd_fifo accesses when no operation in progress.")
+  end else begin
+    // If this is the first 32-bit word in an RRAM word (either because the next_a_bus_idx is a
+    // multiple of bus_words_per_word or because it equals first_bus_idx), grab that word's value
+    // and append bus words to m_fifo_pending (from which we will pop values when comparing D
+    // channel transactions).
+    if ((m_fifo_ptr.next_a_bus_idx == m_fifo_ptr.first_bus_idx) ||
+        (m_fifo_ptr.next_a_bus_idx % bus_words_per_word == 0)) begin
+      int unsigned        word_idx = m_fifo_ptr.next_a_bus_idx / bus_words_per_word;
+      int unsigned        lo_lane, hi_lane;
+      bit                 rdata_known;
+      bit [DataWidth-1:0] exp_rdata;
+
+      // Handle partial RRAM words here by working out which bus words to look at. The first one
+      // will be next_a_bus_idx, modulo bus_words_per_word. The last will normally be
+      // bus_words_per_word - 1, but might be truncated if this is the last RRAM word.
+      //
+      // end_word_bus_idx is the bus word index for the end of the current RRAM word.
+      // cur_last_bus_idx is highest bus word index in the current RRAM word that is addressed by
+      // this operation (clamping with last_bus_idx).
+      int unsigned end_word_bus_idx = (word_idx + 1) * bus_words_per_word - 1;
+      int unsigned cur_last_bus_idx = ((end_word_bus_idx < m_fifo_ptr.last_bus_idx) ?
+                                       end_word_bus_idx : m_fifo_ptr.last_bus_idx);
+
+      // At this point, next_a_bus_idx and cur_last_bus_idx give the bounds for the bus words that
+      // are being extracted from the current RRAM word. As a simple consistency check, make sure
+      // that next_a_bus_idx and cur_last_bus_idx both point at the same RRAM word.
+      if (word_idx != (cur_last_bus_idx / bus_words_per_word)) begin
+        `uvm_fatal("bus_sample_err",
+                   $sformatf({"When computing bus words to read starting at bus idx 0x%0h, ",
+                              "we expect to read up to index 0x%0h. But these indices are ",
+                              "from different RRAM words (0x%0h and 0x%0h)."},
+                             m_fifo_ptr.next_a_bus_idx, cur_last_bus_idx,
+                             word_idx, (cur_last_bus_idx / bus_words_per_word)))
+      end
+
+      // Work modulo bus_words_per_word to get indices of 32-bit "lanes" of the RRAM word.
+      lo_lane = m_fifo_ptr.next_a_bus_idx % bus_words_per_word;
+      hi_lane = cur_last_bus_idx % bus_words_per_word;
+
+      // If we haven't already seen a permission failure, check whether reading this word is
+      // allowed. If not, set mp_error_bus_word_idx, starting at next_a_bus_idx.
+      if (!seeing_mp_error()) begin
+        if (!is_word_access_allowed(word_idx, m_fifo_ptr.partition, RramOpRead)) begin
+          m_fifo_ptr.mp_error_bus_word_idx = m_fifo_ptr.next_a_bus_idx;
+        end
+      end
+
+      if (seeing_mp_error()) begin
+        // If we have seen an MP error, the rdata for the rest of the operation will be '1.
+        rdata_known = 1;
+        exp_rdata = '1;
+      end else if (!partition_model.get_known(word_idx)) begin
+        rdata_known = 0;
+      end else begin
+        rdata_known = 1;
+        exp_rdata = get_rram_value(m_fifo_ptr.partition, word_idx);
+      end
+
+      for (int unsigned i = lo_lane; i <= hi_lane; i++) begin
+        m_fifo_pending.push_back('{known: rdata_known, value: exp_rdata[32 * i +: 32]});
+      end
+    end
+
+    // Either way, increment next_a_bus_idx
+    m_fifo_ptr.next_a_bus_idx++;
+  end
+endfunction
+
+function void rram_ctrl_scoreboard::on_rd_fifo_d_chan_read(tl_seq_item item,
+                                                           string partition_name);
+  // If there is no operation in progress, the specification doesn't actually say what happens.
+  // Replace this with something sensible when issue #32461 is resolved.
+  if (!is_sw_op_in_progress(.write_op(0), .d_channel(1))) begin
+    `uvm_error("unspecified_rd_fifo",
+               "No specification for rd_fifo accesses when no operation in progress.")
+  end else begin
+    int unsigned bus_words_per_word = DataWidth / 32;
+    maybe_b32_t  exp_value;
+
+    // There should be at least one item in m_fifo_pending (as part of a group that were pushed for
+    // the first A channel transaction for this RRAM word).
+    if (!m_fifo_pending.size()) begin
+      `uvm_fatal("empty_fifo_pending",
+                 "D channel transaction reading from rd_fifo with no pending data.")
+    end
+
+    exp_value = m_fifo_pending.pop_front();
+
+    if (!exp_value.known) begin
+      // The partition model does not have an expected value for this word in RRAM, so there's
+      // nothing that we can check.
+      `uvm_info("unknown_mem_value",
+                $sformatf({"As part of a SW read operation, we just read 32 bits from byte ",
+                           "offset 0x%0h in the %0s partition (bus word %0d of RRAM word ",
+                           "0x%0h). The model of the partition does not have a prediction ",
+                           "for this word, so we cannot check it was supplied correctly."},
+                          m_fifo_ptr.next_d_bus_idx * 4,
+                          partition_name,
+                          m_fifo_ptr.next_d_bus_idx % bus_words_per_word,
+                          m_fifo_ptr.next_d_bus_idx / bus_words_per_word),
+                UVM_HIGH)
+    end else begin
+      if (item.d_data != exp_value.value) begin
+        `uvm_error("rdata_mismatch",
+                   $sformatf({"As part of a SW read operation, we just read 0x%0h from byte ",
+                              "offset 0x%0h in the %0s partition (bus word %0d of RRAM word ",
+                              "0x%0h). The model predicted 0x%0h."},
+                             item.d_data,
+                             m_fifo_ptr.next_d_bus_idx * 4,
+                             partition_name,
+                             m_fifo_ptr.next_d_bus_idx % bus_words_per_word,
+                             m_fifo_ptr.next_d_bus_idx / bus_words_per_word,
+                             exp_value.value))
+      end
+    end
+
+    // Increment next_d_bus_idx. If this gets past last_bus_idx, mark the SW operation complete.
+    m_fifo_ptr.next_d_bus_idx++;
+    if (m_fifo_ptr.next_d_bus_idx > m_fifo_ptr.last_bus_idx) begin
+      end_sw_operation();
+    end
+  end
+endfunction
 
 function bit rram_ctrl_scoreboard::is_sw_op_in_progress(bit write_op, bit d_channel);
   int unsigned next_bus_idx;
@@ -982,7 +1079,8 @@ function void rram_ctrl_scoreboard::clear_fifo_ptr();
     first_bus_idx: 0,
     last_bus_idx: 0,
     next_a_bus_idx: '1,
-    next_d_bus_idx: '1
+    next_d_bus_idx: '1,
+    mp_error_bus_word_idx: '1
   };
 endfunction
 
@@ -1031,6 +1129,7 @@ function void rram_ctrl_scoreboard::start_sw_operation(bit [1:0]   raw_op,
       m_fifo_ptr.last_bus_idx = last_bus_idx;
       m_fifo_ptr.next_a_bus_idx = first_bus_idx;
       m_fifo_ptr.next_d_bus_idx = first_bus_idx;
+      m_fifo_ptr.mp_error_bus_word_idx = '1;
     end
     RramOpWrite: begin
       if (first_bus_idx % bus_words_per_word) begin
@@ -1045,6 +1144,7 @@ function void rram_ctrl_scoreboard::start_sw_operation(bit [1:0]   raw_op,
         m_fifo_ptr.last_bus_idx = last_bus_idx;
         m_fifo_ptr.next_a_bus_idx = first_bus_idx;
         m_fifo_ptr.next_d_bus_idx = first_bus_idx;
+        m_fifo_ptr.mp_error_bus_word_idx = '1;
       end
     end
     RramOpRewrite: begin
@@ -1068,14 +1168,14 @@ function void rram_ctrl_scoreboard::start_sw_operation(bit [1:0]   raw_op,
 endfunction
 
 function void rram_ctrl_scoreboard::end_sw_operation();
-  // TODO(#31290):
-  //
-  //   We don't currently predict the value of RAL.CONTROL, so there isn't any modelling to do here.
-  //   When we *do* start predicting the value (and checking the prediction), we should clear any
-  //   prediction, on the basis that we don't currently have a model of the expected value.
-  //
-  //   We'll know the correct value again when we either see the OP_DONE interrupt or read the
-  //   CONTROL register as zero.
+  m_cbs.make_direct_prediction(ral.control.start, 0);
+
+  if (seeing_mp_error()) begin
+    m_cbs.make_direct_prediction(ral.err_addr.err_addr,
+                                 m_fifo_ptr.mp_error_bus_word_idx * 4);
+    m_cbs.make_direct_prediction(ral.err_code.mp_err, 1);
+    m_cbs.make_direct_prediction(ral.op_status.err, 1);
+  end
 
   clear_fifo_ptr();
 endfunction
@@ -1792,4 +1892,85 @@ function bit rram_ctrl_scoreboard::is_matching_macro_seq_item(rram_macro_req_seq
   return ((req_item.m_part == expected.partition) &&
           (req_item.m_addr == expected.word_idx) &&
           (req_item.m_wr_data == expected.wdata));
+endfunction
+
+function bit rram_ctrl_scoreboard::is_page_access_allowed(int unsigned page_idx,
+                                                          rram_part_e  partition,
+                                                          rram_op_e    op);
+  // Rewrite operations aren't controlled by memory protection regions, so are always allowed
+  if (op == RramOpRewrite) return 1;
+
+  case (partition)
+    RramPartData: begin
+      // Access is always denied for pages in the OTP region
+      if (page_idx >= OtpStartPage) return 0;
+
+      // TODO(#32827): An emulated info page might further constrain access in the data partition.
+      //               Not yet modelled.
+
+      for (int unsigned i = 0; i < NumRegions; i++) begin
+        int unsigned  lo_page, hi_page;
+        uvm_reg_field permission_fld;
+
+        // A region has no effect if it is not enabled
+        if (ral.mp_region_cfg[i].en.get_mirrored_value() != MuBi4True) continue;
+
+        lo_page = ral.mp_region[i].base.get_mirrored_value();
+        hi_page = lo_page + ral.mp_region[i].size.get_mirrored_value();
+
+        // If page_idx is not in the range lo_page..hi_page then the region has no effect
+        if (page_idx < lo_page || hi_page < page_idx) continue;
+
+        // Region i is the first enabled region that addresses the given page. Access is allowed iff
+        // the region's rd_en or wr_en is true (depending on op).
+        permission_fld = ((op == RramOpRead) ?
+                          ral.mp_region_cfg[i].rd_en :
+                          ral.mp_region_cfg[i].wr_en);
+        return (permission_fld.get_mirrored_value() == MuBi4True);
+      end
+
+      // We didn't find an enabled region that contained page_idx. Fall back to the default region
+      if (op == RramOpRead) begin
+        return (ral.default_region.rd_en.get_mirrored_value() == MuBi4True);
+      end else begin
+        return (ral.default_region.wr_en.get_mirrored_value() == MuBi4True);
+      end
+    end
+
+    RramPartInfo: begin
+      // Access is only allowed for genuine info pages
+      if (page_idx >= TotalInfoPages) begin
+        // TODO(#32889): Model behaviour properly when we know what it should be
+        `uvm_error("invalid_info_page",
+                   $sformatf({"Access to info page with index 0x%0h when ",
+                              "TotalInfoPages = 0x%0h is not specified."},
+                             page_idx, TotalInfoPages))
+        return 0;
+      end
+
+      // TODO(#32226): LC states gate access to some info pages, which should be checked here.
+
+      // If the info page is not enabled, access is definitely denied
+      if (ral.info_page_cfg[page_idx].en.get_mirrored_value() != MuBi4True) return 0;
+
+      // If the page is enabled, check whether it allows the requested operation.
+      if (op == RramOpRead) begin
+        return (ral.info_page_cfg[page_idx].rd_en.get_mirrored_value() == MuBi4True);
+      end else begin
+        return (ral.info_page_cfg[page_idx].wr_en.get_mirrored_value() == MuBi4True);
+      end
+    end
+
+    default: `uvm_fatal("bad_enum", "Invalid value for partition")
+  endcase
+endfunction
+
+function bit rram_ctrl_scoreboard::is_word_access_allowed(int unsigned word_idx,
+                                                          rram_part_e  partition,
+                                                          rram_op_e    op);
+  return is_page_access_allowed(word_idx / WordsPerPage, partition, op);
+endfunction
+
+function bit rram_ctrl_scoreboard::seeing_mp_error();
+  return ~&m_fifo_ptr.mp_error_bus_word_idx;
 endfunction
