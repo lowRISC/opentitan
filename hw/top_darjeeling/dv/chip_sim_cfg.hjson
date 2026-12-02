@@ -705,6 +705,13 @@
       en_run_modes: ["sw_test_mode_test_rom"]
     }
     {
+      name: chip_sw_otp_ctrl_dai_lock
+      uvm_test_seq: chip_sw_base_vseq
+      sw_images: ["//sw/device/tests:otp_ctrl_mem_access_test:6:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      reseed: 1
+    }
+    {
       name: chip_sw_otp_ctrl_escalation
       uvm_test_seq: chip_sw_otp_ctrl_escalation_vseq
       sw_images: ["//sw/device/tests/sim_dv:all_escalation_resets_test:6:new_rules"]

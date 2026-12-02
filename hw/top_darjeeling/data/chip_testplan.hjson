@@ -2551,6 +2551,20 @@
       stage: V2
       tests: ["chip_sw_otp_ctrl_sw_parts"]
     }
+    {
+      name: chip_sw_otp_ctrl_dai_lock
+      desc: '''Verify that locking the DAI blocks software access to OTP through the DAI.
+
+            - Lock the DAI by clearing DIRECT_ACCESS_REGWEN, issue DAI writes to VENDOR_TEST and
+              check that a DAI read does not return the written data.
+            - After a software reset, write and read back a few VENDOR_TEST words through the DAI.
+            - Lock the DAI again and read up to 32 words from each of VENDOR_TEST, CREATOR_SW_CFG,
+              OWNER_SW_CFG and ROT_CREATOR_AUTH through the DAI. Check that the DAI reports idle
+              with no errors and that every read returns the last value read before the lock.
+            '''
+      stage: V2
+      tests: ["chip_sw_otp_ctrl_dai_lock"]
+    }
 
     ////////////////////////
     // Analog Peripherals //
