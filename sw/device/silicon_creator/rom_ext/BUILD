@@ -482,7 +482,7 @@ pkg_filegroup(
 )
 
 opentitan_binary(
-    name = "rom_ext_dice_x509_slot_a_mldsa",
+    name = "rom_ext_dice_x509_slot_a_sb_mldsa",
     testonly = True,
     ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     exec_env = ["//hw/top_earlgrey:fpga_cw340"],

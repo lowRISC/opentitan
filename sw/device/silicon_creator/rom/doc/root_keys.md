@@ -12,8 +12,9 @@ Creators.
 ## Supported Keys
 
 OpenTitan is required to support hybrid signature schemes for secure boot. For
-Earl Grey, this is based on ECDSA-P256-SHA256 and SLH-DSA. In this document and
-in the code base we use "SPHINCS+", "spx", and/or "spx+" to refer to SLH-DSA.
+Earl Grey, this is based on ECDSA-P256-SHA256 paired with either SLH-DSA or
+ML-DSA-87. In this document and in the code base we use "SPHINCS+", "spx",
+and/or "spx+" to refer to SLH-DSA.
 
 The following sections cover the data structures used to support these signature
 verification schemes.
@@ -22,7 +23,8 @@ verification schemes.
 
 All keys in the current Earl Grey implementation use a common `key_type` and a
 `key_id` field. The `key_id` represents the first `uint32_t` word of the public
-key, independent of whether the key is ECDSA-P256 or SLH-DSA.
+key for ECDSA-P256 and SLH-DSA, or the first `uint32_t` word of the big-endian
+`SHA-384(pk_raw)` digest for ML-DSA-87.
 
 The `key_type` determines the life cycle states in which the key is enabled for
 secure boot verification. The value can be one of the following:
@@ -59,6 +61,15 @@ secure boot verification.
 The config parameter is used to select the configuration parameters between
 SPHINCS+-SHA2-128s and SPHINCS+-SHA2-128s-q20. More details on configuration
 options can be found in https://eprint.iacr.org/2022/1725.pdf.
+
+### ML-DSA-87 Key
+
+When ML-DSA-87 post-quantum verification is enabled, each 52-byte post-quantum
+OTP key slot stores a 4-byte `key_type` followed by the 48-byte big-endian
+`SHA-384(pk_raw)` digest of the raw 2,592-byte FIPS 204 ML-DSA-87 public key
+carried in the manifest extension. The first `uint32_t` word of this digest
+forms the slot's `key_id`, and ROM verifies all 48 bytes via `hardened_memeq()`
+before computing `tr = SHAKE256(pk_raw, 64)` for signature verification.
 
 ## OTP
 

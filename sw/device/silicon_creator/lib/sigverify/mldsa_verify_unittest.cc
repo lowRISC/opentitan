@@ -13,6 +13,7 @@
 #include "sw/device/lib/base/mock_abs_mmio.h"
 #include "sw/device/lib/base/mock_crc32.h"
 #include "sw/device/silicon_creator/lib/base/mock_sec_mmio.h"
+#include "sw/device/silicon_creator/lib/drivers/mock_hmac.h"
 #include "sw/device/silicon_creator/lib/drivers/mock_rnd.h"
 #include "sw/device/silicon_creator/lib/sigverify/mock_mldsa_verify_otbn_app.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
@@ -23,8 +24,10 @@
 namespace mldsa_verify_unittest {
 namespace {
 using ::testing::_;
+using ::testing::ElementsAreArray;
 using ::testing::NotNull;
 using ::testing::Return;
+using ::testing::SetArgPointee;
 
 constexpr uint32_t kIntrStateDone = 1 << OTBN_INTR_COMMON_DONE_BIT;
 constexpr uint32_t kEcdsaSuccessForTest = 0x2f06b4e0;
@@ -149,6 +152,7 @@ class MldsaVerifyTest : public rom_test::RomTest {
   rom_test::MockAbsMmio abs_mmio_;
   rom_test::MockSecMmio sec_mmio_;
   rom_test::MockCrc32 crc32_;
+  rom_test::MockHmac hmac_;
   rom_test::MockRnd rnd_;
   rom_test::MockMldsaVerifyOtbnApp mldsa_otbn_app_;
 };
@@ -160,7 +164,39 @@ TEST_F(MldsaVerifyTest, ConstantsAndSuccessToOk) {
   EXPECT_EQ(kEcdsaSuccessForTest ^ kSigverifyMldsaSuccess, kFlashExecForTest);
 }
 
-TEST_F(MldsaVerifyTest, ComputeTrAndKeyIdSuccessAndError) {
+TEST_F(MldsaVerifyTest, ComputeKeyDigestAndKeyIdSuccessAndNullArgs) {
+  sigverify_mldsa87_key_t key{};
+  key.data[0] = 0x11223344;
+  hmac_digest_sha384_t expected{};
+  for (size_t i = 0; i < kHmacDigestSha384NumWords; ++i) {
+    expected.digest[i] = 0xabcd0000u + static_cast<uint32_t>(i);
+  }
+
+  EXPECT_CALL(hmac_, sha384(key.data, sizeof(key.data),
+                            /*big_endian_digest=*/true, NotNull()))
+      .WillOnce(SetArgPointee<3>(expected));
+  hmac_digest_sha384_t got{};
+  EXPECT_EQ(mldsa_compute_key_digest(&key, &got), kErrorOk);
+  EXPECT_THAT(got.digest, ElementsAreArray(expected.digest));
+
+  EXPECT_CALL(hmac_, sha384(key.data, sizeof(key.data),
+                            /*big_endian_digest=*/true, NotNull()))
+      .WillOnce(SetArgPointee<3>(expected));
+  uint32_t key_id = 0;
+  EXPECT_EQ(sigverify_mldsa87_key_id_get(&key, &key_id), kErrorOk);
+  EXPECT_EQ(key_id, expected.digest[0]);
+
+  EXPECT_EQ(mldsa_compute_key_digest(nullptr, &got),
+            kErrorSigverifyBadMldsaKey);
+  EXPECT_EQ(mldsa_compute_key_digest(&key, nullptr),
+            kErrorSigverifyBadMldsaKey);
+  EXPECT_EQ(sigverify_mldsa87_key_id_get(nullptr, &key_id),
+            kErrorSigverifyBadMldsaKey);
+  EXPECT_EQ(sigverify_mldsa87_key_id_get(&key, nullptr),
+            kErrorSigverifyBadMldsaKey);
+}
+
+TEST_F(MldsaVerifyTest, ComputeTrSuccessAndError) {
   sigverify_mldsa87_key_t key{};
   key.data[0] = 0x11223344;
   std::array<uint32_t, 16> expected_tr{};
@@ -179,28 +215,11 @@ TEST_F(MldsaVerifyTest, ComputeTrAndKeyIdSuccessAndError) {
   EXPECT_EQ(tr[0], 0xdeadbeef);
   EXPECT_EQ(tr[15], 0xcafebabe);
 
-  // Also test sigverify_mldsa87_key_id_get returns tr[0] and propagates KMAC
-  // errors.
-  ExpectKmacConfigureShake256();
-  ExpectKmacStartShake256();
-  for (size_t i = 0; i < kSigverifyMldsa87PkWords; ++i) {
-    EXPECT_ABS_WRITE32(kmac_base_ + KMAC_MSG_FIFO_REG_OFFSET, key.data[i]);
-  }
-  ExpectKmacSqueeze(expected_tr);
-  uint32_t key_id = 0;
-  EXPECT_EQ(sigverify_mldsa87_key_id_get(&key, &key_id), kErrorOk);
-  EXPECT_EQ(key_id, 0xdeadbeef);
-
   ExpectKmacPoll(KMAC_STATUS_SHA3_IDLE_BIT, /*err=*/true);
   EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET,
                     1u << KMAC_INTR_STATE_KMAC_ERR_BIT);
-  EXPECT_EQ(sigverify_mldsa87_key_id_get(&key, &key_id),
-            kErrorKmacInvalidStatus);
+  EXPECT_EQ(mldsa_compute_tr(&key, tr), kErrorKmacInvalidStatus);
 
-  EXPECT_EQ(sigverify_mldsa87_key_id_get(nullptr, &key_id),
-            kErrorSigverifyBadMldsaKey);
-  EXPECT_EQ(sigverify_mldsa87_key_id_get(&key, nullptr),
-            kErrorSigverifyBadMldsaKey);
   EXPECT_EQ(mldsa_compute_tr(nullptr, tr), kErrorSigverifyBadMldsaKey);
   EXPECT_EQ(mldsa_compute_tr(&key, nullptr), kErrorSigverifyBadMldsaKey);
 }

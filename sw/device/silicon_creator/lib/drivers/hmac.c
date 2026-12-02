@@ -180,8 +180,10 @@ void hmac_sha384_final(hmac_digest_sha384_t *digest) {
                   kHmacDigestSha384NumWords);
 }
 
-void hmac_sha384(const void *data, size_t len, hmac_digest_sha384_t *digest) {
-  hmac_sha384_init();
+void hmac_sha384(const void *data, size_t len, bool big_endian_digest,
+                 hmac_digest_sha384_t *digest) {
+  hmac_sha384_configure(big_endian_digest);
+  hmac_sha256_start();
   hmac_sha256_update(data, len);
   hmac_sha256_process();
   hmac_sha384_final(digest);

@@ -23,7 +23,7 @@ enum {
   kSigverifyMldsa87PublicKeyBytes = kSigverifyMldsa87PkBytes,
   kSigverifyMldsa87PublicKeyWords = kSigverifyMldsa87PkWords,
 
-  /** Size of an ML-DSA-87 public key digest (truncated tr) in words and bytes.
+  /** Size of an ML-DSA-87 public key digest (SHA-384) in words and bytes.
    */
   kSigverifyMldsa87KeyDigestWords = 12,
   kSigverifyMldsa87KeyDigestBytes = 48,

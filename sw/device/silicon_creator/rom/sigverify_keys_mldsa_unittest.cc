@@ -13,6 +13,7 @@
 #include "hw/top/dt/kmac.h"
 #include "sw/device/lib/base/mock_abs_mmio.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
+#include "sw/device/silicon_creator/lib/drivers/mock_hmac.h"
 #include "sw/device/silicon_creator/lib/sigverify/mldsa87_key.h"
 #include "sw/device/silicon_creator/rom/mock_sigverify_otp_keys.h"
 #include "sw/device/silicon_creator/rom/sigverify_key_types.h"
@@ -28,6 +29,7 @@ using ::testing::AllOf;
 using ::testing::DoAll;
 using ::testing::Field;
 using ::testing::InSequence;
+using ::testing::NotNull;
 using ::testing::Return;
 using ::testing::SetArgPointee;
 
@@ -38,9 +40,15 @@ class SigverifyKeysMldsaTest : public rom_test::RomTest {
     EXPECT_ABS_READ32(kmac_base_ + KMAC_STATUS_REG_OFFSET, 1u << flag);
   }
 
+  void ExpectComputeKeyDigest(const sigverify_mldsa87_key_t &key,
+                              const hmac_digest_sha384_t &digest) {
+    EXPECT_CALL(hmac_, sha384(key.data, sizeof(key.data),
+                              /*big_endian_digest=*/true, NotNull()))
+        .WillOnce(SetArgPointee<3>(digest));
+  }
+
   void ExpectComputeTr(const sigverify_mldsa87_key_t &key,
                        const std::array<uint32_t, kMldsa87TrWords> &tr) {
-    InSequence seq;
     // kmac_shake256_configure()
     ExpectKmacPoll(KMAC_STATUS_SHA3_IDLE_BIT);
     EXPECT_CALL(
@@ -76,6 +84,7 @@ class SigverifyKeysMldsaTest : public rom_test::RomTest {
 
   uint32_t kmac_base_ = dt_kmac_primary_reg_block(kDtKmac);
   rom_test::MockAbsMmio abs_mmio_;
+  rom_test::MockHmac hmac_;
   rom_test::MockSigverifyOtpKeys otp_keys_;
 };
 
@@ -84,6 +93,10 @@ TEST_F(SigverifyKeysMldsaTest, Success) {
   sigverify_mldsa87_key_t manifest_key{};
   std::memset(&manifest_key, 0x5a, sizeof(manifest_key));
 
+  hmac_digest_sha384_t expected_hash{};
+  for (size_t i = 0; i < kHmacDigestSha384NumWords; ++i) {
+    expected_hash.digest[i] = 0xabcd0000u + static_cast<uint32_t>(i);
+  }
   std::array<uint32_t, kMldsa87TrWords> expected_tr{};
   for (size_t i = 0; i < kMldsa87TrWords; ++i) {
     expected_tr[i] = 0x12340000u + static_cast<uint32_t>(i);
@@ -91,20 +104,26 @@ TEST_F(SigverifyKeysMldsaTest, Success) {
 
   sigverify_rom_pq_key_t otp_key{};
   otp_key.mldsa.key_type = kSigverifyKeyTypeProd;
-  std::memcpy(otp_key.mldsa.mldsa_tr, expected_tr.data(),
-              sizeof(otp_key.mldsa.mldsa_tr));
+  std::memcpy(otp_key.mldsa.digest, expected_hash.digest,
+              sizeof(otp_key.mldsa.digest));
 
-  ExpectComputeTr(manifest_key, expected_tr);
-  EXPECT_CALL(
-      otp_keys_,
-      OtpKeysGet(
-          AllOf(Field(&sigverify_otp_keys_get_params_t::key_id, expected_tr[0]),
-                Field(&sigverify_otp_keys_get_params_t::extra_digest_offset,
-                      offsetof(sigverify_rom_pq_key_t, mldsa.mldsa_tr)),
-                Field(&sigverify_otp_keys_get_params_t::extra_digest_words,
-                      kSigverifyMldsa87KeyDigestWords)),
-          _))
-      .WillOnce(DoAll(SetArgPointee<1>(&otp_key.key_header), Return(kErrorOk)));
+  {
+    InSequence seq;
+    ExpectComputeKeyDigest(manifest_key, expected_hash);
+    EXPECT_CALL(
+        otp_keys_,
+        OtpKeysGet(
+            AllOf(Field(&sigverify_otp_keys_get_params_t::key_id,
+                        expected_hash.digest[0]),
+                  Field(&sigverify_otp_keys_get_params_t::extra_digest_offset,
+                        offsetof(sigverify_rom_pq_key_t, mldsa.digest)),
+                  Field(&sigverify_otp_keys_get_params_t::extra_digest_words,
+                        kSigverifyMldsa87KeyDigestWords)),
+            _))
+        .WillOnce(
+            DoAll(SetArgPointee<1>(&otp_key.key_header), Return(kErrorOk)));
+    ExpectComputeTr(manifest_key, expected_tr);
+  }
 
   uint32_t tr[kMldsa87TrWords] = {};
   const sigverify_rom_pq_key_t *res_key = nullptr;
@@ -139,14 +158,33 @@ TEST_F(SigverifyKeysMldsaTest, ComputeTrFailed) {
   sigverify_mldsa87_key_t manifest_key{};
   std::memset(&manifest_key, 0x5a, sizeof(manifest_key));
 
-  // Trigger a KMAC error while polling IDLE in kmac_shake256_configure().
-  EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET,
-                    1u << KMAC_INTR_STATE_KMAC_ERR_BIT);
-  EXPECT_ABS_READ32(kmac_base_ + KMAC_STATUS_REG_OFFSET,
-                    1u << KMAC_STATUS_SHA3_IDLE_BIT);
-  // Error recovery checks KMAC_INTR_STATE_KMAC_ERR_BIT before aborting.
-  EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET,
-                    1u << KMAC_INTR_STATE_KMAC_ERR_BIT);
+  hmac_digest_sha384_t expected_hash{};
+  for (size_t i = 0; i < kHmacDigestSha384NumWords; ++i) {
+    expected_hash.digest[i] = 0xabcd0000u + static_cast<uint32_t>(i);
+  }
+  sigverify_rom_pq_key_t otp_key{};
+  otp_key.mldsa.key_type = kSigverifyKeyTypeProd;
+  std::memcpy(otp_key.mldsa.digest, expected_hash.digest,
+              sizeof(otp_key.mldsa.digest));
+
+  {
+    InSequence seq;
+    ExpectComputeKeyDigest(manifest_key, expected_hash);
+    EXPECT_CALL(otp_keys_,
+                OtpKeysGet(Field(&sigverify_otp_keys_get_params_t::key_id,
+                                 expected_hash.digest[0]),
+                           _))
+        .WillOnce(
+            DoAll(SetArgPointee<1>(&otp_key.key_header), Return(kErrorOk)));
+    // Trigger a KMAC error while polling IDLE in kmac_shake256_configure().
+    EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET,
+                      1u << KMAC_INTR_STATE_KMAC_ERR_BIT);
+    EXPECT_ABS_READ32(kmac_base_ + KMAC_STATUS_REG_OFFSET,
+                      1u << KMAC_STATUS_SHA3_IDLE_BIT);
+    // Error recovery checks KMAC_INTR_STATE_KMAC_ERR_BIT before aborting.
+    EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET,
+                      1u << KMAC_INTR_STATE_KMAC_ERR_BIT);
+  }
 
   uint32_t tr[kMldsa87TrWords] = {};
   const sigverify_rom_pq_key_t *res_key = nullptr;
@@ -161,14 +199,14 @@ TEST_F(SigverifyKeysMldsaTest, OtpLookupFailed) {
   sigverify_mldsa87_key_t manifest_key{};
   std::memset(&manifest_key, 0xa5, sizeof(manifest_key));
 
-  std::array<uint32_t, kMldsa87TrWords> expected_tr{};
-  expected_tr[0] = 0x73eaee41;
+  hmac_digest_sha384_t expected_hash{};
+  expected_hash.digest[0] = 0x73eaee41;
 
-  ExpectComputeTr(manifest_key, expected_tr);
-  EXPECT_CALL(
-      otp_keys_,
-      OtpKeysGet(
-          Field(&sigverify_otp_keys_get_params_t::key_id, expected_tr[0]), _))
+  ExpectComputeKeyDigest(manifest_key, expected_hash);
+  EXPECT_CALL(otp_keys_,
+              OtpKeysGet(Field(&sigverify_otp_keys_get_params_t::key_id,
+                               expected_hash.digest[0]),
+                         _))
       .WillOnce(Return(kErrorSigverifyBadKey));
 
   uint32_t tr[kMldsa87TrWords] = {};
@@ -184,23 +222,23 @@ TEST_F(SigverifyKeysMldsaTest, DigestMismatchWithMatchingKeyId) {
   sigverify_mldsa87_key_t manifest_key{};
   std::memset(&manifest_key, 0x5a, sizeof(manifest_key));
 
-  std::array<uint32_t, kMldsa87TrWords> computed_tr{};
-  for (size_t i = 0; i < kMldsa87TrWords; ++i) {
-    computed_tr[i] = 0x12340000u + static_cast<uint32_t>(i);
+  hmac_digest_sha384_t computed_hash{};
+  for (size_t i = 0; i < kHmacDigestSha384NumWords; ++i) {
+    computed_hash.digest[i] = 0x12340000u + static_cast<uint32_t>(i);
   }
 
   sigverify_rom_pq_key_t otp_key{};
   otp_key.mldsa.key_type = kSigverifyKeyTypeProd;
-  std::memcpy(otp_key.mldsa.mldsa_tr, computed_tr.data(),
-              sizeof(otp_key.mldsa.mldsa_tr));
-  // Keep key_id = mldsa_tr[0] matching, but flip a bit in word 11.
-  otp_key.mldsa.mldsa_tr[kSigverifyMldsa87KeyDigestWords - 1] ^= 1u;
+  std::memcpy(otp_key.mldsa.digest, computed_hash.digest,
+              sizeof(otp_key.mldsa.digest));
+  // Keep key_id = digest[0] matching, but flip a bit in word 11.
+  otp_key.mldsa.digest[kSigverifyMldsa87KeyDigestWords - 1] ^= 1u;
 
-  ExpectComputeTr(manifest_key, computed_tr);
-  EXPECT_CALL(
-      otp_keys_,
-      OtpKeysGet(
-          Field(&sigverify_otp_keys_get_params_t::key_id, computed_tr[0]), _))
+  ExpectComputeKeyDigest(manifest_key, computed_hash);
+  EXPECT_CALL(otp_keys_,
+              OtpKeysGet(Field(&sigverify_otp_keys_get_params_t::key_id,
+                               computed_hash.digest[0]),
+                         _))
       .WillOnce(DoAll(SetArgPointee<1>(&otp_key.key_header), Return(kErrorOk)));
 
   uint32_t tr[kMldsa87TrWords] = {};

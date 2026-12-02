@@ -49,7 +49,7 @@ OT_ASSERT_SIZE(owner_keydata_t, 96);
 
 /**
  * An application key in an `APPK` TLV entry can hold ECDSA, SPX+, Hybrid-SPX,
- * or Hybrid ECDSA & ML-DSA-87 (64-byte ECDSA + 48-byte `tr` prefix).
+ * or Hybrid ECDSA & ML-DSA-87 (64-byte ECDSA + 48-byte big-endian SHA-384).
  */
 typedef union owner_app_key_data {
   /** ECDSA P256 public key */
@@ -58,11 +58,11 @@ typedef union owner_app_key_data {
   sigverify_spx_key_t spx;
   /** Hybrid ECDSA & SPHINCS+ public key */
   hybrid_key_t hybrid;
-  /** Hybrid ECDSA & ML-DSA-87 public key (`tr` prefix) */
+  /** Hybrid ECDSA & ML-DSA-87 public key (SHA-384 digest) */
   hybrid_mldsa87_key_t hybrid_mldsa;
   /** Legacy 96-byte view for `owner_verify()` delegation */
   owner_keydata_t base;
-  /** Enough space to hold hybrid ECDSA + 48-byte ML-DSA-87 `tr` prefix */
+  /** Enough space to hold hybrid ECDSA + 48-byte ML-DSA-87 SHA-384 digest */
   uint32_t raw[16 + 12];
   /** A key ID is the first 32-bit word of the key data */
   uint32_t id;

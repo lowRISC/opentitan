@@ -8,6 +8,7 @@
 #include "sw/device/lib/testing/test_framework/check.h"
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
+#include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/otbn_boot_services.h"
 #include "sw/device/silicon_creator/lib/sigverify/ecdsa_p256_verify.h"
 #include "sw/device/silicon_creator/lib/sigverify/flash_exec.h"
@@ -322,6 +323,11 @@ static const uint32_t kTestSigWords[1157] = {
     0x00000000, 0x00000000, 0x04000000, 0x1c170d0a, 0x00332b23,
 };
 
+static const uint32_t kTestExpectedKeyDigest[kHmacDigestSha384NumWords] = {
+    0x148cefb5, 0x42f0494c, 0xf2fb7221, 0xd8b3ea47, 0x76ff4909, 0x8c268ff7,
+    0x2506af2a, 0x8ec9df6f, 0x7c776ee1, 0x016221aa, 0x1f1a4082, 0x4c9e5e96,
+};
+
 static const uint32_t kTestExpectedTr[16] = {
     0x1aaad9b7, 0xfecf1128, 0xa952e8ad, 0x151c003b, 0x3fa59933, 0x9c9a27f5,
     0xd95dc45f, 0xb29f010d, 0xc8d2abf4, 0x584e150a, 0x2ed321bc, 0x4c5761bc,
@@ -348,13 +354,19 @@ static status_t mldsa_verify_e2e_test(void) {
   memcpy(g_test_key.data, kTestPkWords, sizeof(g_test_key.data));
   memcpy(g_test_sig.data, kTestSigWords, sizeof(g_test_sig.data));
 
-  // Verify public key hash tr = SHAKE256(pk, 64) and key ID extraction.
+  // Verify big-endian SHA-384(pk) key digest and key ID extraction.
+  hmac_digest_sha384_t got = {{0}};
+  CHECK(mldsa_compute_key_digest(&g_test_key, &got) == kErrorOk);
+  CHECK_ARRAYS_EQ(got.digest, kTestExpectedKeyDigest,
+                  kHmacDigestSha384NumWords);
+  uint32_t key_id = 0;
+  CHECK(sigverify_mldsa87_key_id_get(&g_test_key, &key_id) == kErrorOk);
+  CHECK(key_id == kTestExpectedKeyDigest[0]);
+
+  // Verify public key hash tr = SHAKE256(pk, 64).
   uint32_t tr[kMldsa87TrWords] = {0};
   CHECK(mldsa_compute_tr(&g_test_key, tr) == kErrorOk);
   CHECK_ARRAYS_EQ(tr, kTestExpectedTr, kMldsa87TrWords);
-  uint32_t key_id = 0;
-  CHECK(sigverify_mldsa87_key_id_get(&g_test_key, &key_id) == kErrorOk);
-  CHECK(key_id == kTestExpectedTr[0]);
 
   // Verify 2-prefix mldsa_compute_mu matches expected mu (with empty context).
   uint32_t mu[kMldsa87MuWords] = {0};

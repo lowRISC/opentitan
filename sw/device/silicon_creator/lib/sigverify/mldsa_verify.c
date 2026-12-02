@@ -6,6 +6,7 @@
 
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
+#include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/drivers/kmac.h"
 #include "sw/device/silicon_creator/lib/drivers/otbn.h"
 #include "sw/device/silicon_creator/lib/sigverify/mldsa_verify_otbn_app.h"
@@ -55,6 +56,15 @@ static rom_error_t recover_kmac(rom_error_t err) {
   return err;
 }
 
+rom_error_t mldsa_compute_key_digest(const sigverify_mldsa87_key_t *key,
+                                     hmac_digest_sha384_t *digest) {
+  if (key == NULL || digest == NULL) {
+    return kErrorSigverifyBadMldsaKey;
+  }
+  hmac_sha384(key->data, sizeof(key->data), /*big_endian_digest=*/true, digest);
+  return kErrorOk;
+}
+
 rom_error_t mldsa_compute_tr(const sigverify_mldsa87_key_t *key, uint32_t *tr) {
   if (key == NULL || tr == NULL) {
     return kErrorSigverifyBadMldsaKey;
@@ -82,9 +92,9 @@ rom_error_t sigverify_mldsa87_key_id_get(const sigverify_mldsa87_key_t *key,
   if (key == NULL || key_id == NULL) {
     return kErrorSigverifyBadMldsaKey;
   }
-  uint32_t tr[kMldsa87TrWords];
-  HARDENED_RETURN_IF_ERROR(mldsa_compute_tr(key, tr));
-  *key_id = tr[0];
+  hmac_digest_sha384_t pk_hash;
+  HARDENED_RETURN_IF_ERROR(mldsa_compute_key_digest(key, &pk_hash));
+  *key_id = pk_hash.digest[0];
   return kErrorOk;
 }
 

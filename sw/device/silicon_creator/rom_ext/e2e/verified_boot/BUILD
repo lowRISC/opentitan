@@ -546,7 +546,7 @@ opentitan_test(
         exit_failure = "((FAIL|FAULT).*\\n)|(BFV:[0-9a-f]{8})",
         exit_success = "keymgr dpe state = Available[\\s\\S]*PASS!\\r\\n",
         otp = ":otp_img_secret2_locked_mldsa_prod",
-        rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_dice_x509_slot_a_mldsa",
+        rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_dice_x509_slot_a_sb_mldsa",
     ),
     mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_prod_0"},
     deps = _BOOT_TEST_DEPS + [

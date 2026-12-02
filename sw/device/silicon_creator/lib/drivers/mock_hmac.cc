@@ -54,8 +54,9 @@ void hmac_sha384_final(hmac_digest_sha384_t *digest) {
   MockHmac::Instance().sha384_final(digest);
 }
 
-void hmac_sha384(const void *data, size_t len, hmac_digest_sha384_t *digest) {
-  MockHmac::Instance().sha384(data, len, digest);
+void hmac_sha384(const void *data, size_t len, bool big_endian_digest,
+                 hmac_digest_sha384_t *digest) {
+  MockHmac::Instance().sha384(data, len, big_endian_digest, digest);
 }
 
 void hmac_wipe(uint32_t entropy) { MockHmac::Instance().wipe(entropy); }

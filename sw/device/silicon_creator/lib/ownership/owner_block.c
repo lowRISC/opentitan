@@ -596,7 +596,7 @@ rom_error_t owner_keyring_find_key(const owner_application_keyring_t *keyring,
     uint32_t alg = keyring->key[i]->key_alg;
     uint32_t id = keyring->key[i]->data.id;
     if (alg == kOwnershipKeyAlgHybridMldsa87) {
-      // The ID of a hybrid ML-DSA-87 key is ECDSA ID xor tr[0].
+      // The ID of a hybrid ML-DSA-87 key is ECDSA ID xor SHA-384(pk)[0].
       id ^= keyring->key[i]->data.hybrid_mldsa.mldsa.digest[0];
     } else if ((alg & kOwnershipKeyAlgCategoryMask) ==
                kOwnershipKeyAlgCategoryHybrid) {

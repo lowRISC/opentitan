@@ -20,8 +20,7 @@ use ml_dsa::pkcs8::{
 use ml_dsa::{Keypair, MlDsa87, MlDsaParams, Seed, Signature, SigningKey, VerifyingKey};
 use serde::Deserialize;
 use serde_annotate::Annotate;
-use sha3::Shake256;
-use sha3::digest::{ExtendableOutput, Update, XofReader};
+use sha2::{Digest, Sha384};
 use strum::{Display, EnumString};
 
 use super::Error;
@@ -274,7 +273,7 @@ pub fn mldsa_verify<P: MlDsaParams>(
     Ok(())
 }
 
-/// First 48 bytes of `tr = SHAKE256(pk, 64)` for an ML-DSA-87 public key,
+/// Big-endian `SHA-384(pk_raw)` digest (48 bytes) for an ML-DSA-87 public key,
 /// matching `sigverify_mldsa87_key_digest_t` on device.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Annotate)]
 pub struct MldsaRawDigest {
@@ -296,13 +295,9 @@ impl TryFrom<&VerifyingKey<MlDsa87>> for MldsaRawDigest {
 
     fn try_from(key: &VerifyingKey<MlDsa87>) -> std::result::Result<Self, Self::Error> {
         let encoded = key.encode();
-        let mut hasher = Shake256::default();
-        hasher.update(encoded.as_slice());
-        let mut xof = hasher.finalize_xof();
-        let mut tr = [0u8; 64];
-        XofReader::read(&mut xof, &mut tr);
+        let digest = Sha384::digest(encoded.as_slice());
         Ok(Self {
-            digest: tr[..Self::SIZE].to_vec(),
+            digest: digest.to_vec(),
         })
     }
 }
@@ -473,10 +468,14 @@ mod test {
 
         let from_pk = MldsaRawDigest::from_str(pk_path.to_str().unwrap())?;
         assert_eq!(from_pk.digest.len(), MldsaRawDigest::SIZE);
+        assert_eq!(
+            hex::encode(&from_pk.digest),
+            "31b50bbebcd104bfa4bcdc06c27f58158311cab19c35027db6d583d23c510f8c0f643b4ec00a8d97bca945558e508673"
+        );
         let pk = mldsa_public_key_from_bytes::<MlDsa87>(&std::fs::read(&pk_path)?)?;
         assert_eq!(from_pk, MldsaRawDigest::try_from(&pk)?);
 
-        // Private and public key files yield the same tr digest.
+        // Private and public key files yield the same SHA-384 digest.
         let from_sk = MldsaRawDigest::from_str(sk_path.to_str().unwrap())?;
         let from_ossl_pk = MldsaRawDigest::from_str(openssl_pk_path.to_str().unwrap())?;
         assert_eq!(from_sk, from_ossl_pk);

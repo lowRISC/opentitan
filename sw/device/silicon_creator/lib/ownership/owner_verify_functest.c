@@ -456,6 +456,18 @@ static rom_error_t owner_verify_app_hybrid_mldsa87_bad_key_test(void) {
       kTestMsg, sizeof(kTestMsg), &g_test_digest, &flash_exec);
   CHECK(error == kErrorSigverifyBadMldsaKey);
   CHECK(flash_exec == 0);
+
+  // Matching key_id (word 0), but flipped final word of the SHA-384 digest.
+  bad_key = kHybridAppKey;
+  bad_key.data.hybrid_mldsa.mldsa.digest[kSigverifyMldsa87KeyDigestWords - 1] ^=
+      0x1;
+  flash_exec = 0;
+  error = owner_verify_app(
+      &bad_key, &kTestEcdsaSig, NULL, &g_test_mldsa_pk, &g_test_mldsa_sig,
+      kTestPrefix1, sizeof(kTestPrefix1), kTestPrefix2, sizeof(kTestPrefix2),
+      kTestMsg, sizeof(kTestMsg), &g_test_digest, &flash_exec);
+  CHECK(error == kErrorSigverifyBadMldsaKey);
+  CHECK(flash_exec == 0);
   return kErrorOk;
 }
 

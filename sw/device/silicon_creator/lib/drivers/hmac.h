@@ -237,9 +237,12 @@ void hmac_sha256(const void *data, size_t len, hmac_digest_t *digest);
  *
  * @param data Buffer to copy data from.
  * @param len Size of the `data` buffer in bytes.
+ * @param big_endian_digest Whether to configure the hardware to produce a
+ *                          big-endian digest.
  * @param[out] digest Buffer to copy digest to.
  */
-void hmac_sha384(const void *data, size_t len, hmac_digest_sha384_t *digest);
+void hmac_sha384(const void *data, size_t len, bool big_endian_digest,
+                 hmac_digest_sha384_t *digest);
 
 /**
  * Save an operation's working state for later.

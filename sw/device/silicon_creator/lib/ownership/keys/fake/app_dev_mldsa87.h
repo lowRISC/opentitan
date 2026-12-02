@@ -5,10 +5,10 @@
 #ifndef OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_OWNERSHIP_KEYS_FAKE_APP_DEV_MLDSA87_H_
 #define OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_OWNERSHIP_KEYS_FAKE_APP_DEV_MLDSA87_H_
 
-// First 48 bytes (12 LE words) of tr = SHAKE256(pk, 64) for app_dev_mldsa87.
+// Big-endian SHA-384(pk_raw) (12 LE words) for app_dev_mldsa87.
 #define APP_DEV_MLDSA87_TR                                                \
-  {.digest = {0x82fc063b, 0x217f97ea, 0xc29ec0f9, 0xe378a0ec, 0x8a06e821, \
-              0x3218196c, 0x8ccb92aa, 0x79298159, 0xcdc9ce0b, 0x97381c56, \
-              0x8304f5fb, 0x21cef748}}
+  {.digest = {0xf8db2a16, 0xd4abd014, 0xd192f61b, 0xb37058d6, 0x14a58270, \
+              0x9da10f88, 0xc3c4848f, 0x8d305fc3, 0xa422f091, 0x3ad6bd63, \
+              0x4b3b9ee6, 0xc4b23176}}
 
 #endif  // OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_OWNERSHIP_KEYS_FAKE_APP_DEV_MLDSA87_H_

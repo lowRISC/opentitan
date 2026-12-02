@@ -202,16 +202,20 @@ rom_error_t owner_verify_app(const owner_application_key_t *app_key,
     return kErrorSigverifyBadEcdsaSignature;
   }
 
-  uint32_t tr[kMldsa87TrWords];
-  HARDENED_RETURN_IF_ERROR(mldsa_compute_tr(mldsa_pk, tr));
-  if (launder32(hardened_memeq(tr, app_key->data.hybrid_mldsa.mldsa.digest,
-                               kSigverifyMldsa87KeyDigestWords)) !=
-      kHardenedBoolTrue) {
+  hmac_digest_sha384_t pk_hash;
+  HARDENED_RETURN_IF_ERROR(mldsa_compute_key_digest(mldsa_pk, &pk_hash));
+  if (launder32(hardened_memeq(
+          pk_hash.digest, app_key->data.hybrid_mldsa.mldsa.digest,
+          kSigverifyMldsa87KeyDigestWords)) != kHardenedBoolTrue) {
     return kErrorSigverifyBadMldsaKey;
   }
-  HARDENED_CHECK_EQ(hardened_memeq(tr, app_key->data.hybrid_mldsa.mldsa.digest,
-                                   kSigverifyMldsa87KeyDigestWords),
-                    kHardenedBoolTrue);
+  HARDENED_CHECK_EQ(
+      hardened_memeq(pk_hash.digest, app_key->data.hybrid_mldsa.mldsa.digest,
+                     kSigverifyMldsa87KeyDigestWords),
+      kHardenedBoolTrue);
+
+  uint32_t tr[kMldsa87TrWords];
+  HARDENED_RETURN_IF_ERROR(mldsa_compute_tr(mldsa_pk, tr));
 
   uint32_t mu[kMldsa87MuWords];
   HARDENED_RETURN_IF_ERROR(mldsa_compute_mu(tr, msg_prefix_1, msg_prefix_1_len,

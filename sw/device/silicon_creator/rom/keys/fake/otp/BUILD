@@ -72,8 +72,8 @@ otp_json_rot_keys(
 )
 
 # ML-DSA-87 ROT_CREATOR_AUTH_CODESIGN fake keys. Each 48-byte slot holds
-# tr[0..47] = SHAKE256(pk, 48) serialized MSB-first so OtpMemImg and
-# gen-otp-rot-auth-json store tr[0..3] (LE key_id) at offset 0.
+# big-endian SHA-384(pk_raw) serialized MSB-first so OtpMemImg and
+# gen-otp-rot-auth-json store digest[0..3] (LE key_id) at offset 0.
 otp_json_rot_keys(
     name = "json_rot_keys_mldsa",
     partitions = [
@@ -98,19 +98,19 @@ otp_json_rot_keys(
 
                 # //sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset "test_key_0"
                 "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE0": otp_hex(CONST.SIGVERIFY.KEY_TYPE.TEST),
-                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0": "0x9d7274f5df70b6b2af0615cfba30bda3518d96eb3ae4d73f2b0ef08d83589a997846dc21d22a63ca06718fd55a6c284b",
+                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0": "0x4ef04a313c2b3097ee1ec85a6a60df6158a2826f895a100cbfa59a9b868b9a65734931b057224e82053b0c627f50c4dd",
 
                 # //sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset "dev_key_0"
                 "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE1": otp_hex(CONST.SIGVERIFY.KEY_TYPE.DEV),
-                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1": "0xe516dbe5bc931e57a47e96940eb3a4155c34eaaec1316b908ad169e5a1294ee302bed9ae2ec6e27c49d133c4fddc8e18",
+                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1": "0x1c23d79b1a97391ecc92b68d5e3ba2ddb33decf678e47f5780eb10dc8c61ad5286f6f907ccfb65fda0cf1a04254b0270",
 
                 # //sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset "prod_key_0"
                 "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE2": otp_hex(CONST.SIGVERIFY.KEY_TYPE.PROD),
-                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2": "0x2ff0934e5964a890027f3d20e1f4553b414554a06d821eb4fa737c0a9bd37e3ed4c2fc4ee90e5ec1c184868b760f0be7",
+                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2": "0xd7819883eaeba6ae355304c511a288bff9f3c2e44c9a2d17c8f5ade7b79ee4e64c014fdf91d3d367a13e7b94e7d38595",
 
                 # //sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset "prod_key_1"
                 "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE3": otp_hex(CONST.SIGVERIFY.KEY_TYPE.PROD),
-                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3": "0xe1396e38ffe457a9f390e0644c477f1a63be1bd2c750d361805d27becdf71153aefc0a01214079ff00c5721edd866b53",
+                "ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3": "0x0e37e2c9caa384570980d2a7f21720ebfbf2e96af0bed474aa6b26cd963b6205b49d5feaf4f608c9bfe20bcea0a5f71b",
             },
         ),
         otp_partition(

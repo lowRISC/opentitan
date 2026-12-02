@@ -205,7 +205,8 @@ rom_error_t sigverify_otp_keys_init(sigverify_otp_key_ctx_t *ctx) {
 
 rom_error_t sigverify_otp_keys_check(sigverify_otp_key_ctx_t *ctx) {
   hmac_digest_sha384_t got;
-  hmac_sha384(&ctx->keys, kAuthcodesignPartitionMsgSize, &got);
+  hmac_sha384(&ctx->keys, kAuthcodesignPartitionMsgSize,
+              /*big_endian_digest=*/false, &got);
   hardened_bool_t eq =
       hardened_memeq(got.digest, ctx->keys.integrity_measurement.digest,
                      kHmacDigestSha384NumWords);

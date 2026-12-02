@@ -42,10 +42,10 @@ rom_error_t owner_verify(uint32_t key_alg, const owner_keydata_t *key,
  *
  * Dispatches strictly from the trusted `app_key->key_alg` in the keyring.
  * For `kOwnershipKeyAlgHybridMldsa87`, requires non-NULL `mldsa_pk` and
- * `mldsa_sig`, computes `tr = SHAKE256(mldsa_pk, 64)` once, validates
- * `tr[0..11]` against `app_key->data.hybrid_mldsa.mldsa`, computes `mu`, and
- * verifies both ECDSA-P256 and ML-DSA-87 in randomized order. Legacy
- * algorithms delegate to `owner_verify()`.
+ * `mldsa_sig`, validates big-endian `SHA-384(mldsa_pk)` against
+ * `app_key->data.hybrid_mldsa.mldsa`, computes `tr = SHAKE256(mldsa_pk, 64)`
+ * and `mu`, and verifies both ECDSA-P256 and ML-DSA-87 in randomized order.
+ * Legacy algorithms delegate to `owner_verify()`.
  *
  * @param app_key Trusted application key entry from the owner keyring.
  * @param ecdsa_sig ECDSA signature to verify (if relevant to

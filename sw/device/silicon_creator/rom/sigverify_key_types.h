@@ -283,7 +283,8 @@ OT_ASSERT_SIZE(sigverify_rom_pq_spx_entry_t, 52);
  * Union representing a 52-byte post-quantum public key slot stored in OTP.
  *
  * Each slot starts with the common `sigverify_rom_key_header_t` prefix and
- * holds either a padded SPHINCS+ key entry or a 48-byte ML-DSA-87 `tr` digest.
+ * holds either a padded SPHINCS+ key entry or a 48-byte big-endian
+ * `SHA-384(pk)` digest for ML-DSA-87.
  */
 typedef union sigverify_rom_pq_key {
   /**
@@ -291,11 +292,11 @@ typedef union sigverify_rom_pq_key {
    */
   sigverify_rom_key_header_t key_header;
   /**
-   * ML-DSA-87 public key entry (key type + 48-byte `tr` prefix).
+   * ML-DSA-87 public key entry (key type + 48-byte big-endian `SHA-384(pk)`).
    */
   struct {
     sigverify_key_type_t key_type;
-    uint32_t mldsa_tr[12];
+    uint32_t digest[12];
   } mldsa;
   /**
    * SPHINCS+ public key entry padded to 52 bytes.
@@ -305,7 +306,7 @@ typedef union sigverify_rom_pq_key {
 
 OT_ASSERT_SIZE(sigverify_rom_pq_key_t, 52);
 OT_ASSERT_MEMBER_OFFSET(sigverify_rom_pq_key_t, mldsa.key_type, 0);
-OT_ASSERT_MEMBER_OFFSET(sigverify_rom_pq_key_t, mldsa.mldsa_tr[0], 4);
+OT_ASSERT_MEMBER_OFFSET(sigverify_rom_pq_key_t, mldsa.digest[0], 4);
 OT_ASSERT_MEMBER_OFFSET(sigverify_rom_pq_key_t, spx.entry.key_type, 0);
 OT_ASSERT_MEMBER_OFFSET(sigverify_rom_pq_key_t, spx.entry.key.data[0], 4);
 OT_ASSERT_MEMBER_OFFSET(sigverify_rom_pq_key_t, spx.entry.config_id, 36);

@@ -21,11 +21,13 @@ extern "C" {
 /**
  * Returns the OTP key entry for an ML-DSA-87 manifest public key.
  *
- * Computes `tr = SHAKE256(manifest_key, 64)` once via `mldsa_compute_tr()`,
- * uses `tr[0]` as the key ID to look up the entry in the post-quantum OTP key
- * array, validates key state and life cycle eligibility via
- * `sigverify_otp_keys_get()`, and compares the truncated 48-byte digest
- * `tr[0..11]` against OTP via `hardened_memeq()`.
+ * Computes the 48-byte big-endian `SHA-384(manifest_key)` digest via
+ * `mldsa_compute_key_digest()`, uses its first 32-bit word as the key ID to
+ * look up the entry in the post-quantum OTP key array, validates key state and
+ * life cycle eligibility via `sigverify_otp_keys_get()`, compares all 48 bytes
+ * against OTP via `hardened_memeq()`, and then computes
+ * `tr = SHAKE256(manifest_key, 64)` via `mldsa_compute_tr()` for `mu`
+ * computation.
  *
  * @param sigverify_ctx OTP key context loaded by `sigverify_otp_keys_init()`.
  * @param manifest_key ML-DSA-87 public key from the manifest extension.

@@ -10,12 +10,25 @@
 
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/base/macros.h"
+#include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/error.h"
 #include "sw/device/silicon_creator/lib/sigverify/mldsa87_key.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/**
+ * Computes the 48-byte big-endian `SHA-384(pk)` key digest for OTP and
+ * ownership key pinning.
+ *
+ * @param key Pointer to ML-DSA-87 public key.
+ * @param[out] digest Output buffer receiving big-endian `SHA-384(pk)`.
+ * @return Result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t mldsa_compute_key_digest(const sigverify_mldsa87_key_t *key,
+                                     hmac_digest_sha384_t *digest);
 
 /**
  * Computes public key hash `tr = SHAKE256(pk, 64)` per FIPS 204.
@@ -28,7 +41,7 @@ OT_WARN_UNUSED_RESULT
 rom_error_t mldsa_compute_tr(const sigverify_mldsa87_key_t *key, uint32_t *tr);
 
 /**
- * Computes the key ID (first 32-bit word of `tr = SHAKE256(pk, 64)`).
+ * Computes the key ID (first 32-bit word of big-endian `SHA-384(pk)`).
  *
  * @param key Pointer to ML-DSA-87 public key.
  * @param[out] key_id Key ID output buffer.

@@ -334,6 +334,63 @@ rom_error_t hmac_save_restore_repeated_test(void) {
   return kErrorOk;
 }
 
+// NIST FIPS 180-4 SHA-384 known-answer test vectors.
+static const char kNistSha384Msg1[] = "abc";
+static const char kNistSha384Digest1BigEndian[] =
+    "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded163"
+    "1a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7";
+static const uint32_t kNistSha384Digest1LittleEndian[12] = {
+    0x34c825a7, 0x58baeca1, 0xa1e7cc23, 0x8086072b, 0x43ff5bed, 0x1a8b605a,
+    0x0eded163, 0x272c32ab, 0x9ac65007, 0xb5a03d69, 0x45a35e8b, 0xcb00753f,
+};
+
+static const char kNistSha384Msg2[] =
+    "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno"
+    "ijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu";
+static const char kNistSha384Digest2BigEndian[] =
+    "09330c33f71147e83d192fc782cd1b4753111b173b3b05d2"
+    "2fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039";
+
+rom_error_t hmac_sha384_bigendian_test(void) {
+  uint32_t expected[kHmacDigestSha384NumWords];
+  hmac_digest_sha384_t digest;
+
+  hexstr_decode(&expected, sizeof(expected), kNistSha384Digest1BigEndian);
+  hmac_sha384(kNistSha384Msg1, sizeof(kNistSha384Msg1) - 1,
+              /*big_endian_digest=*/true, &digest);
+  for (int i = 0; i < ARRAYSIZE(digest.digest); ++i) {
+    if (digest.digest[i] != expected[i]) {
+      print_digest_word_mismatch(i, digest.digest[i], expected[i]);
+      return kErrorUnknown;
+    }
+  }
+
+  hexstr_decode(&expected, sizeof(expected), kNistSha384Digest2BigEndian);
+  hmac_sha384(kNistSha384Msg2, sizeof(kNistSha384Msg2) - 1,
+              /*big_endian_digest=*/true, &digest);
+  for (int i = 0; i < ARRAYSIZE(digest.digest); ++i) {
+    if (digest.digest[i] != expected[i]) {
+      print_digest_word_mismatch(i, digest.digest[i], expected[i]);
+      return kErrorUnknown;
+    }
+  }
+  return kErrorOk;
+}
+
+rom_error_t hmac_sha384_littleendian_test(void) {
+  hmac_digest_sha384_t digest;
+  hmac_sha384(kNistSha384Msg1, sizeof(kNistSha384Msg1) - 1,
+              /*big_endian_digest=*/false, &digest);
+  for (int i = 0; i < ARRAYSIZE(digest.digest); ++i) {
+    if (digest.digest[i] != kNistSha384Digest1LittleEndian[i]) {
+      print_digest_word_mismatch(i, digest.digest[i],
+                                 kNistSha384Digest1LittleEndian[i]);
+      return kErrorUnknown;
+    }
+  }
+  return kErrorOk;
+}
+
 OTTF_DEFINE_TEST_CONFIG();
 
 bool test_main(void) {
@@ -348,5 +405,7 @@ bool test_main(void) {
   EXECUTE_TEST(result, hmac_bigendian_truncated_test);
   EXECUTE_TEST(result, hmac_save_restore_test);
   EXECUTE_TEST(result, hmac_save_restore_repeated_test);
+  EXECUTE_TEST(result, hmac_sha384_bigendian_test);
+  EXECUTE_TEST(result, hmac_sha384_littleendian_test);
   return status_ok(result);
 }
