@@ -70,7 +70,7 @@ static bool dif_pinmux_get_sleep_status_bit(dif_pinmux_pad_kind_t kind,
   if (index >= num_pads) {
     return false;
   }
-  *reg_offset = (ptrdiff_t)index / 32 + reg_base;
+  *reg_offset = reg_base + (ptrdiff_t)(index / 32 * sizeof(uint32_t));
   *bit = index % 32;
   return true;
 }
