@@ -1323,6 +1323,7 @@ assign spi_host_1_state = {tb.dut.top_earlgrey.earlgrey_pd_main.u_spi_host1.u_sp
 `undef ALERT_HANDLER_HIER
 `undef AON_TIMER_HIER
 `undef CLKMGR_HIER
+`undef CLKMGR_SECONDARY_HIER
 `undef CPU_HIER
 `undef CPU_CORE_HIER
 `undef CPU_TL_ADAPT_D_HIER
