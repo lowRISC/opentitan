@@ -724,8 +724,9 @@ endtask : hmac_process_fifo_status
 // Spawn process to check interrupt pins in test mode
 task hmac_scoreboard::hmac_intr_test();
   foreach (last_intr_test_wr[intr_i]) begin
+    automatic int local_intr_i = intr_i;
     fork begin
-      hmac_intr_test_pin(intr_i);
+      hmac_intr_test_pin(local_intr_i);
     end join_none
   end
 endtask : hmac_intr_test
