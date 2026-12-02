@@ -38,8 +38,8 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   // Indicates what application is using the app interface
   kmac_app_e app_mode;
 
-  // STATUS.entropy_ready when the app session started, before its own hash count could start a
-  // reseed. A KMAC session that starts while it is 0 is rejected.
+  // STATUS.entropy_ready when the app interface took the session, before its own hash count could
+  // start a reseed. A KMAC session taken while it is 0 is rejected.
   bit app_entropy_ready;
 
   // this bit goes high for a cycle when a manual squeezing is requested
@@ -121,6 +121,42 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   kmac_app_st_e   app_st = StIdle;
   bit             app_fsm_active = 0;
   app_mux_sel_e   app_mux_sel = SelNone;
+  // Set when a static app is rejected (service rejected error). The app then returns to idle after
+  // its error response without waiting for SW.
+  bit             app_service_rejected_error;
+  // Set when the App FSM model predicts an error response for the current app session
+  bit             app_rsp_error_exp;
+  // Set by the request worker when the last request beat of the app session is accepted, which can
+  // happen before the model enters StErrorAwaitMsg
+  bit             app_last_req_seen;
+  // Set when CMD.err_processed is written, consumed by the App FSM model
+  bit             app_err_processed_seen;
+  // Set while the hash that flushes the hashing engine after an acknowledged error runs
+  bit             app_error_recovering;
+  // Set once the error recovery hash is seen running (idle_o low), so that idle_o going high again
+  // marks the end of the recovery
+  bit             app_error_recovery_busy_seen;
+  // Clock cycles the error recovery hash may take after CMD.err_processed, not counting the cycles
+  // spent waiting for EDN, before the model reports that the DUT never returned to idle
+  int unsigned    app_error_recovery_max_clks = 10_000;
+  int unsigned    app_error_recovery_clks;
+  // Clock cycles by which idle_o may follow the hashing engine going idle at the end of the
+  // recovery, during which CSR reads can already see the engine idle
+  int unsigned    app_error_recovery_lag_clks = 10;
+  // Counts the ends of error recoveries, for the reads that saw the hashing engine idle first
+  int unsigned    app_error_recovery_end_cnt;
+  // Set when the app has taken the error response of the current session
+  bit             app_rsp_seen;
+  // app_error_recovering, app_error_recovery_end_cnt and the time as the address phase of a
+  // STATUS or CFG_REGWEN read saw them
+  bit             status_read_in_recovery;
+  int unsigned    status_read_end_cnt;
+  realtime        status_read_time;
+  bit             regwen_read_in_recovery;
+  int unsigned    regwen_read_end_cnt;
+  realtime        regwen_read_time;
+  // Set when the recovery ends while CFG_REGWEN is being read, so its mirror could not be predicted
+  bit             regwen_predict_pending;
 
   // key length enum
   key_len_e key_len;
@@ -348,17 +384,14 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                  (`KMAC_APP_VALID_TRANS(AppKeymgr) ||
                   `KMAC_APP_VALID_TRANS(AppLc) ||
                   `KMAC_APP_VALID_TRANS(AppRom)));
-            in_kmac_app = 1;
             sha3_idle = 0;
             sha3_absorb = 1;
-
-            `uvm_info(`gfn, "Raised in_kmac_app and sha3_absorb. Dropped sha3_idle.", UVM_HIGH)
+            app_last_req_seen = 0;
 
             // we need to choose the correct application interface
             if (`KMAC_APP_VALID_TRANS(AppKeymgr)) begin
               app_mode = AppKeymgr;
               strength = APP_CFG[app_mode].session_cfg.kstrength;
-              app_entropy_ready = exp_entropy_ready();
               if (app_entropy_ready) incr_and_predict_hash_cnt();
             end else if (`KMAC_APP_VALID_TRANS(AppLc)) begin
               app_mode = AppLc;
@@ -370,6 +403,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
               `uvm_fatal(get_full_name(),
                          "Cannot start KMAC app for OTBN (no support for dynamic apps yet)")
             end
+            // Raised only once app_mode holds the new session's app, which the App FSM model and
+            // the request worker wait for
+            in_kmac_app = 1;
+            `uvm_info(`gfn, "Raised in_kmac_app and sha3_absorb. Dropped sha3_idle.", UVM_HIGH)
 
             // sample sideload-related coverage
             if (cfg.en_cov) begin
@@ -419,6 +456,21 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       `DV_SPINWAIT_EXIT(
           forever begin
             app_mux_sel = SelNone;
+            // kmac_sideload_invalid_vseq invalidates the key by forcing the DUT input, which the
+            // sideload agent interface does not see, and flags it in cfg.key_invalidated. The app
+            // uses the key from the message phase until the digest is valid.
+            if (cfg.key_invalidated && app_mode == AppKeymgr && cfg.enable_full_kmac &&
+                app_st inside {StAppMsg, StAppOutLen, StAppProcess, StAppWait}) begin
+              app_st = StErrorKeyNotValid;
+            end
+            // An invalidated key during a SW operation ends in a recovery hash once SW writes
+            // CMD.err_processed, so the digest is not the one of the message
+            if (cfg.key_invalidated && app_st == StSw) begin
+              do_check_digest = 0;
+              if (app_error_recovering) begin
+                void'(track_error_recovery());
+              end
+            end
             case (app_st)
               StIdle: begin
                 app_fsm_active = 0;
@@ -428,19 +480,34 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                      cfg.m_kmac_app_agent_cfg[AppRom].vif.mon_cb.req_valid)) begin
                   app_st = StAppCfg;
                   app_fsm_active = 1;
+                  // The interface checks the session against STATUS.entropy_ready as it takes the
+                  // request, before the first beat is accepted
+                  app_entropy_ready = exp_entropy_ready();
                 end else if (checked_kmac_cmd == CmdStart) begin
                   app_st = StSw;
                 end
               end
               StAppCfg: begin
-                // Without the keyed MAC the keymgr interface uses AppCfgKeyMgrStripped, a plain
-                // cSHAKE operation that never consumes the sideload key, so an invalid key does
-                // not raise an error here.
-                if (app_mode == AppKeymgr && cfg.enable_full_kmac &&
-                    !cfg.keymgr_sideload_agent_cfg.vif.sideload_key.valid) begin
-                  app_st = StErrorKeyNotValid;
-                end else begin
-                  app_st = StAppMsg;
+                // The session's app is known once detect_kmac_app_start has seen its first beat.
+                // A KMAC operation is rejected if the PRNG was not ready when the interface took
+                // the session. Without the keyed MAC the keymgr interface uses
+                // AppCfgKeyMgrStripped, a plain cSHAKE operation that is never rejected and never
+                // consumes the sideload key.
+                if (in_kmac_app) begin
+                  if (app_mode == AppKeymgr && cfg.enable_full_kmac && !app_entropy_ready) begin
+                    // No data reaches the hashing engine, which stays idle
+                    app_service_rejected_error = 1;
+                    app_rsp_error_exp = 1;
+                    sha3_idle = 1;
+                    sha3_absorb = 0;
+                    app_st = StErrorAwaitMsg;
+                  end else if (app_mode == AppKeymgr && cfg.enable_full_kmac &&
+                               (!cfg.keymgr_sideload_agent_cfg.vif.sideload_key.valid ||
+                                cfg.key_invalidated)) begin
+                    app_st = StErrorKeyNotValid;
+                  end else begin
+                    app_st = StAppMsg;
+                  end
                 end
               end
               StAppMsg: begin
@@ -461,16 +528,26 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                 app_st = StAppWait;
               end
               StAppWait: begin
-                if (keccak_complete_cycle) begin
-                  app_st = StAppPushDigest;
+                // The digest response is transferred on rsp_valid && rsp_ready
+                if (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid) begin
+                  sha3_absorb = 0;
+                  if (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready) begin
+                    app_st = StAppFinish;
+                  end else begin
+                    app_st = StAppPushDigest;
+                  end
                 end
               end
               StAppPushDigest: begin
-                app_st = StAppFinish;
+                if (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid &&
+                    cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready) begin
+                  app_st = StAppFinish;
+                end
               end
               StAppFinish: begin
                 app_st = StIdle;
                 app_fsm_active = 0;
+                sha3_idle = 1;
               end
               StSw: begin
                 app_mux_sel = SelSw;
@@ -480,11 +557,12 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                 end
               end
               StErrorKeyNotValid: begin
-                app_st = StError;
+                // The app keeps its session: its remaining beats are accepted and discarded
+                app_st = StErrorAwaitMsg;
                 app_fsm_active = 0;
-                in_kmac_app = 0;
                 sha3_squeeze = 0;
-                sha3_idle = 1;
+                app_service_rejected_error = 0;
+                app_rsp_error_exp = 1;
 
                 kmac_err.valid = 1;
                 kmac_err.code = kmac_pkg::ErrKeyNotValid;
@@ -492,13 +570,65 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
                 predict_err(.is_kmac_err(1));
               end
-              StError: begin
-
-                if (`gmv(ral.cmd.err_processed)) begin
-                  app_st = StIdle;
-                end else begin
-                  app_st = StError;
+              StErrorAwaitMsg: begin
+                // The last beat may have been accepted before the model got here
+                if (app_last_req_seen ||
+                    (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_valid &&
+                     cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_ready &&
+                     cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_last)) begin
+                  app_st = StErrorNotify;
+                  sha3_absorb = 0;
                 end
+              end
+              StErrorNotify: begin
+                // The response may have been taken before the model got here, then the response
+                // worker has checked its error flag
+                if (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid &&
+                    cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_ready) begin
+                  `DV_CHECK_EQ(cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_error, 1,
+                               "Expected an error response from the app interface")
+                  app_st = StErrorFinish;
+                end else if (app_rsp_seen) begin
+                  app_st = StErrorFinish;
+                end
+              end
+              StErrorFinish: begin
+                // A static app returns to idle after a service rejected error, and waits for SW
+                // after a key error
+                if (app_service_rejected_error) begin
+                  app_st = StIdle;
+                  app_fsm_active = 0;
+                  sha3_absorb = 0;
+                  sha3_idle = 1;
+                  app_service_rejected_error = 0;
+                end else begin
+                  app_st = StErrorAwaitSw;
+                end
+              end
+              StErrorAwaitSw: begin
+                if (app_err_processed_seen) begin
+                  `uvm_info(`gfn, "Error recovery started", UVM_HIGH)
+                  app_err_processed_seen = 0;
+                  app_error_recovering = 1;
+                  app_error_recovery_busy_seen = 0;
+                  app_error_recovery_clks = 0;
+                  sha3_idle = 0;
+                  sha3_absorb = 1;
+                  sha3_squeeze = 0;
+                  app_st = StErrorAwaitAbsorbed;
+                end
+              end
+              StErrorAwaitAbsorbed: begin
+                // The interface issues a process command to flush the hashing engine and returns
+                // to idle when it is absorbed. The response worker clears in_kmac_app once the
+                // model is back in StIdle.
+                if (track_error_recovery()) begin
+                  app_st = StIdle;
+                  app_fsm_active = 0;
+                end
+              end
+              StError: begin
+                app_st = StError;
 
                 // It's possible for SW to not clear the error until after the hash is done.
                 // In this case the hash will be garbage data, so do not check it.
@@ -523,6 +653,77 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     end
   endtask
 
+  // Ends the recovery after an error: the hashing engine is idle again
+  virtual function void end_error_recovery();
+    `uvm_info(`gfn, "Error recovery ended", UVM_HIGH)
+    // After a key error in a SW operation, the recovery ends the operation and the block is ready
+    // for a new one (programmer's guide, error handling)
+    if (app_st == StSw) begin
+      clear_state();
+      app_fsm_active = 0;
+      checked_kmac_cmd = CmdNone;
+      unchecked_kmac_cmd = CmdNone;
+    end
+    sha3_idle = 1;
+    sha3_absorb = 0;
+    sha3_squeeze = 0;
+    // CFG_REGWEN locks the configuration only while the hashing engine is in operation. A read in
+    // flight predicts it once it completes.
+    if (ral.cfg_regwen.is_busy()) begin
+      regwen_predict_pending = 1;
+    end else begin
+      void'(ral.cfg_regwen.predict(.value(1)));
+    end
+    app_error_recovering = 0;
+    app_error_recovery_busy_seen = 0;
+    app_error_recovery_clks = 0;
+    app_error_recovery_end_cnt++;
+  endfunction : end_error_recovery
+
+  // Called when a CSR read already saw the hashing engine idle while the model still followed the
+  // error recovery. Checks that idle_o ends the recovery within app_error_recovery_lag_clks cycles
+  // of the read's address phase.
+  virtual task expect_error_recovery_end(string reg_name, int unsigned end_cnt, realtime read_time);
+    int elapsed_clks = int'(($realtime - read_time) / (cfg.clk_rst_vif.clk_period_ps * 1ps));
+    fork begin : isolation_fork
+      fork
+        wait(app_error_recovery_end_cnt != end_cnt);
+        wait(cfg.under_reset);
+        begin
+          if (elapsed_clks < app_error_recovery_lag_clks) begin
+            cfg.clk_rst_vif.wait_clks(app_error_recovery_lag_clks - elapsed_clks);
+          end
+          `uvm_error(`gfn, $sformatf("%0s read the hashing engine idle, but the error recovery %0s",
+                                     reg_name, "did not end"))
+        end
+      join_any
+      disable fork;
+    end join
+  endtask : expect_error_recovery_end
+
+  // Follows the hash that flushes the hashing engine after an error is acknowledged with
+  // CMD.err_processed. The model does not time the hash, so it takes idle_o going low and then
+  // high again as its end and reports an error if that takes longer than
+  // app_error_recovery_max_clks. Returns 1 when the recovery is complete.
+  virtual function bit track_error_recovery();
+    if (cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4False) begin
+      app_error_recovery_busy_seen = 1;
+    end else if (app_error_recovery_busy_seen &&
+                 cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True) begin
+      end_error_recovery();
+      return 1;
+    end
+    // The hash waits for entropy while the PRNG reseeds, which can take any time
+    if (!in_edn_fetch) begin
+      app_error_recovery_clks++;
+    end
+    if (app_error_recovery_clks == app_error_recovery_max_clks) begin
+      `uvm_error(`gfn, $sformatf("Error recovery not complete %0d cycles after err_processed",
+                                 app_error_recovery_max_clks))
+    end
+    return 0;
+  endfunction : track_error_recovery
+
   // Watch request words on the given app interface.
   //
   // This task will run forever.
@@ -532,22 +733,29 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
       m_app_req_fifos[app_index].get(item);
 
-      // An item should only arrive when the currently selected app is app_index.
-      //
-      // TODO: The first req for a packet will race against the monitor code that is in this file as
-      // detect_kmac_app_start. That task should be folded into this one.
-      //
-      // As a stop-gap solution, we have a tiny delay here to ensure that detect_kmac_app_start has
-      // run.
-      #1ps;
-
-      if (! (in_kmac_app && (app_mode == app_index))) begin
-        `uvm_error(get_full_name(),
-                   $sformatf("Saw request be handled for app %0d when that app was not selected.",
-                             app_index))
-      end
-
-      m_part_way_through_req = !item.m_last;
+      // The first beat of a session arrives in the same time step as detect_kmac_app_start raises
+      // in_kmac_app, in either order, so wait for it for up to a clock cycle. An item should only
+      // arrive when the currently selected app is app_index. A reset drops the item.
+      `DV_SPINWAIT_EXIT(
+          fork begin : isolation_fork
+            fork
+              wait(in_kmac_app);
+              cfg.clk_rst_vif.wait_clks(1);
+            join_any
+            disable fork;
+          end join
+          if (!in_kmac_app || app_mode != app_index) begin
+            `uvm_error(get_full_name(),
+                       $sformatf("Saw request be handled for app %0d %0s", app_index,
+                                 "when that app was not selected."))
+          end
+          m_part_way_through_req = !item.m_last;
+          if (item.m_last) begin
+            app_last_req_seen = 1;
+          end
+          ,
+          wait(cfg.under_reset);
+      )
     end
   endtask
 
@@ -582,6 +790,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             app_cg_wrap       cg_wrapper;
 
             kmac_app_fifo[app_mode].get(item);
+            app_rsp_seen = 1;
 
             if (cfg.en_cov) cg_wrapper = cov.app_cg_wrappers[app_mode];
 
@@ -613,12 +822,9 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
               cg_wrapper.app_cfg_reg_sample(hash_mode);
             end
 
-            // We expect an app interface error if app_mode is AppKeymgr (meaning that we are in the
-            // mode where we are talking to the keymgr) and either the KMAC operation was rejected,
-            // as the PRNG was not ready when the session started, or the key has been invalidated.
-            if (item.m_rsp.m_error !=
-                (app_mode == AppKeymgr &&
-                 ((cfg.enable_full_kmac && !app_entropy_ready) || cfg.key_invalidated))) begin
+            // The App FSM model predicts an error response for a service rejected error or an
+            // invalid key
+            if (item.m_rsp.m_error != app_rsp_error_exp) begin
               `uvm_error(get_full_name(),
                          $sformatf("Unexpected m_error value in the app response (%0d)",
                                    item.m_rsp.m_error))
@@ -640,10 +846,12 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
               if (do_check_digest) check_digest();
             end
 
+            // The session ends when the App FSM model is back in idle, after the finish cycle or
+            // the error recovery
+            wait(app_st == StIdle);
             in_kmac_app = 0;
             sha3_squeeze = 0;
             sha3_absorb = 0;
-            sha3_idle = 1;
             clear_state();
           end
         join_any
@@ -726,7 +934,11 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
         end else if (data_phase_read) begin
           // ICEBOX: check below
           do_read_check = 0;
-          if (item.d_data[KmacDone]) begin
+          // kmac_done means squeezing for a processed SW operation. During the recovery after a
+          // key error in a SW operation it can still report the failed operation, and after the
+          // recovery the engine is idle.
+          if (item.d_data[KmacDone] && checked_kmac_cmd inside {CmdProcess, CmdManualRun} &&
+              !(cfg.key_invalidated && app_error_recovering)) begin
             sha3_absorb = 0;
             sha3_squeeze = 1;
           end
@@ -766,7 +978,11 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
         end
       end
       "cfg_regwen": begin
-        // do nothing
+        if (addr_phase_read) begin
+          regwen_read_in_recovery = app_error_recovering;
+          regwen_read_end_cnt = app_error_recovery_end_cnt;
+          regwen_read_time = $realtime;
+        end
       end
       "cfg_shadowed": begin
         // don't continue if the write is shadow register's first write,
@@ -802,6 +1018,24 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
         // ICEBOX - handle error cases
         if (addr_phase_write) begin
           kmac_cmd = item.a_data[KmacCmdIdx:0];
+
+          // CMD.err_processed acknowledges an app error, which SW may do before the app has taken
+          // the error response, or a key error during a SW operation. Either starts the hash that
+          // flushes the hashing engine.
+          if (item.a_data[KmacCmdErrProcessedIdx]) begin
+            if (app_st inside {StErrorKeyNotValid, StErrorAwaitMsg, StErrorNotify, StErrorFinish,
+                               StErrorAwaitSw}) begin
+              app_err_processed_seen = 1;
+            end else if (cfg.key_invalidated && app_st == StSw) begin
+              `uvm_info(`gfn, "Error recovery started", UVM_HIGH)
+              app_error_recovering = 1;
+              app_error_recovery_busy_seen = 0;
+              app_error_recovery_clks = 0;
+              sha3_idle = 0;
+              sha3_absorb = 1;
+              sha3_squeeze = 0;
+            end
+          end
 
           // Handle hash_cnt clear conditions. The entropy hash counter only exists with the full
           // KMAC. Otherwise the design ties these CMD fields off, so there is nothing to predict.
@@ -975,6 +1209,9 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
           exp_status[KmacStatusEntropyReady]     = exp_entropy_ready();
           exp_status[KmacStatusEntropyReseeding] = cfg.enable_masking && status_entropy_reseeding;
           status_entropy_prev_ok = cfg.enable_masking && $realtime < entropy_status_window_end;
+          status_read_in_recovery = app_error_recovering;
+          status_read_end_cnt = app_error_recovery_end_cnt;
+          status_read_time = $realtime;
           status_entropy_prev = {prev_status_entropy_reseeding, prev_status_entropy_ready};
 
           void'(ral.status.predict(.value(exp_status), .kind(UVM_PREDICT_READ)));
@@ -1007,6 +1244,23 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             bit [TL_DW-1:0] exp_status = csr.get_mirrored_value();
             bit [1:0] dut_entropy = {item.d_data[KmacStatusEntropyReseeding],
                                      item.d_data[KmacStatusEntropyReady]};
+            if (status_read_in_recovery && item.d_data[KmacStatusSha3Idle] &&
+                !item.d_data[KmacStatusSha3Absorb] && !item.d_data[KmacStatusSha3Squeeze]) begin
+              exp_status[KmacStatusSha3Idle] = 1;
+              exp_status[KmacStatusSha3Absorb] = 0;
+              exp_status[KmacStatusSha3Squeeze] = 0;
+              fork
+                expect_error_recovery_end(csr_name, status_read_end_cnt, status_read_time);
+              join_none
+            end else if (status_read_in_recovery && !item.d_data[KmacStatusSha3Idle] &&
+                         !(item.d_data[KmacStatusSha3Absorb] &&
+                           item.d_data[KmacStatusSha3Squeeze])) begin
+              // The flush hash has no modelled length, so it may read as absorbing, processing,
+              // squeezing or flushing
+              exp_status[KmacStatusSha3Idle] = 0;
+              exp_status[KmacStatusSha3Absorb] = item.d_data[KmacStatusSha3Absorb];
+              exp_status[KmacStatusSha3Squeeze] = item.d_data[KmacStatusSha3Squeeze];
+            end
             if (status_entropy_prev_ok && dut_entropy == status_entropy_prev) begin
               exp_status[KmacStatusEntropyReseeding] = status_entropy_prev[1];
               exp_status[KmacStatusEntropyReady] = status_entropy_prev[0];
@@ -1260,11 +1514,27 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       if (csr_name == "err_code" && cfg.skip_read_check == 1) begin
         do_read_check = 0;
       end
+      // The recovery ended after the read was issued but before it sampled CFG_REGWEN
+      if (csr_name == "cfg_regwen" && regwen_predict_pending && !regwen_read_in_recovery) begin
+        `DV_CHECK(csr.predict(.value(1), .kind(UVM_PREDICT_READ)));
+      end
+      if (do_read_check && csr_name == "cfg_regwen" &&
+          (regwen_read_in_recovery || app_error_recovering) &&
+          item.d_data == 1 && csr.get_mirrored_value() == 0) begin
+        do_read_check = 0;
+        fork
+          expect_error_recovery_end(csr_name, regwen_read_end_cnt, regwen_read_time);
+        join_none
+      end
       if (do_read_check) begin
         `DV_CHECK_EQ(csr.get_mirrored_value(), item.d_data,
                      $sformatf("reg name: %0s", csr.get_full_name()))
       end
       `DV_CHECK(csr.predict(.value(item.d_data), .kind(UVM_PREDICT_READ)));
+      if (csr_name == "cfg_regwen" && regwen_predict_pending) begin
+        regwen_predict_pending = 0;
+        `DV_CHECK(csr.predict(.value(1), .kind(UVM_PREDICT_READ)));
+      end
     end
   endtask : process_tl_access
 
@@ -1449,6 +1719,15 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                  info: '0};
 
     app_st = StIdle;
+    app_service_rejected_error = 0;
+    app_rsp_error_exp = 0;
+    app_rsp_seen = 0;
+    app_last_req_seen = 0;
+    app_err_processed_seen = 0;
+    app_error_recovering = 0;
+    app_error_recovery_busy_seen = 0;
+    app_error_recovery_clks = 0;
+    regwen_predict_pending = 0;
 
     keys          = '0;
     prefix        = '{default:0};
