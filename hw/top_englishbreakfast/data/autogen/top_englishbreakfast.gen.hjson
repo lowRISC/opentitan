@@ -3007,6 +3007,66 @@
           index: -1
         }
         {
+          name: p2s
+          desc: Primary-to-secondary partition communication.
+          struct: p2s
+          package: pinmux_pkg
+          type: uni
+          act: req
+          width: 1
+          inst_name: pinmux
+          default: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: pinmux_p2s
+          index: -1
+        }
+        {
+          name: p2s
+          desc: Primary-to-secondary partition communication.
+          struct: p2s
+          package: pinmux_pkg
+          type: uni
+          act: rcv
+          width: 1
+          partition: secondary
+          inst_name: pinmux
+          default: ""
+          domain: Main
+          top_signame: pinmux_p2s
+          index: -1
+        }
+        {
+          name: s2p
+          desc: Secondary-to-primary partition communication.
+          struct: s2p
+          package: pinmux_pkg
+          type: uni
+          act: req
+          width: 1
+          partition: secondary
+          inst_name: pinmux
+          default: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: pinmux_s2p
+          index: -1
+        }
+        {
+          name: s2p
+          desc: Secondary-to-primary partition communication.
+          struct: s2p
+          package: pinmux_pkg
+          type: uni
+          act: rcv
+          width: 1
+          inst_name: pinmux
+          default: ""
+          domain: Main
+          top_signame: pinmux_s2p
+          index: -1
+        }
+        {
           name: tl
           struct: tl
           package: tlul_pkg
@@ -5239,6 +5299,14 @@
       clkmgr.intraip_p2s.primary:
       [
         clkmgr.intraip_p2s.secondary
+      ]
+      pinmux.p2s.primary:
+      [
+        pinmux.p2s.secondary
+      ]
+      pinmux.s2p.secondary:
+      [
+        pinmux.s2p.primary
       ]
       main.tl_rv_core_ibex__corei:
       [
@@ -12108,6 +12176,66 @@
         index: -1
       }
       {
+        name: p2s
+        desc: Primary-to-secondary partition communication.
+        struct: p2s
+        package: pinmux_pkg
+        type: uni
+        act: req
+        width: 1
+        inst_name: pinmux
+        default: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: pinmux_p2s
+        index: -1
+      }
+      {
+        name: p2s
+        desc: Primary-to-secondary partition communication.
+        struct: p2s
+        package: pinmux_pkg
+        type: uni
+        act: rcv
+        width: 1
+        partition: secondary
+        inst_name: pinmux
+        default: ""
+        domain: Main
+        top_signame: pinmux_p2s
+        index: -1
+      }
+      {
+        name: s2p
+        desc: Secondary-to-primary partition communication.
+        struct: s2p
+        package: pinmux_pkg
+        type: uni
+        act: req
+        width: 1
+        partition: secondary
+        inst_name: pinmux
+        default: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: pinmux_s2p
+        index: -1
+      }
+      {
+        name: s2p
+        desc: Secondary-to-primary partition communication.
+        struct: s2p
+        package: pinmux_pkg
+        type: uni
+        act: rcv
+        width: 1
+        inst_name: pinmux
+        default: ""
+        domain: Main
+        top_signame: pinmux_s2p
+        index: -1
+      }
+      {
         name: tl
         struct: tl
         package: tlul_pkg
@@ -14956,6 +15084,30 @@
         act: req
         suffix: ""
         default: clkmgr_pkg::INTRAIP_P2S_DEFAULT
+      }
+      {
+        package: pinmux_pkg
+        struct: p2s
+        domain: Main
+        signame: pinmux_p2s
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: pinmux_pkg::P2S_DEFAULT
+      }
+      {
+        package: pinmux_pkg
+        struct: s2p
+        domain: Main
+        signame: pinmux_s2p
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: pinmux_pkg::S2P_DEFAULT
       }
       {
         package: tlul_pkg

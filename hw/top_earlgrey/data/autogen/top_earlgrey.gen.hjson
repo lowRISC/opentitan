@@ -6349,6 +6349,74 @@
           conn_type: false
         }
         {
+          name: p2s
+          desc: Primary-to-secondary partition communication.
+          struct: p2s
+          package: pinmux_pkg
+          type: uni
+          act: req
+          width: 1
+          inst_name: pinmux
+          default: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: pinmux_p2s
+          index: -1
+          external: true
+          conn_type: false
+        }
+        {
+          name: p2s
+          desc: Primary-to-secondary partition communication.
+          struct: p2s
+          package: pinmux_pkg
+          type: uni
+          act: rcv
+          width: 1
+          partition: secondary
+          inst_name: pinmux
+          default: ""
+          domain: Main
+          top_signame: pinmux_p2s
+          index: -1
+          external: true
+          conn_type: false
+        }
+        {
+          name: s2p
+          desc: Secondary-to-primary partition communication.
+          struct: s2p
+          package: pinmux_pkg
+          type: uni
+          act: req
+          width: 1
+          partition: secondary
+          inst_name: pinmux
+          default: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: pinmux_s2p
+          index: -1
+          external: true
+          conn_type: false
+        }
+        {
+          name: s2p
+          desc: Secondary-to-primary partition communication.
+          struct: s2p
+          package: pinmux_pkg
+          type: uni
+          act: rcv
+          width: 1
+          inst_name: pinmux
+          default: ""
+          domain: Aon
+          top_signame: pinmux_s2p
+          index: -1
+          external: true
+          conn_type: false
+        }
+        {
           name: tl
           struct: tl
           package: tlul_pkg
@@ -13836,6 +13904,14 @@
       clkmgr.intraip_p2s.primary:
       [
         clkmgr.intraip_p2s.secondary
+      ]
+      pinmux.p2s.primary:
+      [
+        pinmux.p2s.secondary
+      ]
+      pinmux.s2p.secondary:
+      [
+        pinmux.s2p.primary
       ]
       ast.intraip_s2p.secondary:
       [
@@ -24788,6 +24864,30 @@
         default: clkmgr_pkg::INTRAIP_P2S_DEFAULT
       }
       {
+        package: pinmux_pkg
+        struct: p2s
+        domain: chip
+        signame: pinmux_p2s
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: pinmux_pkg::P2S_DEFAULT
+      }
+      {
+        package: pinmux_pkg
+        struct: s2p
+        domain: chip
+        signame: pinmux_s2p
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: pinmux_pkg::S2P_DEFAULT
+      }
+      {
         package: ast_intraip_pkg
         struct: s2p
         domain: chip
@@ -31245,6 +31345,74 @@
         end_idx: -1
         top_type: broadcast
         top_signame: pinmux_usbdev_wake_detect_active
+        index: -1
+        external: true
+        conn_type: false
+      }
+      {
+        name: p2s
+        desc: Primary-to-secondary partition communication.
+        struct: p2s
+        package: pinmux_pkg
+        type: uni
+        act: req
+        width: 1
+        inst_name: pinmux
+        default: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: pinmux_p2s
+        index: -1
+        external: true
+        conn_type: false
+      }
+      {
+        name: p2s
+        desc: Primary-to-secondary partition communication.
+        struct: p2s
+        package: pinmux_pkg
+        type: uni
+        act: rcv
+        width: 1
+        partition: secondary
+        inst_name: pinmux
+        default: ""
+        domain: Main
+        top_signame: pinmux_p2s
+        index: -1
+        external: true
+        conn_type: false
+      }
+      {
+        name: s2p
+        desc: Secondary-to-primary partition communication.
+        struct: s2p
+        package: pinmux_pkg
+        type: uni
+        act: req
+        width: 1
+        partition: secondary
+        inst_name: pinmux
+        default: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: pinmux_s2p
+        index: -1
+        external: true
+        conn_type: false
+      }
+      {
+        name: s2p
+        desc: Secondary-to-primary partition communication.
+        struct: s2p
+        package: pinmux_pkg
+        type: uni
+        act: rcv
+        width: 1
+        inst_name: pinmux
+        default: ""
+        domain: Aon
+        top_signame: pinmux_s2p
         index: -1
         external: true
         conn_type: false
@@ -38146,6 +38314,86 @@
         conn_type: false
         index: -1
         netname: clkmgr_intraip_p2s
+      }
+      {
+        package: pinmux_pkg
+        struct: p2s
+        domain: Aon
+        inter_pd: true
+        signame: pinmux_p2s_o
+        signame_chip:
+        {
+          asic: pinmux_p2s
+          verilator: pinmux_p2s
+          cw340: pinmux_p2s
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: pinmux_p2s
+      }
+      {
+        package: pinmux_pkg
+        struct: p2s
+        domain: Main
+        inter_pd: true
+        signame: pinmux_p2s_i
+        signame_chip:
+        {
+          asic: pinmux_p2s
+          verilator: pinmux_p2s
+          cw340: pinmux_p2s
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: in
+        conn_type: false
+        index: -1
+        netname: pinmux_p2s
+      }
+      {
+        package: pinmux_pkg
+        struct: s2p
+        domain: Main
+        inter_pd: true
+        signame: pinmux_s2p_o
+        signame_chip:
+        {
+          asic: pinmux_s2p
+          verilator: pinmux_s2p
+          cw340: pinmux_s2p
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: pinmux_s2p
+      }
+      {
+        package: pinmux_pkg
+        struct: s2p
+        domain: Aon
+        inter_pd: true
+        signame: pinmux_s2p_i
+        signame_chip:
+        {
+          asic: pinmux_s2p
+          verilator: pinmux_s2p
+          cw340: pinmux_s2p
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: in
+        conn_type: false
+        index: -1
+        netname: pinmux_s2p
       }
       {
         package: ast_intraip_pkg

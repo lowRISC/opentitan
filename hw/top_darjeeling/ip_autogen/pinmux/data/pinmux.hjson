@@ -87,6 +87,39 @@
                ''',
       default: "1'b0"
     },
+    // Intra-IP connections between the partitions.
+    { struct:    "p2s",
+      type:      "uni",
+      name:      "p2s",
+      act:       "req",
+      package:   "pinmux_pkg",
+      partition: "primary",
+      desc:      "Primary-to-secondary partition communication."
+    },
+    { struct:    "p2s",
+      type:      "uni",
+      name:      "p2s",
+      act:       "rcv",
+      package:   "pinmux_pkg",
+      partition: "secondary",
+      desc:      "Primary-to-secondary partition communication."
+    },
+    { struct:    "s2p",
+      type:      "uni",
+      name:      "s2p",
+      act:       "req",
+      package:   "pinmux_pkg",
+      partition: "secondary",
+      desc:      "Secondary-to-primary partition communication."
+    },
+    { struct:    "s2p",
+      type:      "uni",
+      name:      "s2p",
+      act:       "rcv",
+      package:   "pinmux_pkg",
+      partition: "primary",
+      desc:      "Secondary-to-primary partition communication."
+    },
   ]
 
   param_list: [

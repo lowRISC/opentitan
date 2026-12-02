@@ -241,6 +241,8 @@ module earlgrey_pd_main #(
   output rstmgr_pkg::intraip_p2s_t       rstmgr_intraip_p2s_o,
   input  clkmgr_pkg::intraip_s2p_t       clkmgr_intraip_s2p_i,
   output clkmgr_pkg::intraip_p2s_t       clkmgr_intraip_p2s_o,
+  input  pinmux_pkg::p2s_t       pinmux_p2s_i,
+  output pinmux_pkg::s2p_t       pinmux_s2p_o,
   input  ast_intraip_pkg::s2p_t       ast_intraip_s2p_i,
   output ast_intraip_pkg::p2s_t       ast_intraip_p2s_o,
   output tlul_pkg::tl_h2d_t       pwrmgr_tl_req_o,
@@ -2051,6 +2053,9 @@ module earlgrey_pd_main #(
     .rst_ni(rstmgr_resets.rst_lc_io_div4_n),
 
 
+    // Inter-module signals
+    .p2s_i(pinmux_p2s_i),
+    .s2p_o(pinmux_s2p_o),
 
     .periph_to_mio_i   ('0),
     .periph_to_mio_oe_i('0),

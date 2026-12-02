@@ -39,7 +39,7 @@ Legal behaviors are tie low, tie high, high-Z, keeping the previous state, or dr
 The wakeup detectors can detect patterns such as rising / falling edges and pulses of a certain width up to 255 AON clock cycles.
 Each wakeup detector can listen on any one of the MIO / DIO signals that are routed through the `pinmux`, and if a pattern is detected, the power manager is informed of that event via a wakeup request.
 
-The `pinmux` module itself is in the always-on (AON) power domain, and as such does not loose configuration state when a sleep power cycle is performed.
+If the primary partition resides in the always-on (AON) power domain, the `pinmux` does not lose configuration state when a sleep power cycle is performed.
 However, only the wakeup detector logic will be actively clocked during sleep in order to save power.
 
 See the [retention logic](#retention-logic) and [wakeup detectors](#wakeup-detectors) sections for more details about the mux implementation.
@@ -88,6 +88,10 @@ ${"##"} Retention Logic
 As illustrated in the picture above, all muxing matrix and DIO outputs are routed through the retention logic, which essentially consists of a set of multiplexors and two retention registers per output (one register is for the output data and one for the output enable).
 This multiplexor can be configured to be automatically activated upon sleep entry in order to either drive the output low, high, high-Z or to the last seen value (keep).
 If no sleep behavior is specified, the retention logic will continue to drive out the value coming from the peripheral side, which can be useful for peripherals that reside in the AON domain.
+By default, the output mux of a pad is in the primary partition.
+A pad whose legal peripheral outputs all reside in the power domain of the secondary partition is muxed in the secondary partition, including the constant selections.
+If the secondary partition is powered down, such a pad outputs the isolation values of the secondary partition unless a sleep behavior is specified.
+It is recommended to define the isolation value of the output data and output enable signals from the secondary partition as 0, so that pads go into the high-Z state.
 
 The sleep behavior of all outputs is activated in parallel via a trigger signal asserted by the power manager.
 Once activated, it is the task of SW to disable the sleep behavior for each individual pin when waking up from sleep.

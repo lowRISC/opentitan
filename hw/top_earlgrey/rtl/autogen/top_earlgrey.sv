@@ -310,6 +310,8 @@ module top_earlgrey #(
   rstmgr_pkg::intraip_p2s_t       rstmgr_intraip_p2s;
   clkmgr_pkg::intraip_s2p_t       clkmgr_intraip_s2p;
   clkmgr_pkg::intraip_p2s_t       clkmgr_intraip_p2s;
+  pinmux_pkg::p2s_t       pinmux_p2s;
+  pinmux_pkg::s2p_t       pinmux_s2p;
   ast_intraip_pkg::s2p_t       ast_intraip_s2p;
   ast_intraip_pkg::p2s_t       ast_intraip_p2s;
   tlul_pkg::tl_h2d_t       pwrmgr_tl_req;
@@ -624,6 +626,8 @@ module top_earlgrey #(
     .rstmgr_intraip_p2s_o              (rstmgr_intraip_p2s       ),
     .clkmgr_intraip_s2p_i              (clkmgr_intraip_s2p       ),
     .clkmgr_intraip_p2s_o              (clkmgr_intraip_p2s       ),
+    .pinmux_p2s_i                      (pinmux_p2s               ),
+    .pinmux_s2p_o                      (pinmux_s2p               ),
     .ast_intraip_s2p_i                 (ast_intraip_s2p          ),
     .ast_intraip_p2s_o                 (ast_intraip_p2s          ),
     .pwrmgr_tl_req_o                   (pwrmgr_tl_req            ),
@@ -826,6 +830,8 @@ module top_earlgrey #(
     .rstmgr_intraip_p2s_i              (rstmgr_intraip_p2s       ),
     .clkmgr_intraip_s2p_o              (clkmgr_intraip_s2p       ),
     .clkmgr_intraip_p2s_i              (clkmgr_intraip_p2s       ),
+    .pinmux_p2s_o                      (pinmux_p2s               ),
+    .pinmux_s2p_i                      (pinmux_s2p               ),
     .ast_intraip_s2p_o                 (ast_intraip_s2p          ),
     .ast_intraip_p2s_i                 (ast_intraip_p2s          ),
     .pwrmgr_tl_req_i                   (pwrmgr_tl_req            ),
