@@ -758,16 +758,34 @@ module lc_ctrl_fsm
   // Decoding and transition logic for redundantly encoded LC state //
   ////////////////////////////////////////////////////////////////////
 
+  // Per-lane copies of the FSM state for the decoder lanes, see `DecLcStateNumLanes` in
+  // lc_ctrl_pkg. Lane 0 uses the FSM state directly, every other lane an anchored copy. The copies
+  // are shared between the state and signal decoders.
+  fsm_state_lanes_t fsm_state_lanes;
+  assign fsm_state_lanes[0] = fsm_state_q;
+  for (genvar i = 1; i < DecLcStateNumLanes; i++) begin : gen_fsm_state_lane_bufs
+    logic [$bits(fsm_state_e)-1:0] fsm_state_buf;
+    prim_sec_anchor_buf #(
+      .Width($bits(fsm_state_e))
+    ) u_prim_sec_anchor_buf_fsm_state (
+      .in_i(fsm_state_q),
+      .out_o(fsm_state_buf)
+    );
+    assign fsm_state_lanes[i] = fsm_state_e'(fsm_state_buf);
+  end
+
   // This decodes the state into a format that can be exposed in the CSRs,
   // and flags any errors in the state encoding. Errors will move the
   // main FSM into INVALID right away.
+  dec_lc_state_lanes_t dec_lc_state_lanes;
   lc_ctrl_state_decode u_lc_ctrl_state_decode (
     .lc_state_valid_i      ( lc_state_valid_q  ),
     .lc_state_i            ( lc_state_q        ),
     .lc_cnt_i              ( lc_cnt_q          ),
     .secrets_valid_i,
-    .fsm_state_i           ( fsm_state_q       ),
+    .fsm_state_lanes_i     ( fsm_state_lanes   ),
     .dec_lc_state_o,
+    .dec_lc_state_lanes_o  ( dec_lc_state_lanes ),
     .dec_lc_id_state_o,
     .dec_lc_cnt_o,
     .state_invalid_error_o (state_invalid_error)
@@ -800,10 +818,10 @@ module lc_ctrl_fsm
   ) u_lc_ctrl_signal_decode (
     .clk_i,
     .rst_ni,
-    .lc_state_valid_i   ( lc_state_valid_q ),
-    .lc_state_i         ( lc_state_q       ),
+    .lc_state_valid_i     ( lc_state_valid_q   ),
+    .dec_lc_state_lanes_i ( dec_lc_state_lanes ),
     .secrets_valid_i,
-    .fsm_state_i        ( fsm_state_q      ),
+    .fsm_state_lanes_i    ( fsm_state_lanes    ),
     .lc_init_done_o,
     .lc_raw_test_rma_o,
     .lc_dft_en_o,

@@ -365,9 +365,9 @@ I.e., it never returns to the initialization and broadcast states as described i
 
 The main FSM state is redundantly encoded, and augmented with the life cycle state.
 That augmented state vector is consumed by three combinational submodules:
-- `lc_ctrl_state_decode`: This submodule decodes the redundantly encoded life cycle state, checks that there are no encoding errors and enforces state dependencies as required by the definition. The decoded state is forwarded to the CSRs for SW consumption.
+- `lc_ctrl_state_decode`: This submodule decodes the redundantly encoded life cycle state, checks that there are no encoding errors and enforces state dependencies as required by the definition. The state is decoded by independent lanes, and an error is flagged if any lane decodes to an invalid state or if the lanes disagree. The decoded state is forwarded to the CSRs for SW consumption, and the decoded state of each lane is forwarded to `lc_ctrl_signal_decode`.
 - `lc_ctrl_state_transition`: This submodule checks whether the transition target state specified via the CSRs is valid, and computes the redundantly encoded state vector of the transition target state.
-- `lc_ctrl_signal_decode`: This submodule is an output function only and derives the life cycle control signals (colored in blue) and the key manager diversification value from the augmented state vector.
+- `lc_ctrl_signal_decode`: This submodule is an output function only and derives the life cycle control signals (colored in blue) and the key manager diversification value from the main FSM state and the per-lane decoded state from `lc_ctrl_state_decode`. Each lane drives a disjoint subset of the bits of the multibit encoded control signals.
   Its outputs are registered with `prim_lc_sender` instances before they are broadcast.
 
 Note that the three additional life cycle control signals `lc_nvm_rma_req_o`, `lc_clk_byp_req_o` and `lc_check_byp_en_o` are output by the main FSM, since they cannot be derived from the life cycle state alone.

@@ -4,32 +4,88 @@
 //
 // Life cycle state decoder. This is a purely combinational module.
 
+`include "prim_assert.sv"
+
 module lc_ctrl_state_decode
   import lc_ctrl_pkg::*;
   import lc_ctrl_state_pkg::*;
 (
   // Life cycle state vector.
-  input  logic              lc_state_valid_i,
-  input  lc_state_e         lc_state_i,
-  input  lc_cnt_e           lc_cnt_i,
-  input  lc_tx_t            secrets_valid_i,
-  // Main FSM state.
-  input  fsm_state_e        fsm_state_i,
+  input  logic                lc_state_valid_i,
+  input  lc_state_e           lc_state_i,
+  input  lc_cnt_e             lc_cnt_i,
+  input  lc_tx_t              secrets_valid_i,
+  // Main FSM state copy of each lane.
+  input  fsm_state_lanes_t    fsm_state_lanes_i,
   // Decoded state vector.
-  output ext_dec_lc_state_t dec_lc_state_o,
-  output dec_lc_id_state_e  dec_lc_id_state_o,
-  output dec_lc_cnt_t       dec_lc_cnt_o,
-  output logic [5:0]        state_invalid_error_o
+  output ext_dec_lc_state_t   dec_lc_state_o,
+  // Decoded state vector of each lane.
+  output dec_lc_state_lanes_t dec_lc_state_lanes_o,
+  output dec_lc_id_state_e    dec_lc_id_state_o,
+  output dec_lc_cnt_t         dec_lc_cnt_o,
+  output logic [5:0]          state_invalid_error_o
 );
 
   //////////////////////////
   // Signal Decoder Logic //
   //////////////////////////
 
+  // The state vector is decoded by independent lanes, see `DecLcStateNumLanes` in lc_ctrl_pkg.
+  // Lane 0 uses the state vector directly, every other lane an anchored copy. The FSM state copies
+  // of the lanes are generated in `lc_ctrl_fsm`.
+  lc_state_e [DecLcStateNumLanes-1:0] lc_state_lanes;
+  assign lc_state_lanes[0] = lc_state_i;
+  for (genvar i = 1; i < DecLcStateNumLanes; i++) begin : gen_lane_bufs
+    logic [$bits(lc_state_e)-1:0] lc_state_buf;
+    prim_sec_anchor_buf #(
+      .Width($bits(lc_state_e))
+    ) u_prim_sec_anchor_buf_lc_state (
+      .in_i(lc_state_i),
+      .out_o(lc_state_buf)
+    );
+    assign lc_state_lanes[i] = lc_state_e'(lc_state_buf);
+  end
+
+  // Maps the main FSM state and the decoded state vector to the internal representation.
+  function automatic dec_lc_state_e decode_lc_state(fsm_state_e fsm_state,
+                                                    dec_lc_state_e lc_state_vec);
+    dec_lc_state_e dec_state = DecLcStInvalid;
+    unique case (fsm_state)
+      // Don't decode anything in ResetSt
+      ResetSt: ;
+      // These are temporary, terminal states that are not encoded
+      // in the persistent LC state vector from OTP, hence we decode them first.
+      EscalateSt:  dec_state = DecLcStEscalate;
+      PostTransSt: dec_state = DecLcStPostTrans;
+      InvalidSt:   dec_state = DecLcStInvalid;
+      ScrapSt:     dec_state = DecLcStScrap;
+      // Otherwise use the continuously decoded state vector, which is DecLcStInvalid if the
+      // state vector is not valid.
+      default:     dec_state = lc_state_vec;
+    endcase // fsm_state
+    return dec_state;
+  endfunction : decode_lc_state
+
   // SEC_CM: STATE.CONFIG.SPARSE
   // The decoded life cycle state uses a redundant representation that is used internally
-  // and in the CSR node.
+  // and in the CSR node. Replica k is driven by lane k % DecLcStateNumLanes, such that the
+  // replicas disagree if a single lane is faulted.
   ext_dec_lc_state_t dec_lc_state;
+  dec_lc_state_lanes_t dec_lc_state_vec;
+  for (genvar i = 0; i < DecLcStateNumLanes; i++) begin : gen_lanes
+    assign dec_lc_state_vec[i] = lc_state_match_to_dec(lc_state_match(lc_state_lanes[i]));
+
+    dec_lc_state_e dec_lc_state_lane;
+    assign dec_lc_state_lane = decode_lc_state(fsm_state_lanes_i[i], dec_lc_state_vec[i]);
+
+    for (genvar k = i; k < DecLcStateNumRep; k += DecLcStateNumLanes) begin : gen_reps
+      assign dec_lc_state[k] = dec_lc_state_lane;
+    end
+  end
+
+  // The per-lane decoded state vectors are also consumed by `lc_ctrl_signal_decode`.
+  assign dec_lc_state_lanes_o = dec_lc_state_vec;
+
   logic [$bits(ext_dec_lc_state_t)-1:0] dec_lc_state_buf;
   prim_sec_anchor_buf #(
     .Width($bits(ext_dec_lc_state_t))
@@ -49,20 +105,19 @@ module lc_ctrl_state_decode
 
   always_comb begin : p_lc_state_decode
     // Decoded state defaults
-    dec_lc_state        = {DecLcStateNumRep{DecLcStInvalid}};
     dec_lc_cnt_o          = {DecLcCountWidth{1'b1}};
     dec_lc_id_state_o     = DecLcIdInvalid;
     state_invalid_error_o = '0;
 
-    unique case (fsm_state_i)
+    unique case (fsm_state_lanes_i[0])
       // Don't decode anything in ResetSt
       ResetSt: ;
       // These are temporary, terminal states that are not encoded
       // in the persistent LC state vector from OTP, hence we decode them first.
-      EscalateSt:  dec_lc_state = {DecLcStateNumRep{DecLcStEscalate}};
-      PostTransSt: dec_lc_state = {DecLcStateNumRep{DecLcStPostTrans}};
-      InvalidSt:   dec_lc_state = {DecLcStateNumRep{DecLcStInvalid}};
-      ScrapSt:     dec_lc_state = {DecLcStateNumRep{DecLcStScrap}};
+      EscalateSt,
+      PostTransSt,
+      InvalidSt,
+      ScrapSt: ;
       // Otherwise check and decode the life cycle state continuously.
       default: begin
         // Note that we require that the valid signal from OTP is
@@ -72,31 +127,14 @@ module lc_ctrl_state_decode
         // deasserted.
         state_invalid_error_o[0] = ~lc_state_valid_i;
 
-        unique case (lc_state_i)
-          LcStRaw:           dec_lc_state = {DecLcStateNumRep{DecLcStRaw}};
-          LcStTestUnlocked0: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked0}};
-          LcStTestLocked0:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked0}};
-          LcStTestUnlocked1: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked1}};
-          LcStTestLocked1:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked1}};
-          LcStTestUnlocked2: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked2}};
-          LcStTestLocked2:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked2}};
-          LcStTestUnlocked3: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked3}};
-          LcStTestLocked3:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked3}};
-          LcStTestUnlocked4: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked4}};
-          LcStTestLocked4:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked4}};
-          LcStTestUnlocked5: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked5}};
-          LcStTestLocked5:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked5}};
-          LcStTestUnlocked6: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked6}};
-          LcStTestLocked6:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked6}};
-          LcStTestUnlocked7: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked7}};
-          LcStDev:           dec_lc_state = {DecLcStateNumRep{DecLcStDev}};
-          LcStProd:          dec_lc_state = {DecLcStateNumRep{DecLcStProd}};
-          LcStProdEnd:       dec_lc_state = {DecLcStateNumRep{DecLcStProdEnd}};
-          LcStRma:           dec_lc_state = {DecLcStateNumRep{DecLcStRma}};
-          LcStScrap:         dec_lc_state = {DecLcStateNumRep{DecLcStScrap}};
-          // SEC_CM: MANUF.STATE.BKGN_CHK
-          default:           state_invalid_error_o[1] = 1'b1;
-        endcase // lc_state_i
+        // The life cycle state vector itself is decoded separately by each lane above.
+        // SEC_CM: MANUF.STATE.BKGN_CHK
+        for (int i = 0; i < DecLcStateNumLanes; i++) begin
+          if (dec_lc_state_vec[i] == DecLcStInvalid ||
+              dec_lc_state_vec[i] != dec_lc_state_vec[0]) begin
+            state_invalid_error_o[1] = 1'b1;
+          end
+        end
 
         unique case (lc_cnt_i)
           LcCnt0:   dec_lc_cnt_o = 5'd0;
@@ -163,5 +201,7 @@ module lc_ctrl_state_decode
   // Assertions //
   ////////////////
 
+  // Every lane must drive at least one replica of the decoded state.
+  `ASSERT_INIT(NumLanesValid_A, DecLcStateNumLanes inside {[2:DecLcStateNumRep]})
 
 endmodule : lc_ctrl_state_decode
