@@ -1081,10 +1081,18 @@ Firmware override FIFO write full status register
 {"reg": [{"name": "FW_OV_WR_FIFO_FULL", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 200}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name               | Description                                                                                                                                                                                                                    |
-|:------:|:------:|:-------:|:-------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:1  |        |         |                    | Reserved                                                                                                                                                                                                                       |
-|   0    |   ro   |    x    | FW_OV_WR_FIFO_FULL | When this bit is clear, writes to the FW_OV_WR_DATA register are allowed. If this bit is set, it is the equivalent to a FIFO full condition, and writes to the FW_OV_WR_DATA register must be delayed until this bit is reset. |
+|  Bits  |  Type  |  Reset  | Name                                                          |
+|:------:|:------:|:-------:|:--------------------------------------------------------------|
+|  31:1  |        |         | Reserved                                                      |
+|   0    |   ro   |    x    | [FW_OV_WR_FIFO_FULL](#fw_ov_wr_fifo_full--fw_ov_wr_fifo_full) |
+
+### FW_OV_WR_FIFO_FULL . FW_OV_WR_FIFO_FULL
+When this bit is clear, writes to the FW_OV_WR_DATA register are allowed.
+If this bit is set, it is the equivalent to a FIFO full condition, and writes
+to the FW_OV_WR_DATA register must be delayed until this bit is reset.
+When both [`FW_OV_CONTROL.FW_OV_MODE`](#fw_ov_control) and [`FW_OV_CONTROL.FW_OV_ENTROPY_INSERT`](#fw_ov_control) are
+`kMultiBitBool4True`, this bit is also set while [`MODULE_ENABLE`](#module_enable) is not
+`kMultiBitBool4True`, since writes to the FW_OV_WR_DATA register are discarded then.
 
 ## FW_OV_RD_FIFO_OVERFLOW
 Firmware override observe FIFO overflow status
