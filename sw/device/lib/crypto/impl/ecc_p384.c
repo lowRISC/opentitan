@@ -28,6 +28,9 @@ OT_USED static void sideload_wipe_guard(hardened_bool_t *should_wipe) {
   }
 }
 
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t p384_private_key_length_check(
+    const otcrypto_blinded_key_t *private_key);
+
 /**
  * Calls P-384 key generation.
  *
@@ -42,6 +45,17 @@ OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t internal_p384_keygen_start(
   if (launder32(private_key->config.hw_backed) == kHardenedBoolTrue) {
     HARDENED_CHECK_EQ(private_key->config.hw_backed, kHardenedBoolTrue);
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+
+    HARDENED_TRY(p384_private_key_length_check(private_key));
+
+    if (otcrypto_integrity_blinded_key_check(private_key) !=
+        kHardenedBoolTrue) {
+      return OTCRYPTO_BAD_ARGS;
+    }
+    HARDENED_CHECK_EQ(
+        launder32(otcrypto_integrity_blinded_key_check(private_key)),
+        kHardenedBoolTrue);
+
     hardened_bool_t should_wipe __attribute__((cleanup(sideload_wipe_guard))) =
         kHardenedBoolTrue;
     HARDENED_TRY(keyblob_sideload_key_otbn(private_key));

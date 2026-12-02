@@ -61,6 +61,12 @@ status_t sign_then_verify_test(void) {
   TRY(otcrypto_hw_backed_key(kPrivateKeyVersion, kPrivateKeySalt,
                              &private_key));
 
+  // A handle with a bad checksum must be refused.
+  private_key.checksum ^= 1;
+  TRY_CHECK(status_err(otcrypto_ecdsa_p256_keygen_async_start(&private_key)) ==
+            kInvalidArgument);
+  private_key.checksum ^= 1;
+
   // Allocate space for a public key.
   uint32_t pk[kP256PublicKeyWords] = {0};
   otcrypto_unblinded_key_t public_key = {
