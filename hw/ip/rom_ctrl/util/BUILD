@@ -27,3 +27,13 @@ py_binary(
         requirement("pycryptodome"),
     ],
 )
+
+py_test(
+    name = "scramble_image_test",
+    srcs = ["scramble_image_test.py"],
+    deps = [
+        ":mem",
+        ":scramble_image",
+        "//util/design:secded_gen",
+    ],
+)
