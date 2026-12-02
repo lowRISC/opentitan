@@ -277,7 +277,7 @@ typedef struct dif_lc_ctrl_token {
 } dif_lc_ctrl_token_t;
 
 /**
- * A 32-bit hardware revision number.
+ * The hardware revision: silicon creator ID, product ID and revision ID.
  */
 typedef struct {
   uint16_t silicon_creator_id;
@@ -338,7 +338,7 @@ dif_result_t dif_lc_ctrl_get_id_state(const dif_lc_ctrl_t *lc,
 
 /**
  * Returns the hardware revision number reading from lifecycle controller's
- * hardware revision register.
+ * hardware revision registers.
  *
  * @param lc A lifecycle handle.
  * @param[out] hw_rev Out-param for the hardware revision.
