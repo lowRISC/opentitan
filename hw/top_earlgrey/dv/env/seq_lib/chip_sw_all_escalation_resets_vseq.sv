@@ -215,6 +215,10 @@ class chip_sw_all_escalation_resets_vseq extends chip_sw_base_vseq;
               $sformatf("Injecting fault for IP block at %0s, with alert %0d",
                         ip_alert.ip_inst_glob, ip_alert.alert_num),
               UVM_LOW);
+    // The bound rom_ctrl env cannot predict the effects of this fault, so disable its scoreboard.
+    if (ip_alert.ip_inst_glob == "rom_ctrl") begin
+      cfg.m_rom_ctrl_env_cfg.en_scb = 0;
+    end
     find_proxy_for_alert(ip_alert).inject_fault();
   endtask
 endclass
