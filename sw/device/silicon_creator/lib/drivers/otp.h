@@ -88,7 +88,7 @@ uint64_t otp_partition_digest_read(otp_partition_t partition);
  *
  * This enables reading any readable 32-bit OTP field that is not in the memory
  * mapped software config partitions (i.e., partitions other than the
- * {CREATOR,OWNER}_SW_CFG partitions).
+ * {CREATOR,OWNER}_SW_CFG partitions). DAI errors are not reported.
  *
  * @param partition The OTP partition to read from.
  * @param relative_address The address to read from, relative to the start of
@@ -102,7 +102,7 @@ uint32_t otp_dai_read32(otp_partition_t partition, uint32_t address);
  *
  * This enables reading any readable 64-bit OTP field that is not in the memory
  * mapped software config partitions (i.e., partitions other than the
- * {CREATOR,OWNER}_SW_CFG partitions).
+ * {CREATOR,OWNER}_SW_CFG partitions). DAI errors are not reported.
  *
  * @param partition The OTP partition to read from.
  * @param relative_address The address to read from, relative to the start of
@@ -122,7 +122,13 @@ uint64_t otp_dai_read64(otp_partition_t partition, uint32_t address);
  *                         the OTP partition.
  * @param data The output buffer of at least length `num_words`.
  * @param num_words The number of 32-bit words to read from OTP.
+ * @return `kErrorOk`, or `kErrorOtpDaiRead` if the DAI denies a read, in
+ *         which case `data` may be partly written. A corrected ECC error is
+ *         not reported. If the DAI reports an uncorrectable ECC, macro or
+ *         FSM error, it stays busy and this function does not return; a
+ *         reset is required.
  */
+OT_WARN_UNUSED_RESULT
 rom_error_t otp_dai_read(otp_partition_t partition, uint32_t address,
                          uint32_t *data, size_t num_words);
 

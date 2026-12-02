@@ -344,8 +344,9 @@ static status_t measure_otp_partition(otp_partition_t partition,
                                       hmac_digest_t *measurement,
                                       bool use_expected_values) {
   // Compute the digest.
-  otp_dai_read(partition, /*relative_address=*/0, otp_state,
-               otp_readable_partition_info(partition).size / sizeof(uint32_t));
+  TRY(otp_dai_read(
+      partition, /*relative_address=*/0, otp_state,
+      otp_readable_partition_info(partition).size / sizeof(uint32_t)));
 
   if (use_expected_values) {
     // Sets the expected values for fields in the OTP that are not provisioned
