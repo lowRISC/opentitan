@@ -217,6 +217,7 @@ module keymgr_dpe_ctrl
   logic wipe_req;
   logic random_req;
   logic random_ack;
+  logic erase_ongoing;
 
   // wipe and initialize take precedence
   assign update_sel = wipe_req                         ? SlotWipeAll        :
@@ -233,7 +234,7 @@ module keymgr_dpe_ctrl
                          op_update & adv_req                    ? SlotLoadFromKmac      :
                          op_update & load_req                   ? SlotLoadRoot          :
                          op_update & load_secondary_req         ? SlotLoadSecondaryRoot :
-                         op_update & erase_req                  ? SlotErase             :
+                         op_update & erase_ongoing              ? SlotErase             :
                          SlotUpdateIdle;
 
   ///////////////////////////
@@ -257,7 +258,7 @@ module keymgr_dpe_ctrl
     end
   end
 
-  assign prng_en_o = random_req | wipe_req | prng_en_dis_inv_q[0];
+  assign prng_en_o = random_req | wipe_req | erase_ongoing | prng_en_dis_inv_q[0];
 
   //////////////////////////
   // Main Control FSM
@@ -327,6 +328,8 @@ module keymgr_dpe_ctrl
   // Keymgr slots MUX
   /////////////////////////
 
+  logic last_field_sel, last_slot_sel;
+
   always_comb begin
     key_slots_d = key_slots_q;
 
@@ -385,10 +388,17 @@ module keymgr_dpe_ctrl
       // This is different than `SlotWipeAll`, which removes all secrets inside keymgr_DPE when
       // a fault is observed.
       SlotErase: begin
-        key_slots_d[slot_dst_sel_i] = '0;
         for (int j = 0; j < Shares; j++) begin
           // Clear all shares with equal randomness for SCA resistance
-          key_slots_d[slot_dst_sel_i].key[j][cnt*EntropyWidth +: EntropyWidth] = entropy_i[0];
+          key_slots_d[slot_dst_sel_i].key[j][cnt_field_sel*EntropyWidth +: EntropyWidth] =
+              entropy_i[0];
+        end
+        // Wipe the metadata only after the full key is overwritten.
+        if (last_field_sel) begin
+          key_slots_d[slot_dst_sel_i].valid = '0;
+          key_slots_d[slot_dst_sel_i].max_key_version = '0;
+          key_slots_d[slot_dst_sel_i].boot_stage = BootStageCreator;
+          key_slots_d[slot_dst_sel_i].key_policy = '0;
         end
       end
 
@@ -411,7 +421,6 @@ module keymgr_dpe_ctrl
     endcase // unique case (update_sel)
   end
 
-  logic last_field_sel, last_slot_sel;
   assign last_field_sel = (unsigned'(cnt_field_sel) == EntropyRounds - 1);
   assign last_slot_sel = (unsigned'(cnt_slot_sel) == NumInstHwSlot - 1);
 
@@ -424,7 +433,7 @@ module keymgr_dpe_ctrl
     .clr_i(random_ack | last_field_sel),
     .set_i('0),
     .set_cnt_i('0),
-    .incr_en_i(random_req),
+    .incr_en_i(random_req | erase_ongoing),
     .decr_en_i(1'b0),
     .step_i(EntropyRndWidth'(1'b1)),
     .commit_i(1'b1),
@@ -442,7 +451,7 @@ module keymgr_dpe_ctrl
     .clr_i(random_ack),
     .set_i('0),
     .set_cnt_i('0),
-    .incr_en_i(last_field_sel),
+    .incr_en_i(random_req & last_field_sel),
     .decr_en_i(1'b0),
     .step_i(NumInstHwSlotWidth'(1'b1)),
     .commit_i(1'b1),
@@ -705,8 +714,10 @@ module keymgr_dpe_ctrl
     .op_busy_o(op_busy),
     .op_update_o(op_update),
     .kmac_done_i,
+    .erase_done_i(last_field_sel),
     .adv_en_o,
     .gen_en_o,
+    .erase_en_o(erase_ongoing),
     .op_fsm_err_o(op_fsm_err)
   );
 
