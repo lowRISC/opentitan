@@ -32,7 +32,7 @@ class otp_ctrl_parallel_lc_req_vseq extends otp_ctrl_parallel_base_vseq;
       fork begin
         if ($urandom_range(0, 1)) begin
           wait_clk_or_reset($urandom_range(0, 500));
-          if (!base_vseq_done && !cfg.under_reset) begin
+          if (!base_vseq_done && !is_in_reset()) begin
             // Because LC program request is issued in parallel with DAI access, we disable
             // interrupt check in this task.
             // We only check interrupts when DAI access and LC program request are done.
