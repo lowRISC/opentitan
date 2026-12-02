@@ -188,9 +188,9 @@ else:
     .intr_src_i(${prefix}intr_vector)
 % elif m.get("template_type") == "pinmux":
 <%
-  ## For now only the primary partition connects the CIO signals. The secondary partition is tied
-  ## off. The use of periph_conn ensures both partitions will use the same naming and tie-off
-  ## values once the muxing is implemented.
+  ## For now topgen assigns all CIOs to the primary partition, so only the primary partition
+  ## connects the CIO signals. The secondary partition is tied off. The use of periph_conn ensures both
+  ## partitions will use the same naming and tie-off values once both partitions are connected.
   is_pinmux_primary = partition == lib.PART_PRIMARY
   def periph_conn(cio, tie_off):
     return cio if is_pinmux_primary else tie_off

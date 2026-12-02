@@ -287,6 +287,8 @@ module englishbreakfast_pd_main #(
   logic       rv_plic_irq;
   spi_device_pkg::passthrough_req_t       spi_device_passthrough_req;
   spi_device_pkg::passthrough_rsp_t       spi_device_passthrough_rsp;
+  pinmux_pkg::p2s_t       pinmux_p2s;
+  pinmux_pkg::s2p_t       pinmux_s2p;
   tlul_pkg::tl_h2d_t       main_tl_rv_core_ibex__corei_req;
   tlul_pkg::tl_d2h_t       main_tl_rv_core_ibex__corei_rsp;
   tlul_pkg::tl_h2d_t       main_tl_rv_core_ibex__cored_req;
@@ -720,6 +722,8 @@ module englishbreakfast_pd_main #(
     .usbdev_bus_reset_o(usbdev_usb_aon_bus_reset),
     .usbdev_sense_lost_o(usbdev_usb_aon_sense_lost),
     .usbdev_wake_detect_active_o(pinmux_usbdev_wake_detect_active),
+    .p2s_o(pinmux_p2s),
+    .s2p_i(pinmux_s2p),
     .tl_i(pinmux_tl_req),
     .tl_o(pinmux_tl_rsp),
 
@@ -748,6 +752,9 @@ module englishbreakfast_pd_main #(
     .rst_ni(rstmgr_resets_i.rst_lc_io_div4_n),
 
 
+    // Inter-module signals
+    .p2s_i(pinmux_p2s),
+    .s2p_o(pinmux_s2p),
 
     .periph_to_mio_i   ('0),
     .periph_to_mio_oe_i('0),
