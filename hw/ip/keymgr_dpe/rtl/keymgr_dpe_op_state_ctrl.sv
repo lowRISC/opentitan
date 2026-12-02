@@ -27,17 +27,19 @@ module keymgr_dpe_op_state_ctrl
   // `op_update_o` signals to the keygmr slot MUX that destination slot needs to be updated
   output logic op_update_o,
 
-  input kmac_done_i,
+  input logic kmac_done_i,
+  input logic erase_done_i,
   output logic adv_en_o,
   output logic gen_en_o,
+  output logic erase_en_o,
 
   output logic op_fsm_err_o
 
 );
 
-  // Encoding generated with:
-  // $ ./util/design/sparse-fsm-encode.py -d 5 -m 4 -n 8 \
-  //     -s 1155716906 --language=sv
+  // Encoding generated at commit dab51fc10c using Python 3.12.13 with:
+  // $ ./util/design/sparse-fsm-encode.py --language=sv \
+  //     --seed 1155716906 --distance 5 --states 5 --bits 9
   //
   // Hamming distance histogram:
   //
@@ -46,22 +48,24 @@ module keymgr_dpe_op_state_ctrl
   //  2: --
   //  3: --
   //  4: --
-  //  5: |||||||||||||||||||| (66.67%)
-  //  6: |||||||||| (33.33%)
+  //  5: |||||||||||||||||||| (60.00%)
+  //  6: ||||||||||||| (40.00%)
   //  7: --
   //  8: --
+  //  9: --
   //
   // Minimum Hamming distance: 5
   // Maximum Hamming distance: 6
-  // Minimum Hamming weight: 2
-  // Maximum Hamming weight: 6
+  // Minimum Hamming weight: 3
+  // Maximum Hamming weight: 5
   //
-  localparam int OpStateWidth = 8;
+  localparam int OpStateWidth = 9;
   typedef enum logic [OpStateWidth-1:0] {
-    StIdle = 8'b11101110,
-    StAdv = 8'b00000101,
-    StWait = 8'b01110011,
-    StSingleCycle = 8'b10011000
+    StIdle = 9'b011001110,
+    StAdv = 9'b010010011,
+    StGen = 9'b101011001,
+    StErase = 9'b110100000,
+    StSingleCycle = 9'b000101101
   } state_e;
 
   state_e state_q, state_d;
@@ -80,22 +84,23 @@ module keymgr_dpe_op_state_ctrl
     adv_en_o = 1'b0;
 
     gen_en = 1'b0;
+    erase_en_o = 1'b0;
     op_fsm_err_o = 1'b0;
 
     unique case (state_q)
       StIdle: begin
         unique case (1'b1)
           adv_req_i: state_d = StAdv;
-          gen_req_i: state_d = StWait;
+          gen_req_i: state_d = StGen;
+          erase_req_i: state_d = StErase;
           dis_req_i,
-          erase_req_i,
           load_req_i,
           load_secondary_req_i: state_d = StSingleCycle;
           default: ;
         endcase
       end
 
-      // Erasing, disabling, and loading root key happen in a single clock cycle in keymgr slot
+      // Disabling and loading root key happen in a single clock cycle in keymgr slot
       // MUX of ctrl, therefore:
       // `op_update_o` signal is used as input to MUX (so that MUX is activated to update the slot)
       // `op_ack_o` signal is used to communicate successful completion of command
@@ -105,6 +110,7 @@ module keymgr_dpe_op_state_ctrl
         state_d = StIdle;
       end
 
+      // Advance operation
       StAdv: begin
         adv_en_o = 1'b1;
         op_busy_o = 1'b1;
@@ -116,12 +122,24 @@ module keymgr_dpe_op_state_ctrl
         end
       end
 
-      // Not an advanced operation
-      StWait: begin
+      // Key generation operation
+      StGen: begin
         gen_en = 1'b1;
         op_busy_o = 1'b1;
 
         if (kmac_done_i) begin
+          op_ack_o = 1'b1;
+          state_d = StIdle;
+        end
+      end
+
+      // Erase operation
+      StErase: begin
+        erase_en_o = 1'b1;
+        op_busy_o = 1'b1;
+        op_update_o = 1'b1;
+
+        if (erase_done_i) begin
           op_ack_o = 1'b1;
           state_d = StIdle;
         end

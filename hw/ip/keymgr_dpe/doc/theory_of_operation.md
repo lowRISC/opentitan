@@ -246,7 +246,7 @@ Key generation request is valid if all of the following conditions are satisfied
 
 ### Erase slot
 
-Erasing operation can be used to clear the DICE context from a destination slot. This is done by selecting the slot with `CONTROL_SHADOWED.SLOT_DST_SEL`, and then configuring and initiating the operation. At the end of a successful erase, the DPE context is removed from the destination slot: the key of the slot is overwritten with randomness and the slot is marked as invalid.
+Erasing operation can be used to clear the DICE context from a destination slot. This is done by selecting the slot with `CONTROL_SHADOWED.SLOT_DST_SEL`, and then configuring and initiating the operation. At the end of a successful erase, the DPE context is removed from the destination slot: the key of the slot is overwritten with randomness and the slot is marked as invalid. The erase operation takes multiple clock cycles to finish and is reported as `WIP` in `OP_STATUS` until the whole key is overwritten. The destination slot is marked as invalid and its metadata is cleared only in the last cycle.
 
 Note that the slots with `retain_parent = false` policy do not require explicit erase calls, as they are automatically erased when advanced.
 However, HW does not specifically block such an erase request.

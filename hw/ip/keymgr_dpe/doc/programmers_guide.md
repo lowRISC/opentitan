@@ -121,6 +121,8 @@ SW needs to configure the following registers to erase a slot:
 *  Set `START` to initiate the operation.
 
 At the end of a successful erase operation, the secret of the destination slot is overwritten with randomness and the slot is marked as invalid.
+The erase operation takes multiple clock cycles.
+See [Erase slot](theory_of_operation.md#erase-slot) for details.
 
 ## Load Root Key / Load Secondary Root Key
 
