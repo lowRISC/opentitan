@@ -2496,8 +2496,10 @@ module entropy_src_core import entropy_src_pkg::*; #(
   // let it stay in the FIFO until the SHA engine has picked it up, as verification has no way
   // of knowing if a word will get stalled by SHA backpressure.  This is not a problem however
   // as the reset is only important for clearing 32-bit half-SHA-words.
+  // The clear starts in the cycle the SHA engine picks the word up, so that the FIFO never accepts
+  // a FW_OV_WR_DATA write that the clear would then drop.
   assign pfifo_precon_clr = fw_ov_mode_entropy_insert ?
-                            ~es_enable_fo[10] & ~pfifo_precon_not_empty :
+                            ~es_enable_fo[10] & (~pfifo_precon_not_empty | pfifo_precon_pop) :
                             ~es_delayed_enable & ~pfifo_precon_not_empty;
 
   assign pfifo_precon_pop = (pfifo_cond_push && sha3_msgfifo_ready);
