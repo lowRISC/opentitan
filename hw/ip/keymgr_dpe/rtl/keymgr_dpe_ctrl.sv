@@ -417,10 +417,10 @@ module keymgr_dpe_ctrl
   ) u_cnt (
     .clk_i,
     .rst_ni,
-    .clr_i(op_ack | random_ack),
+    .clr_i(random_ack),
     .set_i('0),
     .set_cnt_i('0),
-    .incr_en_i(op_update | random_req),
+    .incr_en_i(random_req),
     .decr_en_i(1'b0),
     .step_i(EntropyRndWidth'(1'b1)),
     .commit_i(1'b1),
