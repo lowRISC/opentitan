@@ -335,7 +335,7 @@ module chip_earlgrey_cw340 #(
   /////////////////////////
 
   // Only signals going to non-custom pads need to be tied off.
-  logic [67:0] unused_sig;
+  logic [68:0] unused_sig;
   //////////////////////
   // Padring Instance //
   //////////////////////

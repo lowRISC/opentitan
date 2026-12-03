@@ -16,6 +16,7 @@ package pad_orient_pkg;
   parameter pad_orient_e DioPadCc1PadOrient            = OrientH;
   parameter pad_orient_e DioPadCc2PadOrient            = OrientH;
   parameter pad_orient_e DioPadRramAnalogPadOrient     = OrientH;
+  parameter pad_orient_e DioPadAstMiscPadOrient        = OrientH;
   parameter pad_orient_e MioPadSpiHostD0PadOrient      = OrientH;
   parameter pad_orient_e MioPadSpiHostD1PadOrient      = OrientH;
   parameter pad_orient_e MioPadSpiHostD2PadOrient      = OrientH;

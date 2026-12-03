@@ -16537,6 +16537,15 @@
         port_type: inout
       }
       {
+        name: AST_MISC
+        type: InputStd
+        bank: VCC
+        connection: manual
+        desc: AST related test signal
+        idx: 7
+        port_type: inout
+      }
+      {
         name: SPI_HOST_D0
         type: BidirStr
         bank: VIOA
@@ -20776,7 +20785,7 @@
         inouts: 2
         inputs: 0
         outputs: 0
-        pads: 7
+        pads: 8
       }
       muxed:
       {
@@ -21121,6 +21130,7 @@
           CC1
           CC2
           RRAM_ANALOG
+          AST_MISC
           USB_P
           USB_N
         ]

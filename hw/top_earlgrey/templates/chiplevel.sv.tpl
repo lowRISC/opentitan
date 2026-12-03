@@ -756,6 +756,9 @@ module chip_${top["name"]}_${target["name"]} #(
   assign manual_out_rram_analog = 1'b0;
   assign manual_oe_rram_analog = 1'b0;
 
+  assign manual_out_ast_misc = 1'b0;
+  assign manual_oe_ast_misc = 1'b0;
+
   // Enable schmitt trigger on the POR pads for better signal integrity.
   assign manual_attr_por_n  = '{schmitt_en: 1'b1, pull_en: 1'b1, pull_select: 1'b1, default: '0};
   assign manual_attr_pora_n = '{schmitt_en: 1'b1, pull_en: 1'b1, pull_select: 1'b1, default: '0};
@@ -777,11 +780,15 @@ module chip_${top["name"]}_${target["name"]} #(
   // These pad attributes are currently tied off permanently (these are supply pads).
   assign manual_attr_rram_analog = '0;
 
+  // The AST_MISC pad has fixed pull-down.
+  assign manual_attr_ast_misc = '{pull_en: 1'b1, pull_select: 1'b0, default: '0};
+
   logic unused_manual_sigs;
   assign unused_manual_sigs = ^{
     manual_in_cc2,
     manual_in_cc1,
-    manual_in_rram_analog
+    manual_in_rram_analog,
+    manual_in_ast_misc
   };
 
   ///////////////////////////////
