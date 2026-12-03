@@ -2,24 +2,29 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-interface alert_if(input clk, input rst_n);
+interface alert_if
+  import prim_alert_pkg::alert_tx_t, prim_alert_pkg::alert_rx_t;
+(
+  input wire            clk,
+  input wire            rst_n,
+
+  inout wire alert_tx_t alert_tx,
+  inout wire alert_rx_t alert_rx
+);
   import uvm_pkg::*;
 
-  wire prim_alert_pkg::alert_tx_t alert_tx;
-  wire prim_alert_pkg::alert_rx_t alert_rx;
-
-  prim_alert_pkg::alert_tx_t alert_tx_sync_dly2; // sync alert_tx 2 clk cycle delay flop
-  prim_alert_pkg::alert_tx_t alert_tx_sync_dly1; // sync alert_tx 1 clk cycle delay flop
+  alert_tx_t alert_tx_sync_dly2; // sync alert_tx 2 clk cycle delay flop
+  alert_tx_t alert_tx_sync_dly1; // sync alert_tx 1 clk cycle delay flop
   // final alert_tx value depends if on async and host mode
-  prim_alert_pkg::alert_tx_t alert_tx_final;
+  alert_tx_t alert_tx_final;
 
-  prim_alert_pkg::alert_rx_t alert_rx_sync_dly2; // sync alert_rx 2 clk cycle delay flop
-  prim_alert_pkg::alert_rx_t alert_rx_sync_dly1; // sync alert_rx 1 clk cycle delay flop
+  alert_rx_t alert_rx_sync_dly2; // sync alert_rx 2 clk cycle delay flop
+  alert_rx_t alert_rx_sync_dly1; // sync alert_rx 1 clk cycle delay flop
   // final alert_rx value depends if on async and device mode
-  prim_alert_pkg::alert_rx_t alert_rx_final;
+  alert_rx_t alert_rx_final;
 
-  prim_alert_pkg::alert_tx_t alert_tx_int; // internal alert_tx
-  prim_alert_pkg::alert_rx_t alert_rx_int; // internal alert_rx
+  alert_tx_t alert_tx_int; // internal alert_tx
+  alert_rx_t alert_rx_int; // internal alert_rx
 
   wire                    async_clk;
   bit                     is_async;

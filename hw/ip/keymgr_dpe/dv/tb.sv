@@ -36,8 +36,8 @@ module tb;
   assign interrupts = NUM_MAX_INTERRUPTS'(intr_op_done);
 
   // Alert interface to keymgr_dpe
-  prim_alert_pkg::alert_rx_t [NumAlerts-1:0] alert_rx;
-  prim_alert_pkg::alert_tx_t [NumAlerts-1:0] alert_tx;
+  wire prim_alert_pkg::alert_rx_t [NumAlerts-1:0] alert_rx;
+  wire prim_alert_pkg::alert_tx_t [NumAlerts-1:0] alert_tx;
 
   clk_rst_if      clk_rst_if (.clk(clk), .rst_n(rst_n));
   rst_shadowed_if rst_shadowed_if (.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
@@ -47,8 +47,15 @@ module tb;
   // For now, instantiate KMAC interface as OTBN until we get a new HKDF agent. Tracked in #32188.
   kmac_app_if     otbn_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
-  alert_if        alert_if[NumAlerts] (.clk(clk), .rst_n(rst_n));
   tl_if           tl_if (.clk(clk), .rst_n(rst_n));
+  for (genvar k = 0; k < NumAlerts; k++) begin : gen_alert_if
+    alert_if alert_if (
+      .clk      (clk),
+      .rst_n    (rst_n),
+      .alert_tx (alert_tx[k]),
+      .alert_rx (alert_rx[k])
+    );
+  end
 
   clk_rst_if      edn_clk_rst_if (.clk(edn_clk), .rst_n(edn_rst_n));
   push_pull_if #(.DeviceDataWidth(EDN_DATA_WIDTH)) edn_if (.clk(edn_clk), .rst_n(edn_rst_n));
@@ -112,11 +119,9 @@ module tb;
 
   // Connect alert pins to alert interface and register VIFs in config_db
   for (genvar i = 0; i < NumAlerts; i++) begin : gen_connect_alert_if
-    assign alert_if[i].alert_tx = alert_tx[i];
-    assign alert_rx[i] = alert_if[i].alert_rx;
     initial begin
       automatic string agent_path = $sformatf("*.env.m_alert_agent_%0s", LIST_OF_ALERTS[i]);
-      uvm_config_db#(virtual alert_if)::set(null, agent_path, "vif", alert_if[i]);
+      uvm_config_db#(virtual alert_if)::set(null, agent_path, "vif", gen_alert_if[i].alert_if);
     end
   end
 

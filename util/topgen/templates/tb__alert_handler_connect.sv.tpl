@@ -27,5 +27,5 @@
   hier_str = f"`PD_{module_pd.upper()}_HIER"
 %>\
   % endif
-assign alert_if[${loop.index}].alert_tx = ${hier_str}.u_${inst_name}.alert_tx_o[${index}];
+assign gen_alert_if[${loop.index}].alert_if.alert_tx = ${hier_str}.u_${inst_name}.alert_tx_o[${index}];
 % endfor
