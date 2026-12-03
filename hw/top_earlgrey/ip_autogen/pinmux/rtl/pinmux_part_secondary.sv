@@ -59,10 +59,6 @@ module pinmux_part_secondary
     end
   end
 
-  // No MIO peripheral input is muxed in this partition.
-  logic unused_mio_mux_all;
-  assign unused_mio_mux_all = ^mio_mux;
-
   //////////////////////
   // MIO Output Muxes //
   //////////////////////
@@ -97,10 +93,6 @@ module pinmux_part_secondary
       assign unused_mio_outsel = ^p2s_i.reg2hw.mio_outsel[k];
     end
   end
-
-  // No MIO pad is muxed in this partition.
-  logic unused_periph_out;
-  assign unused_periph_out = ^{periph_data, periph_oe};
 
   // Forward the raw inputs and result to the other partition.
   assign s2p_o.periph_data = periph_to_mio_i;

@@ -651,6 +651,17 @@ def get_partitions_of(module: ConfigT) -> List[str]:
     return [PART_PRIMARY]
 
 
+def get_pinmux_cio_partition(top: ConfigT, domain: str) -> str:
+    '''Return the pinmux partition connecting the CIOs of a power domain.
+
+    This is the pinmux partition residing in the given domain. If both or no partitions are in this
+    domain, the primary partition connects the CIOs. In the latter case the CIOs cross the power
+    domains.
+    '''
+    partitions = get_module_partitions(find_module(top['module'], 'pinmux'), domain)
+    return partitions[0] if len(partitions) == 1 else PART_PRIMARY
+
+
 def get_conns_for(end_point: ConfigT, key: str) -> List[Tuple[str, ConfigT]]:
     '''Return (partition, connections) for every partition a `key` describes.
 

@@ -471,8 +471,9 @@ def _gen_mio_periphs(top: ConfigT) -> Tuple[List[Dict], List[Dict]]:
     INSEL/OUTSEL index. Each dict has the keys name, pads, partition, and optionally default_pad
     (pad index) or default_const (raw value) if the top defines a default muxing option. pads lists
     the indices of the MIO pads the signal can be muxed to. An empty list means all MIO pads.
-    partition defines in which pinmux partition the muxing logic is placed. The pinmux template
-    checks the values."""
+    partition defines in which pinmux partition the muxing logic is placed. An input with an empty
+    follower or a follower handled by the other partition is muxed in both partitions. The pinmux
+    template checks the values."""
 
     pinmux = top["pinmux"]
     mio_pad_idx = {pad['name']: pad['idx'] for pad in top['pinout']['pads']
@@ -489,10 +490,18 @@ def _gen_mio_periphs(top: ConfigT) -> Tuple[List[Dict], List[Dict]]:
         pads = [mio_pad_idx[pad] for pad in io['pads'] if pad in mio_pad_idx]
 
         name = _pinmux_io_name(io)
-        # TODO: For now the primary partition handles all CIOs.
-        part = lib.PART_PRIMARY
-        periph_in = {'name': name, 'pads': pads, 'partition': part}
-        periph_out = {'name': name, 'pads': pads, 'partition': part}
+        io_partition = lib.get_pinmux_cio_partition(top, io['domain'])
+        # If a CIO has a follower, the input is also muxed in the partition of its follower. An
+        # empty follower muxes it in both partitions.
+        input_partition = io_partition
+        if io.get('follower') == '':
+            input_partition = lib.PART_BOTH
+        elif 'follower' in io:
+            follower_partition = lib.get_pinmux_cio_partition(top, io['follower_domain'])
+            if follower_partition != io_partition:
+                input_partition = lib.PART_BOTH
+        periph_in = {'name': name, 'pads': pads, 'partition': input_partition}
+        periph_out = {'name': name, 'pads': pads, 'partition': io_partition}
 
         default = io.get('default')
         if isinstance(default, str):
@@ -531,9 +540,10 @@ def _get_dio_pads(top: ConfigT) -> List[Tuple[Dict, Optional[Dict]]]:
 def _gen_dio_partitions(top: ConfigT) -> List[Tuple[str, str]]:
     """For each DIO get the pinmux partition to which the peripheral is connected.
 
-    Returns a list of (name, partition) tuples ordered by the DIO index."""
-    # TODO: For now the primary partition handles all CIOs.
-    return [(_pinmux_io_name(io), lib.PART_PRIMARY) for io, _ in _get_dio_pads(top)]
+    Returns a list of (name, partition) tuples ordered by the DIO index. A DIO connects to a single
+    peripheral, manual DIOs included, so the peripheral defines the partition of the DIO."""
+    return [(_pinmux_io_name(io), lib.get_pinmux_cio_partition(top, io['domain']))
+            for io, _ in _get_dio_pads(top)]
 
 
 def _gen_pad_attr_resvals(

@@ -12,6 +12,13 @@ feature_info['has_rstmgr']        = lib.find_module(top['module'], 'rstmgr') is 
 feature_info['has_gpio']          = lib.find_module(top['module'], 'gpio') is not None
 feature_info['has_usb']           = lib.find_module(top['module'], 'usbdev') is not None
 
+## The power domains holding a pinmux partition.
+feature_info['pinmux_domains'] = []
+if feature_info['has_pinmux']:
+  pinmux = lib.find_module(top['module'], 'pinmux')
+  feature_info['pinmux_domains'] = [d for d in top['power']['domains']
+                                    if lib.get_module_partitions(pinmux, d)]
+
 feature_info['ast_is_internal'] = False
 if feature_info['has_ast']:
   ast = lib.find_module(top['module'], 'ast')

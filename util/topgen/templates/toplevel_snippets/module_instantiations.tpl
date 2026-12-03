@@ -7,7 +7,9 @@
 <%from topgen.merge import alert_handler_signals%>\
 <%page args="top, feature_info, domain"/>\
 <%
-if lib.find_module(top["module"], "pinmux").get("domain") == domain:
+## The CIOs of a power domain without a pinmux partition cross the power domains to the primary
+## pinmux partition.
+if domain in feature_info["pinmux_domains"]:
   cio_suffix_o, cio_suffix_i = ("", "")
 else:
   cio_suffix_o, cio_suffix_i = ("_o", "_i")
@@ -188,12 +190,13 @@ else:
     .intr_src_i(${prefix}intr_vector)
 % elif m.get("template_type") == "pinmux":
 <%
-  ## For now topgen assigns all CIOs to the primary partition, so only the primary partition
-  ## connects the CIO signals. The secondary partition is tied off. The use of periph_conn ensures both
-  ## partitions will use the same naming and tie-off values once both partitions are connected.
+  ## The partition handling the CIOs of this domain connects to the CIO vectors. If both pinmux
+  ## partitions reside in the same domain, all CIOs connect to the primary partition. The secondary
+  ## partition is tied off in this case.
   is_pinmux_primary = partition == lib.PART_PRIMARY
+  pinmux_connects_cios = lib.get_pinmux_cio_partition(top, domain) == partition
   def periph_conn(cio, tie_off):
-    return cio if is_pinmux_primary else tie_off
+    return cio if pinmux_connects_cios else tie_off
 %>\
 
     .periph_to_mio_i   (${periph_conn("mio_d2p", "'0")}),
