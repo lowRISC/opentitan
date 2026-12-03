@@ -96,7 +96,9 @@ Clock frequencies:
 ## Target Reset Detector pads
 
 The Target Reset Detector observes SCL and SDA through its own inputs, `rstdet_scl` and `rstdet_sda` (see the [Integration Notes](integration_notes.md#target-reset-detector)).
-Where these inputs are connected through a pin multiplexer, software must route them to the same pads as `scl` and `sda` before the detector is activated.
+Where these inputs are connected through a pin multiplexer, they must observe the same pads as `scl` and `sda` before the detector is activated.
+If the integration defines them as pinmux followers of `scl` and `sda`, as `top_earlgrey` does, the hardware ensures this and they have no input select of their own.
+Otherwise software must route them to the same pads.
 
 # IBI Payload Fetching
 
