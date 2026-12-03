@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "sw/device/lib/testing/test_framework/ottf_macros.h"
+#include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
 
 // -----------------------------------------------------------------------------
 
@@ -77,44 +78,44 @@ save_current_sp_to_tcb:
   .type handler_exception, @function
 handler_exception:
   // Save all registers to the stack.
-  addi sp, sp, -OTTF_CONTEXT_SIZE
-  sw   ra,  1 * OTTF_WORD_SIZE(sp)
-  sw   t0,  2 * OTTF_WORD_SIZE(sp)
-  sw   t1,  3 * OTTF_WORD_SIZE(sp)
-  sw   t2,  4 * OTTF_WORD_SIZE(sp)
-  sw   s0,  5 * OTTF_WORD_SIZE(sp)
-  sw   s1,  6 * OTTF_WORD_SIZE(sp)
-  sw   a0,  7 * OTTF_WORD_SIZE(sp)
-  sw   a1,  8 * OTTF_WORD_SIZE(sp)
-  sw   a2,  9 * OTTF_WORD_SIZE(sp)
-  sw   a3, 10 * OTTF_WORD_SIZE(sp)
-  sw   a4, 11 * OTTF_WORD_SIZE(sp)
-  sw   a5, 12 * OTTF_WORD_SIZE(sp)
-  sw   a6, 13 * OTTF_WORD_SIZE(sp)
-  sw   a7, 14 * OTTF_WORD_SIZE(sp)
-  sw   s2, 15 * OTTF_WORD_SIZE(sp)
-  sw   s3, 16 * OTTF_WORD_SIZE(sp)
-  sw   s4, 17 * OTTF_WORD_SIZE(sp)
-  sw   s5, 18 * OTTF_WORD_SIZE(sp)
-  sw   s6, 19 * OTTF_WORD_SIZE(sp)
-  sw   s7, 20 * OTTF_WORD_SIZE(sp)
-  sw   s8, 21 * OTTF_WORD_SIZE(sp)
-  sw   s9, 22 * OTTF_WORD_SIZE(sp)
-  sw  s10, 23 * OTTF_WORD_SIZE(sp)
-  sw  s11, 24 * OTTF_WORD_SIZE(sp)
-  sw   t3, 25 * OTTF_WORD_SIZE(sp)
-  sw   t4, 26 * OTTF_WORD_SIZE(sp)
-  sw   t5, 27 * OTTF_WORD_SIZE(sp)
-  sw   t6, 28 * OTTF_WORD_SIZE(sp)
+  addi sp, sp, -OTTF_TRAPFRAME_SIZE
+  sw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
+  sw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
+  sw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
+  sw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
+  sw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
+  sw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
+  sw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
+  sw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
+  sw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
+  sw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
+  sw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
+  sw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
+  sw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
+  sw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
+  sw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
+  sw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
+  sw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
+  sw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
+  sw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
+  sw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
+  sw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
+  sw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
+  sw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
+  sw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
+  sw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
+  sw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
+  sw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
+  sw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
 
   // Save MSTATUS for the MPIE bit.
   csrr t0, mstatus
-  sw t0, 29 * OTTF_WORD_SIZE(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
 
   // Save MEPC to the stack after updating it to the next instruction (since
   // this is a synchronous IRQ).
   jal compute_mepc_on_synchronous_irq
-  sw t0, 0(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
 
   // Store stack pointer to current TCB (only if concurrency is enabled, i.e.,
   // the test that triggers this is running as a FreeRTOS task).
@@ -138,44 +139,44 @@ handler_exception:
   .type handler_irq_software, @function
 handler_irq_software:
   // Save all registers to the stack.
-  addi sp, sp, -OTTF_CONTEXT_SIZE
-  sw   ra,  1 * OTTF_WORD_SIZE(sp)
-  sw   t0,  2 * OTTF_WORD_SIZE(sp)
-  sw   t1,  3 * OTTF_WORD_SIZE(sp)
-  sw   t2,  4 * OTTF_WORD_SIZE(sp)
-  sw   s0,  5 * OTTF_WORD_SIZE(sp)
-  sw   s1,  6 * OTTF_WORD_SIZE(sp)
-  sw   a0,  7 * OTTF_WORD_SIZE(sp)
-  sw   a1,  8 * OTTF_WORD_SIZE(sp)
-  sw   a2,  9 * OTTF_WORD_SIZE(sp)
-  sw   a3, 10 * OTTF_WORD_SIZE(sp)
-  sw   a4, 11 * OTTF_WORD_SIZE(sp)
-  sw   a5, 12 * OTTF_WORD_SIZE(sp)
-  sw   a6, 13 * OTTF_WORD_SIZE(sp)
-  sw   a7, 14 * OTTF_WORD_SIZE(sp)
-  sw   s2, 15 * OTTF_WORD_SIZE(sp)
-  sw   s3, 16 * OTTF_WORD_SIZE(sp)
-  sw   s4, 17 * OTTF_WORD_SIZE(sp)
-  sw   s5, 18 * OTTF_WORD_SIZE(sp)
-  sw   s6, 19 * OTTF_WORD_SIZE(sp)
-  sw   s7, 20 * OTTF_WORD_SIZE(sp)
-  sw   s8, 21 * OTTF_WORD_SIZE(sp)
-  sw   s9, 22 * OTTF_WORD_SIZE(sp)
-  sw  s10, 23 * OTTF_WORD_SIZE(sp)
-  sw  s11, 24 * OTTF_WORD_SIZE(sp)
-  sw   t3, 25 * OTTF_WORD_SIZE(sp)
-  sw   t4, 26 * OTTF_WORD_SIZE(sp)
-  sw   t5, 27 * OTTF_WORD_SIZE(sp)
-  sw   t6, 28 * OTTF_WORD_SIZE(sp)
+  addi sp, sp, -OTTF_TRAPFRAME_SIZE
+  sw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
+  sw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
+  sw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
+  sw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
+  sw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
+  sw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
+  sw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
+  sw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
+  sw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
+  sw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
+  sw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
+  sw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
+  sw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
+  sw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
+  sw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
+  sw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
+  sw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
+  sw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
+  sw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
+  sw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
+  sw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
+  sw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
+  sw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
+  sw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
+  sw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
+  sw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
+  sw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
+  sw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
 
   // Save MSTATUS for the MPIE bit.
   csrr t0, mstatus
-  sw t0, 29 * OTTF_WORD_SIZE(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
 
   // Save MEPC to the stack.
   // NOTE: this IRQ is asynchronous, therefore, we do not need to modify MEPC.
   csrr t0, mepc
-  sw t0, 0(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
 
   // Store stack pointer to current TCB (only if concurrency is enabled, i.e.,
   // the test that triggers this is running as a FreeRTOS task).
@@ -199,44 +200,44 @@ handler_irq_software:
   .type handler_irq_timer, @function
 handler_irq_timer:
   // Save all registers to the stack.
-  addi sp, sp, -OTTF_CONTEXT_SIZE
-  sw   ra,  1 * OTTF_WORD_SIZE(sp)
-  sw   t0,  2 * OTTF_WORD_SIZE(sp)
-  sw   t1,  3 * OTTF_WORD_SIZE(sp)
-  sw   t2,  4 * OTTF_WORD_SIZE(sp)
-  sw   s0,  5 * OTTF_WORD_SIZE(sp)
-  sw   s1,  6 * OTTF_WORD_SIZE(sp)
-  sw   a0,  7 * OTTF_WORD_SIZE(sp)
-  sw   a1,  8 * OTTF_WORD_SIZE(sp)
-  sw   a2,  9 * OTTF_WORD_SIZE(sp)
-  sw   a3, 10 * OTTF_WORD_SIZE(sp)
-  sw   a4, 11 * OTTF_WORD_SIZE(sp)
-  sw   a5, 12 * OTTF_WORD_SIZE(sp)
-  sw   a6, 13 * OTTF_WORD_SIZE(sp)
-  sw   a7, 14 * OTTF_WORD_SIZE(sp)
-  sw   s2, 15 * OTTF_WORD_SIZE(sp)
-  sw   s3, 16 * OTTF_WORD_SIZE(sp)
-  sw   s4, 17 * OTTF_WORD_SIZE(sp)
-  sw   s5, 18 * OTTF_WORD_SIZE(sp)
-  sw   s6, 19 * OTTF_WORD_SIZE(sp)
-  sw   s7, 20 * OTTF_WORD_SIZE(sp)
-  sw   s8, 21 * OTTF_WORD_SIZE(sp)
-  sw   s9, 22 * OTTF_WORD_SIZE(sp)
-  sw  s10, 23 * OTTF_WORD_SIZE(sp)
-  sw  s11, 24 * OTTF_WORD_SIZE(sp)
-  sw   t3, 25 * OTTF_WORD_SIZE(sp)
-  sw   t4, 26 * OTTF_WORD_SIZE(sp)
-  sw   t5, 27 * OTTF_WORD_SIZE(sp)
-  sw   t6, 28 * OTTF_WORD_SIZE(sp)
+  addi sp, sp, -OTTF_TRAPFRAME_SIZE
+  sw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
+  sw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
+  sw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
+  sw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
+  sw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
+  sw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
+  sw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
+  sw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
+  sw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
+  sw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
+  sw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
+  sw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
+  sw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
+  sw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
+  sw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
+  sw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
+  sw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
+  sw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
+  sw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
+  sw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
+  sw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
+  sw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
+  sw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
+  sw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
+  sw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
+  sw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
+  sw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
+  sw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
 
   // Save MSTATUS for the MPIE bit.
   csrr t0, mstatus
-  sw t0, 29 * OTTF_WORD_SIZE(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
 
   // Save MEPC to the stack.
   // NOTE: this IRQ is asynchronous, therefore, we do not need to modify MEPC.
   csrr t0, mepc
-  sw t0, 0(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
 
   // Store stack pointer to current TCB (only if concurrency is enabled, i.e.,
   // the test that triggers this is running as a FreeRTOS task).
@@ -260,44 +261,44 @@ handler_irq_timer:
   .type handler_irq_external, @function
 handler_irq_external:
   // Save all registers to the stack.
-  addi sp, sp, -OTTF_CONTEXT_SIZE
-  sw   ra,  1 * OTTF_WORD_SIZE(sp)
-  sw   t0,  2 * OTTF_WORD_SIZE(sp)
-  sw   t1,  3 * OTTF_WORD_SIZE(sp)
-  sw   t2,  4 * OTTF_WORD_SIZE(sp)
-  sw   s0,  5 * OTTF_WORD_SIZE(sp)
-  sw   s1,  6 * OTTF_WORD_SIZE(sp)
-  sw   a0,  7 * OTTF_WORD_SIZE(sp)
-  sw   a1,  8 * OTTF_WORD_SIZE(sp)
-  sw   a2,  9 * OTTF_WORD_SIZE(sp)
-  sw   a3, 10 * OTTF_WORD_SIZE(sp)
-  sw   a4, 11 * OTTF_WORD_SIZE(sp)
-  sw   a5, 12 * OTTF_WORD_SIZE(sp)
-  sw   a6, 13 * OTTF_WORD_SIZE(sp)
-  sw   a7, 14 * OTTF_WORD_SIZE(sp)
-  sw   s2, 15 * OTTF_WORD_SIZE(sp)
-  sw   s3, 16 * OTTF_WORD_SIZE(sp)
-  sw   s4, 17 * OTTF_WORD_SIZE(sp)
-  sw   s5, 18 * OTTF_WORD_SIZE(sp)
-  sw   s6, 19 * OTTF_WORD_SIZE(sp)
-  sw   s7, 20 * OTTF_WORD_SIZE(sp)
-  sw   s8, 21 * OTTF_WORD_SIZE(sp)
-  sw   s9, 22 * OTTF_WORD_SIZE(sp)
-  sw  s10, 23 * OTTF_WORD_SIZE(sp)
-  sw  s11, 24 * OTTF_WORD_SIZE(sp)
-  sw   t3, 25 * OTTF_WORD_SIZE(sp)
-  sw   t4, 26 * OTTF_WORD_SIZE(sp)
-  sw   t5, 27 * OTTF_WORD_SIZE(sp)
-  sw   t6, 28 * OTTF_WORD_SIZE(sp)
+  addi sp, sp, -OTTF_TRAPFRAME_SIZE
+  sw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
+  sw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
+  sw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
+  sw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
+  sw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
+  sw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
+  sw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
+  sw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
+  sw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
+  sw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
+  sw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
+  sw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
+  sw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
+  sw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
+  sw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
+  sw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
+  sw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
+  sw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
+  sw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
+  sw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
+  sw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
+  sw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
+  sw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
+  sw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
+  sw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
+  sw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
+  sw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
+  sw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
 
   // Save MSTATUS for the MPIE bit.
   csrr t0, mstatus
-  sw t0, 29 * OTTF_WORD_SIZE(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
 
   // Save MEPC to the stack.
   // NOTE: this IRQ is asynchronous, therefore, we do not need to modify MEPC.
   csrr t0, mepc
-  sw t0, 0(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
 
   // Store stack pointer to current TCB (only if concurrency is enabled, i.e.,
   // the test that triggers this is running as a FreeRTOS task).
@@ -321,44 +322,44 @@ handler_irq_external:
   .type handler_irq_internal, @function
 handler_irq_internal:
   // Save all registers to the stack.
-  addi sp, sp, -OTTF_CONTEXT_SIZE
-  sw   ra,  1 * OTTF_WORD_SIZE(sp)
-  sw   t0,  2 * OTTF_WORD_SIZE(sp)
-  sw   t1,  3 * OTTF_WORD_SIZE(sp)
-  sw   t2,  4 * OTTF_WORD_SIZE(sp)
-  sw   s0,  5 * OTTF_WORD_SIZE(sp)
-  sw   s1,  6 * OTTF_WORD_SIZE(sp)
-  sw   a0,  7 * OTTF_WORD_SIZE(sp)
-  sw   a1,  8 * OTTF_WORD_SIZE(sp)
-  sw   a2,  9 * OTTF_WORD_SIZE(sp)
-  sw   a3, 10 * OTTF_WORD_SIZE(sp)
-  sw   a4, 11 * OTTF_WORD_SIZE(sp)
-  sw   a5, 12 * OTTF_WORD_SIZE(sp)
-  sw   a6, 13 * OTTF_WORD_SIZE(sp)
-  sw   a7, 14 * OTTF_WORD_SIZE(sp)
-  sw   s2, 15 * OTTF_WORD_SIZE(sp)
-  sw   s3, 16 * OTTF_WORD_SIZE(sp)
-  sw   s4, 17 * OTTF_WORD_SIZE(sp)
-  sw   s5, 18 * OTTF_WORD_SIZE(sp)
-  sw   s6, 19 * OTTF_WORD_SIZE(sp)
-  sw   s7, 20 * OTTF_WORD_SIZE(sp)
-  sw   s8, 21 * OTTF_WORD_SIZE(sp)
-  sw   s9, 22 * OTTF_WORD_SIZE(sp)
-  sw  s10, 23 * OTTF_WORD_SIZE(sp)
-  sw  s11, 24 * OTTF_WORD_SIZE(sp)
-  sw   t3, 25 * OTTF_WORD_SIZE(sp)
-  sw   t4, 26 * OTTF_WORD_SIZE(sp)
-  sw   t5, 27 * OTTF_WORD_SIZE(sp)
-  sw   t6, 28 * OTTF_WORD_SIZE(sp)
+  addi sp, sp, -OTTF_TRAPFRAME_SIZE
+  sw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
+  sw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
+  sw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
+  sw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
+  sw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
+  sw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
+  sw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
+  sw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
+  sw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
+  sw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
+  sw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
+  sw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
+  sw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
+  sw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
+  sw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
+  sw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
+  sw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
+  sw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
+  sw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
+  sw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
+  sw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
+  sw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
+  sw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
+  sw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
+  sw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
+  sw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
+  sw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
+  sw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
 
   // Save MSTATUS for the MPIE bit.
   csrr t0, mstatus
-  sw t0, 29 * OTTF_WORD_SIZE(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
 
   // Save MEPC to the stack.
   // NOTE: this IRQ is asynchronous, therefore, we do not need to modify MEPC.
   csrr t0, mepc
-  sw t0, 0(sp)
+  sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
 
   // Store stack pointer to current TCB (only if concurrency is enabled, i.e.,
   // the test that triggers this is running as a FreeRTOS task).
@@ -394,43 +395,43 @@ ottf_isr_exit:
 .L_skip_sp_restore:
 
   // Load the correct MEPC for the next instruction in the current task.
-  lw t0, 0(sp)
+  lw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
   csrw mepc, t0
 
   // Load MSTATUS for the MPIE bit.
-  lw  t0, 29 * OTTF_WORD_SIZE(sp)
+  lw  t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
   csrw mstatus, t0
 
   // Restore all registers from the stack.
-  lw   ra,  1 * OTTF_WORD_SIZE(sp)
-  lw   t0,  2 * OTTF_WORD_SIZE(sp)
-  lw   t1,  3 * OTTF_WORD_SIZE(sp)
-  lw   t2,  4 * OTTF_WORD_SIZE(sp)
-  lw   s0,  5 * OTTF_WORD_SIZE(sp)
-  lw   s1,  6 * OTTF_WORD_SIZE(sp)
-  lw   a0,  7 * OTTF_WORD_SIZE(sp)
-  lw   a1,  8 * OTTF_WORD_SIZE(sp)
-  lw   a2,  9 * OTTF_WORD_SIZE(sp)
-  lw   a3, 10 * OTTF_WORD_SIZE(sp)
-  lw   a4, 11 * OTTF_WORD_SIZE(sp)
-  lw   a5, 12 * OTTF_WORD_SIZE(sp)
-  lw   a6, 13 * OTTF_WORD_SIZE(sp)
-  lw   a7, 14 * OTTF_WORD_SIZE(sp)
-  lw   s2, 15 * OTTF_WORD_SIZE(sp)
-  lw   s3, 16 * OTTF_WORD_SIZE(sp)
-  lw   s4, 17 * OTTF_WORD_SIZE(sp)
-  lw   s5, 18 * OTTF_WORD_SIZE(sp)
-  lw   s6, 19 * OTTF_WORD_SIZE(sp)
-  lw   s7, 20 * OTTF_WORD_SIZE(sp)
-  lw   s8, 21 * OTTF_WORD_SIZE(sp)
-  lw   s9, 22 * OTTF_WORD_SIZE(sp)
-  lw  s10, 23 * OTTF_WORD_SIZE(sp)
-  lw  s11, 24 * OTTF_WORD_SIZE(sp)
-  lw   t3, 25 * OTTF_WORD_SIZE(sp)
-  lw   t4, 26 * OTTF_WORD_SIZE(sp)
-  lw   t5, 27 * OTTF_WORD_SIZE(sp)
-  lw   t6, 28 * OTTF_WORD_SIZE(sp)
-  addi sp, sp, OTTF_CONTEXT_SIZE
+  lw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
+  lw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
+  lw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
+  lw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
+  lw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
+  lw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
+  lw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
+  lw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
+  lw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
+  lw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
+  lw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
+  lw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
+  lw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
+  lw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
+  lw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
+  lw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
+  lw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
+  lw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
+  lw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
+  lw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
+  lw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
+  lw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
+  lw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
+  lw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
+  lw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
+  lw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
+  lw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
+  lw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
+  addi sp, sp, OTTF_TRAPFRAME_SIZE
 
   // This exits the ISR completely, and does not return control flow to the ISR
   // that called this sub-routine.
