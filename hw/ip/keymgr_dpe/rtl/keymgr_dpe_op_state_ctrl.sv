@@ -24,22 +24,29 @@ module keymgr_dpe_op_state_ctrl
   // `op_ack_o` signals to the top module that the requested operation is completed
   output logic op_ack_o,
   output logic op_busy_o,
-  // `op_update_o` signals to the keygmr slot MUX that destination slot needs to be updated
+  // `op_update_o` signals to the keymgr slot MUX that destination slot needs to be updated
   output logic op_update_o,
 
+  input logic adv_erase_req_i,
+  input logic kmac_digest_valid_i,
   input logic kmac_done_i,
   input logic erase_done_i,
   output logic adv_en_o,
   output logic gen_en_o,
   output logic erase_en_o,
+  output logic wait_for_digest_o,
+  output logic write_digest_o,
+  output logic verify_digest_o,
+  output logic stall_digest_o,
+  output logic freeze_metadata_o,
 
   output logic op_fsm_err_o
 
 );
 
-  // Encoding generated at commit dab51fc10c using Python 3.12.13 with:
+  // Encoding generated at commit 0d4fa73a2f using Python 3.12.13 with:
   // $ ./util/design/sparse-fsm-encode.py --language=sv \
-  //     --seed 1155716906 --distance 5 --states 5 --bits 9
+  //     --seed 1155716906 --distance 5 --states 8 --bits 10
   //
   // Hamming distance histogram:
   //
@@ -48,28 +55,38 @@ module keymgr_dpe_op_state_ctrl
   //  2: --
   //  3: --
   //  4: --
-  //  5: |||||||||||||||||||| (60.00%)
-  //  6: ||||||||||||| (40.00%)
-  //  7: --
+  //  5: |||||||||||||||||||| (50.00%)
+  //  6: ||||||||||||||||| (42.86%)
+  //  7: || (7.14%)
   //  8: --
   //  9: --
+  // 10: --
   //
   // Minimum Hamming distance: 5
-  // Maximum Hamming distance: 6
-  // Minimum Hamming weight: 3
-  // Maximum Hamming weight: 5
+  // Maximum Hamming distance: 7
+  // Minimum Hamming weight: 2
+  // Maximum Hamming weight: 7
   //
-  localparam int OpStateWidth = 9;
+  localparam int OpStateWidth = 10;
   typedef enum logic [OpStateWidth-1:0] {
-    StIdle = 9'b011001110,
-    StAdv = 9'b010010011,
-    StGen = 9'b101011001,
-    StErase = 9'b110100000,
-    StSingleCycle = 9'b000101101
+    StIdle = 10'b1110111000,
+    StAdvWaitOnKdf = 10'b1111010011,
+    StAdvEraseSlot = 10'b1100101111,
+    StAdvStore = 10'b0000010100,
+    StAdvVerify = 10'b0111001100,
+    StGen = 10'b0101100010,
+    StErase = 10'b0001111001,
+    StSingleCycle = 10'b0010001011
   } state_e;
 
   state_e state_q, state_d;
   `PRIM_FLOP_SPARSE_FSM(u_state_regs, state_d, state_q, state_e, StIdle)
+
+  // Signals all states in which the digest is stalled at the KDF interface (not acknowledged)
+  assign stall_digest_o    = state_q inside {StAdvWaitOnKdf, StAdvEraseSlot, StAdvStore};
+  // Signals all states in which the metadata copy is frozen while the underlying slot
+  // may change
+  assign freeze_metadata_o = state_q inside {StAdvEraseSlot, StAdvStore, StAdvVerify};
 
   logic gen_en;
   assign gen_en_o = gen_en & gen_req_i;
@@ -85,12 +102,17 @@ module keymgr_dpe_op_state_ctrl
 
     gen_en = 1'b0;
     erase_en_o = 1'b0;
+
+    wait_for_digest_o = 1'b0;
+    write_digest_o = 1'b0;
+    verify_digest_o = 1'b0;
+
     op_fsm_err_o = 1'b0;
 
     unique case (state_q)
       StIdle: begin
         unique case (1'b1)
-          adv_req_i: state_d = StAdv;
+          adv_req_i: state_d = StAdvWaitOnKdf;
           gen_req_i: state_d = StGen;
           erase_req_i: state_d = StErase;
           dis_req_i,
@@ -98,6 +120,8 @@ module keymgr_dpe_op_state_ctrl
           load_secondary_req_i: state_d = StSingleCycle;
           default: ;
         endcase
+        // Immediately release the key to the kmac
+        wait_for_digest_o = adv_req_i;
       end
 
       // Disabling and loading root key happen in a single clock cycle in keymgr slot
@@ -111,15 +135,59 @@ module keymgr_dpe_op_state_ctrl
       end
 
       // Advance operation
-      StAdv: begin
+      StAdvWaitOnKdf: begin
         adv_en_o = 1'b1;
         op_busy_o = 1'b1;
-
-        if (kmac_done_i) begin
+        // Indicate that the applied key on the kdf sideload interface
+        // must be held stable.
+        wait_for_digest_o = 1'b1;
+        // If an in-place update is requested (retain_parent == 0) then we need to erase
+        // the parent key first.
+        if (kmac_digest_valid_i) begin
+          if (adv_erase_req_i) begin
+            state_d = StAdvEraseSlot;
+          end else begin
+            state_d = StAdvStore;
+          end
+        end else if (kmac_done_i) begin
+          // The kmac interface signals done without a digest only on an error
           op_ack_o = 1'b1;
-          op_update_o = 1'b1;
           state_d = StIdle;
         end
+      end
+
+      StAdvEraseSlot: begin
+        adv_en_o = 1'b1;
+        op_busy_o = 1'b1;
+        // slots are modified by erasing the old context
+        op_update_o = 1'b1;
+        erase_en_o = 1'b1;
+
+        if (erase_done_i) begin
+          state_d = StAdvStore;
+        end
+      end
+
+      StAdvStore: begin
+        adv_en_o = 1'b1;
+        op_busy_o = 1'b1;
+        // slots are modified by storing the new digest
+        op_update_o = 1'b1;
+        write_digest_o = kmac_digest_valid_i;
+
+        // StAdvStore is a single cycle state and continues unconditionally.
+        state_d = StAdvVerify;
+      end
+
+      StAdvVerify: begin
+        adv_en_o = 1'b1;
+        op_busy_o = 1'b1;
+        op_ack_o = 1'b1;
+
+        verify_digest_o = 1'b1;
+
+        // StAdvVerify is a single cycle state and continues unconditionally.
+        state_d = StIdle;
       end
 
       // Key generation operation
@@ -153,7 +221,7 @@ module keymgr_dpe_op_state_ctrl
         op_busy_o = 1'b1;
       end
 
-    endcase // unique case (adv_state_q)
+    endcase
   end
 
 
