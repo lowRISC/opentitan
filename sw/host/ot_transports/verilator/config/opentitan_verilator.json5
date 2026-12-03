@@ -42,5 +42,9 @@
       "name": "console",
       "alias_of": "0"
     }
+  ],
+  "gpios": [
+    "Iob6", "Iob7", "Iob8", "Iob9", "Iob10", "Iob11", "Iob12",
+    "Ior5", "Ior6", "Ior7", "Ior10", "Ior11", "Ior12", "Ior13",
   ]
 }
