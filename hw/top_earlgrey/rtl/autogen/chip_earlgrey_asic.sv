@@ -21,6 +21,7 @@ module chip_earlgrey_asic #(
   `INOUT_AI CC1, // Manual Pad
   `INOUT_AI CC2, // Manual Pad
   inout RRAM_ANALOG, // Manual Pad
+  inout AST_MISC, // Manual Pad
 
   // Muxed Pads
   inout SPI_HOST_D0, // MIO Pad 0
@@ -272,7 +273,7 @@ module chip_earlgrey_asic #(
   logic [pinmux_reg_pkg::NDioPads-1:0] dio_in;
 
   logic [pinmux_reg_pkg::NMioPads-1:0] mio_in_raw;
-  logic                         [6:0] dio_in_raw;
+  logic                         [7:0] dio_in_raw;
 
   logic unused_mio_in_raw;
   logic unused_dio_in_raw;
@@ -287,6 +288,7 @@ module chip_earlgrey_asic #(
   logic manual_in_cc1, manual_out_cc1, manual_oe_cc1;
   logic manual_in_cc2, manual_out_cc2, manual_oe_cc2;
   logic manual_in_rram_analog, manual_out_rram_analog, manual_oe_rram_analog;
+  logic manual_in_ast_misc, manual_out_ast_misc, manual_oe_ast_misc;
 
   pad_attr_t manual_attr_por_n;
   pad_attr_t manual_attr_pora_n;
@@ -295,6 +297,7 @@ module chip_earlgrey_asic #(
   pad_attr_t manual_attr_cc1;
   pad_attr_t manual_attr_cc2;
   pad_attr_t manual_attr_rram_analog;
+  pad_attr_t manual_attr_ast_misc;
 
   // Power state from AST to USB
   ast_pkg::ast_pwst_t ast_pwst_h;
@@ -318,11 +321,12 @@ module chip_earlgrey_asic #(
   padring #(
     // Padring specific counts may differ from pinmux config due
     // to custom, stubbed or added pads.
-    .NDioPads(7),
+    .NDioPads(8),
     .NMioPads(61),
     .PhysicalPads(1),
     .NIoBanks(int'(IoBankCount)),
     .DioScanRole ({
+      scan_role_pkg::DioPadAstMiscScanRole,
       scan_role_pkg::DioPadRramAnalogScanRole,
       scan_role_pkg::DioPadCc2ScanRole,
       scan_role_pkg::DioPadCc1ScanRole,
@@ -395,6 +399,7 @@ module chip_earlgrey_asic #(
       scan_role_pkg::MioPadSpiHostD0ScanRole
     }),
     .DioPadOrient ({
+      pad_orient_pkg::DioPadAstMiscPadOrient,
       pad_orient_pkg::DioPadRramAnalogPadOrient,
       pad_orient_pkg::DioPadCc2PadOrient,
       pad_orient_pkg::DioPadCc1PadOrient,
@@ -467,6 +472,7 @@ module chip_earlgrey_asic #(
       pad_orient_pkg::MioPadSpiHostD0PadOrient
     }),
     .DioPadBank ({
+      IoBankVcc, // AST_MISC
       IoBankVcc, // RRAM_ANALOG
       IoBankAvcc, // CC2
       IoBankAvcc, // CC1
@@ -539,6 +545,7 @@ module chip_earlgrey_asic #(
       IoBankVioa  // SPI_HOST_D0
     }),
     .DioPadType ({
+      InputStd, // AST_MISC
       AnalogIn0, // RRAM_ANALOG
       BidirTol, // CC2
       BidirTol, // CC1
@@ -619,6 +626,7 @@ module chip_earlgrey_asic #(
 
     // Chip IOs
     .dio_pad_io ({
+      AST_MISC,
       RRAM_ANALOG,
 `ifdef ANALOGSIM
       '0,
@@ -710,6 +718,7 @@ module chip_earlgrey_asic #(
 
     // Core-facing
     .dio_in_o ({
+        manual_in_ast_misc,
         manual_in_rram_analog,
         manual_in_cc2,
         manual_in_cc1,
@@ -719,6 +728,7 @@ module chip_earlgrey_asic #(
         manual_in_por_n
       }),
     .dio_out_i ({
+        manual_out_ast_misc,
         manual_out_rram_analog,
         manual_out_cc2,
         manual_out_cc1,
@@ -728,6 +738,7 @@ module chip_earlgrey_asic #(
         manual_out_por_n
       }),
     .dio_oe_i ({
+        manual_oe_ast_misc,
         manual_oe_rram_analog,
         manual_oe_cc2,
         manual_oe_cc1,
@@ -737,6 +748,7 @@ module chip_earlgrey_asic #(
         manual_oe_por_n
       }),
     .dio_attr_i ({
+        manual_attr_ast_misc,
         manual_attr_rram_analog,
         manual_attr_cc2,
         manual_attr_cc1,
@@ -826,6 +838,9 @@ module chip_earlgrey_asic #(
   assign manual_out_rram_analog = 1'b0;
   assign manual_oe_rram_analog = 1'b0;
 
+  assign manual_out_ast_misc = 1'b0;
+  assign manual_oe_ast_misc = 1'b0;
+
   // Enable schmitt trigger on the POR pads for better signal integrity.
   assign manual_attr_por_n  = '{schmitt_en: 1'b1, pull_en: 1'b1, pull_select: 1'b1, default: '0};
   assign manual_attr_pora_n = '{schmitt_en: 1'b1, pull_en: 1'b1, pull_select: 1'b1, default: '0};
@@ -848,11 +863,15 @@ module chip_earlgrey_asic #(
   logic rram_analog_pd_en;
   assign manual_attr_rram_analog = '{pull_en: rram_analog_pd_en, pull_select: 1'b0, default: '0};
 
+  // The AST_MISC pad has fixed pull-down.
+  assign manual_attr_ast_misc = '{pull_en: 1'b1, pull_select: 1'b0, default: '0};
+
   logic unused_manual_sigs;
   assign unused_manual_sigs = ^{
     manual_in_cc2,
     manual_in_cc1,
-    manual_in_rram_analog
+    manual_in_rram_analog,
+    manual_in_ast_misc
   };
 
   ///////////////////////////////
