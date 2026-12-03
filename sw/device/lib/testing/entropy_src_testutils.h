@@ -40,6 +40,8 @@ status_t entropy_src_testutils_route_next_seed_to_firmware(
 
 /**
  * Drain the `entropy_src` FW override mode observe FIFO.
+ *
+ * @param entropy_src Entropy source handle.
  */
 OT_WARN_UNUSED_RESULT
 status_t entropy_src_testutils_drain_observe_fifo(
@@ -57,17 +59,20 @@ status_t entropy_src_testutils_wait_for_state(
 
 /**
  * Disables all entropy source health tests.
+ *
+ * @param entropy_src Entropy source handle.
  */
 OT_WARN_UNUSED_RESULT
 status_t entropy_src_testutils_disable_health_tests(
     dif_entropy_src_t *entropy_src);
 
 /**
- * Calculates CRC32 over the configured entropy_src health test and alert
- * thresholds.
+ * Calculates CRC32 over relevant registers of the entropy_src configuration.
  *
  * Note: To obtain the digest value ROM expects to read from OTP, kErrorOk needs
  * to be XORed with the return value of this function.
+ *
+ * @param entropy_src Entropy source handle.
  */
 OT_WARN_UNUSED_RESULT
 uint32_t entropy_src_config_crc32(dif_entropy_src_t *entropy_src);

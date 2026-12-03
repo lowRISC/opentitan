@@ -16,7 +16,8 @@ extern "C" {
 
 /**
  * Compare the CRC32 of the configuration registers with the boot-time / bypass
- * mode or FIPS / CC compliant value in OTP.
+ * mode or FIPS / CC compliant value in OTP if the OTP value is programmed,
+ * i.e., non zero.
  *
  * This function does not check the CRC32 in TEST_UNLOCKED* life cycle states to
  * allow a test program to configure the entropy src before transitioning to

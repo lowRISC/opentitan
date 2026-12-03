@@ -102,6 +102,15 @@ uint32_t entropy_src_config_crc32(dif_entropy_src_t *entropy_src) {
   uint32_t ctx;
   crc32_init(&ctx);
 
+  // CONF register.
+  crc32_add32(&ctx, mmio_region_read32(entropy_src->base_addr,
+                                       ENTROPY_SRC_CONF_REG_OFFSET));
+
+  // HEALTH_TEST_WINDOWS register.
+  crc32_add32(&ctx,
+              mmio_region_read32(entropy_src->base_addr,
+                                 ENTROPY_SRC_HEALTH_TEST_WINDOWS_REG_OFFSET));
+
   // Health test thresholds.
   crc32_add32(&ctx,
               mmio_region_read32(entropy_src->base_addr,
@@ -118,21 +127,6 @@ uint32_t entropy_src_config_crc32(dif_entropy_src_t *entropy_src) {
   crc32_add32(&ctx,
               mmio_region_read32(entropy_src->base_addr,
                                  ENTROPY_SRC_ADAPTPS_THRESHOLD_REG_OFFSET));
-  crc32_add32(&ctx,
-              mmio_region_read32(entropy_src->base_addr,
-                                 ENTROPY_SRC_BUCKET_THRESHOLD_REG_OFFSET));
-  crc32_add32(&ctx,
-              mmio_region_read32(entropy_src->base_addr,
-                                 ENTROPY_SRC_MARKOV_HI_THRESHOLD_REG_OFFSET));
-  crc32_add32(&ctx,
-              mmio_region_read32(entropy_src->base_addr,
-                                 ENTROPY_SRC_MARKOV_LO_THRESHOLD_REG_OFFSET));
-  crc32_add32(&ctx,
-              mmio_region_read32(entropy_src->base_addr,
-                                 ENTROPY_SRC_EXTHT_HI_THRESHOLD_REG_OFFSET));
-  crc32_add32(&ctx,
-              mmio_region_read32(entropy_src->base_addr,
-                                 ENTROPY_SRC_EXTHT_LO_THRESHOLD_REG_OFFSET));
 
   // Alert threshold.
   crc32_add32(&ctx, mmio_region_read32(entropy_src->base_addr,
