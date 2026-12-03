@@ -186,6 +186,9 @@ status_t manuf_individualize_device_partition_expected_read(
  * The ROT_CREATOR_AUTH_CODESIGN partition contains the first stage
  * (ROM->ROM_EXT) secure boot public keys.
  *
+ * If the partition is already locked, the image values are still checked,
+ * but the lock is skipped.
+ *
  * @param otp_ctrl OTP controller instance.
  * @return OK_STATUS if the ROT_CREATOR_AUTH_CODESIGN partition has been locked.
  */
@@ -207,6 +210,9 @@ status_t manuf_individualize_device_rot_creator_auth_codesign_check(
  *
  * The ROT_CREATOR_AUTH_STATE partition contains the first stage
  * (ROM->ROM_EXT) secure boot public key validity states.
+ *
+ * If the partition is already locked, the image values are still checked,
+ * but the lock is skipped.
  *
  * @param otp_ctrl OTP controller instance.
  * @return OK_STATUS if the ROT_CREATOR_AUTH_STATE partition has been locked.
