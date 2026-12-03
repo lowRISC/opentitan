@@ -71,16 +71,13 @@ class RndtLcStateTest : public RndTest,
   void ExpectHealthCfgCrcCheck(lifecycle_state_t lc_state,
                                uint32_t expected_crc, uint32_t otp_crc) {
     std::vector<std::pair<uint32_t, uint32_t>> regs = {
+        {ENTROPY_SRC_CONF_REG_OFFSET, 0x00990999},
+        {ENTROPY_SRC_HEALTH_TEST_WINDOWS_REG_OFFSET, 0x01800200},
         {ENTROPY_SRC_REPCNT_THRESHOLD_REG_OFFSET, 0xffff},
         {ENTROPY_SRC_REPCNTS_THRESHOLD_REG_OFFSET, 0xffff},
         {ENTROPY_SRC_ADAPTP_HI_THRESHOLD_REG_OFFSET, 0xffff},
         {ENTROPY_SRC_ADAPTP_LO_THRESHOLD_REG_OFFSET, 0x0},
         {ENTROPY_SRC_ADAPTPS_THRESHOLD_REG_OFFSET, 0xffff},
-        {ENTROPY_SRC_BUCKET_THRESHOLD_REG_OFFSET, 0xffff},
-        {ENTROPY_SRC_MARKOV_HI_THRESHOLD_REG_OFFSET, 0xffff},
-        {ENTROPY_SRC_MARKOV_LO_THRESHOLD_REG_OFFSET, 0x0},
-        {ENTROPY_SRC_EXTHT_HI_THRESHOLD_REG_OFFSET, 0xffff},
-        {ENTROPY_SRC_EXTHT_LO_THRESHOLD_REG_OFFSET, 0x0},
         {ENTROPY_SRC_ALERT_THRESHOLD_REG_OFFSET, 0xfffd0002},
     };
     EXPECT_CALL(crc32_, Init(NotNull()));
@@ -104,16 +101,16 @@ class RndtLcStateTest : public RndTest,
 };
 
 TEST_P(RndtLcStateTest, HealthCfgCrcEnabled) {
-  EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET))
-      .WillOnce(Return(kHardenedBoolTrue));
-
   enum {
-    kExpectedCrcValOk = 0xddbce0ed,
+    kExpectedCrcValOk = 0x620fcf04,
     kExpectedCrcValOkOtp = kExpectedCrcValOk ^ kErrorOk,
   };
+  EXPECT_CALL(
+      otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST_OFFSET))
+      .WillOnce(Return(kExpectedCrcValOkOtp));
   ExpectHealthCfgCrcCheck(
       GetParam().lc_state, kExpectedCrcValOk,
-      GetParam().mismatch_crc_vals ? 0 : kExpectedCrcValOkOtp);
+      GetParam().mismatch_crc_vals ? 0xffffffff : kExpectedCrcValOkOtp);
   rom_error_t got =
       rnd_health_config_check(GetParam().lc_state, kHardenedBoolTrue);
   if (GetParam().expect_error_ok) {
@@ -124,8 +121,9 @@ TEST_P(RndtLcStateTest, HealthCfgCrcEnabled) {
 }
 
 TEST_P(RndtLcStateTest, HealthCfgCrcDisabled) {
-  EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET))
-      .WillOnce(Return(kHardenedBoolFalse));
+  EXPECT_CALL(
+      otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST_OFFSET))
+      .WillOnce(Return(0));
 
   EXPECT_EQ(rnd_health_config_check(GetParam().lc_state, kHardenedBoolTrue),
             kErrorOk);

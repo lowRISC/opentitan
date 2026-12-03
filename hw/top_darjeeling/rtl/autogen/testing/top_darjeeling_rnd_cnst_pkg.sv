@@ -113,9 +113,9 @@ package top_darjeeling_rnd_cnst_pkg;
       256'hE78E601C1704C34A6DFD043E96E1EF76D15C0798EF406091D605165216FD3F85,
       256'h58B183F3D37975B4A9524DE21084A9D64BBA835C10B5E29043022273F7AFBF68
     }),
-    78592'({
+    78720'({
       64'h8688686A7D26F94A,
-      4992'h0, // unallocated space
+      5120'h0, // unallocated space
       73536'h0
     }),
     8192'({
@@ -196,12 +196,8 @@ package top_darjeeling_rnd_cnst_pkg;
       32'h0,
       32'h0
     }),
-    2496'({
+    2368'({
       64'h4BEDD6920E68A84C,
-      32'h0,
-      32'h0,
-      32'h0,
-      32'h0,
       32'h0,
       32'h0,
       32'h0,
