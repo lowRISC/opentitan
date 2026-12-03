@@ -603,9 +603,11 @@
           name: "lc_io_div4",
           domain: "Aon"
         },
+        // The escalation receiver takes the same reset as the alert handler's sender, Main's, so
+        // that both ends of the link are reset together, including by a deep sleep.
         rst_esc_ni: {
           name: "lc_io_div4",
-          domain: "Aon"
+          domain: "Main"
         },
         rst_slow_ni: {
           name: "por_aon",

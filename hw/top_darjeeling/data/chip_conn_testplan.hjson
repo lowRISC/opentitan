@@ -797,6 +797,7 @@
             - lc_ctrl's rst_ni
             - otbn's rst_otp_ni
             - otp_ctrl's rst_ni
+            - pwrmgr's rst_esc_ni
             - pwrmgr's rst_lc_ni
             - rv_core_ibex's rst_esc_ni
             - rv_core_ibex's rst_otp_ni
@@ -807,6 +808,7 @@
               "rstmgr_lc_io_d0_lc_ctrl_rst_ni",
               "rstmgr_lc_io_d0_otbn_rst_otp_ni",
               "rstmgr_lc_io_d0_otp_ctrl_rst_ni",
+              "rstmgr_lc_io_d0_pwrmgr_rst_esc_ni",
               "rstmgr_lc_io_d0_rv_core_ibex_rst_esc_ni",
               "rstmgr_lc_io_d0_rv_core_ibex_rst_otp_ni",
               "rstmgr_lc_io_d0_sram_ctrl_main_rst_otp_ni"]

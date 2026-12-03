@@ -4485,7 +4485,7 @@
         rst_esc_ni:
         {
           name: lc_io_div4
-          domain: Aon
+          domain: Main
         }
         rst_slow_ni:
         {
