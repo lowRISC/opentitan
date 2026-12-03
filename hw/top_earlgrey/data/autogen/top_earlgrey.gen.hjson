@@ -21113,6 +21113,7 @@
           rram_macro.rram_analog:
           {
             unused: true
+            tie_value: "'0"
           }
           rram_macro.rram_analog_pd_en:
           {
