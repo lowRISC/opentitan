@@ -197,7 +197,7 @@ static void alert_handler_ping_ok_test(void) {
  * OTTF external NMI internal IRQ handler.
  * This functions overrides the OTTF weak definition.
  */
-void ottf_external_nmi_handler(uint32_t *exc_info) {
+void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   CHECK_DIF_OK(dif_rv_core_ibex_get_nmi_state(
       &rv_core_ibex, (dif_rv_core_ibex_nmi_state_t *)&nmi_state));
 
@@ -216,7 +216,7 @@ void ottf_external_nmi_handler(uint32_t *exc_info) {
  * OTTF external IRQ handler
  * This functions overrides the OTTF weak definition.
  */
-void ottf_external_isr(uint32_t *exc_info) { ext_irq_fired = true; }
+void ottf_external_isr(ottf_trapframe_t *exc_info) { ext_irq_fired = true; }
 
 void init_peripherals(void) {
   CHECK_DIF_OK(dif_rv_core_ibex_init_from_dt(kRvCoreIbexDt, &rv_core_ibex));

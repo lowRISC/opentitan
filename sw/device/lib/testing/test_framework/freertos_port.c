@@ -12,6 +12,7 @@
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/testing/test_framework/FreeRTOSConfig.h"
 #include "sw/device/lib/testing/test_framework/check.h"
+#include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
 
 // NOTE: some of the function names below do NOT, and cannot, conform to the
 // style guide, since they are specific implementations of FreeRTOS defined
@@ -38,7 +39,7 @@ static const uint64_t kTimerDeadline =
     100;  // Counter must reach 100 for an IRQ to be triggered.
 
 // Override the timer ISR to support preemptive context switching.
-void ottf_timer_isr(uint32_t *exc_info) {
+void ottf_timer_isr(ottf_trapframe_t *exc_info) {
   LOG_INFO("Handling timer IQR ...");
   dif_rv_timer_irq_enable_snapshot_t irq_enable_snapshot;
   CHECK_DIF_OK(

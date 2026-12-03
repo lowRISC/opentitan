@@ -10,6 +10,7 @@
 #include "sw/device/lib/dif/dif_pinmux.h"
 #include "sw/device/lib/dif/dif_rstmgr.h"
 #include "sw/device/lib/dif/dif_rv_plic.h"
+#include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
 
 /**
  * Some shared times in microsconds.
@@ -113,6 +114,6 @@ void prepare_for_sysrst(pwrmgr_sleep_resets_lib_modes_t mode);
  * Handles all peripheral interrupts expected for these tests. It expects
  * no barks from aon_timer, and phase 0 interrupts from the alert handler.
  */
-void ottf_external_isr(uint32_t *exc_info);
+void ottf_external_isr(ottf_trapframe_t *exc_info);
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_PWRMGR_SLEEP_RESETS_LIB_H_

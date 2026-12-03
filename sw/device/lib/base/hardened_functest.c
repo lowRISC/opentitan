@@ -48,7 +48,7 @@ status_t good_ge_test(void) {
 }
 
 uint32_t exc_seen;
-void ottf_illegal_instr_fault_handler(uint32_t *exc_info) {
+void ottf_illegal_instr_fault_handler(ottf_trapframe_t *exc_info) {
   switch (exc_seen) {
     case 0:
       // The first exception is when we hit `unimp` after failing the first
@@ -68,8 +68,8 @@ void ottf_illegal_instr_fault_handler(uint32_t *exc_info) {
       // Jump the PC over the comparison so we can exit the test function.  In
       // this case, the PC is again pointing at the inverse compare/branch after
       // the `unimp` instruction.  Since that instruction is 4 bytes, increment
-      // the PC by 4.  In the exception frame, the return PC is the zeroth word.
-      exc_info[0] += 4;
+      // the PC by 4.
+      exc_info->mepc += 4;
       return;
     default:
       // In all other cases, we are in an invalid test state.  Invoke the

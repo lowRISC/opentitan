@@ -34,7 +34,7 @@ static const dif_hmac_transaction_t kHmacTransactionConfig = {
 /**
  * Catch HMAC IRQs so they can be checked by the test body.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t irq_id) {
   if (devid == dt_hmac_instance_id(kHmacDt)) {
     irq_serviced = dt_hmac_irq_from_plic_id(kHmacDt, irq_id);

@@ -74,7 +74,7 @@ bool sival_ready_to_sleep = false;
 /**
  * External interrupt handler.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t irq_id) {
   if (devid == dt_pwrmgr_instance_id(kPwrmgrDt) &&
       irq_id == dt_pwrmgr_irq_to_plic_id(kPwrmgrDt, kDtPwrmgrIrqWakeup)) {

@@ -172,7 +172,7 @@ static void update_watermark_irq_enable(ottf_console_t *console) {
   }
 }
 
-bool ottf_console_uart_flow_control_isr(uint32_t *exc_info,
+bool ottf_console_uart_flow_control_isr(ottf_trapframe_t *exc_info,
                                         ottf_console_t *console) {
   CHECK(console->type == kOttfConsoleUart);
   const dif_uart_t *uart = &console->data.uart.dif;

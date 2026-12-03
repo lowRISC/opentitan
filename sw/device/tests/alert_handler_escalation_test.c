@@ -41,7 +41,7 @@ static dif_uart_t uart;
  *
  * @param exc_info Execution info.
  */
-void ottf_external_nmi_handler(uint32_t *exc_info) {
+void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   // DO NOT REMOVE, DV sync message
   LOG_INFO("You are experiencing an NMI");
 

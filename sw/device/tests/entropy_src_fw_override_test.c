@@ -157,7 +157,7 @@ bool entropy_src_fifo_has_overflowed(void) {
   return fifo_depth == ENTROPY_SRC_PARAM_OBSERVE_FIFO_DEPTH;
 }
 
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   dif_rv_plic_irq_id_t plic_irq_id;
   CHECK_DIF_OK(
       dif_rv_plic_irq_claim(&rv_plic, kDtRvPlicTargetIbex0, &plic_irq_id));

@@ -16,6 +16,7 @@
 #endif
 #include "sw/device/lib/runtime/print.h"
 #include "sw/device/lib/testing/test_framework/ottf_console_types.h"
+#include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
 
 /**
  * OTTF console state.
@@ -96,7 +97,7 @@ status_t ottf_console_flow_control(ottf_console_t *console,
  * @return True if an RX Watermark IRQ was detected and handled. False
  * otherwise.
  */
-bool ottf_console_flow_control_isr(uint32_t *exc_info);
+bool ottf_console_flow_control_isr(ottf_trapframe_t *exc_info);
 
 /**
  * Returns the number of OTTF console flow control interrupts that have

@@ -76,7 +76,7 @@ status_t command_processor(ujson_t *uj) {
  * This function overrides the default OTTF external ISR.
  */
 
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   // Find which interrupt fired at PLIC by claiming it.
   dif_rv_plic_irq_id_t plic_irq_id;
   CHECK_DIF_OK(
