@@ -122,8 +122,7 @@
       name: chip_sw_i3c_sleep_wake
       desc: '''Verify that the Target Reset Detector of `i3c0` wakes the chip from deep sleep.
 
-            - Configure `i3c0` as Target and select the same pads for its Target Reset
-              Detector as for its SCL and SDA inputs.
+            - Configure `i3c0` as Target and configure SCL/SDA accordingly.
             - Enable the detector and the corresponding wake-up in the power manager, and
               enter deep sleep.
             - The testbench drives valid and near-miss Target Reset Patterns.

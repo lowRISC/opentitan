@@ -1231,9 +1231,14 @@ This value is undefined if the block is not connected to the Alert Handler."""
                     found = True
                     periph_ios[Name.from_snake_case(sig)] = \
                         self._create_periph_io_desc(modname, port, conn)
-                # If no connections were found, create a manual one to fake it.
+                # If no connections were found, create a manual one to fake it. A pinmux follower
+                # has no connection of its own, it observes the pad selected for its leader.
                 if not found:
-                    logging.warning(f"no connection found for device {modname}, signal {sig}")
+                    name = m["name"] + "_" + port
+                    is_follower = any(conn.get("follower") == name
+                                      for conn in self.top.get("pinmux", {}).get("ios", []))
+                    if not is_follower:
+                        logging.warning(f"no connection found for device {modname}, signal {sig}")
                     periph_ios[Name.from_snake_case(sig)] = self._create_periph_io_missing_desc()
             inst_desc[self.PERIPH_IO_FIELD_NAME] = periph_ios
         # Add extension fields.
