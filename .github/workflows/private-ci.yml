@@ -36,12 +36,12 @@ jobs:
           fetch-depth: 0 # To diff the changes against their base
           filter: blob:none
 
-      # AscentLint is skipped if a pull request or a push only changes files that
-      # cannot affect it. Any path not excluded below triggers AscentLint.
-      # New branches and tags always run it.
-      - name: Configure AscentLint strategy
-        id: ascentlint
-        # If the check fails, ascentlintNeeded is unset and AscentLint runs.
+      # AscentLint and the Private CI are each skipped if a pull request or a push only changes files that cannot affect them.
+      # Any path not excluded below triggers them.
+      # New branches and tags always run both.
+      - name: Configure AscentLint and DV strategies
+        id: strategy
+        # If the check fails, the outputs are unset and both run.
         continue-on-error: true
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -60,15 +60,19 @@ jobs:
               # A push is compared with the previous state of the branch.
               if [[ "$GITHUB_REF" == refs/tags/* || "$BEFORE_SHA" =~ ^0+$ ]]; then
                 echo "ascentlintNeeded=true" >> "$GITHUB_OUTPUT"
+                echo "dvNeeded=true" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
               range="${BEFORE_SHA}..${GITHUB_SHA}"
               ;;
             *)
               echo "ascentlintNeeded=true" >> "$GITHUB_OUTPUT"
+              echo "dvNeeded=true" >> "$GITHUB_OUTPUT"
               exit 0
               ;;
           esac
+
+          echo "Changed files that need AscentLint:"
           # Templates and the hjson files in data folders are inputs to generators,
           # whose outputs are committed. The lint configurations stay included.
           # AscentLint only lints the RTL, the DV and FPV code is linted with Verible.
@@ -113,10 +117,40 @@ jobs:
             echo "ascentlintNeeded=true" >> "$GITHUB_OUTPUT"
           fi
 
+          echo "Changed files that need the DV simulations:"
+          # For lowRISC/opentitan, the Private CI only runs the DV simulations.
+          # Host software is not built into the simulated images.
+          # The public CI builds the host software and runs it in the FPGA tests.
+          # Testplans stay included, because dvsim parses them and the public CI only parses some of them.
+          # Changed core files and csr_assert_gen, used by the DV testbenches, always run the simulations.
+          if git diff --exit-code --name-only --no-renames "$range" -- \
+              ':/*.core' \
+              ':/hw/formal/tools/csr_assert_gen/' &&
+             git diff --exit-code --name-only --no-renames "$range" -- \
+              ':!/doc/' \
+              ':!/site/' \
+              ':!/COMMITTERS' \
+              ':!/CLA' \
+              ':!/BLOCKFILE' \
+              ':!/*.md' \
+              ':!/*.md.tpl' \
+              ':!/hw/**/doc/*' \
+              ':!/hw/lint/' \
+              ':!/hw/**/lint/*' \
+              ':!/hw/formal/' \
+              ':!/hw/**/fpv/*' \
+              ':!/hw/**/formal/*' \
+              ':!/sw/host/'; then
+            echo "dvNeeded=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "dvNeeded=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Trigger Private CI
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         env:
-          ASCENTLINT_NEEDED: ${{ steps.ascentlint.outputs.ascentlintNeeded }}
+          ASCENTLINT_NEEDED: ${{ steps.strategy.outputs.ascentlintNeeded }}
+          DV_NEEDED: ${{ steps.strategy.outputs.dvNeeded }}
         with:
           script: |
             const payload = {
@@ -128,15 +162,20 @@ jobs:
                 run_name: context.eventName === 'pull_request_target' ? context.payload.pull_request.title : context.payload.head_commit.message.split('\n')[0],
               },
             };
-            await github.rest.repos.createDispatchEvent({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              event_type: 'cross-repo-ci',
-              client_payload: {
-                ...payload,
-                target: `${context.repo.owner}/opentitan-private-ci/master/private-ci.yml`,
-              }
-            });
+            // Only skip the DV simulations if the check above decided so explicitly.
+            if (process.env.DV_NEEDED === 'false') {
+              core.notice('Private CI skipped: all changed files are on the DV exclude list.');
+            } else {
+              await github.rest.repos.createDispatchEvent({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                event_type: 'cross-repo-ci',
+                client_payload: {
+                  ...payload,
+                  target: `${context.repo.owner}/opentitan-private-ci/master/private-ci.yml`,
+                }
+              });
+            }
             // Only skip AscentLint if the check above decided so explicitly.
             if (process.env.ASCENTLINT_NEEDED === 'false') {
               core.notice('AscentLint skipped: all changed files are on the exclude list.');
