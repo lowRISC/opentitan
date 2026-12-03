@@ -1931,11 +1931,15 @@ set_clock_uncertainty -setup  ${SETUP_CLOCK_UNCERTAINTY} [get_clocks IO_DIV4_CLK
 # would then even propagate back to the pinmux output muxes, then to the pads.
 # The only exceptions are pinmux input muxes that really take a clock from a pad. The respective
 # indices must be added by the peripheral-specific constraint sections to MIO_PERIPH_CLOCK_INPUTS.
+# As the pinmux is split we do this for both partitions. This will apply a stop_propagation also to
+# the unused index, i.e., the mio_to_periph_o of the other partition which is not used at top level.
+# This is fine as these are anyway tied-off values. In case of a follower both partitions must and
+# will receive the stop_propagation.
 if {![info exists MIO_PERIPH_CLOCK_INPUTS]} {
   set MIO_PERIPH_CLOCK_INPUTS {}
 }
 set MIO_PERIPH_DATA_INPUTS {}
-foreach_in_collection pin [get_pins top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_to_periph_o*] {
+foreach_in_collection pin [get_pins top_earlgrey/earlgrey_pd_*/u_pinmux_part_*/mio_to_periph_o*] {
   if {[regexp {\[([0-9]+)\]$} [get_object_name ${pin}] -> idx] &&
       [lsearch -exact ${MIO_PERIPH_CLOCK_INPUTS} ${idx}] < 0} {
     lappend MIO_PERIPH_DATA_INPUTS [get_object_name ${pin}]
