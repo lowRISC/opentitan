@@ -133,7 +133,7 @@ static void plic_init_with_irqs(void) {
  *
  * This function overrides the default OTTF external ISR.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t irq_id) {
   if (devid != dt_otbn_instance_id(kOtbnDt)) {
     return false;

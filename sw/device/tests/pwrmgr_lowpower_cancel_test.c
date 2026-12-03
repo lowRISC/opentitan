@@ -35,7 +35,7 @@ static_assert(kDtRvPlicCount == 1, "this test expects exactly one rv_plic");
 
 static dif_pwrmgr_request_sources_t wakeup_src;
 
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t irq_id) {
   if (devid == dt_aon_timer_instance_id(kAonTimerDt)) {
     LOG_INFO("AON Timer ISR");

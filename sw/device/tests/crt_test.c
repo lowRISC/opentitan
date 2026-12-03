@@ -44,7 +44,7 @@ volatile char ensure_bss_exists;
 
 volatile size_t expect_trap;
 volatile size_t trap_seen;
-void ottf_illegal_instr_fault_handler(uint32_t *exc_info) {
+void ottf_illegal_instr_fault_handler(ottf_trapframe_t *exc_info) {
   if (!expect_trap) {
     // In all other cases, we are in an invalid test state.  Invoke the
     // generic fault handler.
@@ -55,8 +55,7 @@ void ottf_illegal_instr_fault_handler(uint32_t *exc_info) {
   trap_seen += 1;
 
   // Overwrite mepc to return from crt function
-  // i.e. mepc = ra
-  exc_info[0] = exc_info[1];
+  exc_info->mepc = exc_info->ra;
 }
 
 /**

@@ -164,16 +164,18 @@ alias(
 )
 
 cc_library(
+    name = "ottf_trapframe",
+    hdrs = ["ottf_trapframe.h"],
+)
+
+cc_library(
     name = "ottf_isrs",
     srcs = [
         "ottf_isrs.S",
         "ottf_isrs.c",
         "ottf_macros.h",
     ],
-    hdrs = [
-        "ottf_isrs.h",
-        "ottf_trapframe.h",
-    ],
+    hdrs = ["ottf_isrs.h"],
     defines = opentitan_if_ip(
         "alert_handler",
         ["OPENTITAN_HAS_ALERT_HANDLER"],
@@ -182,6 +184,7 @@ cc_library(
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":check",
+        ":ottf_trapframe",
         "//hw/top/dt",
         "//sw/device/lib/base:csr",
         "//sw/device/lib/base:macros",
@@ -264,6 +267,7 @@ cc_library(
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":ottf_test_config",
+        ":ottf_trapframe",
         "//hw/top/dt",
         "//sw/device/lib/arch:boot_stage",
         "//sw/device/lib/arch:device",
@@ -292,6 +296,7 @@ cc_library(
         ":freertos_port",
         ":ottf_console",
         ":ottf_start",
+        ":ottf_trapframe",
         ":status",
         "//sw/device/lib/arch:device",
         "//sw/device/lib/base:macros",
@@ -384,6 +389,7 @@ cc_library(
     ],
     deps = [
         ":ottf_test_config",
+        ":ottf_trapframe",
     ],
 )
 
@@ -520,6 +526,7 @@ cc_library(
         ":check",
         ":freertos_config",
         ":ottf_start",
+        ":ottf_trapframe",
         "//hw/top/dt",
         "//sw/device/lib/dif:rv_timer",
         "//sw/device/lib/runtime:hart",

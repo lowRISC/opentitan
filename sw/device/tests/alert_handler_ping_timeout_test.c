@@ -137,7 +137,7 @@ static void alert_handler_config(void) {
  * line to the CPU, which results in a call to this OTTF ISR. This ISR
  * overrides the default OTTF implementation.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t inst_id,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t inst_id,
                      dif_rv_plic_irq_id_t plic_irq_id) {
   // Check if this is the alert handler peripheral
   if (inst_id != dt_alert_handler_instance_id(kDtAlertHandler)) {

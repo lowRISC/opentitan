@@ -62,7 +62,7 @@ enum {
 /**
  * External interrupt handler.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t irq_id) {
   if (devid == dt_aon_timer_instance_id(kAonTimerDt) &&
       irq_id == dt_aon_timer_irq_to_plic_id(kAonTimerDt,

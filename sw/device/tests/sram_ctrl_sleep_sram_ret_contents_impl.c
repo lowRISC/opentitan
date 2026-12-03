@@ -86,12 +86,12 @@ static void retention_sram_check(check_config_t config) {
  * Override internal interrupt handler to handle the ECC errors when reading the
  * scrambled memory.
  */
-void ottf_internal_isr(uint32_t *exc_info) {}
+void ottf_internal_isr(ottf_trapframe_t *exc_info) {}
 
 /**
  * Override external interrupt handler to handle the normal sleep IRQ.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t irq_id) {
   if (devid == dt_pwrmgr_instance_id(kPwrmgrDt) &&
       irq_id == dt_pwrmgr_irq_to_plic_id(kPwrmgrDt, kDtPwrmgrIrqWakeup)) {

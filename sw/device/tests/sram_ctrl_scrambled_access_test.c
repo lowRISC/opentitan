@@ -370,7 +370,7 @@ static void execute_retention_sram_test(void) {
  * Override internal IRQ interrupt service routine to count
  * the number of integrity exceptions.
  */
-void ottf_internal_isr(uint32_t *exc_info) {
+void ottf_internal_isr(ottf_trapframe_t *exc_info) {
   reference_frame->ecc_error_counter++;
 }
 
