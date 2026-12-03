@@ -1,0 +1,9 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Configuration of the DUT.
+=NumTargets:2
+
+// Derived configuration.
+=targm1:<<-NumTargets,1,27

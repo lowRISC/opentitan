@@ -1,0 +1,65 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic testing of PRN and Auto-Command.
+// - Create a PRN at the Virtual Target.
+// - Set up Private Read transfers at both Virtual Targets.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+`i:scripts/en_target
+$display("PRN & Auto-Command testing")
+// Reprogram the Polling timer interval to shorten the simulation time.
+// TODO: Once ratified, some of this set up should be migrated to an include file.
+t:tctrl
+r:INTERVAL_TIME2:=tm
+// Leave a cycle for read data, otherwise the variable will not have been created.
+#1
+=tm:&tm,0xffff00ff
+=tm:|tm,0x8800
+w:INTERVAL_TIME2:f:tm
+// Enable the Controller.
+w:PIO_CONTROL:f:3
+w:HC_CONTROL:f:8000_0000
+// Configure a DAT entry for Auto-Command behaviour.
+// - just to be awkward, choose an entry in the middle of the otherwise unpopulated DAT.
+// - the Target has been configured with a dynamic address of 0x1b (parity bit = 1).
+w:+DAT,0x20:f:009b_1000  // Dynamic Address 0x1b, IBI_PAYLOAD and do NOT reject IBI.
+//TODO: We presently cannot switch into HDR-DDR properly to initiate the Private Read...
+//w:+DAT,0x24:f:0006_0000  // Use HDR-DDR, leave the Controller to substitute 0x80, _always fetch_.
+w:+DAT,0x24:f:0003_0000  // Use SDR3, leave the Controller to substitute 0x80, _always fetch_.
+
+// Create some bus activity.
+w:PHY_CONFIG:f:89700003
+w:PHY_CONFIG:f:0
+// Enable the Target.
+t:ttarg
+w:TARG_CONTROL:f:1
+w:TARG_ENABLE:f:3
+// Set up a Private Read Transfer.
+lf:TX0_DATA_PORT:data_in/shortmsg.dat
+// Send a Pending Read Notification...
+// - by default we're coalescing, so TODO: We should have a non-zero byte count here
+//   later; baby steps for now.
+w:TX0_DATA_DESC:f:ea00_0000
+// ...then the Tx Descriptor; this is required for the PRN to be transmitted.
+w:TX0_DATA_DESC:f:1fc
+// Enable polling, and the Target should jump in sooner or later...
+t:tctrl
+w:BUS_CONTROL:f:80000000
+
+// Check that the PRN and Auto-Command data have been received.
+
+// Check that the Response Queue is still empty
+
+#10ms
+// Try this again using SDR3 to perform the Auto-Command, and with an exact match against the PRN.
+w:+DAT,0x20:f:009b_1000  // Dynamic Address 0x1b, IBI_PAYLOAD and do NOT reject IBI.
+w:+DAT,0x24:f:0003_0000  // Use SDR3, leave the Controller to substitute 0x80, _always fetch_.
+
+// Disable the coalescing this time, so the Auto-Command read data is presented as a separate
+// report with the specific IBI Status Type.
+
+
+exit
