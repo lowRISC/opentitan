@@ -2017,7 +2017,9 @@ def amend_pinmux_io(top: ConfigT,
     temp['inputs'] = []
     temp['outputs'] = []
 
-    # Port and signal prototypes for cross-PD connections
+    # Port and signal prototypes for cross-PD connections. This is only used if there is no local
+    # pinmux (local = domain of CIO). In such a case we create a CIO connection to the primary
+    # pinmux partition.
     pd_default = top["power"]["default"]
     m_pinmux = lib.find_module(top["module"], "pinmux")
     pd_pinmux = m_pinmux.get("domain", pd_default)
@@ -2091,8 +2093,10 @@ def amend_pinmux_io(top: ConfigT,
             # Each CIO belongs to the power domain of its owning partition.
             pd_sig = lib.get_domain_of_partition(
                 m, sig.get('partition', PART_PRIMARY), pd_default)
-            # Skip all modules that are in the same PD as the pinmux.
-            if pd_sig == pd_pinmux:
+
+            # Skip the CIOs of a domain holding a pinmux partition. These are connected to the
+            # local pinmux partition. If there is none, add a domain-crossing connection.
+            if lib.get_module_partitions(m_pinmux, pd_sig):
                 continue
 
             sig_name = f"cio_{m['name']}_{sig['name']}"
