@@ -1527,7 +1527,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     /////////////////////////////////
     if (cfg.enable_masking) begin
       if (in_kmac_app) begin
-       unmasked_digest = {<< byte {kmac_app_digest_share0 ^ kmac_app_digest_share1}};
+        unmasked_digest = {<< byte {kmac_app_digest_share0 ^ kmac_app_digest_share1}};
       end else begin
         foreach (unmasked_digest[i]) begin
           unmasked_digest[i] = digest_share0[i] ^ digest_share1[i];
@@ -1675,11 +1675,40 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     /////////////////////////////////////////
     // Compare actual and expected digests //
     /////////////////////////////////////////
-    for (int i = 0; i < output_len_bytes; i++) begin
-      `DV_CHECK_EQ_FATAL(unmasked_digest[i], dpi_digest[i],
-          $sformatf("Mismatch between unmasked_digest[%0d] and dpi_digest[%0d]", i, i))
+    compare_digests(output_len_bytes,
+                    unmasked_digest, "unmasked digest",
+                    dpi_digest, "digest from DPI");
+  endfunction
+
+  local function void compare_digests(int unsigned num_items,
+                                      bit [7:0]    a_array[], string a_name,
+                                      bit [7:0]    b_array[], string b_name);
+    int unsigned num_mismatches = 0;
+    string       mismatch_desc = "";
+
+    if (a_array.size() < num_items) begin
+      `uvm_fatal("array_len",
+                 $sformatf("a_array (%0s) has length %0d but needs %0d items.",
+                           a_name, a_array.size(), num_items))
+    end
+    if (b_array.size() < num_items) begin
+      `uvm_fatal("array_len",
+                 $sformatf("b_array (%0s) has length %0d but needs %0d items.",
+                           b_name, b_array.size(), num_items))
     end
 
+    for (int unsigned i = 0; i < num_items; i++) begin
+      if (a_array[i] != b_array[i]) begin
+        num_mismatches++;
+        mismatch_desc = {mismatch_desc,
+                         $sformatf("\n  %3d | 0x%02h | 0x%02h |", i, a_array[i], b_array[i])};
+      end
+    end
+
+    if (num_mismatches) begin
+      `uvm_error("digest_mismatch",
+                 $sformatf("Mismatch between %0s and %0s:%0s", a_name, b_name, mismatch_desc))
+    end
   endfunction
 
   // This function is used to calculate the requested digest length
