@@ -26,10 +26,74 @@ module lc_ctrl_state_decode
   // Signal Decoder Logic //
   //////////////////////////
 
+  // Decodes the life cycle state vector into the internal representation.
+  function automatic dec_lc_state_e decode_lc_state(fsm_state_e fsm_state, lc_state_e lc_state);
+    dec_lc_state_e dec_lc_state = DecLcStInvalid;
+    unique case (fsm_state)
+      // Don't decode anything in ResetSt
+      ResetSt: ;
+      // These are temporary, terminal states that are not encoded
+      // in the persistent LC state vector from OTP, hence we decode them first.
+      EscalateSt:  dec_lc_state = DecLcStEscalate;
+      PostTransSt: dec_lc_state = DecLcStPostTrans;
+      InvalidSt:   dec_lc_state = DecLcStInvalid;
+      ScrapSt:     dec_lc_state = DecLcStScrap;
+      // Otherwise decode the life cycle state continuously.
+      default: begin
+        unique case (lc_state)
+          LcStRaw:           dec_lc_state = DecLcStRaw;
+          LcStTestUnlocked0: dec_lc_state = DecLcStTestUnlocked0;
+          LcStTestLocked0:   dec_lc_state = DecLcStTestLocked0;
+          LcStTestUnlocked1: dec_lc_state = DecLcStTestUnlocked1;
+          LcStTestLocked1:   dec_lc_state = DecLcStTestLocked1;
+          LcStTestUnlocked2: dec_lc_state = DecLcStTestUnlocked2;
+          LcStTestLocked2:   dec_lc_state = DecLcStTestLocked2;
+          LcStTestUnlocked3: dec_lc_state = DecLcStTestUnlocked3;
+          LcStTestLocked3:   dec_lc_state = DecLcStTestLocked3;
+          LcStTestUnlocked4: dec_lc_state = DecLcStTestUnlocked4;
+          LcStTestLocked4:   dec_lc_state = DecLcStTestLocked4;
+          LcStTestUnlocked5: dec_lc_state = DecLcStTestUnlocked5;
+          LcStTestLocked5:   dec_lc_state = DecLcStTestLocked5;
+          LcStTestUnlocked6: dec_lc_state = DecLcStTestUnlocked6;
+          LcStTestLocked6:   dec_lc_state = DecLcStTestLocked6;
+          LcStTestUnlocked7: dec_lc_state = DecLcStTestUnlocked7;
+          LcStDev:           dec_lc_state = DecLcStDev;
+          LcStProd:          dec_lc_state = DecLcStProd;
+          LcStProdEnd:       dec_lc_state = DecLcStProdEnd;
+          LcStRma:           dec_lc_state = DecLcStRma;
+          LcStScrap:         dec_lc_state = DecLcStScrap;
+          default:           dec_lc_state = DecLcStInvalid;
+        endcase // lc_state
+      end
+    endcase // fsm_state
+    return dec_lc_state;
+  endfunction : decode_lc_state
+
   // SEC_CM: STATE.CONFIG.SPARSE
   // The decoded life cycle state uses a redundant representation that is used internally
   // and in the CSR node.
   ext_dec_lc_state_t dec_lc_state;
+  for (genvar k = 0; k < DecLcStateNumRep; k++) begin : gen_dec_lc_state_reps
+    logic [$bits(lc_state_e)-1:0] lc_state_buf;
+    prim_sec_anchor_buf #(
+      .Width($bits(lc_state_e))
+    ) u_prim_sec_anchor_buf_lc_state (
+      .in_i(lc_state_i),
+      .out_o(lc_state_buf)
+    );
+
+    logic [$bits(fsm_state_e)-1:0] fsm_state_buf;
+    prim_sec_anchor_buf #(
+      .Width($bits(fsm_state_e))
+    ) u_prim_sec_anchor_buf_fsm_state (
+      .in_i(fsm_state_i),
+      .out_o(fsm_state_buf)
+    );
+
+    assign dec_lc_state[k] = decode_lc_state(fsm_state_e'(fsm_state_buf),
+                                             lc_state_e'(lc_state_buf));
+  end
+
   logic [$bits(ext_dec_lc_state_t)-1:0] dec_lc_state_buf;
   prim_sec_anchor_buf #(
     .Width($bits(ext_dec_lc_state_t))
@@ -49,7 +113,6 @@ module lc_ctrl_state_decode
 
   always_comb begin : p_lc_state_decode
     // Decoded state defaults
-    dec_lc_state        = {DecLcStateNumRep{DecLcStInvalid}};
     dec_lc_cnt_o          = {DecLcCountWidth{1'b1}};
     dec_lc_id_state_o     = DecLcIdInvalid;
     state_invalid_error_o = '0;
@@ -58,11 +121,11 @@ module lc_ctrl_state_decode
       // Don't decode anything in ResetSt
       ResetSt: ;
       // These are temporary, terminal states that are not encoded
-      // in the persistent LC state vector from OTP, hence we decode them first.
-      EscalateSt:  dec_lc_state = {DecLcStateNumRep{DecLcStEscalate}};
-      PostTransSt: dec_lc_state = {DecLcStateNumRep{DecLcStPostTrans}};
-      InvalidSt:   dec_lc_state = {DecLcStateNumRep{DecLcStInvalid}};
-      ScrapSt:     dec_lc_state = {DecLcStateNumRep{DecLcStScrap}};
+      // in the persistent LC state vector from OTP, hence there is nothing to check.
+      EscalateSt,
+      PostTransSt,
+      InvalidSt,
+      ScrapSt: ;
       // Otherwise check and decode the life cycle state continuously.
       default: begin
         // Note that we require that the valid signal from OTP is
@@ -72,31 +135,31 @@ module lc_ctrl_state_decode
         // deasserted.
         state_invalid_error_o[0] = ~lc_state_valid_i;
 
-        unique case (lc_state_i)
-          LcStRaw:           dec_lc_state = {DecLcStateNumRep{DecLcStRaw}};
-          LcStTestUnlocked0: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked0}};
-          LcStTestLocked0:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked0}};
-          LcStTestUnlocked1: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked1}};
-          LcStTestLocked1:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked1}};
-          LcStTestUnlocked2: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked2}};
-          LcStTestLocked2:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked2}};
-          LcStTestUnlocked3: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked3}};
-          LcStTestLocked3:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked3}};
-          LcStTestUnlocked4: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked4}};
-          LcStTestLocked4:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked4}};
-          LcStTestUnlocked5: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked5}};
-          LcStTestLocked5:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked5}};
-          LcStTestUnlocked6: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked6}};
-          LcStTestLocked6:   dec_lc_state = {DecLcStateNumRep{DecLcStTestLocked6}};
-          LcStTestUnlocked7: dec_lc_state = {DecLcStateNumRep{DecLcStTestUnlocked7}};
-          LcStDev:           dec_lc_state = {DecLcStateNumRep{DecLcStDev}};
-          LcStProd:          dec_lc_state = {DecLcStateNumRep{DecLcStProd}};
-          LcStProdEnd:       dec_lc_state = {DecLcStateNumRep{DecLcStProdEnd}};
-          LcStRma:           dec_lc_state = {DecLcStateNumRep{DecLcStRma}};
-          LcStScrap:         dec_lc_state = {DecLcStateNumRep{DecLcStScrap}};
-          // SEC_CM: MANUF.STATE.BKGN_CHK
-          default:           state_invalid_error_o[1] = 1'b1;
-        endcase // lc_state_i
+        // The life cycle state itself is decoded in the independent cones above.
+        // SEC_CM: MANUF.STATE.BKGN_CHK
+        if (!(lc_state_i inside {LcStRaw,
+                                 LcStTestUnlocked0,
+                                 LcStTestLocked0,
+                                 LcStTestUnlocked1,
+                                 LcStTestLocked1,
+                                 LcStTestUnlocked2,
+                                 LcStTestLocked2,
+                                 LcStTestUnlocked3,
+                                 LcStTestLocked3,
+                                 LcStTestUnlocked4,
+                                 LcStTestLocked4,
+                                 LcStTestUnlocked5,
+                                 LcStTestLocked5,
+                                 LcStTestUnlocked6,
+                                 LcStTestLocked6,
+                                 LcStTestUnlocked7,
+                                 LcStDev,
+                                 LcStProd,
+                                 LcStProdEnd,
+                                 LcStRma,
+                                 LcStScrap})) begin
+          state_invalid_error_o[1] = 1'b1;
+        end
 
         unique case (lc_cnt_i)
           LcCnt0:   dec_lc_cnt_o = 5'd0;

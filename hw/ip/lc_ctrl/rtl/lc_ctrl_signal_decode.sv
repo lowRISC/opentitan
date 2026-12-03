@@ -54,196 +54,262 @@ module lc_ctrl_signal_decode
   // Signal Decoder Logic //
   //////////////////////////
 
-  lc_tx_t lc_init_done, lc_raw_test_rma;
-  lc_tx_t lc_dft_en, lc_nvm_debug_en, lc_hw_debug_clr, lc_hw_debug_en, lc_cpu_en, lc_keymgr_en,
-          lc_escalate_en;
-  lc_tx_t lc_creator_seed_sw_rw_en, lc_owner_seed_sw_rw_en, lc_iso_part_sw_rd_en;
-  lc_tx_t lc_iso_part_sw_wr_en, lc_seed_hw_rd_en;
-  lc_tx_t lc_rma_state;
-  lc_keymgr_div_t lc_keymgr_div_d, lc_keymgr_div_q;
+  logic [TxWidth-1:0] lc_init_done_lanes, lc_raw_test_rma_lanes;
+  logic [TxWidth-1:0] lc_dft_en_lanes, lc_nvm_debug_en_lanes, lc_hw_debug_clr_lanes;
+  logic [TxWidth-1:0] lc_hw_debug_en_lanes, lc_cpu_en_lanes, lc_keymgr_en_lanes;
+  logic [TxWidth-1:0] lc_escalate_en_lanes;
+  logic [TxWidth-1:0] lc_creator_seed_sw_rw_en_lanes, lc_owner_seed_sw_rw_en_lanes;
+  logic [TxWidth-1:0] lc_iso_part_sw_rd_en_lanes, lc_iso_part_sw_wr_en_lanes;
+  logic [TxWidth-1:0] lc_seed_hw_rd_en_lanes, lc_rma_state_lanes;
+  lc_keymgr_div_t lc_keymgr_div_lanes, lc_keymgr_div_q;
 
-  always_comb begin : p_lc_signal_decode
-    // Life cycle control signal defaults
-    // This ensures that once lc_init_done has been set, it cannot go back to Off.
-    lc_init_done             = lc_tx_or_hi(Off, lc_init_done_o);
-    lc_raw_test_rma          = Off;
-    lc_dft_en                = Off;
-    lc_nvm_debug_en          = Off;
-    lc_hw_debug_clr          = Off;
-    lc_hw_debug_en           = Off;
-    lc_cpu_en                = Off;
-    lc_creator_seed_sw_rw_en = Off;
-    lc_owner_seed_sw_rw_en   = Off;
-    lc_iso_part_sw_rd_en     = Off;
-    lc_iso_part_sw_wr_en     = Off;
-    lc_seed_hw_rd_en         = Off;
-    lc_rma_state             = Off;
-    lc_keymgr_en             = Off;
-    // This ensures that once escalation has been triggered, it cannot go back to Off.
-    lc_escalate_en           = lc_tx_or_hi(Off, lc_escalate_en_o);
-    // Set to invalid diversification value by default.
-    lc_keymgr_div_d          = RndCnstLcKeymgrDivInvalid;
+  for (genvar k = 0; k < TxWidth; k++) begin : gen_lanes
+    logic lc_state_valid;
+    prim_sec_anchor_buf u_prim_sec_anchor_buf_lc_state_valid (
+      .in_i(lc_state_valid_i),
+      .out_o(lc_state_valid)
+    );
 
-    unique case (fsm_state_i)
-      ///////////////////////////////////////////////////////////////////
-      // Don't broadcast anything in this state.
-      ResetSt: ;
-      ///////////////////////////////////////////////////////////////////
-      // Broadcasting of most signals is only enabled during the following life cycle states.
-      IdleSt,
-      ClkMuxSt,
-      CntIncrSt,
-      CntProgSt,
-      TransCheckSt,
-      NvmRmaSt,
-      TokenHashSt,
-      TokenCheck0St,
-      TokenCheck1St,
-      TransProgSt: begin
-        if (lc_state_valid_i) begin
-          // After this, all life cycle controller broadcast signals are valid and based on the
-          // OTP LC state.
+    logic [$bits(lc_state_e)-1:0] lc_state_buf;
+    prim_sec_anchor_buf #(
+      .Width($bits(lc_state_e))
+    ) u_prim_sec_anchor_buf_lc_state (
+      .in_i(lc_state_i),
+      .out_o(lc_state_buf)
+    );
+    lc_state_e lc_state;
+    assign lc_state = lc_state_e'(lc_state_buf);
+
+    logic [$bits(fsm_state_e)-1:0] fsm_state_buf;
+    prim_sec_anchor_buf #(
+      .Width($bits(fsm_state_e))
+    ) u_prim_sec_anchor_buf_fsm_state (
+      .in_i(fsm_state_i),
+      .out_o(fsm_state_buf)
+    );
+    fsm_state_e fsm_state;
+    assign fsm_state = fsm_state_e'(fsm_state_buf);
+
+    // Lane-local decoder outputs.
+    logic [TxWidth-1:0] lc_init_done, lc_raw_test_rma;
+    logic [TxWidth-1:0] lc_dft_en, lc_nvm_debug_en, lc_hw_debug_clr, lc_hw_debug_en, lc_cpu_en;
+    logic [TxWidth-1:0] lc_keymgr_en, lc_escalate_en;
+    logic [TxWidth-1:0] lc_creator_seed_sw_rw_en, lc_owner_seed_sw_rw_en, lc_iso_part_sw_rd_en;
+    logic [TxWidth-1:0] lc_iso_part_sw_wr_en, lc_seed_hw_rd_en;
+    logic [TxWidth-1:0] lc_rma_state;
+    lc_keymgr_div_t lc_keymgr_div_d;
+
+    always_comb begin : p_lc_signal_decode
+      // Life cycle control signal defaults
+      // This ensures that once lc_init_done has been set, it cannot go back to Off.
+      lc_init_done             = lc_tx_or_hi(Off, lc_init_done_o);
+      lc_raw_test_rma          = Off;
+      lc_dft_en                = Off;
+      lc_nvm_debug_en          = Off;
+      lc_hw_debug_clr          = Off;
+      lc_hw_debug_en           = Off;
+      lc_cpu_en                = Off;
+      lc_creator_seed_sw_rw_en = Off;
+      lc_owner_seed_sw_rw_en   = Off;
+      lc_iso_part_sw_rd_en     = Off;
+      lc_iso_part_sw_wr_en     = Off;
+      lc_seed_hw_rd_en         = Off;
+      lc_rma_state             = Off;
+      lc_keymgr_en             = Off;
+      // This ensures that once escalation has been triggered, it cannot go back to Off.
+      lc_escalate_en           = lc_tx_or_hi(Off, lc_escalate_en_o);
+      // Set to invalid diversification value by default.
+      lc_keymgr_div_d          = RndCnstLcKeymgrDivInvalid;
+
+      unique case (fsm_state)
+        ///////////////////////////////////////////////////////////////////
+        // Don't broadcast anything in this state.
+        ResetSt: ;
+        ///////////////////////////////////////////////////////////////////
+        // Broadcasting of most signals is only enabled during the following life cycle states.
+        IdleSt,
+        ClkMuxSt,
+        CntIncrSt,
+        CntProgSt,
+        TransCheckSt,
+        NvmRmaSt,
+        TokenHashSt,
+        TokenCheck0St,
+        TokenCheck1St,
+        TransProgSt: begin
+          if (lc_state_valid) begin
+            // After this, all life cycle controller broadcast signals are valid and based on the
+            // OTP LC state.
+            lc_init_done = On;
+            unique case (lc_state)
+              ///////////////////////////////////////////////////////////////////
+              // Only enable life cycle TAP register for OTP test mechanisms.
+              LcStRaw,
+              LcStTestLocked0,
+              LcStTestLocked1,
+              LcStTestLocked2,
+              LcStTestLocked3,
+              LcStTestLocked4,
+              LcStTestLocked5,
+              LcStTestLocked6: begin
+                lc_raw_test_rma = On;
+              end
+              ///////////////////////////////////////////////////////////////////
+              // Enable DFT and debug functionality, including the CPU in the
+              // test unlocked states.
+              LcStTestUnlocked0,
+              LcStTestUnlocked1,
+              LcStTestUnlocked2,
+              LcStTestUnlocked3,
+              LcStTestUnlocked4,
+              LcStTestUnlocked5,
+              LcStTestUnlocked6: begin
+                lc_raw_test_rma      = On;
+                lc_dft_en            = On;
+                lc_nvm_debug_en      = On;
+                lc_hw_debug_en       = On;
+                lc_cpu_en            = On;
+                lc_iso_part_sw_wr_en = On;
+                lc_keymgr_div_d      = RndCnstLcKeymgrDivTestUnlocked;
+              end
+              ///////////////////////////////////////////////////////////////////
+              // This is the last TEST_UNLOCKED state. The same feature set is enabled
+              // as in the other TEST_UNLOCKED states above, except for NVM debug en,
+              // which is disabled in this state.
+              LcStTestUnlocked7: begin
+                lc_raw_test_rma      = On;
+                lc_dft_en            = On;
+                lc_hw_debug_en       = On;
+                lc_cpu_en            = On;
+                lc_iso_part_sw_wr_en = On;
+                lc_keymgr_div_d      = RndCnstLcKeymgrDivTestUnlocked;
+              end
+              ///////////////////////////////////////////////////////////////////
+              // Enable production functions
+              LcStProd,
+              LcStProdEnd: begin
+                lc_cpu_en              = On;
+                lc_keymgr_en           = On;
+                lc_owner_seed_sw_rw_en = On;
+                lc_iso_part_sw_wr_en   = On;
+                lc_iso_part_sw_rd_en   = On;
+                lc_keymgr_div_d        = RndCnstLcKeymgrDivProduction;
+                // Only allow provisioning if the device has not yet been personalized.
+                // If secrets_valid_i is set to ON, we output OFF.
+                // Note that we can convert ON to OFF with a bitwise inversion due to the encoding.
+                lc_creator_seed_sw_rw_en = lc_tx_t'(~secrets_valid_i);
+                // Only allow hardware to consume the seeds once personalized.
+                // If secrets_valid_i is set to ON, we output ON.
+                lc_seed_hw_rd_en = secrets_valid_i;
+              end
+              ///////////////////////////////////////////////////////////////////
+              // Similar functions as PROD, with the following differences:
+              // - hardware debug functionality (CPU TAP) is enabled,
+              // - access to the isolated NVM partition is disabled.
+              LcStDev: begin
+                lc_hw_debug_en         = On;
+                lc_cpu_en              = On;
+                lc_keymgr_en           = On;
+                lc_owner_seed_sw_rw_en = On;
+                lc_iso_part_sw_wr_en   = On;
+                lc_keymgr_div_d        = RndCnstLcKeymgrDivDev;
+                // Only allow provisioning if the device has not yet been personalized.
+                // If secrets_valid_i is set to ON, we output OFF.
+                // Note that we can convert ON to OFF with a bitwise inversion due to the encoding.
+                lc_creator_seed_sw_rw_en = lc_tx_t'(~secrets_valid_i);
+                // Only allow hardware to consume the seeds once personalized.
+                // If secrets_valid_i is set to ON, we output ON.
+                lc_seed_hw_rd_en = secrets_valid_i;
+              end
+              ///////////////////////////////////////////////////////////////////
+              // Enable all test and production functions.
+              LcStRma: begin
+                lc_raw_test_rma          = On;
+                lc_dft_en                = On;
+                lc_nvm_debug_en          = On;
+                lc_hw_debug_en           = On;
+                lc_cpu_en                = On;
+                lc_keymgr_en             = On;
+                lc_creator_seed_sw_rw_en = On;
+                lc_owner_seed_sw_rw_en   = On;
+                lc_iso_part_sw_wr_en     = On;
+                lc_iso_part_sw_rd_en     = On;
+                lc_seed_hw_rd_en         = On;
+                lc_rma_state             = On;
+                lc_keymgr_div_d          = RndCnstLcKeymgrDivRma;
+              end
+              ///////////////////////////////////////////////////////////////////
+              // Invalid or scrapped life cycle state, make sure the escalation
+              // signal is also asserted in this case.
+              default: begin
+                lc_escalate_en = On;
+                lc_hw_debug_clr = On;
+              end
+            endcase // lc_state
+          end else begin
+            lc_escalate_en = On;
+            lc_hw_debug_clr = On;
+          end
+        end
+        ///////////////////////////////////////////////////////////////////
+        // Post-transition state. Behaves similarly to the virtual scrap
+        // states below, with the exception that escalate_en is NOT asserted,
+        // since that could trigger unwanted alerts / escalations and system resets.
+        PostTransSt: begin
+          // At this point, all life cycle controller broadcast signals are valid and based on the
+          // OTP LC state
           lc_init_done = On;
-          unique case (lc_state_i)
-            ///////////////////////////////////////////////////////////////////
-            // Only enable life cycle TAP register for OTP test mechanisms.
-            LcStRaw,
-            LcStTestLocked0,
-            LcStTestLocked1,
-            LcStTestLocked2,
-            LcStTestLocked3,
-            LcStTestLocked4,
-            LcStTestLocked5,
-            LcStTestLocked6: begin
-              lc_raw_test_rma = On;
-            end
-            ///////////////////////////////////////////////////////////////////
-            // Enable DFT and debug functionality, including the CPU in the
-            // test unlocked states.
-            LcStTestUnlocked0,
-            LcStTestUnlocked1,
-            LcStTestUnlocked2,
-            LcStTestUnlocked3,
-            LcStTestUnlocked4,
-            LcStTestUnlocked5,
-            LcStTestUnlocked6: begin
-              lc_raw_test_rma      = On;
-              lc_dft_en            = On;
-              lc_nvm_debug_en      = On;
-              lc_hw_debug_en       = On;
-              lc_cpu_en            = On;
-              lc_iso_part_sw_wr_en = On;
-              lc_keymgr_div_d      = RndCnstLcKeymgrDivTestUnlocked;
-            end
-            ///////////////////////////////////////////////////////////////////
-            // This is the last TEST_UNLOCKED state. The same feature set is enabled
-            // as in the other TEST_UNLOCKED states above, except for NVM debug en,
-            // which is disabled in this state.
-            LcStTestUnlocked7: begin
-              lc_raw_test_rma      = On;
-              lc_dft_en            = On;
-              lc_hw_debug_en       = On;
-              lc_cpu_en            = On;
-              lc_iso_part_sw_wr_en = On;
-              lc_keymgr_div_d      = RndCnstLcKeymgrDivTestUnlocked;
-            end
-            ///////////////////////////////////////////////////////////////////
-            // Enable production functions
-            LcStProd,
-            LcStProdEnd: begin
-              lc_cpu_en              = On;
-              lc_keymgr_en           = On;
-              lc_owner_seed_sw_rw_en = On;
-              lc_iso_part_sw_wr_en   = On;
-              lc_iso_part_sw_rd_en   = On;
-              lc_keymgr_div_d        = RndCnstLcKeymgrDivProduction;
-              // Only allow provisioning if the device has not yet been personalized.
-              // If secrets_valid_i is set to ON, we output OFF.
-              // Note that we can convert ON to OFF with a bitwise inversion due to the encoding.
-              lc_creator_seed_sw_rw_en = lc_tx_t'(~secrets_valid_i);
-              // Only allow hardware to consume the seeds once personalized.
-              // If secrets_valid_i is set to ON, we output ON.
-              lc_seed_hw_rd_en = secrets_valid_i;
-            end
-            ///////////////////////////////////////////////////////////////////
-            // Similar functions as PROD, with the following differences:
-            // - hardware debug functionality (CPU TAP) is enabled,
-            // - access to the isolated NVM partition is disabled.
-            LcStDev: begin
-              lc_hw_debug_en         = On;
-              lc_cpu_en              = On;
-              lc_keymgr_en           = On;
-              lc_owner_seed_sw_rw_en = On;
-              lc_iso_part_sw_wr_en   = On;
-              lc_keymgr_div_d        = RndCnstLcKeymgrDivDev;
-              // Only allow provisioning if the device has not yet been personalized.
-              // If secrets_valid_i is set to ON, we output OFF.
-              // Note that we can convert ON to OFF with a bitwise inversion due to the encoding.
-              lc_creator_seed_sw_rw_en = lc_tx_t'(~secrets_valid_i);
-              // Only allow hardware to consume the seeds once personalized.
-              // If secrets_valid_i is set to ON, we output ON.
-              lc_seed_hw_rd_en = secrets_valid_i;
-            end
-            ///////////////////////////////////////////////////////////////////
-            // Enable all test and production functions.
-            LcStRma: begin
-              lc_raw_test_rma          = On;
-              lc_dft_en                = On;
-              lc_nvm_debug_en          = On;
-              lc_hw_debug_en           = On;
-              lc_cpu_en                = On;
-              lc_keymgr_en             = On;
-              lc_creator_seed_sw_rw_en = On;
-              lc_owner_seed_sw_rw_en   = On;
-              lc_iso_part_sw_wr_en     = On;
-              lc_iso_part_sw_rd_en     = On;
-              lc_seed_hw_rd_en         = On;
-              lc_rma_state             = On;
-              lc_keymgr_div_d          = RndCnstLcKeymgrDivRma;
-            end
-            ///////////////////////////////////////////////////////////////////
-            // Invalid or scrapped life cycle state, make sure the escalation
-            // signal is also asserted in this case.
-            default: begin
-              lc_escalate_en = On;
-              lc_hw_debug_clr = On;
-            end
-          endcase // lc_state_i
-        end else begin
+          // Explicitly clear any flops holding the lc_hw_debug_en signal. Those flops would retain
+          // their state if just the lc_hw_debug_en signal is switched off, in order to let debug
+          // connections survive a reset of lc_ctrl.
+          lc_hw_debug_clr = On;
+        end
+        ///////////////////////////////////////////////////////////////////
+        // Virtual scrap states, make sure the escalation signal is
+        // also asserted in this case.
+        ScrapSt,
+        EscalateSt,
+        InvalidSt: begin
+          // At this point, all life cycle controller broadcast signals are valid and based on the
+          // OTP LC state.
+          lc_init_done    = On;
+          lc_escalate_en  = On;
+          lc_hw_debug_clr = On;
+        end
+        default: begin
           lc_escalate_en = On;
           lc_hw_debug_clr = On;
         end
-      end
-      ///////////////////////////////////////////////////////////////////
-      // Post-transition state. Behaves similarly to the virtual scrap
-      // states below, with the exception that escalate_en is NOT asserted,
-      // since that could trigger unwanted alerts / escalations and system resets.
-      PostTransSt: begin
-        // At this point, all life cycle controller broadcast signals are valid and based on the
-        // OTP LC state
-        lc_init_done = On;
-        // Explicitly clear any flops holding the lc_hw_debug_en signal. Those flops would retain
-        // their state if just the lc_hw_debug_en signal is switched off, in order to let debug
-        // connections survive a reset of lc_ctrl.
-        lc_hw_debug_clr = On;
-      end
-      ///////////////////////////////////////////////////////////////////
-      // Virtual scrap states, make sure the escalation signal is
-      // also asserted in this case.
-      ScrapSt,
-      EscalateSt,
-      InvalidSt: begin
-        // At this point, all life cycle controller broadcast signals are valid and based on the
-        // OTP LC state.
-        lc_init_done    = On;
-        lc_escalate_en  = On;
-        lc_hw_debug_clr = On;
-      end
-      default: begin
-        lc_escalate_en = On;
-        lc_hw_debug_clr = On;
-      end
-    endcase // fsm_state_i
+      endcase // fsm_state
+    end
+
+    // Assemble the per-lane outputs.
+    assign lc_init_done_lanes[k]             = lc_init_done[k];
+    assign lc_raw_test_rma_lanes[k]          = lc_raw_test_rma[k];
+    assign lc_dft_en_lanes[k]                = lc_dft_en[k];
+    assign lc_nvm_debug_en_lanes[k]          = lc_nvm_debug_en[k];
+    assign lc_hw_debug_clr_lanes[k]          = lc_hw_debug_clr[k];
+    assign lc_hw_debug_en_lanes[k]           = lc_hw_debug_en[k];
+    assign lc_cpu_en_lanes[k]                = lc_cpu_en[k];
+    assign lc_creator_seed_sw_rw_en_lanes[k] = lc_creator_seed_sw_rw_en[k];
+    assign lc_owner_seed_sw_rw_en_lanes[k]   = lc_owner_seed_sw_rw_en[k];
+    assign lc_iso_part_sw_rd_en_lanes[k]     = lc_iso_part_sw_rd_en[k];
+    assign lc_iso_part_sw_wr_en_lanes[k]     = lc_iso_part_sw_wr_en[k];
+    assign lc_seed_hw_rd_en_lanes[k]         = lc_seed_hw_rd_en[k];
+    assign lc_rma_state_lanes[k]             = lc_rma_state[k];
+    assign lc_keymgr_en_lanes[k]             = lc_keymgr_en[k];
+    assign lc_escalate_en_lanes[k]           = lc_escalate_en[k];
+    for (genvar j = k; j < LcKeymgrDivWidth; j += TxWidth) begin : gen_keymgr_div_bits
+      assign lc_keymgr_div_lanes[j] = lc_keymgr_div_d[j];
+    end
+
+    // Only a subset of the lane-local bits is consumed, the rest is left unconnected.
+    logic unused_lane_bits;
+    assign unused_lane_bits = ^{lc_init_done, lc_raw_test_rma, lc_dft_en, lc_nvm_debug_en,
+                                lc_hw_debug_clr, lc_hw_debug_en, lc_cpu_en, lc_keymgr_en,
+                                lc_escalate_en, lc_creator_seed_sw_rw_en, lc_owner_seed_sw_rw_en,
+                                lc_iso_part_sw_rd_en, lc_iso_part_sw_wr_en, lc_seed_hw_rd_en,
+                                lc_rma_state, lc_keymgr_div_d};
   end
 
   /////////////////////////////////
@@ -253,91 +319,91 @@ module lc_ctrl_signal_decode
   prim_lc_sender u_prim_lc_sender_init_done (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_init_done),
+    .lc_en_i(lc_tx_t'(lc_init_done_lanes)),
     .lc_en_o(lc_init_done_o)
   );
   prim_lc_sender u_prim_lc_sender_raw_test_rma (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_raw_test_rma),
+    .lc_en_i(lc_tx_t'(lc_raw_test_rma_lanes)),
     .lc_en_o(lc_raw_test_rma_o)
   );
   prim_lc_sender u_prim_lc_sender_dft_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_dft_en),
+    .lc_en_i(lc_tx_t'(lc_dft_en_lanes)),
     .lc_en_o(lc_dft_en_o)
   );
   prim_lc_sender u_prim_lc_sender_nvm_debug_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_nvm_debug_en),
+    .lc_en_i(lc_tx_t'(lc_nvm_debug_en_lanes)),
     .lc_en_o(lc_nvm_debug_en_o)
   );
   prim_lc_sender u_prim_lc_sender_hw_debug_clr (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_hw_debug_clr),
+    .lc_en_i(lc_tx_t'(lc_hw_debug_clr_lanes)),
     .lc_en_o(lc_hw_debug_clr_o)
   );
   prim_lc_sender u_prim_lc_sender_hw_debug_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_hw_debug_en),
+    .lc_en_i(lc_tx_t'(lc_hw_debug_en_lanes)),
     .lc_en_o(lc_hw_debug_en_o)
   );
   prim_lc_sender u_prim_lc_sender_cpu_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_cpu_en),
+    .lc_en_i(lc_tx_t'(lc_cpu_en_lanes)),
     .lc_en_o(lc_cpu_en_o)
   );
   prim_lc_sender u_prim_lc_sender_creator_seed_sw_rw_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_creator_seed_sw_rw_en),
+    .lc_en_i(lc_tx_t'(lc_creator_seed_sw_rw_en_lanes)),
     .lc_en_o(lc_creator_seed_sw_rw_en_o)
   );
   prim_lc_sender u_prim_lc_sender_owner_seed_sw_rw_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_owner_seed_sw_rw_en),
+    .lc_en_i(lc_tx_t'(lc_owner_seed_sw_rw_en_lanes)),
     .lc_en_o(lc_owner_seed_sw_rw_en_o)
   );
   prim_lc_sender u_prim_lc_sender_iso_part_sw_rd_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_iso_part_sw_rd_en),
+    .lc_en_i(lc_tx_t'(lc_iso_part_sw_rd_en_lanes)),
     .lc_en_o(lc_iso_part_sw_rd_en_o)
   );
   prim_lc_sender u_prim_lc_sender_iso_part_sw_wr_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_iso_part_sw_wr_en),
+    .lc_en_i(lc_tx_t'(lc_iso_part_sw_wr_en_lanes)),
     .lc_en_o(lc_iso_part_sw_wr_en_o)
   );
   prim_lc_sender u_prim_lc_sender_seed_hw_rd_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_seed_hw_rd_en),
+    .lc_en_i(lc_tx_t'(lc_seed_hw_rd_en_lanes)),
     .lc_en_o(lc_seed_hw_rd_en_o)
   );
   prim_lc_sender u_prim_lc_sender_rma_state (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_rma_state),
+    .lc_en_i(lc_tx_t'(lc_rma_state_lanes)),
     .lc_en_o(lc_rma_state_o)
   );
   prim_lc_sender u_prim_lc_sender_keymgr_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_keymgr_en),
+    .lc_en_i(lc_tx_t'(lc_keymgr_en_lanes)),
     .lc_en_o(lc_keymgr_en_o)
   );
   prim_lc_sender u_prim_lc_sender_escalate_en (
     .clk_i,
     .rst_ni,
-    .lc_en_i(lc_escalate_en),
+    .lc_en_i(lc_tx_t'(lc_escalate_en_lanes)),
     .lc_en_o(lc_escalate_en_o)
   );
 
@@ -347,10 +413,10 @@ module lc_ctrl_signal_decode
     .Width(LcKeymgrDivWidth),
     .ResetValue(RndCnstLcKeymgrDivInvalid)
   ) u_prim_flop_keymgr_div (
-    .clk_i  ( clk_i           ),
-    .rst_ni ( rst_ni          ),
-    .d_i    ( lc_keymgr_div_d ),
-    .q_o    ( lc_keymgr_div_q )
+    .clk_i  ( clk_i               ),
+    .rst_ni ( rst_ni              ),
+    .d_i    ( lc_keymgr_div_lanes ),
+    .q_o    ( lc_keymgr_div_q     )
   );
 
   ////////////////
