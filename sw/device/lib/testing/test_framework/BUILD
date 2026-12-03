@@ -172,6 +172,7 @@ cc_library(
     ],
     hdrs = [
         "ottf_isrs.h",
+        "ottf_trapframe.h",
     ],
     defines = opentitan_if_ip(
         "alert_handler",
