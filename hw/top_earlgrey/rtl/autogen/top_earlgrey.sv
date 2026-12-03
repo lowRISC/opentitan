@@ -248,6 +248,7 @@ module top_earlgrey #(
   output logic       usb_dp_pullup_en_o,
   output logic       usb_dn_pullup_en_o,
   inout         rram_analog_io,
+  output logic       rram_analog_pd_en_o,
   output prim_pad_wrapper_pkg::pad_attr_t [3:0] sensor_ctrl_manual_pad_attr_o,
   input  logic       usbdev_usb_rx_d_i,
   output logic       usbdev_usb_tx_d_o,
@@ -727,6 +728,7 @@ module top_earlgrey #(
     // Regular ports (auto-generated)
     .clks_osc_byp_i,
     .rram_analog_io,
+    .rram_analog_pd_en_o,
     .usbdev_usb_rx_d_i,
     .usbdev_usb_tx_d_o,
     .usbdev_usb_tx_se0_o,

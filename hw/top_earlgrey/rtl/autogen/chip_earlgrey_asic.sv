@@ -844,8 +844,9 @@ module chip_earlgrey_asic #(
     sensor_ctrl_manual_pad_attr[3]
   };
 
-  // These pad attributes are currently tied off permanently (these are supply pads).
-  assign manual_attr_rram_analog = '0;
+  // RRAM_ANALOG is pulled down unless rram_macro enables it for RRAM testing.
+  logic rram_analog_pd_en;
+  assign manual_attr_rram_analog = '{pull_en: rram_analog_pd_en, pull_select: 1'b0, default: '0};
 
   logic unused_manual_sigs;
   assign unused_manual_sigs = ^{
@@ -931,31 +932,32 @@ module chip_earlgrey_asic #(
     .dio_attr_o(dio_attr),
 
     // Regular ports (auto-generated)
-    .manual_in_por_n_i            (manual_in_por_n ),
-    .manual_in_pora_n_i           (manual_in_pora_n),
-    .scanmode_o                   (scanmode        ),
-    .scan_en_o                    (                ),
-    .scan_rst_n_o                 (                ),
-    .usb_io_pu_cal_o              (usb_io_pu_cal   ),
-    .padmux2ast_i                 (padmux2ast      ),
-    .ast_vx_supp_i                (ast_vx_supp     ),
-    .ast_obs_i                    (ast_obs         ),
-    .ast_adc_a0_a_i               (ast_adc_a0_a    ),
-    .ast_adc_a1_a_i               (ast_adc_a1_a    ),
-    .ast2pad_t0_a_o               (ast2pad_t0_a    ),
-    .ast2pad_t1_a_o               (ast2pad_t1_a    ),
-    .clks_osc_byp_i               (clks_osc_byp    ),
-    .ast_pwst_h_o                 (ast_pwst_h      ),
-    .dft_hold_tap_sel_i           ('0              ),
-    .usb_dp_pullup_en_o           (usb_dp_pullup_en),
-    .usb_dn_pullup_en_o           (usb_dn_pullup_en),
-    .rram_analog_io               (RRAM_ANALOG     ),
+    .manual_in_por_n_i            (manual_in_por_n  ),
+    .manual_in_pora_n_i           (manual_in_pora_n ),
+    .scanmode_o                   (scanmode         ),
+    .scan_en_o                    (                 ),
+    .scan_rst_n_o                 (                 ),
+    .usb_io_pu_cal_o              (usb_io_pu_cal    ),
+    .padmux2ast_i                 (padmux2ast       ),
+    .ast_vx_supp_i                (ast_vx_supp      ),
+    .ast_obs_i                    (ast_obs          ),
+    .ast_adc_a0_a_i               (ast_adc_a0_a     ),
+    .ast_adc_a1_a_i               (ast_adc_a1_a     ),
+    .ast2pad_t0_a_o               (ast2pad_t0_a     ),
+    .ast2pad_t1_a_o               (ast2pad_t1_a     ),
+    .clks_osc_byp_i               (clks_osc_byp     ),
+    .ast_pwst_h_o                 (ast_pwst_h       ),
+    .dft_hold_tap_sel_i           ('0               ),
+    .usb_dp_pullup_en_o           (usb_dp_pullup_en ),
+    .usb_dn_pullup_en_o           (usb_dn_pullup_en ),
+    .rram_analog_io               (RRAM_ANALOG      ),
+    .rram_analog_pd_en_o          (rram_analog_pd_en),
     .sensor_ctrl_manual_pad_attr_o(sensor_ctrl_manual_pad_attr),
-    .usbdev_usb_rx_d_i            (usb_rx_d        ),
-    .usbdev_usb_tx_d_o            (                ),
-    .usbdev_usb_tx_se0_o          (                ),
-    .usbdev_usb_tx_use_d_se0_o    (                ),
-    .usbdev_usb_rx_enable_o       (usb_rx_enable   )
+    .usbdev_usb_rx_d_i            (usb_rx_d         ),
+    .usbdev_usb_tx_d_o            (                 ),
+    .usbdev_usb_tx_se0_o          (                 ),
+    .usbdev_usb_tx_use_d_se0_o    (                 ),
+    .usbdev_usb_rx_enable_o       (usb_rx_enable    )
   );
 
 endmodule

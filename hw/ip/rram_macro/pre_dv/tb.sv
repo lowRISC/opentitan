@@ -40,6 +40,7 @@ module tb;
   logic scan_en, scan_rst_n;
   ast_pkg::ast_obs_ctrl_t obs_ctrl;
   logic [7:0] rram_obs;
+  logic rram_analog_pd_en;
 
   // rram_analog defaults to a weak pull-down, idle unless a vendor-specific test drives it
   // from run_vendor_tests().
@@ -243,6 +244,7 @@ module tb;
     .scan_en_i          (scan_en),
     .scan_rst_ni        (scan_rst_n),
     .rram_analog_io     (rram_analog),
+    .rram_analog_pd_en_o(rram_analog_pd_en),
     .prim_tl_i          (prim_tl_h2d),
     .prim_tl_o          (prim_tl_d2h),
     .obs_ctrl_i         (obs_ctrl),
@@ -250,5 +252,11 @@ module tb;
   );
 
   assign init_done = rram_macro_rsp.init_done;
+
+  // The RRAM_ANALOG pull-down is enabled unless the synchronized lc_nvm_debug_en is On.
+  // The synchronizer has two stages, so the output is checked once the input is stable.
+  RramAnalogPdEn_A: assert property (@(posedge clk) disable iff (!rst_n)
+      $stable(lc_nvm_debug_en)[*3] |->
+      rram_analog_pd_en == (lc_nvm_debug_en != lc_ctrl_pkg::On));
 
 endmodule

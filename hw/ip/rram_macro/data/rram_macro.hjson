@@ -119,6 +119,16 @@
       default: "'0"
       package: "",
     }
+    { struct:  "logic",
+      type:    "uni",
+      name:    "rram_analog_pd_en",
+      act:     "req",
+      package: ""
+      desc:    '''
+               Pull-down enable for the RRAM_ANALOG pad.
+               It is set unless lc_nvm_debug_en is On.
+               '''
+    }
   ]
 
   regwidth: "32",
