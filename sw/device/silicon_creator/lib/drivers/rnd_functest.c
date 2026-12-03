@@ -17,6 +17,7 @@
 #include "sw/device/silicon_creator/lib/drivers/rnd.h"
 #include "sw/device/silicon_creator/lib/error.h"
 
+#include "hw/top/entropy_src_regs.h"
 #include "hw/top/otp_ctrl_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
@@ -123,39 +124,6 @@ static void configure_fips_health_checks_from_otp(void) {
                   16,
               .low_threshold = 0,
           },
-      [kDifEntropySrcTestBucket] =
-          {
-              .test_type = kDifEntropySrcTestBucket,
-              .high_threshold =
-                  otp_read32(
-                      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BUCKET_THRESHOLDS_OFFSET) >>
-                  16,
-              .low_threshold = 0,
-          },
-      [kDifEntropySrcTestMarkov] =
-          {
-              .test_type = kDifEntropySrcTestMarkov,
-              .high_threshold =
-                  otp_read32(
-                      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_MARKOV_HI_THRESHOLDS_OFFSET) >>
-                  16,
-              .low_threshold =
-                  otp_read32(
-                      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_MARKOV_LO_THRESHOLDS_OFFSET) >>
-                  16,
-          },
-      [kDifEntropySrcTestMailbox] =
-          {
-              .test_type = kDifEntropySrcTestMailbox,
-              .high_threshold =
-                  otp_read32(
-                      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EXTHT_HI_THRESHOLDS_OFFSET) >>
-                  16,
-              .low_threshold =
-                  otp_read32(
-                      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EXTHT_LO_THRESHOLDS_OFFSET) >>
-                  16,
-          },
   };
   for (size_t i = 0; i < ARRAYSIZE(configs); ++i) {
     CHECK_DIF_OK(
@@ -164,16 +132,42 @@ static void configure_fips_health_checks_from_otp(void) {
 
   // The entropy_src DIF expects the alert threshold to be set at configuration
   // time. We skip enabling csrng and edn0/1 in this case.
+  dif_entropy_src_single_bit_mode_t single_bit_mode;
+  uint32_t conf_otp = otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_CONF_OFFSET);
+  if (bitfield_field32_read(conf_otp, ENTROPY_SRC_CONF_RNG_BIT_ENABLE_FIELD) ==
+      kMultiBitBool4False) {
+    single_bit_mode = kDifEntropySrcSingleBitModeDisabled;
+  } else {
+    // Extract the two LSBs to determine which channel should be selected.
+    single_bit_mode =
+        (dif_entropy_src_single_bit_mode_t)(bitfield_field32_read(
+                                                conf_otp,
+                                                ENTROPY_SRC_CONF_RNG_BIT_SEL_FIELD) &
+                                            0x3);
+  }
   dif_entropy_src_config_t entropy_src_config = {
       .fips_enable = true,
-      .fips_flag = true,
-      .rng_fips = true,
+      .fips_flag =
+          (bitfield_field32_read(conf_otp, ENTROPY_SRC_CONF_FIPS_FLAG_FIELD) ==
+           kMultiBitBool4True),
+      .rng_fips =
+          (bitfield_field32_read(conf_otp, ENTROPY_SRC_CONF_RNG_FIPS_FIELD) ==
+           kMultiBitBool4True),
       .route_to_firmware = false,
       .clear_esfinal_fifo_while_disabled = true,
-      .single_bit_mode = kDifEntropySrcSingleBitModeDisabled,
-      .health_test_window_size = 0x0200,
-      .alert_threshold = (uint16_t)otp_read32(
-          OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_FIPS_ALERT_THRESHOLD_OFFSET),
+      .single_bit_mode = single_bit_mode,
+      .health_test_threshold_scope =
+          (bitfield_field32_read(conf_otp,
+                                 ENTROPY_SRC_CONF_THRESHOLD_SCOPE_FIELD) ==
+           kMultiBitBool4True),
+      .health_test_window_size =
+          (uint16_t)(otp_read32(
+                         OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_HEALTH_TEST_WINDOWS_OFFSET) &
+                     0xFFFF),
+      .alert_threshold =
+          (uint16_t)(otp_read32(
+                         OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ALERT_THRESHOLD_OFFSET) >>
+                     16),
   };
   CHECK_DIF_OK(dif_entropy_src_configure(&entropy_src, entropy_src_config,
                                          kDifToggleEnabled));
@@ -184,24 +178,50 @@ static void configure_fips_health_checks_from_otp(void) {
 rom_error_t test_boot_otp_crc_check(void) {
   uint32_t ctx;
   crc32_init(&ctx);
+  // CONF register.
+  uint32_t otp_val = otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_CONF_OFFSET);
+  uint32_t exp_reg;
+  // In boot-time / bypass mode, the following values are coming from OTP.
+  exp_reg = bitfield_field32_write(
+      0, ENTROPY_SRC_CONF_THRESHOLD_SCOPE_FIELD,
+      bitfield_field32_read(otp_val, ENTROPY_SRC_CONF_THRESHOLD_SCOPE_FIELD));
+  exp_reg = bitfield_field32_write(
+      exp_reg, ENTROPY_SRC_CONF_RNG_BIT_ENABLE_FIELD,
+      bitfield_field32_read(otp_val, ENTROPY_SRC_CONF_RNG_BIT_ENABLE_FIELD));
+  exp_reg = bitfield_field32_write(
+      exp_reg, ENTROPY_SRC_CONF_RNG_BIT_SEL_FIELD,
+      bitfield_field32_read(otp_val, ENTROPY_SRC_CONF_RNG_BIT_SEL_FIELD));
+  // These values are fixed in boot-time / bypass mode.
+  exp_reg = bitfield_field32_write(exp_reg, ENTROPY_SRC_CONF_FIPS_ENABLE_FIELD,
+                                   kMultiBitBool4False);
+  exp_reg = bitfield_field32_write(exp_reg, ENTROPY_SRC_CONF_FIPS_FLAG_FIELD,
+                                   kMultiBitBool4False);
+  exp_reg = bitfield_field32_write(exp_reg, ENTROPY_SRC_CONF_RNG_FIPS_FIELD,
+                                   kMultiBitBool4False);
+  crc32_add32(&ctx, exp_reg);
+  // HEALTH_TEST_WINDOWS register.
+  crc32_add32(
+      &ctx,
+      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_HEALTH_TEST_WINDOWS_OFFSET));
+  // Health test threshold registers.
   uint32_t otp_in_order_offsets[] = {
       OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_REPCNT_THRESHOLDS_OFFSET,
       OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_REPCNTS_THRESHOLDS_OFFSET,
       OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ADAPTP_HI_THRESHOLDS_OFFSET,
       OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ADAPTP_LO_THRESHOLDS_OFFSET,
       OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ADAPTPS_THRESHOLDS_OFFSET,
-      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BUCKET_THRESHOLDS_OFFSET,
-      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_MARKOV_HI_THRESHOLDS_OFFSET,
-      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_MARKOV_LO_THRESHOLDS_OFFSET,
-      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EXTHT_HI_THRESHOLDS_OFFSET,
-      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EXTHT_LO_THRESHOLDS_OFFSET,
   };
   for (size_t i = 0; i < ARRAYSIZE(otp_in_order_offsets); ++i) {
     crc32_add32(&ctx, otp_read32(otp_in_order_offsets[i]) & 0xFFFF);
   }
-  crc32_add32(
-      &ctx, otp_read32(
-                OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_ALERT_THRESHOLD_OFFSET));
+  // Alert threshold register. The boot-time / bypass mode value is in the lower
+  // 16 bits in OTP. The actual register will also contain the inverted value in
+  // the upper bits.
+  exp_reg =
+      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ALERT_THRESHOLD_OFFSET) &
+      0xFFFF;
+  exp_reg = (~exp_reg) << 16 | exp_reg;
+  crc32_add32(&ctx, exp_reg);
   uint32_t crc = crc32_finish(&ctx);
   uint32_t expected = crc ^ kErrorOk;
   uint32_t got =

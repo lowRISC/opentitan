@@ -21,7 +21,7 @@
 enum {
   // This covers the health threshold registers which are contiguous. The alert
   // threshold register is not included here.
-  kNumHealthRegisters = 10,
+  kNumHealthRegisters = 5,
 };
 
 static inline uint32_t entropy_src_base(void) {
@@ -33,11 +33,10 @@ static inline uint32_t ibex_base(void) {
 }
 
 // Check the number of health registers covered by this driver.
-static_assert(kNumHealthRegisters ==
-                  (ENTROPY_SRC_EXTHT_LO_THRESHOLD_REG_OFFSET -
-                   ENTROPY_SRC_REPCNT_THRESHOLD_REG_OFFSET) /
-                          sizeof(uint32_t) +
-                      1,
+static_assert(kNumHealthRegisters == (ENTROPY_SRC_ADAPTPS_THRESHOLD_REG_OFFSET -
+                                      ENTROPY_SRC_REPCNT_THRESHOLD_REG_OFFSET) /
+                                             sizeof(uint32_t) +
+                                         1,
               "Unexpected entropy_src health register count.");
 
 // Ensure the relative offsets of OTP versus entropy_src registers are
@@ -61,29 +60,30 @@ ASSERT_REG_OFFSET(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ADAPTP_LO_THRESHOLDS_OFFSET,
                   ENTROPY_SRC_ADAPTP_LO_THRESHOLD_REG_OFFSET);
 ASSERT_REG_OFFSET(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ADAPTPS_THRESHOLDS_OFFSET,
                   ENTROPY_SRC_ADAPTPS_THRESHOLD_REG_OFFSET);
-ASSERT_REG_OFFSET(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BUCKET_THRESHOLDS_OFFSET,
-                  ENTROPY_SRC_BUCKET_THRESHOLD_REG_OFFSET);
-ASSERT_REG_OFFSET(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_MARKOV_HI_THRESHOLDS_OFFSET,
-                  ENTROPY_SRC_MARKOV_HI_THRESHOLD_REG_OFFSET);
-ASSERT_REG_OFFSET(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_MARKOV_LO_THRESHOLDS_OFFSET,
-                  ENTROPY_SRC_MARKOV_LO_THRESHOLD_REG_OFFSET);
-ASSERT_REG_OFFSET(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EXTHT_HI_THRESHOLDS_OFFSET,
-                  ENTROPY_SRC_EXTHT_HI_THRESHOLD_REG_OFFSET);
-ASSERT_REG_OFFSET(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EXTHT_LO_THRESHOLDS_OFFSET,
-                  ENTROPY_SRC_EXTHT_LO_THRESHOLD_REG_OFFSET);
 
 /**
- * Calculates CRC32 over the entropy_src health test and alert thresholds.
+ * Calculates CRC32 over relevant registers of the entropy_src configuration.
  */
 static uint32_t health_config_crc32(void) {
   uint32_t ctx;
   crc32_init(&ctx);
+
+  // CONF register.
+  crc32_add32(
+      &ctx, abs_mmio_read32(entropy_src_base() + ENTROPY_SRC_CONF_REG_OFFSET));
+
+  // HEALTH_TEST_WINDOWS register.
+  crc32_add32(&ctx,
+              abs_mmio_read32(entropy_src_base() +
+                              ENTROPY_SRC_HEALTH_TEST_WINDOWS_REG_OFFSET));
 
   // Health test thresholds, whose offsets are statically checked.
   uint32_t offset = ENTROPY_SRC_REPCNT_THRESHOLD_REG_OFFSET;
   for (size_t i = 0; i < kNumHealthRegisters; ++i, offset += sizeof(uint32_t)) {
     crc32_add32(&ctx, abs_mmio_read32(entropy_src_base() + offset));
   }
+
+  // Alert threshold.
   crc32_add32(&ctx, abs_mmio_read32(entropy_src_base() +
                                     ENTROPY_SRC_ALERT_THRESHOLD_REG_OFFSET));
   return crc32_finish(&ctx);
@@ -91,14 +91,25 @@ static uint32_t health_config_crc32(void) {
 
 rom_error_t rnd_health_config_check(lifecycle_state_t lc_state,
                                     hardened_bool_t boot_mode) {
-  if (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET) !=
-      kHardenedBoolTrue) {
+  // Check whether the digest value in OTP is programmed.
+  uint32_t config_digest;
+  uint32_t config_digest_offset =
+      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_FIPS_CONFIG_DIGEST_OFFSET;
+  if (boot_mode == kHardenedBoolTrue) {
+    config_digest_offset =
+        OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST_OFFSET;
+  }
+  config_digest = otp_read32(config_digest_offset);
+  if (config_digest == 0) {
     return kErrorOk;
   }
+  HARDENED_CHECK_NE(config_digest, 0);
 
+  // Compute the CRC32.
   uint32_t crc32 = health_config_crc32();
   rom_error_t res = crc32;
 
+  // Skip the check in TEST_UNLOCKED*.
   if (launder32(lc_state) == kLcStateTest) {
     res ^= crc32 ^ kErrorOk;
     HARDENED_CHECK_EQ(res, kErrorOk);
@@ -106,12 +117,7 @@ rom_error_t rnd_health_config_check(lifecycle_state_t lc_state,
     return res;
   }
 
-  uint32_t config_digest_offset =
-      OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_FIPS_CONFIG_DIGEST_OFFSET;
-  if (boot_mode == kHardenedBoolTrue) {
-    config_digest_offset =
-        OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST_OFFSET;
-  }
+  // Compare it against the digest in OTP.
   res ^= otp_read32(config_digest_offset);
   if (launder32(res) != kErrorOk) {
     return kErrorRndBadCrc32;
