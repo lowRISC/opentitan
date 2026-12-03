@@ -8,7 +8,6 @@
 #define OTTF_WORD_SIZE 4
 #define OTTF_NV_SCRATCH _non_volatile_scratch_start
 #define OTTF_HALF_WORD_SIZE (OTTF_WORD_SIZE / 2)
-#define OTTF_CONTEXT_SIZE (OTTF_WORD_SIZE * 30)
 #define OTTF_TASK_DELETE_SELF_OR_DIE \
   ottf_task_delete_self();           \
   abort();
