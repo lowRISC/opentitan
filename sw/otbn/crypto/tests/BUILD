@@ -2,7 +2,8 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-load("//rules:otbn.bzl", "otbn_consttime_test", "otbn_library", "otbn_sim_test", "otbn_sim_test_suite")
+load("//rules:otbn.bzl", "otbn_binary", "otbn_consttime_test", "otbn_library", "otbn_sim_test", "otbn_sim_test_suite")
+load("@rules_python//python:defs.bzl", "py_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -915,6 +916,7 @@ otbn_sim_test(
         "//sw/otbn/crypto:gcd",
         "//sw/otbn/crypto:modexp",
         "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:rsa_check_modulus",
         "//sw/otbn/crypto:rsa_primality",
         "//sw/otbn/crypto:run_rsa_mem",
     ],
@@ -931,6 +933,7 @@ otbn_sim_test(
         "//sw/otbn/crypto:gcd",
         "//sw/otbn/crypto:modexp",
         "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:rsa_check_modulus",
         "//sw/otbn/crypto:rsa_primality",
         "//sw/otbn/crypto:run_rsa_mem",
     ],
@@ -976,22 +979,79 @@ otbn_sim_test(
 )
 
 otbn_sim_test(
+    name = "rsa_trial_div_test",
+    srcs = [
+        "rsa_trial_div_test.s",
+    ],
+    testcase = "rsa_trial_div_test.hjson",
+    deps = [
+        "//sw/otbn/crypto:gcd",
+        "//sw/otbn/crypto:modexp",
+        "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:rsa_primality",
+        "//sw/otbn/crypto:rsa_trial_div",
+        "//sw/otbn/crypto:run_rsa_keygen_mem",
+    ],
+)
+
+otbn_consttime_test(
+    name = "rsa_trial_div_consttime",
+    ignore = ["_sample_unit_mod_pj"],
+    initial_constants = ["x30:4"],
+    secrets = ["dmem"],
+    subroutine = "trial_div",
+    deps = [
+        ":rsa_trial_div_test",
+    ],
+)
+
+otbn_binary(
+    name = "rsa_speedup_bench",
+    srcs = [
+        "rsa_speedup_bench.s",
+    ],
+    deps = [
+        "//sw/otbn/crypto:div_word",
+        "//sw/otbn/crypto:gcd",
+        "//sw/otbn/crypto:modexp",
+        "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:mul",
+        "//sw/otbn/crypto:rsa_modinv_f4",
+        "//sw/otbn/crypto:rsa_primality",
+        "//sw/otbn/crypto:rsa_trial_div",
+        "//sw/otbn/crypto:run_rsa_keygen_mem",
+    ],
+)
+
+py_test(
+    name = "rsa_trial_div_speedup_test",
+    timeout = "long",
+    srcs = ["rsa_trial_div_speedup_test.py"],
+    data = [":rsa_speedup_bench"],
+    deps = [
+        "//hw/ip/otbn/dv/otbnsim/sim:load_elf",
+        "//hw/ip/otbn/dv/otbnsim/sim:standalonesim",
+        "//hw/ip/otbn/dv/otbnsim/sim:state",
+    ],
+)
+
+otbn_sim_test(
     name = "rsa_distance_negative_test",
     srcs = [
         "rsa_distance_negative_test.s",
     ],
     testcase = "rsa_distance_negative_test.hjson",
     deps = [
-        "//sw/otbn/crypto:div",
+        "//sw/otbn/crypto:div_word",
         "//sw/otbn/crypto:gcd",
-        "//sw/otbn/crypto:lcm",
         "//sw/otbn/crypto:modexp",
         "//sw/otbn/crypto:montmul",
         "//sw/otbn/crypto:mul",
         "//sw/otbn/crypto:rsa_keygen",
         "//sw/otbn/crypto:rsa_modinv_f4",
         "//sw/otbn/crypto:rsa_primality",
-        "//sw/otbn/crypto:run_rsa_mem",
+        "//sw/otbn/crypto:rsa_trial_div",
+        "//sw/otbn/crypto:run_rsa_keygen_mem",
     ],
 )
 
@@ -1271,6 +1331,8 @@ test_suite(
         ":rsa_2048_check_modulus_negative_test",
         ":rsa_primality_test",
         ":rsa_primality_negative_test",
+        ":rsa_trial_div_test",
+        ":rsa_trial_div_consttime",
         ":rsa_distance_negative_test",
         ":rsa_512_dec_test",
         ":rsa_1024_dec_test",

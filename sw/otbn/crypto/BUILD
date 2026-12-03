@@ -41,9 +41,17 @@ otbn_library(
 )
 
 otbn_library(
+    name = "div_word",
+    srcs = [
+        "div_word.s",
+    ],
+)
+
+otbn_library(
     name = "div",
     srcs = [
         "div.s",
+        "div_word.s",
     ],
 )
 
@@ -283,6 +291,13 @@ otbn_library(
 )
 
 otbn_library(
+    name = "rsa_check_modulus",
+    srcs = [
+        "rsa_check_modulus.s",
+    ],
+)
+
+otbn_library(
     name = "run_rsa_mem",
     srcs = [
         "run_rsa_mem.s",
@@ -297,6 +312,20 @@ otbn_library(
 )
 
 otbn_library(
+    name = "rsa_trial_div",
+    srcs = [
+        "rsa_trial_div.s",
+    ],
+)
+
+otbn_library(
+    name = "run_rsa_keygen_mem",
+    srcs = [
+        "run_rsa_keygen_mem.s",
+    ],
+)
+
+otbn_library(
     name = "rsa_modinv_f4",
     srcs = [
         "rsa_modinv_f4.s",
@@ -306,7 +335,20 @@ otbn_library(
 otbn_binary(
     name = "run_rsa",
     srcs = [
-        "div.s",
+        "gcd.s",
+        "modexp.s",
+        "montmul.s",
+        "rsa_check_modulus.s",
+        "rsa_primality.s",
+        "run_rsa.s",
+        "run_rsa_mem.s",
+    ],
+)
+
+otbn_binary(
+    name = "run_rsa_keygen",
+    srcs = [
+        "div_word.s",
         "gcd.s",
         "modexp.s",
         "montmul.s",
@@ -314,8 +356,9 @@ otbn_binary(
         "rsa_keygen.s",
         "rsa_modinv_f4.s",
         "rsa_primality.s",
-        "run_rsa.s",
-        "run_rsa_mem.s",
+        "rsa_trial_div.s",
+        "run_rsa_keygen.s",
+        "run_rsa_keygen_mem.s",
     ],
 )
 
@@ -497,6 +540,7 @@ CRYPTOLIB_OTBN_APPS = [
     "run_curve25519",
     "run_p256",
     "run_rsa",
+    "run_rsa_keygen",
     "run_rsa_key_from_cofactor",
     "run_p384",
 ]

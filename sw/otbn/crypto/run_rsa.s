@@ -21,15 +21,6 @@
  * 11-bit.
  */
 
-# Key generation modes
-
-# Testing only! These key lengths are not supported by the cryptolib.
-.equ MODE_RSA_1024_KEYGEN, 0x528
-# Supported key lengths.
-.equ MODE_RSA_2048_KEYGEN, 0x799
-.equ MODE_RSA_3072_KEYGEN, 0x4e0
-.equ MODE_RSA_4096_KEYGEN, 0x3ca
-
 # Encryption/Signature modes
 
 # Testing only! These key lengths are not supported by the cryptolib.
@@ -68,10 +59,6 @@
 /**
  * Make the mode constants visible to Ibex.
  */
-.globl MODE_RSA_1024_KEYGEN
-.globl MODE_RSA_2048_KEYGEN
-.globl MODE_RSA_3072_KEYGEN
-.globl MODE_RSA_4096_KEYGEN
 .globl MODE_RSA_512_MODEXP
 .globl MODE_RSA_512_MODEXP_F4
 .globl MODE_RSA_1024_MODEXP
@@ -107,18 +94,6 @@ start:
   lw      x2, 0(x2)
   slli    x2, x2, 16
   srli    x2, x2, 16
-
-  add     x3, x0, MODE_RSA_1024_KEYGEN
-  beq     x2, x3, rsa_1024_keygen
-
-  add     x3, x0, MODE_RSA_2048_KEYGEN
-  beq     x2, x3, rsa_2048_keygen
-
-  add     x3, x0, MODE_RSA_3072_KEYGEN
-  beq     x2, x3, rsa_3072_keygen
-
-  add     x3, x0, MODE_RSA_4096_KEYGEN
-  beq     x2, x3, rsa_4096_keygen
 
   addi    x3, x0, MODE_RSA_512_MODEXP
   beq     x2, x3, rsa_512_modexp
@@ -181,34 +156,6 @@ start:
   unimp
   unimp
   unimp
-
-rsa_1024_keygen:
-  /* Set the number of limbs for the modulus (1024 / 256 = 4). */
-  li      x30, 4
-
-  /* Tail-call keygen. */
-  jal     x0, do_keygen
-
-rsa_2048_keygen:
-  /* Set the number of limbs for the modulus (2048 / 256 = 8). */
-  li      x30, 8
-
-  /* Tail-call keygen. */
-  jal     x0, do_keygen
-
-rsa_3072_keygen:
-  /* Set the number of limbs for the modulus (3072 / 256 = 12). */
-  li      x30, 12
-
-  /* Tail-call keygen. */
-  jal     x0, do_keygen
-
-rsa_4096_keygen:
-  /* Set the number of limbs for the modulus (4096 / 256 = 16). */
-  li      x30, 16
-
-  /* Tail-call keygen. */
-  jal     x0, do_keygen
 
 rsa_2048_check_n:
   li      x30, 8
@@ -372,53 +319,6 @@ rsa_4096_modexp_e:
 
   /* Tail-call modexp_e. */
   jal     x0, do_modexp_e
-
-/**
- * Invoke the RSA key generation algorithm.
- *
- * Calls `ecall` when done; should be tail-called by mode-specific routines
- * after the number of limbs is set.
- *
- * @param[in] x30: number of limbs for modulus
- * @param[out] dmem[n]: n, modulus
- * @param[out] dmem[d0]: d0, first share of secret exponent
- * @param[out] dmem[d1]: d1, second share of secret exponent
- */
-do_keygen:
-  # Save mode indicator in the scratchpad.
-  la x16, mode
-  la x17, mode_tmp
-  lw x18, 0(x16)
-  sw x18, 0(x17)
-
-  jal x1, rsa_keygen
-
-  # Restore mode indicator from the scratchpad.
-  la x16, mode
-  la x17, mode_tmp
-  lw x18, 0(x17)
-  sw x18, 0(x16)
-
-  # Move the Miller-Rabin counter from the scratchpad.
-
-  # Prime p.
-  la x16, mr_iter_p
-  la x17, mr_iter_p_tmp
-  lw x18, 0(x17)
-  sw x18, 0(x16)
-
-  # Prime q.
-  la x16, mr_iter_q
-  la x17, mr_iter_q_tmp
-  lw x18, 0(x17)
-  sw x18, 0(x16)
-
-  /* Write success. */
-  la       x2, ok
-  addi     x3, x0, HARDENED_BOOL_TRUE
-  sw       x3, 0(x2)
-
-  ecall
 
 /**
  * Check that the RSA modulus is composite and not a prime power.

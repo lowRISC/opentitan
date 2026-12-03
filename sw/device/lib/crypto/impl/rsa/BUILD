@@ -56,6 +56,7 @@ cc_library(
         "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/crypto/drivers:otbn",
         "//sw/otbn/crypto:run_rsa",
+        "//sw/otbn/crypto:run_rsa_keygen",
     ],
 )
 
