@@ -394,7 +394,7 @@ module chip_earlgrey_verilator (
     .dft_hold_tap_sel_i           ('0              ),
     .usb_dp_pullup_en_o           (usb_dp_pullup_en),
     .usb_dn_pullup_en_o           (usb_dn_pullup_en),
-    .rram_test_analog_io          (                ),
+    .rram_analog_io               (                ),
     .sensor_ctrl_manual_pad_attr_o(                ),
     .usbdev_usb_rx_d_i            (usb_rx_d        ),
     .usbdev_usb_tx_d_o            (usb_tx_d        ),

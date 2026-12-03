@@ -32,7 +32,7 @@ module rram_macro #(
   input prim_mubi_pkg::mubi4_t scanmode_i,
   input logic                  scan_en_i,
   input logic                  scan_rst_ni,
-  inout wire                   rram_test_analog_io,
+  inout wire                   rram_analog_io,
   // Observability
   input ast_pkg::ast_obs_ctrl_t obs_ctrl_i,
   output logic [7:0]            rram_obs_o
@@ -47,13 +47,13 @@ module rram_macro #(
   logic unused_scanmode;
   logic unused_scan_en;
   logic unused_scan_rst_n;
-  logic unused_rram_test_analog;
+  logic unused_rram_analog;
 
   assign unused_scanmode   = ^scanmode_i;
   assign unused_scan_en    = scan_en_i;
   assign unused_scan_rst_n = scan_rst_ni;
 
-  assign unused_rram_test_analog = rram_test_analog_io;
+  assign unused_rram_analog = rram_analog_io;
 
   //////////////
   // RRAM TAP //

@@ -9,7 +9,7 @@ module tb;
 
   logic clk, rst_n;
   logic init_done;
-  wire rram_test_analog;
+  wire rram_analog;
 
   tlul_pkg::tl_h2d_t prim_tl_h2d;
   tlul_pkg::tl_d2h_t prim_tl_d2h;
@@ -41,11 +41,11 @@ module tb;
   ast_pkg::ast_obs_ctrl_t obs_ctrl;
   logic [7:0] rram_obs;
 
-  // rram_test_analog defaults to a weak pull-down, idle unless a vendor-specific test drives it
+  // rram_analog defaults to a weak pull-down, idle unless a vendor-specific test drives it
   // from run_vendor_tests().
-  logic rram_test_analog_drv, rram_test_analog_drv_en;
-  assign (pull1, pull0) rram_test_analog = 1'b0;
-  assign rram_test_analog = rram_test_analog_drv_en ? rram_test_analog_drv : 1'bz;
+  logic rram_analog_drv, rram_analog_drv_en;
+  assign (pull1, pull0) rram_analog = 1'b0;
+  assign rram_analog = rram_analog_drv_en ? rram_analog_drv : 1'bz;
 
   initial begin
     clk = '0;
@@ -177,8 +177,8 @@ module tb;
   `include "rram_macro_vendor_tests.svh"
 
   initial begin
-    rram_test_analog_drv    = 1'b0;
-    rram_test_analog_drv_en = 1'b0;
+    rram_analog_drv         = 1'b0;
+    rram_analog_drv_en      = 1'b0;
     lc_nvm_debug_en         = lc_ctrl_pkg::Off;
     scanmode                = MuBi4False;
     scan_en                 = 1'b0;
@@ -242,7 +242,7 @@ module tb;
     .scanmode_i         (scanmode),
     .scan_en_i          (scan_en),
     .scan_rst_ni        (scan_rst_n),
-    .rram_test_analog_io(rram_test_analog),
+    .rram_analog_io     (rram_analog),
     .prim_tl_i          (prim_tl_h2d),
     .prim_tl_o          (prim_tl_d2h),
     .obs_ctrl_i         (obs_ctrl),

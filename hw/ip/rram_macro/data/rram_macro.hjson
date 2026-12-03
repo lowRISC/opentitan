@@ -114,7 +114,7 @@
     // RRAM analog port - directly wired to top pad
     { struct:  ""
       type:    "io"
-      name:    "rram_test_analog"
+      name:    "rram_analog"
       act:     "none"
       default: "'0"
       package: "",

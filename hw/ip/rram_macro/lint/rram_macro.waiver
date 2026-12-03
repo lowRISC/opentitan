@@ -11,7 +11,7 @@ waive -rules {RESET_USE} -location {rram_macro.sv} \
       -comment "rst_ni is the asynchronous reset of rram_macro. It's unused in the generic implementation, but other implementations may use it."
 
 waive -rules {INOUT_AS_IN} -location {rram_macro.sv} \
-      -msg {Inout port 'rram_test_analog_io' has no driver in module 'rram_macro'} \
+      -msg {Inout port 'rram_analog_io' has no driver in module 'rram_macro'} \
       -comment "This signal is not driven in the open-source emulation model."
 
 waive -rules CLOCK_MUX -location {dmi_jtag_tap.sv} -regexp {Clock '.*tck_n' is driven by a multiplexer here, used as a clock at dmi_jtag_tap.sv} \
