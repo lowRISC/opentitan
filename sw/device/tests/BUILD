@@ -7339,6 +7339,25 @@ test_suite(
 )
 
 opentitan_test(
+    name = "rv_core_ibex_cheriot_switch_error_test",
+    srcs = ["rv_core_ibex_cheriot_switch_error_test.c"],
+    exec_env = {
+        "//hw/top_earlgrey:sim_dv": None,
+    },
+    deps = [
+        "//hw/top:rv_core_ibex_c_regs",
+        "//hw/top:top_lib",
+        "//sw/device/lib/base:mmio",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/lib/runtime:irq",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/lib/testing/test_framework:ottf_utils",
+    ],
+)
+
+opentitan_test(
     name = "rv_core_ibex_mcounteren_writable_test",
     srcs = ["rv_core_ibex_mcounteren_writable_test.c"],
     exec_env = EARLGREY_TEST_ENVS,
