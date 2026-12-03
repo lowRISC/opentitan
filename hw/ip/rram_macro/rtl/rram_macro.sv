@@ -33,6 +33,7 @@ module rram_macro #(
   input logic                  scan_en_i,
   input logic                  scan_rst_ni,
   inout wire                   rram_analog_io,
+  output logic                 rram_analog_pd_en_o,
   // Observability
   input ast_pkg::ast_obs_ctrl_t obs_ctrl_i,
   output logic [7:0]            rram_obs_o
@@ -70,10 +71,11 @@ module rram_macro #(
   logic unused_tap_tck, unused_tap_dmi_clear, unused_tap_update, unused_tap_capture;
   logic unused_tap_shift, unused_tap_tdi, unused_tap_dtmcs_select, unused_tap_dmi_select;
 
-  // Like the closed-source macro, the TAP is gated with the synchronized lc_nvm_debug_en.
-  lc_ctrl_pkg::lc_tx_t [3:0] lc_nvm_debug_en;
+  // Like the closed-source macro, the TAP and the RRAM_ANALOG pull-down are controlled with the
+  // synchronized lc_nvm_debug_en.
+  lc_ctrl_pkg::lc_tx_t [4:0] lc_nvm_debug_en;
   prim_lc_sync #(
-    .NumCopies(4)
+    .NumCopies(5)
   ) u_lc_nvm_debug_en_sync (
     .clk_i,
     .rst_ni,
@@ -125,6 +127,10 @@ module rram_macro #(
   // The TAP only drives TDO while lc_nvm_debug_en is On.
   assign jtag_o.tdo    = tap_tdo;
   assign jtag_o.tdo_oe = tap_tdo_oe & lc_ctrl_pkg::lc_tx_test_true_strict(lc_nvm_debug_en[3]);
+
+  // RRAM_ANALOG is only used for RRAM testing while lc_nvm_debug_en is On.
+  // In all other cases, the pad is pulled down so that it does not float.
+  assign rram_analog_pd_en_o = ~lc_ctrl_pkg::lc_tx_test_true_strict(lc_nvm_debug_en[4]);
 
   ////////////////////////////////////
   // TL-UL Test Interface Emulation //

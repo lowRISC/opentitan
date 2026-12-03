@@ -774,8 +774,9 @@ module chip_${top["name"]}_${target["name"]} #(
     sensor_ctrl_manual_pad_attr[3]
   };
 
-  // These pad attributes are currently tied off permanently (these are supply pads).
-  assign manual_attr_rram_analog = '0;
+  // RRAM_ANALOG is pulled down unless rram_macro enables it for RRAM testing.
+  logic rram_analog_pd_en;
+  assign manual_attr_rram_analog = '{pull_en: rram_analog_pd_en, pull_select: 1'b0, default: '0};
 
   logic unused_manual_sigs;
   assign unused_manual_sigs = ^{

@@ -8531,6 +8531,25 @@
           top_signame: rram_analog
         }
         {
+          name: rram_analog_pd_en
+          desc:
+            '''
+            Pull-down enable for the RRAM_ANALOG pad.
+            It is set unless lc_nvm_debug_en is On.
+            '''
+          struct: logic
+          type: uni
+          act: req
+          width: 1
+          inst_name: rram_macro
+          default: ""
+          package: ""
+          external: true
+          conn_type: false
+          index: -1
+          top_signame: rram_analog_pd_en
+        }
+        {
           name: prim_tl
           struct: tl
           package: tlul_pkg
@@ -14155,6 +14174,7 @@
       pinmux.usb_dppullup_en: usb_dp_pullup_en
       pinmux.usb_dnpullup_en: usb_dn_pullup_en
       rram_macro.rram_analog: rram_analog
+      rram_macro.rram_analog_pd_en: rram_analog_pd_en
       sensor_ctrl.manual_pad_attr: sensor_ctrl_manual_pad_attr
       usbdev.usb_rx_d: ""
       usbdev.usb_tx_d: ""
@@ -20919,6 +20939,10 @@
             unused: true
             tie_value: ""
           }
+          rram_macro.rram_analog_pd_en:
+          {
+            unused: true
+          }
           sensor_ctrl.manual_pad_attr:
           {
             unused: true
@@ -21087,6 +21111,10 @@
             unused: true
           }
           rram_macro.rram_analog:
+          {
+            unused: true
+          }
+          rram_macro.rram_analog_pd_en:
           {
             unused: true
           }
@@ -32854,6 +32882,25 @@
         top_signame: rram_analog
       }
       {
+        name: rram_analog_pd_en
+        desc:
+          '''
+          Pull-down enable for the RRAM_ANALOG pad.
+          It is set unless lc_nvm_debug_en is On.
+          '''
+        struct: logic
+        type: uni
+        act: req
+        width: 1
+        inst_name: rram_macro
+        default: ""
+        package: ""
+        external: true
+        conn_type: false
+        index: -1
+        top_signame: rram_analog_pd_en
+      }
+      {
         name: prim_tl
         struct: tl
         package: tlul_pkg
@@ -39268,6 +39315,26 @@
         conn_type: false
         index: -1
         netname: rram_analog
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Main
+        inter_pd: false
+        signame: rram_analog_pd_en_o
+        signame_chip:
+        {
+          asic: rram_analog_pd_en
+          verilator: ""
+          cw340: ""
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: rram_analog_pd_en
       }
       {
         package: prim_pad_wrapper_pkg

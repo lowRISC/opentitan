@@ -261,6 +261,7 @@ module earlgrey_pd_main #(
   input  tlul_pkg::tl_d2h_t       adc_ctrl_tl_rsp_i,
   input  ast_pkg::clks_osc_byp_t       clks_osc_byp_i,
   inout         rram_analog_io,
+  output logic       rram_analog_pd_en_o,
   input  logic       usbdev_usb_rx_d_i,
   output logic       usbdev_usb_tx_d_o,
   output logic       usbdev_usb_tx_se0_o,
@@ -2193,6 +2194,7 @@ module earlgrey_pd_main #(
     .obs_ctrl_i(ast_obs_ctrl_i),
     .rram_obs_o(),
     .rram_analog_io(rram_analog_io),
+    .rram_analog_pd_en_o(rram_analog_pd_en_o),
     .prim_tl_i(rram_macro_prim_tl_req),
     .prim_tl_o(rram_macro_prim_tl_rsp)
   );
