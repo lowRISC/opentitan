@@ -40,6 +40,13 @@ class rv_dm_jtag_dmi_debug_disabled_vseq extends rv_dm_base_vseq;
 
   task body();
     bit [31:0] value0, value1;
+`ifdef USE_DMI_INTERFACE
+    // With the DMI interface the TAP is outside rv_dm, which ignores pinmux_hw_debug_en_i: the
+    // write below goes through.
+    bit gated = 1'b0;
+`else
+    bit gated = 1'b1;
+`endif
     `DV_CHECK_STD_RANDOMIZE_FATAL(value0)
     `DV_CHECK_STD_RANDOMIZE_FATAL(value1)
 
@@ -59,7 +66,7 @@ class rv_dm_jtag_dmi_debug_disabled_vseq extends rv_dm_base_vseq;
     // Write a different value to abstractdata[0] than read it back. The write should be ignored
     // and the register should read as zero (because the JTAG connection isn't actually up).
     write_abstractdata(value1);
-    read_abstractdata(0);
+    read_abstractdata(gated ? 0 : value1);
     if (!cfg.clk_rst_vif.rst_n) return;
 
     // Possibly wait a bit
@@ -70,7 +77,7 @@ class rv_dm_jtag_dmi_debug_disabled_vseq extends rv_dm_base_vseq;
     control_pinmux_enable(1'b1);
 
     // Read the contents of abstractdata[0] and check they are what we set at the start.
-    read_abstractdata(value0);
+    read_abstractdata(gated ? value0 : value1);
   endtask : body
 
 endclass  : rv_dm_jtag_dmi_debug_disabled_vseq

@@ -119,8 +119,12 @@ module tb;
 
   jtag_mon_if mon_jtag_if ();
 `ifdef USE_DMI_INTERFACE
-  // TODO: In this case, what should the monitor see? Perhaps there should be no JTAG signaling
-  // and thus no monitor, but presently the vseqs depend upon the monitor directly.
+  // The JTAG port of the DTM that turns the agent's JTAG into DMI accesses, as below.
+  assign mon_jtag_if.tck    = u_tlul_jtag_dtm.u_dmi_jtag.tck_i;
+  assign mon_jtag_if.trst_n = u_tlul_jtag_dtm.u_dmi_jtag.trst_ni;
+  assign mon_jtag_if.tms    = u_tlul_jtag_dtm.u_dmi_jtag.tms_i;
+  assign mon_jtag_if.tdi    = u_tlul_jtag_dtm.u_dmi_jtag.td_i;
+  assign mon_jtag_if.tdo    = u_tlul_jtag_dtm.u_dmi_jtag.td_o;
 `else
   // Apply the muxing that we get in rv_dm, where the JTAG interface that actually connects to the
   // debug module has direct clock/reset in scan mode, and is disabled if debug is not enabled.
