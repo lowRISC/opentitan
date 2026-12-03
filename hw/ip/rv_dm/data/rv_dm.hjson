@@ -433,6 +433,9 @@
     { name: "OTP_DIS_RV_DM_LATE_DEBUG.INTERSIG.MUBI",
       desc: "The OTP chicken switch to disable late debug enablement is multibit encoded."
     }
+    { name: "CHERIOT_ENA.INTERSIG.MUBI",
+      desc: "The CHERIoT mode enable is multibit encoded."
+    }
     { name: "DM_EN.CTRL.LC_GATED",
       desc: '''
             The debug module is enabled via a combination of the multibit encoded
