@@ -44,40 +44,41 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
   // The RRAM register block. Set this by calling set_ral() before starting the sequence.
   local rram_ctrl_core_reg_block m_ral;
 
-  // Information about the various configured regions. These give the byte address and length, then
-  // whether the region is enabled and whether it allows reads and writes.
+  // Information about the various configured regions. These give whether each region allows reads
+  // and writes.
   //
   // They are computed from the predicted register contents in pre_randomize().
-  local uvm_reg_addr_t [NumRegions-1:0] m_region_start_addrs;
-  local uvm_reg_addr_t [NumRegions-1:0] m_region_byte_sizes;
-  local bit [NumRegions-1:0]            m_region_en;
-  local bit [NumRegions-1:0]            m_region_rd_en;
-  local bit [NumRegions-1:0]            m_region_wr_en;
+  local bit [NumRegions-1:0]   m_region_rd_en;
+  local bit [NumRegions-1:0]   m_region_wr_en;
 
   // Access rules for the default region (for operations on the data partition that don't touch any
   // enabled region)
-  local bit                             m_default_region_rd_en;
-  local bit                             m_default_region_wr_en;
+  local bit                    m_default_region_rd_en;
+  local bit                    m_default_region_wr_en;
+
+  // These values describe the "resolved regions" that result from the enabled regions copied from
+  // the register configuration. Computed in pre_randomize.
+  local resolved_regions       m_resolved_regions;
 
   // Information about configured info pages. These give whether each page is enabled and whether it
   // allows reads and writes.
   //
   // They are computed from the predicted register contents in pre_randomize().
-  local bit [NumInfoPages-1:0]          m_page_en;
-  local bit [NumInfoPages-1:0]          m_page_rd_en;
-  local bit [NumInfoPages-1:0]          m_page_wr_en;
+  local bit [NumInfoPages-1:0] m_page_en;
+  local bit [NumInfoPages-1:0] m_page_rd_en;
+  local bit [NumInfoPages-1:0] m_page_wr_en;
 
-  // If the operation targets the data partition, should it target a genuine region or should it aim
-  // at a gap (getting the permissions of the default region)?
+  // If the operation targets the data partition, should it target a resolved region or should it
+  // aim at a gap (getting the permissions of the default region)?
   //
   // This is constrained to be zero if m_partition == Info (to avoid extra unused state space)
   rand bit m_target_region;
 
-  // The index of the region being addressed (if m_partition is Data).
+  // The index of the resolved region being addressed (if m_partition is Data).
   //
   // This is constrained to be zero if m_partition == Info or if m_target_region = 0 (to avoid extra
   // unused state space)
-  rand int unsigned m_region_idx;
+  rand int unsigned m_rregion_idx;
 
   // The index of the page being addressed (if m_partition is Info).
   //
@@ -113,13 +114,13 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
   extern constraint not_otp_c;
 
   // A constraint for when targeting the default region in the Data partition. This guarantees that
-  // m_addr and m_num give bytes that lie outside of every region and that the default region allows
-  // the given operation.
+  // m_addr and m_num give bytes that lie outside of every enabled region and that the default
+  // region allows the given operation.
   extern constraint default_region_c;
 
-  // A constraint for when addressing a region in the Data partition. This guarantees that m_addr
-  // and m_num give bytes that lie in the region with index m_region_idx and that this region is
-  // enabled for the given operation.
+  // A constraint for when addressing a resolved region in the Data partition. This guarantees that
+  // m_addr and m_num give bytes that lie in the resolved region with index m_rregion_idx and that
+  // this region allows the given operation.
   extern constraint region_c;
 
   // A constraint for when addressing the Info partition. This guarantees that m_addr and m_num give
@@ -133,19 +134,17 @@ endclass
 
 function rram_ctrl_sw_vseq::new(string name="");
   super.new(name);
+  m_resolved_regions = resolved_regions::type_id::create("m_resolved_regions");
 endfunction
 
 function void rram_ctrl_sw_vseq::pre_randomize();
-  import rram_ctrl_reg_pkg::BytesPerPage;
-
   if (m_ral == null) begin
     `uvm_fatal("no_ral", "Register model not set.")
   end
 
+  m_resolved_regions.build(m_ral);
+
   for (int unsigned i = 0; i < NumRegions; i++) begin
-    m_region_start_addrs[i] = m_ral.mp_region[i].base.get_mirrored_value() * BytesPerPage;
-    m_region_byte_sizes[i] = (m_ral.mp_region[i].size.get_mirrored_value() + 1) * BytesPerPage;
-    m_region_en[i] = (m_ral.mp_region_cfg[i].en.get_mirrored_value() == MuBi4True);
     m_region_rd_en[i] = (m_ral.mp_region_cfg[i].rd_en.get_mirrored_value() == MuBi4True);
     m_region_wr_en[i] = (m_ral.mp_region_cfg[i].wr_en.get_mirrored_value() == MuBi4True);
   end
@@ -179,31 +178,20 @@ function void rram_ctrl_sw_vseq::do_print(uvm_printer printer);
 
   // Only print out the configuration inferred from registers under UVM_FULL
   if (uvm_report_enabled(UVM_FULL, UVM_INFO, "config")) begin
-    for (int unsigned i = 0; i < NumRegions; i++) begin
-      printer.print_field_int($sformatf("m_region_start_addrs[%0d]", i),
-                              m_region_start_addrs[i],
-                              $bits(uvm_reg_addr_t),
-                              UVM_HEX);
-    end
-    for (int unsigned i = 0; i < NumRegions; i++) begin
-      printer.print_field_int($sformatf("m_region_byte_sizes[%0d]", i),
-                              m_region_byte_sizes[i],
-                              $bits(uvm_reg_addr_t),
-                              UVM_HEX);
-    end
-    printer.print_field("m_region_en", m_region_en, NumRegions, UVM_BIN);
     printer.print_field("m_region_rd_en", m_region_rd_en, NumRegions, UVM_BIN);
     printer.print_field("m_region_wr_en", m_region_wr_en, NumRegions, UVM_BIN);
 
     printer.print_field("m_default_region_rd_en", m_default_region_rd_en, 1, UVM_BIN);
     printer.print_field("m_default_region_wr_en", m_default_region_wr_en, 1, UVM_BIN);
 
+    printer.print_object("m_resolved_regions", m_resolved_regions);
+
     printer.print_field("m_page_en", m_page_en, NumInfoPages, UVM_BIN);
     printer.print_field("m_page_rd_en", m_page_rd_en, NumInfoPages, UVM_BIN);
     printer.print_field("m_page_wr_en", m_page_wr_en, NumInfoPages, UVM_BIN);
   end
 
-  printer.print_field_int("m_region_idx", m_region_idx, 32);
+  printer.print_field_int("m_rregion_idx", m_rregion_idx, 32);
   printer.print_field_int("m_page_idx", m_page_idx, 32);
 endfunction
 
@@ -321,37 +309,41 @@ constraint rram_ctrl_sw_vseq::default_region_c {
     (m_op == Read)  -> m_default_region_rd_en;
     (m_op == Write) -> m_default_region_wr_en;
 
-    // Pick an address and size that won't overlap with any region. To do so, constrain things so
-    // that every region either ends before m_addr or starts after the end address of the operation.
-    foreach (m_region_start_addrs[i]) {
-      ((m_region_start_addrs[i] + m_region_byte_sizes[i] <= m_addr) ||
-       m_addr + 4 * (1 + m_num) <= m_region_start_addrs[i]);
+    // Pick an address and size that won't overlap with any resolved region. To do so, constrain
+    // things so that every resolved region either ends before m_addr or starts after the end
+    // address of the operation.
+    foreach (m_resolved_regions.m_start_addrs[i]) {
+      ((m_resolved_regions.m_end_addrs[i] <= m_addr) ||
+       (m_addr + 4 * (1 + m_num) <= m_resolved_regions.m_start_addrs[i]));
     }
   }
 }
 
 constraint rram_ctrl_sw_vseq::region_c {
   if (m_target_region) {
-    // Choose a valid region index
-    m_region_idx < NumRegions;
-    // The region must be enabled
-    m_region_en[m_region_idx];
+    // Choose a valid resolved region index
+    m_rregion_idx < m_resolved_regions.m_count;
 
-    // A Read operation needs the region to have rd_en asserted
-    (m_op == Read) -> m_region_rd_en[m_region_idx];
-    // A Write operation needs the region to have wr_en asserted
-    (m_op == Write) -> m_region_wr_en[m_region_idx];
+    // The constraints below only make sense if m_resolved_regions.m_count is positive (because
+    // otherwise the previous constraint wouldn't be satisfiable). Qualify them with
+    // m_resolved_regions.m_count > 0 to make sure they don't look like they are addressing elements
+    // of empty queues.
+    if (m_resolved_regions.m_count > 0) {
+      // A Read operation needs the region to have rd_en asserted
+      (m_op == Read) -> m_region_rd_en[m_resolved_regions.m_mapping[m_rregion_idx]];
+      // A Write operation needs the region to have wr_en asserted
+      (m_op == Write) -> m_region_wr_en[m_resolved_regions.m_mapping[m_rregion_idx]];
 
-    // The starting address for the operation needs to be after the start of the region
-    m_region_start_addrs[m_region_idx] <= m_addr;
+      // The starting address for the operation needs to be after the start of the region
+      m_resolved_regions.m_start_addrs[m_rregion_idx] <= m_addr;
 
-    // The top of the operation also needs to fit in the region. This is encoded by saying that the
-    // first address after the operation minus the start of the region (which must be non-negative
-    // because of the previous requirement) must be bounded above by the byte size of the region.
-    (m_addr + 4 * (1 + m_num) -
-     m_region_start_addrs[m_region_idx]) <= m_region_byte_sizes[m_region_idx];
+      // The top of the operation also needs to fit in the resolved region. This is encoded by
+      // saying that the first address after the operation must be at most the end of the resolved
+      // region.
+      m_addr + 4 * (1 + m_num) <= m_resolved_regions.m_end_addrs[m_rregion_idx];
+    }
   } else {
-    m_region_idx == 0;
+    m_rregion_idx == 0;
   }
 }
 
