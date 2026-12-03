@@ -96,13 +96,13 @@ static void otp_write_test(uint32_t address, const uint8_t *buffer,
   CHECK_STATUS_OK(otp_ctrl_testutils_wait_for_dai(&otp));
   for (uint32_t i = address; i < address + size; i += sizeof(uint64_t)) {
     uint64_t word;
-    memcpy(&word, &buffer[i], sizeof(word));
+    memcpy(&word, &buffer[i - address], sizeof(word));
     CHECK_DIF_OK(
         dif_otp_ctrl_dai_program64(&otp, kDifOtpCtrlPartitionSecret2, i, word));
     CHECK_STATUS_OK(otp_ctrl_testutils_wait_for_dai(&otp));
-    CHECK(address <= INT32_MAX, "address must fit into int32_t");
-    CHECK_STATUS_OK(otp_ctrl_testutils_dai_access_error_check(
-        &otp, exp_result, (int32_t)address));
+    CHECK(i <= INT32_MAX, "address must fit into int32_t");
+    CHECK_STATUS_OK(otp_ctrl_testutils_dai_access_error_check(&otp, exp_result,
+                                                              (int32_t)i));
   }
 }
 
@@ -123,21 +123,21 @@ static void otp_read_test(uint32_t address, const uint8_t *buffer,
     CHECK_DIF_OK(
         dif_otp_ctrl_dai_read_start(&otp, kDifOtpCtrlPartitionSecret2, i));
     CHECK_STATUS_OK(otp_ctrl_testutils_wait_for_dai(&otp));
-    CHECK(address <= INT32_MAX, "address must fit into int32_t");
-    CHECK_STATUS_OK(otp_ctrl_testutils_dai_access_error_check(
-        &otp, exp_result, (int32_t)address));
+    CHECK(i <= INT32_MAX, "address must fit into int32_t");
+    CHECK_STATUS_OK(otp_ctrl_testutils_dai_access_error_check(&otp, exp_result,
+                                                              (int32_t)i));
 
     // Check whether the read data matches.
-    memcpy(&exp, &buffer[i], sizeof(exp));
+    memcpy(&exp, &buffer[i - address], sizeof(exp));
     CHECK_DIF_OK(dif_otp_ctrl_dai_read64_end(&otp, &got));
     if (exp_result == kExpectFailed) {
       CHECK(got != exp,
             "0x%x == 0x%x (got == exp) is not expected at address 0x%x",
-            (uint32_t)got, (uint32_t)exp, address);
+            (uint32_t)got, (uint32_t)exp, i);
     } else {
       CHECK(got == exp,
             "0x%x != 0x%x (got != exp) is not expected at address 0x%x",
-            (uint32_t)got, (uint32_t)exp, address);
+            (uint32_t)got, (uint32_t)exp, i);
     }
   }
 }
@@ -304,7 +304,8 @@ static void reset_chip(void) {
  *
  * The SECRETT2 partition should only be readable/writable by SW in
  * PROD/RMA/DEV. Once it is locked, the partition is not accessible by SW
- * anymore, but becomes accessible to HW (key manager).
+ * anymore (except for reads in RMA), but becomes accessible to HW (key
+ * manager).
  *
  * The test can be run in different life cycle states and figure out what to
  * check based on the state exposed in the life cycle controller.
@@ -318,7 +319,8 @@ static void reset_chip(void) {
  * 6)  Check that the key manager advance errors out due to all-zero root key
  * 7)  Lock the SECRET2 partition
  * 8)  Reset the chip
- * 9)  Check that the SECRET2 partition is not accessible anymore
+ * 9)  Check that the SECRET2 partition cannot be written anymore, and cannot
+ *     be read anymore except in RMA, where it reads back the programmed data
  * 10) Check that the key manager can generate a SW key without errors
  *
  * All other life cycle states:
@@ -371,8 +373,11 @@ bool test_main(void) {
           reset_chip();
         } else {
           LOG_INFO("Third access test iteration...");
-          // All accesses are disallowed.
-          run_otp_access_tests(kWriteReadMode, kExpectFailed);
+          // Writes fail; reads fail too, except in RMA.
+          run_otp_access_tests(kWriteMode, kExpectFailed);
+          run_otp_access_tests(kReadMode, state == kDifLcCtrlStateRma
+                                              ? kExpectPassed
+                                              : kExpectFailed);
           // At this point we expect that the keymgr dpe can generate keys
           // without errors.
           keymgr_dpe_check_can_generate_key();
