@@ -452,10 +452,7 @@ _UDS_TEMPLATES = {
 [
     alias(
         name = "ft_flash_scramble_bin_{}".format(sku),
-        actual = config.get(
-            "scrambling_bin",
-            ":ft_flash_scramble_{}".format(sku),
-        ),
+        actual = config.get("scrambling_bin") or ":ft_flash_scramble_{}".format(sku),
     )
     for sku, config in EARLGREY_SKUS.items()
 ]
@@ -465,10 +462,7 @@ _UDS_TEMPLATES = {
 [
     alias(
         name = "ft_perso_bin_{}".format(sku),
-        actual = config.get(
-            "perso_bin",
-            ":ft_personalize_{}".format(sku),
-        ),
+        actual = config.get("perso_bin") or ":ft_personalize_{}".format(sku),
     )
     for sku, config in EARLGREY_SKUS.items()
 ]
