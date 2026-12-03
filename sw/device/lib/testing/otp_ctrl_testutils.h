@@ -43,7 +43,8 @@ status_t otp_ctrl_testutils_wait_for_dai(const dif_otp_ctrl_t *otp_ctrl);
  * @param otp otp_ctrl instance.
  * @param partition OTP partition.
  * @param digest The digest to program (for SW partitions).
- * @return OK_STATUS on successful read.
+ * @return OK_STATUS on success. Fails if the DAI reports an error other than
+ * a corrected ECC error.
  */
 OT_WARN_UNUSED_RESULT
 status_t otp_ctrl_testutils_lock_partition(const dif_otp_ctrl_t *otp,
@@ -58,7 +59,8 @@ status_t otp_ctrl_testutils_lock_partition(const dif_otp_ctrl_t *otp,
  * @param address Address relative to the start of the `partition`. Must be a
  * 32bit aligned address.
  * @param[out] result The 32bit value result.
- * @return OK_STATUS on successful read.
+ * @return OK_STATUS on successful read. Fails if the DAI reports an error
+ * other than a corrected ECC error.
  */
 OT_WARN_UNUSED_RESULT
 status_t otp_ctrl_testutils_dai_read32(const dif_otp_ctrl_t *otp,
@@ -74,13 +76,32 @@ status_t otp_ctrl_testutils_dai_read32(const dif_otp_ctrl_t *otp,
  *                      `partition`. Must be a 32bit aligned address.
  * @param[out] buffer The 32bit array buffer.
  * @param len The number of 32bit words to read into the buffer.
- * @return OK_STATUS on successful read.
+ * @return OK_STATUS on successful read. Fails if the DAI reports an error
+ * other than a corrected ECC error.
  */
 OT_WARN_UNUSED_RESULT
 status_t otp_ctrl_testutils_dai_read32_array(const dif_otp_ctrl_t *otp,
                                              dif_otp_ctrl_partition_t partition,
                                              uint32_t start_address,
                                              uint32_t *buffer, size_t len);
+
+/**
+ * Same as `otp_ctrl_testutils_dai_read32_array()`, but ignores DAI errors.
+ *
+ * Only for tests that need the returned data even after a DAI error.
+ *
+ * @param otp otp_ctrl instance.
+ * @param partition OTP partition.
+ * @param start_address Address of array relative to the start of the
+ *                      `partition`. Must be a 32bit aligned address.
+ * @param[out] buffer The 32bit array buffer.
+ * @param len The number of 32bit words to read into the buffer.
+ * @return OK_STATUS if the operations finished, with or without DAI errors.
+ */
+OT_WARN_UNUSED_RESULT
+status_t otp_ctrl_testutils_dai_read32_array_unchecked(
+    const dif_otp_ctrl_t *otp, dif_otp_ctrl_partition_t partition,
+    uint32_t start_address, uint32_t *buffer, size_t len);
 
 /**
  * Reads a 64bit value from OTP using the DAI interface.
@@ -90,7 +111,8 @@ status_t otp_ctrl_testutils_dai_read32_array(const dif_otp_ctrl_t *otp,
  * @param address Address relative to the start of the `partition`. Must be a
  * 64bit aligned address.
  * @param[out] result The 64bit value result.
- * @return OK_STATUS on successful read.
+ * @return OK_STATUS on successful read. Fails if the DAI reports an error
+ * other than a corrected ECC error.
  */
 OT_WARN_UNUSED_RESULT
 status_t otp_ctrl_testutils_dai_read64(const dif_otp_ctrl_t *otp,
@@ -106,7 +128,8 @@ status_t otp_ctrl_testutils_dai_read64(const dif_otp_ctrl_t *otp,
  *                      `partition`. Must be a 64bit aligned address.
  * @param[out] buffer The 64bit array buffer.
  * @param len The number of 64bit words to read into the buffer.
- * @return OK_STATUS on successful read.
+ * @return OK_STATUS on successful read. Fails if the DAI reports an error
+ * other than a corrected ECC error.
  */
 OT_WARN_UNUSED_RESULT
 status_t otp_ctrl_testutils_dai_read64_array(const dif_otp_ctrl_t *otp,
