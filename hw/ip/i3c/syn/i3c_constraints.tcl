@@ -768,10 +768,11 @@ proc i3c_set_cdc_bounds {inst prefix clk_name clk_period} {
 #############################
 
 # Constrain the secondary partition, which holds the Target Reset Detector.
-# It observes the same pads as the primary partition through its own pinmux
-# inputs and has its own SCL/SDA clock trees. Its configuration comes from the
-# primary partition's clk_i and is captured with SDA; its detection result
-# crosses into the AON clock.
+# It observes the same pads as the primary partition through its own inputs
+# (In OpenTitan, with pinmux followers of scl and sda) and has its own
+# SCL/SDA clock trees. Its configuration comes from the primary partition's
+# clk_i and is captured with SDA; its detection result crosses into the AON
+# clock.
 #
 #   inst       path to the i3c_part_secondary instance
 #   prefix     clock name prefix of the instance it belongs to, e.g. I3C0
