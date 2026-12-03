@@ -1131,6 +1131,11 @@ otcrypto_status_t otcrypto_ecdh_p256_async_finalize(
       hardened_memeq(share0, (const uint32_t *)launderw((uintptr_t)ss.x_share0),
                      kP256CoordWords),
       kHardenedBoolTrue);
+  HARDENED_CHECK_EQ(
+      hardened_memeq(share0 + kP256CoordWords,
+                     (const uint32_t *)launderw((uintptr_t)ss.y_share0),
+                     kP256CoordWords),
+      kHardenedBoolTrue);
   hardened_memshred(ss.x_share0, ARRAYSIZE(ss.x_share0));
   hardened_memshred(ss.y_share0, ARRAYSIZE(ss.y_share0));
   HARDENED_TRY(hardened_memcpy(share1, ss.x_share1, kP256CoordWords));
@@ -1138,6 +1143,11 @@ otcrypto_status_t otcrypto_ecdh_p256_async_finalize(
       hardened_memcpy(share1 + kP256CoordWords, ss.y_share1, kP256CoordWords));
   HARDENED_CHECK_EQ(
       hardened_memeq(share1, (const uint32_t *)launderw((uintptr_t)ss.x_share1),
+                     kP256CoordWords),
+      kHardenedBoolTrue);
+  HARDENED_CHECK_EQ(
+      hardened_memeq(share1 + kP256CoordWords,
+                     (const uint32_t *)launderw((uintptr_t)ss.y_share1),
                      kP256CoordWords),
       kHardenedBoolTrue);
   hardened_memshred(ss.x_share1, ARRAYSIZE(ss.x_share1));
