@@ -44,6 +44,15 @@
       dif_stage:          "S0",
       notes:              "",
     }
+    {
+      version:            "2.0.1",
+      life_stage:         "L1",
+      design_stage:       "D2S",
+      verification_stage: "V2S",
+      dif_stage:          "S0",
+      commit_id:          "80eb83de1705f5b58d7fc6685a53f12a4121962f",
+      notes:              "",
+    }
   ]
   clocking: [{clock: "clk_i", reset: "rst_ni", idle: "idle_o"}],
   bus_interfaces: [
