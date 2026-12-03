@@ -145,7 +145,14 @@ impl Uart for SerialPortUart {
                 .set_baud_rate(baudrate)
                 .map_err(|_| UartError::InvalidSpeed(baudrate))?;
         } else {
-            self.pseudo_baud.set(baudrate);
+            // The baud rate chosen for a pty is used to pace communication so
+            // the simulation can keep up with it.
+            log::debug!(
+                "Ignoring baudrate {} for pseudo-terminal {}; keeping {}",
+                baudrate,
+                self.port_name,
+                pseudo
+            );
         }
         Ok(())
     }
