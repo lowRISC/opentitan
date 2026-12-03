@@ -2174,7 +2174,7 @@
           'usbdev.usb_rx_d'                 : { signal: 'usb_rx_d'      },
           'usbdev.usb_rx_enable'            : { signal: 'usb_rx_enable' },
           'sensor_ctrl.manual_pad_attr'     : { unused: true },
-          'rram_macro.rram_analog'          : { unused: true },
+          'rram_macro.rram_analog'          : { unused: true, tie_value: "'0" },
           'rram_macro.rram_analog_pd_en'    : { unused: true },
           'ast.por_n'                       : { signal: 'rst_n' },
           'ast.pora_n'                      : { signal: 'rst_n' },
