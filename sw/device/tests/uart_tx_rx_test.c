@@ -154,7 +154,7 @@ enum {
  *
  * This function overrides the default OTTF IRQ handler.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t plic_irq_id) {
   // Check if it is the right peripheral.
   if (devid != dt_uart_instance_id(uart_dt)) {

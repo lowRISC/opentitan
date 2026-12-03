@@ -7,6 +7,7 @@
 
 #include "sw/device/lib/dif/dif_uart.h"
 #include "sw/device/lib/testing/test_framework/ottf_console_types.h"
+#include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
 
 typedef struct ottf_console_uart {
   // DIF handle.
@@ -55,7 +56,7 @@ void ottf_console_uart_flow_control_enable(ottf_console_t *console);
  * @return True if an RX Watermark IRQ was detected and handled. False
  * otherwise.
  */
-bool ottf_console_uart_flow_control_isr(uint32_t *exc_info,
+bool ottf_console_uart_flow_control_isr(ottf_trapframe_t *exc_info,
                                         ottf_console_t *console);
 
 /**

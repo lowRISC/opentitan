@@ -65,7 +65,7 @@ static dif_rv_plic_t plic;
 static volatile bool interrupt_expected = false;
 static volatile bool interrupt_serviced = false;
 
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t irq_id) {
   if (devid == dt_adc_ctrl_instance_id(kAdcCtrlDt) &&
       irq_id ==

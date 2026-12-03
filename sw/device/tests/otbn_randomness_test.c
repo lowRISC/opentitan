@@ -53,7 +53,7 @@ static volatile dt_otbn_irq_t irq;
  * 4. Clears the IRQ at the peripheral.
  * 5. Completes the IRQ service at PLIC.
  */
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   dif_rv_plic_irq_id_t irq_id;
   CHECK_DIF_OK(dif_rv_plic_irq_claim(&plic, kPlicTarget,
                                      (dif_rv_plic_irq_id_t *)&irq_id));

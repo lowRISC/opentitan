@@ -85,7 +85,7 @@ void ottf_console_init(void) {
 
 uint32_t ottf_console_get_flow_control_irqs(void) { return flow_control_irqs; }
 
-bool ottf_console_flow_control_isr(uint32_t *exc_info) {
+bool ottf_console_flow_control_isr(ottf_trapframe_t *exc_info) {
 #ifdef OTTF_CONSOLE_HAS_UART
   if (main_console.type == kOttfConsoleUart) {
     flow_control_irqs += 1;

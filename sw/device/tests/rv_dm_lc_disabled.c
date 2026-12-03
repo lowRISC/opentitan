@@ -21,7 +21,7 @@ OTTF_DEFINE_TEST_CONFIG();
 
 static volatile bool access_exception_seen;
 
-void ottf_load_store_fault_handler(uint32_t *exc_info) {
+void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info) {
   access_exception_seen = true;
 }
 

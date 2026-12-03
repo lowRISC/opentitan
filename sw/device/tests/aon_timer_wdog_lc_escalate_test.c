@@ -79,7 +79,7 @@ static dif_alert_handler_t alert_handler;
  * line to the CPU, which results in a call to this OTTF ISR. This ISR
  * overrides the default OTTF implementation.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t inst_id,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t inst_id,
                      dif_rv_plic_irq_id_t plic_irq_id) {
   // Check if this is the AON timer peripheral
   if (inst_id == dt_aon_timer_instance_id(kDtAonTimer)) {

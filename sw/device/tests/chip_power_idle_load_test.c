@@ -67,12 +67,12 @@ OTTF_DEFINE_TEST_CONFIG();
 
 // ISRs
 
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   LOG_INFO("got external IRQ");
   ext_irq_fired = true;
 }
 
-void ottf_external_nmi_handler(uint32_t *exc_info) {
+void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   nmi_fired = true;
 
   expected_isr_handler();
