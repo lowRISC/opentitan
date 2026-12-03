@@ -295,8 +295,8 @@ class core_ibex_rf_addr_intg_test extends core_ibex_base_test;
       rf_arrays   = '{"g_cheriot_rf.rf_data", "g_cheriot_rf.rf_shared"};
       rf_idx_mask = 5'h0f;
     end else begin
-      rf_arrays   = '{"g_plain_rf.rf_reg", "g_plain_rf.rf_reg"};
-      rf_idx_mask = uvm_hdl_check_path({ibex_rf_path, ".g_plain_rf.g_rf_flops[16].rf_reg_q"}) ?
+      rf_arrays   = '{"rf_reg", "rf_reg"};
+      rf_idx_mask = uvm_hdl_check_path({ibex_rf_path, ".g_rf_flops[16].rf_reg_q"}) ?
                     5'h1f : 5'h0f;
     end
 
