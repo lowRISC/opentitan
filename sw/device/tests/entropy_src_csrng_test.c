@@ -325,7 +325,7 @@ static void test_edn_cmd_done(const dif_edn_seed_material_t *seed_material) {
   CHECK_STATUS_OK(entropy_testutils_error_check(&csrng, &edn0, &edn1));
 }
 
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t inst_id,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t inst_id,
                      dif_rv_plic_irq_id_t plic_irq_id) {
   // Handle interrupts based on the peripheral instance
   if (inst_id == dt_csrng_instance_id(kDtCsrng)) {

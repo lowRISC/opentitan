@@ -390,7 +390,7 @@ void spi_device_isr(void) {
  *
  * Runs in interrupt context.
  */
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   dif_rv_plic_irq_id_t plic_irq_id;
   CHECK_DIF_OK(dif_rv_plic_irq_claim(&rv_plic, kPlicTarget, &plic_irq_id));
 

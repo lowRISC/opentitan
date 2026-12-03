@@ -402,7 +402,7 @@ void wait_enough_for_alert_ping(void) {
  * line to the CPU, which results in a call to this OTTF ISR. This ISR
  * overrides the default OTTF implementation.
  */
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   top_earlgrey_plic_peripheral_t peripheral_serviced;
   dif_alert_handler_irq_t irq_serviced;
   isr_testutils_alert_handler_isr(plic_ctx, alert_handler_ctx,

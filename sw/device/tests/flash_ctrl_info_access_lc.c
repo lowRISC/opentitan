@@ -62,7 +62,7 @@ static volatile bool fired_irqs[kNumIRQs];
 /**
  * Provides external IRQ handling for this test.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t plic_id) {
   if (devid != dt_flash_ctrl_instance_id(kFlashCtrlDt)) {
     return false;

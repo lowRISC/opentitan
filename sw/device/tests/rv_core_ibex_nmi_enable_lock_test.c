@@ -48,7 +48,7 @@ static void wdog_stop_and_ack(void) {
 /**
  * OTTF external NMI handler, overrides the OTTF weak definition.
  */
-void ottf_external_nmi_handler(uint32_t *exc_info) {
+void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   nmi_fired = true;
   wdog_stop_and_ack();
 }

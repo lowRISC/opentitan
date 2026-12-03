@@ -35,7 +35,7 @@ static volatile char pmp_load_store_test_data[PMP_LOAD_RANGE_BUFFER_SIZE];
 /**
  * This overrides the default OTTF load/store fault exception handler.
  */
-void ottf_load_store_fault_handler(uint32_t *exc_info) {
+void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info) {
   pmp_load_exception = true;
 }
 

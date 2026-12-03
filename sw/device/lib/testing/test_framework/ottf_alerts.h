@@ -9,6 +9,7 @@
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/dif/dif_alert_handler.h"
 #include "sw/device/lib/dif/dif_rv_plic.h"
+#include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
 
 /**
  * Configure and enable all alerts.
@@ -74,6 +75,6 @@ bool ottf_alerts_should_handle_irq(dt_instance_id_t devid,
  *
  * Called when an alert fires on class D when OTTF alert catching is enabled.
  */
-void ottf_alert_isr(uint32_t *exc_info);
+void ottf_alert_isr(ottf_trapframe_t *exc_info);
 
 #endif  // OPENTITAN_SW_DEVICE_LIB_TESTING_TEST_FRAMEWORK_OTTF_ALERTS_H_
