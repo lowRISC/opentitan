@@ -119,10 +119,13 @@ ${indent}  // Write ${p.name}'s alert_test reg and check alert_cause.
 ${indent}  for (dif_${p.name}_alert_t i = 0; i < ${p.num_alerts}; ++i) {
 ${indent}    CHECK_DIF_OK(dif_${p.name}_alert_force(&${p.inst_name}, ${p.dif_alert_name} + i));
 
-${indent}    // Verify that alert handler received it.
+${indent}    // Poll until the alert handler has received it; this takes a few cycles.
 ${indent}    exp_alert = (int)${p.top_alert_name} + i;
-${indent}    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-${indent}        &alert_handler, exp_alert, &is_cause));
+${indent}    is_cause = false;
+${indent}    for (int tries = 0; tries < 100 && !is_cause; ++tries) {
+${indent}      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+${indent}          &alert_handler, exp_alert, &is_cause));
+${indent}    }
 ${indent}    CHECK(is_cause, "Expect alert %d!", exp_alert);
 
 ${indent}    // Clear alert cause register
