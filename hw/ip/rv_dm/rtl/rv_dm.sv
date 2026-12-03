@@ -54,6 +54,7 @@ module rv_dm
   // SEC_CM: OTP_DIS_RV_DM_LATE_DEBUG.INTERSIG.MUBI
   // Late debug enable disablement signal coming from the OTP HW_CFG1 partition.
   input  prim_mubi_pkg::mubi8_t otp_dis_rv_dm_late_debug_i,
+  // SEC_CM: CHERIOT_ENA.INTERSIG.MUBI
   // Select CHERIoT mode
   input  prim_mubi_pkg::mubi4_t cheriot_ena_i,
   input  prim_mubi_pkg::mubi4_t scanmode_i,
