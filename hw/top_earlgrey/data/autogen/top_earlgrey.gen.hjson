@@ -8517,7 +8517,7 @@
           index: -1
         }
         {
-          name: rram_test_analog
+          name: rram_analog
           struct: ""
           type: io
           act: none
@@ -8528,7 +8528,7 @@
           external: true
           conn_type: false
           index: -1
-          top_signame: rram_test_analog
+          top_signame: rram_analog
         }
         {
           name: prim_tl
@@ -14154,7 +14154,7 @@
       pinmux.dft_hold_tap_sel: dft_hold_tap_sel
       pinmux.usb_dppullup_en: usb_dp_pullup_en
       pinmux.usb_dnpullup_en: usb_dn_pullup_en
-      rram_macro.rram_test_analog: rram_test_analog
+      rram_macro.rram_analog: rram_analog
       sensor_ctrl.manual_pad_attr: sensor_ctrl_manual_pad_attr
       usbdev.usb_rx_d: ""
       usbdev.usb_tx_d: ""
@@ -20795,7 +20795,7 @@
       {
         port_overrides:
         {
-          rram_macro.rram_test_analog:
+          rram_macro.rram_analog:
           {
             signal: RRAM_ANALOG
           }
@@ -20914,7 +20914,7 @@
       {
         port_overrides:
         {
-          rram_macro.rram_test_analog:
+          rram_macro.rram_analog:
           {
             unused: true
             tie_value: ""
@@ -21086,7 +21086,7 @@
           {
             unused: true
           }
-          rram_macro.rram_test_analog:
+          rram_macro.rram_analog:
           {
             unused: true
           }
@@ -32840,7 +32840,7 @@
         index: -1
       }
       {
-        name: rram_test_analog
+        name: rram_analog
         struct: ""
         type: io
         act: none
@@ -32851,7 +32851,7 @@
         external: true
         conn_type: false
         index: -1
-        top_signame: rram_test_analog
+        top_signame: rram_analog
       }
       {
         name: prim_tl
@@ -39254,7 +39254,7 @@
         struct: ""
         domain: Main
         inter_pd: false
-        signame: rram_test_analog_io
+        signame: rram_analog_io
         signame_chip:
         {
           asic: RRAM_ANALOG
@@ -39267,7 +39267,7 @@
         direction: inout
         conn_type: false
         index: -1
-        netname: rram_test_analog
+        netname: rram_analog
       }
       {
         package: prim_pad_wrapper_pkg
