@@ -158,18 +158,30 @@ class csrng_base_vseq extends cip_base_vseq #(
         end
       end
       if ((cs_item.acmd == csrng_pkg::GEN) && await_genbits) begin
+        mubi4_t sw_app_enable = mubi4_t'(`gmv(ral.ctrl.sw_app_enable));
         for (int i = 0; i < cs_item.glen; i++) begin
           csr_spinwait_or_edn_rst_n(.ptr(ral.genbits_vld.genbits_vld), .exp_data(1'b1));
           if (edn_under_reset()) begin
             `uvm_info(`gfn, "SW app stopped due to EDN reset", UVM_HIGH)
             return;
           end
+          // GENBITS reads as 0 and is not consumed while SW_APP_ENABLE is not true, so enable it
+          // to read the block out.
+          if (sw_app_enable != MuBi4True) begin
+            csr_rd(.ptr(ral.genbits.genbits), .value(rdata));
+            ral.ctrl.sw_app_enable.set(MuBi4True);
+            csr_update(ral.ctrl);
+          end
           for (int i = 0; i < csrng_pkg::GENBITS_BUS_WIDTH/TL_DW; i++) begin
             csr_rd(.ptr(ral.genbits.genbits), .value(rdata));
             if (edn_under_reset()) begin
               `uvm_info(`gfn, "SW app stopped due to EDN reset", UVM_HIGH)
-              return;
+              break;
             end
+          end
+          if (sw_app_enable != MuBi4True) begin
+            ral.ctrl.sw_app_enable.set(sw_app_enable);
+            csr_update(ral.ctrl);
           end
         end
       end

@@ -299,18 +299,26 @@ class csrng_scoreboard extends cip_base_scoreboard #(
         // The flag is cleared if the CSRNG is disabled or when the last word of the genbits
         // is read. After a clear the genbits_vld will still be high after the first three
         // reads. For the last read we can just check whether there is only one word left.
-        csr_rd(.ptr(ral.genbits_vld), .value(read_data), .blocking(1'b1), .backdoor(1'b1));
-        last_word = (hw_genbits_reg_q.size() == (GENBITS_BUS_WIDTH/TL_DW - 1));
-        genbits_valid = read_data[0];
+        if (data_phase_read) begin
+          cov_vif.cg_csrng_sw_app_read_sample(
+            .read_int_state_val_reg(1'b0),
+            .read_genbits_reg(1'b1),
+            .read_int_state(ral.ctrl.read_int_state.get_mirrored_value()),
+            .sw_app_enable(ral.ctrl.sw_app_enable.get_mirrored_value())
+          );
+        end
+        // While SW_APP_ENABLE is not true, GENBITS reads as 0 and the read consumes nothing.
+        if (`gmv(ral.ctrl.sw_app_enable) != MuBi4True) begin
+          do_read_check = 1'b0;
+          if (data_phase_read) `DV_CHECK_EQ(item.d_data, '0)
+        end else begin
+          csr_rd(.ptr(ral.genbits_vld), .value(read_data), .blocking(1'b1), .backdoor(1'b1));
+          last_word = (hw_genbits_reg_q.size() == (GENBITS_BUS_WIDTH/TL_DW - 1));
+          genbits_valid = read_data[0];
+        end
         if (genbits_valid || last_word) begin
           do_read_check = 1'b0;
           if (data_phase_read) begin
-            cov_vif.cg_csrng_sw_app_read_sample(
-              .read_int_state_val_reg(1'b0),
-              .read_genbits_reg(1'b1),
-              .read_int_state(ral.ctrl.read_int_state.get_mirrored_value()),
-              .sw_app_enable(ral.ctrl.sw_app_enable.get_mirrored_value())
-            );
             hw_genbits_reg_q.push_back(item.d_data);
             // Check if the FIPS compliance bit is set correctly.
             `DV_CHECK_EQ_FATAL(read_data[1], cfg.compliance[sw_app])
@@ -596,12 +604,7 @@ class csrng_scoreboard extends cip_base_scoreboard #(
       end
       output_block = block_encrypt(cfg.key[app], cfg.v[app]);
       genbits      = output_block;
-      if ((app != cfg.m_sw_app_idx) || (cfg.sw_app_enable == MuBi4True)) begin
-        prd_genbits_q[app].push_back(genbits);
-      end
-      else begin
-        prd_genbits_q[app].push_back('h0);
-      end
+      prd_genbits_q[app].push_back(genbits);
     end
     ctr_drbg_update(app, additional_input);
     cfg.reseed_counter[app] += 1;
