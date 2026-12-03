@@ -50,7 +50,12 @@ class dv_base_env #(type CFG_T               = dv_base_env_cfg,
           !uvm_config_db#(virtual clk_rst_if)::get(this, "", "clk_rst_vif", cfg.clk_rst_vif)) begin
         `uvm_fatal(get_full_name(), "Failed to get clk_rst_if from uvm_config_db")
       end
-      cfg.clk_rst_vif.set_freq_mhz(cfg.clk_freq_mhz);
+
+      // If the environment is active, configure the frequency of clk_rst_vif (which will cause it
+      // to start driving its signals)
+      if (cfg.is_active) begin
+        cfg.clk_rst_vif.set_freq_mhz(cfg.clk_freq_mhz);
+      end
     end
 
     // create components
@@ -88,7 +93,11 @@ class dv_base_env #(type CFG_T               = dv_base_env_cfg,
                            ral_name, if_name))
     end
 
-    cfg.clk_rst_vifs[ral_name].set_freq_mhz(cfg.clk_freqs_mhz[ral_name]);
+    // If the environment is active, configure the frequency of the clk_rst_if (which will cause it
+    // to start driving its signals)
+    if (cfg.is_active) begin
+      cfg.clk_rst_vifs[ral_name].set_freq_mhz(cfg.clk_freqs_mhz[ral_name]);
+    end
   endfunction
 
 endclass
