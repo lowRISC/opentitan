@@ -46,8 +46,8 @@ module ast_part_secondary #(
   // Power and IO pin connections
 
   // power down monitor logic - flash/otp related
-  output logic flash_power_down_h_o,          // Flash Power Down
-  output logic flash_power_ready_h_o,         // Flash Power Ready
+  output logic rram_power_down_h_o,          // RRAM Power Down
+  output logic rram_disable_o,               // RRAM Disable
   input [1:0] otp_power_seq_i,                // MMR0,24 in (VDD)
   output logic [1:0] otp_power_seq_h_o,       // MMR0,24 masked by PDM, out (VCC)
 
@@ -301,8 +301,8 @@ rglts_pdm_3p3v u_rglts_pdm_3p3v (
   .vcc_pok_str_h_o ( ast_pwst_h.vcc_pok ),
   .vcc_pok_str_1p1_h_o ( vcc_pok_str ),
   .deep_sleep_h_o ( deep_sleep ),
-  .flash_power_down_h_o ( flash_power_down_h_o ),
-  .flash_power_ready_h_o ( flash_power_ready_h_o ),
+  .rram_power_down_h_o ( rram_power_down_h_o ),
+  .rram_disable_o ( rram_disable_o ),
   .otp_power_seq_h_o ( otp_power_seq_h_o[2-1:0] )
 );
 
@@ -725,8 +725,8 @@ assign intraip_s2p_o.usb_osc_cal = usb_osc_cal;
 `ASSERT_KNOWN(RstmgrPorKnowO_A, rstmgr_por_n_o, clk_src_aon_o, chip_por_n)
 `ASSERT_KNOWN(IoPwrStateKnownO_A, io_pwr_st_o, clk_src_aon_o, chip_por_n)
 // FLASH/OTP
-`ASSERT_KNOWN(FlashPowerDownKnownO_A, flash_power_down_h_o, 1, ast_pwst.main_pok)
-`ASSERT_KNOWN(FlashPowerReadyKnownO_A, flash_power_ready_h_o, 1, ast_pwst.main_pok)
+`ASSERT_KNOWN(RramPowerDownKnownO_A, rram_power_down_h_o, 1, ast_pwst.main_pok)
+`ASSERT_KNOWN(RramDisableKnownO_A, rram_disable_o, 1, ast_pwst.main_pok)
 `ASSERT_KNOWN(OtpPowerSeqKnownO_A, otp_power_seq_h_o, 1, ast_pwst.main_pok)
 // Alerts
 `ASSERT_KNOWN(AlertReqKnownO_A, alert_o, clk_ast_alert_i, rst_ast_alert_ni)

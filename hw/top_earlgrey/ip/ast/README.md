@@ -60,15 +60,17 @@ state of VCMAIN is reflected by the vcmain_pok_o signal.
 IO power state is reflected to OpenTitan by vioa_pok_o and viob_pok_o
 signals
 
-## Main (VCC) Power Detection and Flash Protection
+## Main (VCC) Power Detection and RRAM Protection
 
-On VCC power-down detection, 'flash_power_ready_h_o', is
-immediately negated. In addition, SYS clock, IO clock and USB clock are
+On VCC power-down detection, 'rram_power_down_h_o' is immediately asserted
+and powers down the RRAM macro. In addition, SYS clock, IO clock and USB clock are
 stopped. This means that negation of the VCC supply always triggers the
-flash brown-out (BOR) protection circuitry.
+RRAM brown-out (BOR) protection.
 
-When entering deep-sleep mode, 'flash_power_down_h_o' is
-asserted before negating VCMAIN until VCMAIN is back up.
+When entering deep-sleep mode, 'rram_power_down_h_o' is asserted before negating
+VCMAIN until VCMAIN is back up.
+At power-up, it stays asserted until VCMAIN is stable.
+'rram_disable_o' disables the RRAM access.
 
 ## Resets
 

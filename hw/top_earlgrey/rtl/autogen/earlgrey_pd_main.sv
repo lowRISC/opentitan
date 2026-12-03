@@ -196,6 +196,8 @@ module earlgrey_pd_main #(
   output logic padring_scan_clk_o,
   // Inter-module Signal External type
   input  ast_pkg::ast_obs_ctrl_t       ast_obs_ctrl_i,
+  input  logic       ast_rram_power_down_h_i,
+  input  logic       ast_rram_disable_i,
   output prim_mubi_pkg::mubi4_t       ast_init_done_o,
   input  prim_esc_pkg::esc_rx_t       alert_handler_esc_rx_i,
   output prim_esc_pkg::esc_tx_t       alert_handler_esc_tx_o,
@@ -2190,6 +2192,8 @@ module earlgrey_pd_main #(
     .lc_nvm_debug_en_i(lc_ctrl_lc_nvm_debug_en),
     .jtag_i(pinmux_rram_jtag_req_i),
     .jtag_o(pinmux_rram_jtag_rsp_o),
+    .rram_power_down_h_i(ast_rram_power_down_h_i),
+    .rram_disable_i(ast_rram_disable_i),
     .obs_ctrl_i(ast_obs_ctrl_i),
     .rram_obs_o(),
     .rram_test_analog_io(rram_test_analog_io),

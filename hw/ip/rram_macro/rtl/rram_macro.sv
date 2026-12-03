@@ -33,6 +33,9 @@ module rram_macro #(
   input logic                  scan_en_i,
   input logic                  scan_rst_ni,
   inout wire                   rram_test_analog_io,
+  // Power sequencing from the AST
+  input logic                  rram_power_down_h_i,
+  input logic                  rram_disable_i,
   // Observability
   input ast_pkg::ast_obs_ctrl_t obs_ctrl_i,
   output logic [7:0]            rram_obs_o
@@ -152,6 +155,11 @@ module rram_macro #(
 
   logic unused_obs;
   assign unused_obs = |obs_ctrl_i;
+
+  // The open-source model does not model the RRAM power sequencing.
+  logic unused_rram_power_down_h, unused_rram_disable;
+  assign unused_rram_power_down_h = rram_power_down_h_i;
+  assign unused_rram_disable     = rram_disable_i;
 
   /////////////////////////////////////
   // open-source RRAM implementation //

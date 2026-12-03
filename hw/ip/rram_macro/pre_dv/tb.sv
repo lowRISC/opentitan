@@ -40,6 +40,7 @@ module tb;
   logic scan_en, scan_rst_n;
   ast_pkg::ast_obs_ctrl_t obs_ctrl;
   logic [7:0] rram_obs;
+  logic rram_power_down_h, rram_disable;
 
   // rram_test_analog defaults to a weak pull-down, idle unless a vendor-specific test drives it
   // from run_vendor_tests().
@@ -50,7 +51,13 @@ module tb;
   initial begin
     clk = '0;
     rst_n = '0;
-    #100ns;
+    // Like the AST, power up and enable the RRAM before the reset is released.
+    rram_power_down_h = 1'b1;
+    rram_disable      = 1'b1;
+    #50ns;
+    rram_power_down_h = 1'b0;
+    rram_disable      = 1'b0;
+    #50ns;
     rst_n = 1'b1;
 
     forever begin
@@ -232,21 +239,23 @@ module tb;
     .TotalInfoPages(rram_ctrl_pkg::TotalInfoPages),
     .MaxWrWords(rram_ctrl_pkg::MaxWrWords)
   ) dut (
-    .clk_i              (clk),
-    .rst_ni             (rst_n),
-    .rram_macro_i       (rram_macro_req),
-    .rram_macro_o       (rram_macro_rsp),
-    .jtag_i             (jtag_req),
-    .jtag_o             (jtag_rsp),
-    .lc_nvm_debug_en_i  (lc_nvm_debug_en),
-    .scanmode_i         (scanmode),
-    .scan_en_i          (scan_en),
-    .scan_rst_ni        (scan_rst_n),
-    .rram_test_analog_io(rram_test_analog),
-    .prim_tl_i          (prim_tl_h2d),
-    .prim_tl_o          (prim_tl_d2h),
-    .obs_ctrl_i         (obs_ctrl),
-    .rram_obs_o         (rram_obs)
+    .clk_i               (clk),
+    .rst_ni              (rst_n),
+    .rram_macro_i        (rram_macro_req),
+    .rram_macro_o        (rram_macro_rsp),
+    .jtag_i              (jtag_req),
+    .jtag_o              (jtag_rsp),
+    .lc_nvm_debug_en_i   (lc_nvm_debug_en),
+    .scanmode_i          (scanmode),
+    .scan_en_i           (scan_en),
+    .scan_rst_ni         (scan_rst_n),
+    .rram_test_analog_io (rram_test_analog),
+    .rram_power_down_h_i (rram_power_down_h),
+    .rram_disable_i      (rram_disable),
+    .prim_tl_i           (prim_tl_h2d),
+    .prim_tl_o           (prim_tl_d2h),
+    .obs_ctrl_i          (obs_ctrl),
+    .rram_obs_o          (rram_obs)
   );
 
   assign init_done = rram_macro_rsp.init_done;

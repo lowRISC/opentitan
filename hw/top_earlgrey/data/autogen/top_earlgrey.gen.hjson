@@ -7201,26 +7201,40 @@
           index: -1
         }
         {
-          name: flash_power_down_h
-          desc: Flash power down
+          name: rram_power_down_h
+          desc: RRAM power down, connected to the RRAM macro (VCC domain)
           struct: logic
           type: uni
           act: req
           width: 1
           partition: secondary
           inst_name: ast
+          default: ""
+          package: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: ast_rram_power_down_h
           index: -1
+          external: true
+          conn_type: false
         }
         {
-          name: flash_power_ready_h
-          desc: Flash power ready
+          name: rram_disable
+          desc: RRAM disable, disables the RRAM access (VDD domain)
           struct: logic
           type: uni
           act: req
           width: 1
           partition: secondary
           inst_name: ast
+          default: ""
+          package: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: ast_rram_disable
           index: -1
+          external: true
+          conn_type: false
         }
         {
           name: otp_power_seq
@@ -8486,6 +8500,38 @@
           default: ""
           domain: Main
           top_signame: pinmux_rram_jtag
+          index: -1
+          external: true
+          conn_type: false
+        }
+        {
+          name: rram_power_down_h
+          desc: RRAM power down from the AST. It is in the VCC domain and is connected directly to the RRAM macro. 1 keeps the RRAM array off.
+          struct: logic
+          type: uni
+          act: rcv
+          width: 1
+          inst_name: rram_macro
+          default: ""
+          package: ""
+          domain: Main
+          top_signame: ast_rram_power_down_h
+          index: -1
+          external: true
+          conn_type: false
+        }
+        {
+          name: rram_disable
+          desc: RRAM disable from the AST. It is in the VDD domain. 1 disables the RRAM access.
+          struct: logic
+          type: uni
+          act: rcv
+          width: 1
+          inst_name: rram_macro
+          default: ""
+          package: ""
+          domain: Main
+          top_signame: ast_rram_disable
           index: -1
           external: true
           conn_type: false
@@ -13267,6 +13313,14 @@
       ast.obs_ctrl:
       [
         rram_macro.obs_ctrl
+      ]
+      ast.rram_power_down_h:
+      [
+        rram_macro.rram_power_down_h
+      ]
+      ast.rram_disable:
+      [
+        rram_macro.rram_disable
       ]
       ast.adc:
       [
@@ -24248,6 +24302,30 @@
         default: ast_pkg::AST_OBS_CTRL_DEFAULT
       }
       {
+        package: ""
+        struct: logic
+        domain: chip
+        signame: ast_rram_power_down_h
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: 1'b0
+      }
+      {
+        package: ""
+        struct: logic
+        domain: chip
+        signame: ast_rram_disable
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: 1'b0
+      }
+      {
         package: prim_mubi_pkg
         struct: mubi4
         domain: chip
@@ -31906,26 +31984,40 @@
         index: -1
       }
       {
-        name: flash_power_down_h
-        desc: Flash power down
+        name: rram_power_down_h
+        desc: RRAM power down, connected to the RRAM macro (VCC domain)
         struct: logic
         type: uni
         act: req
         width: 1
         partition: secondary
         inst_name: ast
+        default: ""
+        package: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: ast_rram_power_down_h
         index: -1
+        external: true
+        conn_type: false
       }
       {
-        name: flash_power_ready_h
-        desc: Flash power ready
+        name: rram_disable
+        desc: RRAM disable, disables the RRAM access (VDD domain)
         struct: logic
         type: uni
         act: req
         width: 1
         partition: secondary
         inst_name: ast
+        default: ""
+        package: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: ast_rram_disable
         index: -1
+        external: true
+        conn_type: false
       }
       {
         name: otp_power_seq
@@ -32809,6 +32901,38 @@
         default: ""
         domain: Main
         top_signame: pinmux_rram_jtag
+        index: -1
+        external: true
+        conn_type: false
+      }
+      {
+        name: rram_power_down_h
+        desc: RRAM power down from the AST. It is in the VCC domain and is connected directly to the RRAM macro. 1 keeps the RRAM array off.
+        struct: logic
+        type: uni
+        act: rcv
+        width: 1
+        inst_name: rram_macro
+        default: ""
+        package: ""
+        domain: Main
+        top_signame: ast_rram_power_down_h
+        index: -1
+        external: true
+        conn_type: false
+      }
+      {
+        name: rram_disable
+        desc: RRAM disable from the AST. It is in the VDD domain. 1 disables the RRAM access.
+        struct: logic
+        type: uni
+        act: rcv
+        width: 1
+        inst_name: rram_macro
+        default: ""
+        package: ""
+        domain: Main
+        top_signame: ast_rram_disable
         index: -1
         external: true
         conn_type: false
@@ -36346,6 +36470,86 @@
         conn_type: false
         index: -1
         netname: ast_obs_ctrl
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Aon
+        inter_pd: true
+        signame: ast_rram_power_down_h_o
+        signame_chip:
+        {
+          asic: ast_rram_power_down_h
+          verilator: ast_rram_power_down_h
+          cw340: ast_rram_power_down_h
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: ast_rram_power_down_h
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Main
+        inter_pd: true
+        signame: ast_rram_power_down_h_i
+        signame_chip:
+        {
+          asic: ast_rram_power_down_h
+          verilator: ast_rram_power_down_h
+          cw340: ast_rram_power_down_h
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: in
+        conn_type: false
+        index: -1
+        netname: ast_rram_power_down_h
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Aon
+        inter_pd: true
+        signame: ast_rram_disable_o
+        signame_chip:
+        {
+          asic: ast_rram_disable
+          verilator: ast_rram_disable
+          cw340: ast_rram_disable
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: ast_rram_disable
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Main
+        inter_pd: true
+        signame: ast_rram_disable_i
+        signame_chip:
+        {
+          asic: ast_rram_disable
+          verilator: ast_rram_disable
+          cw340: ast_rram_disable
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: in
+        conn_type: false
+        index: -1
+        netname: ast_rram_disable
       }
       {
         package: prim_mubi_pkg

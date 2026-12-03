@@ -36,6 +36,15 @@ module tb;
   rram_ctrl_pkg::rram_macro_req_t rram_req;
   rram_ctrl_pkg::rram_macro_rsp_t rram_rsp;
 
+  // Like the AST, keep the RRAM powered down at power-up and release it during the first reset.
+  // The RRAM is then powered up before the first reset release.
+  logic rram_power_down_h;
+  initial begin
+    rram_power_down_h = 1'b1;
+    wait (!rst_n);
+    rram_power_down_h = 1'b0;
+  end
+
   otp_ctrl_macro_pkg::otp_ctrl_macro_req_t otp_macro_req;
   otp_ctrl_macro_pkg::otp_ctrl_macro_rsp_t otp_macro_rsp;
 
@@ -115,21 +124,23 @@ module tb;
     .TotalInfoPages(rram_ctrl_pkg::TotalInfoPages),
     .MaxWrWords(rram_ctrl_pkg::MaxWrWords)
   ) u_rram_macro (
-    .clk_i              (clk),
-    .rst_ni             (rst_n),
-    .rram_macro_i       (rram_req),
-    .rram_macro_o       (rram_rsp),
-    .jtag_i             (jtag_pkg::JTAG_REQ_DEFAULT),
-    .jtag_o             (),
-    .lc_nvm_debug_en_i  (lc_ctrl_pkg::Off),
-    .scanmode_i         (prim_mubi_pkg::MuBi4False),
-    .scan_en_i          (1'b0),
-    .scan_rst_ni        (1'b0),
-    .rram_test_analog_io(rram_test_analog),
-    .prim_tl_i          (tl_prim_if.h2d),
-    .prim_tl_o          (tl_prim_if.d2h),
-    .obs_ctrl_i         ('0),
-    .rram_obs_o         ()
+    .clk_i               (clk),
+    .rst_ni              (rst_n),
+    .rram_macro_i        (rram_req),
+    .rram_macro_o        (rram_rsp),
+    .jtag_i              (jtag_pkg::JTAG_REQ_DEFAULT),
+    .jtag_o              (),
+    .lc_nvm_debug_en_i   (lc_ctrl_pkg::Off),
+    .scanmode_i          (prim_mubi_pkg::MuBi4False),
+    .scan_en_i           (1'b0),
+    .scan_rst_ni         (1'b0),
+    .rram_test_analog_io (rram_test_analog),
+    .rram_power_down_h_i (rram_power_down_h),
+    .rram_disable_i      (1'b0),
+    .prim_tl_i           (tl_prim_if.h2d),
+    .prim_tl_o           (tl_prim_if.d2h),
+    .obs_ctrl_i          ('0),
+    .rram_obs_o          ()
   );
 
   // TODO(#31287): connect to something meaningful
