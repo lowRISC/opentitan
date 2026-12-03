@@ -15,11 +15,12 @@
   dv_doc:             "../doc/dv",
   hw_checklist:       "../doc/checklist",
   sw_checklist:       "/sw/device/lib/dif/dif_lc_ctrl",
-  version:            "2.0.0",
+  version:            "2.1.0",
   life_stage:         "L1",
   design_stage:       "D3",
   verification_stage: "V2S",
   dif_stage:          "S2",
+  commit_id:          "80eb83de1705f5b58d7fc6685a53f12a4121962f",
   clocking: [
     {clock: "clk_i", reset: "rst_ni", primary: true},
     {clock: "clk_kmac_i", reset: "rst_kmac_ni"}
