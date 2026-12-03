@@ -3,72 +3,82 @@
 ## SPDX-License-Identifier: Apache-2.0
 <%import topgen.lib as lib%>\
 <%page args="top, feature_info, cio_info, domain"/>\
-% if lib.find_module(top["module"], "pinmux").get("domain") == domain:
-% if feature_info["has_pinmux"]:
+% if domain in feature_info["pinmux_domains"]:
+<%
+  cio_partition = lib.get_pinmux_cio_partition(top, domain)
+  ## Returns true if this CIO must be connected to the pinmux partition of this domain.
+  def handled_here(sig):
+    return lib.get_pinmux_cio_partition(top, sig["domain"]) == cio_partition
+
+  ## Returns the CIO signal name either as local netname (if peripheral in same domain) or with
+  ## suffixes for a PD crossing signal.
+  def cio_signal(sig, cio_type):
+    cross_pd_suffix = "" if sig["domain"] == domain else ("_o" if cio_type == "p2d" else "_i")
+    bit_index = f"[{sig['idx']}]" if sig["idx"] != -1 else ""
+    return f"cio_{sig['name']}_{cio_type}{cross_pd_suffix}{bit_index}"
+
+  ## Returns the pad to peripheral netname for a CIO connecting to the pinmux partition in this
+  ## domain. If it has a follower, it also returns the netname for the follower.
+  def p2d_cios(sig):
+    ## The CIOs connected here to a muxed input, its own one and the one of its follower.
+    sigs = [sig]
+    if sig.get("follower"):
+      sigs.append({"name": sig["follower"], "domain": sig["follower_domain"], "idx": -1})
+    return [cio_signal(s, "p2d") for s in sigs if handled_here(s)]
+
+  ## Returns either the netname or a tie-off value depending on to which pinmux partition this CIO
+  ## must connect.
+  def d2p_conn(sig, cio_type):
+    return cio_signal(sig, cio_type) if sig["type"] != "input" and handled_here(sig) else "1'b0"
+
+  ios = top["pinmux"]["ios"]
+  mio_ins = [s for s in ios if s["connection"] == "muxed" and s["type"] in ["input", "inout"]]
+  mio_outs = [s for s in ios if s["connection"] == "muxed" and s["type"] in ["output", "inout"]]
+  dios = [s for s in ios if s["connection"] != "muxed"]
+  unused_mio_ins = [s for s in mio_ins if not p2d_cios(s)]
+%>\
   // Pinmux connections
   // All muxed inputs
-  % for sig in top["pinmux"]["ios"]:
-    % if sig["connection"] == "muxed" and sig["type"] in ["inout", "input"]:
-<% literal = lib.get_io_enum_literal(sig, 'mio_in') %>\
-<% suffix = "_o" if sig["domain"] != domain else "" %>\
-  assign cio_${sig["name"]}_p2d${suffix}${"[" + str(sig["idx"]) +"]" if sig["idx"] !=-1  else ""} = mio_p2d[${literal}];
-      % if sig.get("follower"):
-<% follower_suffix = "_o" if sig["follower_domain"] != domain else "" %>\
-  assign cio_${sig["follower"]}_p2d${follower_suffix} = mio_p2d[${literal}];
-      % endif
-    % endif
+  % for sig in mio_ins:
+    % for cio in p2d_cios(sig):
+  assign ${cio} = mio_p2d[${lib.get_io_enum_literal(sig, 'mio_in')}];
+    % endfor
   % endfor
+  % if unused_mio_ins:
+  logic unused_mio_p2d;
+  assign unused_mio_p2d = ^{
+    % for sig in unused_mio_ins:
+    mio_p2d[${lib.get_io_enum_literal(sig, 'mio_in')}]${"" if loop.last else ","}
+    % endfor
+  };
+  % endif
 
   // All muxed outputs
-  % for sig in top["pinmux"]["ios"]:
-    % if sig["connection"] == "muxed" and sig["type"] in ["inout", "output"]:
-<% literal = lib.get_io_enum_literal(sig, 'mio_out') %>\
-<% suffix = "_i" if sig["domain"] != domain else "" %>\
-  assign mio_d2p[${literal}] = cio_${sig["name"]}_d2p${suffix}${"[" + str(sig["idx"]) +"]" if sig["idx"] !=-1  else ""};
-    % endif
+  % for sig in mio_outs:
+  assign mio_d2p[${lib.get_io_enum_literal(sig, 'mio_out')}] = ${d2p_conn(sig, "d2p")};
   % endfor
 
   // All muxed output enables
-  % for sig in top["pinmux"]["ios"]:
-    % if sig["connection"] == "muxed" and sig["type"] in ["inout", "output"]:
-<% literal = lib.get_io_enum_literal(sig, 'mio_out') %>\
-<% suffix = "_i" if sig["domain"] != domain else "" %>\
-  assign mio_en_d2p[${literal}] = cio_${sig["name"]}_en_d2p${suffix}${"[" + str(sig["idx"]) +"]" if sig["idx"] !=-1  else ""};
-    % endif
+  % for sig in mio_outs:
+  assign mio_en_d2p[${lib.get_io_enum_literal(sig, 'mio_out')}] = ${d2p_conn(sig, "en_d2p")};
   % endfor
 
   // All dedicated inputs
-<% idx = 0 %>\
   logic [${cio_info["num_dio_total"]-1}:0] unused_dio_p2d;
   assign unused_dio_p2d = dio_p2d;
-  % for sig in top["pinmux"]["ios"]:
-<% literal = lib.get_io_enum_literal(sig, 'dio') %>\
-<% suffix = "_o" if sig["domain"] != domain else "" %>\
-    % if sig["connection"] != "muxed" and sig["type"] in ["input", "inout"]:
-  assign cio_${sig["name"]}_p2d${suffix}${"[" + str(sig["idx"]) +"]" if sig["idx"] !=-1  else ""} = dio_p2d[${literal}];
+  % for sig in dios:
+    % if sig["type"] in ["input", "inout"] and handled_here(sig):
+  assign ${cio_signal(sig, "p2d")} = dio_p2d[${lib.get_io_enum_literal(sig, 'dio')}];
     % endif
   % endfor
 
   // All dedicated outputs
-  % for sig in top["pinmux"]["ios"]:
-<% literal = lib.get_io_enum_literal(sig, 'dio') %>\
-<% suffix = "_i" if sig["domain"] != domain else "" %>\
-    % if sig["connection"] != "muxed" and sig["type"] in ["output", "inout"]:
-  assign dio_d2p[${literal}] = cio_${sig["name"]}_d2p${suffix}${"[" + str(sig["idx"]) +"]" if sig["idx"] !=-1  else ""};
-    % elif sig["connection"] != "muxed" and sig["type"] in ["input"]:
-  assign dio_d2p[${literal}] = 1'b0;
-    % endif
+  % for sig in dios:
+  assign dio_d2p[${lib.get_io_enum_literal(sig, 'dio')}] = ${d2p_conn(sig, "d2p")};
   % endfor
 
   // All dedicated output enables
-  % for sig in top["pinmux"]["ios"]:
-<% literal = lib.get_io_enum_literal(sig, 'dio') %>\
-<% suffix = "_i" if sig["domain"] != domain else "" %>\
-    % if sig["connection"] != "muxed" and sig["type"] in ["output", "inout"]:
-  assign dio_en_d2p[${literal}] = cio_${sig["name"]}_en_d2p${suffix}${"[" + str(sig["idx"]) +"]" if sig["idx"] !=-1  else ""};
-    % elif sig["connection"] != "muxed" and sig["type"] in ["input"]:
-  assign dio_en_d2p[${literal}] = 1'b0;
-    % endif
+  % for sig in dios:
+  assign dio_en_d2p[${lib.get_io_enum_literal(sig, 'dio')}] = ${d2p_conn(sig, "en_d2p")};
   % endfor
-% endif
 % endif\
