@@ -32,6 +32,10 @@ module prim_usb_diff_rx #(
   logic unused_pullup_p_en, unused_pullup_n_en;
   assign unused_pullup_p_en = pullup_p_en_i;
   assign unused_pullup_n_en = pullup_n_en_i;
+`elsif SYNTHESIS
+  logic unused_pullup_p_en, unused_pullup_n_en;
+  assign unused_pullup_p_en = pullup_p_en_i;
+  assign unused_pullup_n_en = pullup_n_en_i;
 `else
   // pullup termination
   assign (weak0, pull1) input_pi = pullup_p_en_i ? 1'b1 : 1'bz;
