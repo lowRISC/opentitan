@@ -95,7 +95,7 @@ bazel build //hw/bitstream/vivado:fpga_${BOARD}_rom_with_fake_keys
 The CW340 bitstream is built with a build-time optimized Vivado flow, set up in `hw/top_earlgrey/util/vivado_setup_hooks.tcl`:
 - Synthesis flattens the whole design (`-flatten_hierarchy full`) and is not timing driven (`-no_timing_driven`).
 - `opt_design` uses the `RuntimeOptimized` directive.
-- `place_design` uses the `Quick` directive, which is not timing driven.
+- `place_design` keeps its default, timing-driven directive.
 - `phys_opt_design` is skipped.
 - `route_design` keeps its default, timing-driven directive, and the design must still meet timing.
 - Only the utilization report after placement and the timing summary after routing are written.

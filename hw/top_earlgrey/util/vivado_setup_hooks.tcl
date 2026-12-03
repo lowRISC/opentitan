@@ -47,9 +47,10 @@ if {!([info exists ::env(CW340_DEBUG)] && [string is true -strict $::env(CW340_D
 
   # opt_design: the RuntimeOptimized directive runs the fewest logic optimization iterations.
   set_property STEPS.OPT_DESIGN.ARGS.DIRECTIVE RuntimeOptimized [get_runs impl_1]
-  # place_design: the Quick directive is not timing driven and does only the placement work that
-  # a legal design requires.
-  set_property STEPS.PLACE_DESIGN.ARGS.DIRECTIVE Quick [get_runs impl_1]
+  # place_design: the Default directive is timing driven. It keeps the runtime of the
+  # implementation more constant than the Quick directive, which sometimes needs the post-route
+  # rescue below.
+  set_property STEPS.PLACE_DESIGN.ARGS.DIRECTIVE Default [get_runs impl_1]
   # phys_opt_design: skip the post-placement optimization of timing-critical paths.
   set_property STEPS.PHYS_OPT_DESIGN.IS_ENABLED false [get_runs impl_1]
   # route_design keeps its default directive: it is timing driven and fixes hold violations,
