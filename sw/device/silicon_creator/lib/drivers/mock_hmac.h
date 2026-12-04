@@ -28,6 +28,13 @@ class MockHmac : public global_mock::GlobalMock<MockHmac> {
   MOCK_METHOD(void, sha256, (const void *, size_t, hmac_digest_t *));
   MOCK_METHOD(void, sha256_save, (hmac_context_t *));
   MOCK_METHOD(void, sha256_restore, (const hmac_context_t *));
+  MOCK_METHOD(void, sha384_configure, ());
+  MOCK_METHOD(void, sha384_init, ());
+  MOCK_METHOD(void, sha384_update, (const void *, size_t));
+  MOCK_METHOD(void, sha384_update_words, (const uint32_t *, size_t));
+  MOCK_METHOD(void, sha384_process, ());
+  MOCK_METHOD(void, sha384_final, (hmac_sha384_digest_t *));
+  MOCK_METHOD(void, sha384, (const void *, size_t, hmac_sha384_digest_t *));
 };
 
 }  // namespace internal
