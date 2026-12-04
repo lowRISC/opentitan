@@ -35,6 +35,7 @@
 #include "sw/device/silicon_creator/lib/cert/cert.h"
 #include "sw/device/silicon_creator/lib/cert/dice.h"
 #include "sw/device/silicon_creator/lib/cert/dice_chain.h"
+#include "sw/device/silicon_creator/lib/cert/dice_keys.h"
 #include "sw/device/silicon_creator/lib/cert/uds.h"  // Generated.
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
@@ -135,6 +136,10 @@ enum {
    * Keymgr DPE default slot for attestation context
    */
   kKeymgrDPEAttestSlot = 1,
+  /**
+   * Keymgr DPE alternate slot for attestation context (2-slot ping-pong).
+   */
+  kKeymgrDPEAttestAltSlot = 2,
 };
 // Default policy for newly derived DPE context
 static const sc_keymgr_dpe_policies_t kKeymgrDPEDefaultPolicy = {
@@ -469,12 +474,15 @@ static void compute_keymgr_dpe_owner_binding(void) {
  * Builds the sealing / attestation advance data from the binding values set by
  * the `compute_keymgr_dpe_*_binding()` helpers.
  *
- * The sealing and attestation key chains each live in their own DPE slot, so
- * both advances derive in place (src slot == dst slot).
+ * The sealing key chain stays in-place in `kKeymgrDPESealSlot`, while the
+ * attestation key chain follows the 2-slot ping-pong schedule used by
+ * `dice_chain.c` (`1 -> 2 -> 2 -> 1`).
  */
 static void keymgr_dpe_advance_data_get(
     sc_keymgr_dpe_advance_data_t *sealing,
-    sc_keymgr_dpe_advance_data_t *attestation) {
+    sc_keymgr_dpe_advance_data_t *attestation, uint32_t attest_src_slot,
+    uint32_t attest_dst_slot,
+    sc_keymgr_dpe_policy_parent_t attest_parent_policy) {
   *sealing = (sc_keymgr_dpe_advance_data_t){
       .binding_value = &sealing_binding_value,
       .policy = kKeymgrDPEDefaultPolicy,
@@ -482,11 +490,13 @@ static void keymgr_dpe_advance_data_get(
       .sel_dst_slot = kKeymgrDPESealSlot,
       .version = 0,
   };
+  sc_keymgr_dpe_policies_t attest_policy = kKeymgrDPEDefaultPolicy;
+  attest_policy.parent = attest_parent_policy;
   *attestation = (sc_keymgr_dpe_advance_data_t){
       .binding_value = &attestation_binding_value,
-      .policy = kKeymgrDPEDefaultPolicy,
-      .sel_src_slot = kKeymgrDPEAttestSlot,
-      .sel_dst_slot = kKeymgrDPEAttestSlot,
+      .policy = attest_policy,
+      .sel_src_slot = attest_src_slot,
+      .sel_dst_slot = attest_dst_slot,
       .version = 0,
   };
 }
@@ -677,26 +687,36 @@ static status_t personalize_gen_dice_certificates(ujson_t *uj) {
   ownership_seal_init();
 
   // Mirror the immutable ROM_EXT section: derive the CreatorIntKeys with the
-  // same static binding values before deriving the OwnerIntKeys.
+  // same static binding values before deriving the OwnerIntKeys. Slot 1 (UDS)
+  // has RetainParent=1 from Mask ROM, so advance 1 -> 2.
   sc_keymgr_dpe_advance_data_t adv_sealing_data;
   sc_keymgr_dpe_advance_data_t adv_attestation_data;
   compute_keymgr_dpe_creator_int_binding();
-  keymgr_dpe_advance_data_get(&adv_sealing_data, &adv_attestation_data);
+  keymgr_dpe_advance_data_get(&adv_sealing_data, &adv_attestation_data,
+                              kKeymgrDPEAttestSlot, kKeymgrDPEAttestAltSlot,
+                              kScKeymgrDPESlotPolEraseParent);
   TRY(sc_keymgr_dpe_advance_creator_int(adv_sealing_data,
                                         adv_attestation_data));
 
-  // Generate CDI_0 keys and cert.
+  // Generate CDI_0 keys and cert in Slot 2 with RetainParent=1, then erase the
+  // retained UDS context in Slot 1.
   curr_cert_size = kCdi0MaxCertSizeBytes;
   compute_keymgr_dpe_owner_int_binding();
-  keymgr_dpe_advance_data_get(&adv_sealing_data, &adv_attestation_data);
+  keymgr_dpe_advance_data_get(&adv_sealing_data, &adv_attestation_data,
+                              kKeymgrDPEAttestAltSlot, kKeymgrDPEAttestAltSlot,
+                              kScKeymgrDPESlotPolRetainParent);
   TRY(sc_keymgr_dpe_advance_owner_int(adv_sealing_data, adv_attestation_data));
-  TRY(otbn_boot_cert_ecc_p256_keygen(kDiceKeyCdi0, &cdi_0_pubkey_id,
-                                     &curr_pubkey));
+  sc_keymgr_dpe_diversification_t cdi0_div =
+      dice_key_diversifier_for_slot(&kDiceKeyCdi0, kKeymgrDPEAttestAltSlot);
+  sc_keymgr_dpe_ecc_key_t cdi0_key = kDiceKeyCdi0;
+  cdi0_key.keymgr_dpe_diversifier = &cdi0_div;
+  TRY(otbn_boot_cert_ecc_p256_keygen(cdi0_key, &cdi_0_pubkey_id, &curr_pubkey));
 
   memcpy(&cdi_0_pubkey, &curr_pubkey, sizeof(ecdsa_p256_public_key_t));
 
   TRY(dice_cdi_0_cert_build(&kZeroDigest, 0, &cdi_0_key_ids, &uds_pubkey,
                             &curr_pubkey, all_certs, &curr_cert_size));
+  TRY(sc_keymgr_dpe_erase_slot(kKeymgrDPEAttestSlot));
   cdi_0_offset = perso_blob_to_host.next_free;
   // DO NOT CHANGE THE "CDI_0" STRING BELOW with modifying the `dice_cert_names`
   // collection in sw/host/provisioning/ft_lib/src/lib.rs.
@@ -704,16 +724,23 @@ static status_t personalize_gen_dice_certificates(ujson_t *uj) {
       "CDI_0", /*needs_endorsement=*/false, kDiceCertFormat, all_certs,
       curr_cert_size, blob_version, &perso_blob_to_host));
 
-  // Generate CDI_1 keys and cert.
+  // Generate CDI_1 keys and cert by advancing Slot 2 -> Slot 1, then erase the
+  // retained CDI_0 context in Slot 2.
   curr_cert_size = kCdi1MaxCertSizeBytes;
   compute_keymgr_dpe_owner_binding();
-  keymgr_dpe_advance_data_get(&adv_sealing_data, &adv_attestation_data);
+  keymgr_dpe_advance_data_get(&adv_sealing_data, &adv_attestation_data,
+                              kKeymgrDPEAttestAltSlot, kKeymgrDPEAttestSlot,
+                              kScKeymgrDPESlotPolEraseParent);
   TRY(sc_keymgr_dpe_advance_owner(adv_sealing_data, adv_attestation_data));
-  TRY(otbn_boot_cert_ecc_p256_keygen(kDiceKeyCdi1, &cdi_1_pubkey_id,
-                                     &curr_pubkey));
+  sc_keymgr_dpe_diversification_t cdi1_div =
+      dice_key_diversifier_for_slot(&kDiceKeyCdi1, kKeymgrDPEAttestSlot);
+  sc_keymgr_dpe_ecc_key_t cdi1_key = kDiceKeyCdi1;
+  cdi1_key.keymgr_dpe_diversifier = &cdi1_div;
+  TRY(otbn_boot_cert_ecc_p256_keygen(cdi1_key, &cdi_1_pubkey_id, &curr_pubkey));
   TRY(dice_cdi_1_cert_build(&kZeroDigest, &kZeroDigest, &kZeroDigest, 0,
                             kOwnerAppDomainProd, &cdi_1_key_ids, &cdi_0_pubkey,
                             &curr_pubkey, all_certs, &curr_cert_size));
+  TRY(sc_keymgr_dpe_erase_slot(kKeymgrDPEAttestAltSlot));
   cdi_1_offset = perso_blob_to_host.next_free;
   // DO NOT CHANGE THE "CDI_1" STRING BELOW with modifying the `dice_cert_names`
   // collection in sw/host/provisioning/ft_lib/src/lib.rs.

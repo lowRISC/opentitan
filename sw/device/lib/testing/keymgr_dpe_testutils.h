@@ -312,6 +312,23 @@ status_t keymgr_dpe_testutils_advance_state(
     const dif_keymgr_dpe_advance_params_t *params);
 
 /**
+ * Advances `keymgr_dpe` from `CreatorRootKey` to `OwnerIntKey` in Slot 1.
+ *
+ * When `CreatorRootKey` holds `RetainParent = 1` (as configured by Mask ROM),
+ * hardware forbids in-place `1 -> 1` advance, so this helper advances
+ * `1 -> 2` with `RetainParent = 1`, erases Slot 1, advances `2 -> 1` with
+ * `EraseParent = 0`, and erases Slot 2. When `CreatorRootKey` has
+ * `EraseParent = 0` (`test_rom` / `sim_dv`), it advances in-place (`1 -> 1`,
+ * `1 -> 1`) to preserve DV sync sequences.
+ *
+ * @param keymgr_dpe A key manager dpe handle.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+status_t keymgr_dpe_testutils_advance_creator_to_owner_int(
+    const dif_keymgr_dpe_t *keymgr_dpe);
+
+/**
  * Loads the UDS into the keymgr dpe and move the state from `Reset`
  * to `Available`.
  *

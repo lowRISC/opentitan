@@ -4,6 +4,7 @@
 
 #include "sw/device/silicon_creator/lib/cert/dice_chain.h"
 
+#include "hw/top/dt/otp_ctrl.h"  // Generated.
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/memory.h"
@@ -13,6 +14,7 @@
 #include "sw/device/silicon_creator/lib/base/static_dice_cdi_0.h"
 #include "sw/device/silicon_creator/lib/base/util.h"
 #include "sw/device/silicon_creator/lib/cert/dice.h"
+#include "sw/device/silicon_creator/lib/cert/dice_keys.h"
 #include "sw/device/silicon_creator/lib/dbg_print.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/kmac.h"
@@ -22,6 +24,9 @@
 #include "sw/device/silicon_creator/lib/otbn_boot_services.h"
 #include "sw/device/silicon_creator/lib/ownership/datatypes.h"
 #include "sw/device/silicon_creator/manuf/base/perso_tlv_data.h"
+
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
+#include "hw/top/otp_ctrl_regs.h"    // Generated.
 
 /**
  * Defines a class for parsing and building the DICE cert chain.
@@ -115,6 +120,10 @@ enum {
    * Keymgr DPE default slot for attestation context
    */
   kKeymgrDPEAttestSlot = 1,
+  /**
+   * Keymgr DPE alternate slot for attestation context (2-slot ping-pong).
+   */
+  kKeymgrDPEAttestAltSlot = 2,
 };
 // Default policy for newly derived DPE context
 static const sc_keymgr_dpe_policies_t kKeymgrDPEDefaultPolicy = {
@@ -339,10 +348,12 @@ rom_error_t dice_chain_attestation_creator(
   // Before deriving the CreatorRootKey the driver loads the UDS
   // into the attestation slot. Therefore, the source register
   // points to an empty HW slot.
+  sc_keymgr_dpe_policies_t attest_policy = kKeymgrDPEDefaultPolicy;
+  attest_policy.parent = kScKeymgrDPESlotPolRetainParent;
   const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
       .sel_src_slot = kKeymgrDPEAttestSlot,
       .sel_dst_slot = kKeymgrDPEAttestSlot,
-      .policy = kKeymgrDPEDefaultPolicy,
+      .policy = attest_policy,
       .binding_value = rom_measurement,
       .version = rom_manifest->max_key_version,
   };
@@ -386,9 +397,11 @@ rom_error_t dice_chain_attestation_creator_int(
   };
 
   // Prepare the data to derive the attestation CreatorIntKey.
+  // Slot 1 (UDS) has RetainParent=1, so advance into empty Slot 2 with
+  // EraseParent=0 while keeping UDS alive in Slot 1 until CDI_0 is signed.
   const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
       .sel_src_slot = kKeymgrDPEAttestSlot,
-      .sel_dst_slot = kKeymgrDPEAttestSlot,
+      .sel_dst_slot = kKeymgrDPEAttestAltSlot,
       .policy = kKeymgrDPEDefaultPolicy,
       .binding_value = &kDiceChainCreatorIntAttestBindingValue,
       .version = rom_ext_manifest->max_key_version,
@@ -398,14 +411,61 @@ rom_error_t dice_chain_attestation_creator_int(
   SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
                                 kScKeymgrDPESecMmioMaxVerSet +
                                 kScKeymgrDPESecMmioSlotPolicy));
-  // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold keys
-  // with boot stage set to BootStageOwnerInt (2).
+  // The driver verifies Slot 0 and Slot 2 hold keys with boot stage set to
+  // BootStageOwnerInt (2).
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_creator_int(
       adv_sealing_data, adv_attestation_data));
 
   // TODO(#31823): Generate / Verify the UDS_1 certificate from the
   // CreatorIntKey
 
+  return kErrorOk;
+}
+
+// Returns whether the SECRET2 OTP partition has been locked.
+OT_WARN_UNUSED_RESULT
+static hardened_bool_t dice_chain_secret2_locked(void) {
+  uint32_t base = dt_otp_ctrl_primary_reg_block(kDtOtpCtrl);
+  uint32_t digest_lo =
+      sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_0_REG_OFFSET);
+  uint32_t digest_hi =
+      sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_1_REG_OFFSET);
+  if (launder32(digest_lo) == 0 && launder32(digest_hi) == 0) {
+    HARDENED_CHECK_EQ(digest_lo | digest_hi, 0);
+    return kHardenedBoolFalse;
+  }
+  HARDENED_CHECK_NE(digest_lo | digest_hi, 0);
+  return kHardenedBoolTrue;
+}
+
+// Verify that `active_slot` is the only valid non-zero DPE attestation slot.
+OT_WARN_UNUSED_RESULT
+static rom_error_t check_only_active_attest_slot(uint32_t active_slot) {
+  sc_keymgr_dpe_metadata_t metadata;
+  hardened_bool_t active_verified = kHardenedBoolFalse;
+  uint32_t i = 1;
+  for (; launder32(i) < KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT; ++i) {
+    HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_get_metadata(i, &metadata));
+    if (launder32(i) == active_slot) {
+      HARDENED_CHECK_EQ(i, active_slot);
+      if (launder32(metadata.valid) != kHardenedBoolTrue) {
+        return kErrorDiceKeymgrSlotInvalid;
+      }
+      HARDENED_CHECK_EQ(metadata.valid, kHardenedBoolTrue);
+      active_verified = kHardenedBoolTrue;
+    } else {
+      HARDENED_CHECK_NE(i, active_slot);
+      if (launder32(metadata.valid) != kHardenedBoolFalse) {
+        return kErrorDiceKeymgrSlotInvalid;
+      }
+      HARDENED_CHECK_EQ(metadata.valid, kHardenedBoolFalse);
+    }
+  }
+  HARDENED_CHECK_EQ(i, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
+  if (launder32(active_verified) != kHardenedBoolTrue) {
+    return kErrorDiceKeymgrSlotInvalid;
+  }
+  HARDENED_CHECK_EQ(active_verified, kHardenedBoolTrue);
   return kErrorOk;
 }
 
@@ -425,11 +485,15 @@ rom_error_t dice_chain_attestation_owner_int(
       .version = rom_ext_manifest->max_key_version,
   };
 
-  // Prepare the data to derive the attestation OwnerIntKey.
+  // Prepare the data to derive the attestation OwnerIntKey (CDI_0) in-place in
+  // Slot 2 with RetainParent=1 so mutable ROM_EXT can advance CDI_0 -> CDI_1
+  // into Slot 1 while retaining CDI_0 until CDI_1 is endorsed.
+  sc_keymgr_dpe_policies_t cdi0_policy = kKeymgrDPEDefaultPolicy;
+  cdi0_policy.parent = kScKeymgrDPESlotPolRetainParent;
   const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
-      .sel_src_slot = kKeymgrDPEAttestSlot,
-      .sel_dst_slot = kKeymgrDPEAttestSlot,
-      .policy = kKeymgrDPEDefaultPolicy,
+      .sel_src_slot = kKeymgrDPEAttestAltSlot,
+      .sel_dst_slot = kKeymgrDPEAttestAltSlot,
+      .policy = cdi0_policy,
       .binding_value = rom_ext_measurement,
       .version = rom_ext_manifest->max_key_version,
   };
@@ -438,14 +502,18 @@ rom_error_t dice_chain_attestation_owner_int(
   SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
                                 kScKeymgrDPESecMmioMaxVerSet +
                                 kScKeymgrDPESecMmioSlotPolicy));
-  // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold keys
-  // with boot stage set to BootStageOwner (3).
+  // The driver verifies Slot 0 and Slot 2 hold keys with boot stage set to
+  // BootStageOwner (3).
   HARDENED_RETURN_IF_ERROR(
       sc_keymgr_dpe_advance_owner_int(adv_sealing_data, adv_attestation_data));
 
-  // Generate an ECC P256 keypair
+  // Generate an ECC P256 keypair from CDI_0 in Slot 2.
+  sc_keymgr_dpe_diversification_t cdi0_div =
+      dice_key_diversifier_for_slot(&kDiceKeyCdi0, kKeymgrDPEAttestAltSlot);
+  sc_keymgr_dpe_ecc_key_t cdi0_key = kDiceKeyCdi0;
+  cdi0_key.keymgr_dpe_diversifier = &cdi0_div;
   HARDENED_RETURN_IF_ERROR(otbn_boot_cert_ecc_p256_keygen(
-      kDiceKeyCdi0, &static_dice_cdi_0.cdi_0_pubkey_id,
+      cdi0_key, &static_dice_cdi_0.cdi_0_pubkey_id,
       &static_dice_cdi_0.cdi_0_pubkey));
 
   // Switch page for the device generated CDI_0.
@@ -465,11 +533,14 @@ rom_error_t dice_chain_attestation_owner_int(
         static_dice_cdi_0.cert_data, &static_dice_cdi_0.cert_size));
   } else {
     // Replace UDS with CDI_0 key for endorsing next stage cert.
-    HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
-        kDiceKeyCdi0.keygen_seed_idx, *kDiceKeyCdi0.keymgr_dpe_diversifier));
+    HARDENED_RETURN_IF_ERROR(
+        otbn_boot_attestation_key_save(kDiceKeyCdi0.keygen_seed_idx, cdi0_div));
   }
 
-  return kErrorOk;
+  // Erase the retained UDS parent context in Slot 1 and verify no other
+  // attestation slot remains valid before exiting IMM_ROM_EXT.
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(kKeymgrDPEAttestSlot));
+  return check_only_active_attest_slot(kKeymgrDPEAttestAltSlot);
 }
 
 // Compare the UDS identity in the static critical section to the UDS cert
@@ -579,6 +650,30 @@ rom_error_t dice_chain_attestation_owner(
   RETURN_IF_ERROR(dice_chain_attestation_check_uds());
   RETURN_IF_ERROR(dice_chain_attestation_check_cdi_0());
 
+  // When SECRET2 is unlocked (e.g., TEST_UNLOCKED* bringup), Mask ROM and
+  // IMM_ROM_EXT leave keymgr_dpe in Reset; skip DPE advances and keygen so
+  // degraded boots can still reach BL0. Require both an authoritative
+  // SECRET2-unlocked OTP digest check and a verified Reset state so a single
+  // fault on WORKING_STATE cannot bypass CDI_1 advance and CDI_0 erasure.
+  hardened_bool_t secret2_locked = dice_chain_secret2_locked();
+  if (launder32(secret2_locked) == kHardenedBoolFalse) {
+    HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
+    HARDENED_CHECK_EQ(dice_chain_secret2_locked(), kHardenedBoolFalse);
+    HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_state_check(kScKeymgrDPEStateReset));
+    return kErrorOk;
+  }
+  HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolTrue);
+
+  // Discover the active CDI_0 attestation slot via hardware metadata and
+  // advance into the alternate empty non-zero slot (2 -> 1 today, or 1 -> 2
+  // under future UDS_1).
+  uint32_t cdi0_slot;
+  HARDENED_RETURN_IF_ERROR(
+      sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &cdi0_slot));
+  uint32_t cdi1_slot = (cdi0_slot == kKeymgrDPEAttestSlot)
+                           ? kKeymgrDPEAttestAltSlot
+                           : kKeymgrDPEAttestSlot;
+
   // Generate CDI_1 attestation keys and (potentially) update certificate.
   static_assert(
       sizeof(hmac_digest_t) == sizeof(keymgr_dpe_binding_value_t),
@@ -604,10 +699,10 @@ rom_error_t dice_chain_attestation_owner(
       .version = owner_manifest->max_key_version,
   };
 
-  // Prepare the data to derive the attestation OwnerKey.
+  // Prepare the data to derive the attestation OwnerKey (CDI_1).
   sc_keymgr_dpe_advance_data_t adv_attestation_data;
-  adv_attestation_data.sel_src_slot = kKeymgrDPEAttestSlot;
-  adv_attestation_data.sel_dst_slot = kKeymgrDPEAttestSlot;
+  adv_attestation_data.sel_src_slot = cdi0_slot;
+  adv_attestation_data.sel_dst_slot = cdi1_slot;
   adv_attestation_data.policy = kKeymgrDPEDefaultPolicy;
   adv_attestation_data.binding_value =
       (keymgr_dpe_binding_value_t *)&attest_measurement;
@@ -617,19 +712,28 @@ rom_error_t dice_chain_attestation_owner(
   SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
                                 kScKeymgrDPESecMmioMaxVerSet +
                                 kScKeymgrDPESecMmioSlotPolicy));
-  // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold keys
-  // with boot stage set to BootStageRuntime (4).
+  // The driver verifies Slot 0 and `cdi1_slot` hold keys with boot stage set
+  // to BootStageRuntime (4).
   HARDENED_RETURN_IF_ERROR(
       sc_keymgr_dpe_advance_owner(adv_sealing_data, adv_attestation_data));
 
-  // Generate an ECC P256 keypair
+  // Generate an ECC P256 keypair from CDI_1 in `cdi1_slot`.
+  sc_keymgr_dpe_diversification_t cdi1_div =
+      dice_key_diversifier_for_slot(&kDiceKeyCdi1, cdi1_slot);
+  sc_keymgr_dpe_ecc_key_t cdi1_key = kDiceKeyCdi1;
+  cdi1_key.keymgr_dpe_diversifier = &cdi1_div;
   HARDENED_RETURN_IF_ERROR(otbn_boot_cert_ecc_p256_keygen(
-      kDiceKeyCdi1, &dice_chain.subject_pubkey_id, &dice_chain.subject_pubkey));
+      cdi1_key, &dice_chain.subject_pubkey_id, &dice_chain.subject_pubkey));
 
   // Check if the current CDI_1 cert is valid.
   RETURN_IF_ERROR(dice_chain_load_cert_obj("CDI_1", /*name_size=*/6));
   if (dice_chain.cert_valid == kHardenedBoolFalse) {
     dbg_puts("warning: CDI_1 certificate not valid; updating\r\n");
+    // Re-save the retained CDI_0 signing key into OTBN DMEM (in case BL0
+    // verification cleared OTBN DMEM) before endorsing CDI_1.
+    HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
+        kDiceKeyCdi0.keygen_seed_idx,
+        dice_key_diversifier_for_slot(&kDiceKeyCdi0, cdi0_slot)));
     // Update the cert page buffer.
     size_t updated_cert_size = kDicePageDataSize;
     // TODO(#19596): add owner configuration block measurement to CDI_1 cert.
@@ -645,9 +749,14 @@ rom_error_t dice_chain_attestation_owner(
     dice_chain_next_cert_obj();
 
     // Replace CDI_0 with CDI_1 key for endorsing next stage cert.
-    HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
-        kDiceKeyCdi1.keygen_seed_idx, *kDiceKeyCdi1.keymgr_dpe_diversifier));
+    HARDENED_RETURN_IF_ERROR(
+        otbn_boot_attestation_key_save(kDiceKeyCdi1.keygen_seed_idx, cdi1_div));
   }
+
+  // Erase the retained CDI_0 parent slot and verify no other attestation slot
+  // remains valid before handing control to BL0.
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(cdi0_slot));
+  HARDENED_RETURN_IF_ERROR(check_only_active_attest_slot(cdi1_slot));
   dice_chain.endorsement_pubkey_id = dice_chain.subject_pubkey_id;
 
   return kErrorOk;

@@ -8,6 +8,7 @@
 #include <limits>
 
 #include "gtest/gtest.h"
+#include "hw/top/dt/kmac.h"
 #include "sw/device/lib/base/mock_abs_mmio.h"
 #include "sw/device/lib/base/multibits.h"
 #include "sw/device/silicon_creator/lib/base/mock_sec_mmio.h"
@@ -15,6 +16,7 @@
 #include "sw/device/silicon_creator/lib/error.h"
 
 #include "hw/top/keymgr_dpe_regs.h"  // Generated.
+#include "hw/top/kmac_regs.h"        // Generated.
 
 namespace keymgr_dpe_unittest {
 namespace {
@@ -132,11 +134,59 @@ class KeymgrDpeTest : public rom_test::RomTest {
   }
 
   /**
+   * Expects an `ensure_kmac_configured()` sequence.
+   */
+  void ExpectEnsureKmacConfigured(
+      uint32_t kdf_engine = kScKeymgrDPEKdfEngineKmac, bool kmac_err = false) {
+    EXPECT_ABS_READ32(
+        base_ + KEYMGR_DPE_KDF_ENGINE_SHADOWED_REG_OFFSET,
+        {{KEYMGR_DPE_KDF_ENGINE_SHADOWED_SEL_OFFSET, kdf_engine}});
+    if (kdf_engine != kScKeymgrDPEKdfEngineKmac) {
+      return;
+    }
+
+    if (kmac_err) {
+      EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET,
+                        1 << KMAC_INTR_STATE_KMAC_ERR_BIT);
+      EXPECT_ABS_READ32(kmac_base_ + KMAC_STATUS_REG_OFFSET,
+                        1 << KMAC_STATUS_SHA3_IDLE_BIT);
+      return;
+    }
+
+    EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET, 0);
+    EXPECT_ABS_READ32(kmac_base_ + KMAC_STATUS_REG_OFFSET,
+                      1 << KMAC_STATUS_SHA3_IDLE_BIT);
+
+    uint32_t entropy_cfg =
+        (0 << KMAC_ENTROPY_CFG_SHADOWED_ENTROPY_BOOT_MODE_BIT) |
+        (KMAC_ENTROPY_CFG_SHADOWED_ENTROPY_MODE_VALUE_EDN_MODE
+         << KMAC_ENTROPY_CFG_SHADOWED_ENTROPY_MODE_BIT) |
+        (0 << KMAC_ENTROPY_CFG_SHADOWED_IGNORE_CMD_ENTROPY_REQ_BIT) |
+        (128 << KMAC_ENTROPY_CFG_SHADOWED_EDN_MODE_REFRESH_THRESHOLD_OFFSET);
+    EXPECT_ABS_WRITE32_SHADOWED(
+        kmac_base_ + KMAC_ENTROPY_CFG_SHADOWED_REG_OFFSET, entropy_cfg);
+
+    uint32_t cfg =
+        (KMAC_CFG_SHADOWED_KSTRENGTH_VALUE_L256
+         << KMAC_CFG_SHADOWED_KSTRENGTH_OFFSET) |
+        (KMAC_CFG_SHADOWED_MODE_VALUE_SHAKE << KMAC_CFG_SHADOWED_MODE_OFFSET) |
+        (1 << KMAC_CFG_SHADOWED_MSG_MASK_BIT) |
+        (1 << KMAC_CFG_SHADOWED_SIDELOAD_BIT);
+    EXPECT_ABS_WRITE32_SHADOWED(kmac_base_ + KMAC_CFG_SHADOWED_REG_OFFSET, cfg);
+
+    EXPECT_ABS_READ32(kmac_base_ + KMAC_INTR_STATE_REG_OFFSET, 0);
+    EXPECT_ABS_READ32(kmac_base_ + KMAC_STATUS_REG_OFFSET,
+                      1 << KMAC_STATUS_ENTROPY_READY_BIT);
+  }
+
+  /**
    * Expects a full `sc_keymgr_dpe_advance()` sequence up to and
    * including the start of the operation.
    */
   void ExpectAdvanceWrapper(bool sw_binding_only,
-                            const sc_keymgr_dpe_advance_data_t &adv_data) {
+                            const sc_keymgr_dpe_advance_data_t &adv_data,
+                            uint32_t kdf_engine = kScKeymgrDPEKdfEngineKmac) {
+    ExpectEnsureKmacConfigured(kdf_engine);
     ExpectMaxVerSet(adv_data.version);
     ExpectSwBindingSet(adv_data.binding_value);
     ExpectPolicySet(adv_data.policy);
@@ -199,12 +249,19 @@ class KeymgrDpeTest : public rom_test::RomTest {
 
   uint32_t base_ =
       dt_keymgr_dpe_reg_block(kDtKeymgrDpe, kDtKeymgrDpeRegBlockCore);
+  uint32_t kmac_base_ = dt_kmac_primary_reg_block(kDtKmac);
   keymgr_dpe_binding_value_t binding_value_sealing_ = {
       {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}};
   keymgr_dpe_binding_value_t binding_value_attestation_ = {
       {0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f}};
   sc_keymgr_dpe_policies_t policy_erase_parent_ = {
       .parent = kScKeymgrDPESlotPolEraseParent,
+      .child = kScKeymgrDPESlotPolAllowChild,
+      .expo = kScKeymgrDPESlotPolNoExport,
+      .keygen = kScKeymgrDPESlotPolAllowKeygen,
+  };
+  sc_keymgr_dpe_policies_t policy_retain_parent_ = {
+      .parent = kScKeymgrDPESlotPolRetainParent,
       .child = kScKeymgrDPESlotPolAllowChild,
       .expo = kScKeymgrDPESlotPolNoExport,
       .keygen = kScKeymgrDPESlotPolAllowKeygen,
@@ -332,14 +389,42 @@ TEST_F(KeymgrDpeTest, WaitUntilDoneSuccess) {
   ExpectWaitUntilDone(/*busy_cycles=*/2,
                       KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
   EXPECT_EQ(sc_keymgr_dpe_wait_until_done(), kErrorOk);
+  EXPECT_EQ(sc_keymgr_dpe_err_code_get(), 0u);
 }
 
 TEST_F(KeymgrDpeTest, WaitUntilDoneError) {
+  const uint32_t kErrCode = (1u << KEYMGR_DPE_ERR_CODE_INVALID_OP_BIT) |
+                            (1u << KEYMGR_DPE_ERR_CODE_INVALID_KMAC_INPUT_BIT);
   ExpectWaitUntilDone(/*busy_cycles=*/1,
                       KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_ERROR);
-  // On error the ERR_CODE register is read and cleared.
-  ExpectErrCodeReadClear(1 << KEYMGR_DPE_ERR_CODE_INVALID_OP_BIT);
+  // On error the ERR_CODE register is latched, read, and cleared.
+  ExpectErrCodeReadClear(kErrCode);
   EXPECT_EQ(sc_keymgr_dpe_wait_until_done(), kErrorKeymgrInternal);
+  EXPECT_EQ(sc_keymgr_dpe_err_code_get(), kErrCode);
+
+  // Subsequent success resets the latched error code without extra MMIO reads.
+  ExpectWaitUntilDone(/*busy_cycles=*/0,
+                      KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  EXPECT_EQ(sc_keymgr_dpe_wait_until_done(), kErrorOk);
+  EXPECT_EQ(sc_keymgr_dpe_err_code_get(), 0u);
+}
+
+TEST_F(KeymgrDpeTest, StateGet) {
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_RESET);
+  EXPECT_EQ(sc_keymgr_dpe_state_get(), kScKeymgrDPEStateReset);
+
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE);
+  EXPECT_EQ(sc_keymgr_dpe_state_get(), kScKeymgrDPEStateAvailable);
+
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED);
+  EXPECT_EQ(sc_keymgr_dpe_state_get(), kScKeymgrDPEStateDisabled);
+
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_INVALID);
+  EXPECT_EQ(sc_keymgr_dpe_state_get(), kScKeymgrDPEStateInvalid);
 }
 
 TEST_F(KeymgrDpeTest, CheckState) {
@@ -375,18 +460,28 @@ TEST_F(KeymgrDpeTest, CheckStateInvalidResponse) {
   EXPECT_EQ(sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable),
             kErrorKeymgrInternal);
 
-  // Any non-zero error code is expected to fail.
+  // Any non-zero error code is expected to fail and be latched.
+  const uint32_t kShadowErr = 1u
+                              << KEYMGR_DPE_ERR_CODE_INVALID_SHADOW_UPDATE_BIT;
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
-                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
-                    /*err_code=*/1u);
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE, kShadowErr);
   EXPECT_EQ(sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable),
             kErrorKeymgrInternal);
+  EXPECT_EQ(sc_keymgr_dpe_err_code_get(), kShadowErr);
+
+  // Clean state check clears the latched error code.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  EXPECT_EQ(sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable), kErrorOk);
+  EXPECT_EQ(sc_keymgr_dpe_err_code_get(), 0u);
 }
 
 TEST_F(KeymgrDpeTest, GenerateKeySwOutput) {
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
                     /*err_code=*/0u);
+  ExpectEnsureKmacConfigured();
   EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_KEY_VERSION_REG_OFFSET,
                      diversification_.version);
   for (size_t i = 0; i < kScKeymgrDPESaltNumWords; ++i) {
@@ -411,6 +506,7 @@ TEST_F(KeymgrDpeTest, GenerateKeyOtbn) {
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
                     /*err_code=*/0u);
+  ExpectEnsureKmacConfigured();
   EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_KEY_VERSION_REG_OFFSET,
                      diversification_.version);
   for (size_t i = 0; i < kScKeymgrDPESaltNumWords; ++i) {
@@ -434,6 +530,7 @@ TEST_F(KeymgrDpeTest, GenerateKeyHmac) {
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
                     /*err_code=*/0u);
+  ExpectEnsureKmacConfigured();
   EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_KEY_VERSION_REG_OFFSET,
                      diversification_.version);
   for (size_t i = 0; i < kScKeymgrDPESaltNumWords; ++i) {
@@ -452,6 +549,63 @@ TEST_F(KeymgrDpeTest, GenerateKeyHmac) {
 
   EXPECT_EQ(sc_keymgr_dpe_generate_key(kScKeymgrDPEDestHmac, diversification_),
             kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, GenerateKeyOtbnKdfEngineSkipsKmac) {
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectEnsureKmacConfigured(kScKeymgrDPEKdfEngineOtbn);
+  EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_KEY_VERSION_REG_OFFSET,
+                     diversification_.version);
+  for (size_t i = 0; i < kScKeymgrDPESaltNumWords; ++i) {
+    EXPECT_ABS_WRITE32(
+        base_ + KEYMGR_DPE_SALT_0_REG_OFFSET + i * sizeof(uint32_t),
+        diversification_.salt[i]);
+  }
+  ExpectControlRegSet(
+      /*sw_binding_only=*/false,
+      KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_GENERATE_SW_OUTPUT,
+      KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE,
+      diversification_.sel_src_slot, /*dst_slot=*/0);
+  ExpectStartOperation();
+  ExpectWaitUntilDone(/*busy_cycles=*/1,
+                      KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+
+  EXPECT_EQ(sc_keymgr_dpe_generate_key(kScKeymgrDPEDestNone, diversification_),
+            kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, GenerateKeyKmacError) {
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectEnsureKmacConfigured(kScKeymgrDPEKdfEngineKmac, /*kmac_err=*/true);
+
+  EXPECT_EQ(sc_keymgr_dpe_generate_key(kScKeymgrDPEDestOtbn, diversification_),
+            kErrorKmacInvalidStatus);
+}
+
+TEST_F(KeymgrDpeTest, GenerateKeyInvalidKdfEngine) {
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  // Corrupted MuBi4 value fails closed without touching KMAC or starting HW.
+  ExpectEnsureKmacConfigured(/*kdf_engine=*/0x1u);
+
+  EXPECT_EQ(sc_keymgr_dpe_generate_key(kScKeymgrDPEDestOtbn, diversification_),
+            kErrorKeymgrInternal);
+}
+
+TEST_F(KeymgrDpeTest, GenerateKeyInvalidSlot) {
+  sc_keymgr_dpe_diversification_t bad_div = diversification_;
+  bad_div.sel_src_slot = KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT;
+  EXPECT_EQ(sc_keymgr_dpe_generate_key(kScKeymgrDPEDestOtbn, bad_div),
+            kErrorKeymgrInternal);
+
+  bad_div.sel_src_slot = std::numeric_limits<uint32_t>::max();
+  EXPECT_EQ(sc_keymgr_dpe_generate_key(kScKeymgrDPEDestOtbn, bad_div),
+            kErrorKeymgrInternal);
 }
 
 TEST_F(KeymgrDpeTest, GenerateKeyBadState) {
@@ -532,6 +686,57 @@ TEST_F(KeymgrDpeTest, AdvanceDpeContext) {
   // Advancing a generic DPE context uses the sw binding exclusively.
   ExpectAdvanceWrapper(/*sw_binding_only=*/true, adv_data);
   EXPECT_EQ(sc_keymgr_dpe_advance_dpe_context(adv_data), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, AdvanceDpeContextOtbnKdfEngineSkipsKmac) {
+  sc_keymgr_dpe_advance_data_t adv_data = {
+      .binding_value = &binding_value_sealing_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 1,
+      .sel_dst_slot = 2,
+      .version = 0xA5A5A5A5,
+  };
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectAdvanceWrapper(/*sw_binding_only=*/true, adv_data,
+                       kScKeymgrDPEKdfEngineOtbn);
+  EXPECT_EQ(sc_keymgr_dpe_advance_dpe_context(adv_data), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, AdvanceDpeContextKmacError) {
+  sc_keymgr_dpe_advance_data_t adv_data = {
+      .binding_value = &binding_value_sealing_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 1,
+      .sel_dst_slot = 2,
+      .version = 0xA5A5A5A5,
+  };
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectEnsureKmacConfigured(kScKeymgrDPEKdfEngineKmac, /*kmac_err=*/true);
+  EXPECT_EQ(sc_keymgr_dpe_advance_dpe_context(adv_data),
+            kErrorKmacInvalidStatus);
+}
+
+TEST_F(KeymgrDpeTest, AdvanceDpeContextInvalidKdfEngine) {
+  sc_keymgr_dpe_advance_data_t adv_data = {
+      .binding_value = &binding_value_sealing_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 1,
+      .sel_dst_slot = 2,
+      .version = 0xA5A5A5A5,
+  };
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  // Corrupted MuBi4 value fails closed before locking rw0c advance registers.
+  ExpectEnsureKmacConfigured(/*kdf_engine=*/0x1u);
+  EXPECT_EQ(sc_keymgr_dpe_advance_dpe_context(adv_data), kErrorKeymgrInternal);
 }
 
 TEST_F(KeymgrDpeTest, LockUds) {
@@ -769,6 +974,45 @@ TEST_F(KeymgrDpeTest, AdvanceCreatorBadMetadata) {
       kErrorKeymgrInternal);
 }
 
+TEST_F(KeymgrDpeTest, AdvanceCreatorRetainParent) {
+  sc_keymgr_dpe_advance_data_t adv_data_sealing = {
+      .binding_value = &binding_value_sealing_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 0,
+      .sel_dst_slot = 0,
+      .version = 0xA5A5A5A5,
+  };
+  sc_keymgr_dpe_advance_data_t adv_data_attestation = {
+      .binding_value = &binding_value_attestation_,
+      .policy = policy_retain_parent_,
+      .sel_src_slot = 1,
+      .sel_dst_slot = 1,
+      .version = 0xA5A5A5A5,
+  };
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_sealing);
+  ExpectWaitUntilDone(/*busy_cycles=*/1,
+                      KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectLoadUds(adv_data_attestation.sel_src_slot);
+  ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_attestation);
+  ExpectWaitUntilDone(/*busy_cycles=*/1,
+                      KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectGetMetadata(adv_data_sealing.sel_dst_slot, adv_data_sealing.version,
+                    /*valid=*/true, kScKeymgrDPEBootStageCreatorInt,
+                    adv_data_sealing.policy);
+  ExpectGetMetadata(adv_data_attestation.sel_dst_slot,
+                    adv_data_attestation.version,
+                    /*valid=*/true, kScKeymgrDPEBootStageCreatorInt,
+                    adv_data_attestation.policy);
+
+  EXPECT_EQ(
+      sc_keymgr_dpe_advance_creator(adv_data_sealing, adv_data_attestation),
+      kErrorOk);
+}
+
 TEST_F(KeymgrDpeTest, AdvanceCreatorBadPolicy) {
   sc_keymgr_dpe_advance_data_t adv_data = {
       .binding_value = &binding_value_sealing_,
@@ -777,14 +1021,19 @@ TEST_F(KeymgrDpeTest, AdvanceCreatorBadPolicy) {
       .sel_dst_slot = 1,
       .version = 0xA5A5A5A5,
   };
-  // The creator keys must not outlive their boot stage; a retain parent
-  // policy is rejected before any register access.
-  sc_keymgr_dpe_advance_data_t adv_data_bad_policy = adv_data;
-  adv_data_bad_policy.policy.parent = kScKeymgrDPESlotPolRetainParent;
-
-  EXPECT_EQ(sc_keymgr_dpe_advance_creator(adv_data_bad_policy, adv_data),
+  // Sealing must erase its parent; a retain parent policy on sealing is
+  // rejected before any register access.
+  sc_keymgr_dpe_advance_data_t adv_data_retain = adv_data;
+  adv_data_retain.policy.parent = kScKeymgrDPESlotPolRetainParent;
+  EXPECT_EQ(sc_keymgr_dpe_advance_creator(adv_data_retain, adv_data),
             kErrorKeymgrInternal);
-  EXPECT_EQ(sc_keymgr_dpe_advance_creator(adv_data, adv_data_bad_policy),
+
+  // An invalid parent policy encoding on attestation is also rejected before
+  // any register access.
+  sc_keymgr_dpe_advance_data_t adv_data_invalid = adv_data;
+  adv_data_invalid.policy.parent =
+      static_cast<sc_keymgr_dpe_policy_parent_t>(2);
+  EXPECT_EQ(sc_keymgr_dpe_advance_creator(adv_data, adv_data_invalid),
             kErrorKeymgrInternal);
 }
 
@@ -828,6 +1077,10 @@ TEST_P(AdvanceIntKeysTest, Advance) {
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
                     /*err_code=*/0u);
+  // Attestation parent slot has EraseParent, requiring src == dst.
+  ExpectGetMetadata(adv_data_attestation_.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, GetParam().prev_boot_stage,
+                    policy_erase_parent_);
   ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_sealing_);
   ExpectWaitUntilDone(/*busy_cycles=*/1,
                       KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
@@ -846,10 +1099,44 @@ TEST_P(AdvanceIntKeysTest, Advance) {
             kErrorOk);
 }
 
+TEST_P(AdvanceIntKeysTest, AdvanceRetainParentCrossSlot) {
+  sc_keymgr_dpe_advance_data_t adv_attest = adv_data_attestation_;
+  adv_attest.sel_src_slot = 1;
+  adv_attest.sel_dst_slot = 2;
+  adv_attest.policy = policy_retain_parent_;
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  // Source slot has RetainParent, so src != dst and dst must be empty.
+  ExpectGetMetadata(adv_attest.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, GetParam().prev_boot_stage,
+                    policy_retain_parent_);
+  ExpectGetMetadata(adv_attest.sel_dst_slot, /*max_key_version=*/0,
+                    /*valid=*/false, kScKeymgrDPEBootStageCreator,
+                    policy_empty_);
+  ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_sealing_);
+  ExpectWaitUntilDone(/*busy_cycles=*/1,
+                      KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_attest);
+  ExpectWaitUntilDone(/*busy_cycles=*/1,
+                      KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectGetMetadata(adv_data_sealing_.sel_dst_slot, adv_data_sealing_.version,
+                    /*valid=*/true, GetParam().boot_stage,
+                    adv_data_sealing_.policy);
+  ExpectGetMetadata(adv_attest.sel_dst_slot, adv_attest.version,
+                    /*valid=*/true, GetParam().boot_stage, adv_attest.policy);
+
+  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_attest), kErrorOk);
+}
+
 TEST_P(AdvanceIntKeysTest, BadMetadata) {
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
                     /*err_code=*/0u);
+  ExpectGetMetadata(adv_data_attestation_.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, GetParam().prev_boot_stage,
+                    policy_erase_parent_);
   ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_sealing_);
   ExpectWaitUntilDone(/*busy_cycles=*/1,
                       KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
@@ -869,20 +1156,69 @@ TEST_P(AdvanceIntKeysTest, BadMetadata) {
 }
 
 TEST_P(AdvanceIntKeysTest, BadArguments) {
-  // The source and destination slots have to be equal.
+  // Sealing source and destination slots have to be equal.
   sc_keymgr_dpe_advance_data_t adv_data_bad_slot = adv_data_sealing_;
   adv_data_bad_slot.sel_dst_slot = 2;
-  EXPECT_EQ(GetParam().advance(adv_data_bad_slot, adv_data_sealing_),
-            kErrorKeymgrInternal);
-  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_data_bad_slot),
+  EXPECT_EQ(GetParam().advance(adv_data_bad_slot, adv_data_attestation_),
             kErrorKeymgrInternal);
 
-  // The retain parent policy is rejected.
+  // Sealing retain parent policy is rejected before any register access.
   sc_keymgr_dpe_advance_data_t adv_data_bad_policy = adv_data_sealing_;
   adv_data_bad_policy.policy.parent = kScKeymgrDPESlotPolRetainParent;
-  EXPECT_EQ(GetParam().advance(adv_data_bad_policy, adv_data_sealing_),
+  EXPECT_EQ(GetParam().advance(adv_data_bad_policy, adv_data_attestation_),
             kErrorKeymgrInternal);
-  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_data_bad_policy),
+
+  // Invalid attestation parent policy encoding is rejected before MMIO.
+  sc_keymgr_dpe_advance_data_t adv_attest_invalid_pol = adv_data_attestation_;
+  adv_attest_invalid_pol.policy.parent =
+      static_cast<sc_keymgr_dpe_policy_parent_t>(2);
+  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_attest_invalid_pol),
+            kErrorKeymgrInternal);
+
+  // Attestation parent slot invalid is rejected before advancing sealing.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectGetMetadata(adv_data_attestation_.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/false, kScKeymgrDPEBootStageCreator,
+                    policy_empty_);
+  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_data_attestation_),
+            kErrorKeymgrInternal);
+
+  // Attestation parent has EraseParent but src != dst.
+  sc_keymgr_dpe_advance_data_t adv_attest_cross = adv_data_attestation_;
+  adv_attest_cross.sel_src_slot = 1;
+  adv_attest_cross.sel_dst_slot = 2;
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectGetMetadata(adv_attest_cross.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, GetParam().prev_boot_stage,
+                    policy_erase_parent_);
+  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_attest_cross),
+            kErrorKeymgrInternal);
+
+  // Attestation parent has RetainParent but src == dst.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectGetMetadata(adv_data_attestation_.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, GetParam().prev_boot_stage,
+                    policy_retain_parent_);
+  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_data_attestation_),
+            kErrorKeymgrInternal);
+
+  // Attestation parent has RetainParent, src != dst, but dst is occupied.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectGetMetadata(adv_attest_cross.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, GetParam().prev_boot_stage,
+                    policy_retain_parent_);
+  ExpectGetMetadata(adv_attest_cross.sel_dst_slot, /*max_key_version=*/0,
+                    /*valid=*/true, GetParam().prev_boot_stage,
+                    policy_erase_parent_);
+  EXPECT_EQ(GetParam().advance(adv_data_sealing_, adv_attest_cross),
             kErrorKeymgrInternal);
 }
 
@@ -921,6 +1257,9 @@ TEST_F(KeymgrDpeTest, AdvanceOwner) {
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
                     /*err_code=*/0u);
+  ExpectGetMetadata(adv_data_attestation.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, kScKeymgrDPEBootStageOwner,
+                    policy_erase_parent_);
   ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_sealing);
   ExpectWaitUntilDone(/*busy_cycles=*/1,
                       KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
@@ -938,6 +1277,51 @@ TEST_F(KeymgrDpeTest, AdvanceOwner) {
 
   EXPECT_EQ(sc_keymgr_dpe_advance_owner(adv_data_sealing, adv_data_attestation),
             kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, AdvanceOwnerRetainParentCrossSlot) {
+  sc_keymgr_dpe_advance_data_t adv_data_sealing = {
+      .binding_value = &binding_value_sealing_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 0,
+      .sel_dst_slot = 0,
+      .version = 0xA5A5A5A5,
+  };
+  // Verify both even-hop (2 -> 1) and odd-hop (1 -> 2) cross-slot advances.
+  for (auto [src_slot, dst_slot] :
+       std::array<std::pair<uint32_t, uint32_t>, 2>{{{2, 1}, {1, 2}}}) {
+    sc_keymgr_dpe_advance_data_t adv_data_attestation = {
+        .binding_value = &binding_value_attestation_,
+        .policy = policy_erase_parent_,
+        .sel_src_slot = src_slot,
+        .sel_dst_slot = dst_slot,
+        .version = 0xA5A5A5A5,
+    };
+
+    ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                      KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                      /*err_code=*/0u);
+    ExpectGetMetadata(src_slot, /*max_key_version=*/0, /*valid=*/true,
+                      kScKeymgrDPEBootStageOwner, policy_retain_parent_);
+    ExpectGetMetadata(dst_slot, /*max_key_version=*/0, /*valid=*/false,
+                      kScKeymgrDPEBootStageCreator, policy_empty_);
+    ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_sealing);
+    ExpectWaitUntilDone(/*busy_cycles=*/1,
+                        KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+    ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_attestation);
+    ExpectWaitUntilDone(/*busy_cycles=*/1,
+                        KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+    ExpectGetMetadata(adv_data_sealing.sel_dst_slot, adv_data_sealing.version,
+                      /*valid=*/true, kScKeymgrDPEBootStageRuntime,
+                      adv_data_sealing.policy);
+    ExpectGetMetadata(dst_slot, adv_data_attestation.version,
+                      /*valid=*/true, kScKeymgrDPEBootStageRuntime,
+                      adv_data_attestation.policy);
+
+    EXPECT_EQ(
+        sc_keymgr_dpe_advance_owner(adv_data_sealing, adv_data_attestation),
+        kErrorOk);
+  }
 }
 
 TEST_F(KeymgrDpeTest, AdvanceOwnerBadMetadata) {
@@ -959,6 +1343,9 @@ TEST_F(KeymgrDpeTest, AdvanceOwnerBadMetadata) {
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
                     /*err_code=*/0u);
+  ExpectGetMetadata(adv_data_attestation.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, kScKeymgrDPEBootStageOwner,
+                    policy_erase_parent_);
   ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data_sealing);
   ExpectWaitUntilDone(/*busy_cycles=*/1,
                       KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
@@ -978,20 +1365,60 @@ TEST_F(KeymgrDpeTest, AdvanceOwnerBadMetadata) {
 }
 
 TEST_F(KeymgrDpeTest, AdvanceOwnerBadSlots) {
-  sc_keymgr_dpe_advance_data_t adv_data = {
+  sc_keymgr_dpe_advance_data_t adv_data_sealing = {
       .binding_value = &binding_value_sealing_,
       .policy = policy_erase_parent_,
-      .sel_src_slot = 1,
+      .sel_src_slot = 0,
+      .sel_dst_slot = 0,
+      .version = 0xA5A5A5A5,
+  };
+  sc_keymgr_dpe_advance_data_t adv_data_attestation = {
+      .binding_value = &binding_value_attestation_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 2,
       .sel_dst_slot = 1,
       .version = 0xA5A5A5A5,
   };
 
-  // The source and destination slots have to be equal.
-  sc_keymgr_dpe_advance_data_t adv_data_bad_slot = adv_data;
-  adv_data_bad_slot.sel_dst_slot = 2;
-  EXPECT_EQ(sc_keymgr_dpe_advance_owner(adv_data_bad_slot, adv_data),
+  // Sealing source and destination slots have to be equal.
+  sc_keymgr_dpe_advance_data_t adv_bad_sealing = adv_data_sealing;
+  adv_bad_sealing.sel_dst_slot = 2;
+  EXPECT_EQ(sc_keymgr_dpe_advance_owner(adv_bad_sealing, adv_data_attestation),
             kErrorKeymgrInternal);
-  EXPECT_EQ(sc_keymgr_dpe_advance_owner(adv_data, adv_data_bad_slot),
+
+  // Attestation parent has EraseParent but src != dst.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectGetMetadata(adv_data_attestation.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, kScKeymgrDPEBootStageOwner,
+                    policy_erase_parent_);
+  EXPECT_EQ(sc_keymgr_dpe_advance_owner(adv_data_sealing, adv_data_attestation),
+            kErrorKeymgrInternal);
+
+  // Attestation parent has RetainParent but src == dst.
+  sc_keymgr_dpe_advance_data_t adv_same_slot = adv_data_attestation;
+  adv_same_slot.sel_dst_slot = adv_same_slot.sel_src_slot;
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectGetMetadata(adv_same_slot.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, kScKeymgrDPEBootStageOwner,
+                    policy_retain_parent_);
+  EXPECT_EQ(sc_keymgr_dpe_advance_owner(adv_data_sealing, adv_same_slot),
+            kErrorKeymgrInternal);
+
+  // Attestation parent has RetainParent, src != dst, but dst is occupied.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectGetMetadata(adv_data_attestation.sel_src_slot, /*max_key_version=*/0,
+                    /*valid=*/true, kScKeymgrDPEBootStageOwner,
+                    policy_retain_parent_);
+  ExpectGetMetadata(adv_data_attestation.sel_dst_slot, /*max_key_version=*/0,
+                    /*valid=*/true, kScKeymgrDPEBootStageCreatorInt,
+                    policy_retain_parent_);
+  EXPECT_EQ(sc_keymgr_dpe_advance_owner(adv_data_sealing, adv_data_attestation),
             kErrorKeymgrInternal);
 }
 
@@ -1151,6 +1578,108 @@ TEST_F(KeymgrDpeTest, CheckMetadataMismatch) {
   EXPECT_EQ(sc_keymgr_dpe_check_metadata(kSlot, kMaxKeyVersion, kBootStage,
                                          &policy_erase_parent_),
             kErrorKeymgrInternal);
+}
+
+TEST_F(KeymgrDpeTest, FindActiveSlotNullOut) {
+  EXPECT_EQ(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, nullptr),
+            kErrorDiceKeymgrSlotInvalid);
+}
+
+TEST_F(KeymgrDpeTest, FindActiveSlotNotAvailable) {
+  uint32_t slot = 0xff;
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_RESET);
+  EXPECT_EQ(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &slot),
+            kErrorDiceKeymgrSlotInvalid);
+
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED);
+  EXPECT_EQ(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &slot),
+            kErrorDiceKeymgrSlotInvalid);
+}
+
+TEST_F(KeymgrDpeTest, FindActiveSlotUniqueMatch) {
+  // Verify both Slot 1 and Slot 2 discovery (covering even and odd hops) while
+  // another non-zero slot holds a valid context at a different boot stage.
+  for (uint32_t expected_slot : std::array<uint32_t, 2>{1, 2}) {
+    uint32_t other_slot = expected_slot == 1 ? 2 : 1;
+    EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                      KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE);
+    for (uint32_t i = 1; i < KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT; ++i) {
+      if (i == expected_slot) {
+        EXPECT_ABS_READ32(base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET +
+                              i * sizeof(uint32_t),
+                          {{KEYMGR_DPE_METADATA_HIGH_0_VALID_0_BIT, true},
+                           {KEYMGR_DPE_METADATA_HIGH_0_BOOT_STAGE_0_OFFSET,
+                            kScKeymgrDPEBootStageRuntime}});
+      } else if (i == other_slot) {
+        EXPECT_ABS_READ32(base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET +
+                              i * sizeof(uint32_t),
+                          {{KEYMGR_DPE_METADATA_HIGH_0_VALID_0_BIT, true},
+                           {KEYMGR_DPE_METADATA_HIGH_0_BOOT_STAGE_0_OFFSET,
+                            kScKeymgrDPEBootStageOwner}});
+      } else {
+        EXPECT_ABS_READ32(base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET +
+                              i * sizeof(uint32_t),
+                          0u);
+      }
+    }
+    uint32_t slot = 0;
+    EXPECT_EQ(
+        sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageRuntime, &slot),
+        kErrorOk);
+    EXPECT_EQ(slot, expected_slot);
+  }
+}
+
+TEST_F(KeymgrDpeTest, FindActiveSlotNoMatch) {
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE);
+  for (uint32_t i = 1; i < KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT; ++i) {
+    // Slot 1 has the matching boot_stage bits but valid == 0; Slot 2 is valid
+    // at a different stage.
+    if (i == 1) {
+      EXPECT_ABS_READ32(
+          base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET + i * sizeof(uint32_t),
+          {{KEYMGR_DPE_METADATA_HIGH_0_VALID_0_BIT, false},
+           {KEYMGR_DPE_METADATA_HIGH_0_BOOT_STAGE_0_OFFSET,
+            kScKeymgrDPEBootStageOwner}});
+    } else if (i == 2) {
+      EXPECT_ABS_READ32(
+          base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET + i * sizeof(uint32_t),
+          {{KEYMGR_DPE_METADATA_HIGH_0_VALID_0_BIT, true},
+           {KEYMGR_DPE_METADATA_HIGH_0_BOOT_STAGE_0_OFFSET,
+            kScKeymgrDPEBootStageCreatorInt}});
+    } else {
+      EXPECT_ABS_READ32(
+          base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET + i * sizeof(uint32_t),
+          0u);
+    }
+  }
+  uint32_t slot = 0xff;
+  EXPECT_EQ(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &slot),
+            kErrorDiceKeymgrSlotInvalid);
+}
+
+TEST_F(KeymgrDpeTest, FindActiveSlotAmbiguous) {
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE);
+  for (uint32_t i = 1; i < KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT; ++i) {
+    if (i == 1 || i == 2) {
+      EXPECT_ABS_READ32(
+          base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET + i * sizeof(uint32_t),
+          {{KEYMGR_DPE_METADATA_HIGH_0_VALID_0_BIT, true},
+           {KEYMGR_DPE_METADATA_HIGH_0_BOOT_STAGE_0_OFFSET,
+            kScKeymgrDPEBootStageOwner}});
+    } else {
+      EXPECT_ABS_READ32(
+          base_ + KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET + i * sizeof(uint32_t),
+          0u);
+    }
+  }
+  uint32_t slot = 0xff;
+  EXPECT_EQ(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &slot),
+            kErrorDiceKeymgrSlotInvalid);
 }
 
 TEST_F(KeymgrDpeTest, Disable) {

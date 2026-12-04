@@ -272,6 +272,7 @@ enum module_ {
   X(kErrorDiceCwtCoseKeyBadSize,      ERROR_(1, kModuleDice, kInternal)), \
   X(kErrorDiceCwtKeyCoordsNotFound,   ERROR_(2, kModuleDice, kNotFound)), \
   X(kErrorDicePageCorrupted,          ERROR_(3, kModuleDice, kInvalidArgument)), \
+  X(kErrorDiceKeymgrSlotInvalid,      ERROR_(7, kModuleDice, kFailedPrecondition)), \
   \
   X(kErrorPwrmgrUnknownRequestSource, ERROR_(1, kModulePwrmgr, kInvalidArgument)), \
   X(kErrorPwrmgrInvalidRequestType,   ERROR_(2, kModulePwrmgr, kInvalidArgument)), \
