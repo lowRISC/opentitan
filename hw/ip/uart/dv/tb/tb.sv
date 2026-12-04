@@ -27,10 +27,18 @@ module tb;
   wire uart_rx, uart_tx, uart_tx_en;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   // interfaces
   clk_rst_if clk_rst_if(.clk, .rst_n);
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
-  tl_if tl_if(.clk, .rst_n);
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
   uart_if uart_if();
   uart_nf_if uart_nf_if(.clk_i(clk), .rst_ni(rst_n));
 
@@ -41,8 +49,8 @@ module tb;
     .clk_i                (clk        ),
     .rst_ni               (rst_n      ),
 
-    .tl_i                 (tl_if.h2d  ),
-    .tl_o                 (tl_if.d2h  ),
+    .tl_i                 (tl_h2d     ),
+    .tl_o                 (tl_d2h     ),
 
     .alert_rx_i           (alert_rx   ),
     .alert_tx_o           (alert_tx   ),

@@ -19,6 +19,9 @@ module tb;
   wire clk_slow, rst_slow_n;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   // interfaces
   clk_rst_if clk_rst_if (
     .clk  (clk),
@@ -43,7 +46,9 @@ module tb;
   );
   tl_if tl_if (
     .clk  (clk),
-    .rst_n(rst_n)
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
   );
 
   assign interrupts[0] = pwrmgr_if.intr_wakeup;
@@ -69,8 +74,8 @@ module tb;
     .clk_esc_i  (clk_esc),
     .rst_esc_ni (rst_esc_n),
 
-    .tl_i(tl_if.h2d),
-    .tl_o(tl_if.d2h),
+    .tl_i(tl_h2d),
+    .tl_o(tl_d2h),
 
     .alert_rx_i(alert_rx),
     .alert_tx_o(alert_tx),

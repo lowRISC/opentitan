@@ -13,16 +13,27 @@ module tb;
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
 
-  wire                                    clk;
-  wire                                    rst_n;
-  wire                                    rst_shadowed_n;
+  wire clk, rst_n, rst_shadowed_n;
+  wire tlul_pkg::tl_h2d_t csr_tl_h2d, jtag_tl_h2d;
+  wire tlul_pkg::tl_d2h_t csr_tl_d2h, jtag_tl_d2h;
 
   // Interfaces
   clk_rst_if              clk_rst_if    (.clk(clk), .rst_n(rst_n));
   rst_shadowed_if         rst_shad_if   (.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
-  tl_if                   tl_csr_if     (.clk(clk), .rst_n(rst_n));
-  tl_if                   tl_jtag_if    (.clk(clk), .rst_n(rst_n));
   soc_dbg_ctrl_misc_io_if misc_if       ();
+
+  tl_if csr_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (csr_tl_h2d),
+    .d2h  (csr_tl_d2h)
+  );
+  tl_if jtag_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (jtag_tl_h2d),
+    .d2h  (jtag_tl_d2h)
+  );
 
   `DV_ALERT_IF_CONNECT()
 
@@ -35,11 +46,11 @@ module tb;
     .alert_rx_i               (alert_rx                   ),
     .alert_tx_o               (alert_tx                   ),
     // TLUL Core interface
-    .core_tl_i                (tl_csr_if.h2d              ),
-    .core_tl_o                (tl_csr_if.d2h              ),
+    .core_tl_i                (csr_tl_h2d                 ),
+    .core_tl_o                (csr_tl_d2h                 ),
     // TLUL JTAG interface
-    .jtag_tl_i                (tl_jtag_if.h2d             ),
-    .jtag_tl_o                (tl_jtag_if.d2h             ),
+    .jtag_tl_i                (jtag_tl_h2d                ),
+    .jtag_tl_o                (jtag_tl_d2h                ),
     // Debug policy distributed to the SoC
     .soc_dbg_policy_bus_o     (misc_if.soc_dbg_policy_bus ),
     // LC CTRL broadcast signals
@@ -63,8 +74,8 @@ module tb;
     uvm_config_db#(virtual clk_rst_if)::set(null, "*.env",
                                             "clk_rst_vif_soc_dbg_ctrl_jtag_reg_block", clk_rst_if);
     uvm_config_db#(virtual rst_shadowed_if)::set(null, "*.env", "rst_shadowed_vif", rst_shad_if);
-    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_core*", "vif", tl_csr_if);
-    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_jtag*", "vif", tl_jtag_if);
+    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_core*", "vif", csr_tl_if);
+    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_jtag*", "vif", jtag_tl_if);
     uvm_config_db#(misc_vif_t)::set(null, "*.env", "misc_vif", misc_if);
     $timeformat(-12, 0, " ps", 12);
     run_test();

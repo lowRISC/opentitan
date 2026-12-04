@@ -5,13 +5,17 @@
 // ---------------------------------------------
 // TileLink interface
 // ---------------------------------------------
-interface tl_if(input clk, input rst_n);
+interface tl_if
+  import tlul_pkg::tl_h2d_t, tlul_pkg::tl_d2h_t;
+(
+  input wire          clk,
+  input wire          rst_n,
 
-  wire tlul_pkg::tl_h2d_t h2d; // req
-  wire tlul_pkg::tl_d2h_t d2h; // rsp
-
-  tlul_pkg::tl_h2d_t h2d_int; // req (internal)
-  tlul_pkg::tl_d2h_t d2h_int; // rsp (internal)
+  inout wire tl_h2d_t h2d,
+  inout wire tl_d2h_t d2h
+);
+  tl_h2d_t h2d_int; // req (internal)
+  tl_d2h_t d2h_int; // rsp (internal)
 
   dv_utils_pkg::if_mode_e if_mode; // interface mode - Host or Device
 

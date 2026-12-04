@@ -42,16 +42,24 @@ module tb;
   wire   intr_entropy_req;
   wire   intr_hw_inst_exc;
   wire   intr_cs_fatal_err;
+
   wire[NUM_MAX_INTERRUPTS-1:0]          interrupts;
   wire[MuBi4Width - 1:0]                lc_hw_debug_en;
   csrng_pkg::csrng_req_t[NumHwApps-1:0] csrng_cmd_req;
   csrng_pkg::csrng_rsp_t[NumHwApps-1:0] csrng_cmd_rsp;
+  wire tlul_pkg::tl_h2d_t               tl_h2d;
+  wire tlul_pkg::tl_d2h_t               tl_d2h;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   pins_if#(NUM_MAX_INTERRUPTS) intr_if(interrupts);
   pins_if#(MuBi4Width) lc_hw_debug_en_if(lc_hw_debug_en);
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
   csrng_if  csrng_if[NumHwApps](.clk(clk), .rst_n(edn_disable === 1'b1 ? 1'b0 : rst_n));
   csrng_agents_if csrng_agents_if();
   push_pull_if#(.HostDataWidth(entropy_src_pkg::FIPS_CSRNG_BUS_WIDTH))
@@ -81,8 +89,8 @@ module tb;
     .clk_i                      (clk      ),
     .rst_ni                     (rst_n    ),
 
-    .tl_i                       (tl_if.h2d),
-    .tl_o                       (tl_if.d2h),
+    .tl_i                       (tl_h2d),
+    .tl_o                       (tl_d2h),
 
     .lc_hw_debug_en_i           (lc_ctrl_pkg::lc_tx_t'(lc_hw_debug_en)),
 

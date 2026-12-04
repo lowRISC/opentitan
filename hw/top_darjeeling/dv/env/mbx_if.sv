@@ -19,8 +19,17 @@ interface mbx_if (
 
   import chip_common_pkg::*;
 
-  // IF Signals
-  tl_if mbx_tl_if(.clk(clk), .rst_n(rst_n)); // from mbx_xbar
+  wire tlul_pkg::tl_h2d_t mbx_tl_h2d;
+  wire tlul_pkg::tl_d2h_t mbx_tl_d2h;
+
+  // from mbx_xbar
+  tl_if mbx_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (mbx_tl_h2d),
+    .d2h  (mbx_tl_d2h)
+  );
+
   wire mbx_intr_signals_t[chip_common_pkg::NUM_MBXS-1:0] interrupts;
 
   // Internal Signals

@@ -23,13 +23,25 @@ module tb;
   wire kmac_pkg::app_req_t    kmac_data_out;
   rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data;
   rom_ctrl_pkg::keymgr_data_t keymgr_data;
-  logic after_kmac_handshake;
+  logic                       after_kmac_handshake;
+  wire tlul_pkg::tl_h2d_t     rom_tl_h2d, regs_tl_h2d;
+  wire tlul_pkg::tl_d2h_t     rom_tl_d2h, regs_tl_d2h;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   clk_rst_if rom_clk_rst_if(.clk(), .rst_n()); // dummy clk_rst_vif for second RAL
-  tl_if tl_rom_if(.clk(clk), .rst_n(rst_n));
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if rom_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (rom_tl_h2d),
+    .d2h  (rom_tl_d2h)
+  );
+  tl_if regs_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (regs_tl_h2d),
+    .d2h  (regs_tl_d2h)
+  );
   kmac_app_if kmac_app_if(.clk_i(clk), .rst_ni(rst_n), .req (kmac_data_out), .rsp (kmac_data_in));
 
   `DV_ALERT_IF_CONNECT()
@@ -47,11 +59,11 @@ module tb;
     .rom_cfg_i            (prim_rom_pkg::ROM_CFG_REQ_DEFAULT),
     .rom_cfg_o            (),
 
-    .rom_tl_i             (tl_rom_if.h2d),
-    .rom_tl_o             (tl_rom_if.d2h),
+    .rom_tl_i             (rom_tl_h2d),
+    .rom_tl_o             (rom_tl_d2h),
 
-    .regs_tl_i            (tl_if.h2d),
-    .regs_tl_o            (tl_if.d2h),
+    .regs_tl_i            (regs_tl_h2d),
+    .regs_tl_o            (regs_tl_d2h),
 
     .alert_rx_i           (alert_rx),
     .alert_tx_o           (alert_tx),
@@ -120,9 +132,9 @@ module tb;
     uvm_config_db#(virtual clk_rst_if)::set(null,
         "*.env", "clk_rst_vif_rom_ctrl_prim_reg_block", rom_clk_rst_if);
     uvm_config_db#(virtual tl_if)::set(null,
-        "*.env.m_tl_agent_rom_ctrl_prim_reg_block*", "vif", tl_rom_if);
+        "*.env.m_tl_agent_rom_ctrl_prim_reg_block*", "vif", rom_tl_if);
     uvm_config_db#(virtual tl_if)::set(null,
-        "*.env.m_tl_agent_rom_ctrl_regs_reg_block*", "vif", tl_if);
+        "*.env.m_tl_agent_rom_ctrl_regs_reg_block*", "vif", regs_tl_if);
     uvm_config_db#(rom_ctrl_bkdr_util)::set(null, "*.env", "rom_ctrl_bkdr_util",
         m_rom_ctrl_bkdr_util);
     uvm_config_db#(virtual kmac_app_if)::set(null, "*.env.m_kmac_agent*", "vif", kmac_app_if);

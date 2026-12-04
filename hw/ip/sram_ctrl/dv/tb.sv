@@ -31,6 +31,9 @@ module tb;
   otp_ctrl_pkg::sram_otp_key_req_t key_req;
   otp_ctrl_pkg::sram_otp_key_rsp_t key_rsp;
 
+  wire tlul_pkg::tl_h2d_t csr_tl_h2d, sram_tl_h2d;
+  wire tlul_pkg::tl_d2h_t csr_tl_d2h, sram_tl_d2h;
+
   otp_ctrl_pkg::sram_key_t   key;
   otp_ctrl_pkg::sram_nonce_t nonce;
 
@@ -41,10 +44,20 @@ module tb;
   clk_rst_if otp_clk_rst_if(.clk(clk_otp), .rst_n(rst_otp_n));
 
   // TLUL interface to the CSR regfile
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if csr_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (csr_tl_h2d),
+    .d2h  (csr_tl_d2h)
+  );
 
   // TLUL interface to the SRAM memory itself
-  tl_if sram_tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if sram_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (sram_tl_h2d),
+    .d2h  (sram_tl_d2h)
+  );
 
   // KDI interface for the OTP<->SRAM connections
   push_pull_if #(.DeviceDataWidth(KDI_DATA_SIZE)) kdi_if(.clk(clk_otp), .rst_n(rst_otp_n));
@@ -82,11 +95,11 @@ module tb;
     .clk_otp_i                    (clk_otp                    ),
     .rst_otp_ni                   (rst_otp_n                  ),
     // TLUL interface for CSR regfile
-    .ram_tl_i                     (sram_tl_if.h2d             ),
-    .ram_tl_o                     (sram_tl_if.d2h             ),
+    .ram_tl_i                     (sram_tl_h2d                ),
+    .ram_tl_o                     (sram_tl_d2h                ),
     // TLUL interface for CSR regfile
-    .regs_tl_i                    (tl_if.h2d                  ),
-    .regs_tl_o                    (tl_if.d2h                  ),
+    .regs_tl_i                    (csr_tl_if.h2d              ),
+    .regs_tl_o                    (csr_tl_if.d2h              ),
     // Alert I/O
     .alert_rx_i                   (alert_rx                   ),
     .alert_tx_o                   (alert_tx                   ),
@@ -155,7 +168,7 @@ module tb;
     uvm_config_db#(virtual sram_ctrl_lc_if)::set(null, "*.env", "lc_vif", lc_if);
     uvm_config_db#(virtual sram_ctrl_exec_if)::set(null, "*.env", "exec_vif", exec_if);
     uvm_config_db#(virtual tl_if)::set(
-        null, "*.env.m_tl_agent_sram_ctrl_regs_reg_block*", "vif", tl_if);
+        null, "*.env.m_tl_agent_sram_ctrl_regs_reg_block*", "vif", csr_tl_if);
     uvm_config_db#(virtual tl_if)::set(
         null, "*.env.m_tl_agent_sram_ctrl_prim_reg_block*", "vif", sram_tl_if);
     uvm_config_db#(virtual sram_ctrl_fault_if)::set(null, "*.env", "fault_vif", dut.u_fault_if);
