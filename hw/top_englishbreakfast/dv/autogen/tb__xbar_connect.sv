@@ -6,25 +6,28 @@
 
 // This file must be `included in `hw/top_<toplevel>/dv/tb/tb.sv.
 
+`define BLOCK_HIER_PATH(power_domain, inst_name) \
+   dut.top_englishbreakfast.englishbreakfast_pd_``power_domain``.u_``inst_name``
+
 `define DRIVE_CHIP_TL_HOST_IF(tl_name, inst_name, sig_name, power_domain, clk_port) \
-     force ``tl_name``_tl_if.d2h = dut.top_englishbreakfast.englishbreakfast_pd_``power_domain``.u_``inst_name``.``sig_name``_i; \
-     force dut.top_englishbreakfast.englishbreakfast_pd_``power_domain``.u_``inst_name``.``sig_name``_o = ``tl_name``_tl_if.h2d; \
-     force dut.top_englishbreakfast.englishbreakfast_pd_``power_domain``.u_``inst_name``.``clk_port`` = 0; \
-     uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
-                                        ``tl_name``_tl_if);
+  force ``tl_name``_tl_if.d2h = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_if.h2d; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``clk_port`` = 0; \
+  uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
+                                     ``tl_name``_tl_if);
 
 `define DRIVE_CHIP_TL_DEVICE_IF(tl_name, inst_name, sig_name, power_domain, clk_port) \
-     force ``tl_name``_tl_if.h2d = dut.top_englishbreakfast.englishbreakfast_pd_``power_domain``.u_``inst_name``.``sig_name``_i; \
-     force dut.top_englishbreakfast.englishbreakfast_pd_``power_domain``.u_``inst_name``.``sig_name``_o = ``tl_name``_tl_if.d2h; \
-     force dut.top_englishbreakfast.englishbreakfast_pd_``power_domain``.u_``inst_name``.``clk_port`` = 0; \
-     uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
-                                        ``tl_name``_tl_if);
+  force ``tl_name``_tl_if.h2d = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_if.d2h; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``clk_port`` = 0; \
+  uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
+                                     ``tl_name``_tl_if);
 
-`define DRIVE_CHIP_TL_EXT_DEVICE_IF(tl_name, inst_name, port_name) \
-     force ``tl_name``_tl_if.h2d = dut.u_``inst_name``.``port_name``_i; \
-     force dut.u_``inst_name``.``port_name``_o = ``tl_name``_tl_if.d2h; \
-     uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
-                                        ``tl_name``_tl_if);
+`define DRIVE_CHIP_TL_EXT_DEVICE_IF(tl_name, inst_name, port_name, power_domain) \
+  force ``tl_name``_tl_if.h2d = `BLOCK_HIER_PATH(power_domain, inst_name).``port_name``_i; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``port_name``_o = ``tl_name``_tl_if.d2h; \
+  uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
+                                     ``tl_name``_tl_if);
 
 wire clk_main;
 clk_rst_if clk_rst_if_main(.clk(clk_main), .rst_n(rst_n));
@@ -110,7 +113,7 @@ initial begin
     `DRIVE_CHIP_TL_DEVICE_IF(rstmgr, rstmgr_part_primary, tl, aon, clk_i)
     `DRIVE_CHIP_TL_DEVICE_IF(clkmgr, clkmgr_part_primary, tl, aon, clk_i)
     `DRIVE_CHIP_TL_DEVICE_IF(pinmux, pinmux_part_primary, tl, main, clk_i)
-    `DRIVE_CHIP_TL_EXT_DEVICE_IF(ast, ast, tl)
+    `DRIVE_CHIP_TL_EXT_DEVICE_IF(ast, ast, tl, main)
 `endif
 
     // And this can consume time, so they go at the end of this block.
@@ -131,6 +134,7 @@ initial begin
   end
 end
 
-`undef DRIVE_CHIP_TL_HOST_IF
-`undef DRIVE_CHIP_TL_DEVICE_IF
 `undef DRIVE_CHIP_TL_EXT_DEVICE_IF
+`undef DRIVE_CHIP_TL_DEVICE_IF
+`undef DRIVE_CHIP_TL_HOST_IF
+`undef BLOCK_HIER_PATH
