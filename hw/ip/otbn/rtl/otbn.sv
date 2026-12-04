@@ -947,7 +947,8 @@ module otbn
     end
   end
 
-  assign hw2reg.status.d = status_q;
+  assign hw2reg.status.d = (status_q == StatusLocked && busy_secure_wipe && !locking) ?
+                          StatusBusySecWipeInt : status_q;
   assign hw2reg.status.de = 1'b1;
 
   // Only certain combinations of the state variable {locking, busy_execute_d,
