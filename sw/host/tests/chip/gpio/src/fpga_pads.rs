@@ -106,6 +106,9 @@ pub fn is_valid_pad(pad: &Pad, interface: &str) -> bool {
         "hyper310" => pad.valid_cw310,
         "hyper340" => pad.valid_cw340,
         "teacup" => pad.valid_silicon,
+        // The verilator GPIO DPI model reaches every CW340 pad, see
+        // hw/top_earlgrey/rtl/padring_verilator.sv.
+        "verilator" => pad.valid_cw340,
         _ => false,
     }
 }
