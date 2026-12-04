@@ -377,10 +377,11 @@ OT_ASSERT_MEMBER_OFFSET(hkdf_kat_data_t, data, 12);
 // 11. Sparse-Signature Asymmetric Verification
 // (FIPS 205 SLH-DSA-SHA2-128s / SPHINCS+-SHA2-128s-simple)
 //
-// Encodes a large predominantly-zero signature as a sequence of strictly
-// ascending, non-overlapping fixed 16-byte chunks placed at 16-byte-aligned
-// offsets over a zero-initialized output buffer. Every chunk struct is 20 B
-// (4-byte aligned).
+// Encodes a large PRNG-filled signature as a non-zero `xorshift32` seed
+// (filling the signature buffer in little-endian word order) followed by a
+// sequence of strictly ascending, non-overlapping fixed 16-byte patch chunks
+// placed at 16-byte-aligned offsets. Every chunk struct is 20 B (4-byte
+// aligned).
 typedef struct fips_kat_sparse_chunk {
   uint16_t offset;    // 16-byte-aligned byte offset into output signature
   uint16_t reserved;  // Must be 0
@@ -397,11 +398,13 @@ typedef struct sparse_verify_kat_data {
   uint16_t msg_len;
   uint16_t sig_len;     // Expanded signature length in bytes (e.g. 7856)
   uint16_t num_chunks;  // Number of fixed 16-byte sparse signature chunks
+  uint32_t rng_seed;    // Non-zero xorshift32 PRNG seed
   uint8_t data[];       // pad4(pk) || pad4(msg) || sparse_chunks[num_chunks]
 } sparse_verify_kat_data_t;
 
-OT_ASSERT_SIZE(sparse_verify_kat_data_t, 8);
-OT_ASSERT_MEMBER_OFFSET(sparse_verify_kat_data_t, data, 8);
+OT_ASSERT_SIZE(sparse_verify_kat_data_t, 12);
+OT_ASSERT_MEMBER_OFFSET(sparse_verify_kat_data_t, rng_seed, 8);
+OT_ASSERT_MEMBER_OFFSET(sparse_verify_kat_data_t, data, 12);
 
 /**
  * ============================================================================
@@ -808,12 +811,28 @@ static inline size_t fips_kat_sparse_verify_expected_size(
 }
 
 /**
- * Unpacks a fixed-16-byte-chunk sparse-encoded signature from `kat` into
- * `out_sig`.
+ * Advances a 32-bit Marsaglia `xorshift32` PRNG state by one step.
  *
- * Enforces strict bounds, alignment, `entry_size == expected_size`, zero
- * `chunk->reserved`, 16-byte-aligned offsets, and strictly ascending
- * non-overlapping chunk offsets.
+ * @param state Non-zero PRNG state.
+ * @return Next 32-bit PRNG state / output word.
+ */
+static inline uint32_t fips_kat_xorshift32_step(uint32_t state) {
+  state ^= state << 13;
+  state ^= state >> 17;
+  state ^= state << 5;
+  return state;
+}
+
+/**
+ * Unpacks a PRNG-filled, fixed-16-byte-chunk sparse-encoded signature from
+ * `kat` into `out_sig`.
+ *
+ * Seeds `xorshift32` with `kat->rng_seed` (must be non-zero), fills `out_sig`
+ * in little-endian 32-bit word order, and overlays each 16-byte chunk.
+ *
+ * Enforces strict bounds, alignment, non-zero `kat->rng_seed`,
+ * `entry_size == expected_size`, zero `chunk->reserved`, 16-byte-aligned
+ * offsets, and strictly ascending non-overlapping chunk offsets.
  *
  * @param kat Pointer to 4-byte aligned `sparse_verify_kat_data_t` payload.
  * @param entry_size Byte size of the serialized payload (`entry->size`).
@@ -828,12 +847,24 @@ static inline bool fips_kat_sparse_sig_unpack(
     size_t out_sig_len) {
   if (kat == NULL || out_sig == NULL || ((uintptr_t)kat & 0x3u) != 0 ||
       entry_size < sizeof(sparse_verify_kat_data_t) || out_sig_len == 0 ||
-      out_sig_len != (size_t)kat->sig_len ||
+      out_sig_len != (size_t)kat->sig_len || kat->rng_seed == 0 ||
       entry_size != fips_kat_sparse_verify_expected_size(kat)) {
     return false;
   }
 
-  memset(out_sig, 0, out_sig_len);
+  uint32_t prng = kat->rng_seed;
+  for (size_t off = 0; off < out_sig_len;) {
+    prng = fips_kat_xorshift32_step(prng);
+    const uint8_t word_bytes[4] = {
+        (uint8_t)(prng & 0xFFu),
+        (uint8_t)((prng >> 8) & 0xFFu),
+        (uint8_t)((prng >> 16) & 0xFFu),
+        (uint8_t)((prng >> 24) & 0xFFu),
+    };
+    const size_t n = (out_sig_len - off < 4u) ? (out_sig_len - off) : 4u;
+    memcpy(out_sig + off, word_bytes, n);
+    off += n;
+  }
 
   const fips_kat_sparse_chunk_t *chunks = fips_kat_sparse_verify_chunks(kat);
   size_t prev_end = 0;
