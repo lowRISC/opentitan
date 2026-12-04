@@ -929,29 +929,33 @@ static rom_error_t rom_verify_immutable_section(
 
     // Compute a hash of the code section.
     // Include the start offset and the length of the section in the hash.
-    hmac_sha256_init();
-    hmac_sha256_update(&immutable_rom_ext_start_offset,
+    hmac_sha384_init();
+    hmac_sha384_update(&immutable_rom_ext_start_offset,
                        /*len=*/sizeof(uintptr_t));
-    hmac_sha256_update(&immutable_rom_ext_length, /*len=*/sizeof(size_t));
-    hmac_sha256_update((const void *)immutable_rom_ext_entry_point,
+    hmac_sha384_update(&immutable_rom_ext_length, /*len=*/sizeof(size_t));
+    hmac_sha384_update((const void *)immutable_rom_ext_entry_point,
                        immutable_rom_ext_length);
-    hmac_sha256_process();
-    hmac_digest_t actual_immutable_section_digest;
-    hmac_sha256_final(&actual_immutable_section_digest);
+    hmac_sha384_process();
+    hmac_sha384_digest_t actual_immutable_section_digest;
+    hmac_sha384_final(&actual_immutable_section_digest);
 
-    // Validate the hash matches that in OTP, and if so execute the code.
-    // Otherwise, trigger shutdown via hardened check fail.
-    hmac_digest_t immutable_rom_ext_hash;
+    // Validate the hash matches that in OTP; otherwise return
+    // `kErrorRomImmSection` so the caller can fall back to the other slot.
+    static_assert(
+        OTP_CTRL_PARAM_CREATOR_SW_CFG_IMMUTABLE_ROM_EXT_SHA384_HASH_SIZE ==
+            kHmacSha384DigestNumBytes,
+        "Unexpected immutable ROM_EXT hash OTP field size.");
+    hmac_sha384_digest_t immutable_rom_ext_hash;
     otp_read(OTP_CTRL_PARAM_CREATOR_SW_CFG_IMMUTABLE_ROM_EXT_SHA384_HASH_OFFSET,
-             immutable_rom_ext_hash.digest, kHmacDigestNumWords);
+             immutable_rom_ext_hash.digest, kHmacSha384DigestNumWords);
     size_t i = 0;
-    for (; launder32(i) < kHmacDigestNumWords; ++i) {
+    for (; launder32(i) < kHmacSha384DigestNumWords; ++i) {
       if (immutable_rom_ext_hash.digest[i] !=
           actual_immutable_section_digest.digest[i]) {
         return kErrorRomImmSection;
       }
     }
-    HARDENED_CHECK_EQ(i, kHmacDigestNumWords);
+    HARDENED_CHECK_EQ(i, kHmacSha384DigestNumWords);
     // If address translation is enabled, adjust the entry_point.
     if (launder32(manifest->address_translation) == kHardenedBoolTrue) {
       HARDENED_CHECK_EQ(manifest->address_translation, kHardenedBoolTrue);
