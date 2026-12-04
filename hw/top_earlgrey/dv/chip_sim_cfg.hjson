@@ -453,7 +453,7 @@
     }
     {
       name: sw_test_mode_mask_rom
-      sw_images: ["//sw/device/silicon_creator/rom:mask_rom:0"]
+      sw_images: ["//sw/device/silicon_creator/rom:earlgrey_rom:0"]
       en_run_modes: ["sw_test_mode_common"]
     }
     {

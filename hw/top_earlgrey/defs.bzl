@@ -26,6 +26,7 @@ EARLGREY = opentitan_top(
         "testing": "//hw/top_earlgrey/data/autogen:top_earlgrey.secrets.testing.gen.hjson",
     },
     silicon_creator_hooks = "//hw/top_earlgrey/sw/device/silicon_creator:hooks",
+    rom = "//sw/device/silicon_creator/rom:earlgrey_rom",
 )
 
 EARLGREY_SLOTS_NORMAL = {
