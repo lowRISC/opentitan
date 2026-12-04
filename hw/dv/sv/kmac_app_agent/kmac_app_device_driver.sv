@@ -36,7 +36,7 @@ class kmac_app_device_driver extends dv_base_driver #(.ITEM_T (kmac_app_rsp_item
   // If there is a request, it is captured and written as an item to m_req_port.
   extern local task drive_ready_until_req();
 
-  // Drive the ready signal to be low and wait to see a response done signal
+  // Drive the ready signal to be low and wait until the host has accepted the response.
   //
   // This may be killed at any time (if a reset is asserted).
   extern local task drive_ready_low_until_rsp();
@@ -69,8 +69,10 @@ task kmac_app_device_driver::get_and_drive();
       cfg.vif.device_cb.digest_s1 <= rsp.m_digest_s1;
       cfg.vif.device_cb.error     <= rsp.m_error;
 
-      // Wait for the next clock edge (so that the item is sent)
-      cfg.vif.wait_cycles(1);
+      // Hold the response until the host accepts it with `rsp_ready`.
+      do begin
+        cfg.vif.wait_cycles(1);
+      end while (cfg.vif.rst_ni === 1'b1 && cfg.vif.mon_cb.rsp_ready !== 1'b1);
     end
 
     // We've either sent the response or have seen a reset. Invalidate any response either way
@@ -161,5 +163,8 @@ endtask
 
 task kmac_app_device_driver::drive_ready_low_until_rsp();
   cfg.vif.device_cb.req_ready <= 0;
-  while (cfg.vif.mon_cb.rsp_valid !== 1'b1) @(cfg.vif.mon_cb);
+  // TODO(#32983): Only supports the static app interface, extend to the dynamic one too.
+  while (!(cfg.vif.mon_cb.rsp_valid === 1'b1 && cfg.vif.mon_cb.rsp_ready === 1'b1)) begin
+    @(cfg.vif.mon_cb);
+  end
 endtask
