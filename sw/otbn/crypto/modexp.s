@@ -365,6 +365,9 @@ _message_blinding_prologue_end:
   # Compute bit length of current bigint size.
   slli  x21, x30, 8    /* SCA_TEST_REPLACE: addi x21, x0, 3 */
 
+  # Without message blinding, accumulator checks at _check_ok are skipped.
+  beq   x0, x29, _skip_hw_precomp
+
   # Precompute Hamming weight of rsa_d0 into x27.
   slli  x14, x30, 3
   la    x15, rsa_d0
@@ -376,6 +379,8 @@ _message_blinding_prologue_end:
   addi  x15, x25, 0
   jal   x1, hamming_weight_buf
   addi  x28, x12, 0
+
+_skip_hw_precomp:
 
   li    x18, 0
   li    x26, 0

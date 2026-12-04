@@ -365,10 +365,27 @@ _gen_p_body:
   # Decrement attempt counter.
   addi x26, x26, -1
 
-  # Generate a FIPS-compliant, n-limbed prime candidate p.
-  # dmem[n] <= p
-  la x16, rsa_n
-  jal x1, gen_prime_candidate
+  # Generate a FIPS-compliant candidate and filter small prime factors.
+  # dmem[rsa_n] <= p.
+  jal x1, gen_prime_candidate_trial_div
+  beq x2, x0, _gen_p_loop
+
+  # Check gcd(p - 1, F4) == 1 before primality testing (FIPS 186-5 A.1.3).
+  la      x16, rsa_n
+  li      x8, 2
+  bn.lid  x8, 0(x16)
+  bn.subi w2, w2, 1
+  bn.sid  x8, 0(x16)
+  addi    x31, x30, 0
+  jal     x1, mod_f4
+  la      x16, rsa_n
+  bn.lid  x8, 0(x16)
+  bn.addi w2, w2, 1
+  bn.sid  x8, 0(x16)
+  bn.cmp  w22, w31, FG0
+  csrrs   x16, FG0, x0
+  andi    x16, x16, 0x8
+  bne     x16, x0, _gen_p_loop
 
 _gen_p_check:
   jal x1, fermat_test
@@ -433,14 +450,31 @@ _gen_q_body_outer:
   addi x26, x26, -1
 
 _gen_q_body_inner:
-  # Generate a FIPS-compliant, n-limbed prime candidate q.
-  # dmem[n] <= q
-  la x16, rsa_n
-  jal x1, gen_prime_candidate
+  # Generate a FIPS-compliant candidate and filter small prime factors.
+  # dmem[rsa_n] <= q.
+  jal x1, gen_prime_candidate_trial_div
+  beq x2, x0, _gen_q_loop
 
   # Distance test
   jal x1, distance_test
   beq x2, x0, _gen_q_body_inner
+
+  # Check gcd(q - 1, F4) == 1 before primality testing (FIPS 186-5 A.1.3).
+  la      x16, rsa_n
+  li      x8, 2
+  bn.lid  x8, 0(x16)
+  bn.subi w2, w2, 1
+  bn.sid  x8, 0(x16)
+  addi    x31, x30, 0
+  jal     x1, mod_f4
+  la      x16, rsa_n
+  bn.lid  x8, 0(x16)
+  bn.addi w2, w2, 1
+  bn.sid  x8, 0(x16)
+  bn.cmp  w22, w31, FG0
+  csrrs   x16, FG0, x0
+  andi    x16, x16, 0x8
+  bne     x16, x0, _gen_q_loop
 
   jal x1, fermat_test
   beq x2, x0, _gen_q_loop
@@ -503,10 +537,10 @@ _gen_prime_body:
   # Decrement attempt counter.
   addi x26, x26, -1
 
-  # Generate a FIPS-186-5-compliant, n-limbed prime candidate p.
-  # dmem[n] <= p
-  la x16, rsa_n
-  jal x1, gen_prime_candidate
+  # Generate a FIPS-186-5-compliant candidate and filter small primes.
+  # dmem[rsa_n] <= p.
+  jal x1, gen_prime_candidate_trial_div
+  beq x2, x0, _gen_prime_loop
 
   # Compute both Fermat and Miller-Rabin test.
   jal x1, fermat_test
