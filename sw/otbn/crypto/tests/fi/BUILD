@@ -491,6 +491,8 @@ otbn_fi_sim_test(
         "mldsa87_sk_rho": "unmasked:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s1_share0,mldsa87_sk_s1_share1": "boolean:672:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s2_share0,mldsa87_sk_s2_share1": "boolean:768:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
+        "mldsa87_sk_t0": "unmasked:3328:0x0",
+        "mldsa87_sign_kappa": "unmasked:32:0x0",
         "mldsa87_sign_var_rho_prime_share0,mldsa87_sign_var_rho_prime_share1": "boolean:66:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
     },
     target_b_secrets = {
@@ -499,6 +501,8 @@ otbn_fi_sim_test(
         "mldsa87_sk_rho": "unmasked:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s1_share0,mldsa87_sk_s1_share1": "boolean:672:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s2_share0,mldsa87_sk_s2_share1": "boolean:768:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
+        "mldsa87_sk_t0": "unmasked:3328:0x0",
+        "mldsa87_sign_kappa": "unmasked:32:0x0",
         "mldsa87_sign_var_rho_prime_share0,mldsa87_sign_var_rho_prime_share1": "boolean:66:0x998877665544332211aabbccddeeff00112233445566778899aabbccddeeff00",
     },
 )
@@ -557,6 +561,8 @@ otbn_fi_sim_test(
         "mldsa87_sk_rho": "unmasked:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s1_share0,mldsa87_sk_s1_share1": "boolean:672:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s2_share0,mldsa87_sk_s2_share1": "boolean:768:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
+        "mldsa87_sk_t0": "unmasked:3328:0x0",
+        "mldsa87_sign_kappa": "unmasked:32:0x0",
         "mldsa87_sign_var_rho_prime_share0,mldsa87_sign_var_rho_prime_share1": "boolean:66:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
     },
     target_b_secrets = {
@@ -565,6 +571,8 @@ otbn_fi_sim_test(
         "mldsa87_sk_rho": "unmasked:32:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s1_share0,mldsa87_sk_s1_share1": "boolean:672:0x998877665544332211aabbccddeeff00112233445566778899aabbccddeeff00",
         "mldsa87_sk_s2_share0,mldsa87_sk_s2_share1": "boolean:768:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
+        "mldsa87_sk_t0": "unmasked:3328:0x0",
+        "mldsa87_sign_kappa": "unmasked:32:0x0",
         "mldsa87_sign_var_rho_prime_share0,mldsa87_sign_var_rho_prime_share1": "boolean:66:0x112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00",
     },
 )

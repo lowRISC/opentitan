@@ -15,6 +15,9 @@
 .globl mlkem1024_decrypt_ss
 .globl mlkem1024_const_params
 
+.bss
+.balign 32
+
 mlkem1024_decrypt_ct_u:
 .zero 1408
 mlkem1024_decrypt_ct_v:
@@ -27,6 +30,13 @@ mlkem1024_decrypt_sk_z:
 .zero 32
 mlkem1024_decrypt_ss:
 .zero 32
+
+.globl stack
+stack:
+.zero 256
+
+.data
+.balign 32
 
 /* MOD CSR constants: q = 3329 (0x00000D01), mu = 3327 (0x00000CFF) */
 mlkem1024_const_params:
@@ -61,10 +71,6 @@ _decompress_const_1665:
 const_2988_wdr:
 .word 0x00000bac, 0x00000000, 0x00000bac, 0x00000000, 0x00000bac, 0x00000000, 0x00000bac, 0x00000000
 
-.globl stack
-stack:
-.zero 256
-
 .globl poly_slot0
 .globl poly_slot1
 .globl poly_slot2
@@ -73,12 +79,13 @@ stack:
 .globl vector_s
 .globl _seed_buf
 
+.bss
 .balign 32
+
+/* Initialized at runtime from `const_2988_wdr`. */
 .globl keygen_scale_const_2988
 keygen_scale_const_2988:
-  .rept 32
-    .word 2988, 0, 2988, 0, 2988, 0, 2988, 0
-  .endr
+.zero 1024
 
 .section .scratchpad
 .balign 32
