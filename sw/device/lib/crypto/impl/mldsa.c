@@ -271,7 +271,7 @@ otcrypto_status_t otcrypto_mldsa87_sign(
     otcrypto_word32_buf_t *signature) {
   HARDENED_TRY(otcrypto_mldsa87_sign_async_start(private_key, message, context,
                                                  hash_mode, sign_mode));
-  HARDENED_TRY(otcrypto_mldsa87_double_sign_async_finalize(signature));
+  HARDENED_TRY(otcrypto_mldsa87_sign_async_finalize(signature));
 
   return OTCRYPTO_OK;
 }
@@ -293,7 +293,7 @@ otcrypto_status_t otcrypto_mldsa87_sign_external_mu(
     otcrypto_mldsa_sign_mode_t sign_mode, otcrypto_word32_buf_t *signature) {
   HARDENED_TRY(otcrypto_mldsa87_sign_external_mu_async_start(private_key, mu,
                                                              sign_mode));
-  HARDENED_TRY(otcrypto_mldsa87_double_sign_async_finalize(signature));
+  HARDENED_TRY(otcrypto_mldsa87_sign_async_finalize(signature));
 
   return OTCRYPTO_OK;
 }
@@ -427,26 +427,17 @@ otcrypto_status_t otcrypto_mldsa87_sign_async_finalize(
     return OTCRYPTO_BAD_ARGS;
   }
 
-  HARDENED_TRY_WIPE_DMEM(
-      mldsa87_sign_internal_finalize(signature, kMldsa87SingleSign));
-
-  return otcrypto_eval_exit(OTCRYPTO_OK);
-}
-
-otcrypto_status_t otcrypto_mldsa87_double_sign_async_finalize(
-    otcrypto_word32_buf_t *signature) {
-#ifndef OTCRYPTO_DISABLE_NULL_CHECKS
-  if (signature == NULL || signature->data == NULL) {
-    return OTCRYPTO_BAD_ARGS;
-  }
-#endif
-
-  if (signature->len != kOtcryptoMldsa87SigWords) {
-    return OTCRYPTO_BAD_ARGS;
+  // Select the sign redundancy based on the global cryptolib security level:
+  // a single sign for the low security level, a double sign otherwise.
+  crypto_state_t state;
+  HARDENED_TRY(read_state(&state));
+  mldsa_sign_redundancy_t redundancy = kMldsa87DoubleSign;
+  if (launder32(state.security_level) == kOtcryptoKeySecurityLevelLow) {
+    HARDENED_CHECK_EQ(state.security_level, kOtcryptoKeySecurityLevelLow);
+    redundancy = kMldsa87SingleSign;
   }
 
-  HARDENED_TRY_WIPE_DMEM(
-      mldsa87_sign_internal_finalize(signature, kMldsa87DoubleSign));
+  HARDENED_TRY_WIPE_DMEM(mldsa87_sign_internal_finalize(signature, redundancy));
 
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
