@@ -49,7 +49,15 @@ struct FiCryptoTestCase {
     expected_output: Vec<String>,
 }
 
-fn filter_response(response: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+// Commands whose deterministic digest is compared against the golden.
+fn is_hash_command(command: &str) -> bool {
+    matches!(command, "Kmac" | "KmacState" | "Sha3")
+}
+
+fn filter_response(
+    response: serde_json::Value,
+    command: &str,
+) -> serde_json::Map<String, serde_json::Value> {
     // Filter common items.
     let response_common_filtered = filter_response_common(response.clone());
     // Filter test-specifc items.
@@ -57,6 +65,13 @@ fn filter_response(response: serde_json::Value) -> serde_json::Map<String, serde
     // Shares can be random.
     map.remove("share0");
     map.remove("share1");
+    // The common filter removes the device-specific boot digest of Init. The
+    // hash digests are deterministic, so keep them for comparison.
+    if is_hash_command(command)
+        && let Some(digest) = response.get("digest")
+    {
+        map.insert("digest".to_string(), digest.clone());
+    }
 
     map
 }
@@ -108,14 +123,14 @@ fn run_fi_crypto_testcase(
         for exp_output in test_case.expected_output.iter() {
             // Get test output & filter.
             let output = serde_json::Value::recv(uart, opts.timeout, false, false)?;
-            // Only check non empty JSON responses.
+            // Only check JSON object responses. Hash commands must return one.
             if output.as_object().is_some() {
-                let output_received = filter_response(output.clone());
+                let output_received = filter_response(output.clone(), &test_case.command);
 
                 // Filter expected output.
                 let exp_output: serde_json::Value =
                     serde_json::from_str(exp_output.as_str()).unwrap();
-                let output_expected = filter_response(exp_output.clone());
+                let output_expected = filter_response(exp_output.clone(), &test_case.command);
 
                 // Check received with expected output.
                 if output_expected != output_received {
@@ -128,6 +143,15 @@ fn run_fi_crypto_testcase(
                     );
                     *fail_counter += 1;
                 }
+            } else if is_hash_command(&test_case.command) {
+                log::info!(
+                    "FAILED {} test #{}: expected = '{}', actual = '{}'",
+                    test_case.command,
+                    test_case.test_case_id,
+                    exp_output,
+                    output
+                );
+                *fail_counter += 1;
             }
         }
     }

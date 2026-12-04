@@ -47,28 +47,28 @@
     "command": "Kmac",
     "input": "{\"plaintext\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], \"key\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}",
     "mode": "{\"start_trigger\": true,\"absorb_trigger\": false,\"static_trigger\": false,\"squeeze_trigger\": false}",
-    "expected_output": ["{\"digest\":[1249211222,2317242261,3038518889,366042454],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
+    "expected_output": ["{\"digest\":[1779260187,2637551568,1350066892,2897724075],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
   },
   {
     "test_case_id": 7,
     "command": "Kmac",
     "input": "{\"plaintext\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], \"key\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}",
     "mode": "{\"start_trigger\": false,\"absorb_trigger\": true,\"static_trigger\": false,\"squeeze_trigger\": false}",
-    "expected_output": ["{\"digest\":[1249211222,2317242261,3038518889,366042454],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
+    "expected_output": ["{\"digest\":[1779260187,2637551568,1350066892,2897724075],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
   },
   {
     "test_case_id": 8,
     "command": "Kmac",
     "input": "{\"plaintext\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], \"key\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}",
     "mode": "{\"start_trigger\": false,\"absorb_trigger\": false,\"static_trigger\": true,\"squeeze_trigger\": false}",
-    "expected_output": ["{\"digest\":[1249211222,2317242261,3038518889,366042454],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
+    "expected_output": ["{\"digest\":[1779260187,2637551568,1350066892,2897724075],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
   },
   {
     "test_case_id": 9,
     "command": "Kmac",
     "input": "{\"plaintext\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], \"key\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}",
     "mode": "{\"start_trigger\": false,\"absorb_trigger\": false,\"static_trigger\": false,\"squeeze_trigger\": true}",
-    "expected_output": ["{\"digest\":[1249211222,2317242261,3038518889,366042454],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
+    "expected_output": ["{\"digest\":[1779260187,2637551568,1350066892,2897724075],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
   },
   {
     "test_case_id": 10,
