@@ -272,8 +272,11 @@ typedef struct sc_keymgr_dpe_ecc_key {
  * operation, reads and clears the error code and returns
  * `kErrorKeymgrInternal`.
  *
- * @return `kErrorOk` if the status is either "idle" or the operation
- * finished with "done_successfully", `kErrorKeymgrInternal` otherwise.
+ * This function must only be called after the caller has started an operation.
+ * If the status is "idle", the function traps.
+ *
+ * @return `kErrorOk` if the operation finished with "done_successfully",
+ * `kErrorKeymgrInternal` if it finished with "done_error".
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t sc_keymgr_dpe_wait_until_done(void);
@@ -494,15 +497,17 @@ rom_error_t sc_keymgr_dpe_enforce_sw_binding(void);
 /**
  * Load the UDS into an empty hw slot.
  *
- * Verifies that the selected hw slot is empty (not valid) before the load
- * operation. After the UDS is loaded the slot metadata is read back and
- * compared against the boot stage `kScKeymgrDPEBootStageCreator`, the default
- * UDS max key version (all-ones) and the default UDS policy.
+ * Waits for any previous operation to finish, and fails if keymgr_dpe is not
+ * available or reports an error. Then verifies that the selected hw slot is
+ * empty (not valid) before the load operation. After the UDS is loaded the slot
+ * metadata is read back and compared against the boot stage
+ * `kScKeymgrDPEBootStageCreator`, the default UDS max key version (all-zeros)
+ * and the default UDS policy.
  *
  * @param sel_dst_slot empty destination slot for the UDS.
- * @return `kErrorOk` on success. `kErrorKeymgrInternal` if the destination slot
- * is not empty, the load operation failed or the resulting slot metadata does
- * not match.
+ * @return `kErrorOk` on success. `kErrorKeymgrInternal` if keymgr_dpe is not
+ * available or reports an error, the destination slot is not empty, the load
+ * operation failed or the resulting slot metadata does not match.
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t sc_keymgr_dpe_load_uds(uint32_t sel_dst_slot);
@@ -513,7 +518,7 @@ rom_error_t sc_keymgr_dpe_load_uds(uint32_t sel_dst_slot);
  *
  * After the advance the destination slot is verified: it must hold a valid
  * DPE context with boot stage `kScKeymgrDPEBootStageCreator`, the default UDS
- * max key version (all-ones) and the default UDS policy (allow child, no
+ * max key version (all-zeros) and the default UDS policy (allow child, no
  * export, erase parent, no keygen).
  *
  * Precondition: keymgr_dpe has to be in the state `kScKeymgrDPEStateReset`
@@ -631,12 +636,15 @@ rom_error_t sc_keymgr_dpe_advance_owner(
 /**
  * Erase the DPE context of any slot
  *
- * This function blocks until the erase operation has finished and then reads
- * back the slot metadata to verify the `valid` bit is cleared.
+ * This function waits for any previous operation to finish, and fails if
+ * keymgr_dpe is not available or reports an error. It then blocks until the
+ * erase operation has finished and reads back the slot metadata to verify the
+ * `valid` bit is cleared.
  *
  * @param sel_dst_slot selected DPE context to erase.
- * @return The result of the erase call. `kErrorKeymgrInternal` if the
- * operation failed, `sel_dst_slot` is out of range or the slot is still valid.
+ * @return The result of the erase call. `kErrorKeymgrInternal` if keymgr_dpe is
+ * not available or reports an error, the operation failed, `sel_dst_slot` is
+ * out of range or the slot is still valid.
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t sc_keymgr_dpe_erase_slot(uint32_t sel_dst_slot);
@@ -677,9 +685,11 @@ rom_error_t sc_keymgr_dpe_check_metadata(
 /**
  * Advances the keymgr dpe into the disable state.
  *
- * All keys stored in the sideloaded interface are continuously scrambled.
+ * Requests continuous clearing of all sideload keys, even if keymgr_dpe reports
+ * an error before the disable or is already disabled.
  *
- * @return OK or error.
+ * @return `kErrorOk` if keymgr_dpe ends in the disabled state with no new
+ * error, `kErrorKeymgrInternal` otherwise.
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t sc_keymgr_dpe_disable(void);
