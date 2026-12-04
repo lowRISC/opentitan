@@ -61,6 +61,7 @@ enum module_ {
   kModuleUsb =             MODULE_CODE('U', 'S'),
   kModuleNvmCtrl =         MODULE_CODE('N', 'V'),
   kModuleRramCtrl =        MODULE_CODE('R', 'M'),
+  kModuleOtp =             MODULE_CODE('O', 'P'),
   // clang-format on
 };
 
@@ -279,6 +280,8 @@ enum module_ {
   X(kErrorUsbBadEndpointNumber,       ERROR_(1, kModuleUsb, kInvalidArgument)), \
   \
   X(kErrorNvmCtrlInvalidInfoPage,     ERROR_(1, kModuleNvmCtrl, kInvalidArgument)), \
+  \
+  X(kErrorOtpDaiRead,                 ERROR_(1, kModuleOtp, kInternal)), \
   \
   /* This comment prevent clang from trying to format the macro. */
 
