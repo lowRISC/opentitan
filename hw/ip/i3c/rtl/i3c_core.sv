@@ -636,7 +636,7 @@ module i3c_core
 
   // Indicate whether Tx data/descriptors are available for each virtual target.
   logic                 targ_tx_desc_rready[NumTargets];
-  logic                 targ_buf_rready[NumTargets];
+  logic                 targ_txbuf_rready[NumTargets];
 
   logic                 targ_tx_desc_rvalid[NumTargets];
   logic [DataWidth-1:0] targ_tx_desc_rdata[NumTargets];
@@ -644,17 +644,17 @@ module i3c_core
   logic [FIFODepthW:0]  targ_tx_desc_rused[NumTargets];
   logic [FIFODepthW:0]  targ_tx_desc_ravail[NumTargets];
 
-  logic                 targ_buf_rvalid[NumTargets];
-  logic [DataWidth-1:0] targ_buf_rdata[NumTargets];
-  logic                 targ_buf_rempty[NumTargets];
-  logic [FIFODepthW:0]  targ_buf_rused[NumTargets];
-  logic [FIFODepthW:0]  targ_buf_ravail[NumTargets];
+  logic                 targ_txbuf_rvalid[NumTargets];
+  logic [DataWidth-1:0] targ_txbuf_rdata[NumTargets];
+  logic                 targ_txbuf_rempty[NumTargets];
+  logic [FIFODepthW:0]  targ_txbuf_rused[NumTargets];
+  logic [FIFODepthW:0]  targ_txbuf_ravail[NumTargets];
 
   always_comb begin
     // Read access to the message buffer for the configured, existing Virtual Targets.
     for (int unsigned t = 0; t < NumTargets; t++) begin
       fifo_in[FIFO_TxDTarg0 + t].rready = targ_tx_desc_rready[t];
-      fifo_in[FIFO_TxTarg0  + t].rready = targ_buf_rready[t];
+      fifo_in[FIFO_TxTarg0  + t].rready = targ_txbuf_rready[t];
 
       targ_tx_desc_rvalid[t] = fifo_out[FIFO_TxDTarg0 + t].rvalid;
       targ_tx_desc_rdata[t]  = fifo_out[FIFO_TxDTarg0 + t].rdata;
@@ -662,11 +662,11 @@ module i3c_core
       targ_tx_desc_rused[t]  = fifo_state[FIFO_TxDTarg0 + t].used;
       targ_tx_desc_ravail[t] = fifo_state[FIFO_TxDTarg0 + t].avail;
 
-      targ_buf_rvalid[t] = fifo_out[FIFO_TxTarg0 + t].rvalid;
-      targ_buf_rdata[t]  = fifo_out[FIFO_TxTarg0 + t].rdata;
-      targ_buf_rempty[t] = fifo_state[FIFO_TxTarg0 + t].empty;
-      targ_buf_rused[t]  = fifo_state[FIFO_TxTarg0 + t].used;
-      targ_buf_ravail[t] = fifo_state[FIFO_TxTarg0 + t].avail;
+      targ_txbuf_rvalid[t] = fifo_out[FIFO_TxTarg0 + t].rvalid;
+      targ_txbuf_rdata[t]  = fifo_out[FIFO_TxTarg0 + t].rdata;
+      targ_txbuf_rempty[t] = fifo_state[FIFO_TxTarg0 + t].empty;
+      targ_txbuf_rused[t]  = fifo_state[FIFO_TxTarg0 + t].used;
+      targ_txbuf_ravail[t] = fifo_state[FIFO_TxTarg0 + t].avail;
     end
     // Any Virtual Targets that are excluded from the design.
     for (int unsigned t = NumTargets; t < MaxTargets; t++) begin
@@ -774,12 +774,19 @@ module i3c_core
   assign hw2reg_o.targ_status.rstact.d =
     i3c_rstact_e'(hw2reg_o.stby_cr_ccc_config_rstact_params.rst_action.d);
 
+  // Retrying of NACKed IBIs.
+  logic targ_ibi_nacked;
+  logic targ_ibi_retry;
+
   // TODO(#31333): Recovery from TE0.
   logic te0_recov;
 
   // Target Error counting (TE[6:0], Table 43).
   logic [6:0] targ_trx_te;
   logic [6:0] targ_error;
+
+  // Target Heart Beat signal.
+  logic targ_heart_beat;
 
   // The Asynchronous Event Queue also has a queue-specific reset under software control.
   logic async_evt_rst;
@@ -810,9 +817,6 @@ module i3c_core
     .stby_cr_enabled_i    (stby_cr_enabled),
     .sw_reset_i           (targ_sw_reset),
     .async_evt_rst_i      (async_evt_rst),
-    // TODO(#31035): Target core logic will need to be aware of reset/enable of transceiver logic.
-
-    // HDR pattern detection.
     .hdr_exit_det_i       (hdr_exit_det),
     .hdr_restart_det_i    (hdr_restart_det),
 
@@ -871,6 +875,9 @@ module i3c_core
     .protocol_error_o     (hw2reg_o.targ_status.protocol_error.d),
     .hj_request_clear_o   (hw2reg_o.targ_control.hj_request.de),
 
+    // Heart beat signal from the Target core.
+    .heart_beat_o         (targ_heart_beat),
+
     // Interrupts to the TTI.
     .intr_o               (targ_interrupts),
 
@@ -918,13 +925,13 @@ module i3c_core
     .ibi_desc_rempty_i    (fifo_state[FIFO_IBIDTarg].empty),
     .ibi_desc_ravail_i    (fifo_state[FIFO_IBIDTarg].avail),
 
-    // Buffer reading.
-    .buf_rready_o         (targ_buf_rready),
-    .buf_rvalid_i         (targ_buf_rvalid),
-    .buf_rdata_i          (targ_buf_rdata),
-    .buf_rempty_i         (targ_buf_rempty),
-    .buf_rused_i          (targ_buf_rused),
-    .buf_ravail_i         (targ_buf_ravail),
+    // Reading from Tx Data Buffers.
+    .txbuf_rready_o       (targ_txbuf_rready),
+    .txbuf_rvalid_i       (targ_txbuf_rvalid),
+    .txbuf_rdata_i        (targ_txbuf_rdata),
+    .txbuf_rempty_i       (targ_txbuf_rempty),
+    .txbuf_rused_i        (targ_txbuf_rused),
+    .txbuf_ravail_i       (targ_txbuf_ravail),
 
     // In-Band Interrupt reading.
     .ibi_rready_o         (fifo_in[FIFO_IBITarg].rready),
@@ -932,6 +939,10 @@ module i3c_core
     .ibi_rdata_i          (fifo_out[FIFO_IBITarg].rdata),
     .ibi_rempty_i         (fifo_state[FIFO_IBITarg].empty),
     .ibi_rused_i          (fifo_state[FIFO_IBITarg].used),
+
+    // Retrying of NACKed IBIs.
+    .ibi_nacked_o         (targ_ibi_nacked),
+    .ibi_retry_i          (targ_ibi_retry),
 
     // Transmit data to the transceiver, for Private Read transfers.
     .trx_dvalid_o         (targ_trx_dvalid),
@@ -952,12 +963,12 @@ module i3c_core
     .trx_rtoggle_i        (targ_trx_rtoggle),
     .trx_rxd_i            (targ_trx_rxd),
 
-    // Buffer writing.
-    .buf_wvalid_o         (fifo_in[FIFO_RxTarg].wvalid),
-    .buf_wdata_o          (fifo_in[FIFO_RxTarg].wdata),
-    .buf_wready_i         (fifo_out[FIFO_RxTarg].wready),
-    .buf_wused_i          (fifo_state[FIFO_RxTarg].used),
-    .buf_wavail_i         (fifo_state[FIFO_RxTarg].avail),
+    // Writing to Rx Data Buffer.
+    .rxbuf_wvalid_o       (fifo_in[FIFO_RxTarg].wvalid),
+    .rxbuf_wdata_o        (fifo_in[FIFO_RxTarg].wdata),
+    .rxbuf_wready_i       (fifo_out[FIFO_RxTarg].wready),
+    .rxbuf_wused_i        (fifo_state[FIFO_RxTarg].used),
+    .rxbuf_wavail_i       (fifo_state[FIFO_RxTarg].avail),
 
     // Asynchronous Event Queue.
     .async_wvalid_o       (fifo_in[FIFO_AsyncTarg].wvalid),
@@ -1611,13 +1622,13 @@ module i3c_core
   logic dead_ctrl;
   logic ctrl_poll_now;
   // TODO(#31337):Placeholder timer signals on the Target side.
-  wire targ_heart_beat = 1'b1;
-  wire targ_ibi_nacked = 1'b1;
   logic dead_targ;
-  logic targ_ibi_retry;
 
   // Interval timers driven by the IP block, reporting on timed events related to bus activity or
   // inactivity.
+  // TODO#(31304): The 800us retry interval for a command is particularly questionable; the
+  // specifications do not specify a retry interval and, in general, the transfer cannot be retried
+  // without leaving the bus stalled.
   i3c_timers #(
     .ClkFreq     (ClkFreq),
     .NumTimers   (12),
@@ -2453,9 +2464,12 @@ module i3c_core
   assign unused_hci_addr = ^bufq_addr_i[TL_HCI][3:2];
   // - TODO(#31333): timers whose outputs are not yet routed to the core logic.
   logic unused_timers;
-  assign unused_timers = ^{read_stalled, te0_recov, ctrl_poll_now, targ_ibi_retry};
+  assign unused_timers = ^{read_stalled, te0_recov, ctrl_poll_now};
   // - TODO(#31307): these timers need associated interrupts to inform software drivers.
   logic unused_timers_dead;
   assign unused_timers_dead = ^{dead_ctrl, dead_targ};
+  // - Unused Controller Role Handoff signals (no Standby Controller support yet).
+  logic unused_crr;
+  assign unused_crr = reg2hw_i.targ_control.stby_cr_support.q;
 
 endmodule

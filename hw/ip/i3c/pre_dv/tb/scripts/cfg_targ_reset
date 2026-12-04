@@ -1,0 +1,100 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Issue the various forms of Target Reset to the OpenTitan I3C Target.
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl
+w:PIO_CONTROL:f:3
+// Supply target address configuration.
+// - 1b for the primary target.
+t:ttarg
+w:TARG_ADDR_0:f:801b0000
+// Enable controller and target.
+w:TARG_CONTROL:f:1
+w:TARG_ENABLE:f:3
+c:TARG_CONTROL:1
+t:tctrl:w:HC_CONTROL:f:80000000
+// Complete DAT entry for the Target.
+w:+DAT,0:f:001b0000
+w:+DAT,4:f:00000000
+#2600
+// Set a dynamic address within the Target.
+// Set the Target to ignore a Target Reset pattern, and issue the Target Reset pattern.
+//W:COMMAND_QUEUE_PORT:f:
+//W:COMMAND_QUEUE_PORT:f:
+
+// Leave the Reset Critical Section.
+// Check the dynamic address is intact.
+// Set the Target to perform a Peripheral Reset, and issue the Target Reset pattern.
+// Leave the Reset Critical Section.
+// Wait a little and then check that the Dynamic Address has been lost.
+// Check and clear the reset condition, and then re-enable the Target.
+// Set the Target to perform a Chip Reset, and issue the Target Reset pattern.
+// Leave the Reset Critical Section.
+
+// Wait a little and check that the Dynamic Address has been lost.
+
+// Check and clear the reset condition, and then re-enable the Target.
+
+// Immediate Data Transfer command to set the RSTACT to 'Peripheral Reset'.
+// - this is a dual-phase Direct SET command.
+write:COMMAND_QUEUE_PORT:f:c280cd01
+write:COMMAND_QUEUE_PORT:f:00000001
+
+// TODO: This is just some very crude, preliminary testing. Enable peripheral and target resets.
+t:ttarg:w:RESET_DET_CONTROL:f:300001
+// Enable the reporting of Bus Events, including Target Reset pattern detection.
+w:TARG_ASYNC_EVT_CONTROL:f:80
+// Wait until the reset detector reports that it is active; there are transitions to/from the slow
+// AON clock here and that takes a while.
+uf:25us:RESET_DET_STATUS:1:1
+
+// Issue a standalone Target Reset signal, from the Bus Idle condition.
+t:tctrl
+w:COMMAND_QUEUE_PORT:f:0000043f
+w:COMMAND_QUEUE_PORT:f:0
+// Wait and see what happens; this is presently visual inspection only.
+// TODO: Programmatic checking of the asserted signals; can we sample design signals from here
+// somehow? No string support.
+#640
+
+// Try disabling the reset detector.
+t:ttarg:w:RESET_DET_CONTROL:f:300000
+// Wait until the reset detector reports that it is active; there are transitions to/from the slow
+// AON clock here and that takes a while.
+uf:25us:RESET_DET_STATUS:1:0
+
+// Re-enable it.
+t:ttarg:w:RESET_DET_CONTROL:f:300001
+// Wait until the reset detector reports that it is active; there are transitions to/from the slow
+// AON clock here and that takes a while.
+uf:25us:RESET_DET_STATUS:1:1
+
+// Immediate Data Transfer command to set the RSTACT to 'Target Reset'.
+// - this is a dual-phase Direct SET command.
+t:tctrl
+write:COMMAND_QUEUE_PORT:f:c280cd01
+write:COMMAND_QUEUE_PORT:f:00000002
+
+// The modified configuration within the Target must also propagate into the AON domain.
+// - presently the configuration is not echoed back to the IP domain, though, so wait...
+#25us
+
+// Send it again.
+w:COMMAND_QUEUE_PORT:f:0000043f
+w:COMMAND_QUEUE_PORT:f:0
+#640
+// Wait and see what happens; this is presently visual inspection only.
+// TODO: Programmatic checking of the asserted signals; can we sample design signals from here
+// somehow? No string support.
+t:ttarg
+// We're expecting to see two Bus Events reported.
+c:TARG_QUEUE_STATUS_LEVEL:0002_0000
+r:ASYNC_QUEUE:5008_0000
+r:ASYNC_QUEUE:5008_0000
+r:ASYNC_QUEUE:dece_a5ed
+#16
+x

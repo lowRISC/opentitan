@@ -1,0 +1,54 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Send CRR and Hot-Join from OT target to OT Controller, both via arbitration and then via a start
+// request.
+// TODO: We presenty cannot send a CRR to the Controller because we can only do that from the
+// Standby Controller, although the IBI Port on the Controller side is still enabled.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl
+w:PIO_CONTROL:f:3
+// Enable controller and target.
+// - This also enables Hot-Join acceptance, i.e., ACK from the Controller.
+w:HC_CONTROL:f:80000100
+t:ttarg
+`i:scripts/en_target
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+uf:6us:TARG_STATUS:40000000:40000000
+// Populate the first DAT entry; the details don't really matter for this test.
+t:tctrl
+w:DAT:f:00ea0000
+w:+DAT,4:f:00000000
+// Wait for the Target to connect to the I3C bus.
+#2us
+// Instruct the Target to issue a Hot-Join request.
+t:ttarg
+w:TARG_CONTROL:f:40000001
+// Ask the Controller to send out an initial I3C Broadcast.
+t:tctrl
+w:COMMAND_QUEUE_PORT:f:c0000001
+w:COMMAND_QUEUE_PORT:f:00000000
+// The Controller should start transmitting at this point, which gives the Target an opportunity
+// to arbitrate.
+#35us
+// TODO: Do it again because start requests are currently killed in `i3c_target_fsm`.
+// Ask the Controller to send out an initial I3C Broadcast.
+w:COMMAND_QUEUE_PORT:f:c0000001
+w:COMMAND_QUEUE_PORT:f:00000000
+// Instruct the Target NOT to issue any more Hot-Join requests, or the Controller will keep losing!
+t:ttarg
+w:TARG_CONTROL:f:00000001
+// Second command should now succeed and receive a response, freeing the Command Queue.
+#64us
+t:tctrl
+c:QUEUE_STATUS_LEVEL:01000210
+// Hot-Join is sent to address 2, but IBI_ID[8] is 0 to indicate that it's CRR/HJ rather than IBI.
+c:IBI_PORT:00000400
+#16
+// Terminate simulation.
+exit

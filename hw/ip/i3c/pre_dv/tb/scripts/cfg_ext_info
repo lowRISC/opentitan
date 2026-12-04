@@ -1,0 +1,28 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of the extension info register; placeholder for the implementation of the
+// OCP Recovery Protocol within the Target.
+
+`i:scripts/config
+c:TARG_STATUS:|80000000,targm1
+c:TARG_EXT_STATUS:8000_0000
+w:TARG_EXT_STATUS:f:ffff
+c:TARG_EXT_STATUS:8000_ffff
+w:TARG_EXT_STATUS:f:0000
+c:TARG_EXT_STATUS:8000_0000
+w:TARG_EXT_STATUS:f:9ec7
+c:TARG_EXT_STATUS:8000_9ec7
+w:TARG_ENABLE:f:0000000f
+w:TARG_CONTROL:f:00000001
+// Wait around for the Target to come out of reset and connect.
+// - bit 31: Target present
+// - bit 30: out of reset
+// - bit 29: connected (out of reset, and monitoring the bus)
+#7us
+c:TARG_STATUS:|e0000000,targm1
+c:TARG_EXT_STATUS:8000_9ec7,targm1
+// Allow the check to complete.
+#16
+x

@@ -91,6 +91,10 @@ A Virtual Target may choose to inform the Active Controller that there is read d
 Pending Read Notifications (PRN) are differentiated from regular transmission descriptors by bit 31 and are placed in the Virtual Target transmission buffer ahead of the Private Read transfer to ensure that transmission occurs in the appropriate order.
 
 The Active Controller, upon acknowledging the PRN, should proceed to collect the Private Read Transfer with no intervening traffic to or from that Virtual Target.
+To avoid a potential race between the Target software and the Active Controller, a PRN is not considered eligible for transmission until another transmission descriptor has been queued up behind it.
+
+The driver software should supply the PRN descriptor, followed by at least the first part of the Private Read data, and then the transmission descriptor, in that order.
+This ensures that if the Active Controller responds with an Auto-Command read transfer, the data is ready to be collected promptly.
 
 Bits [7:5] of the Mandatory Data Byte are completed with 3'b101, to identify the IBI as a PRN, and the remaining bits are supplied by the `LSB` field of the descriptor and defined by the driver or protocol.
 
@@ -176,6 +180,9 @@ Note that in order to send any associated data with the In-Band Interrupt, inclu
 If `BCR[2]` is set, the Mandatory Data Byte (MDB) must be provided for any In-Band Interrupt, and will always be transmitted to an Active Controller that accepts the IBI request.
 The number of bytes of additional IBI payload data may be 0, or it may be up to 255.
 It shall always be restricted to less than the current [`IBI_LEN`](registers.md#targ_ibi_len) setting of the Virtual Target that is attempting to transmit the IBI.
+
+For any Virtual Target having `BCR[2]` clear, indicating that IBI payload bytes are not supported, no MDB will be sent, and Pending Read Notifications cannot be supported.
+An attempt to send a PRN from such a Virtual Target will cause transmission to be suspended.
 
 The Target-side hardware will reject transfers of greater length and will, if enabled via [`TARG_ASYNC_EVT_CONTROL.IBI_NOTIFY`](registers.md#targ_async_evt_control--ibi_notify), report this by posting into the Asynchronous Event Queue.
 
@@ -436,6 +443,8 @@ It comes in two forms:
 Software requests a Hot-Join via the [`TARG_CONTROL`](registers.md#targ_control--hj_request) register.
 A Target that supports Hot-Join must also support the ENTDAA CCC (I3C Basic Specification, Table 16), which the Virtual Targets support (see [Address Assignment](#address-assignment)).
 The HCI also specifies a Hot-Join capability via the [Standby Controller Control register](registers.md#stby_cr_control--stby_cr_enable_init), but this version of the IP block does not support the Standby Controller role.
+
+A Hot-Join request will only be sent to the Active Controller if at least one enabled Virtual Target is both lacking a dynamic address and permitted to issue Hot-Join requests, as indicated by [`TARG_EVENT_ENABLE`](registers.md#targ_event_enable--enhj).
 
 ## Handling of Common Command Codes
 

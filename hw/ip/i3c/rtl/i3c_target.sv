@@ -13,8 +13,8 @@ module i3c_target
   import i3c_target_pkg::*;
   import i3c_targ_ext_pkg::*;
 #(
-  // Number of target(s) or target group(s) presented simultaneously on the I3C bus, including the
-  // Standby Controller Role.
+  // Number of Virtual Targets presented simultaneously on the I3C bus, including the Standby
+  // Controller if configured.
   parameter int unsigned NumTargets = 2,
   parameter int unsigned DataWidth  = 32,
   parameter int unsigned FIFODepthW = i3c_fifo_pkg::DepthW,
@@ -93,6 +93,9 @@ module i3c_target
   output                    protocol_error_o,
   output                    hj_request_clear_o,
 
+  // Heart beat signal from the Target core.
+  output                    heart_beat_o,
+
   // Interrupts to the TTI.
   output i3c_targ_intr_t    intr_o,
 
@@ -142,13 +145,13 @@ module i3c_target
   input                     ibi_desc_rempty_i,
   input      [FIFODepthW:0] ibi_desc_ravail_i,
 
-  // Buffer reading.
-  output                    buf_rready_o[NumTargets],
-  input                     buf_rvalid_i[NumTargets],
-  input     [DataWidth-1:0] buf_rdata_i[NumTargets],
-  input                     buf_rempty_i[NumTargets],
-  input      [FIFODepthW:0] buf_rused_i[NumTargets],
-  input      [FIFODepthW:0] buf_ravail_i[NumTargets],
+  // Reading from Tx Data Buffers.
+  output                    txbuf_rready_o[NumTargets],
+  input                     txbuf_rvalid_i[NumTargets],
+  input     [DataWidth-1:0] txbuf_rdata_i[NumTargets],
+  input                     txbuf_rempty_i[NumTargets],
+  input      [FIFODepthW:0] txbuf_rused_i[NumTargets],
+  input      [FIFODepthW:0] txbuf_ravail_i[NumTargets],
 
   // In-Band Interrupt reading.
   output                    ibi_rready_o,
@@ -156,6 +159,10 @@ module i3c_target
   input     [DataWidth-1:0] ibi_rdata_i,
   input                     ibi_rempty_i,
   input      [FIFODepthW:0] ibi_rused_i,
+
+  // Retrying of NACKed IBIs.
+  output                    ibi_nacked_o,
+  input                     ibi_retry_i,
 
   // Transmit data to the transceiver, for Private Read transfers.
   output logic              trx_dvalid_o[NumTargets],
@@ -176,12 +183,12 @@ module i3c_target
   input                     trx_rtoggle_i,
   input  i3c_targ_trx_rxd_t trx_rxd_i,
 
-  // Buffer writing.
-  output                    buf_wvalid_o,
-  output    [DataWidth-1:0] buf_wdata_o,
-  input                     buf_wready_i,
-  input      [FIFODepthW:0] buf_wused_i,  // TODO: Unused, possibly not needed
-  input      [FIFODepthW:0] buf_wavail_i,
+  // Writing to Rx Data Buffer.
+  output                    rxbuf_wvalid_o,
+  output    [DataWidth-1:0] rxbuf_wdata_o,
+  input                     rxbuf_wready_i,
+  input      [FIFODepthW:0] rxbuf_wused_i,  // TODO: Unused, possibly not needed
+  input      [FIFODepthW:0] rxbuf_wavail_i,
 
   // Asynchronous Event Queue.
   output                    async_wvalid_o,
@@ -258,7 +265,7 @@ module i3c_target
     end
     // The Standby Controller, when enabled, replacing the first Target.
     if (stby_cr_enabled_i) begin
-      targ_dev[0].en            = reg2hw_i.targ_control.stby_cr_support.q;
+      targ_dev[0].en            = 1'b1;
       targ_dev[0].addr          = stby_cr_addr;
       targ_dev[0].addr_valid    = stby_cr_dynaddr_valid | stby_cr_staddr_valid;
       targ_dev[0].addr_dynamic  = stby_cr_dynaddr_valid;
@@ -424,6 +431,9 @@ module i3c_target
     .vend_test_mode_o     (vend_test_mode_o),
     .protocol_error_o     (protocol_error_o),
 
+    // Heart beat signal from the Target core.
+    .heart_beat_o         (heart_beat_o),
+
     // Bus signals, already synchronized to the IP clock domain.
     .scl_i                (scl_i),
     .sda_i                (sda_i),
@@ -460,7 +470,6 @@ module i3c_target
     .tx_desc_rdata_i      (tx_desc_rdata_i),
     .tx_desc_rempty_i     (tx_desc_rempty_i),
     .tx_desc_rused_i      (tx_desc_rused_i),
-    .tx_desc_ravail_i     (tx_desc_ravail_i),
 
     // Reception Descriptor access.
     .rx_desc_wvalid_o     (rx_desc_wvalid_o),
@@ -475,12 +484,12 @@ module i3c_target
     .ibi_desc_rdata_i     (ibi_desc_rdata_i),
     .ibi_desc_rempty_i    (ibi_desc_rempty_i),
 
-    // Buffer reading.
-    .buf_rready_o         (buf_rready_o),
-    .buf_rvalid_i         (buf_rvalid_i),
-    .buf_rdata_i          (buf_rdata_i),
-    .buf_rempty_i         (buf_rempty_i),
-    .buf_rused_i          (buf_rused_i),
+    // Reading from Tx Data Buffers.
+    .txbuf_rready_o       (txbuf_rready_o),
+    .txbuf_rvalid_i       (txbuf_rvalid_i),
+    .txbuf_rdata_i        (txbuf_rdata_i),
+    .txbuf_rempty_i       (txbuf_rempty_i),
+    .txbuf_rused_i        (txbuf_rused_i),
 
     // In-Band Interrupt reading.
     .ibi_rready_o         (ibi_rready_o),
@@ -488,6 +497,10 @@ module i3c_target
     .ibi_rdata_i          (ibi_rdata_i),
     .ibi_rempty_i         (ibi_rempty_i),
     .ibi_rused_i          (ibi_rused_i),
+
+    // Retrying of NACKed IBIs.
+    .ibi_nacked_o         (ibi_nacked_o),
+    .ibi_retry_i          (ibi_retry_i),
 
     // Requests/status information to the transceiver.
     .txd_toggle_o         (txd_toggle_out),
@@ -509,11 +522,11 @@ module i3c_target
     .trx_rxd_i            (trx_rxd),
     .trx_rready_o         (trx_rready),
 
-    // Buffer writing.
-    .buf_wvalid_o         (buf_wvalid_o),
-    .buf_wdata_o          (buf_wdata_o),
-    .buf_wready_i         (buf_wready_i),
-    .buf_wavail_i         (buf_wavail_i),
+    // Writing to Rx Data Buffer.
+    .rxbuf_wvalid_o       (rxbuf_wvalid_o),
+    .rxbuf_wdata_o        (rxbuf_wdata_o),
+    .rxbuf_wready_i       (rxbuf_wready_i),
+    .rxbuf_wavail_i       (rxbuf_wavail_i),
 
     // Asynchronous Event Queue.
     .async_wvalid_o       (async_wvalid_o),
@@ -641,7 +654,7 @@ module i3c_target
   );
 
   // Interrupt generation.
-  // Gate all interrupts that depend on a threshold value with the threshold value being non-zero.
+  // - where a threshold is used, a threshold of zero deactivates the interrupt.
   always_comb begin
     // Reception uses a single buffer for all Targets.
     intr_o = '0;  // Note: this provides drivers for non-extant Virtual Targets.
@@ -651,7 +664,8 @@ module i3c_target
     intr_o.ibi_status_thld = |reg2hw_i.targ_queue_thld_ctrl.ibi_status_thld.q &&
                              (32'(ibi_desc_ravail_i) >=
                               32'(reg2hw_i.targ_queue_thld_ctrl.ibi_status_thld.q));
-    intr_o.async_evt_ready = !async_empty_i;  // TODO: Need to reconsider if CCC becomes multi-desc?
+    // TODO(#31337): reporting of CCC data requires multiple DWORDs in the async event queue.
+    intr_o.async_evt_ready = !async_empty_i;
     intr_o.transfer_abort  = transfer_aborted;
     intr_o.transfer_err    = transfer_err;
     intr_o.rx_desc_ovf     = rx_desc_ovf;
@@ -661,7 +675,7 @@ module i3c_target
     // Transmission requires per-Target buffers.
     for (int unsigned t = 0; t < NumTargets; t++) begin
       intr_o.tx_thld[t] = |reg2hw_i.targ_tx_thld_ctrl[t].tx_buf_free_thld.q &&
-        (32'(buf_ravail_i[t]) >= 32'(reg2hw_i.targ_tx_thld_ctrl[t].tx_buf_free_thld.q));
+        (32'(txbuf_ravail_i[t]) >= 32'(reg2hw_i.targ_tx_thld_ctrl[t].tx_buf_free_thld.q));
       intr_o.tx_desc_ready[t] = |reg2hw_i.targ_tx_thld_ctrl[t].tx_desc_empty_thld.q &&
         (32'(tx_desc_ravail_i[t]) >= 32'(reg2hw_i.targ_tx_thld_ctrl[t].tx_desc_empty_thld.q));
     end
@@ -678,7 +692,7 @@ module i3c_target
   assign hdr_exit_det_en_o = 1'b1;
 
   // Clear Hot-Join request once it has been acknowledged by the Active Controller.
-  // TODO: We cannot yet issue a Hot-Join request.
+  // TODO: We do not yet receive any form of acknowledgement?
   assign hj_request_clear_o = 1'b0;
 
   // Assertions.
@@ -691,9 +705,9 @@ module i3c_target
 
   // Signals that the logic does not use (yet).
   // - TODO(#31035): HDR Exit and HDR Restart are not handled yet.
-  // - TODO: Most of `rstdet_rsp_sync`, and `buf_wused_i`, are not used yet (see above).
+  // - TODO: Most of `rstdet_rsp_sync`, and `rxbuf_wused_i`, are not used yet (see above).
   logic unused_targ_inputs;
-  assign unused_targ_inputs = ^{hdr_exit_det_i, hdr_restart_det_i, buf_wused_i,
+  assign unused_targ_inputs = ^{hdr_exit_det_i, hdr_restart_det_i, rxbuf_wused_i,
                                 rstdet_rsp_sync.active, rstdet_rsp_sync.wake_up_en,
                                 rstdet_rsp_sync.rst_periph_en, rstdet_rsp_sync.rst_target_en,
                                 rstdet_rsp_sync.wake_up_det, rstdet_rsp_sync.peri_rst_det,

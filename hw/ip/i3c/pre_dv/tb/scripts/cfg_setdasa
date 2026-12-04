@@ -1,0 +1,87 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Use SETDASA to configure the dynamic addresses of Targets.
+// - this is the most simple form of Address Assignment command.
+// - SETDASA is unusual in addressing the I3C Targets via their static addresses but,
+//   unlike ENTDAA, it does not employ any special signalling modes.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl
+write:PIO_CONTROL:f:3
+// Set the Standby Controller to respond to a static address of 6b.
+t:ttarg:write:STBY_CR_DEVICE_ADDR:f:0000806b
+t:ttarg:write:STBY_CR_CONTROL:f:80000000
+// Assign a static address to the second OT target.
+// - a static address is required for SETDASA to achieve anything.
+t:ttarg:write:TARG_ADDR_1:f:0000806a
+// Enable the Target functionality.
+write:TARG_CONTROL:f:1
+write:TARG_ENABLE:f:3
+// Enable the Host Controller.
+t:tctrl:write:HC_CONTROL:f:80000000
+// Populate the first DAT entry; we want to write to 0x6a which is the
+// static address of the OT I3C Target.
+// We are assigning dynamic address 0x32. Parity bit set to 0.
+write:DAT:f:0032006a
+write:+DAT,4:f:00000000
+// Populate the second DAT entry; we want to write to 0x6b which is the
+// static address of the Standby Controller. Assign dynamic address 0x23.
+write:+DAT,8:f:0023006b
+write:+DAT,c:f:00000000
+// Introduce a dummy entry with defined static address, which should yield a NACK;
+// this allows us then to issue a command as if there were more Targets.
+write:+DAT,10:f:0000_0071
+write:+DAT,14:f:0000_0000
+// This will both save the DAT and report its content.
+save:DAT:10:out/outdat
+// Wait for the Target transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently...although we ought
+// to be able to rely upon retrying now.
+// TODO: Attempt that by dropping this `uf` command and instead modifying the DAT to
+// introduce the maximum number of retries, modifying the retry interval if required.
+t:ttarg
+untilF:60us:TARG_STATUS:20000000:20000000
+// Construct a Command Descriptor to perform Dynamic Address Assignment using SETDASA.
+// - this operation is unusual in addressing each target via its static address
+//   and then assigning the dynamic address.
+// - from DEV_INDEX of 0, DEV_COUNT is 15 (max).
+t:tctrl
+//write:COMMAND_QUEUE_PORT:f:fc004382
+// TODO: Changed DEV_COUNT to 2; Controller FSM not yet able to forget cmd after NACK?
+write:COMMAND_QUEUE_PORT:f:c8004382
+write:COMMAND_QUEUE_PORT:f:00000000
+#10240
+// Check that the dynamic addresses have been assigned as intended.
+t:ttarg
+check:TARG_ADDR_1:8032806a
+check:STBY_CR_DEVICE_ADDR:8023806b
+// Construct a Command Descriptor to perform a Private Write.
+// Note: at this point there is no data available, and the Controller FSM
+// shall wait until enough data has been presented to initiate transmission.
+t:tctrl
+write:COMMAND_QUEUE_PORT:f:c0000000
+write:COMMAND_QUEUE_PORT:f:00400000
+// Load Controller Tx Buffer with a message to be sent.
+// Note: loading occurs fast enough that transmission shall not be interrupted.
+loadF:XFER_DATA_PORT:data_in/targrxdata.dat
+// Construct a second Command Descriptor to send to the Standby Controller logic.
+write:COMMAND_QUEUE_PORT:f:c0010000
+write:COMMAND_QUEUE_PORT:f:00400000
+// Messages shall be transmitted to the Targets.
+// TODO: Could await their arrival here.
+#10240
+// Save the message received by the Targets.
+t:ttarg
+if:!=ref_capture,0
+saveF:RX_DATA_PORT:40:out/ot0rxdata.dat
+saveF:RX_DATA_PORT:40:out/ot1rxdata.dat
+else
+verifyF:RX_DATA_PORT:40:ref_out/ot0rxdata.dat
+verifyF:RX_DATA_PORT:40:ref_out/ot1rxdata.dat
+endif
+// Terminate simulation.
+exit

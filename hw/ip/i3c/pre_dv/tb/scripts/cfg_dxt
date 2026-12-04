@@ -1,0 +1,51 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// DAT and DCT testing.
+//
+// Check that the table offsets are consistent with the addresses.
+r:DAT_SECTION_OFFSET:=dat_offset
+r:DCT_SECTION_OFFSET:=dct_offset
+// Short delay to retrieve values and create symbols.
+#4
+=dat_offset:&dat_offset,0x3ff
+=dct_offset:&dct_offset,0x3ff
+$display(dat_offset)
+$display(dct_offset)
+=exp_dct_offset:-DCT,HCI_VERSION
+=exp_dat_offset:-DAT,HCI_VERSION
+c:DAT_SECTION_OFFSET:|exp_dat_offset,0x20000
+c:DCT_SECTION_OFFSET:|exp_dct_offset,0x20000
+// Basic write/read test of DCT and DAT
+w:DCT:f:ffffffff
+w:DAT:f:ffffffff
+w:+DCT,4:f:ffffffff
+// Complete the DAT entry.
+w:+DAT,4:f:ffffffff
+// Complete the DCT entry
+w:+DCT,8:f:ffffffff
+w:+DCT,c:f:ffffffff
+// Read back the first word from each.
+r:DAT
+r:DCT
+#128
+// Read and check the DCT entry.
+c:DCT:ffffffff
+c:+DCT,4:0000ffff
+c:+DCT,8:0000ffff
+c:+DCT,c:000000ff
+// Read and check the DAT entry.
+c:DAT:fcfff07f
+c:+DAT,4:07ffffff
+// Load test data into each table.
+l:DCT:data_in/dct.dat
+l:DAT:data_in/dat.dat
+// Save table contents.
+//S:DAT:100:outdat
+//S:DCT:200:outdct
+// Verify against captured outputs.
+v:DAT:100:ref_out/outdat.dat
+v:DCT:200:ref_out/outdct.dat
+// Terminate simulation.
+x

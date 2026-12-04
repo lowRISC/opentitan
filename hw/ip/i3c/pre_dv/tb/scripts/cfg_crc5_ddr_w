@@ -1,0 +1,79 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of CRC-5 on HDR-DDR Writes to OT I3C Target.
+// Note: the CRC-5 is not presented via the register API; it must be inspected manually, although
+// the test will check the transfer status.
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Supply target address configuration.
+W:TARG_ADDR_0:f:80680000
+W:TARG_ADDR_1:f:80780000
+// Enable controller and target.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+C:TARG_CONTROL:1
+W:HC_CONTROL:f:80000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:6us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to write to 0x68 which is the OT I3C Target.
+W:DAT:f:00e80000
+W:+DAT,4:f:00000000
+// Populate the second DAT entry; this I3C Target is at address 0x78.
+W:+DAT,8:f:00f80000
+W:+DAT,c:f:00000000
+
+// Configure Target-side interrupt assertion when one or more Rx Descriptors available.
+W:TARG_QUEUE_THLD_CTRL:f:01000100
+// Enable interrupt generation.
+W:TARG_INTR_STATUS_ENABLE:f:1
+W:TARG_INTR_SIGNAL_ENABLE:f:1
+// Enable Target-side interrupts at the OpenTitan CIP level.
+W:INTR_ENABLE:f:2
+
+// Write Transfer command (CMD 0x57) to HDR-DDR target.
+W:COMMAND_QUEUE_PORT:f:d800aba8
+W:COMMAND_QUEUE_PORT:f:00060000
+// Queue up a command (0x6b) to the second target.
+W:COMMAND_QUEUE_PORT:f:d8019588
+W:COMMAND_QUEUE_PORT:f:00080000
+// Now supply the data; test bench should be more than fast enough.
+// - final 2 bytes are unused, CRC-5 is 0x11.
+W:XFER_DATA_PORT:f:37431f59
+W:XFER_DATA_PORT:f:face62c7
+// Supply the data for the second command, to the second Virtual Target.
+// - all bytes are used, CRC-5 is 0xe.
+W:XFER_DATA_PORT:f:f0b9f6e0
+W:XFER_DATA_PORT:f:bd02e001
+
+// Note: Checking of the first transfer must occur quickly enough before the second transfer can
+// result in another Rx Descriptor.
+//
+// Wait until we see the Rx Descriptor interrupt.
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+// - address 0x68, target 0 matched.
+C:RX_DATA_DESC:c0e80006
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Rx Data.
+C:RX_DATA_PORT:37431f59
+C:RX_DATA_PORT:000062c7
+
+// Wait until we see the Rx Descriptor interrupt.
+UF:2048:TARG_INTR_STATUS:1:1
+// Read and check the Rx Descriptor.
+// - address 0x78, target 1 matched.
+C:RX_DATA_DESC:c1780008
+// Check that the interrupt has disappeared.
+C:TARG_INTR_STATUS:0
+// Read and check the Rx Data.
+C:RX_DATA_PORT:f0b9f6e0
+C:RX_DATA_PORT:bd02e001
+
+#2500
+// Terminate simulation.
+x

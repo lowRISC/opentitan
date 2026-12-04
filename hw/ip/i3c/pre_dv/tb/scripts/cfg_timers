@@ -1,0 +1,18 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of the i3c_timers interval adjustments.
+// Throw timer 0 intervals to maximum
+w:INTERVAL_TIME0:f:7f7f7f7f
+// Throw timer 1 intervals to minimum
+w:INTERVAL_TIME1:f:80808080
+// Allow a little time for inspection of `tm_int_val` settings
+#128
+// Invert timer0 intervals
+w:INTERVAL_TIME0:f:80808080
+// Invert timer1 intervals
+w:INTERVAL_TIME1:f:7f7f7f7f
+#128
+// TODO: Timer intervals are to be inspected visually for now.
+x
