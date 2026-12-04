@@ -35,6 +35,8 @@ struct EddsaTestCase {
     message: String,
     q: String,
     signature: String,
+    #[serde(default)]
+    context: Option<String>,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -66,6 +68,8 @@ pub struct EddsaTestVectorSet {
 struct EddsaSignGenTestCase {
     tc_id: usize,
     message: String,
+    #[serde(default)]
+    context: Option<String>,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -149,18 +153,49 @@ pub struct EddsaSignGenResultVectorSet {
 
 // Signature Verification
 
+// Selects the device EdDSA mode for a test case.
+//
+// preHash = false -> pure Ed25519 (RFC 8032 5.1, no dom2 prefix).
+// preHash = true  -> Ed25519ph (RFC 8032 5.1 with PH = SHA-512 and
+//                    dom2(1, context)). The device computes SHA-512(M) itself
+//                    (otcrypto HashEddsa mode); the host sends the raw message.
+//
+// The cryptolib only implements an empty context: HashEddsa hard-codes
+// dom2(1, "") and pure Ed25519 has no context (Ed25519ctx is not provided).
+// Test cases with a non-empty context are therefore rejected.
+fn eddsa_sign_mode(
+    pre_hash: bool,
+    tc_id: usize,
+    context: &Option<String>,
+) -> Result<CryptotestEd25519SignMode> {
+    if context.as_deref().is_some_and(|c| !c.is_empty()) {
+        return Err(std::io::Error::other(format!(
+            "tc_id {}: non-empty EdDSA context is not supported by the cryptolib",
+            tc_id
+        ))
+        .into());
+    }
+    Ok(if pre_hash {
+        CryptotestEd25519SignMode::HashEddsa
+    } else {
+        CryptotestEd25519SignMode::Eddsa
+    })
+}
+
 fn run_eddsa_verify_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
+    pre_hash: bool,
     tc: &EddsaTestCase,
 ) -> Result<EddsaResultCase> {
+    let sign_mode = eddsa_sign_mode(pre_hash, tc.tc_id, &tc.context)?;
     let msg = Vec::<u8>::from_hex(&tc.message)?;
     let q = Vec::<u8>::from_hex(&tc.q)?;
     let sig = Vec::<u8>::from_hex(&tc.signature)?;
 
     CryptotestCommand::Ed25519.send(spi_console)?;
     CryptotestEd25519Operation::Verify.send(spi_console)?;
-    CryptotestEd25519SignMode::Eddsa.send(spi_console)?;
+    sign_mode.send(spi_console)?;
 
     CryptotestEd25519Message {
         input: ArrayVec::try_from(msg.as_slice())
@@ -217,16 +252,8 @@ fn run_eddsa_group(
     tg: &EddsaTestGroup,
     skip_stride: usize,
     start_offset: usize,
-) -> Result<EddsaResultGroup> {
-    log::info!("tg_id: {}", tg.tg_id);
-
-    if tg.pre_hash {
-        return Err(std::io::Error::other(format!(
-            "Pre-hash mode is not yet supported (tg_id {})",
-            tg.tg_id
-        ))
-        .into());
-    }
+) -> Result<Option<EddsaResultGroup>> {
+    log::info!("tg_id: {} (preHash: {})", tg.tg_id, tg.pre_hash);
 
     let stride = min(skip_stride, tg.tests.len());
     let offset = if stride > 0 { start_offset % stride } else { 0 };
@@ -238,13 +265,18 @@ fn run_eddsa_group(
             continue;
         }
         log::info!("tc_id: {}", tc.tc_id);
-        result_cases.push(run_eddsa_verify_case(timeout, spi_console, tc)?);
+        result_cases.push(run_eddsa_verify_case(
+            timeout,
+            spi_console,
+            tg.pre_hash,
+            tc,
+        )?);
     }
 
-    Ok(EddsaResultGroup {
+    Ok(Some(EddsaResultGroup {
         tg_id: tg.tg_id,
         tests: result_cases,
-    })
+    }))
 }
 
 pub fn run_eddsa_vector_set(
@@ -268,7 +300,7 @@ pub fn run_eddsa_vector_set(
 
     let mut result_groups = Vec::with_capacity(vs.test_groups.len());
     for tg in &vs.test_groups {
-        result_groups.push(run_eddsa_group(
+        result_groups.extend(run_eddsa_group(
             timeout,
             spi_console,
             tg,
@@ -412,13 +444,15 @@ fn run_eddsa_sign_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
     seed: &[u8; ED25519_PRIVATE_KEY_BYTES],
+    pre_hash: bool,
     tc: &EddsaSignGenTestCase,
 ) -> Result<(EddsaSignGenResultCase, Vec<u8>)> {
+    let sign_mode = eddsa_sign_mode(pre_hash, tc.tc_id, &tc.context)?;
     let msg = Vec::<u8>::from_hex(&tc.message)?;
 
     CryptotestCommand::Ed25519.send(spi_console)?;
     CryptotestEd25519Operation::Sign.send(spi_console)?;
-    CryptotestEd25519SignMode::Eddsa.send(spi_console)?;
+    sign_mode.send(spi_console)?;
 
     CryptotestEd25519Message {
         input: ArrayVec::try_from(msg.as_slice())
@@ -454,6 +488,20 @@ fn run_eddsa_sign_case(
     ))
 }
 
+// Generates an Ed25519 key pair on the device (otcrypto_ed25519_keygen, seed
+// drawn from the device DRBG) and returns the seed.
+fn device_ed25519_seed(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+) -> Result<[u8; ED25519_PRIVATE_KEY_BYTES]> {
+    CryptotestCommand::Ed25519.send(spi_console)?;
+    CryptotestEd25519Operation::KeyGen.send(spi_console)?;
+    let resp = CryptotestEd25519KeygenResp::recv(spi_console, timeout, false, false)?;
+    resp.d.as_slice()[..resp.d_len]
+        .try_into()
+        .map_err(|_| std::io::Error::other("Ed25519 keygen returned unexpected seed length").into())
+}
+
 fn run_eddsa_siggen_group(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
@@ -461,19 +509,11 @@ fn run_eddsa_siggen_group(
     skip_stride: usize,
     start_offset: usize,
 ) -> Result<EddsaSignGenResultGroup> {
-    log::info!("tg_id: {}", tg.tg_id);
+    log::info!("tg_id: {} (preHash: {})", tg.tg_id, tg.pre_hash);
 
-    if tg.pre_hash {
-        return Err(std::io::Error::other(format!(
-            "Pre-hash mode is not yet supported (tg_id {})",
-            tg.tg_id
-        ))
-        .into());
-    }
-
-    // Generate a fresh random 32-byte seed for this group's key pair.
+    // Generate this group's key pair on the device.
     // All test cases within the group share the same key.
-    let seed: [u8; ED25519_PRIVATE_KEY_BYTES] = rand::random();
+    let seed = device_ed25519_seed(timeout, spi_console)?;
 
     let stride = min(skip_stride, tg.tests.len());
     let offset = if stride > 0 { start_offset % stride } else { 0 };
@@ -488,7 +528,7 @@ fn run_eddsa_siggen_group(
         }
         log::info!("tc_id: {}", tc.tc_id);
 
-        let (case, pk_bytes) = run_eddsa_sign_case(timeout, spi_console, &seed, tc)?;
+        let (case, pk_bytes) = run_eddsa_sign_case(timeout, spi_console, &seed, tg.pre_hash, tc)?;
         if q_hex.is_none() {
             q_hex = Some(hex::encode_upper(&pk_bytes));
         }

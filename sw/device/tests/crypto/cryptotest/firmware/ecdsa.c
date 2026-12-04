@@ -50,6 +50,67 @@ static const uint32_t kP384OrderLE[kP384ScalarWords] = {
     0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
 };
 
+/**
+ * Computes `(share0 + share1) mod n` for arithmetically masked scalars.
+ *
+ * The cryptolib's masked scalar shares are wider than the scalar (e.g. 320
+ * bits for P-256 and 448 bits for P-384), so the shares must be added in full
+ * before reducing. This is test firmware only, so a simple (non-constant-time)
+ * bitwise shift-and-subtract reduction is used.
+ *
+ * @param share0 First share, `share_words` little-endian words.
+ * @param share1 Second share, `share_words` little-endian words.
+ * @param share_words Number of words in each share (at most 15).
+ * @param n Modulus, `n_words` little-endian words (at most 15).
+ * @param n_words Number of words in the modulus.
+ * @param[out] result Reduced scalar, `n_words` words.
+ */
+static void unmask_scalar_mod(const uint32_t *share0, const uint32_t *share1,
+                              size_t share_words, const uint32_t *n,
+                              size_t n_words, uint32_t *result) {
+  enum { kMaxWords = 16 };
+  uint32_t sum[kMaxWords] = {0};
+  uint64_t carry = 0;
+  for (size_t i = 0; i < share_words; ++i) {
+    carry += (uint64_t)share0[i] + share1[i];
+    sum[i] = (uint32_t)carry;
+    carry >>= 32;
+  }
+  sum[share_words] = (uint32_t)carry;
+  size_t sum_words = share_words + 1;
+
+  // Invariant: r < n, so 2r + 1 < 2n fits in n_words + 1 words.
+  uint32_t r[kMaxWords] = {0};
+  for (size_t bit = sum_words * 32; bit-- > 0;) {
+    // r = 2r + bit.
+    for (size_t i = n_words + 1; i-- > 1;) {
+      r[i] = (r[i] << 1) | (r[i - 1] >> 31);
+    }
+    r[0] = (r[0] << 1) | ((sum[bit / 32] >> (bit % 32)) & 1);
+    // if (r >= n) r -= n.
+    bool ge = r[n_words] != 0;
+    if (!ge) {
+      ge = true;
+      for (size_t i = n_words; i-- > 0;) {
+        if (r[i] != n[i]) {
+          ge = r[i] > n[i];
+          break;
+        }
+      }
+    }
+    if (ge) {
+      int64_t borrow = 0;
+      for (size_t i = 0; i < n_words; ++i) {
+        int64_t diff = (int64_t)r[i] - n[i] + borrow;
+        r[i] = (uint32_t)diff;
+        borrow = diff < 0 ? -1 : 0;
+      }
+      r[n_words] = (uint32_t)((int64_t)r[n_words] + borrow);
+    }
+  }
+  memcpy(result, r, n_words * sizeof(uint32_t));
+}
+
 int set_nist_p256_params(cryptotest_ecdsa_coordinate_t uj_qx,
                          cryptotest_ecdsa_coordinate_t uj_qy,
                          cryptotest_ecdsa_signature_t uj_signature,
@@ -462,7 +523,8 @@ static status_t handle_ecdsa_keygen(ujson_t *uj,
     resp.d1_len = kP256MaskedScalarShareBytes;
     memcpy(resp.d1, d1, kP256MaskedScalarShareBytes);
     uint32_t d_scalar[kP256ScalarWords];
-    TRY(hardened_add_mod(d0, d1, kP256OrderLE, kP256ScalarWords, d_scalar));
+    unmask_scalar_mod(d0, d1, kP256MaskedScalarShareWords, kP256OrderLE,
+                      kP256ScalarWords, d_scalar);
     resp.d_len = kP256ScalarBytes;
     memcpy(resp.d, d_scalar, kP256ScalarBytes);
   } else if (uj_curve == kCryptotestEcdsaCurveP384) {
@@ -519,7 +581,8 @@ static status_t handle_ecdsa_keygen(ujson_t *uj,
     resp.d1_len = kP384MaskedScalarShareBytes;
     memcpy(resp.d1, d1, kP384MaskedScalarShareBytes);
     uint32_t d_scalar[kP384ScalarWords];
-    TRY(hardened_add_mod(d0, d1, kP384OrderLE, kP384ScalarWords, d_scalar));
+    unmask_scalar_mod(d0, d1, kP384MaskedScalarShareWords, kP384OrderLE,
+                      kP384ScalarWords, d_scalar);
     resp.d_len = kP384ScalarBytes;
     memcpy(resp.d, d_scalar, kP384ScalarBytes);
   } else {

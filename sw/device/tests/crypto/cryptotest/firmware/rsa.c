@@ -48,6 +48,7 @@ enum {
   kCryptotestRsaSha3_256 = 3,
   kCryptotestRsaSha3_384 = 4,
   kCryptotestRsaSha3_512 = 5,
+  kCryptotestRsaSha3_224 = 6,
 };
 
 // Use a constant Boolean mask to share the RSA private exponent.
@@ -152,6 +153,11 @@ static status_t rsa_hash_mode(size_t hashing, otcrypto_hash_mode_t *hash_mode,
       if (hash_digest_words)
         *hash_digest_words = 512 / 32;
       break;
+    case kCryptotestRsaSha3_224:
+      *hash_mode = kOtcryptoHashModeSha3_224;
+      if (hash_digest_words)
+        *hash_digest_words = 224 / 32;
+      break;
     default:
       LOG_ERROR("Unsupported RSA hash mode: %d", (uint32_t)hashing);
       return INVALID_ARGUMENT();
@@ -193,6 +199,8 @@ static status_t hash_message(otcrypto_const_byte_buf_t *msg_buf,
       return otcrypto_sha3_384(msg_buf, msg_digest);
     case kOtcryptoHashModeSha3_512:
       return otcrypto_sha3_512(msg_buf, msg_digest);
+    case kOtcryptoHashModeSha3_224:
+      return otcrypto_sha3_224(msg_buf, msg_digest);
     default:
       LOG_ERROR("Unsupported RSA hash mode: %d", hash_mode);
       return INVALID_ARGUMENT();
