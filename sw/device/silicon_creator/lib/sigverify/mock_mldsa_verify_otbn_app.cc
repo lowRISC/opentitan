@@ -16,7 +16,7 @@ const mldsa87_otbn_desc_t kMockMldsa87OtbnDesc = {
     .magic = kMldsa87OtbnDescMagic,
     .version = kMldsa87OtbnDescVersion1,
     .size = sizeof(mldsa87_otbn_desc_t),
-    .flags = 0,
+    .flags = kMldsa87OtbnFlagKeygenSideload,
     .imm_base_addr = 0,
     .app =
         {

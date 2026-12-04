@@ -22,8 +22,8 @@
  * Direct implementation of the `ML-DSA.KeyGen_internal` function (Algorithm 6)
  * of FIPS-204.
  *
- * The mode is selected through `mldsa87_mode` (MLDSA87_MODE_KEYGEN_RND or
- * MLDSA87_MODE_KEYGEN_DET).
+ * The mode is selected through `mldsa87_mode` (MLDSA87_MODE_KEYGEN_RND,
+ * MLDSA87_MODE_KEYGEN_DET, or MLDSA87_MODE_KEYGEN_SIDELOAD).
  */
 mldsa87_keygen:
   /* Initialize stack and all-zero WDR. */
@@ -36,7 +36,7 @@ mldsa87_keygen:
   bn.wsrw MOD, w0
 
   /*
-   * The keygen function can be run in two modes:
+   * The keygen function can be run in three modes:
    *
    *  - Random mode: Full execution of the keygen function with a randomly
    *    sampled RND string from EDN1.
@@ -44,11 +44,17 @@ mldsa87_keygen:
    *  - Deterministic mode: Full execution of the keygen function with XI set
    *    by the invoking program. This mode should only be used for testing
    *    purposes.
+   *
+   *  - Sideload mode: Derives XI as two Boolean shares from the keymgr
+   *    hardware sideload WSRs (`KEY_S0_L ^ additional_seed` and `KEY_S1_L`),
+   *    where `additional_seed` is provided by the caller in
+   *    `mldsa87_keygen_xi_share0`.
    */
 
   /* Mode identifiers, see `mldsa87.inc` and `mldsa/mldsa.h`. */
   li x2, MLDSA87_MODE_KEYGEN_RND
   li x3, MLDSA87_MODE_KEYGEN_DET
+  li x10, MLDSA87_MODE_KEYGEN_SIDELOAD
 
   /* Load the addresses of the mode and XI string. */
   la x4, mldsa87_mode
@@ -59,13 +65,13 @@ mldsa87_keygen:
   lw x7, 0(x4)
 
   /* Save the instruction count and set the expected number of instructions
-     for the determinstic mode branch. */
+     for the deterministic mode branch. */
   csrrs x8, INSN_CNT, x0
   addi x9, x0, 3
 
-  /* If the selected mode is deterministic, jump to the computation of hash of
-     XI, otherwise sample the XI string from EDN1. */
+  /* Dispatch to deterministic, sideload, or random keygen. */
   beq x3, x7, _hash_seed
+  beq x10, x7, _keygen_sideload
   bne x2, x7, _mldsa87_keygen_fault
 
   /* Sample 32 bytes (two shares) of EDN1 randomness and store it to DMEM. */
@@ -76,12 +82,39 @@ mldsa87_keygen:
   bn.sid x0, 0(x6)
 
   /* Set the expected number of instructions for the random branch. */
-  addi x9, x0, 10
+  addi x9, x0, 12
+  jal x0, _hash_seed
+
+_keygen_sideload:
+  /* Read `additional_seed` from `mldsa87_keygen_xi_share0` and XOR with
+     `KEY_S0_L` to form `share0`, then store back into
+     `mldsa87_keygen_xi_share0`. */
+  li x11, 1
+  bn.lid x0, 0(x5)
+  bn.wsrr w1, KEY_S0_L
+  bn.xor w0, w0, w1
+  bn.sid x0, 0(x5)
+
+  /* Clear every WDR touching `KEY_S0_L`/`share0` with URND and perform a dummy
+     URND DMEM bus transition before touching `KEY_S1_L`. */
+  bn.wsrr w0, URND
+  bn.wsrr w1, URND
+  bn.sid x11, 0(x6)
+
+  /* Read `KEY_S1_L` into `w0`, store `share1` to `mldsa87_keygen_xi_share1`,
+     and overwrite `w0` with URND so `_hash_seed` does not overwrite `share1`
+     directly with `share0`. */
+  bn.wsrr w0, KEY_S1_L
+  bn.sid x0, 0(x6)
+  bn.wsrr w0, URND
+
+  /* Set the expected number of instructions for the sideload branch. */
+  addi x9, x0, 16
 
 _hash_seed:
 
-  /* Verify that the random or deterministic branch has run for the correct
-     number of instructions. */
+  /* Verify that the selected branch has run for the correct number of
+     instructions. */
   csrrs x2, INSN_CNT, x0
   sub x2, x2, x8
   bne x2, x9, _mldsa87_keygen_fault

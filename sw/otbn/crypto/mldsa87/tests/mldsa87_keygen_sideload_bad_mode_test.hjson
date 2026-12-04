@@ -1,0 +1,20 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Invalid mode trap check for `mldsa87_keygen`.
+// Uses a 1-bit flip of `MLDSA87_MODE_KEYGEN_SIDELOAD` (0xe66603d3 -> 0xe66603d2)
+// and verifies OTBN halts with `ERR_BITS = ILLEGAL_INSN` (0x8).
+{
+  "entrypoint": "main",
+  "input": {
+    "dmem": {
+      "mldsa87_mode": "0x00000000000000000000000000000000000000000000000000000000e66603d2",
+    }
+  },
+  "output": {
+    "regs": {
+      "ERR_BITS": "0x00000008",
+    }
+  }
+}

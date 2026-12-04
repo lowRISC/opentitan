@@ -9,14 +9,7 @@ load(
 load("//hw/top:defs.bzl", "ALL_IP_NAMES", "opentitan_alias_top_attr", "opentitan_if_ip", "opentitan_require_ip", "opentitan_require_top", "opentitan_select_top")
 load("//rules:autogen.bzl", "autogen_build_info")
 load("//rules:cross_platform.bzl", "dual_cc_device_library_of", "dual_cc_library", "dual_inputs")
-load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU")
-load(
-    "//rules/opentitan:defs.bzl",
-    "EARLGREY_TEST_ENVS",
-    "fpga_params",
-    "opentitan_test",
-    "verilator_params",
-)
+load("//rules/opentitan:defs.bzl", "EARLGREY_TEST_ENVS", "OPENTITAN_CPU", "fpga_params", "opentitan_test", "verilator_params")
 load("//rules/opentitan:util.bzl", "flatten")
 
 package(default_visibility = ["//visibility:public"])
@@ -604,6 +597,31 @@ dual_cc_library(
     ),
 )
 
+dual_cc_library(
+    name = "attestation_seed",
+    srcs = dual_inputs(
+        host = ["mock_attestation_seed.cc"],
+    ),
+    hdrs = dual_inputs(
+        host = ["mock_attestation_seed.h"],
+        shared = ["attestation_seed.h"],
+    ),
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = dual_inputs(
+        device = [":silicon_creator_hooks"],
+        host = [
+            "//sw/device/lib/base:global_mock",
+            "//sw/device/silicon_creator/testing:rom_test",
+            "@googletest//:gtest",
+        ],
+        shared = [
+            ":attestation",
+            ":error",
+            "//sw/device/lib/base:macros",
+        ],
+    ),
+)
+
 cc_library(
     name = "otbn_boot_services",
     srcs = ["otbn_boot_services.c"],
@@ -612,7 +630,7 @@ cc_library(
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":attestation",
-        ":silicon_creator_hooks",
+        ":attestation_seed",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:memory",
         "//sw/device/silicon_creator/lib:dbg_print",
