@@ -560,6 +560,7 @@
                 transfer start.
               - Stimulate transactions, including transactions with multiple transfers
                 interspersed by RSTART conditions.
+              - Fill the ACQ FIFO before the first read, so that the target stretches its address byte.
 
             Checking
               - Ensure that the TARGET_EVENTS.TX_PENDING bit goes high for new reads when the

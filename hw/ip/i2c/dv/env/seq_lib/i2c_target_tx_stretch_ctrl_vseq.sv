@@ -11,6 +11,9 @@
 // interrupt has not been asserted again.
 // We also check that once TX_PENDING is set, SCL remains low until the bit is
 // cleared.
+// The first transaction starts with a write that leaves two free entries in the
+// ACQFIFO, so the DUT stretches the address byte of the following read. That
+// read must set TX_PENDING too.
 //
 //
 // I2C bus devices configured as: (DUT/Agent == Target/Controller)
@@ -24,6 +27,11 @@ class i2c_target_tx_stretch_ctrl_vseq extends i2c_target_runtime_base_vseq;
   uint tx_stretch_intr_negcnt;
 
   uint transfer_cnt = 0;
+  uint tx_pending_cnt;
+
+  // Set while the first transaction fills the ACQFIFO. The ACQFIFO and tx_stretch handlers then
+  // do nothing.
+  bit hold_acq;
 
   // Constrain the acqfifo watermark threshold to zero, so we can use the
   // interrupt handler for this irq to prevent stretching due to the acqfifo
@@ -70,7 +78,10 @@ class i2c_target_tx_stretch_ctrl_vseq extends i2c_target_runtime_base_vseq;
         forever begin
           // TP: Ensure that the target holds SCL low and does not continue the transfer until the
           //     TARGET_EVENTS.TX_PENDING bit has cleared.
-          csr_spinwait(.ptr(ral.target_events.tx_pending), .exp_data(1'b1), .backdoor(1));
+          // Filling the ACQFIFO can take longer than the default timeout.
+          csr_spinwait(.ptr(ral.target_events.tx_pending), .exp_data(1'b1), .backdoor(1),
+                       .timeout_ns(cfg.long_spinwait_timeout_ns));
+          tx_pending_cnt++;
           `DV_CHECK_EQ(cfg.m_i2c_agent_cfg.vif.scl_io, 1'b0,
                        "Target-mode not holding SCL low while TX_PENDING.")
           fork begin: iso_fork2
@@ -98,9 +109,51 @@ class i2c_target_tx_stretch_ctrl_vseq extends i2c_target_runtime_base_vseq;
     tx_stretch_intr_poscnt = 0;
     tx_stretch_intr_negcnt = 0;
     transfer_cnt = 0;
+    tx_pending_cnt = 0;
   endtask
 
+  // Put a write in front of the reads of the first transaction. It leaves two free ACQFIFO
+  // entries, so the DUT stretches the address byte of the first read.
+  virtual function i2c_transaction create_txn();
+    i2c_transaction txn = super.create_txn();
+    if (stim_cnt == 0) begin
+      i2c_item xfer;
+      `uvm_create_obj(i2c_item, xfer)
+      xfer.addr = target_addr0;
+      xfer.addr_ack = i2c_pkg::ACK;
+      xfer.dir = i2c_pkg::WRITE;
+      xfer.bus_op = BusOpWrite;
+      // One ACQFIFO entry for the START and address byte, then one per data byte.
+      xfer.num_data = I2C_ACQ_FIFO_DEPTH - 3;
+      repeat (xfer.num_data) begin
+        xfer.data_q.push_back($urandom);
+        xfer.data_ack_q.push_back(i2c_pkg::ACK);
+      end
+      xfer.start = 1;
+      xfer.rstart_back = 1;
+      txn[0].start = 0;
+      txn[0].rstart_front = 1;
+      txn.push_front(xfer);
+    end
+    return txn;
+  endfunction
+
   virtual task start_of_stim_hook();
+    if (stim_cnt == 0) begin
+      // Hold the ACQFIFO until the DUT stretches SCL, which first happens on the read's address.
+      // Then empty it, which leaves only the read's address entry.
+      hold_acq = 1;
+      fork begin
+        int stretch_clks = 0;
+        while (stretch_clks < 2) begin
+          cfg.clk_rst_vif.wait_clks(1);
+          stretch_clks = (cfg.m_i2c_agent_cfg.vif.scl_o === 1'b1 &&
+                          cfg.m_i2c_agent_cfg.vif.scl_i === 1'b0) ? stretch_clks + 1 : 0;
+        end
+        empty_acqfifo();
+        hold_acq = 0;
+      end join_none
+    end
     // Write all rdata for the next read transaction to the TXFIFO
     while (read_rcvd_q.size() > 0) write_tx_fifo();
   endtask: start_of_stim_hook
@@ -116,6 +169,12 @@ class i2c_target_tx_stretch_ctrl_vseq extends i2c_target_runtime_base_vseq;
   virtual task proc_intr_cmdcomplete();
     `uvm_info(`gfn, "proc_intr_cmdcomplete()", UVM_MEDIUM)
 
+    if (hold_acq) begin
+      // The write that fills the ACQFIFO has ended, it is not counted.
+      clear_interrupt(CmdComplete, 0);
+      return;
+    end
+
     transfer_cnt++;
 
     // We should have only had a single stretching event per transfer.
@@ -123,6 +182,7 @@ class i2c_target_tx_stretch_ctrl_vseq extends i2c_target_runtime_base_vseq;
                  "tx_stretch interrupt didn't trigger correctly.")
     `DV_CHECK_EQ(tx_stretch_intr_negcnt, transfer_cnt,
                  "tx_stretch interrupt didn't trigger correctly.")
+    `DV_CHECK_EQ(tx_pending_cnt, transfer_cnt, "TX_PENDING was not set for every read.")
 
     // Simply acknowledge and clear this 'event'-type interrupt.
     clear_interrupt(CmdComplete, 0);
@@ -136,6 +196,7 @@ class i2c_target_tx_stretch_ctrl_vseq extends i2c_target_runtime_base_vseq;
   //
   virtual task proc_intr_txstretch();
     `uvm_info(`gfn, "proc_intr_txstretch()", UVM_MEDIUM)
+    if (hold_acq) return;
 
     // Check we have stretched due to the stretch_ctrl.
     csr_rd_check(.ptr(ral.target_events.tx_pending), .compare_value(1));
@@ -164,10 +225,15 @@ class i2c_target_tx_stretch_ctrl_vseq extends i2c_target_runtime_base_vseq;
   //
   virtual task proc_intr_acqthreshold();
     `uvm_info(`gfn, "proc_intr_acqthreshold()", UVM_MEDIUM)
+    if (hold_acq) return;
     begin
       bit acq_fifo_empty;
       read_acq_fifo(.read_one(1), .acq_fifo_empty(acq_fifo_empty));
     end
   endtask: proc_intr_acqthreshold
+
+  virtual task proc_intr_acqstretch();
+    if (!hold_acq) super.proc_intr_acqstretch();
+  endtask: proc_intr_acqstretch
 
 endclass: i2c_target_tx_stretch_ctrl_vseq
