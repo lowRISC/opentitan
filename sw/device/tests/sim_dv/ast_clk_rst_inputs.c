@@ -523,7 +523,7 @@ void set_edn_auto_mode(void) {
   CHECK_STATUS_OK(entropy_src_testutils_drain_observe_fifo(&entropy_src));
 }
 
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   plic_isr_ctx_t plic_ctx = {.rv_plic = &rv_plic,
                              .hart_id = kTopEarlgreyPlicTargetIbex0};
 

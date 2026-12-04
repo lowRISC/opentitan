@@ -75,7 +75,7 @@ static volatile bool expect_epmp_fault = false;
 static volatile bool fault_observed = false;
 static volatile uint32_t last_fault_mcause = 0;
 
-void ottf_load_store_fault_handler(uint32_t *exc_info) {
+void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info) {
   if (!expect_epmp_fault) {
     uint32_t mcause = ibex_mcause_read();
     ottf_generic_fault_print(exc_info, "Unexpected Load/Store Access Fault",
@@ -86,7 +86,7 @@ void ottf_load_store_fault_handler(uint32_t *exc_info) {
   fault_observed = true;
 }
 
-void ottf_instr_access_fault_handler(uint32_t *exc_info) {
+void ottf_instr_access_fault_handler(ottf_trapframe_t *exc_info) {
   if (!expect_epmp_fault) {
     uint32_t mcause = ibex_mcause_read();
     ottf_generic_fault_print(exc_info, "Unexpected Instruction Access Fault",
@@ -95,8 +95,8 @@ void ottf_instr_access_fault_handler(uint32_t *exc_info) {
   }
   last_fault_mcause = ibex_mcause_read();
   fault_observed = true;
-  // Return to caller (`ra` is saved at exc_info[1]).
-  exc_info[0] = exc_info[1];
+  // Return to caller.
+  exc_info->mepc = exc_info->ra;
 }
 
 static void assert_load_faults(uintptr_t addr) {

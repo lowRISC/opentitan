@@ -28,7 +28,7 @@ extern const char kFaultAddrEnd[];
 /**
  * Overrides the default OTTF exception handler.
  */
-void ottf_exception_handler(uint32_t *exc_info) {
+void ottf_exception_handler(ottf_trapframe_t *exc_info) {
   OT_DISCARD(exc_info);
   rstmgr_reset();
 }

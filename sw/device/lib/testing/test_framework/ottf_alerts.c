@@ -127,7 +127,7 @@ static volatile size_t alert_expected_cnt = 0;
 // Bitmap of whether each alert has been caught while expected.
 static volatile uint32_t alert_caught[ALERT_COUNT_WORDS] = {0};
 
-void ottf_alert_isr(uint32_t *exc_info) {
+void ottf_alert_isr(ottf_trapframe_t *exc_info) {
   OT_DISCARD(exc_info);
 
   bool expected_caught = false;
