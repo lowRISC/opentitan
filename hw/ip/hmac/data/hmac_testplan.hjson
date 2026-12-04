@@ -139,6 +139,31 @@
               "hmac_test_hmac256_vectors", "hmac_test_hmac384_vectors", "hmac_test_hmac512_vectors"]
     }
     {
+      name: sideload
+      desc: '''
+            Verify that HMAC uses the key from the key manager when CFG.sideload is set.
+            - Set CFG.sideload with a valid sideloaded key and random values in KEY_0-KEY_31.
+              Check that keyed HMAC uses the sideloaded key and ignores KEY_0-KEY_31 and
+              CFG.key_swap.
+            - Check that CFG.key_length reads back the length set by the sideload interface.
+            - Set CFG.sideload with hmac_en = 0. Check that the sideloaded key is ignored and a
+              plain SHA-2 digest is computed.
+            - Check that DIGEST_0-DIGEST_15 read zero while the operation is in progress and
+              that only the final digest can be read.
+            - Issue hash_stop and hash_continue. Check that both are rejected with
+              SwInvalidConfig.
+            - Start while the key is invalid. Check that the start is blocked with
+              SwInvalidConfig.
+            - Deassert the valid signal during an operation. Check that the operation is aborted,
+              the digest is cleared, hmac_err is raised, hmac_done is not raised, and the
+              recovery sequence from the programmer's guide works.
+            - Invalidate the key after the operation has completed. Check that the digest reads
+              zero and no error is reported.
+            '''
+      stage: V2
+      tests: [] // TODO(#31634): Add missing DV test.
+    }
+    {
       name: stress_all
       desc: "Stress_all test is a random mix of all the test above except csr tests."
       stage: V2
