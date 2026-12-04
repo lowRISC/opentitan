@@ -30,6 +30,7 @@
 enum {
   kNvmInfoPagesPerBank = 10,
   kNvmWireFormatBankCount = 2,
+  kNvmWireFormatInfoPageCount = kNvmWireFormatBankCount * kNvmInfoPagesPerBank,
 };
 
 // ---------------------------------------------------------------------------
@@ -58,6 +59,11 @@ static const rram_ctrl_info_page_t *const kPageTable[] = {
     [kNvmInfoPageOwnerReserved6] = &kRramCtrlInfoPageOwnerReserved6,
     [kNvmInfoPageOwnerReserved7] = &kRramCtrlInfoPageOwnerReserved7,
     [kNvmInfoPageDiceCerts] = &kRramCtrlInfoPageDiceCerts,
+    [kNvmInfoPageDiceMetaCdi0] = &kRramCtrlInfoPageDiceMetaCdi0,
+    [kNvmInfoPageDiceMetaCdi1] = &kRramCtrlInfoPageDiceMetaCdi1,
+    [kNvmInfoPageDiceMldsaCdi0] = &kRramCtrlInfoPageDiceMldsaCdi0,
+    [kNvmInfoPageDiceMldsaCdi1] = &kRramCtrlInfoPageDiceMldsaCdi1,
+    [kNvmInfoPageDiceMldsaUds] = &kRramCtrlInfoPageDiceMldsaUds,
 };
 #else
 static const flash_ctrl_info_page_t *const kPageTable[] = {
@@ -85,9 +91,11 @@ static const flash_ctrl_info_page_t *const kPageTable[] = {
 #endif  // USE_RRAM
 
 // The wire format reserves 2 banks x kNvmInfoPagesPerBank addressable slots,
-// independent of the number of banks the underlying technology actually has.
-static_assert(ARRAYSIZE(kPageTable) <= 2 * kNvmInfoPagesPerBank,
-              "More named pages than the wire format supports");
+// independent of RRAM-only emulated info pages appended after index 19.
+static_assert(kNvmInfoPageDiceCerts + 1 == kNvmWireFormatInfoPageCount,
+              "Wire-format info pages must occupy indices 0..19");
+static_assert(ARRAYSIZE(kPageTable) >= kNvmWireFormatInfoPageCount,
+              "Page table missing wire-format info pages");
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -448,10 +456,19 @@ rom_error_t nvm_ctrl_info_read_zeros_on_read_error(nvm_info_page_t page,
                                                    void *data) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
   if (p->emulated) {
-    // Emulated pages are plain data-partition reads; there is no separate
-    // "zeros on read error" data-partition primitive to fall back to.
-    return rram_ctrl_data_read(p->page_id * NVM_BYTES_PER_PAGE + offset,
-                               word_count, data);
+    rom_error_t err = rram_ctrl_data_read(
+        p->page_id * NVM_BYTES_PER_PAGE + offset, word_count, data);
+    if (err != kErrorOk) {
+      rram_ctrl_error_code_t err_code;
+      rram_ctrl_error_code_get(&err_code);
+      if (err_code.rd_err && !err_code.mp_err && !err_code.op_err &&
+          !err_code.wr_err) {
+        rram_ctrl_error_code_clear();
+        memset(data, 0, word_count * sizeof(uint32_t));
+        return kErrorOk;
+      }
+    }
+    return err;
   }
   return rram_ctrl_info_read_zeros_on_read_error(p, offset, word_count, data);
 }
@@ -568,32 +585,25 @@ void nvm_ctrl_bank_erase_perms_set(hardened_bool_t enable) {
 void nvm_ctrl_exec_set(uint32_t exec_val) { rram_ctrl_exec_set(exec_val); }
 
 void nvm_ctrl_creator_info_pages_lockdown(void) {
-  // Only 4 of the 7 pages below are real (non-emulated) RRAM info pages; see
-  // the loop below and the TODO on `rram_ctrl_info_page_t`.
-  SEC_MMIO_ASSERT_WRITE_INCREMENT(kNvmCtrlSecMmioCreatorInfoPagesLockdown, 8);
+  // 4 real RRAM info pages (2 writes each = 8) plus `EmulRegionA` / Window 1
+  // lockdown (56 writes) = 64 writes total.
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kNvmCtrlSecMmioCreatorInfoPagesLockdown, 64);
   size_t i = 0, r = kNvmPagesNoOwnerAccessCount - 1;
   for (; launder32(i) < kNvmPagesNoOwnerAccessCount &&
          launder32(r) < kNvmPagesNoOwnerAccessCount;
        ++i, --r) {
     const rram_ctrl_info_page_t *p = page_ptr(kNvmPagesNoOwnerAccess[i]);
-    // Of the 7 pages above, 3 (BootData0, BootData1, CreatorReserved0) are
-    // emulated, so none get the real-page lockdown below. 2 of those
-    // (BootData0, BootData1) additionally share a memory-protection region
-    // with owner-needed pages (OwnerSlot0/1, DiceCerts, ...), so lockdown
-    // couldn't revoke creator access to them alone even if it tried;
-    // CreatorReserved0 has its own dedicated region (see
-    // `kRramCtrlEmulRegionA`) but isn't revoked either -- nothing here
-    // does region-level lockdown yet, only per-page. Known, accepted gap;
-    // see the TODO on `rram_ctrl_info_page_t`.
-    // `kNvmCtrlSecMmioCreatorInfoPagesLockdown` is tech-conditional in
-    // nvm_ctrl.h and already accounts for only the real pages below being
-    // written.
+    // Lock down the 4 real info pages in kNvmPagesNoOwnerAccess. EmulRegionA
+    // (including CreatorReserved0 and the ML-DSA DICE pages) is locked down via
+    // `rram_ctrl_emul_region_a_lockdown()` below; EmulRegionB (BootData0/1)
+    // stays unlocked until #31489 separates it from OwnerReserved0..7.
     if (!p->emulated) {
       rram_ctrl_info_page_lockdown(p);
     }
   }
   HARDENED_CHECK_EQ(i, kNvmPagesNoOwnerAccessCount);
   HARDENED_CHECK_EQ(r, SIZE_MAX);
+  rram_ctrl_emul_region_a_lockdown();
 }
 
 #else  // !USE_RRAM

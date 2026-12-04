@@ -18,6 +18,16 @@ extern const sc_keymgr_dpe_ecc_key_t kDiceKeyCdi0;
 extern const sc_keymgr_dpe_ecc_key_t kDiceKeyCdi1;
 
 /**
+ * Keymgr DPE diversifiers for ML-DSA-87 DICE attestation keys.
+ *
+ * Ports the 32-byte ML-DSA-87 salts from `earlgrey_1.0.0` onto `keymgr_dpe`
+ * (`sel_src_slot` is overridden by callers using the active hardware DPE slot).
+ */
+extern const sc_keymgr_dpe_diversification_t kMldsa87UdsKeymgrDiversifier;
+extern const sc_keymgr_dpe_diversification_t kMldsa87Cdi0KeymgrDiversifier;
+extern const sc_keymgr_dpe_diversification_t kMldsa87Cdi1KeymgrDiversifier;
+
+/**
  * Returns a copy of `key->keymgr_dpe_diversifier` targeting `slot`.
  *
  * Keeps the static `kDiceKey*` descriptors intact while allowing callers to

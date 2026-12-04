@@ -6,8 +6,13 @@ load(
     "@bazel_skylib//lib:dicts.bzl",
     "dicts",
 )
-load("//rules:autogen.bzl", "autogen_cryptotest_header")
+load("@ot_python_deps//:requirements.bzl", "requirement")
+load(
+    "@provisioning_exts//:cfg.bzl",
+    "EXT_EXEC_ENV_SILICON_ROM_EXT",
+)
 load("//hw/top:defs.bzl", "opentitan_require_top")
+load("//rules:autogen.bzl", "autogen_cryptotest_header")
 load(
     "//rules/opentitan:defs.bzl",
     "EARLGREY_SILICON_OWNER_ROM_EXT_ENVS",
@@ -20,11 +25,6 @@ load(
     "silicon_params",
     "verilator_params",
 )
-load(
-    "@provisioning_exts//:cfg.bzl",
-    "EXT_EXEC_ENV_SILICON_ROM_EXT",
-)
-load("@ot_python_deps//:requirements.bzl", "requirement")
 load("//sw/device/lib/crypto/configs:fips_wrapper.bzl", "fips_transition_test", "fips_wrap_opentitan_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -302,8 +302,13 @@ opentitan_test(
     name = "ecc_p256_dice_functest",
     srcs = ["ecc_p256_dice_functest.c"],
     exec_env = CRYPTOTEST_EXEC_ENVS,
+    fpga = fpga_params(
+        # Legacy ECDSA-P256 DICE test; ROM_EXT now issues ML-DSA-87 DICE certs.
+        tags = ["manual"],
+    ),
     verilator = verilator_params(
         timeout = "eternal",
+        tags = ["manual"],
     ),
     deps = [
         "//sw/device/lib/crypto/drivers:entropy",
@@ -2005,7 +2010,6 @@ test_suite(
         ":ecc_ed25519_point_on_curve_check_functest",
         ":ecc_p256_arith_share_private_key_functest",
         ":ecc_p256_base_point_mult_functest",
-        ":ecc_p256_dice_functest",
         ":ecc_p256_key_import_export_functest",
         ":ecc_p256_point_on_curve_check_functest",
         ":ecc_p384_arith_share_private_key_functest",

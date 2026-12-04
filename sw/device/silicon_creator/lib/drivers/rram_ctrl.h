@@ -144,8 +144,22 @@ enum {
   /**
    * In its own dedicated region (`kRramCtrlEmulRegionA`), not
    * `kRramCtrlEmulRegionB` above; see the comment there.
+   *
+   * Region A layout (64 pages = 32 KiB, locked via EMUL_INFO_REGION_0):
+   *  - Pages  0..3  ( 2 KiB): CreatorReserved0   (Subregion 0: NoAccess)
+   *  - Page   4     (512 B) : DiceMetaCdi0       (Subregion 1: Locked RO)
+   *  - Page   5     (512 B) : DiceMetaCdi1       (Subregion 1: Locked RO)
+   *  - Pages  6..7  ( 1 KiB): Reserved           (Subregion 1: Locked RO)
+   *  - Pages  8..23 ( 8 KiB): DiceMldsaCdi0      (Subregion 1: Locked RO)
+   *  - Pages 24..39 ( 8 KiB): DiceMldsaCdi1      (Subregion 1: Locked RO)
+   *  - Pages 40..63 (12 KiB): DiceMldsaUds       (top-anchored at EndA)
    */ \
-  X(kRramCtrlInfoPageCreatorReserved0, kRramCtrlEmulPageBaseA + 0, true, 4) \
+  X(kRramCtrlInfoPageCreatorReserved0, kRramCtrlEmulPageBaseA + 0,  true, 4) \
+  X(kRramCtrlInfoPageDiceMetaCdi0,     kRramCtrlEmulPageBaseA + 4,  true, 1) \
+  X(kRramCtrlInfoPageDiceMetaCdi1,     kRramCtrlEmulPageBaseA + 5,  true, 1) \
+  X(kRramCtrlInfoPageDiceMldsaCdi0,    kRramCtrlEmulPageBaseA + 8,  true, 16) \
+  X(kRramCtrlInfoPageDiceMldsaCdi1,    kRramCtrlEmulPageBaseA + 24, true, 16) \
+  X(kRramCtrlInfoPageDiceMldsaUds,     kRramCtrlEmulPageEndA - 24,  true, 24) \
 // clang-format on
 
 /**
@@ -177,6 +191,9 @@ static_assert((uint32_t)kRramCtrlInfoPagesRegionATotal <=
                   (uint32_t)kRramCtrlReservedPageCount,
               "RRAM_CTRL_INFO_PAGES_DEFINE's Region A entries overflow "
               "kRramCtrlEmulRegionA's window");
+static_assert((uint32_t)(kRramCtrlEmulPageBaseA + 40) <=
+                  (uint32_t)(kRramCtrlEmulPageEndA - 24),
+              "Top-anchored DiceMldsaUds overlaps DiceMldsaCdi1");
 static_assert((uint32_t)kRramCtrlInfoPagesRegionBTotal <=
                   (uint32_t)(kRramCtrlReservedPageCount -
                              kRramCtrlOtpPageCount),
@@ -264,6 +281,9 @@ enum {
   kRramCtrlSecMmioDataRegionProtect = 2,
   kRramCtrlSecMmioDataRegionProtectLock = 1,
   kRramCtrlSecMmioInit = 1,
+  // 4 (subregions 0..1 placement+cfg) + 2 (window 0 + regwen) +
+  // 2 (window 1 + regwen) + 48 (24 placement + 24 cfg regwens).
+  kRramCtrlSecMmioEmulRegionALockdown = 56,
 };
 
 /**
@@ -345,6 +365,11 @@ typedef struct rram_ctrl_error_code {
  * @param[out] error_code The current error code of the RRAM controller.
  */
 void rram_ctrl_error_code_get(rram_ctrl_error_code_t *error_code);
+
+/**
+ * Clears all sticky bits in the RRAM controller `ERR_CODE` register (W1C).
+ */
+void rram_ctrl_error_code_clear(void);
 
 /**
  * Reads data from the data partition.
@@ -584,6 +609,22 @@ void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page);
  * @param info_page A real information page (`emulated` = false).
  */
 void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page);
+
+/**
+ * Locks down `kRramCtrlEmulRegionA` fail-closed via `EMUL_INFO_REGION_0` and
+ * disables/locks `EMUL_INFO_REGION_1` until next reset.
+ *
+ * Configures Subregion 0 (`CreatorReserved0`, pages 0..3) as NoAccess,
+ * Subregion 1 (pages 4..63, ML-DSA DICE metadata & certs) as Locked Read-Only
+ * with the default data-region scrambling/ECC config, locks all 24 subregion
+ * placement and config REGWENs, and locks Window 1 disabled so BL0 cannot
+ * override lower-priority `MP_REGION` entries.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioEmulRegionALockdown)` when
+ * sec_mmio is being used to check expectations.
+ */
+void rram_ctrl_emul_region_a_lockdown(void);
 
 /**
  * Enable execution from RRAM.

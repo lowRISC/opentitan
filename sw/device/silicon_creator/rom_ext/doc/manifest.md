@@ -142,7 +142,39 @@ Some fields like `signature` and `public_key` depend on the version of the manif
 *   `entry_point`: Offset of the first instruction to execute in the image from
     the start of the manifest in bytes. Must be 4-byte word aligned.
 
-*   `extensions`: Extensions.
+*   `extensions`: Extensions. Supported manifest extensions include post-quantum
+    ML-DSA-87 verification (`mldsa87_key` and `mldsa87_signature`, pinned by
+    48-byte big-endian `SHA-384(pk_raw)` digests in OTP and Owner `APPK` blocks),
+    SPHINCS+, `secver_write`, `isfb`, `isfb_erase`, and `owner_transfer_blob`.
+
+# `IMM_ROM_EXT` Metadata, Shared OTBN Descriptor, and DICE Handoff
+
+`ROM_EXT` images split execution into an immutable prefix (`IMM_ROM_EXT`, capped
+at 64 KiB) and a mutable body (combined `ROM_EXT` capped at 128 KiB):
+
+*   **`.imm_section_version` (`32 B`):** Resides at the end of `IMM_ROM_EXT`.
+    Offset `20` stores `otbn_desc_offset`, the unsigned byte offset from
+    `_rom_ext_immutable_start` to the `96`-byte `.imm_otbn_desc`
+    (`mldsa87_otbn_desc_t`) descriptor in `IMM_ROM_EXT` `.rodata`. Mutable
+    `ROM_EXT` validates all IMEM/DMEM/symbol bounds through
+    `mldsa_otbn_app_resolve()` so both stages share the single `run_mldsa87` OTBN
+    image embedded in `IMM_ROM_EXT` without duplicating it in mutable `ROM_EXT`.
+*   **`.imm_cdi0_handoff` (`8,240 B`):** Placed at an identical fixed SRAM VMA in
+    both `imm_section_common.ld` and `rom_ext_common.ld` (`48`-byte header +
+    `8,192`-byte raw DER `CDI_0` buffer). `IMM_ROM_EXT` zeroes the header
+    unconditionally on entry, writes a newly minted ML-DSA-87 `CDI_0` certificate
+    on cache miss without performing RRAM writes, and mutable `ROM_EXT` flushes
+    it to `EmulRegionA` (`Page 4` + `Pages 8..23`) and shreds the section before
+    `BL0` handoff.
+*   **`EmulRegionA` lockdown and `METADATA_HIGH` slot discovery:** Mutable
+    `ROM_EXT` discovers the active `CDI_0` `keymgr_dpe` slot via hardware
+    `METADATA_HIGH` registers (`sc_keymgr_dpe_find_active_slot()`), writes
+    `CDI_1` to `EmulRegionA` (`Page 5` + `Pages 24..39`), and locks
+    `EMUL_INFO_REGION_0/1` via `nvm_ctrl_creator_info_pages_lockdown()` (leaving
+    `Pages 0..3` inaccessible and `Pages 4..63` read-only for `BL0` reads of
+    `UDS`, `CDI_0`, and `CDI_1`). See
+    [Device Attestation](../../../../../doc/security/specs/attestation/README.md#earl-grey-2-pure-ml-dsa-87-x509-dice-attestation)
+    for the full 64-page map.
 
 [rsassa_pkcs1_v1_5]: https://datatracker.ietf.org/doc/html/rfc8017#section-8.2
 [key_manager]: ../../../../../hw/ip/keymgr

@@ -156,14 +156,26 @@ static_assert((kRramWriteGranuleBytes & (kRramWriteGranuleBytes - 1)) == 0,
 OT_WARN_UNUSED_RESULT
 static rom_error_t read(uint32_t addr, bool is_info, uint32_t word_count,
                         void *data, rom_error_t error) {
-  transaction_start((transaction_params_t){
-      .addr = addr,
-      .op_type = RRAM_CTRL_CONTROL_OP_VALUE_READ,
-      .is_info = is_info,
-      .word_count = word_count,
-  });
-  fifo_read(word_count, data);
-  return wait_for_done(error);
+  enum {
+    kMaxWordCount = RRAM_CTRL_CONTROL_NUM_MASK + 1,
+  };
+  while (word_count > 0) {
+    uint32_t chunk_word_count =
+        word_count < kMaxWordCount ? word_count : kMaxWordCount;
+    transaction_start((transaction_params_t){
+        .addr = addr,
+        .op_type = RRAM_CTRL_CONTROL_OP_VALUE_READ,
+        .is_info = is_info,
+        .word_count = chunk_word_count,
+    });
+    fifo_read(chunk_word_count, data);
+    RETURN_IF_ERROR(wait_for_done(error));
+
+    addr += chunk_word_count * sizeof(uint32_t);
+    data = (char *)data + chunk_word_count * sizeof(uint32_t);
+    word_count -= chunk_word_count;
+  }
+  return kErrorOk;
 }
 
 /**
@@ -396,6 +408,14 @@ void rram_ctrl_error_code_get(rram_ctrl_error_code_t *error_code) {
   error_code->wr_err = bitfield_bit32_read(code, RRAM_CTRL_ERR_CODE_WR_ERR_BIT);
 }
 
+void rram_ctrl_error_code_clear(void) {
+  uint32_t reg = bitfield_bit32_write(0, RRAM_CTRL_ERR_CODE_OP_ERR_BIT, true);
+  reg = bitfield_bit32_write(reg, RRAM_CTRL_ERR_CODE_MP_ERR_BIT, true);
+  reg = bitfield_bit32_write(reg, RRAM_CTRL_ERR_CODE_RD_ERR_BIT, true);
+  reg = bitfield_bit32_write(reg, RRAM_CTRL_ERR_CODE_WR_ERR_BIT, true);
+  abs_mmio_write32(rram_ctrl_core_base() + RRAM_CTRL_ERR_CODE_REG_OFFSET, reg);
+}
+
 rom_error_t rram_ctrl_data_read(uint32_t addr, uint32_t word_count,
                                 void *data) {
   return read(addr, /*is_info=*/false, word_count, data,
@@ -422,7 +442,9 @@ rom_error_t rram_ctrl_info_read_zeros_on_read_error(
   if (err != kErrorOk) {
     rram_ctrl_error_code_t rram_ctrl_err_code;
     rram_ctrl_error_code_get(&rram_ctrl_err_code);
-    if (rram_ctrl_err_code.rd_err) {
+    if (rram_ctrl_err_code.rd_err && !rram_ctrl_err_code.mp_err &&
+        !rram_ctrl_err_code.op_err && !rram_ctrl_err_code.wr_err) {
+      rram_ctrl_error_code_clear();
       // If we encountered a read error, return all 0s.
       memset(data, 0, word_count * sizeof(uint32_t));
       return kErrorOk;
@@ -610,4 +632,95 @@ void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page) {
                            info_page->page_id * sizeof(uint32_t);
   sec_mmio_write32(rram_ctrl_core_base() + cfg_offset, 0);
   sec_mmio_write32(rram_ctrl_core_base() + regwen_offset, 0);
+}
+
+void rram_ctrl_emul_region_a_lockdown(void) {
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kRramCtrlSecMmioEmulRegionALockdown, 56);
+  const uint32_t kBase = rram_ctrl_core_base();
+  const rram_ctrl_cfg_t default_cfg = rram_ctrl_data_default_cfg_get();
+
+  // Subregion 0: CreatorReserved0 (relative pages 0..3) -> NoAccess.
+  uint32_t sub0 =
+      bitfield_field32_write(RRAM_CTRL_EMUL_INFO_SUBREGION_0_REG_RESVAL,
+                             RRAM_CTRL_EMUL_INFO_SUBREGION_0_TOP_0_FIELD,
+                             kRramCtrlInfoPageCreatorReserved0.num_pages - 1);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_SUBREGION_0_REG_OFFSET, sub0);
+
+  uint32_t sub0_cfg = RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_REG_RESVAL;
+  sub0_cfg = bitfield_field32_write(
+      sub0_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_RD_EN_0_FIELD,
+      kMultiBitBool4False);
+  sub0_cfg = bitfield_field32_write(
+      sub0_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_WR_EN_0_FIELD,
+      kMultiBitBool4False);
+  sub0_cfg = bitfield_field32_write(
+      sub0_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_SCRAMBLE_EN_0_FIELD,
+      kMultiBitBool4False);
+  sub0_cfg = bitfield_field32_write(
+      sub0_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_ECC_EN_0_FIELD,
+      kMultiBitBool4False);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_REG_OFFSET,
+                   sub0_cfg);
+
+  // Subregion 1: Remaining EmulRegionA (relative pages 4..63) -> Locked RO
+  // preserving Mask ROM's default scrambling and ECC settings.
+  uint32_t sub1 =
+      bitfield_field32_write(RRAM_CTRL_EMUL_INFO_SUBREGION_1_REG_RESVAL,
+                             RRAM_CTRL_EMUL_INFO_SUBREGION_1_TOP_1_FIELD,
+                             kRramCtrlReservedPageCount - 1);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_SUBREGION_1_REG_OFFSET, sub1);
+
+  uint32_t sub1_cfg = RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_1_REG_RESVAL;
+  sub1_cfg = bitfield_field32_write(
+      sub1_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_1_RD_EN_1_FIELD,
+      kMultiBitBool4True);
+  sub1_cfg = bitfield_field32_write(
+      sub1_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_1_WR_EN_1_FIELD,
+      kMultiBitBool4False);
+  sub1_cfg = bitfield_field32_write(
+      sub1_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_1_SCRAMBLE_EN_1_FIELD,
+      default_cfg.scrambling);
+  sub1_cfg = bitfield_field32_write(
+      sub1_cfg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_1_ECC_EN_1_FIELD,
+      default_cfg.ecc);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_1_REG_OFFSET,
+                   sub1_cfg);
+
+  // Window 0: EmulRegionA [kRramCtrlEmulPageBaseA, kRramCtrlEmulPageEndA),
+  // enabled and locked.
+  uint32_t reg0 = RRAM_CTRL_EMUL_INFO_REGION_0_REG_RESVAL;
+  reg0 = bitfield_field32_write(reg0, RRAM_CTRL_EMUL_INFO_REGION_0_BASE_0_FIELD,
+                                kRramCtrlEmulPageBaseA);
+  reg0 = bitfield_field32_write(reg0, RRAM_CTRL_EMUL_INFO_REGION_0_SIZE_0_FIELD,
+                                kRramCtrlReservedPageCount - 1);
+  reg0 = bitfield_field32_write(reg0, RRAM_CTRL_EMUL_INFO_REGION_0_EN_0_FIELD,
+                                kMultiBitBool4True);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_REGION_0_REG_OFFSET, reg0);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_REGWEN_0_REG_OFFSET, 0);
+
+  // Window 1: explicitly disabled and locked so BL0 cannot enable Window 1 to
+  // outrank generic MP_REGION 0..9.
+  uint32_t reg1 = RRAM_CTRL_EMUL_INFO_REGION_1_REG_RESVAL;
+  reg1 = bitfield_field32_write(reg1, RRAM_CTRL_EMUL_INFO_REGION_1_EN_1_FIELD,
+                                kMultiBitBool4False);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_REGION_1_REG_OFFSET, reg1);
+  sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_REGWEN_1_REG_OFFSET, 0);
+
+  // Lock placement and configuration for all 24 subregions (0..11 in Window 0
+  // and 12..23 in Window 1). Unused subregions 2..11 remain at reset TOP=0 and
+  // NoAccess, strictly overshadowed by Subregions 0 and 1.
+  size_t i = 0, r = RRAM_CTRL_PARAM_NUM_EMUL_INFO_SUBREGIONS - 1;
+  for (; launder32(i) < RRAM_CTRL_PARAM_NUM_EMUL_INFO_SUBREGIONS &&
+         launder32(r) < RRAM_CTRL_PARAM_NUM_EMUL_INFO_SUBREGIONS;
+       ++i, --r) {
+    sec_mmio_write32(kBase + RRAM_CTRL_EMUL_INFO_SUBREGION_REGWEN_0_REG_OFFSET +
+                         i * sizeof(uint32_t),
+                     0);
+    sec_mmio_write32(kBase +
+                         RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_REGWEN_0_REG_OFFSET +
+                         i * sizeof(uint32_t),
+                     0);
+  }
+  HARDENED_CHECK_EQ(i, RRAM_CTRL_PARAM_NUM_EMUL_INFO_SUBREGIONS);
+  HARDENED_CHECK_EQ(r, SIZE_MAX);
 }

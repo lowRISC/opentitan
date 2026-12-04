@@ -238,8 +238,17 @@ status_t nvm_testutils_read_info_page(nvm_info_page_t page,
       !p->emulated ? kDifRramCtrlPartitionTypeInfo
                    : kDifRramCtrlPartitionTypeData;
   uint32_t address = p->page_id * info.bytes_per_page + byte_offset;
-  return rram_ctrl_testutils_read(&rram, address, data, partition_type,
-                                  (uint32_t)word_count, /*delay_micros=*/0);
+  const uint32_t max_words = (uint32_t)RRAM_CTRL_CONTROL_NUM_MASK + 1;
+  size_t words_read = 0;
+  while (words_read < word_count) {
+    size_t remaining = word_count - words_read;
+    uint32_t chunk = remaining < max_words ? (uint32_t)remaining : max_words;
+    TRY(rram_ctrl_testutils_read(
+        &rram, address + (uint32_t)(words_read * sizeof(uint32_t)),
+        data + words_read, partition_type, chunk, /*delay_micros=*/0));
+    words_read += chunk;
+  }
+  return OK_STATUS();
 }
 
 status_t nvm_testutils_info_page_lock(nvm_info_page_t page, bool lock) {

@@ -2,17 +2,24 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include <stdalign.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/runtime/print.h"
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
+#include "sw/device/silicon_creator/lib/cert/cert.h"
 #include "sw/device/silicon_creator/lib/nvm_ctrl.h"
-#include "sw/device/silicon_creator/manuf/base/perso_tlv_data.h"
 
-OTTF_DEFINE_TEST_CONFIG();
+// Blank EmulRegionA UDS pages raise recoverable RRAM ECC alerts on read.
+OTTF_DEFINE_TEST_CONFIG(.ignore_alerts = true);
 
-const char kBase64[] =
+static const char kBase64[] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static alignas(4) uint8_t cert_buf[kNvmInfoPageDiceMldsaUdsSize];
 
 static void base64_encode(char *dest, const uint8_t *data, int32_t len) {
   for (int32_t i = 0; len > 0; i += 3, len -= 3) {
@@ -29,55 +36,72 @@ static void base64_encode(char *dest, const uint8_t *data, int32_t len) {
   *dest = '\0';
 }
 
-static status_t print_cert(char *dest, nvm_info_page_t info_page) {
-  uint8_t data[2048];
-  TRY(nvm_ctrl_info_read_zeros_on_read_error(
-      info_page, 0, sizeof(data) / sizeof(uint32_t), data));
-
-  uint32_t offset = 0;
-  size_t len = sizeof(data);
-  while (true) {
-    perso_tlv_cert_obj_t obj = {0};
-    rom_error_t err =
-        perso_tlv_get_cert_obj(data + offset, len, kPersoBlobVersionV0, &obj);
-    if (err != kErrorOk) {
-      break;
+static void print_base64_line(const char *label, const uint8_t *data,
+                              size_t len) {
+  base_printf("%s: ", label);
+  // 48 raw bytes -> 64 base64 characters per chunk (multiple of 3 bytes so
+  // intermediate chunks emit no '=' padding).
+  char chunk[65];
+  size_t offset = 0;
+  while (offset < len) {
+    size_t n = len - offset;
+    if (n > 48) {
+      n = 48;
     }
-    base64_encode(dest, obj.cert_body_p, (int32_t)obj.cert_body_size);
-    LOG_INFO("%s type=%d sz=%d", obj.name, obj.obj_type, obj.obj_size);
-    LOG_INFO("%s: %s", obj.name, dest);
-    offset += (obj.obj_size + 7) & ~7u;
-    len -= obj.obj_size;
+    base64_encode(chunk, data + offset, (int32_t)n);
+    base_printf("%s", chunk);
+    offset += n;
   }
+  base_printf("\r\n");
+}
+
+static status_t print_mldsa_cert(const char *label, nvm_info_page_t info_page,
+                                 size_t slot_size) {
+  // Two-step ASN.1 read: read only the 4-byte DER header first so blank
+  // trailing RRAM pages do not trigger RD_ERR and zero out valid certs.
+  uint32_t header_word = 0;
+  TRY(nvm_ctrl_info_read_zeros_on_read_error(info_page, /*offset=*/0,
+                                             /*word_count=*/1, &header_word));
+  uint32_t cert_len =
+      cert_x509_asn1_decode_size_header((const uint8_t *)&header_word);
+  if (cert_len < 4 || cert_len > slot_size || cert_len > sizeof(cert_buf)) {
+    LOG_INFO("%s not provisioned", label);
+    return OK_STATUS();
+  }
+
+  uint32_t word_count =
+      (cert_len + (uint32_t)sizeof(uint32_t) - 1) / sizeof(uint32_t);
+  TRY(nvm_ctrl_info_read_zeros_on_read_error(info_page, /*offset=*/0,
+                                             word_count, cert_buf));
+  if (cert_x509_asn1_decode_size_header(cert_buf) != cert_len) {
+    LOG_INFO("%s not valid", label);
+    return OK_STATUS();
+  }
+
+  LOG_INFO("%s sz=%u", label, cert_len);
+  print_base64_line(label, cert_buf, cert_len);
   return OK_STATUS();
 }
 
-static status_t print_owner_block(char *dest, nvm_info_page_t info_page) {
-  uint8_t data[2048];
-  TRY(nvm_ctrl_info_read(info_page, 0, sizeof(data) / sizeof(uint32_t), data));
-  base64_encode(dest, data, sizeof(data));
+static status_t print_owner_block(const char *label,
+                                  nvm_info_page_t info_page) {
+  enum { kOwnerBlockBytes = 2048 };
+  TRY(nvm_ctrl_info_read(info_page, /*offset=*/0,
+                         kOwnerBlockBytes / sizeof(uint32_t), cert_buf));
+  print_base64_line(label, cert_buf, kOwnerBlockBytes);
   return OK_STATUS();
 }
 
 static status_t print_certs(void) {
-  char buf[3072];
-  // Print certificates.
-  // TODO: print factory certs on FPGA;
-  // On non-silicon targets, the factory certs pages will not be provisioned,
-  // and it is not updated by the ROM_EXT if it is not provisioned. This will
-  // trigger an ECC error when trying to read a page that has scrambling setup
-  // by the ROM_EXT but is not erased after.
-  if (kDeviceType == kDeviceSilicon) {
-    TRY(print_cert(buf, kNvmInfoPageFactoryCerts));
-  }
-  TRY(print_cert(buf, kNvmInfoPageDiceCerts));
+  TRY(print_mldsa_cert("UDS", kNvmInfoPageDiceMldsaUds,
+                       kNvmInfoPageDiceMldsaUdsSize));
+  TRY(print_mldsa_cert("CDI_0", kNvmInfoPageDiceMldsaCdi0,
+                       kNvmInfoPageDiceMldsaCdi0Size));
+  TRY(print_mldsa_cert("CDI_1", kNvmInfoPageDiceMldsaCdi1,
+                       kNvmInfoPageDiceMldsaCdi1Size));
 
-  // Print owner information.
-  TRY(print_owner_block(buf, kNvmInfoPageOwnerSlot0));
-  LOG_INFO("OWNER_PAGE_0: %s", buf);
-
-  TRY(print_owner_block(buf, kNvmInfoPageOwnerSlot1));
-  LOG_INFO("OWNER_PAGE_1: %s", buf);
+  TRY(print_owner_block("OWNER_PAGE_0", kNvmInfoPageOwnerSlot0));
+  TRY(print_owner_block("OWNER_PAGE_1", kNvmInfoPageOwnerSlot1));
 
   return OK_STATUS();
 }

@@ -264,6 +264,15 @@ typedef enum nvm_info_page {
   kNvmInfoPageOwnerReserved6 = 17,
   kNvmInfoPageOwnerReserved7 = 18,
   kNvmInfoPageDiceCerts = 19,
+#if defined(USE_RRAM)
+  // RRAM-only emulated info pages in EmulRegionA (outside the 20-entry
+  // flash wire-format (bank, page) address space).
+  kNvmInfoPageDiceMetaCdi0 = 20,
+  kNvmInfoPageDiceMetaCdi1 = 21,
+  kNvmInfoPageDiceMldsaCdi0 = 22,
+  kNvmInfoPageDiceMldsaCdi1 = 23,
+  kNvmInfoPageDiceMldsaUds = 24,
+#endif  // USE_RRAM
 } nvm_info_page_t;
 
 /**
@@ -276,6 +285,11 @@ enum {
   kNvmInfoPageFactoryCertsSize = kRramCtrlInfoPageFactoryCertsSize,
   kNvmInfoPageBootData0Size = kRramCtrlInfoPageBootData0Size,
   kNvmInfoPageBootData1Size = kRramCtrlInfoPageBootData1Size,
+  kNvmInfoPageDiceMetaCdi0Size = kRramCtrlInfoPageDiceMetaCdi0Size,
+  kNvmInfoPageDiceMetaCdi1Size = kRramCtrlInfoPageDiceMetaCdi1Size,
+  kNvmInfoPageDiceMldsaCdi0Size = kRramCtrlInfoPageDiceMldsaCdi0Size,
+  kNvmInfoPageDiceMldsaCdi1Size = kRramCtrlInfoPageDiceMldsaCdi1Size,
+  kNvmInfoPageDiceMldsaUdsSize = kRramCtrlInfoPageDiceMldsaUdsSize,
 };
 
 /**
@@ -330,12 +344,12 @@ enum {
   kNvmCtrlSecMmioCertInfoPageOwnerRestrict = 2,
   kNvmCtrlSecMmioCertInfoPagesOwnerRestrict = 5,
 #if defined(USE_RRAM)
-  // 2 writes for each of the 4 pages (of the 7 in kNvmPagesNoOwnerAccess)
-  // that are real (non-emulated) RRAM info pages: FactoryId, CreatorSecret,
-  // OwnerSecret, WaferAuthSecret. The other 3 (BootData0, BootData1,
-  // CreatorReserved0) are emulated and are skipped (see the TODO on
-  // `rram_ctrl_info_page_t`).
-  kNvmCtrlSecMmioCreatorInfoPagesLockdown = 8,
+  // 2 writes for each of the 4 real RRAM info pages in kNvmPagesNoOwnerAccess
+  // (FactoryId, CreatorSecret, OwnerSecret, WaferAuthSecret = 8) plus
+  // `kRramCtrlSecMmioEmulRegionALockdown` (56) for `EmulRegionA` and Window 1.
+  kNvmCtrlSecMmioCreatorInfoPagesLockdown = 4 *
+          kRramCtrlSecMmioInfoPageLockdown +
+      kRramCtrlSecMmioEmulRegionALockdown,
 #else
   kNvmCtrlSecMmioCreatorInfoPagesLockdown = 14,
 #endif

@@ -2,14 +2,16 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@opentitan_signing_infra//signing:defs.bzl", "signature_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_filegroup", "pkg_files")
-load("//rules:files.bzl", "output_groups")
-load("//rules:const.bzl", "CONST", "hex")
 load("//hw/top:defs.bzl", "opentitan_require_ip", "opentitan_require_top", "opentitan_select_top")
+load("//rules:const.bzl", "CONST", "hex")
 load("//rules:cross_platform.bzl", "dual_cc_device_library_of", "dual_cc_library", "dual_inputs")
+load("//rules:files.bzl", "output_groups")
 load("//rules:linker.bzl", "ld_library")
 load("//rules:manifest.bzl", "manifest")
+load("//rules:symbols.bzl", "check_elf_symbols_test")
 load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "fpga_params", "opentitan_binary", "opentitan_test")
 load(
     "//sw/device/silicon_creator/rom_ext:defs.bzl",
@@ -18,8 +20,6 @@ load(
     "SLOTS",
     "TEST_OWNER_CONFIGS",
 )
-load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
-load("//rules:symbols.bzl", "check_elf_symbols_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -292,6 +292,7 @@ cc_library(
             "//hw/top/dt",
             "//sw/device/lib/arch:device",
             "//sw/device/lib/base:csr",
+            "//sw/device/lib/base:hardened_memory",
             "//sw/device/lib/base:macros",
             "//sw/device/lib/base:memory",
             "//sw/device/lib/base:stdasm",
@@ -314,7 +315,7 @@ cc_library(
             "//sw/device/silicon_creator/lib/base:static_critical",
             "//sw/device/silicon_creator/lib/base:static_dice",
             "//sw/device/silicon_creator/lib/boot_svc:boot_svc_msg",
-            "//sw/device/silicon_creator/lib/cert:dice_chain",
+            "//sw/device/silicon_creator/lib/cert:dice_chain_api",
             "//sw/device/silicon_creator/lib/drivers:ast",
             "//sw/device/silicon_creator/lib/drivers:epmp",
             "//sw/device/silicon_creator/lib/drivers:hmac",
@@ -337,8 +338,8 @@ cc_library(
             "//sw/device/silicon_creator/lib/ownership:ownership_unlock",
             "//sw/device/silicon_creator/lib/rescue",
             "//sw/device/silicon_creator/lib/sigverify",
-            "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app",
             "//sw/device/silicon_creator/rom_ext/imm_section:imm_section_version",
+            "//sw/device/silicon_creator/rom_ext/imm_section:mldsa_verify_otbn_app_imm_desc",
             "//sw/otbn/crypto:boot",
         ] + variation_deps,
     )
@@ -391,13 +392,15 @@ ROM_EXT_FEATURES = [
     for slot in SLOTS
 ]
 
-# 64-bit division is forbidden in the ROM_EXT (or needs to use udiv64_slow)
+# 64-bit division and duplicated run_mldsa87 OTBN binaries are forbidden in
+# mutable ROM_EXT (which resolves run_mldsa87 via IMM_ROM_EXT's descriptor).
 [
     check_elf_symbols_test(
         name = "rom_ext_{}_slot_{}_symbol_check".format(variation_name, slot),
         forbidden = [
             "__udivdi3",
             "__divdi3",
+            "_otbn_local_app_run_mldsa87__imem_start",
         ],
         target = ":rom_ext_{}_slot_{}".format(variation_name, slot),
     )
@@ -484,26 +487,42 @@ pkg_filegroup(
     tags = ["manual"],
 )
 
-opentitan_binary(
-    name = "rom_ext_dice_x509_slot_a_sb_mldsa",
-    testonly = True,
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
-    exec_env = ["//hw/top_earlgrey:fpga_cw340"],
-    linker_script = ":ld_slot_a",
-    manifest = ":manifest",
-    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
-    slot = "a",
-    transitive_features = ROM_EXT_FEATURES,
-    deps = [
-        ":rom_ext_dice_x509",
-        "//sw/device/lib/crt",
-        "//sw/device/silicon_creator/lib:manifest_def",
-        "//sw/device/silicon_creator/lib/ownership:test_owner",
-        "//sw/device/silicon_creator/lib/ownership/keys/fake",
-        "//sw/device/silicon_creator/lib/rescue:rescue_xmodem",
-        "//sw/device/silicon_creator/rom_ext/imm_section:main_section_dice_x509_slot_a",
-    ],
-)
+[
+    opentitan_binary(
+        name = "rom_ext_dice_x509_slot_{}_sb_mldsa".format(slot),
+        testonly = True,
+        ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
+        exec_env = ["//hw/top_earlgrey:fpga_cw340"],
+        linker_script = ":ld_slot_{}".format(slot),
+        manifest = ":manifest",
+        mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
+        slot = slot,
+        transitive_features = ROM_EXT_FEATURES,
+        deps = [
+            ":rom_ext_dice_x509",
+            "//sw/device/lib/crt",
+            "//sw/device/silicon_creator/lib:manifest_def",
+            "//sw/device/silicon_creator/lib/ownership:test_owner",
+            "//sw/device/silicon_creator/lib/ownership/keys/fake",
+            "//sw/device/silicon_creator/lib/rescue:rescue_xmodem",
+            "//sw/device/silicon_creator/rom_ext/imm_section:main_section_dice_x509_slot_{}".format(slot),
+        ],
+    )
+    for slot in SLOTS
+]
+
+[
+    check_elf_symbols_test(
+        name = "rom_ext_dice_x509_slot_{}_sb_mldsa_symbol_check".format(slot),
+        forbidden = [
+            "__udivdi3",
+            "__divdi3",
+            "_otbn_local_app_run_mldsa87__imem_start",
+        ],
+        target = ":rom_ext_dice_x509_slot_{}_sb_mldsa".format(slot),
+    )
+    for slot in SLOTS
+]
 
 opentitan_test(
     name = "stack_utilization_test",

@@ -829,6 +829,83 @@ custom extensions.
 The binary manifest format must be standardized at the OpenTitan project level
 to ensure interoperability between silicon and software layers.
 
+## Earl Grey 2 Pure ML-DSA-87 X.509 DICE Attestation
+
+On Earl Grey 2 (RRAM + `keymgr_dpe`), `ROM_EXT` (`ROM_EXT_VARIATIONS["dice_x509"]`)
+implements pure post-quantum ML-DSA-87 X.509 DICE attestation using RFC 9881
+(`id-ml-dsa-87`, OID `2.16.840.1.101.3.4.3.19`, absent `AlgorithmIdentifier`
+parameters, `2,592`-byte public keys, `4,627`-byte signatures).
+
+### Cryptographic Derivation and Keymgr DPE Slot Discovery
+
+*   **Key identifiers:** ML-DSA-87 `subjectKeyIdentifier`,
+    `authorityKeyIdentifier`, `serialNumber`, and `X520SerialNumber` subject/issuer
+    RDNs use the first 20 bytes of big-endian `SHA-384(pk_raw)`.
+*   **Hardware sideloaded keygen and DFA signing:** `otbn_mldsa_attest` derives
+    attestation keys inside OTBN via `MLDSA87_MODE_KEYGEN_SIDELOAD` (combining the
+    hardware `keymgr_dpe` OTBN sideload shares with `AttestationKeySeeds`
+    indices `0..2`), and endorses `CDI_0` and `CDI_1` certificates atomically with
+    redundant `SIGN_RND` + `SIGN_ABRIDGED` execution and `hardened_memeq()`
+    comparison before wiping OTBN DMEM and clearing the sideload slot (with
+    `dice_chain_mldsa87` wiping both DMEM and IMEM before stage exit).
+*   **2-slot `keymgr_dpe` ping-pong and `METADATA_HIGH` discovery:** Mask ROM
+    provisions `UDS` in attestation Slot `1` with `RetainParent = 1`.
+    `IMM_ROM_EXT` advances `Slot 1 -> Slot 2` (`CreatorInt`, `EraseParent = 0`),
+    advances `Slot 2 -> Slot 2` (`CDI_0`, `Owner`, `RetainParent = 1`), endorses
+    `CDI_0` from Slot `1` on cache miss, and erases Slot `1`. Mutable `ROM_EXT`
+    discovers the active `CDI_0` slot from hardware `METADATA_HIGH` registers via
+    `sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner)` (failing closed
+    with `kErrorDiceKeymgrSlotInvalid` unless exactly one non-zero slot matches),
+    advances `CDI_0 -> CDI_1` into the alternate slot (`Runtime`,
+    `EraseParent = 0`), endorses `CDI_1` on cache miss, and erases the `CDI_0`
+    slot before booting `BL0`.
+
+### `EmulRegionA` RRAM Layout and On-RRAM Format
+
+On-RRAM DICE storage uses raw X.509 DER bytes placed at offset `0` of dedicated
+emulated info-page slots in `EmulRegionA` (64 pages × 512 B = 32 KiB) rather than
+Perso TLV V1 containers (Perso TLV V1 remains scoped to the SPI provisioning wire
+protocol). Writes are zero-padded to 16-byte RRAM granule
+boundaries so `rram_ctrl_data_write()` hits `write_aligned()` directly without
+reading blank granules.
+
+| `EmulRegionA` Pages | Size | Info Page Constant | Contents | Post-Lockdown Access |
+| ------------------- | ---- | ------------------ | -------- | -------------------- |
+| `0..3`              | 2 KiB | `kRramCtrlInfoPageCreatorReserved0` | Silicon Creator reserved | No access (`Subregion 0`) |
+| `4`                 | 512 B | `kRramCtrlInfoPageDiceMetaCdi0` | `144 B` (`9 × 16 B`) `CDI_0` `dice_stage_meta_t` | Locked RO (`Subregion 1`) |
+| `5`                 | 512 B | `kRramCtrlInfoPageDiceMetaCdi1` | `144 B` (`9 × 16 B`) `CDI_1` `dice_stage_meta_t` | Locked RO (`Subregion 1`) |
+| `6..7`              | 1 KiB | Reserved | Unused | Locked RO (`Subregion 1`) |
+| `8..23`             | 8 KiB | `kRramCtrlInfoPageDiceMldsaCdi0` | Raw DER `CDI_0` X.509 cert (`~7,654 B`) | Locked RO (`Subregion 1`) |
+| `24..39`            | 8 KiB | `kRramCtrlInfoPageDiceMldsaCdi1` | Raw DER `CDI_1` X.509 cert (`~7,752 B`) | Locked RO (`Subregion 1`) |
+| `40..63`            | 12 KiB | `kRramCtrlInfoPageDiceMldsaUds` | Top-anchored (`EndA - 24`) raw DER `UDS` cert | Locked RO (`Subregion 1`) |
+
+Each isolated stage metadata page (`Page 4` for `CDI_0`, `Page 5` for `CDI_1`)
+stores a `144`-byte `dice_stage_meta_t` (`magic`, `version`, `cert_len`,
+`reserved`, 20-byte `key_id`, 12-byte zero `pad`, 48-byte `cert_sha384`, and
+48-byte `meta_sha384` over bytes `[0..96)`). Raw DER certificate bytes are always
+written and verified via SHA-384 read-back before updating stage metadata so a
+torn `CDI_1` write cannot corrupt `CDI_0`.
+
+### `.imm_cdi0_handoff` SRAM Handoff and `EMUL_INFO_REGION_0/1` Lockdown
+
+*   **`.imm_cdi0_handoff` SRAM handoff:** `IMM_ROM_EXT` performs no RRAM writes.
+    It clears the `48`-byte header of `.imm_cdi0_handoff` (`8,240 B` at a fixed
+    VMA shared between `imm_section_common.ld` and `rom_ext_common.ld`) on entry,
+    checks `Page 4` + `Pages 8..23` read-only, and on cache miss mints the raw
+    DER `CDI_0` certificate and `key_id` into `.imm_cdi0_handoff` with
+    `magic = 0x30494443` and `flags = kImmCdi0HandoffFlagDirty`. Mutable
+    `ROM_EXT` flushes the pending `CDI_0` certificate and `Page 4` metadata in
+    `dice_chain_rom_ext_check()`, shreds `.imm_cdi0_handoff` via
+    `hardened_memshred()`, and reuses `imm_cdi0_handoff.cert[8192]` as its
+    scratch/output buffer for `CDI_1`.
+*   **Fail-closed `EmulRegionA` lockdown:** Before booting `BL0` and in
+    `rom_ext_rescue_lockdown()`, `nvm_ctrl_creator_info_pages_lockdown()` calls
+    `rram_ctrl_emul_region_a_lockdown()`, which programs and locks
+    `EMUL_INFO_REGION_0` (Subregion `0` `TOP = 3` NoAccess; Subregion `1`
+    `TOP = 63` read-only preserving default scrambling/ECC; Subregions `2..11`
+    placement and config locked) and locks `EMUL_INFO_REGION_1` and Subregions
+    `12..23` disabled.
+
 ## Privacy Considerations
 
 The Silicon Owner software must address any privacy concerns associated with the

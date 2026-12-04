@@ -7,6 +7,7 @@
 #include "hw/top/dt/otp_ctrl.h"  // Generated.
 #include "sw/device/lib/arch/device.h"
 #include "sw/device/lib/base/csr.h"
+#include "sw/device/lib/base/hardened_memory.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/base/multibits.h"
@@ -15,6 +16,7 @@
 #include "sw/device/lib/runtime/hart.h"
 #include "sw/device/silicon_creator/lib/base/boot_measurements.h"
 #include "sw/device/silicon_creator/lib/base/chip.h"
+#include "sw/device/silicon_creator/lib/base/imm_cdi0_handoff.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
 #include "sw/device/silicon_creator/lib/base/util.h"
 #include "sw/device/silicon_creator/lib/boot_data.h"
@@ -272,15 +274,12 @@ static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
       manifest, &boot_measurements.bl0, &owner_measurement, &owner_history_hash,
       &sealing_binding, key->key_domain));
 
-  // Write the DICE certs to flash if they have been updated.
+  // Write the DICE certs to RRAM if they have been updated.
   HARDENED_RETURN_IF_ERROR(dice_chain_flush_nvm());
 
-  // Remove write and erase access to the certificate pages before handing over
-  // execution to the owner firmware (owner firmware can still read).
-  nvm_ctrl_cert_info_page_owner_restrict(kNvmInfoPageDiceCerts);
-
-  // Disable access to silicon creator info pages, the OTP creator partition
-  // and the OTP direct access interface until the next reset.
+  // Disable access to silicon creator info pages (including EmulRegionA
+  // lockdown via EMUL_INFO_REGION_0/1), the OTP creator partition and the OTP
+  // direct access interface until the next reset.
   nvm_ctrl_creator_info_pages_lockdown();
   otp_creator_sw_cfg_lockdown();
   // Explicitly disable the OTP digest check CSRs because hardware consistency
@@ -541,6 +540,15 @@ static void rom_ext_rescue_lockdown(boot_data_t *boot_data) {
   } else {
     HARDENED_TRAP();
   }
+  // Defensively clear OTBN sideload keys, wipe OTBN IMEM/DMEM, and shred the
+  // CDI_0 RAM handoff buffer before entering rescue mode.
+  OT_DISCARD(sc_keymgr_dpe_clear_sideload_key_otbn());
+  if (sc_otbn_busy_wait_for_done() == kErrorOk) {
+    OT_DISCARD(sc_otbn_dmem_sec_wipe());
+    OT_DISCARD(sc_otbn_imem_sec_wipe());
+  }
+  hardened_memshred((uint32_t *)&imm_cdi0_handoff,
+                    sizeof(imm_cdi0_handoff) / sizeof(uint32_t));
   // Lock out OTP.
   otp_creator_sw_cfg_lockdown();
   // Lock the ePMP so it cannot be changed.

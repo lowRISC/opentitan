@@ -273,10 +273,24 @@ cc_library(
 )
 
 cc_library(
-    name = "dice_chain",
-    srcs = ["dice_chain.c"],
+    name = "dice_chain_api",
     hdrs = ["dice_chain.h"],
     deps = [
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib:keymgr_dpe_binding",
+        "//sw/device/silicon_creator/lib:manifest",
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
+    ],
+)
+
+cc_library(
+    name = "dice_chain",
+    srcs = ["dice_chain.c"],
+    deps = [
+        ":dice_chain_api",
         "//hw/top:keymgr_dpe_c_regs",
         "//hw/top:otp_ctrl_c_regs",
         "//hw/top/dt",
@@ -299,6 +313,80 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:kmac",
         "//sw/device/silicon_creator/lib/ownership:datatypes",
         "//sw/device/silicon_creator/manuf/base:perso_tlv_data",
+    ],
+)
+
+cc_library(
+    name = "dice_storage_rram",
+    srcs = ["dice_storage_rram.c"],
+    hdrs = ["dice_storage_rram.h"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":cert",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:memory",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+    ],
+)
+
+cc_test(
+    name = "dice_storage_rram_unittest",
+    srcs = ["dice_storage_rram_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":dice_storage_rram",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:rram_ctrl",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_library(
+    name = "dice_mldsa87_x509",
+    srcs = [
+        "dice_chain_mldsa87.c",
+        "dice_mldsa87_x509.c",
+        "dice_mldsa87_x509.h",
+    ],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":cdi_0_mldsa87_template_library",
+        ":cdi_1_mldsa87_template_library",
+        ":cert",
+        ":dice_chain_api",
+        ":dice_keys",
+        ":dice_storage_rram",
+        ":otbn_mldsa_attest",
+        ":template",
+        "//hw/top:keymgr_dpe_c_regs",
+        "//hw/top:otp_ctrl_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/crypto/drivers:entropy",
+        "//sw/device/silicon_creator/lib:dbg_print",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib:manifest",
+        "//sw/device/silicon_creator/lib/base:imm_cdi0_handoff",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/base:util",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
+        "//sw/device/silicon_creator/lib/drivers:kmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+        "//sw/device/silicon_creator/lib/drivers:watchdog",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/manuf/lib:nvm_info_field",
     ],
 )
 

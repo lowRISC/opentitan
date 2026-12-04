@@ -3,19 +3,19 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@lowrisc_opentitan//rules/opentitan:transform.bzl", "obj_transform")
-load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary")
 load("//hw/top:defs.bzl", "opentitan_require_top")
 load("//rules:linker.bzl", "ld_library")
+load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary")
+load(
+    "//sw/device/silicon_creator/rom_ext:defs.bzl",
+    "ROM_EXT_VARIATIONS",
+    "SLOTS",
+)
 load(
     "//sw/device/silicon_creator/rom_ext/imm_section:defs.bzl",
     "DEFAULT_EXEC_ENV",
     "IMM_SECTION_MAJOR_VERSION",
     "IMM_SECTION_MINOR_VERSION",
-)
-load(
-    "//sw/device/silicon_creator/rom_ext:defs.bzl",
-    "ROM_EXT_VARIATIONS",
-    "SLOTS",
 )
 load(
     "//sw/device/silicon_creator/rom_ext/imm_section:utils.bzl",
@@ -71,7 +71,7 @@ cc_library(
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/base:static_critical",
         "//sw/device/silicon_creator/lib/base:static_dice",
-        "//sw/device/silicon_creator/lib/cert:dice_chain",
+        "//sw/device/silicon_creator/lib/cert:dice_chain_api",
         "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
         "//sw/device/silicon_creator/lib/drivers:otbn",
         "//sw/device/silicon_creator/lib/drivers:otp",
@@ -193,8 +193,10 @@ ld_library(
             "use_lld",
         ],
         deps = [
+            ":imm_mldsa87_otbn_desc_def",
             ":main_lib",
             "//sw/device/lib/crt",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app",
         ] + variation_deps,
     )
     for variation_name, variation_deps in ROM_EXT_VARIATIONS.items()
