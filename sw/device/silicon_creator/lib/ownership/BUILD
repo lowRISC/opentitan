@@ -316,7 +316,7 @@ dual_cc_library(
             "//sw/device/silicon_creator/lib/drivers:rnd",
             "//sw/device/silicon_creator/lib/sigverify",
             "//sw/device/silicon_creator/lib/sigverify:flash_exec",
-            "//sw/device/silicon_creator/lib/sigverify:mldsa_verify",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_no_app",
         ],
         host = [
             "//sw/device/lib/base:global_mock",

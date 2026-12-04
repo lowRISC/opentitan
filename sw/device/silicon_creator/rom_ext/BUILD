@@ -216,7 +216,7 @@ cc_library(
         "//sw/device/silicon_creator/lib/ownership:owner_verify",
         "//sw/device/silicon_creator/lib/sigverify:flash_exec",
         "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
-        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_no_app",
         "//sw/device/silicon_creator/lib/sigverify:usage_constraints",
     ],
 )
@@ -227,6 +227,7 @@ ld_library(
     deps = [
         "//sw/device:info_sections",
         "//sw/device/lib/coverage:coverage_sections",
+        "//sw/device/silicon_creator/lib/base:imm_cdi0_handoff_sections",
         "//sw/device/silicon_creator/lib/base:static_critical_sections",
         "//sw/device/silicon_creator/lib/base:static_dice_sections",
     ],
@@ -308,6 +309,7 @@ cc_library(
             "//sw/device/silicon_creator/lib:stack_utilization",
             "//sw/device/silicon_creator/lib/base:boot_measurements",
             "//sw/device/silicon_creator/lib/base:chip",
+            "//sw/device/silicon_creator/lib/base:imm_cdi0_handoff",
             "//sw/device/silicon_creator/lib/base:sec_mmio",
             "//sw/device/silicon_creator/lib/base:static_critical",
             "//sw/device/silicon_creator/lib/base:static_dice",
@@ -335,6 +337,7 @@ cc_library(
             "//sw/device/silicon_creator/lib/ownership:ownership_unlock",
             "//sw/device/silicon_creator/lib/rescue",
             "//sw/device/silicon_creator/lib/sigverify",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app",
             "//sw/device/silicon_creator/rom_ext/imm_section:imm_section_version",
             "//sw/otbn/crypto:boot",
         ] + variation_deps,

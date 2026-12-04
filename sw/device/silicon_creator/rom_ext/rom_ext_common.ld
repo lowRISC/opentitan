@@ -157,6 +157,9 @@ SECTIONS {
     *(.srodata.*)
     *(.rodata)
     *(.rodata.*)
+
+    /* Ensure section end is word-aligned. */
+    . = ALIGN(4);
   } > rom_ext_nvm
 
   INCLUDE sw/device/lib/coverage/rodata.ld
@@ -172,6 +175,11 @@ SECTIONS {
    * mutable ROM extension.
    */
   INCLUDE sw/device/silicon_creator/lib/base/static_dice.ld
+
+  /**
+   * Raw DER CDI_0 certificate handoff from immutable to mutable ROM_EXT.
+   */
+  INCLUDE sw/device/silicon_creator/lib/base/imm_cdi0_handoff.ld
 
   /**
    * Mutable data section, at the bottom of ram_main. This will be initialized

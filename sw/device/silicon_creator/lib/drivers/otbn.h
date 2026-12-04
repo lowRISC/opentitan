@@ -255,6 +255,18 @@ rom_error_t sc_otbn_dmem_write_public(size_t num_words, const uint32_t *src,
                                       sc_otbn_addr_t dest);
 
 /**
+ * Sets `num_words` consecutive 32-bit words in OTBN's data memory to `value`.
+ *
+ * @param num_words Number of 32b words to write.
+ * @param value Value to write to each word.
+ * @param dest_addr Address of the destination in OTBN's data memory.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sc_otbn_dmem_set(size_t num_words, uint32_t value,
+                             sc_otbn_addr_t dest_addr);
+
+/**
  * Copies data from OTBN's data memory to CPU memory.
  *
  * @param num_words The number of 32b words to copy.
@@ -322,6 +334,14 @@ rom_error_t sc_otbn_busy_wait_for_done(void);
  */
 OT_WARN_UNUSED_RESULT
 uint32_t sc_otbn_instruction_count_get(void);
+
+/**
+ * Read OTBN's error bits register.
+ *
+ * @return The raw value of `OTBN_ERR_BITS`.
+ */
+OT_WARN_UNUSED_RESULT
+uint32_t sc_otbn_err_bits_get(void);
 
 /**
  * Wipe IMEM securely.

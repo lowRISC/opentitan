@@ -96,6 +96,23 @@ class OtbnTest : public rom_test::RomTest {
     EXPECT_ABS_READ32(base_ + OTBN_LOAD_CHECKSUM_REG_OFFSET, checksum);
   }
 
+  void ExpectDmemSet(sc_otbn_addr_t dest, uint32_t value, size_t num_words,
+                     uint32_t checksum = 0xabcdef01, bool mismatch = false) {
+    EXPECT_ABS_WRITE32(base_ + OTBN_LOAD_CHECKSUM_REG_OFFSET, 0);
+    EXPECT_CALL(crc32_, Init(NotNull()));
+    for (size_t i = 0; i < num_words; ++i) {
+      size_t idx_word = i * sizeof(uint32_t);
+      uint32_t offset = ((dest + idx_word) >> 2) & 0x7FFF;
+      EXPECT_ABS_WRITE32(base_ + OTBN_DMEM_REG_OFFSET + dest + idx_word, value);
+      EXPECT_CALL(crc32_, Add32(NotNull(), value));
+      EXPECT_CALL(crc32_, Add8(NotNull(), static_cast<uint8_t>(offset)));
+      EXPECT_CALL(crc32_, Add8(NotNull(), static_cast<uint8_t>(offset >> 8)));
+    }
+    EXPECT_CALL(crc32_, Finish(NotNull())).WillOnce(Return(checksum));
+    EXPECT_ABS_READ32(base_ + OTBN_LOAD_CHECKSUM_REG_OFFSET,
+                      mismatch ? (checksum ^ 1) : checksum);
+  }
+
   void ExpectImemWrite(sc_otbn_addr_t dest, const uint32_t *src,
                        size_t num_words, uint32_t checksum = 0xabcdef01) {
     EXPECT_ABS_WRITE32(base_ + OTBN_LOAD_CHECKSUM_REG_OFFSET, 0);
@@ -589,6 +606,79 @@ TEST_F(OtbnReadTest, Success) {
 
   EXPECT_EQ(sc_otbn_dmem_read(2, kSrcAddr, test_data.data()), kErrorOk);
   EXPECT_THAT(test_data, ElementsAre(0x12345678, 0xabcdef01));
+}
+
+class DmemSetTest : public OtbnTest {};
+
+TEST_F(DmemSetTest, SuccessWithoutOffset) {
+  static_assert(OTBN_DMEM_SIZE_BYTES >= 12, "OTBN DMEM size too small.");
+  constexpr uint32_t kPattern = 0xa5a5a5a5;
+  ExpectDmemSet(0, kPattern, 3);
+
+  EXPECT_EQ(sc_otbn_dmem_set(3, kPattern, 0), kErrorOk);
+}
+
+TEST_F(DmemSetTest, SuccessWithOffset) {
+  static_assert(OTBN_DMEM_SIZE_BYTES >= 16, "OTBN DMEM size too small.");
+  constexpr uint32_t kPattern = 0x5a5a5a5a;
+  constexpr sc_otbn_addr_t kDestAddr = 8;
+  ExpectDmemSet(kDestAddr, kPattern, 2);
+
+  EXPECT_EQ(sc_otbn_dmem_set(2, kPattern, kDestAddr), kErrorOk);
+}
+
+TEST_F(DmemSetTest, SuccessAtUpperBound) {
+  constexpr uint32_t kPattern = 0xa5a5a5a5;
+  constexpr sc_otbn_addr_t kDestAddr = OTBN_DMEM_SIZE_BYTES - sizeof(uint32_t);
+  ExpectDmemSet(kDestAddr, kPattern, 1);
+
+  EXPECT_EQ(sc_otbn_dmem_set(1, kPattern, kDestAddr), kErrorOk);
+}
+
+TEST_F(DmemSetTest, SuccessZeroWords) {
+  ExpectDmemSet(0, 0xa5a5a5a5, 0, /*checksum=*/0);
+
+  EXPECT_EQ(sc_otbn_dmem_set(0, 0xa5a5a5a5, 0), kErrorOk);
+}
+
+TEST_F(DmemSetTest, FailureBadChecksum) {
+  static_assert(OTBN_DMEM_SIZE_BYTES >= 8, "OTBN DMEM size too small.");
+  constexpr uint32_t kPattern = 0xa5a5a5a5;
+  ExpectDmemSet(0, kPattern, 2, /*checksum=*/0xdeadbeef, /*mismatch=*/true);
+
+  EXPECT_EQ(sc_otbn_dmem_set(2, kPattern, 0), kErrorOtbnBadChecksum);
+}
+
+TEST_F(DmemSetTest, FailureOutOfRange) {
+  EXPECT_EQ(sc_otbn_dmem_set(2, 0xa5a5a5a5, OTBN_DMEM_SIZE_BYTES),
+            kErrorOtbnBadOffsetLen);
+}
+
+TEST_F(DmemSetTest, FailureCrossesUpperBound) {
+  EXPECT_EQ(
+      sc_otbn_dmem_set(2, 0xa5a5a5a5, OTBN_DMEM_SIZE_BYTES - sizeof(uint32_t)),
+      kErrorOtbnBadOffsetLen);
+}
+
+TEST_F(DmemSetTest, FailureOverflowNumWords) {
+  size_t num_words =
+      (std::numeric_limits<size_t>::max() / sizeof(uint32_t)) + 1;
+  EXPECT_EQ(sc_otbn_dmem_set(num_words, 0xa5a5a5a5, 0), kErrorOtbnBadOffsetLen);
+}
+
+TEST_F(DmemSetTest, FailureOverflowOffset) {
+  EXPECT_EQ(
+      sc_otbn_dmem_set(2, 0xa5a5a5a5, std::numeric_limits<uint32_t>::max()),
+      kErrorOtbnBadOffsetLen);
+}
+
+class ErrBitsGetTest : public OtbnTest {};
+
+TEST_F(ErrBitsGetTest, Success) {
+  constexpr uint32_t kErrBits =
+      (1u << OTBN_ERR_BITS_FATAL_SOFTWARE_BIT) | (1u << 2);
+  EXPECT_ABS_READ32(base_ + OTBN_ERR_BITS_REG_OFFSET, kErrBits);
+  EXPECT_EQ(sc_otbn_err_bits_get(), kErrBits);
 }
 }  // namespace
 }  // namespace otbn_unittest

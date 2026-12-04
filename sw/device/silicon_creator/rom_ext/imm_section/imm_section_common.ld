@@ -77,7 +77,17 @@ SECTIONS {
     *(.srodata.*)
     *(.rodata)
     *(.rodata.*)
+
+    /* Optional shared ML-DSA-87 OTBN descriptor (0 offset when absent). */
+    . = ALIGN(4);
+    _imm_otbn_desc_start = .;
+    KEEP(*(.imm_otbn_desc))
+    _imm_otbn_desc_end = .;
+    . = ALIGN(4);
   } > rom_ext_nvm
+
+  _imm_otbn_desc_offset = (_imm_otbn_desc_end > _imm_otbn_desc_start)
+      ? ABSOLUTE(_imm_otbn_desc_start - _rom_ext_immutable_start) : 0;
 
   INCLUDE sw/device/lib/coverage/rodata.ld
 
@@ -92,6 +102,11 @@ SECTIONS {
    * mutable ROM extension.
    */
   INCLUDE sw/device/silicon_creator/lib/base/static_dice.ld
+
+  /**
+   * Raw DER CDI_0 certificate handoff from immutable to mutable ROM_EXT.
+   */
+  INCLUDE sw/device/silicon_creator/lib/base/imm_cdi0_handoff.ld
 
   /**
    * Mutable data section, at the bottom of ram_main. This will be initialized
@@ -128,7 +143,6 @@ SECTIONS {
     . = ALIGN(4);
     _data_end = .;
     _data_init_end = LOADADDR(.data) + SIZEOF(.data);
-    _rom_ext_immutable_end = LOADADDR(.data) + SIZEOF(.data);
 
     /* This puts it in ram_main at runtime (for the VMA), but puts the section
      * into NVM for load time (for the LMA). This is why `_data_init_*` uses
@@ -173,5 +187,6 @@ SECTIONS {
     ASSERT(
       SIZEOF(.imm_section_version) == 32,
       "Error: immutable section version string should be exactly 32 bytes");
+    _rom_ext_immutable_end = .;
   } > rom_ext_nvm
 }

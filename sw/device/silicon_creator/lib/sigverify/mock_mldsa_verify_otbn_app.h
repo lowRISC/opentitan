@@ -10,15 +10,18 @@
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
 namespace rom_test {
+
+extern const mldsa87_otbn_desc_t kMockMldsa87OtbnDesc;
+
 namespace internal {
 
 /**
- * Mock class for mldsa_verify_otbn_app.c.
+ * Mock class for `mldsa_otbn_app_resolve()`.
  */
 class MockMldsaVerifyOtbnApp
     : public global_mock::GlobalMock<MockMldsaVerifyOtbnApp> {
  public:
-  MOCK_METHOD(rom_error_t, BootAppLoad, ());
+  MOCK_METHOD(rom_error_t, Resolve, (const mldsa87_otbn_desc_t **desc));
 };
 
 }  // namespace internal

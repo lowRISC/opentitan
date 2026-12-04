@@ -52,8 +52,8 @@ rom_error_t otbn_boot_app_load(void);
  * is provisioned into flash at manufacturing time. It must be fully independent
  * from the key manager seed.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM (including any previously saved attestation key).
  *
  * @param additional_seed_idx The attestation key generation seed index to load.
  *                            The index corresponds to the seed offset in flash
@@ -93,8 +93,8 @@ rom_error_t otbn_boot_cert_ecc_p256_keygen(sc_keymgr_dpe_ecc_key_t key,
  * instead of computing the public key, it computes only the private key and
  * saves it to OTBN's scratchpad memory.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM before saving the new private key.
  *
  * @param additional_seed The attestation key generation seed to load.
  * @param diversification Salt, Slot and version information for key manager
@@ -155,8 +155,8 @@ rom_error_t otbn_boot_attestation_endorse(const hmac_digest_t *digest,
  * value matches the `r` component of the signature, but the caller is
  * responsible for the final comparison.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM (including any previously saved attestation key).
  *
  * @param key An ECDSA-P256 public key.
  * @param sig An ECDSA-P256 signature.
@@ -197,8 +197,8 @@ rom_error_t otbn_boot_attestation_keygen_seed(uint32_t seed_idx,
 /**
  * Start an ECDSA-P256 signature verify on OTBN.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM (including any previously saved attestation key).
  *
  * @param key An ECDSA-P256 public key.
  * @param sig An ECDSA-P256 signature.

@@ -24,6 +24,7 @@
 namespace mldsa_verify_unittest {
 namespace {
 using ::testing::_;
+using ::testing::DoAll;
 using ::testing::ElementsAreArray;
 using ::testing::NotNull;
 using ::testing::Return;
@@ -122,29 +123,49 @@ class MldsaVerifyTest : public rom_test::RomTest {
                       mismatch ? (expected_checksum ^ 1) : expected_checksum);
   }
 
+  void ExpectResolveSuccess() {
+    EXPECT_CALL(mldsa_otbn_app_, Resolve(NotNull()))
+        .WillOnce(DoAll(SetArgPointee<0>(&rom_test::kMockMldsa87OtbnDesc),
+                        Return(kErrorOk)));
+  }
+
   void ExpectLoadMldsaVerifyApp() {
+    const sc_otbn_app_t &app = rom_test::kMockMldsa87OtbnDesc.app;
     ExpectOtbnBusyWaitIdle();
     ExpectOtbnCmdRun(kScOtbnCmdSecWipeDmem);
     ExpectOtbnCmdRun(kScOtbnCmdSecWipeImem);
-    ExpectOtbnWritePublic(OTBN_IMEM_REG_OFFSET, 0,
-                          kMldsaVerifyOtbnApp.imem_start,
-                          static_cast<size_t>(kMldsaVerifyOtbnApp.imem_end -
-                                              kMldsaVerifyOtbnApp.imem_start));
+    ExpectOtbnWritePublic(OTBN_IMEM_REG_OFFSET, 0, app.imem_start,
+                          static_cast<size_t>(app.imem_end - app.imem_start));
     ExpectOtbnWritePublic(
-        OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnApp.dmem_data_start_addr,
-        kMldsaVerifyOtbnApp.dmem_data_start,
-        static_cast<size_t>(kMldsaVerifyOtbnApp.dmem_data_end -
-                            kMldsaVerifyOtbnApp.dmem_data_start));
+        OTBN_DMEM_REG_OFFSET, app.dmem_data_start_addr, app.dmem_data_start,
+        static_cast<size_t>(app.dmem_data_end - app.dmem_data_start));
   }
 
   void ExpectWriteMldsaVerifyMode() {
     uint32_t mode = kMldsa87ModeVerify;
-    ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnMode, &mode, 1);
+    ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET,
+                          rom_test::kMockMldsa87OtbnDesc.sym_mode, &mode, 1);
   }
 
-  void ExpectCleanupAndBootReload() {
-    ExpectOtbnCmdRun(kScOtbnCmdSecWipeDmem);
-    EXPECT_CALL(mldsa_otbn_app_, BootAppLoad()).WillOnce(Return(kErrorOk));
+  void ExpectCleanupDmem(uint32_t err_bits = 0,
+                         sc_otbn_status_t status = kScOtbnStatusIdle) {
+    ExpectOtbnBusyWaitIdle();
+    ExpectOtbnCmdRun(kScOtbnCmdSecWipeDmem, err_bits, status);
+  }
+
+  void ExpectReadVerifyResult(uint32_t status_ok,
+                              const sigverify_mldsa87_signature_t &sig,
+                              int mismatch_word = -1) {
+    const mldsa87_otbn_desc_t &desc = rom_test::kMockMldsa87OtbnDesc;
+    EXPECT_ABS_READ32(
+        otbn_base_ + OTBN_DMEM_REG_OFFSET + desc.sym_verify_res_ok, status_ok);
+    for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
+      uint32_t word = (static_cast<int>(i) == mismatch_word) ? (sig.data[i] ^ 1)
+                                                             : sig.data[i];
+      EXPECT_ABS_READ32(otbn_base_ + OTBN_DMEM_REG_OFFSET +
+                            desc.sym_verify_res_c_tilde_prime + i * 4,
+                        word);
+    }
   }
 
   uint32_t kmac_base_ = dt_kmac_primary_reg_block(kDtKmac);
@@ -281,29 +302,87 @@ TEST_F(MldsaVerifyTest, VerifyStartRejectsNonZeroPaddingWithoutLoadingOtbn) {
   sigverify_mldsa87_key_t key{};
   sigverify_mldsa87_signature_t sig{};
   uint32_t mu[kMldsa87MuWords] = {};
-  uint32_t flash_exec = 0;
+  uint32_t flash_exec = kEcdsaSuccessForTest;
 
   reinterpret_cast<uint8_t *>(sig.data)[kSigverifyMldsa87SigBytes] = 0x01;
   EXPECT_EQ(mldsa_verify(&key, &sig, mu, &flash_exec),
             kErrorSigverifyBadMldsaSignature);
-  EXPECT_EQ(flash_exec, UINT32_MAX);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
 }
 
-TEST_F(MldsaVerifyTest, VerifyStartWriteFailureCleansUpAndReloadsBootApp) {
+TEST_F(MldsaVerifyTest, VerifyStartResolveFailureFailsClosed) {
   sigverify_mldsa87_key_t key{};
   sigverify_mldsa87_signature_t sig{};
   uint32_t mu[kMldsa87MuWords] = {};
+  uint32_t flash_exec = kEcdsaSuccessForTest;
 
+  EXPECT_CALL(mldsa_otbn_app_, Resolve(NotNull()))
+      .WillOnce(Return(kErrorSigverifyBadMldsaOtbnDesc));
+
+  EXPECT_EQ(mldsa_verify(&key, &sig, mu, &flash_exec),
+            kErrorSigverifyBadMldsaOtbnDesc);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
+}
+
+TEST_F(MldsaVerifyTest, VerifyStartResolveNullDescFailsClosed) {
+  sigverify_mldsa87_key_t key{};
+  sigverify_mldsa87_signature_t sig{};
+  uint32_t mu[kMldsa87MuWords] = {};
+  uint32_t flash_exec = kEcdsaSuccessForTest;
+
+  EXPECT_CALL(mldsa_otbn_app_, Resolve(NotNull()))
+      .WillOnce(DoAll(SetArgPointee<0>(nullptr), Return(kErrorOk)));
+
+  EXPECT_EQ(mldsa_verify(&key, &sig, mu, &flash_exec),
+            kErrorSigverifyBadMldsaOtbnDesc);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
+}
+
+TEST_F(MldsaVerifyTest, VerifyFinishResolveFailureWipesDmemAndFailsClosed) {
+  sigverify_mldsa87_signature_t sig{};
+
+  ExpectOtbnCmdFinish();
+  EXPECT_CALL(mldsa_otbn_app_, Resolve(NotNull()))
+      .WillOnce(Return(kErrorSigverifyBadMldsaOtbnDesc));
+  ExpectCleanupDmem();
+
+  uint32_t flash_exec = kEcdsaSuccessForTest;
+  EXPECT_EQ(mldsa_verify_finish(&sig, &flash_exec),
+            kErrorSigverifyBadMldsaOtbnDesc);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
+}
+
+TEST_F(MldsaVerifyTest, VerifyFinishResolveNullDescWipesDmemAndFailsClosed) {
+  sigverify_mldsa87_signature_t sig{};
+
+  ExpectOtbnCmdFinish();
+  EXPECT_CALL(mldsa_otbn_app_, Resolve(NotNull()))
+      .WillOnce(DoAll(SetArgPointee<0>(nullptr), Return(kErrorOk)));
+  ExpectCleanupDmem();
+
+  uint32_t flash_exec = kEcdsaSuccessForTest;
+  EXPECT_EQ(mldsa_verify_finish(&sig, &flash_exec),
+            kErrorSigverifyBadMldsaOtbnDesc);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
+}
+
+TEST_F(MldsaVerifyTest, VerifyStartWriteFailureWipesDmem) {
+  sigverify_mldsa87_key_t key{};
+  sigverify_mldsa87_signature_t sig{};
+  uint32_t mu[kMldsa87MuWords] = {};
+  const mldsa87_otbn_desc_t &desc = rom_test::kMockMldsa87OtbnDesc;
+
+  ExpectResolveSuccess();
   ExpectLoadMldsaVerifyApp();
   ExpectWriteMldsaVerifyMode();
-  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnPk, key.data,
+  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, desc.sym_pk_rho, key.data,
                         kSigverifyMldsa87PublicKeyWords);
-  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnSig, sig.data,
+  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, desc.sym_sig_c_tilde, sig.data,
                         kSigverifyMldsa87SignatureWords);
-  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnMu, mu,
-                        kMldsa87MuWords, /*expected_checksum=*/0xdeadbeef,
+  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, desc.sym_mu, mu, kMldsa87MuWords,
+                        /*expected_checksum=*/0xdeadbeef,
                         /*mismatch=*/true);
-  ExpectCleanupAndBootReload();
+  ExpectCleanupDmem();
 
   EXPECT_EQ(mldsa_verify_start(&key, &sig, mu), kErrorOtbnBadChecksum);
 }
@@ -312,18 +391,19 @@ TEST_F(MldsaVerifyTest, VerifySuccess) {
   sigverify_mldsa87_key_t key{};
   sigverify_mldsa87_signature_t sig{};
   uint32_t mu[kMldsa87MuWords] = {};
+  const mldsa87_otbn_desc_t &desc = rom_test::kMockMldsa87OtbnDesc;
   for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
     sig.data[i] = static_cast<uint32_t>(0xa000 + i);
   }
 
+  ExpectResolveSuccess();
   ExpectLoadMldsaVerifyApp();
   ExpectWriteMldsaVerifyMode();
-  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnPk, key.data,
+  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, desc.sym_pk_rho, key.data,
                         kSigverifyMldsa87PublicKeyWords);
-  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnSig, sig.data,
+  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, desc.sym_sig_c_tilde, sig.data,
                         kSigverifyMldsa87SignatureWords);
-  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, kMldsaVerifyOtbnMu, mu,
-                        kMldsa87MuWords);
+  ExpectOtbnWritePublic(OTBN_DMEM_REG_OFFSET, desc.sym_mu, mu, kMldsa87MuWords);
   ExpectOtbnBusyWaitIdle();
   EXPECT_SEC_WRITE32(otbn_base_ + OTBN_CTRL_REG_OFFSET,
                      1 << OTBN_CTRL_SOFTWARE_ERRS_FATAL_BIT);
@@ -331,69 +411,78 @@ TEST_F(MldsaVerifyTest, VerifySuccess) {
   EXPECT_ABS_WRITE32(otbn_base_ + OTBN_CMD_REG_OFFSET, kScOtbnCmdExecute);
 
   ExpectOtbnCmdFinish();
-  EXPECT_ABS_READ32(otbn_base_ + OTBN_DMEM_REG_OFFSET + kMldsaVerifyOtbnResOk,
-                    kMldsa87StatusOk);
-  for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
-    EXPECT_ABS_READ32(otbn_base_ + OTBN_DMEM_REG_OFFSET +
-                          kMldsaVerifyOtbnResCTildePrime + i * 4,
-                      sig.data[i]);
-  }
-  ExpectCleanupAndBootReload();
+  ExpectResolveSuccess();
+  ExpectReadVerifyResult(kMldsa87StatusOk, sig);
+  ExpectCleanupDmem();
 
   uint32_t flash_exec = kEcdsaSuccessForTest;
   EXPECT_EQ(mldsa_verify(&key, &sig, mu, &flash_exec), kErrorOk);
   EXPECT_EQ(flash_exec, kFlashExecForTest);
 }
 
-TEST_F(MldsaVerifyTest, VerifyFinishBadCTildeAndBadOkReloadBootApp) {
+TEST_F(MldsaVerifyTest, VerifyFinishBadCTildeWipesDmem) {
   sigverify_mldsa87_signature_t sig{};
   for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
     sig.data[i] = static_cast<uint32_t>(0xb000 + i);
   }
 
-  // Case 1: c_tilde_prime mismatch even when ok == kMldsa87StatusOk.
   ExpectOtbnCmdFinish();
-  EXPECT_ABS_READ32(otbn_base_ + OTBN_DMEM_REG_OFFSET + kMldsaVerifyOtbnResOk,
-                    kMldsa87StatusOk);
-  for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
-    EXPECT_ABS_READ32(otbn_base_ + OTBN_DMEM_REG_OFFSET +
-                          kMldsaVerifyOtbnResCTildePrime + i * 4,
-                      i == 5 ? (sig.data[i] ^ 1) : sig.data[i]);
-  }
-  ExpectCleanupAndBootReload();
+  ExpectResolveSuccess();
+  ExpectReadVerifyResult(kMldsa87StatusOk, sig, /*mismatch_word=*/5);
+  ExpectCleanupDmem();
 
-  uint32_t flash_exec = 0;
-  EXPECT_EQ(mldsa_verify_finish(&sig, &flash_exec),
-            kErrorSigverifyBadMldsaSignature);
-  EXPECT_EQ(flash_exec, UINT32_MAX);
-
-  // Case 2: status ok != kMldsa87StatusOk even when c_tilde_prime matches.
-  ExpectOtbnCmdFinish();
-  EXPECT_ABS_READ32(otbn_base_ + OTBN_DMEM_REG_OFFSET + kMldsaVerifyOtbnResOk,
-                    kMldsa87StatusFail);
-  for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
-    EXPECT_ABS_READ32(otbn_base_ + OTBN_DMEM_REG_OFFSET +
-                          kMldsaVerifyOtbnResCTildePrime + i * 4,
-                      sig.data[i]);
-  }
-  ExpectCleanupAndBootReload();
-
-  flash_exec = kEcdsaSuccessForTest;
+  uint32_t flash_exec = kEcdsaSuccessForTest;
   EXPECT_EQ(mldsa_verify_finish(&sig, &flash_exec),
             kErrorSigverifyBadMldsaSignature);
   EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
 }
 
-TEST_F(MldsaVerifyTest, VerifyFinishOtbnExecErrorStillCleansUpAndFailsClosed) {
+TEST_F(MldsaVerifyTest, VerifyFinishBadOkWipesDmem) {
+  sigverify_mldsa87_signature_t sig{};
+  for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
+    sig.data[i] = static_cast<uint32_t>(0xb000 + i);
+  }
+
+  ExpectOtbnCmdFinish();
+  ExpectResolveSuccess();
+  ExpectReadVerifyResult(kMldsa87StatusFail, sig);
+  ExpectCleanupDmem();
+
+  uint32_t flash_exec = kEcdsaSuccessForTest;
+  EXPECT_EQ(mldsa_verify_finish(&sig, &flash_exec),
+            kErrorSigverifyBadMldsaSignature);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
+}
+
+TEST_F(MldsaVerifyTest, VerifyFinishCleanupFailureFailsClosed) {
+  sigverify_mldsa87_signature_t sig{};
+  for (size_t i = 0; i < kMldsa87CTildeWords; ++i) {
+    sig.data[i] = static_cast<uint32_t>(0xc000 + i);
+  }
+
+  ExpectOtbnCmdFinish();
+  ExpectResolveSuccess();
+  ExpectReadVerifyResult(kMldsa87StatusOk, sig);
+  ExpectCleanupDmem(1 << OTBN_ERR_BITS_FATAL_SOFTWARE_BIT, kScOtbnStatusLocked);
+
+  uint32_t flash_exec = kEcdsaSuccessForTest;
+  EXPECT_EQ(mldsa_verify_finish(&sig, &flash_exec),
+            kErrorOtbnSecWipeDmemFailed);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
+}
+
+TEST_F(MldsaVerifyTest, VerifyFinishOtbnLockedSkipsWipeAndFailsClosed) {
   sigverify_mldsa87_signature_t sig{};
 
   ExpectOtbnCmdFinish(1 << OTBN_ERR_BITS_FATAL_SOFTWARE_BIT,
                       kScOtbnStatusLocked);
-  ExpectCleanupAndBootReload();
+  // `cleanup_otbn_dmem()` checks OTBN status first and skips `SecWipeDmem`
+  // when locked to avoid hanging on `INTR_STATE.DONE`.
+  EXPECT_ABS_READ32(otbn_base_ + OTBN_STATUS_REG_OFFSET, kScOtbnStatusLocked);
 
-  uint32_t flash_exec = 0;
+  uint32_t flash_exec = kEcdsaSuccessForTest;
   EXPECT_EQ(mldsa_verify_finish(&sig, &flash_exec), kErrorOtbnExecutionFailed);
-  EXPECT_EQ(flash_exec, UINT32_MAX);
+  EXPECT_EQ(flash_exec, kEcdsaSuccessForTest ^ UINT32_MAX);
 }
 
 }  // namespace

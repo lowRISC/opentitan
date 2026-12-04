@@ -348,6 +348,29 @@ opentitan_test(
     ],
 )
 
+cc_library(
+    name = "mldsa_mu",
+    srcs = ["mldsa_mu.c"],
+    hdrs = ["mldsa_mu.h"],
+    deps = [
+        ":mldsa87_key",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:kmac",
+    ],
+)
+
+cc_library(
+    name = "mldsa_verify_otbn_app_api",
+    hdrs = ["mldsa_verify_otbn_app.h"],
+    deps = [
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+    ],
+)
+
 dual_cc_library(
     name = "mldsa_verify_otbn_app",
     srcs = dual_inputs(
@@ -356,12 +379,10 @@ dual_cc_library(
     ),
     hdrs = dual_inputs(
         host = ["mock_mldsa_verify_otbn_app.h"],
-        shared = ["mldsa_verify_otbn_app.h"],
     ),
     target_compatible_with = dual_inputs(device = [OPENTITAN_CPU]),
     deps = dual_inputs(
         device = [
-            "//sw/device/silicon_creator/lib:otbn_boot_services",
             "//sw/otbn/crypto/mldsa87:run_mldsa87",
         ],
         host = [
@@ -370,20 +391,19 @@ dual_cc_library(
             "@googletest//:gtest",
         ],
         shared = [
-            "//sw/device/lib/base:macros",
-            "//sw/device/silicon_creator/lib:error",
-            "//sw/device/silicon_creator/lib/drivers:otbn",
+            ":mldsa_verify_otbn_app_api",
         ],
     ),
 )
 
 cc_library(
-    name = "mldsa_verify",
+    name = "mldsa_verify_no_app",
     srcs = ["mldsa_verify.c"],
     hdrs = ["mldsa_verify.h"],
     deps = [
         ":mldsa87_key",
-        ":mldsa_verify_otbn_app",
+        ":mldsa_mu",
+        ":mldsa_verify_otbn_app_api",
         "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:macros",
         "//sw/device/silicon_creator/lib:error",
@@ -391,6 +411,14 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/drivers:kmac",
         "//sw/device/silicon_creator/lib/drivers:otbn",
+    ],
+)
+
+cc_library(
+    name = "mldsa_verify",
+    deps = [
+        ":mldsa_verify_no_app",
+        ":mldsa_verify_otbn_app",
     ],
 )
 

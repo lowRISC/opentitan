@@ -524,6 +524,10 @@ rom_error_t dice_chain_attestation_owner_int(
   dice_chain.subject_pubkey = static_dice_cdi_0.cdi_0_pubkey;
   RETURN_IF_ERROR(dice_chain_load_cert_obj("CDI_0", /*name_size=*/6));
   if (dice_chain.cert_valid == kHardenedBoolFalse) {
+    // Re-save the retained UDS signing key into OTBN DMEM (stateless CDI_0
+    // keygen above reloaded boot.s and wiped DMEM) before endorsing CDI_0.
+    HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
+        kDiceKeyUds.keygen_seed_idx, *kDiceKeyUds.keymgr_dpe_diversifier));
     // Update the cert page buffer.
     static_dice_cdi_0.cert_size = sizeof(static_dice_cdi_0.cert_data);
     HARDENED_RETURN_IF_ERROR(dice_cdi_0_cert_build(

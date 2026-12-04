@@ -714,6 +714,9 @@ static status_t personalize_gen_dice_certificates(ujson_t *uj) {
 
   memcpy(&cdi_0_pubkey, &curr_pubkey, sizeof(ecdsa_p256_public_key_t));
 
+  // Re-save UDS into OTBN DMEM after stateless CDI_0 keygen wiped it.
+  TRY(otbn_boot_attestation_key_save(kDiceKeyUds.keygen_seed_idx,
+                                     *kDiceKeyUds.keymgr_dpe_diversifier));
   TRY(dice_cdi_0_cert_build(&kZeroDigest, 0, &cdi_0_key_ids, &uds_pubkey,
                             &curr_pubkey, all_certs, &curr_cert_size));
   TRY(sc_keymgr_dpe_erase_slot(kKeymgrDPEAttestSlot));
@@ -737,6 +740,8 @@ static status_t personalize_gen_dice_certificates(ujson_t *uj) {
   sc_keymgr_dpe_ecc_key_t cdi1_key = kDiceKeyCdi1;
   cdi1_key.keymgr_dpe_diversifier = &cdi1_div;
   TRY(otbn_boot_cert_ecc_p256_keygen(cdi1_key, &cdi_1_pubkey_id, &curr_pubkey));
+  // Re-save CDI_0 into OTBN DMEM after stateless CDI_1 keygen wiped it.
+  TRY(otbn_boot_attestation_key_save(kDiceKeyCdi0.keygen_seed_idx, cdi0_div));
   TRY(dice_cdi_1_cert_build(&kZeroDigest, &kZeroDigest, &kZeroDigest, 0,
                             kOwnerAppDomainProd, &cdi_1_key_ids, &cdi_0_pubkey,
                             &curr_pubkey, all_certs, &curr_cert_size));

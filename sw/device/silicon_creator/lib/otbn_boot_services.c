@@ -81,10 +81,57 @@ enum {
 
 rom_error_t otbn_boot_app_load(void) { return sc_otbn_load_app(kOtbnAppBoot); }
 
+/**
+ * Starts ECDSA-P256 signature verification assuming `boot.s` is already loaded
+ * in OTBN (without reloading or wiping `.scratchpad`).
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t otbn_boot_sigverify_start_loaded(
+    const ecdsa_p256_public_key_t *key, const ecdsa_p256_signature_t *sig,
+    const hmac_digest_t *digest) {
+  // Write the mode.
+  uint32_t mode = kOtbnBootModeSigverify;
+  HARDENED_RETURN_IF_ERROR(
+      sc_otbn_dmem_write_public(kOtbnBootModeWords, &mode, kOtbnVarBootMode));
+
+  // Write the public key.
+  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
+      kEcdsaP256PublicKeyCoordWords, key->x, kOtbnVarBootX));
+  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
+      kEcdsaP256PublicKeyCoordWords, key->y, kOtbnVarBootY));
+
+  // Write the message digest.
+  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
+      kHmacDigestNumWords, digest->digest, kOtbnVarBootMsg));
+
+  // Write the signature.
+  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
+      kEcdsaP256SignatureComponentWords, sig->r, kOtbnVarBootR));
+  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
+      kEcdsaP256SignatureComponentWords, sig->s, kOtbnVarBootS));
+
+  // Start the OTBN routine.
+  SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExecute);
+  return sc_otbn_execute_start();
+}
+
+/**
+ * Runs ECDSA-P256 signature verification assuming `boot.s` is already loaded.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t otbn_boot_sigverify_loaded(
+    const ecdsa_p256_public_key_t *key, const ecdsa_p256_signature_t *sig,
+    const hmac_digest_t *digest, uint32_t *recovered_r) {
+  HARDENED_RETURN_IF_ERROR(otbn_boot_sigverify_start_loaded(key, sig, digest));
+  return otbn_boot_sigverify_finish(recovered_r);
+}
+
 rom_error_t otbn_boot_attestation_keygen(
     uint32_t additional_seed_idx,
     sc_keymgr_dpe_diversification_t diversification,
     ecdsa_p256_public_key_t *public_key) {
+  HARDENED_RETURN_IF_ERROR(sc_otbn_load_app(kOtbnAppBoot));
+
   // Trigger key manager to sideload the attestation key into OTBN.
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_generate_key_otbn(diversification));
 
@@ -162,6 +209,8 @@ rom_error_t otbn_boot_cert_ecc_p256_keygen(sc_keymgr_dpe_ecc_key_t key,
 rom_error_t otbn_boot_attestation_key_save(
     uint32_t additional_seed_idx,
     sc_keymgr_dpe_diversification_t diversification) {
+  HARDENED_RETURN_IF_ERROR(sc_otbn_load_app(kOtbnAppBoot));
+
   // Trigger key manager dpe to sideload the attestation key into OTBN.
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_generate_key_otbn(diversification));
 
@@ -240,9 +289,12 @@ rom_error_t otbn_boot_attestation_endorse(const hmac_digest_t *digest,
   HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_read(kEcdsaP256SignatureComponentWords,
                                              kOtbnVarBootS, sig->s));
 
-  // Verify the signature.
+  // Verify the signature without reloading `boot.s`, so `.scratchpad` shares
+  // (already randomized by `attestation_endorse`) are not wiped to an invalid
+  // DMEM integrity state.
   uint32_t recovered_r[kEcdsaP256SignatureComponentWords];
-  HARDENED_RETURN_IF_ERROR(otbn_boot_sigverify(key, sig, digest, recovered_r));
+  HARDENED_RETURN_IF_ERROR(
+      otbn_boot_sigverify_loaded(key, sig, digest, recovered_r));
 
   uint32_t diff = 0;
   size_t i = 0;
@@ -262,30 +314,8 @@ rom_error_t otbn_boot_attestation_endorse(const hmac_digest_t *digest,
 rom_error_t otbn_boot_sigverify_start(const ecdsa_p256_public_key_t *key,
                                       const ecdsa_p256_signature_t *sig,
                                       const hmac_digest_t *digest) {
-  // Write the mode.
-  uint32_t mode = kOtbnBootModeSigverify;
-  HARDENED_RETURN_IF_ERROR(
-      sc_otbn_dmem_write_public(kOtbnBootModeWords, &mode, kOtbnVarBootMode));
-
-  // Write the public key.
-  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
-      kEcdsaP256PublicKeyCoordWords, key->x, kOtbnVarBootX));
-  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
-      kEcdsaP256PublicKeyCoordWords, key->y, kOtbnVarBootY));
-
-  // Write the message digest.
-  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
-      kHmacDigestNumWords, digest->digest, kOtbnVarBootMsg));
-
-  // Write the signature.
-  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
-      kEcdsaP256SignatureComponentWords, sig->r, kOtbnVarBootR));
-  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
-      kEcdsaP256SignatureComponentWords, sig->s, kOtbnVarBootS));
-
-  // Start the OTBN routine.
-  SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExecute);
-  return sc_otbn_execute_start();
+  HARDENED_RETURN_IF_ERROR(sc_otbn_load_app(kOtbnAppBoot));
+  return otbn_boot_sigverify_start_loaded(key, sig, digest);
 }
 
 rom_error_t otbn_boot_sigverify_finish(uint32_t *recovered_r) {

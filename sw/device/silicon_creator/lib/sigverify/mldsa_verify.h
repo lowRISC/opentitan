@@ -13,6 +13,7 @@
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/error.h"
 #include "sw/device/silicon_creator/lib/sigverify/mldsa87_key.h"
+#include "sw/device/silicon_creator/lib/sigverify/mldsa_mu.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,64 +53,6 @@ rom_error_t sigverify_mldsa87_key_id_get(const sigverify_mldsa87_key_t *key,
                                          uint32_t *key_id);
 
 /**
- * Starts streaming FIPS 204 §6.2 Pure mode message representative `mu`:
- *   mu = SHAKE256(tr || 0x00 || len(ctx) || ctx || ..., 64)
- *
- * Uses the context string defined by `kSigverifyMldsa87ImageContext` and
- * `kSigverifyMldsa87ImageContextSize`.
- * Callers must invoke `mldsa_mu_update` zero or more times followed by
- * `mldsa_mu_final`.
- *
- * @param tr Precomputed 64-byte public key hash `tr` (16 words).
- * @return Result of the operation.
- */
-OT_WARN_UNUSED_RESULT
-rom_error_t mldsa_mu_init(const uint32_t *tr);
-
-/**
- * Absorbs message bytes into an active `mldsa_mu_init` session.
- *
- * @param data Input buffer (must be non-NULL when `len > 0`).
- * @param len Number of bytes to absorb.
- * @return Result of the operation.
- */
-OT_WARN_UNUSED_RESULT
-rom_error_t mldsa_mu_update(const void *data, size_t len);
-
-/**
- * Finalizes the streaming `mu` calculation and reads 64 bytes (16 words).
- *
- * @param[out] mu 64-byte (16-word) buffer receiving `mu`.
- * @return Result of the operation.
- */
-OT_WARN_UNUSED_RESULT
-rom_error_t mldsa_mu_final(uint32_t *mu);
-
-/**
- * Computes FIPS 204 §6.2 Pure mode message representative with empty context:
- *   mu = SHAKE256(tr || 0x00 || 0x00 || msg_prefix_1 || msg_prefix_2 || msg,
- * 64)
- *
- * @param tr Precomputed 64-byte public key hash `tr` (16 words).
- * @param msg_prefix_1 Optional prefix 1 (may be NULL if `msg_prefix_1_len ==
- * 0`).
- * @param msg_prefix_1_len Length of prefix 1 in bytes.
- * @param msg_prefix_2 Optional prefix 2 (may be NULL if `msg_prefix_2_len ==
- * 0`).
- * @param msg_prefix_2_len Length of prefix 2 in bytes.
- * @param msg Optional message buffer (may be NULL if `msg_len == 0`).
- * @param msg_len Length of message in bytes.
- * @param[out] mu 64-byte (16-word) buffer receiving message representative
- * `mu`.
- * @return Result of the operation.
- */
-OT_WARN_UNUSED_RESULT
-rom_error_t mldsa_compute_mu(const uint32_t *tr, const void *msg_prefix_1,
-                             size_t msg_prefix_1_len, const void *msg_prefix_2,
-                             size_t msg_prefix_2_len, const void *msg,
-                             size_t msg_len, uint32_t *mu);
-
-/**
  * Starts ML-DSA-87 signature verification on OTBN (`run_mldsa87`).
  *
  * Validates that the zero-padding byte at offset 4627 is 0x00 without
@@ -128,8 +71,8 @@ rom_error_t mldsa_verify_start(const sigverify_mldsa87_key_t *key,
 /**
  * Finishes ML-DSA-87 signature verification on OTBN.
  *
- * Unconditionally wipes OTBN DMEM and reloads the OTBN boot-services app before
- * returning, on both success and failure paths.
+ * Wipes OTBN DMEM whenever OTBN is not locked before returning, on both
+ * success and failure paths.
  *
  * @param sig Signature.
  * @param[in,out] flash_exec Flash execution token (`kSigverifyMldsaSuccess` is

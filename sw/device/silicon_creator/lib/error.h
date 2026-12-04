@@ -108,6 +108,7 @@ enum module_ {
   X(kErrorSigverifyBadMldsaSignature, ERROR_(13, kModuleSigverify, kInvalidArgument)), \
   X(kErrorSigverifyBadMldsaKey,       ERROR_(14, kModuleSigverify, kInvalidArgument)), \
   X(kErrorSigverifyMldsaNotFound,     ERROR_(15, kModuleSigverify, kNotFound)), \
+  X(kErrorSigverifyBadMldsaOtbnDesc,  ERROR_(16, kModuleSigverify, kInvalidArgument)), \
   \
   X(kErrorKeymgrInternal,             ERROR_(1, kModuleKeymgr, kInternal)), \
   \
@@ -272,6 +273,9 @@ enum module_ {
   X(kErrorDiceCwtCoseKeyBadSize,      ERROR_(1, kModuleDice, kInternal)), \
   X(kErrorDiceCwtKeyCoordsNotFound,   ERROR_(2, kModuleDice, kNotFound)), \
   X(kErrorDicePageCorrupted,          ERROR_(3, kModuleDice, kInvalidArgument)), \
+  X(kErrorDiceMldsaSignMismatch,      ERROR_(4, kModuleDice, kInternal)), \
+  X(kErrorDiceMetaCorrupted,          ERROR_(5, kModuleDice, kInvalidArgument)), \
+  X(kErrorDiceCertSlotCorrupted,      ERROR_(6, kModuleDice, kInvalidArgument)), \
   X(kErrorDiceKeymgrSlotInvalid,      ERROR_(7, kModuleDice, kFailedPrecondition)), \
   \
   X(kErrorPwrmgrUnknownRequestSource, ERROR_(1, kModulePwrmgr, kInvalidArgument)), \
