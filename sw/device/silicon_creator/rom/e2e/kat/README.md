@@ -45,10 +45,10 @@ bazelisk test //sw/device/silicon_creator/rom/e2e/kat:fips_kat_rom_test_fpga_cw3
 
 ## ROM Blob Footprint and Covered Algorithms
 
-The combined ROM blob (`kFipsKatRomBlob`, `sizeof(fips_kat_rom_blob_t)`) is **7,448 B (`0x1D18`, ~7.3 KiB)**, leaving **616 B** free before `.chip_info` (`0x6FF80`) inside the 8,064 B usable window:
+The combined ROM blob (`kFipsKatRomBlob`, `sizeof(fips_kat_rom_blob_t)`) is **7,412 B (`0x1CF4`, ~7.2 KiB)**, leaving **652 B** free before `.chip_info` (`0x6FF80`) inside the 8,064 B usable window:
 
 - **Descriptor table (`256 B`):** `16 B` root header (`magic`, `version`, `entry_count`, `total_size`) + `30 x 8 B` `fips_kat_entry_t` entries (`uint16_t algorithm_id, reserved, offset, size`).
-- **Vector payloads (`7,192 B`):** uniform `uint16_t` payload length headers with 4-byte aligned sub-fields (`FIPS_KAT_ALIGN4`).
+- **Vector payloads (`7,156 B`):** uniform `uint16_t` payload length headers with 4-byte aligned sub-fields (`FIPS_KAT_ALIGN4`).
 
 | ID | Algorithm | Schema | Size (B) |
 | :-: | :--- | :--- | --: |
@@ -80,10 +80,10 @@ The combined ROM blob (`kFipsKatRomBlob`, `sizeof(fips_kat_rom_blob_t)`) is **7,
 | 26 | CTR_DRBG AES-256 (SP 800-90A Sec. 11.3) | `drbg_kat_data_t` | 472 |
 | 27 | Entropy Source SHA3-384 Conditioning | `hmac_kat_data_t` | 104 |
 | 28 | AES-256-GCM (Encrypt/Decrypt) | `aes_kat_data_t` | 192 |
-| 29 | FIPS 205 SLH-DSA-SHA2-128s / SPHINCS+-SHA2-128s-simple Verify (sparse) | `sparse_verify_kat_data_t` | 384 |
+| 29 | FIPS 205 SLH-DSA-SHA2-128s / SPHINCS+-SHA2-128s-simple Verify (PRNG + sparse) | `sparse_verify_kat_data_t` | 348 |
 | 30 | HKDF-SHA2-384 (Extract/Expand) | `hkdf_kat_data_t` | 200 |
 | 31 | SHA2-384 | `hmac_kat_data_t` | 60 |
 
 *Notes:*
 - **ID 13 (`kFipsKatAlgRsa4096`):** Combines RSA-4096 Sign and Verify in a single NIST CAVP keypair entry (`priv_key = N || D` [1,024 B], `ephemeral = e = 65537` [4 B LE], `msg = "Test message."` [13 B, `pad4=16 B`], `sig1 = S` [512 B]). ID 14 is reserved.
-- **ID 29 (`kFipsKatAlgSphincsPlusSha2_128sVerify`):** Encodes the 7,856-byte FIPS 205 `SLH-DSA-SHA2-128s` pure-mode (`ctx = ""`) signature as 17 fixed 16-byte `fips_kat_sparse_chunk_t` records (`20 B` each at 16-byte-aligned offsets, `384 B` total; 261 non-zero signature bytes / 278 non-zero bytes total), verified with `fips_kat_sparse_verify_expected_size()` and unpacked via `fips_kat_sparse_sig_unpack()`, saving 7,560 B compared to a raw 7,944 B payload.
+- **ID 29 (`kFipsKatAlgSphincsPlusSha2_128sVerify`):** Encodes the 7,856-byte FIPS 205 `SLH-DSA-SHA2-128s` pure-mode (`ctx = ""`) signature as a `xorshift32` PRNG seed (`0x2f5bbb57`) plus 15 fixed 16-byte `fips_kat_sparse_chunk_t` patch records (`20 B` each at 16-byte-aligned offsets, `348 B` total), verified with `fips_kat_sparse_verify_expected_size()` and unpacked via `fips_kat_sparse_sig_unpack()`, saving 7,596 B compared to a raw 7,944 B payload.

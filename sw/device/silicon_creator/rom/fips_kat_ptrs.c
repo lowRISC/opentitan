@@ -431,24 +431,27 @@ typedef struct fips_kat_aes_gcm256 {
 /**
  * Algorithm ID 29: SLH-DSA-SHA2-128s / SPHINCS+-SHA2-128s-simple Verify
  * Schema: `sparse_verify_kat_data_t`
- * Vector: Compact sparse FIPS 205 SLH-DSA-SHA2-128s pure-mode (`ctx = ""`)
- * vector (pk=32B, msg=1B [pad4=4B], expanded sig=7856B encoded as 17 fixed
- * 16-byte chunks at 16-byte-aligned offsets; 384 B total in ROM).
+ * Vector: Compact `xorshift32` PRNG-filled FIPS 205 SLH-DSA-SHA2-128s
+ * pure-mode (`ctx = ""`) vector (pk=32B, msg=1B [pad4=4B],
+ * rng_seed=0x2f5bbb57, expanded sig=7856B with 15 fixed 16-byte patch chunks
+ * at 16-byte-aligned offsets; 348 B total in ROM).
  */
 typedef struct fips_kat_slhdsa_sha2_128s_verify {
   uint16_t pub_key_len;
   uint16_t msg_len;
   uint16_t sig_len;
   uint16_t num_chunks;
+  uint32_t rng_seed;
   uint8_t pub_key[32];
   uint8_t msg[4];  // 1-byte message + 3B zero padding
-  fips_kat_sparse_chunk_t chunks[17];
+  fips_kat_sparse_chunk_t chunks[15];
 } fips_kat_slhdsa_sha2_128s_verify_t;
 
-OT_ASSERT_SIZE(fips_kat_slhdsa_sha2_128s_verify_t, 384);
-OT_ASSERT_MEMBER_OFFSET(fips_kat_slhdsa_sha2_128s_verify_t, pub_key, 8);
-OT_ASSERT_MEMBER_OFFSET(fips_kat_slhdsa_sha2_128s_verify_t, msg, 40);
-OT_ASSERT_MEMBER_OFFSET(fips_kat_slhdsa_sha2_128s_verify_t, chunks, 44);
+OT_ASSERT_SIZE(fips_kat_slhdsa_sha2_128s_verify_t, 348);
+OT_ASSERT_MEMBER_OFFSET(fips_kat_slhdsa_sha2_128s_verify_t, rng_seed, 8);
+OT_ASSERT_MEMBER_OFFSET(fips_kat_slhdsa_sha2_128s_verify_t, pub_key, 12);
+OT_ASSERT_MEMBER_OFFSET(fips_kat_slhdsa_sha2_128s_verify_t, msg, 44);
+OT_ASSERT_MEMBER_OFFSET(fips_kat_slhdsa_sha2_128s_verify_t, chunks, 48);
 
 /**
  * Algorithm ID 30: HKDF-SHA2-384
@@ -1982,153 +1985,138 @@ static alignas(uint32_t) const fips_kat_rom_blob_t kFipsKatRomBlob = {
                 .pub_key_len = 32,
                 .msg_len = 1,
                 .sig_len = 7856,
-                .num_chunks = 17,
+                .num_chunks = 15,
+                .rng_seed = 0x2f5bbb57u,
                 .pub_key = {
                     // Public Key (FIPS 205 SLH-DSA-SHA2-128s: PK.seed || PK.root) (32 bytes)
-                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                    0x36, 0xf2, 0xb9, 0x85, 0xdf, 0x70, 0x1a, 0x9f,
-                    0x61, 0x7d, 0xc1, 0x2a, 0xa1, 0x91, 0x16, 0x03,
+                    0xe7, 0xe0, 0x1c, 0x00, 0x07, 0x92, 0x09, 0x1c,
+                    0x43, 0xc1, 0x65, 0xe7, 0x45, 0x52, 0xfc, 0xb6,
+                    0xd3, 0x2c, 0x67, 0x0e, 0x70, 0xf5, 0xc0, 0x46,
+                    0xc8, 0x5d, 0x6b, 0xc1, 0xfe, 0x5c, 0xb4, 0xf4,
                 },
                 .msg = {
                     // Message (1 byte + 3B zero pad)
-                    0x01, 0x00, 0x00, 0x00,
+                    0x02, 0x00, 0x00, 0x00,
                 },
                 .chunks = {
                     {
                         .offset = 7136,
                         .reserved = 0,
                         .data = {
-                            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                            0x00, 0x00, 0x03, 0xf6, 0xdf, 0x03, 0xac, 0x14,
+                            0xa4, 0x07, 0x2e, 0x61, 0x69, 0x3e, 0x80, 0x9b,
+                            0x3e, 0x03, 0xcd, 0x59, 0xe8, 0x0e, 0x9a, 0x65,
                         },
                     },
                     {
-                        .offset = 7168,
+                        .offset = 7248,
                         .reserved = 0,
                         .data = {
-                            0x06, 0x87, 0x31, 0x3a, 0x43, 0xcd, 0x49, 0x97,
-                            0x81, 0xbf, 0x53, 0xb2, 0x9c, 0xc7, 0xea, 0x03,
-                        },
-                    },
-                    {
-                        .offset = 7184,
-                        .reserved = 0,
-                        .data = {
-                            0xaa, 0x5f, 0x38, 0xa3, 0x08, 0x9d, 0xd0, 0x39,
-                            0xe8, 0xc6, 0x9a, 0x65, 0x0c, 0x28, 0x8e, 0xee,
-                        },
-                    },
-                    {
-                        .offset = 7200,
-                        .reserved = 0,
-                        .data = {
-                            0xd8, 0xda, 0xd4, 0xc7, 0x51, 0xa3, 0xc1, 0xfb,
-                            0xd3, 0x0c, 0x41, 0x75, 0x1c, 0x19, 0x9d, 0x17,
+                            0xbc, 0xa4, 0x0d, 0x36, 0xe1, 0x3a, 0x50, 0xef,
+                            0x3b, 0x23, 0x35, 0xa3, 0x50, 0xb4, 0x54, 0x5b,
                         },
                     },
                     {
                         .offset = 7264,
                         .reserved = 0,
                         .data = {
-                            0x2a, 0xc8, 0xe0, 0x40, 0xaa, 0xec, 0x00, 0xc2,
-                            0x17, 0x1e, 0x6b, 0x4e, 0xb0, 0xc2, 0x7a, 0xfc,
+                            0x11, 0xc5, 0x5e, 0xa3, 0xe6, 0x8a, 0x89, 0x3b,
+                            0xae, 0xbf, 0xcc, 0x84, 0xa1, 0xa9, 0x38, 0xa5,
                         },
                     },
                     {
-                        .offset = 7296,
+                        .offset = 7280,
                         .reserved = 0,
                         .data = {
-                            0x03, 0x32, 0x9e, 0x26, 0xed, 0x3e, 0x30, 0x63,
-                            0xa1, 0xb9, 0xed, 0x45, 0x30, 0x9f, 0x74, 0x84,
+                            0xef, 0x91, 0x3c, 0x56, 0x77, 0x92, 0x4b, 0xb8,
+                            0x68, 0x1f, 0x70, 0xac, 0x48, 0x9b, 0x4e, 0x34,
                         },
                     },
                     {
                         .offset = 7344,
                         .reserved = 0,
                         .data = {
-                            0x11, 0x52, 0xca, 0xe6, 0x11, 0xdd, 0x3e, 0xc7,
-                            0xf6, 0xe5, 0xbc, 0x36, 0x81, 0x75, 0x65, 0x5e,
+                            0xb2, 0x7e, 0xab, 0x86, 0x80, 0x90, 0x1a, 0x7d,
+                            0x1c, 0xa7, 0x50, 0x13, 0xff, 0x9f, 0x62, 0x71,
                         },
                     },
                     {
                         .offset = 7360,
                         .reserved = 0,
                         .data = {
-                            0x58, 0xb0, 0xd6, 0x04, 0xb8, 0x92, 0xb6, 0x09,
-                            0x28, 0x09, 0xf6, 0x68, 0xcc, 0xe9, 0xf9, 0xc5,
+                            0x01, 0xd8, 0x43, 0x0b, 0xbf, 0x42, 0x1b, 0x34,
+                            0x45, 0xa7, 0xbc, 0x0b, 0x74, 0xb5, 0x79, 0x2d,
                         },
                     },
                     {
                         .offset = 7392,
                         .reserved = 0,
                         .data = {
-                            0x66, 0x38, 0xdc, 0x89, 0xf8, 0xfb, 0x29, 0x39,
-                            0x0e, 0xa4, 0x22, 0x07, 0xe4, 0x65, 0x25, 0x1c,
+                            0x9e, 0x5b, 0x24, 0x87, 0x04, 0x18, 0x00, 0x6f,
+                            0xbf, 0xf4, 0xf3, 0xe7, 0x44, 0x7c, 0x99, 0x7a,
                         },
                     },
                     {
                         .offset = 7408,
                         .reserved = 0,
                         .data = {
-                            0x5a, 0xc5, 0x60, 0xe9, 0x4c, 0x34, 0xc3, 0xb0,
-                            0x6f, 0x48, 0x99, 0xc3, 0x22, 0xb0, 0x89, 0x46,
+                            0xbf, 0xd6, 0xc2, 0x39, 0x98, 0xf9, 0x90, 0x0a,
+                            0xda, 0x1e, 0x88, 0x7d, 0x35, 0xde, 0xea, 0x49,
                         },
                     },
                     {
                         .offset = 7424,
                         .reserved = 0,
                         .data = {
-                            0xcd, 0xd4, 0xcd, 0xc5, 0x77, 0x98, 0x14, 0x3a,
-                            0x4d, 0x6e, 0x8e, 0x88, 0x97, 0x0c, 0x7f, 0x84,
+                            0x45, 0xa5, 0x88, 0x79, 0x73, 0xed, 0xf5, 0x3f,
+                            0xc8, 0xc9, 0xf9, 0x5b, 0x43, 0x6b, 0xcf, 0x9b,
                         },
                     },
                     {
-                        .offset = 7456,
+                        .offset = 7440,
                         .reserved = 0,
                         .data = {
-                            0x13, 0x99, 0x54, 0x13, 0x46, 0x0d, 0x70, 0xfb,
-                            0xa0, 0x30, 0x69, 0x38, 0x08, 0xbd, 0x07, 0x27,
+                            0xb2, 0x15, 0x37, 0xd2, 0x71, 0x19, 0xfb, 0xdb,
+                            0x34, 0x28, 0x98, 0xe5, 0xd8, 0x6e, 0x85, 0x2c,
                         },
                     },
                     {
                         .offset = 7472,
                         .reserved = 0,
                         .data = {
-                            0x3f, 0xa4, 0xcc, 0x39, 0xc1, 0x72, 0x79, 0x8a,
-                            0x58, 0xb8, 0x4a, 0x28, 0xb1, 0x46, 0xda, 0xe3,
-                        },
-                    },
-                    {
-                        .offset = 7552,
-                        .reserved = 0,
-                        .data = {
-                            0xc4, 0xa8, 0x9e, 0x67, 0x04, 0x19, 0xe8, 0xc4,
-                            0x15, 0x45, 0x2c, 0x2b, 0xe3, 0xd6, 0xf0, 0x58,
-                        },
-                    },
-                    {
-                        .offset = 7584,
-                        .reserved = 0,
-                        .data = {
-                            0xc5, 0x7f, 0x0c, 0x50, 0x5e, 0x87, 0xa5, 0xec,
-                            0xe6, 0x61, 0xc3, 0x30, 0x28, 0x47, 0x4e, 0x41,
-                        },
-                    },
-                    {
-                        .offset = 7600,
-                        .reserved = 0,
-                        .data = {
-                            0x17, 0xe2, 0x1e, 0x5a, 0x93, 0x37, 0x41, 0x17,
-                            0x3a, 0x81, 0xd8, 0x98, 0x40, 0x8d, 0x12, 0x15,
+                            0x0c, 0xe6, 0x4a, 0xfc, 0x84, 0x3c, 0x0c, 0xc9,
+                            0x5b, 0xd9, 0x73, 0x64, 0x4b, 0x42, 0x7c, 0x90,
                         },
                     },
                     {
                         .offset = 7616,
                         .reserved = 0,
                         .data = {
-                            0xc9, 0x1f, 0x87, 0x2d, 0xd1, 0x8b, 0x84, 0xbd,
-                            0x1e, 0x70, 0xfa, 0xc9, 0xe1, 0xe0, 0x3d, 0x08,
+                            0x20, 0x5a, 0x26, 0x65, 0x69, 0x94, 0x47, 0xe0,
+                            0xcc, 0x74, 0x83, 0x25, 0x4c, 0xf9, 0x15, 0x22,
+                        },
+                    },
+                    {
+                        .offset = 7632,
+                        .reserved = 0,
+                        .data = {
+                            0x2a, 0x0b, 0xfa, 0xfe, 0xbe, 0xe8, 0x28, 0xd0,
+                            0x75, 0xd7, 0x1c, 0x50, 0x90, 0xbb, 0x70, 0xbf,
+                        },
+                    },
+                    {
+                        .offset = 7648,
+                        .reserved = 0,
+                        .data = {
+                            0x69, 0xfa, 0x51, 0xd7, 0x8e, 0xbc, 0x64, 0xf4,
+                            0xe1, 0x26, 0x26, 0x0b, 0xc9, 0x29, 0xf8, 0x30,
+                        },
+                    },
+                    {
+                        .offset = 7696,
+                        .reserved = 0,
+                        .data = {
+                            0xd7, 0x4a, 0x2b, 0x97, 0x9c, 0xaa, 0x90, 0x5d,
+                            0x31, 0xa2, 0xf0, 0x57, 0x43, 0x46, 0x65, 0xac,
                         },
                     },
                 },
