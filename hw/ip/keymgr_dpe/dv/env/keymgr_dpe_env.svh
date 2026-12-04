@@ -29,6 +29,14 @@ class keymgr_dpe_env extends cip_base_env #(
                                                          cfg.keymgr_dpe_ctrl_vif)) begin
       `uvm_fatal(get_full_name(), "Could not get keymgr_dpe_ctrl_vif from uvm_config_db.")
     end
+
+    // For vertical reuse, the interfaces that carry the request/response ports should live in the
+    // top-level wrapper interface (keymgr_dpe_if). tb.sv sets only keymgr_dpe_if in the config DB;
+    // the environment retrieves it and assigns the vif handle of each agent from it. This makes it
+    // easy to instantiate the environment at chip level and reuse the block-level scoreboard.
+    //
+    // Set the interface handle for the KMAC device agent.
+    cfg.m_kmac_agent_cfg.vif = cfg.keymgr_dpe_vif.u_kmac_app_if;
   endfunction
 
   function void connect_phase(uvm_phase phase);
