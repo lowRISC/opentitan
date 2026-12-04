@@ -17,3 +17,20 @@ filegroup(
         ":sk_mldsa.pkcs8.der",
     ],
 )
+
+pkg_files(
+    name = "dev_files",
+    testonly = True,
+    srcs = [
+        ":ca_data",
+    ],
+)
+
+pkg_filegroup(
+    name = "dev_pkg",
+    testonly = True,
+    srcs = [
+        ":dev_files",
+    ],
+    prefix = "fake_keys",
+)
