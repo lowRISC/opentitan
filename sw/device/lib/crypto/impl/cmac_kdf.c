@@ -34,6 +34,20 @@ static status_t check_zero_byte(const otcrypto_const_byte_buf_t *buffer) {
   return OTCRYPTO_OK;
 }
 
+/**
+ * CMAC context cleanup guard.
+ */
+OT_USED static void cmac_ctx_shred(otcrypto_cmac_context_t *ctx) {
+  hardened_memshred(ctx->data, kOtcryptoCmacCtxStructWords);
+}
+
+/**
+ * Derived key block cleanup guard.
+ */
+OT_USED static void key_block_shred(uint32_t (*block)[kAesBlockNumWords]) {
+  hardened_memshred(*block, kAesBlockNumWords);
+}
+
 otcrypto_status_t otcrypto_cmac_kdf(
     const otcrypto_blinded_key_t *key_derivation_key,
     const otcrypto_const_byte_buf_t *label,
@@ -123,10 +137,8 @@ otcrypto_status_t otcrypto_cmac_kdf(
   // [i]_2 is the binary representation of the counter value
   // [L]_2 is the binary representation of the required bit length
   // The counter value is updated within the loop.
-  uint32_t tag_data[kAesBlockNumWords];
-
   for (uint32_t i = 0; i < num_iterations; i++) {
-    otcrypto_cmac_context_t ctx;
+    otcrypto_cmac_context_t ctx __attribute__((cleanup(cmac_ctx_shred)));
     HARDENED_TRY(otcrypto_cmac_init(&ctx, key_derivation_key));
     uint32_t counter_be = __builtin_bswap32(i + 1);
     otcrypto_const_byte_buf_t counter_be_buf = OTCRYPTO_MAKE_BUF(
@@ -144,6 +156,8 @@ otcrypto_status_t otcrypto_cmac_kdf(
                           (const unsigned char *const)&required_bit_len,
                           sizeof(required_bit_len));
     HARDENED_TRY(otcrypto_cmac_update(&ctx, &required_bit_len_buf));
+    uint32_t tag_data[kAesBlockNumWords]
+        __attribute__((cleanup(key_block_shred)));
     otcrypto_word32_buf_t tag_buf =
         OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, kAesBlockNumWords);
     HARDENED_TRY(otcrypto_cmac_final(&ctx, &tag_buf));
@@ -153,10 +167,12 @@ otcrypto_status_t otcrypto_cmac_kdf(
       words_to_copy = required_word_len - words_written;
     }
 
-    uint32_t mask_data[kAesBlockNumWords];
+    uint32_t mask_data[kAesBlockNumWords]
+        __attribute__((cleanup(key_block_shred)));
     hardened_memshred(mask_data, words_to_copy);
 
-    uint32_t share0_data[kAesBlockNumWords];
+    uint32_t share0_data[kAesBlockNumWords]
+        __attribute__((cleanup(key_block_shred)));
     HARDENED_TRY(hardened_xor(tag_data, mask_data, words_to_copy, share0_data));
 
     HARDENED_TRY(keyblob_write_shares(
@@ -167,8 +183,6 @@ otcrypto_status_t otcrypto_cmac_kdf(
   }
   HARDENED_CHECK_EQ(words_written, required_word_len);
   HARDENED_CHECK_GT(words_written, 0);
-
-  hardened_memshred(tag_data, kAesBlockNumWords);
 
   output_key_material->checksum =
       otcrypto_integrity_blinded_checksum(output_key_material);
