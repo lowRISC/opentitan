@@ -130,6 +130,7 @@ module tb;
     .CC2(dut.chip_if.dios[top_earlgrey_pkg::DioPadCc2]),
 `endif
     .RRAM_ANALOG(dut.chip_if.dios[top_earlgrey_pkg::DioPadRramAnalog]),
+    .AST_MISC(dut.chip_if.dios[top_earlgrey_pkg::DioPadAstMisc]),
 
     // Muxed Pads
     .SPI_HOST_D0(dut.chip_if.mios[top_earlgrey_pkg::MioPadSpiHostD0]),
