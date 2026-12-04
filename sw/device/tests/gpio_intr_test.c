@@ -34,7 +34,7 @@ static dif_uart_t uart0;
 static dif_rv_plic_t plic;
 // The pins of each GPIO instance in the order the host walks them. Must match
 // the CW340 pads (valid_cw340) of each instance in MIO_PADS of
-// sw/host/tests/chip/gpio/src/fpga_pads.rs.
+// sw/host/tests/chip/gpio/src/pads.rs.
 static const uint32_t kExpectedIntrGpio0[] = {14, 15, 27, 29};
 static const uint32_t kExpectedIntrGpio1[] = {12, 13, 14, 15, 16, 17,
                                               22, 25, 26, 27, 28};

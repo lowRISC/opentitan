@@ -259,7 +259,7 @@ uint32_t pinmux_testutils_get_testable_gpios_mask(dt_gpio_t gpio) {
 #if defined(OPENTITAN_IS_EARLGREY)
 // A list specifying which pads are driven by other devices on the CW340 and
 // thus should not be driven by GPIO tests. The opposite of this table is in
-// sw/host/tests/chip/gpio/src/fpga_pads.rs.
+// sw/host/tests/chip/gpio/src/pads.rs.
 static const dt_pad_t kCw340BoardDrivenPads[] = {
     // HyperDebug JTAG.
     kDtPadIoa0,

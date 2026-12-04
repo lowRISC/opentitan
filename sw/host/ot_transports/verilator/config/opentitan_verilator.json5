@@ -18,6 +18,17 @@
       { "name": "IOR12", "alias_of": "12" },
       { "name": "IOR13", "alias_of": "13" },
 
+      { "name": "IOA2", "alias_of": "14" },
+      { "name": "IOA3", "alias_of": "15" },
+
+      { "name": "IOC10", "alias_of": "16" },
+      { "name": "IOC11", "alias_of": "17" },
+      { "name": "IOC12", "alias_of": "18" },
+
+      { "name": "IOR0", "alias_of": "19" },
+      { "name": "IOR1", "alias_of": "20" },
+      { "name": "IOR2", "alias_of": "21" },
+
       // SW_STRAPs
       { "name": "IOC0", "alias_of": "22" },
       { "name": "IOC1", "alias_of": "23" },
@@ -43,8 +54,14 @@
       "alias_of": "0"
     }
   ],
+  // Pads the GPIO DPI model can drive and sense. The alias_of numbers above
+  // are the DPI bit indices, to be kept in sync with
+  // hw/top_earlgrey/rtl/padring_verilator.sv
   "gpios": [
     "Iob6", "Iob7", "Iob8", "Iob9", "Iob10", "Iob11", "Iob12",
     "Ior5", "Ior6", "Ior7", "Ior10", "Ior11", "Ior12", "Ior13",
+    "Ioa2", "Ioa3",
+    "Ioc10", "Ioc11", "Ioc12",
+    "Ior0", "Ior1", "Ior2",
   ]
 }
