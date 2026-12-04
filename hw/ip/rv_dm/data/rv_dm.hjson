@@ -365,8 +365,9 @@
     {
       name: "RV_DM.DBG.PROGBUF",
       desc: '''
-                The DMI implements the program buffer, with all registers
-                progbuf0 - progbuf15 usable
+                The DMI implements the program buffer with 8 registers,
+                progbuf0 to progbuf7. Accesses to progbuf8 to progbuf15 read
+                as zero and ignore writes.
              '''
     },
     {
