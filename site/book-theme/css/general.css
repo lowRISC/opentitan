@@ -208,6 +208,10 @@ table thead tr {
 table tbody tr:nth-child(2n) {
     background: var(--table-alternate-bg);
 }
+/* Tables with more visible cell borders */
+table.dim-table td {
+    border-color: var(--table-border-dim-color);
+}
 
 
 blockquote {

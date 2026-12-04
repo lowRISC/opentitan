@@ -85,7 +85,7 @@ def render_operand_table(operands: List[Operand],
 def render_encoding_header() -> str:
     '''Generate the encoding table header'''
     parts = []
-    parts.append('<table style="font-size: 75%">')
+    parts.append('<table class="dim-table" style="font-size: 75%">')
     parts.append('<tr>')
     parts.append('<td></td>')
     for bit in range(31, -1, -1):
