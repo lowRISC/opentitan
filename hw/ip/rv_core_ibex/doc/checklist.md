@@ -88,8 +88,8 @@ Security      | [SEC_CM_IMPLEMENTED][]       | Done        |
 Security      | [SEC_CM_RND_CNST][]          | Done        |
 Security      | [SEC_CM_NON_RESET_FLOPS][]   | Done        |
 Security      | [SEC_CM_SHADOW_REGS][]       | Done        |
-Security      | [SEC_CM_RTL_REVIEWED][]      | N/A         |
-Security      | [SEC_CM_COUNCIL_REVIEWED][]  | N/A         |
+Security      | [SEC_CM_RTL_REVIEWED][]      | Waived      |
+Security      | [SEC_CM_COUNCIL_REVIEWED][]  | Waived      |
 
 [SEC_CM_ASSETS_LISTED]:    ../../../../doc/project_governance/checklist/README.md#sec_cm_assets_listed
 [SEC_CM_IMPLEMENTED]:      ../../../../doc/project_governance/checklist/README.md#sec_cm_implemented
@@ -126,7 +126,7 @@ Review        | [REVIEW_SW_ERRATA][]    | Not Started |
 ## Verification Checklist
 
 Ibex verification is tracked in the [Ibex documentation](https://ibex-core.readthedocs.io/en/latest/03_reference/verification_stages.html).
-Ibex is at **V2S**.
+Ibex is at **V2**.
 
 Features specific to rv_core_ibex do not have block-level verification.
 Top-level testing suffices for these, see the [rv_core_ibex DV document](../dv/README.md) for more details.
