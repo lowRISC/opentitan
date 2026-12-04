@@ -33,7 +33,7 @@ rom_error_t rom_ext_verify(const manifest_t *manifest, char slot_id,
   const manifest_ext_spx_key_t *ext_spx_key;
   const manifest_ext_spx_signature_t *ext_spx_signature;
   // Initialized to NULL so that the absent-extension case passes a NULL
-  // signature to `owner_verify`, which rejects it.  Taking the address of
+  // signature to `owner_verify`, which rejects it. Taking the address of
   // `ext_spx_signature->signature` unconditionally would offset an
   // indeterminate pointer and defeat that check.
   const sigverify_spx_signature_t *spx_signature = NULL;
@@ -110,8 +110,8 @@ rom_error_t rom_ext_verify(const manifest_t *manifest, char slot_id,
   }
 
   // This is given that we are expected to perform redundant checks on
-  // `flash_exec` and `isfb_check_count`. This is also the reason why don't use
-  // `HARDENED_RETURN_IF_ERROR` in the `owner_verify` and `isfb_boot_request`
-  // calls.
+  // `flash_exec` and `isfb_check_count`. This is also the reason why we don't
+  // use `HARDENED_RETURN_IF_ERROR` in the `owner_verify` and
+  // `isfb_boot_request` calls.
   return kErrorOk;
 }

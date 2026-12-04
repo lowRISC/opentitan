@@ -15,18 +15,18 @@ extern "C" {
 #endif  // __cplusplus
 
 /**
- * Verify the the next boot stage according to the owner configuration.
+ * Verify the next boot stage according to the owner configuration.
  *
  * @param manifest Pointer to the manifest being examined.
  * @param slot_id Name of the slot being examined ('A', 'B' or 0).  This
  *                parameter controls the "verify" debug print, but is not used
  *                for any verification purpose.
  * @param boot_data Pointer to the boot_data struct.
- * @param flash_exec[out] Redundant check word for image validity.
+ * @param[out] flash_exec Redundant check word for image validity.
  * @param keyring A list of valid owner Application keys.
- * @param verify_key[out] Key selected for verification.
+ * @param[out] verify_key Key selected for verification.
  * @param owner_config The owner configuration.
- * @param isfb_check_count[out] The number of checks performed by ISFB (if
+ * @param[out] isfb_check_count The number of checks performed by ISFB (if
  *                              present).
  * @return kErrorOk or a validation error.
  */
