@@ -484,20 +484,23 @@ module otp_ctrl_part_buf
       // Idle state. We basically wait for integrity and consistency check
       // triggers in this state.
       IdleSt: begin
-        // Disable integrity and consistency checks for zeroized partitions.
-        if (mubi8_test_false_strict(is_zeroized)) begin
-          if (integ_chk_req_i) begin
-            if (Info.hw_digest) begin
-              state_d = IntegDigClrSt;
-            // In case there is nothing to check we can just
-            // acknowledge the request right away, without going to the
-            // integrity check.
-            end else begin
-              integ_chk_ack_o = 1'b1;
-            end
-          end else if (cnsty_chk_req_i && mubi8_test_false_strict(zer_trig_i)) begin
+        if (integ_chk_req_i) begin
+          // Only perform the integrity check if the partition is not marked
+          // as zeroized.
+          if (Info.hw_digest && mubi8_test_false_strict(is_zeroized)) begin
+            state_d = IntegDigClrSt;
+          end else begin
+            integ_chk_ack_o = 1'b1;
+          end
+        end else if (cnsty_chk_req_i) begin
+          // Only perform the consistency check if the partition is not marked
+          // as zeroized and not in the process of being zeroized.
+          if (mubi8_test_false_strict(is_zeroized) &&
+              mubi8_test_false_strict(zer_trig_i)) begin
             state_d = CnstyReadSt;
             cnt_clr = 1'b1;
+          end else begin
+            cnsty_chk_ack_o = 1'b1;
           end
         end
       end
