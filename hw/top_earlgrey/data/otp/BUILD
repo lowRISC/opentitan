@@ -73,22 +73,19 @@ otp_json(
                 # real chip.
                 "CREATOR_SW_CFG_RMA_SPIN_EN": otp_hex(CONST.HARDENED_TRUE),
                 "CREATOR_SW_CFG_RMA_SPIN_CYCLES": "10",
-                # Entropy source health check default values. This needs to be
-                # populated when `CREATOR_SW_CFG_RNG_EN` is set to true.
+                # ENTROPY_SRC configuration default values. This needs to be
+                # populated when `CREATOR_SW_CFG_RNG_BOOT/FIPS_CONFIG_DIGEST` is
+                # programmed.
+                "CREATOR_SW_CFG_RNG_CONF": otp_hex(0x00960960),
+                "CREATOR_SW_CFG_RNG_HEALTH_TEST_WINDOWS": otp_hex(0x01800200),
                 "CREATOR_SW_CFG_RNG_REPCNT_THRESHOLDS": otp_hex(0xffffffff),
                 "CREATOR_SW_CFG_RNG_REPCNTS_THRESHOLDS": otp_hex(0xffffffff),
                 "CREATOR_SW_CFG_RNG_ADAPTP_HI_THRESHOLDS": otp_hex(0xffffffff),
                 "CREATOR_SW_CFG_RNG_ADAPTP_LO_THRESHOLDS": otp_hex(0x0),
                 "CREATOR_SW_CFG_RNG_ADAPTPS_THRESHOLDS": otp_hex(0xffffffff),
-                "CREATOR_SW_CFG_RNG_BUCKET_THRESHOLDS": otp_hex(0xffffffff),
-                "CREATOR_SW_CFG_RNG_MARKOV_HI_THRESHOLDS": otp_hex(0xffffffff),
-                "CREATOR_SW_CFG_RNG_MARKOV_LO_THRESHOLDS": otp_hex(0x0),
-                "CREATOR_SW_CFG_RNG_EXTHT_HI_THRESHOLDS": otp_hex(0xffffffff),
-                "CREATOR_SW_CFG_RNG_EXTHT_LO_THRESHOLDS": otp_hex(0x0),
-                "CREATOR_SW_CFG_RNG_BOOT_ALERT_THRESHOLD": otp_hex(0xfffd0002),
-                "CREATOR_SW_CFG_RNG_FIPS_ALERT_THRESHOLD": otp_hex(0xfffd0002),
-                "CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST": otp_hex(0xd775bbdc),
-                "CREATOR_SW_CFG_RNG_FIPS_CONFIG_DIGEST": otp_hex(0xd775bbdc),
+                "CREATOR_SW_CFG_RNG_ALERT_THRESHOLD": otp_hex(0x00020002),
+                "CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST": otp_hex(0x620fc83d),
+                "CREATOR_SW_CFG_RNG_FIPS_CONFIG_DIGEST": otp_hex(0x0c9f2612),
             },
         ),
     ],

@@ -195,6 +195,14 @@
                     size: "4"
                 }
                 {
+                    name: "CREATOR_SW_CFG_RNG_CONF",
+                    size: "4",
+                }
+                {
+                    name: "CREATOR_SW_CFG_RNG_HEALTH_TEST_WINDOWS",
+                    size: "4",
+                }
+                {
                     name: "CREATOR_SW_CFG_RNG_REPCNT_THRESHOLDS",
                     size: "4"
                 }
@@ -215,31 +223,7 @@
                     size: "4"
                 }
                 {
-                    name: "CREATOR_SW_CFG_RNG_BUCKET_THRESHOLDS",
-                    size: "4"
-                }
-                {
-                    name: "CREATOR_SW_CFG_RNG_MARKOV_HI_THRESHOLDS",
-                    size: "4"
-                }
-                {
-                    name: "CREATOR_SW_CFG_RNG_MARKOV_LO_THRESHOLDS",
-                    size: "4"
-                }
-                {
-                    name: "CREATOR_SW_CFG_RNG_EXTHT_HI_THRESHOLDS",
-                    size: "4"
-                }
-                {
-                    name: "CREATOR_SW_CFG_RNG_EXTHT_LO_THRESHOLDS",
-                    size: "4"
-                }
-                {
-                    name: "CREATOR_SW_CFG_RNG_BOOT_ALERT_THRESHOLD",
-                    size: "4"
-                }
-                {
-                    name: "CREATOR_SW_CFG_RNG_FIPS_ALERT_THRESHOLD",
+                    name: "CREATOR_SW_CFG_RNG_ALERT_THRESHOLD",
                     size: "4"
                 }
                 {
