@@ -76,6 +76,14 @@
   // TODO: Update cover_reg_top hier file to accommodate JTAG DTM, DM CSRs and debug mem TL
   // interfaces.
 
+  // CheriotSupport set in the testbench.
+  build_modes: [
+    {
+      name: cheriot
+      build_opts: ["+define+RV_DM_CHERIOT_SUPPORT=1"]
+    }
+  ]
+
   // List of test specifications.
   tests: [
     {
@@ -316,6 +324,13 @@
     {
       name: rv_dm_stress_all_with_rand_reset
       reseed: 20
+    }
+    {
+      name: rv_dm_cheriot_access_register
+      uvm_test_seq: rv_dm_cheriot_access_register_vseq
+      build_mode: cheriot
+      run_opts: ["+en_scb=0"]
+      reseed: 3
     }
   ]
 
