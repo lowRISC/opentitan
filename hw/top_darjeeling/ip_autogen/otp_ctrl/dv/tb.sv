@@ -48,7 +48,8 @@ module tb;
   wire otp_macro_pkg::otp_ast_req_t ast_req;
   wire [7:0] otp_obs_o;
 
-  tlul_pkg::tl_d2h_t prim_tl_o;
+  wire tlul_pkg::tl_h2d_t tl_h2d, prim_tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h, prim_tl_d2h;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
@@ -61,8 +62,18 @@ module tb;
                sram_if[NumSramKeyReqSlots](.clk(clk), .rst_n(rst_n));
   push_pull_if #(.DeviceDataWidth(OTBN_DATA_SIZE)) otbn_if(.clk(clk), .rst_n(rst_n));
 
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
-  tl_if prim_tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
+  tl_if prim_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (prim_tl_h2d),
+    .d2h  (prim_tl_d2h)
+  );
 
   otp_ctrl_if otp_ctrl_if(.clk_i(clk), .rst_ni(rst_n));
 
@@ -107,8 +118,8 @@ module tb;
     .edn_o                      (edn_if[0].req ),
     .edn_i                      ({edn_if[0].ack, edn_if[0].d_data}),
     // bus interfaces
-    .core_tl_i                  (tl_if.h2d  ),
-    .core_tl_o                  (tl_if.d2h  ),
+    .core_tl_i                  (tl_h2d     ),
+    .core_tl_o                  (tl_d2h     ),
     // interrupt
     .intr_otp_operation_done_o  (intr_otp_operation_done),
     .intr_otp_error_o           (intr_otp_error),
@@ -171,8 +182,8 @@ module tb;
       .otp_o(otp_ctrl_macro_rsp),
       .cfg_i('0),
       .cfg_rsp_o(),
-      .prim_tl_i(prim_tl_if.h2d),
-      .prim_tl_o(prim_tl_if.d2h),
+      .prim_tl_i(prim_tl_h2d),
+      .prim_tl_o(prim_tl_d2h),
       .scanmode_i (otp_ctrl_if.scanmode_i),
       .scan_rst_ni (otp_ctrl_if.scan_rst_ni),
       .scan_en_i (otp_ctrl_if.scan_en_i),

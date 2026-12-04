@@ -22,11 +22,20 @@ module tb;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
+
 % if is_cip:
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
 % if has_interrupts:
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
 % endif
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
 % endif
 % for agent in env_agents:
   ${agent}_if ${agent}_if();
@@ -46,8 +55,8 @@ module tb;
 % if is_cip:
     .rst_ni               (rst_n    )${"," if is_cip else ""}
 
-    .tl_i                 (tl_if.h2d),
-    .tl_o                 (tl_if.d2h)${"," if has_alerts or num_edn else ""}
+    .tl_i                 (tl_h2d),
+    .tl_o                 (tl_d2h)${"," if has_alerts or num_edn else ""}
   % if has_alerts:
     .alert_rx_i           (alert_rx ),
     .alert_tx_o           (alert_tx )${"," if num_edn else ""}

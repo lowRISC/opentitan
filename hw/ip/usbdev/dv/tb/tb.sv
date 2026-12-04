@@ -83,12 +83,20 @@ module tb;
   wire usb_ref_val;
   wire usb_ref_pulse;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   // interfaces
   clk_rst_if aon_clk_rst_if(.clk(aon_clk), .rst_n(aon_rst_n));
   clk_rst_if usbdev_clk_rst_if(.clk(usb_clk), .rst_n(usb_rst_n));
   clk_rst_if host_clk_rst_if(.clk(host_clk), .rst_n(host_rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
-  tl_if tl_if(.clk(usb_clk), .rst_n(usb_rst_n));
+  tl_if tl_if (
+    .clk  (usb_clk),
+    .rst_n(usb_rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
   // This interface models a physical USB connection to a host/USBDPI model.
   usb20_if usb20_if(.clk_i(host_clk), .rst_ni(host_rst_n), .usb_vbus(usb_vbus),
   .usb_p(usb_p), .usb_n(usb_n));
@@ -121,8 +129,8 @@ module tb;
     .clk_aon_i            (aon_clk    ),
     .rst_aon_ni           (aon_rst_n  ),
 
-    .tl_i                 (tl_if.h2d  ),
-    .tl_o                 (tl_if.d2h  ),
+    .tl_i                 (tl_h2d     ),
+    .tl_o                 (tl_d2h     ),
 
     .alert_rx_i           (alert_rx   ),
     .alert_tx_o           (alert_tx   ),

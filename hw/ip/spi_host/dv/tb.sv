@@ -39,10 +39,18 @@ module tb;
   passthrough_req_t             passthrough_i;
   passthrough_rsp_t             passthrough_o;
 
+  wire tlul_pkg::tl_h2d_t       tl_h2d;
+  wire tlul_pkg::tl_d2h_t       tl_d2h;
+
   // interfaces
   clk_rst_if   clk_rst_if(.clk(clk), .rst_n(rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(.pins(interrupts));
-  tl_if        tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
   spi_if       spi_if(.rst_n(rst_n), .sio(sio));
   spi_passthrough_if       spi_passthrough_if(.rst_n(rst_n));
 
@@ -56,8 +64,8 @@ module tb;
     .rst_ni               (rst_n),
 
     // tl i/f
-    .tl_i                 (tl_if.h2d),
-    .tl_o                 (tl_if.d2h),
+    .tl_i                 (tl_h2d),
+    .tl_o                 (tl_d2h),
     // alerts
     .alert_rx_i           (alert_rx),
     .alert_tx_o           (alert_tx),

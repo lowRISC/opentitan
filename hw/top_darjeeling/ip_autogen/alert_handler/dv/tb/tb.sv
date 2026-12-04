@@ -19,12 +19,20 @@ module tb;
   wire [NUM_MAX_ESC_SEV-1:0]    esc_en;
   wire [NUM_CRASHDUMP-1:0]      crashdump;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   rst_shadowed_if rst_shadowed_if(.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
   pins_if #(NUM_CRASHDUMP) crashdump_if(crashdump);
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
   alert_handler_if alert_handler_if(.clk(clk), .rst_n(rst_n));
   esc_if       esc_device_if [NUM_ESCS](.clk(clk), .rst_n(rst_n));
   esc_probe_if probe_if[NUM_ESCS](.clk(clk), .rst_n(rst_n));
@@ -77,8 +85,8 @@ module tb;
     .rst_shadowed_ni      ( rst_shadowed_n),
     .clk_edn_i            ( edn_clk       ),
     .rst_edn_ni           ( edn_rst_n     ),
-    .tl_i                 ( tl_if.h2d     ),
-    .tl_o                 ( tl_if.d2h     ),
+    .tl_i                 ( tl_h2d        ),
+    .tl_o                 ( tl_d2h        ),
     .intr_classa_o        ( interrupts[0] ),
     .intr_classb_o        ( interrupts[1] ),
     .intr_classc_o        ( interrupts[2] ),
