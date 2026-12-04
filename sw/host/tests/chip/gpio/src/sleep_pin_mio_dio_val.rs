@@ -13,7 +13,7 @@ use opentitanlib::io::gpio::PullMode;
 use opentitanlib::test_utils::init::InitializeTest;
 use opentitanlib::uart::console::UartConsole;
 
-use fpga_pads::{MIO_PADS, is_valid_pad};
+use pads::{MIO_PADS, is_valid_pad};
 
 #[derive(Debug, Parser)]
 struct Opts {

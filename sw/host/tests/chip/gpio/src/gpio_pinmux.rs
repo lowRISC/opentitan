@@ -173,13 +173,13 @@ fn read_all_verify(
 }
 
 fn get_config(transport: &TransportWrapper, instance: u8) -> Config {
-    // For EG every GPIO pin can only reach one pad, see fpga_pads::GPIO_PIN_PADS.
+    // For EG every GPIO pin can only reach one pad, see pads::GPIO_PIN_PADS.
     // Use the pads of the transport that the instance reaches.
     let mut input = HashMap::new();
     let mut output = HashMap::new();
     for name in transport.gpios().iter() {
         let pad = PinmuxMioOut::from_str(name).unwrap();
-        match fpga_pads::gpio_pin_of_pad(pad) {
+        match pads::gpio_pin_of_pad(pad) {
             Some((i, pin)) if i == instance => {
                 input.insert(
                     peripheral_in(instance, pin),
