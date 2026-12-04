@@ -191,7 +191,8 @@ The TAP selection logic also clears the sampled `lc_hw_debug_en` whenever any of
 This ensures that the sampled `lc_hw_debug_en` value does not survive a life cycle transition.
 For `lc_hw_debug_clr`, see [HW_DEBUG_CLR](../../../../ip/lc_ctrl/doc/theory_of_operation.md#hw_debug_clr) in the life cycle controller documentation.
 
-Finally, note that there is secondary gating on the `rv_dm` and DFT TAPs that is always consuming live `lc_hw_debug_en` and `lc_dft_en` signals for added protection.
+Finally, note that there is secondary gating on the DFT TAP that is always consuming the live `lc_dft_en` signal for added protection.
+The `rv_dm` TAP only uses the sampled `lc_hw_debug_en`, and `rv_dm` gates its bus side with the live `lc_hw_debug_en`.
 
 See also [rv_dm documentation](../../../../ip/rv_dm/doc/theory_of_operation.md#non-debug-module-reset-support).
 % endif
