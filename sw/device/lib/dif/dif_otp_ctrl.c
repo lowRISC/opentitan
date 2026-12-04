@@ -1032,7 +1032,7 @@ dif_result_t dif_otp_ctrl_get_digest(const dif_otp_ctrl_t *otp,
 dif_result_t dif_otp_ctrl_read_blocking(const dif_otp_ctrl_t *otp,
                                         dif_otp_ctrl_partition_t partition,
                                         uint32_t address, uint32_t *buf,
-                                        size_t len) {
+                                        size_t len_in_words) {
   if (otp == NULL || partition >= ARRAYSIZE(kPartitions) || buf == NULL) {
     return kDifBadArg;
   }
@@ -1045,13 +1045,15 @@ dif_result_t dif_otp_ctrl_read_blocking(const dif_otp_ctrl_t *otp,
     return kDifUnaligned;
   }
 
-  if (address + len >= kPartitions[partition].len) {
+  if (address >= kPartitions[partition].len ||
+      len_in_words >
+          (kPartitions[partition].len - address) / sizeof(uint32_t)) {
     return kDifOutOfRange;
   }
 
   uint32_t reg_offset = OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET +
                         kPartitions[partition].start_addr + address;
   mmio_region_memcpy_from_mmio32(otp->base_addr, reg_offset, buf,
-                                 len * sizeof(uint32_t));
+                                 len_in_words * sizeof(uint32_t));
   return kDifOk;
 }
