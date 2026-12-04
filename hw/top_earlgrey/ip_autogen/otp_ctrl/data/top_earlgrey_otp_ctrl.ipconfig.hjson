@@ -1440,7 +1440,7 @@
           items:
           [
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE0
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE0
               size: 4
               isdigest: false
               iszer: false
@@ -1451,8 +1451,8 @@
               offset: 1152
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY0
-              size: 64
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT0
+              size: 48
               isdigest: false
               iszer: false
               ismubi: false
@@ -1462,7 +1462,7 @@
               offset: 1156
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE1
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE1
               size: 4
               isdigest: false
               iszer: false
@@ -1470,21 +1470,21 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1220
+              offset: 1204
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY1
-              size: 64
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT1
+              size: 48
               isdigest: false
               iszer: false
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1224
+              offset: 1208
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE2
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE2
               size: 4
               isdigest: false
               iszer: false
@@ -1492,21 +1492,21 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1288
+              offset: 1256
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY2
-              size: 64
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT2
+              size: 48
               isdigest: false
               iszer: false
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1292
+              offset: 1260
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE3
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE3
               size: 4
               isdigest: false
               iszer: false
@@ -1514,11 +1514,22 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1356
+              offset: 1308
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY3
-              size: 64
+              name: ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT3
+              size: 48
+              isdigest: false
+              iszer: false
+              ismubi: false
+              iskeymgr_creator: false
+              iskeymgr_owner: false
+              inv_default: 0
+              offset: 1312
+            }
+            {
+              name: ROT_CREATOR_AUTH_CODESIGN_RESERVED
+              size: 224
               isdigest: false
               iszer: false
               ismubi: false
@@ -1526,138 +1537,6 @@
               iskeymgr_owner: false
               inv_default: 0
               offset: 1360
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE0
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1424
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0
-              size: 32
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1428
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG0
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1460
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE1
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1464
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1
-              size: 32
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1468
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG1
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1500
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE2
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1504
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2
-              size: 32
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1508
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG2
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1540
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE3
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1544
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3
-              size: 32
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1548
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG3
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1580
             }
             {
               name: ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH
@@ -1684,11 +1563,13 @@
           ]
           desc:
             '''
-            This OTP partition is used to store four P-256 keys
-            and four Sphincs+ keys. The partition requires 464
-            bytes of software visible storage. The partition is
-            locked at manufacturing time to protect against
-            malicious write attempts.
+            This OTP partition stores four unified 52-byte root
+            key commitment slots (4-byte hardened key type plus
+            48-byte SHA-384 H_root commitment), 224 bytes of
+            zero-filled reserved space preserving the 464-byte
+            partition size, and a 32-byte SHA-256 block integrity
+            hash. The partition is locked at manufacturing time to
+            protect against malicious write attempts.
             '''
           iskeymgr_creator: false
           iskeymgr_owner: false
@@ -1712,7 +1593,7 @@
           items:
           [
             {
-              name: ROT_CREATOR_AUTH_STATE_ECDSA_KEY0
+              name: ROT_CREATOR_AUTH_STATE_ROOT_KEY0
               size: 4
               isdigest: false
               iszer: false
@@ -1723,7 +1604,7 @@
               offset: 1624
             }
             {
-              name: ROT_CREATOR_AUTH_STATE_ECDSA_KEY1
+              name: ROT_CREATOR_AUTH_STATE_ROOT_KEY1
               size: 4
               isdigest: false
               iszer: false
@@ -1734,7 +1615,7 @@
               offset: 1628
             }
             {
-              name: ROT_CREATOR_AUTH_STATE_ECDSA_KEY2
+              name: ROT_CREATOR_AUTH_STATE_ROOT_KEY2
               size: 4
               isdigest: false
               iszer: false
@@ -1745,7 +1626,7 @@
               offset: 1632
             }
             {
-              name: ROT_CREATOR_AUTH_STATE_ECDSA_KEY3
+              name: ROT_CREATOR_AUTH_STATE_ROOT_KEY3
               size: 4
               isdigest: false
               iszer: false
@@ -1756,8 +1637,8 @@
               offset: 1636
             }
             {
-              name: ROT_CREATOR_AUTH_STATE_SPX_KEY0
-              size: 4
+              name: ROT_CREATOR_AUTH_STATE_RESERVED
+              size: 16
               isdigest: false
               iszer: false
               ismubi: false
@@ -1765,39 +1646,6 @@
               iskeymgr_owner: false
               inv_default: 0
               offset: 1640
-            }
-            {
-              name: ROT_CREATOR_AUTH_STATE_SPX_KEY1
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1644
-            }
-            {
-              name: ROT_CREATOR_AUTH_STATE_SPX_KEY2
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1648
-            }
-            {
-              name: ROT_CREATOR_AUTH_STATE_SPX_KEY3
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1652
             }
             {
               name: ROT_CREATOR_AUTH_STATE_DIGEST

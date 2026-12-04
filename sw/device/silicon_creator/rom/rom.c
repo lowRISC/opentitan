@@ -359,29 +359,34 @@ static rom_error_t rom_verify(const manifest_t *manifest, uint32_t *nvm_exec) {
 
   // Load secure boot keys from OTP into RAM.
   HARDENED_RETURN_IF_ERROR(sigverify_otp_keys_init(&sigverify_ctx));
-  // ECDSA key.
-  const ecdsa_p256_public_key_t *ecdsa_key = NULL;
-  HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_key_get(
-      &sigverify_ctx,
-      sigverify_ecdsa_p256_key_id_get(&manifest->ecdsa_public_key), lc_state,
-      &ecdsa_key));
-  // SPX+ key.
+  // Copy candidate Tier-0 ECDSA public key to SRAM (prevents TOCTOU against
+  // NVM) and authenticate against unified 52-byte OTP root commitment slots.
+  ecdsa_p256_public_key_t root_ecdsa_sram;
+  memcpy(&root_ecdsa_sram, &manifest->ecdsa_public_key,
+         sizeof(root_ecdsa_sram));
+  const ecdsa_p256_public_key_t *ecdsa_key = &root_ecdsa_sram;
+  sigverify_spx_key_t root_spx_sram;
   const sigverify_spx_key_t *spx_key = NULL;
-  sigverify_spx_config_id_t spx_config = 0;
+  sigverify_spx_config_id_t spx_config = (sigverify_spx_config_id_t)0;
   const sigverify_spx_signature_t *spx_signature = NULL;
   uint32_t sigverify_spx_en = sigverify_spx_verify_enabled(lc_state);
   if (launder32(sigverify_spx_en) != kSigverifySpxDisabledOtp) {
+    HARDENED_CHECK_NE(sigverify_spx_en, kSigverifySpxDisabledOtp);
     const manifest_ext_spx_key_t *ext_spx_key;
     HARDENED_RETURN_IF_ERROR(manifest_ext_get_spx_key(manifest, &ext_spx_key));
-    HARDENED_RETURN_IF_ERROR(sigverify_spx_key_get(
-        &sigverify_ctx, sigverify_spx_key_id_get(&ext_spx_key->key), lc_state,
-        &spx_key, &spx_config));
+    memcpy(&root_spx_sram, &ext_spx_key->key, sizeof(root_spx_sram));
+    HARDENED_RETURN_IF_ERROR(sigverify_spx_root_key_verify(
+        &sigverify_ctx, &root_ecdsa_sram, &root_spx_sram, lc_state, &spx_config,
+        NULL, NULL));
+    spx_key = &root_spx_sram;
     const manifest_ext_spx_signature_t *ext_spx_signature;
     HARDENED_RETURN_IF_ERROR(
         manifest_ext_get_spx_signature(manifest, &ext_spx_signature));
     spx_signature = &ext_spx_signature->signature;
   } else {
     HARDENED_CHECK_EQ(sigverify_spx_en, kSigverifySpxDisabledOtp);
+    HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_root_key_verify(
+        &sigverify_ctx, &root_ecdsa_sram, lc_state, NULL, NULL));
   }
 
   // Measure ROM_EXT and portions of manifest via SHA256 digest.
