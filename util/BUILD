@@ -39,6 +39,7 @@ py_binary(
 py_binary(
     name = "build_info",
     srcs = ["build_info.py"],
+    deps = [":version_file"],
 )
 
 py_test(
@@ -47,23 +48,29 @@ py_test(
         "build_info.py",
         "build_info_test.py",
     ],
+    imports = ["."],
+    deps = [":version_file"],
 )
 
 py_binary(
     name = "cryptolib_build_info",
     srcs = ["cryptolib_build_info.py"],
+    deps = [":version_file"],
 )
 
 py_binary(
     name = "regtool",
     srcs = ["regtool.py"],
     deps = [
+        ":version_file",
         "//util/reggen:countermeasure",
+        "//util/reggen:gen_cfg_md",
         "//util/reggen:gen_cheader",
         "//util/reggen:gen_dv",
         "//util/reggen:gen_fpv",
         "//util/reggen:gen_html",
         "//util/reggen:gen_json",
+        "//util/reggen:gen_md",
         "//util/reggen:gen_rtl",
         "//util/reggen:gen_rust",
         "//util/reggen:gen_sec_cm_testplan",
@@ -71,6 +78,7 @@ py_binary(
         "//util/reggen:gen_tock",
         "//util/reggen:ip_block",
         "//util/reggen:systemrdl_exporter",
+        "//util/reggen:vendor_specific",
         "//util/reggen:version",
         requirement("tabulate"),
     ],
@@ -83,6 +91,7 @@ py_binary(
         "//util/make_new_dif:tpl_files",
     ],
     deps = [
+        ":autogen_banner",
         ":repo_top",
         "//util/make_new_dif:ip",
         requirement("hjson"),
@@ -138,8 +147,15 @@ py_binary(
 )
 
 py_library(
+    name = "autogen_banner",
+    srcs = ["autogen_banner.py"],
+    imports = ["."],
+)
+
+py_library(
     name = "version_file",
     srcs = ["version_file.py"],
+    imports = ["."],
 )
 
 py_library(
