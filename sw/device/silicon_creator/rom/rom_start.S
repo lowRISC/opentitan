@@ -428,12 +428,15 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
 
 .L_entropy_enable:
   // The following sequence enables the minimum level of entropy required to
-  // initialize memory scrambling, as well as the entropy distribution network.
-  li a0, TOP_ENTROPY_SRC_BASE_ADDR
+  // initialize memory scrambling, as well as EDN0 distributing countermeasure
+  // entropy.
 
+  // Enable ENTROPY_SRC.
+  li a0, TOP_ENTROPY_SRC_BASE_ADDR
   li t0, (MULTIBIT_ASM_BOOL4_TRUE << ENTROPY_SRC_MODULE_ENABLE_MODULE_ENABLE_OFFSET)
   sw t0, ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET(a0)
 
+  // Enable CSRNG.
   li a0, TOP_CSRNG_BASE_ADDR
   li t0, (MULTIBIT_ASM_BOOL4_TRUE << CSRNG_CTRL_ENABLE_OFFSET) | \
          (MULTIBIT_ASM_BOOL4_TRUE << CSRNG_CTRL_SW_APP_ENABLE_OFFSET) | \
@@ -442,6 +445,32 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
          (MULTIBIT_ASM_BOOL4_FALSE << CSRNG_CTRL_FIPS_FORCE_ENABLE_OFFSET)
   sw t0, CSRNG_CTRL_REG_OFFSET(a0)
 
+  // If CREATOR_SW_CFG_RNG_EN is not kHardenedBoolTrue, partially override the
+  // boot-mode instantiate command of EDN0 to run EDN0 in fully deterministic
+  // mode to de-risk bring-up and provisioning tests.
+  li  a0, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
+           OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
+  lw  t0, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET(a0)
+  li  t2, HARDENED_BOOL_TRUE
+  beq t0, t2, .L_edn0_boot_ins_cmd_skip
+
+  li  a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
+           OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
+  lw  t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET(a1)
+  li  t3, HARDENED_BOOL_TRUE
+  bne t1, t3, .L_edn0_boot_ins_cmd
+  unimp
+  unimp
+  unimp
+  unimp
+.L_edn0_boot_ins_cmd:
+  li  a0, TOP_EDN0_BASE_ADDR
+  li  t0, ((EDN_BOOT_INS_CMD_REG_RESVAL & ~(0xf << 8)) | \
+            (MULTIBIT_ASM_BOOL4_TRUE << 8))
+  sw  t0, EDN_BOOT_INS_CMD_REG_OFFSET(a0)
+.L_edn0_boot_ins_cmd_skip:
+
+  // Enable EDN0.
   li a0, TOP_EDN0_BASE_ADDR
   li t0, (MULTIBIT_ASM_BOOL4_TRUE << EDN_CTRL_EDN_ENABLE_OFFSET) | \
          (MULTIBIT_ASM_BOOL4_TRUE << EDN_CTRL_BOOT_REQ_MODE_OFFSET) | \

@@ -71,17 +71,23 @@ TEST_F(LockTest, IsLocked) {
 class SetModeTest : public DifEdnTest {};
 
 TEST_F(SetModeTest, BadArgs) {
-  EXPECT_DIF_BADARG(dif_edn_set_boot_mode(nullptr));
+  EXPECT_DIF_BADARG(dif_edn_set_boot_mode(nullptr, {}));
   EXPECT_DIF_BADARG(dif_edn_set_auto_mode(nullptr, {}));
 }
 
 TEST_F(SetModeTest, Boot) {
+  dif_edn_boot_params_t boot_params = {
+      .boot_ins_cmd = EDN_BOOT_INS_CMD_REG_RESVAL,
+      .boot_gen_cmd = EDN_BOOT_GEN_CMD_REG_RESVAL,
+  };
   EXPECT_READ32(EDN_REGWEN_REG_OFFSET, 1);
+  EXPECT_WRITE32(EDN_BOOT_INS_CMD_REG_OFFSET, boot_params.boot_ins_cmd);
+  EXPECT_WRITE32(EDN_BOOT_GEN_CMD_REG_OFFSET, boot_params.boot_gen_cmd);
   EXPECT_MASK32(EDN_CTRL_REG_OFFSET,
                 {
                     {EDN_CTRL_BOOT_REQ_MODE_OFFSET, 0xf, kMultiBitBool4True},
                 });
-  EXPECT_DIF_OK(dif_edn_set_boot_mode(&edn_));
+  EXPECT_DIF_OK(dif_edn_set_boot_mode(&edn_, boot_params));
 }
 
 TEST_F(SetModeTest, Auto) {
@@ -185,7 +191,7 @@ TEST_F(SetModeTest, Auto) {
 TEST_F(SetModeTest, Locked) {
   EXPECT_READ32(EDN_REGWEN_REG_OFFSET, 0);
   EXPECT_READ32(EDN_REGWEN_REG_OFFSET, 0);
-  EXPECT_EQ(dif_edn_set_boot_mode(&edn_), kDifLocked);
+  EXPECT_EQ(dif_edn_set_boot_mode(&edn_, {}), kDifLocked);
   EXPECT_EQ(dif_edn_set_auto_mode(&edn_, {}), kDifLocked);
 }
 

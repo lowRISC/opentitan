@@ -69,6 +69,11 @@ static void configure_otbn(void) {
 
 // configure the entropy complex
 static status_t entropy_config(unsigned int round) {
+  // Default boot-time request mode parameters.
+  dif_edn_boot_params_t edn_boot_params = {
+      .boot_ins_cmd = EDN_BOOT_INS_CMD_REG_RESVAL,
+      .boot_gen_cmd = EDN_BOOT_GEN_CMD_REG_RESVAL,
+  };
   // EDN params with high values for glen so we don't have to reseed.
   dif_edn_auto_params_t edn_params0 = edn_testutils_auto_params_build(
       true, /*res_itval=*/32, /*glen_val=*/4095);
@@ -85,7 +90,7 @@ static status_t entropy_config(unsigned int round) {
 
   if (round == 1) {
     // Enable EDN1 (the one connected to OTBN RND) in boot-time request mode.
-    CHECK_DIF_OK(dif_edn_set_boot_mode(&edn1));
+    CHECK_DIF_OK(dif_edn_set_boot_mode(&edn1, edn_boot_params));
     CHECK_DIF_OK(dif_edn_configure(&edn1));
     EDN_TESTUTILS_WAIT_FOR_STATUS(&edn1, kDifEdnSmStateBootGenAckWait, true,
                                   kEdnBootModeTimeout);
@@ -113,7 +118,7 @@ static status_t entropy_config(unsigned int round) {
     CHECK_DIF_OK(dif_entropy_src_configure(&entropy_src, entropy_src_config,
                                            kDifToggleEnabled));
     // Enable EDN0 in boot-time request mode.
-    CHECK_DIF_OK(dif_edn_set_boot_mode(&edn0));
+    CHECK_DIF_OK(dif_edn_set_boot_mode(&edn0, edn_boot_params));
     CHECK_DIF_OK(dif_edn_configure(&edn0));
     EDN_TESTUTILS_WAIT_FOR_STATUS(&edn0, kDifEdnSmStateBootGenAckWait, true,
                                   kEdnBootModeTimeout);

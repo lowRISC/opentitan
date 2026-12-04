@@ -47,12 +47,20 @@ dif_result_t dif_edn_is_locked(const dif_edn_t *edn, bool *is_locked) {
   return kDifOk;
 }
 
-dif_result_t dif_edn_set_boot_mode(const dif_edn_t *edn) {
+dif_result_t dif_edn_set_boot_mode(const dif_edn_t *edn,
+                                   dif_edn_boot_params_t config) {
   if (edn == NULL) {
     return kDifBadArg;
   }
   DIF_RETURN_IF_ERROR(check_locked(edn));
 
+  // Configure the boot instantiate and generate commands.
+  mmio_region_write32(edn->base_addr, EDN_BOOT_INS_CMD_REG_OFFSET,
+                      config.boot_ins_cmd);
+  mmio_region_write32(edn->base_addr, EDN_BOOT_GEN_CMD_REG_OFFSET,
+                      config.boot_gen_cmd);
+
+  // Enable boot-time request mode. This does not yet enable the EDN.
   uint32_t reg = mmio_region_read32(edn->base_addr, EDN_CTRL_REG_OFFSET);
   reg = bitfield_field32_write(reg, EDN_CTRL_BOOT_REQ_MODE_FIELD,
                                kMultiBitBool4True);

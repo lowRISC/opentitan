@@ -15,13 +15,15 @@ extern "C" {
 #endif
 
 /**
- * Compare the CRC32 of the configuration registers with the boot-time / bypass
- * mode or FIPS / CC compliant value in OTP if the OTP value is programmed,
- * i.e., non zero.
+ * Compares the CRC32 of the ENTROPY_SRC configuration registers with the
+ * boot-time / bypass mode or FIPS / CC compliant value in OTP if the OTP value
+ * is programmed, i.e., non zero. In addition, unconditionally verifies the
+ * BOOT_INS_CMD register of EDN0 when the CREATOR_SW_CFG_RNG_EN OTP value is set
+ * to `kHardenedBoolTrue`.
  *
  * This function does not check the CRC32 in TEST_UNLOCKED* life cycle states to
- * allow a test program to configure the entropy src before transitioning to
- * other life cycle states.
+ * allow a test program to configure the ENTROPY_SRC block before transitioning
+ * to other life cycle states.
  *
  * @param lc_state Life cycle state of the device.
  * @param boot_mode Whether the configuration should be checked against the
@@ -35,9 +37,11 @@ rom_error_t rnd_health_config_check(lifecycle_state_t lc_state,
 /**
  * Returns a random word from the RISC-V Ibex core wrapper.
  *
- * Requires the CREATOR_SW_CFG_RNG_EN OTP value set to `kHardenedBoolTrue`
- * in order to enable the use of entropy, otherwise it only returns the current
- * value of the MCYCLE CSR register.
+ * Requires EDN0 and CSRNG to be enabled and running. Requires the
+ * CREATOR_SW_CFG_RNG_EN OTP value set to `kHardenedBoolTrue` in order to enable
+ * the use of entropy, otherwise it only returns the sum of a value from a
+ * deterministic random number stream and the current value of the MCYCLE CSR
+ * register.
  *
  * @returns MCYCLE CSR + entropy value.
  */

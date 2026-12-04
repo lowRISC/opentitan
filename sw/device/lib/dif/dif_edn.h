@@ -121,6 +121,24 @@ typedef struct dif_edn_auto_params {
 } dif_edn_auto_params_t;
 
 /**
+ * Boot-mode EDN module configuration parameters.
+ */
+typedef struct dif_edn_boot_params {
+  /**
+   * CSRNG instantiate command material. Note that values other than 0 for the
+   * clen field are not suppported by the hardware. For details, refer to the
+   * EDN and CSRNG documentation.
+   */
+  uint32_t boot_ins_cmd;
+  /**
+   * CSRNG generate command material. Note that values other than 0 for the clen
+   * field are not suppported by the hardware. For details, refer to the EDN and
+   * CSRNG documentation.
+   */
+  uint32_t boot_gen_cmd;
+} dif_edn_boot_params_t;
+
+/**
  * EDN Status flags.
  */
 typedef enum dif_edn_status {
@@ -352,16 +370,19 @@ OT_WARN_UNUSED_RESULT
 dif_result_t dif_edn_is_locked(const dif_edn_t *edn, bool *is_locked);
 
 /**
- * Enables the EDN in boot-time mode.
+ * Configures the EDN in boot-time mode.
  *
+ * This function does not actually enable the EDN.
  * Each call to this function should be sequenced with a call to
  * `dif_edn_stop()`.
  *
  * @param edn An EDN handle.
+ * @param config Boot-time request mode configuration parameters.
  * @return The result of the operation.
  */
 OT_WARN_UNUSED_RESULT
-dif_result_t dif_edn_set_boot_mode(const dif_edn_t *edn);
+dif_result_t dif_edn_set_boot_mode(const dif_edn_t *edn,
+                                   dif_edn_boot_params_t config);
 
 /**
  * Enables the EDN in auto refresh mode.
