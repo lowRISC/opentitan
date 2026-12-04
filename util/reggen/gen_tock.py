@@ -214,7 +214,7 @@ def gen_field_definitions(
 
     for field in fields:
         if field.auto_split:
-            for sub_field_id in range(field.bits.lsb, field.bits.width()):
+            for sub_field_id in range(field.bits.lsb, field.bits.msb + 1):
                 genout(fieldout, "\n{} OFFSET({}) NUMBITS({}) [],",
                        "{}_{}".format(field.name.upper(),
                                       sub_field_id), sub_field_id, 1)
