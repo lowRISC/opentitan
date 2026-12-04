@@ -87,7 +87,7 @@ def render_encoding(mnemonic: str,
                     e2o: Dict[int, str]) -> str:
     '''Generate a table displaying an instruction encoding'''
     parts = []
-    parts.append('<table style="font-size: 75%">')
+    parts.append('<table class="dim-table" style="font-size: 75%">')
     parts.append('<tr>')
     parts.append('<td></td>')
     for bit in range(31, -1, -1):
