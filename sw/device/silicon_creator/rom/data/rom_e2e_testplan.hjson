@@ -1077,6 +1077,8 @@
               - Clock jitter
                 - `CREATOR_SW_CFG_JITTER_EN`: `kMultiBitBool4False` disables, all other values
                   enables. `CREATOR_SW_CFG_AST_INIT_EN` must also be `kMultiBitBool4True` to enable.
+                - Verify `JITTER_REGWEN` is unlocked and `JITTER_ENABLE` matches OTP across deep
+                  sleep (hardware reset when disabled, or re-enabled by ROM when enabled).
               - Entropy complex
                 - Entryop_src, csrng, and edn must be configured at boot mode.
               - ePMP
@@ -1095,6 +1097,10 @@
         "rom_e2e_asm_init_prod",
         "rom_e2e_asm_init_prod_end",
         "rom_e2e_asm_init_rma",
+      ]
+      bazel: [
+        "//sw/device/silicon_creator/rom/e2e/clkmgr:jitter_disabled_test",
+        "//sw/device/silicon_creator/rom/e2e/clkmgr:jitter_enabled_test",
       ]
     }
 

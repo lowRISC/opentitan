@@ -282,8 +282,8 @@
       desc: '''Verify the frequency measurement through deep sleep.
 
             Enable clock cycle counts. Put the chip in deep sleep. Upon wakeup reset the
-            clock measurements should be off, but the recoverable fault status should not
-            be cleared.
+            clock measurements should be off, and the recoverable fault status should be
+            cleared.
             '''
       stage: V2
       si_stage: SV3
@@ -296,8 +296,14 @@
         "CLKMGR.MEAS_CTRL.USB",
         "CLKMGR.MEAS_CTRL.RECOV_ERR",
       ]
-      tests: ["chip_sw_ast_clk_outputs"]
-      bazel: ["//sw/device/tests:ast_clk_outs_test"]
+      tests: [
+        "chip_sw_ast_clk_outputs",
+        "chip_sw_clkmgr_rstmgr_deep_sleep",
+      ]
+      bazel: [
+        "//sw/device/tests:ast_clk_outs_test",
+        "//sw/device/tests:clkmgr_rstmgr_deep_sleep_test",
+      ]
     }
     {
       name: chip_sw_clkmgr_sleep_frequency
