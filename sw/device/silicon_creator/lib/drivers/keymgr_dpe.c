@@ -514,13 +514,71 @@ rom_error_t sc_keymgr_dpe_advance_dpe_context(
 }
 
 /**
- * Write into the lock register for the UDS.
+ * Write and verify the lock register for the primary UDS root key.
  */
-void sc_keymgr_dpe_lock_uds(void) {
+rom_error_t sc_keymgr_dpe_lock_uds(void) {
   SEC_MMIO_ASSERT_WRITE_INCREMENT(kScKeymgrDPESecMmioLockUds, 1);
   sec_mmio_write32(
       sc_keymgr_dpe_base() + KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET,
       kMultiBitBool4True << KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET);
+
+  // Writing `kMultiBitBool4True` must always read back as `kMultiBitBool4True`,
+  // anything else is a fault.
+  uint32_t lock = bitfield_field32_read(
+      abs_mmio_read32(sc_keymgr_dpe_base() +
+                      KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET),
+      KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_FIELD);
+  if (launder32(lock) != kMultiBitBool4True) {
+    return kErrorKeymgrInternal;
+  }
+  HARDENED_CHECK_EQ(lock, kMultiBitBool4True);
+  return kErrorOk;
+}
+
+/**
+ * Write and verify the lock register for the secondary root key.
+ */
+rom_error_t sc_keymgr_dpe_lock_secondary_root_key(void) {
+  abs_mmio_write32(sc_keymgr_dpe_base() +
+                       KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET,
+                   kMultiBitBool4True
+                       << KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_OFFSET);
+
+  // Writing `kMultiBitBool4True` must always read back as `kMultiBitBool4True`,
+  // anything else is a fault.
+  uint32_t lock = bitfield_field32_read(
+      abs_mmio_read32(sc_keymgr_dpe_base() +
+                      KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET),
+      KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_FIELD);
+  if (launder32(lock) != kMultiBitBool4True) {
+    return kErrorKeymgrInternal;
+  }
+  HARDENED_CHECK_EQ(lock, kMultiBitBool4True);
+  return kErrorOk;
+}
+
+/**
+ * Verify both primary UDS and secondary root key reload locks are engaged.
+ */
+rom_error_t sc_keymgr_dpe_check_uds_locked(void) {
+  uint32_t primary_lock = bitfield_field32_read(
+      abs_mmio_read32(sc_keymgr_dpe_base() +
+                      KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET),
+      KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_FIELD);
+  if (launder32(primary_lock) != kMultiBitBool4True) {
+    return kErrorKeymgrInternal;
+  }
+  HARDENED_CHECK_EQ(primary_lock, kMultiBitBool4True);
+
+  uint32_t secondary_lock = bitfield_field32_read(
+      abs_mmio_read32(sc_keymgr_dpe_base() +
+                      KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET),
+      KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_FIELD);
+  if (launder32(secondary_lock) != kMultiBitBool4True) {
+    return kErrorKeymgrInternal;
+  }
+  HARDENED_CHECK_EQ(secondary_lock, kMultiBitBool4True);
+  return kErrorOk;
 }
 
 /**

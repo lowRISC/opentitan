@@ -467,14 +467,42 @@ rom_error_t sc_keymgr_dpe_advance_dpe_context(
     sc_keymgr_dpe_advance_data_t adv_data);
 
 /**
- * Locks the load uds operation until the next reset.
+ * Locks the load UDS (primary root key) operation until the next reset.
  *
- * When this function is called then the function "sc_keymgr_dpe_load_uds" will
- * generate an error as the uds is locked. This lock can only be released by
- * resetting the device.
+ * Once called, `sc_keymgr_dpe_load_uds` will generate an error because
+ * `LOAD_ROOT_KEY_LOCK` is latched until reset. Reads back the lock register
+ * to defend against fault injection skipping the write.
  *
+ * @return `kErrorOk` if the lock reads back as `kMultiBitBool4True`,
+ * `kErrorKeymgrInternal` otherwise.
  */
-void sc_keymgr_dpe_lock_uds(void);
+OT_WARN_UNUSED_RESULT
+rom_error_t sc_keymgr_dpe_lock_uds(void);
+
+/**
+ * Locks the load secondary root key operation until the next reset.
+ *
+ * Writes `kMultiBitBool4True` to `LOAD_SECONDARY_ROOT_KEY_LOCK` and reads it
+ * back to defend against fault injection skipping the write.
+ *
+ * @return `kErrorOk` if the lock reads back as `kMultiBitBool4True`,
+ * `kErrorKeymgrInternal` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sc_keymgr_dpe_lock_secondary_root_key(void);
+
+/**
+ * Checks that both `LOAD_ROOT_KEY_LOCK` and `LOAD_SECONDARY_ROOT_KEY_LOCK`
+ * read back as `kMultiBitBool4True`.
+ *
+ * Intended for redundant pre-boot verification (`rom_pre_boot_check()`) to
+ * defend against a single-glitch call skip bypassing UDS locking.
+ *
+ * @return `kErrorOk` if both lock registers read back as `kMultiBitBool4True`,
+ * `kErrorKeymgrInternal` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sc_keymgr_dpe_check_uds_locked(void);
 
 /**
  * Enforces the software binding as the only advance input until the next reset.
