@@ -99,7 +99,14 @@ py_binary(
     imports = ["."],
     deps = [
         requirement("hjson"),
-        requirement("pycryptodome"),
+    ],
+)
+
+py_test(
+    name = "gen_otp_rot_auth_json_unittest",
+    srcs = ["gen_otp_rot_auth_json_unittest.py"],
+    deps = [
+        ":gen-otp-rot-auth-json",
     ],
 )
 

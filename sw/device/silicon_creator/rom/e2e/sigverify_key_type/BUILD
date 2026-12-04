@@ -21,21 +21,21 @@ load("//rules:rom_e2e.bzl", "maybe_skip_in_ci")
 load("@bazel_skylib//lib:dicts.bzl", "dicts")
 load(
     ":key_type.bzl",
-    "ecdsa_exit_failure",
-    "ecdsa_exit_success",
-    "spx_exit_failure",
-    "spx_exit_success",
+    "cross_slot_exit_failure",
+    "cross_slot_exit_success",
+    "root_exit_failure",
+    "root_exit_success",
 )
 
 package(default_visibility = ["//visibility:public"])
 
-# Expected exit signatures for ECDSA keys against different LC states.
-ECDSA_ALLOWED_IN_LC_STATES = {
+# Expected exit signatures for matched unified root slots across LC states.
+ROOT_ALLOWED_IN_LC_STATES = {
     "exit_failure": dicts.add(
         {
             key.ecdsa.name: dicts.add(
                 {
-                    lc_state: ecdsa_exit_failure(lc_state_val, key)
+                    lc_state: root_exit_failure(lc_state_val, key)
                     for lc_state, lc_state_val in get_lc_items()
                 },
             )
@@ -46,7 +46,7 @@ ECDSA_ALLOWED_IN_LC_STATES = {
         {
             key.ecdsa.name: dicts.add(
                 {
-                    lc_state: ecdsa_exit_success(lc_state_val, key)
+                    lc_state: root_exit_success(lc_state_val, key)
                     for lc_state, lc_state_val in get_lc_items()
                 },
             )
@@ -55,59 +55,47 @@ ECDSA_ALLOWED_IN_LC_STATES = {
     ),
 }
 
-# Expected exit signatures for SPX keys against different LC states.
-SPX_ALLOWED_IN_LC_STATES = {
-    "exit_failure": dicts.add(
-        {
-            key.spx.name: dicts.add(
-                {
-                    lc_state: spx_exit_failure(lc_state_val, key)
-                    for lc_state, lc_state_val in get_lc_items()
-                },
-            )
-            for key in ECDSA_SPX_KEY_STRUCTS
-        },
-    ),
-    "exit_success": dicts.add(
-        {
-            key.spx.name: dicts.add(
-                {
-                    lc_state: spx_exit_success(lc_state_val, key)
-                    for lc_state, lc_state_val in get_lc_items()
-                },
-            )
-            for key in ECDSA_SPX_KEY_STRUCTS
-        },
-    ),
+# Expected exit signatures for cross-slot mixing (PROD ECDSA + non-PROD SPX).
+CROSS_SLOT_LC_STATES = {
+    "exit_failure": {
+        lc_state: cross_slot_exit_failure(lc_state_val)
+        for lc_state, lc_state_val in get_lc_items()
+    },
+    "exit_success": {
+        lc_state: cross_slot_exit_success(lc_state_val)
+        for lc_state, lc_state_val in get_lc_items()
+    },
 }
 
-# ECDSA key type tests. All tests use a PROD SPX key which is valid across all
-# LC states.
-KEY_TYPE_ECDSA_TESTS = [
+# Unified atomic root key-type tests: pair matched (key.ecdsa, key.spx) from the
+# same 52-byte OTP root slot (Slot 0 TEST, Slot 1 DEV, Slot 2 PROD).
+KEY_TYPE_ROOT_TESTS = [
     {
-        "name": "ecdsa_{}".format(key.ecdsa.name),
-        "exit_failure": ECDSA_ALLOWED_IN_LC_STATES["exit_failure"][key.ecdsa.name],
-        "exit_success": ECDSA_ALLOWED_IN_LC_STATES["exit_success"][key.ecdsa.name],
+        "name": "root_{}".format(key.ecdsa.name),
+        "exit_failure": ROOT_ALLOWED_IN_LC_STATES["exit_failure"][key.ecdsa.name],
+        "exit_success": ROOT_ALLOWED_IN_LC_STATES["exit_success"][key.ecdsa.name],
         "ecdsa_key": {key.ecdsa.label: key.ecdsa.name},
-        "spx_key": {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
-    }
-    for key in ECDSA_SPX_KEY_STRUCTS
-]
-
-# SPX key type tests. All tests use a PROD ECDSA key which is valid across all
-# LC states.
-KEY_TYPE_SPX_TESTS = [
-    {
-        "name": "spx_{}".format(key.spx.name),
-        "exit_failure": SPX_ALLOWED_IN_LC_STATES["exit_failure"][key.spx.name],
-        "exit_success": SPX_ALLOWED_IN_LC_STATES["exit_success"][key.spx.name],
-        "ecdsa_key": {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
         "spx_key": {key.spx.label: key.spx.name},
     }
     for key in ECDSA_SPX_KEY_STRUCTS
 ]
 
-KEY_TYPE_TESTS = KEY_TYPE_ECDSA_TESTS + KEY_TYPE_SPX_TESTS
+# Negative cross-slot mixing tests: pair PROD ECDSA (Slot 2) with a different
+# slot's SPX key (Slot 0 TEST or Slot 1 DEV); atomic `H_root` must reject with
+# `BAD_ECDSA_KEY` in every SPX-enabled lifecycle state.
+KEY_TYPE_CROSS_SLOT_TESTS = [
+    {
+        "name": "cross_slot_prod_ecdsa_{}_spx".format(key.spx.name),
+        "exit_failure": CROSS_SLOT_LC_STATES["exit_failure"],
+        "exit_success": CROSS_SLOT_LC_STATES["exit_success"],
+        "ecdsa_key": {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
+        "spx_key": {key.spx.label: key.spx.name},
+    }
+    for key in ECDSA_SPX_KEY_STRUCTS
+    if key.spx.name != "prod_key_0"
+]
+
+KEY_TYPE_TESTS = KEY_TYPE_ROOT_TESTS + KEY_TYPE_CROSS_SLOT_TESTS
 
 otp_json(
     name = "otp_json_enable_spx",
@@ -125,7 +113,14 @@ otp_json(
     otp_image(
         name = "otp_img_sigverify_key_type_{}".format(lc_state),
         src = "//hw/top_earlgrey/data/otp:otp_json_{}".format(lc_state),
-        overlays = STD_OTP_OVERLAYS + [
+        overlays = STD_OTP_OVERLAYS + (
+            ["//sw/device/silicon_creator/rom/keys/fake/otp:json_rot_keys_hybrid_spx"] if lc_state in [
+                "dev",
+                "prod",
+                "prod_end",
+                "rma",
+            ] else []
+        ) + [
             ":otp_json_enable_spx",
         ],
     )
@@ -148,7 +143,7 @@ otp_json(
         fpga = fpga_params(
             exit_failure = test["exit_failure"][lc_state],
             exit_success = test["exit_success"][lc_state],
-            otp = "otp_img_sigverify_key_type_{}".format(lc_state),
+            otp = ":otp_img_sigverify_key_type_{}".format(lc_state),
             tags = maybe_skip_in_ci(lc_state_val),
         ),
         spx_key = test["spx_key"],
