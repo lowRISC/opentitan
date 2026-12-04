@@ -7,7 +7,7 @@ r"""Extract the immutable ROM_EXT section data from ELF file."""
 import logging
 import sys
 
-from Crypto.Hash import SHA256
+from Crypto.Hash import SHA384
 from elftools.elf import elffile
 
 _OTTF_START_OFFSET_SYMBOL_NAME = "_ottf_start_address"
@@ -61,7 +61,7 @@ class ImmutableSectionProcessor:
                     data_to_hash += self.size_in_bytes.to_bytes(
                         4, byteorder='little')
                     data_to_hash += section.data()
-                    self.hash = bytearray(SHA256.new(data_to_hash).digest())
+                    self.hash = bytearray(SHA384.new(data_to_hash).digest())
 
         if not self.immutable_section_idx:
             logging.error("Cannot find {} section in ROM_EXT ELF {}.".format(
@@ -91,7 +91,7 @@ class ImmutableSectionProcessor:
         if im_ext_hash[:8] == "0" * 8:
             raise ValueError("The hash value are all zeros.")
 
-        # Embed the first four bytes of `IMMUTABLE_ROM_EXT_SHA256_HASH` into
+        # Embed the first four bytes of `IMMUTABLE_ROM_EXT_SHA384_HASH` into
         # `CREATOR_MANUF_STATE`
         creator_manuf_state = (
             _PREFIX_FOR_HEX + im_ext_hash[:8]
