@@ -213,6 +213,7 @@ cc_library(
         "//sw/device/silicon_creator/lib:boot_log",
         "//sw/device/silicon_creator/lib:build_info",
         "//sw/device/silicon_creator/lib:cfi",
+        "//sw/device/silicon_creator/lib:delegation",
         "//sw/device/silicon_creator/lib:epmp_state",
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib:irq_asm",
@@ -232,6 +233,7 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
         "//sw/device/silicon_creator/lib/drivers:kmac",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
         "//sw/device/silicon_creator/lib/drivers:otp",
         "//sw/device/silicon_creator/lib/drivers:pinmux",
         "//sw/device/silicon_creator/lib/drivers:pwrmgr",
@@ -241,6 +243,7 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:sensor_ctrl",
         "//sw/device/silicon_creator/lib/drivers:uart",
         "//sw/device/silicon_creator/lib/drivers:watchdog",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
         "//sw/device/silicon_creator/lib/sigverify",
         "@rom_hooks",
     ],
@@ -463,17 +466,21 @@ cc_library(
     name = "sigverify_otp_keys",
     srcs = ["sigverify_otp_keys.c"],
     hdrs = ["sigverify_otp_keys.h"],
-    target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
         ":sigverify_key_types",
         "//hw/top:otp_ctrl_c_regs",
         "//hw/top/dt",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:memory",
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
         "//sw/device/silicon_creator/lib/drivers:otp",
         "//sw/device/silicon_creator/lib/drivers:rnd",
+        "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
     ],
 )
 
@@ -495,13 +502,14 @@ cc_library(
     hdrs = [
         "sigverify_keys_ecdsa_p256.h",
     ],
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
         ":sigverify_key_types",
         ":sigverify_otp_keys",
         "//sw/device/lib/base:macros",
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
-        "//sw/device/silicon_creator/lib/sigverify",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
         "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
     ],
 )
@@ -514,15 +522,36 @@ cc_library(
     hdrs = [
         "sigverify_keys_spx.h",
     ],
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
         ":sigverify_key_types",
         ":sigverify_otp_keys",
-        "//hw/top:otp_ctrl_c_regs",
+        "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:memory",
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
-        "//sw/device/silicon_creator/lib/sigverify",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
+        "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
         "//sw/device/silicon_creator/lib/sigverify:spx_key",
+    ],
+)
+
+cc_test(
+    name = "sigverify_otp_keys_unittest",
+    srcs = ["sigverify_otp_keys_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":sigverify_keys_ecdsa_p256",
+        ":sigverify_keys_spx",
+        ":sigverify_otp_keys",
+        "//hw/top:otp_ctrl_c_regs",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/drivers:rnd",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
+        "//sw/device/silicon_creator/lib/sigverify:spx_key",
+        "@googletest//:gtest_main",
     ],
 )
 

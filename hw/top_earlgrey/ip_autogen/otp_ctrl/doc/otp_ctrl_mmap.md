@@ -74,36 +74,22 @@ It has been generated with ./util/topgen.py -t hw/top_earlgrey/data/top_earlgrey
 |         |                           |            |              |      32bit       |                   OWNER_SW_CFG_ROM_NVM_ECC_EXC_HANDLER_EN                   |     0x41C      |     4      |
 |         |                           |            |              |      32bit       |                            OWNER_SW_CFG_RESERVED                            |     0x420      |     84     |
 |         |                           |            |              |      64bit       |              [OWNER_SW_CFG_DIGEST](#Reg_owner_sw_cfg_digest_0)              |     0x478      |     8      |
-|    3    | ROT_CREATOR_AUTH_CODESIGN |    472     |      no      |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE0                  |     0x480      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY0                     |     0x484      |     64     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE1                  |     0x4C4      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY1                     |     0x4C8      |     64     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE2                  |     0x508      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY2                     |     0x50C      |     64     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE3                  |     0x54C      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY3                     |     0x550      |     64     |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE0                   |     0x590      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0                      |     0x594      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG0                  |     0x5B4      |     4      |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE1                   |     0x5B8      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1                      |     0x5BC      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG1                  |     0x5DC      |     4      |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE2                   |     0x5E0      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2                      |     0x5E4      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG2                  |     0x604      |     4      |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE3                   |     0x608      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3                      |     0x60C      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG3                  |     0x62C      |     4      |
+|    3    | ROT_CREATOR_AUTH_CODESIGN |    472     |      no      |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE0                   |     0x480      |     4      |
+|         |                           |            |              |      32bit       |                 ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT0                  |     0x484      |     48     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE1                   |     0x4B4      |     4      |
+|         |                           |            |              |      32bit       |                 ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT1                  |     0x4B8      |     48     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE2                   |     0x4E8      |     4      |
+|         |                           |            |              |      32bit       |                 ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT2                  |     0x4EC      |     48     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_TYPE3                   |     0x51C      |     4      |
+|         |                           |            |              |      32bit       |                 ROT_CREATOR_AUTH_CODESIGN_ROOT_KEY_COMMIT3                  |     0x520      |     48     |
+|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_RESERVED                      |     0x550      |    224     |
 |         |                           |            |              |      32bit       |                ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH                |     0x630      |     32     |
 |         |                           |            |              |      64bit       | [ROT_CREATOR_AUTH_CODESIGN_DIGEST](#Reg_rot_creator_auth_codesign_digest_0) |     0x650      |     8      |
-|    4    |  ROT_CREATOR_AUTH_STATE   |     40     |      no      |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY0                      |     0x658      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY1                      |     0x65C      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY2                      |     0x660      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY3                      |     0x664      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY0                       |     0x668      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY1                       |     0x66C      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY2                       |     0x670      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY3                       |     0x674      |     4      |
+|    4    |  ROT_CREATOR_AUTH_STATE   |     40     |      no      |      32bit       |                      ROT_CREATOR_AUTH_STATE_ROOT_KEY0                       |     0x658      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ROOT_KEY1                       |     0x65C      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ROOT_KEY2                       |     0x660      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ROOT_KEY3                       |     0x664      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_RESERVED                       |     0x668      |     16     |
 |         |                           |            |              |      64bit       |    [ROT_CREATOR_AUTH_STATE_DIGEST](#Reg_rot_creator_auth_state_digest_0)    |     0x678      |     8      |
 |    5    |          HW_CFG0          |     72     |      no      |      32bit       |                                  DEVICE_ID                                  |     0x680      |     32     |
 |         |                           |            |              |      32bit       |                                 MANUF_STATE                                 |     0x6A0      |     32     |

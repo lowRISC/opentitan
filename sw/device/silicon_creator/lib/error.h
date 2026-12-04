@@ -61,6 +61,7 @@ enum module_ {
   kModuleUsb =             MODULE_CODE('U', 'S'),
   kModuleNvmCtrl =         MODULE_CODE('N', 'V'),
   kModuleRramCtrl =        MODULE_CODE('R', 'M'),
+  kModuleDelegation =      MODULE_CODE('D', 'L'),
   // clang-format on
 };
 
@@ -279,6 +280,22 @@ enum module_ {
   X(kErrorUsbBadEndpointNumber,       ERROR_(1, kModuleUsb, kInvalidArgument)), \
   \
   X(kErrorNvmCtrlInvalidInfoPage,     ERROR_(1, kModuleNvmCtrl, kInvalidArgument)), \
+  \
+  X(kErrorDelegationBadDepth,               ERROR_(1, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadCertType,            ERROR_(2, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadPolicySubsetting,    ERROR_(3, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadIdentifier,          ERROR_(4, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadVersion,             ERROR_(5, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadSlot,                ERROR_(6, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadDeviceId,            ERROR_(7, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadCreatorManufState,   ERROR_(8, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadOwnerManufState,     ERROR_(9, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadLifecycle,           ERROR_(10, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadConstraint,          ERROR_(11, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadAlgorithm,           ERROR_(12, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationBadSignature,           ERROR_(13, kModuleDelegation, kInvalidArgument)), \
+  X(kErrorDelegationOwnershipTransferDenied, ERROR_(14, kModuleDelegation, kPermissionDenied)), \
+  X(kErrorDelegationSecverRatchetDenied,    ERROR_(15, kModuleDelegation, kPermissionDenied)), \
   \
   /* This comment prevent clang from trying to format the macro. */
 

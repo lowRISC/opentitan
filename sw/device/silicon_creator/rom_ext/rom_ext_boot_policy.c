@@ -37,6 +37,16 @@ static inline rom_error_t manifest_check_rom_ext(const manifest_t *manifest) {
     return kErrorManifestBadVersionMajor;
   }
 
+  // Usage constraint selector bits 11..31 must be zero to enforce
+  // cross-protocol domain separation from delegation certificates.
+  if (launder32(manifest->usage_constraints.selector_bits &
+                ~kDelegationUsageConstraintHwMask) != 0) {
+    return kErrorDelegationBadConstraint;
+  }
+  HARDENED_CHECK_EQ(manifest->usage_constraints.selector_bits &
+                        ~kDelegationUsageConstraintHwMask,
+                    0);
+
   // Signed region must be inside the image.
   if (manifest->signed_region_end > manifest->length) {
     return kErrorManifestBadSignedRegion;

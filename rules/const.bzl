@@ -95,6 +95,7 @@ CONST = struct(
         ),
         SIGVERIFY = struct(
             BAD_RSA_SIGNATURE = 0x01535603,
+            BAD_SPX_SIGNATURE = 0x02535603,
             BAD_RSA_KEY = 0x04535603,
             BAD_ECDSA_SIGNATURE = 0x07535603,
             BAD_ECDSA_KEY = 0x09535603,
@@ -108,6 +109,7 @@ CONST = struct(
         MANIFEST = struct(
             BAD_ENTRY_POINT = 0x014d410d,
             BAD_CODE_REGION = 0x024d410d,
+            BAD_EXTENSION = 0x044d410d,
         ),
         BOOT_DATA = struct(
             NOT_FOUND = 0x0142440d,
@@ -121,8 +123,52 @@ CONST = struct(
             STRIKE_MASK = 0x624f5707,
             PRODUCT_EXP = 0x634f5707,
         ),
+        # Must match the kErrorDelegation* definitions in error.h
+        # (MODULE_CODE('D', 'L') == 0x444c).
+        DELEGATION = struct(
+            BAD_DEPTH = 0x01444c03,
+            BAD_CERT_TYPE = 0x02444c03,
+            BAD_POLICY_SUBSETTING = 0x03444c03,
+            BAD_IDENTIFIER = 0x04444c03,
+            BAD_VERSION = 0x05444c03,
+            BAD_SLOT = 0x06444c03,
+            BAD_DEVICE_ID = 0x07444c03,
+            BAD_CREATOR_MANUF_STATE = 0x08444c03,
+            BAD_OWNER_MANUF_STATE = 0x09444c03,
+            BAD_LIFECYCLE = 0x0a444c03,
+            BAD_CONSTRAINT = 0x0b444c03,
+            BAD_ALGORITHM = 0x0c444c03,
+            BAD_SIGNATURE = 0x0d444c03,
+            OWNERSHIP_TRANSFER_DENIED = 0x0e444c07,
+            SECVER_RATCHET_DENIED = 0x0f444c07,
+        ),
         UNKNOWN = 0xffffffff,
         OK = 0x739,
+    ),
+    # Option 2 Delegation RFC constants. Must match manifest.h and ownership/datatypes.h.
+    DELEGATION = struct(
+        EXT_ID_CERT = 0xcb49a2b1,
+        EXT_ID_CERT_SPX = 0xb6ea8a5c,
+        EXT_ID_CERT_MLDSA = 0x5caa663b,
+        CERT_TYPE_INTERMEDIATE = 0xdca2659d,
+        CERT_TYPE_LEAF = 0x0e1eb892,
+        MAX_DEPTH = 2,
+        VERSION_1 = 1,
+        MAX_SECURITY_VERSION_CAP = 0xfffffffd,
+        ALLOWED_SLOTS_A = 0x1,
+        ALLOWED_SLOTS_B = 0x2,
+        ALLOWED_SLOTS_BOTH = 0x3,
+        USAGE_CONSTRAINT_CAPABILITY_MASK = 0x7800,
+        KEY_ALG = struct(
+            ECDSA_P256 = 0x36353250,
+            HYBRID_SPX_PURE = 0x75502b48,
+            HYBRID_SPX_PREHASH = 0x32532b48,
+        ),
+        KEY_DOMAIN = struct(
+            TEST = 0x74736574,
+            DEV = 0x5f766564,
+            PROD = 0x646f7270,
+        ),
     ),
     # Must match the definitions in shutdown.h.
     SHUTDOWN = struct(

@@ -135,7 +135,9 @@ opentitan_binary(
             t["name"],
         ),
         src = "//hw/top_earlgrey/data/otp:otp_json_{}".format(lc_state),
-        overlays = STD_OTP_OVERLAYS + [
+        overlays = STD_OTP_OVERLAYS + (
+            ["//sw/device/silicon_creator/rom/keys/fake/otp:json_rot_keys_hybrid_spx"] if (t["spx_en"] != CONST.SPX_DISABLED and lc_state in SPX_OTP_LC_STATES) else []
+        ) + [
             ":otp_json_sigverify_spx_{}".format(t["name"]),
         ],
         visibility = ["//visibility:private"],

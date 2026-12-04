@@ -81,5 +81,24 @@ TEST(ErrorsTest, CheckHammingDistanceToOk) {
             << std::endl;
 }
 
+TEST(ErrorsTest, DelegationErrorNumericValues) {
+  EXPECT_EQ(kModuleDelegation, 0x444cu);
+  EXPECT_EQ(kErrorDelegationBadDepth, 0x01444c03u);
+  EXPECT_EQ(kErrorDelegationBadCertType, 0x02444c03u);
+  EXPECT_EQ(kErrorDelegationBadPolicySubsetting, 0x03444c03u);
+  EXPECT_EQ(kErrorDelegationBadIdentifier, 0x04444c03u);
+  EXPECT_EQ(kErrorDelegationBadVersion, 0x05444c03u);
+  EXPECT_EQ(kErrorDelegationBadSlot, 0x06444c03u);
+  EXPECT_EQ(kErrorDelegationBadDeviceId, 0x07444c03u);
+  EXPECT_EQ(kErrorDelegationBadCreatorManufState, 0x08444c03u);
+  EXPECT_EQ(kErrorDelegationBadOwnerManufState, 0x09444c03u);
+  EXPECT_EQ(kErrorDelegationBadLifecycle, 0x0a444c03u);
+  EXPECT_EQ(kErrorDelegationBadConstraint, 0x0b444c03u);
+  EXPECT_EQ(kErrorDelegationBadAlgorithm, 0x0c444c03u);
+  EXPECT_EQ(kErrorDelegationBadSignature, 0x0d444c03u);
+  EXPECT_EQ(kErrorDelegationOwnershipTransferDenied, 0x0e444c07u);
+  EXPECT_EQ(kErrorDelegationSecverRatchetDenied, 0x0f444c07u);
+}
+
 }  // namespace
 }  // namespace error_unittest

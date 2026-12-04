@@ -4,6 +4,7 @@
 
 #include "sw/device/silicon_creator/rom_ext/rom_ext_boot_services.h"
 
+#include "sw/device/lib/base/hardened.h"
 #include "sw/device/silicon_creator/lib/boot_data.h"
 #include "sw/device/silicon_creator/lib/boot_log.h"
 #include "sw/device/silicon_creator/lib/boot_svc/boot_svc_msg.h"
@@ -13,6 +14,7 @@
 #include "sw/device/silicon_creator/lib/ownership/ownership_activate.h"
 #include "sw/device/silicon_creator/lib/ownership/ownership_unlock.h"
 #include "sw/device/silicon_creator/lib/rescue/rescue.h"
+#include "sw/device/silicon_creator/lib/sigverify/flash_exec.h"
 #include "sw/device/silicon_creator/rom_ext/rom_ext_boot_policy.h"
 #include "sw/device/silicon_creator/rom_ext/rom_ext_boot_policy_ptrs.h"
 
@@ -72,12 +74,97 @@ static rom_error_t boot_svc_next_boot_bl0_slot_handler(
   return kErrorOk;
 }
 
+/**
+ * Verifies both BL0 Slot A and Slot B using local scratch state.
+ *
+ * When `slot_max_sec_ver != NULL`, records each valid slot's
+ * `security_version`. When delegation is enabled and ANY valid BL0 slot is
+ * delegated with `required_cap_mask` cleared, sets `*cap_denied` to
+ * `kHardenedBoolTrue` (Decision D4 / B4, C4-H1).
+ */
+OT_NOINLINE
+static void boot_svc_scan_bl0_slots(const boot_data_t *boot_data,
+                                    owner_application_keyring_t *keyring,
+                                    owner_config_t *owner_config,
+                                    uint32_t required_cap_mask,
+                                    uint32_t *slot_max_sec_ver,
+                                    hardened_bool_t *cap_denied) {
+  (void)required_cap_mask;
+  const manifest_t *slot_manifests[2] = {
+      rom_ext_boot_policy_manifest_a_get(),
+      rom_ext_boot_policy_manifest_b_get(),
+  };
+  const char slot_ids[2] = {'A', 'B'};
+
+  hardened_bool_t denied = kHardenedBoolFalse;
+  size_t i = 0;
+  for (; launder32((uint32_t)i) < ARRAYSIZE(slot_manifests); ++i) {
+    uint32_t flash_exec = 0;
+    size_t local_verify_key = 0;
+    uint32_t local_isfb_count = 0;
+    rom_ext_delegation_info_t local_dlg_info;
+    rom_error_t error = rom_ext_verify(
+        slot_manifests[i], slot_ids[i], boot_data, &flash_exec, keyring,
+        &local_verify_key, owner_config, &local_isfb_count, &local_dlg_info);
+    if (launder32(error) == kErrorOk) {
+      HARDENED_CHECK_EQ(error, kErrorOk);
+      HARDENED_CHECK_EQ(flash_exec, kSigverifyFlashExec);
+      if (slot_max_sec_ver != NULL) {
+        slot_max_sec_ver[i] = slot_manifests[i]->security_version;
+      }
+#if OT_ROM_EXT_DELEGATION_ENABLE
+      if (launder32(local_dlg_info.is_delegated) == kHardenedBoolTrue) {
+        HARDENED_CHECK_EQ(local_dlg_info.is_delegated, kHardenedBoolTrue);
+        uint32_t cap = local_dlg_info.usage_constraint & required_cap_mask;
+        if (launder32(cap) != required_cap_mask) {
+          HARDENED_CHECK_EQ(cap, 0u);
+          denied = kHardenedBoolTrue;
+        } else {
+          HARDENED_CHECK_EQ(cap, required_cap_mask);
+        }
+      } else {
+        HARDENED_CHECK_EQ(local_dlg_info.is_delegated, kHardenedBoolFalse);
+      }
+#endif
+    } else {
+      HARDENED_CHECK_NE(error, kErrorOk);
+    }
+  }
+  HARDENED_CHECK_EQ(i, ARRAYSIZE(slot_manifests));
+  *cap_denied = denied;
+}
+
+#if OT_ROM_EXT_DELEGATION_ENABLE
+/**
+ * Dual-slot unforgeable Bit 11 (`allow_ownership_transfer`) gate (Decision D4 /
+ * B4). Denies ownership transfer if ANY valid BL0 slot in NVM is delegated with
+ * Bit 11 cleared; empty/unbootable slots remain permitted for provisioning and
+ * Rescue flows.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t boot_svc_check_ownership_transfer_allowed(
+    const boot_data_t *boot_data, owner_application_keyring_t *keyring,
+    owner_config_t *owner_config) {
+  hardened_bool_t transfer_denied = kHardenedBoolTrue;
+  boot_svc_scan_bl0_slots(boot_data, keyring, owner_config,
+                          1u << kDelegationUsageBitAllowOwnershipTransfer,
+                          /*slot_max_sec_ver=*/NULL, &transfer_denied);
+  if (launder32(transfer_denied) != kHardenedBoolFalse) {
+    return kErrorDelegationOwnershipTransferDenied;
+  }
+  HARDENED_CHECK_EQ(transfer_denied, kHardenedBoolFalse);
+  return kErrorOk;
+}
+#endif  // OT_ROM_EXT_DELEGATION_ENABLE
+
 OT_WARN_UNUSED_RESULT
 static rom_error_t boot_svc_min_sec_ver_handler(
     boot_svc_msg_t *boot_svc_msg, boot_data_t *boot_data,
     lifecycle_state_t lc_state, owner_application_keyring_t *keyring,
     size_t *verify_key, owner_config_t *owner_config,
     uint32_t *isfb_check_count) {
+  (void)verify_key;
+  (void)isfb_check_count;
   const uint32_t current_min_sec_ver = boot_data->min_security_version_bl0;
   const uint32_t requested_min_sec_ver =
       boot_svc_msg->min_bl0_sec_ver_req.min_bl0_sec_ver;
@@ -86,28 +173,30 @@ static rom_error_t boot_svc_min_sec_ver_handler(
   // minimum security version.
   if (launder32(requested_min_sec_ver) > current_min_sec_ver) {
     HARDENED_CHECK_GT(requested_min_sec_ver, current_min_sec_ver);
-    uint32_t slot_a_max_sec_ver = UINT32_MAX;
-    uint32_t slot_b_max_sec_ver = UINT32_MAX;
+    uint32_t slot_max_sec_ver[2] = {UINT32_MAX, UINT32_MAX};
+    hardened_bool_t ratchet_denied = kHardenedBoolTrue;
 
-    // Check the two flash slots for valid manifests and determine the maximum
-    // value of the new minimum_security_version.  This prevents a malicious
-    // MinBl0SecVer request from making the chip un-bootable.
-    const manifest_t *manifest = rom_ext_boot_policy_manifest_a_get();
-    uint32_t flash_exec = 0;
-    rom_error_t error =
-        rom_ext_verify(manifest, /*slot_id=*/0, boot_data, &flash_exec, keyring,
-                       verify_key, owner_config, isfb_check_count);
-    if (error == kErrorOk) {
-      slot_a_max_sec_ver = manifest->security_version;
-    }
-    manifest = rom_ext_boot_policy_manifest_b_get();
-    error = rom_ext_verify(manifest, /*slot_id=*/0, boot_data, &flash_exec,
-                           keyring, verify_key, owner_config, isfb_check_count);
-    if (error == kErrorOk) {
-      slot_b_max_sec_ver = manifest->security_version;
-    }
+    // Check both NVM slots for valid manifests, determine the maximum safe
+    // value of the new minimum_security_version, and enforce Decision D4 (B4):
+    // if ANY valid BL0 slot in NVM is delegated with Bit 14
+    // (`allow_secver_ratchet`) cleared, deny `MinBl0SecVerRequest`.
+    boot_svc_scan_bl0_slots(boot_data, keyring, owner_config,
+                            1u << kDelegationUsageBitAllowSecverRatchet,
+                            slot_max_sec_ver, &ratchet_denied);
 
-    uint32_t max_sec_ver = MIN(slot_a_max_sec_ver, slot_b_max_sec_ver);
+#if OT_ROM_EXT_DELEGATION_ENABLE
+    if (launder32(ratchet_denied) != kHardenedBoolFalse) {
+      boot_svc_min_bl0_sec_ver_res_init(current_min_sec_ver,
+                                        kErrorDelegationSecverRatchetDenied,
+                                        &boot_svc_msg->min_bl0_sec_ver_res);
+      return kErrorOk;
+    }
+    HARDENED_CHECK_EQ(ratchet_denied, kHardenedBoolFalse);
+#else
+    (void)ratchet_denied;
+#endif
+
+    uint32_t max_sec_ver = MIN(slot_max_sec_ver[0], slot_max_sec_ver[1]);
 
     if (requested_min_sec_ver <= max_sec_ver && max_sec_ver != UINT32_MAX) {
       HARDENED_CHECK_LE(requested_min_sec_ver, max_sec_ver);
@@ -162,12 +251,34 @@ rom_error_t boot_svc_handler(boot_svc_msg_t *boot_svc_msg,
         return boot_svc_min_sec_ver_handler(boot_svc_msg, boot_data, lc_state,
                                             keyring, verify_key, owner_config,
                                             isfb_check_count);
-      case kBootSvcOwnershipUnlockReqType:
+      case kBootSvcOwnershipUnlockReqType: {
         HARDENED_CHECK_EQ(msg_type, kBootSvcOwnershipUnlockReqType);
+#if OT_ROM_EXT_DELEGATION_ENABLE
+        rom_error_t xfer_err = boot_svc_check_ownership_transfer_allowed(
+            boot_data, keyring, owner_config);
+        if (launder32(xfer_err) != kErrorOk) {
+          boot_svc_ownership_unlock_res_init(
+              xfer_err, &boot_svc_msg->ownership_unlock_res);
+          return kErrorOk;
+        }
+        HARDENED_CHECK_EQ(xfer_err, kErrorOk);
+#endif
         return ownership_unlock_handler(boot_svc_msg, boot_data);
-      case kBootSvcOwnershipActivateReqType:
+      }
+      case kBootSvcOwnershipActivateReqType: {
         HARDENED_CHECK_EQ(msg_type, kBootSvcOwnershipActivateReqType);
+#if OT_ROM_EXT_DELEGATION_ENABLE
+        rom_error_t xfer_err = boot_svc_check_ownership_transfer_allowed(
+            boot_data, keyring, owner_config);
+        if (launder32(xfer_err) != kErrorOk) {
+          boot_svc_ownership_activate_res_init(
+              xfer_err, &boot_svc_msg->ownership_activate_res);
+          return kErrorOk;
+        }
+        HARDENED_CHECK_EQ(xfer_err, kErrorOk);
+#endif
         return ownership_activate_handler(boot_svc_msg, boot_data);
+      }
       case kBootSvcEmptyResType:
       case kBootSvcEnterRescueResType:
       case kBootSvcNextBl0SlotResType:
