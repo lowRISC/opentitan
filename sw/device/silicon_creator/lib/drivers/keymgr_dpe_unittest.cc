@@ -572,7 +572,91 @@ TEST_F(KeymgrDpeTest, LockUds) {
       {
           {KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET, kMultiBitBool4True},
       });
-  sc_keymgr_dpe_lock_uds();
+  EXPECT_ABS_READ32(
+      base_ + KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET,
+      {
+          {KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET, kMultiBitBool4True},
+      });
+  EXPECT_EQ(sc_keymgr_dpe_lock_uds(), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, LockUdsReadbackFault) {
+  EXPECT_SEC_WRITE32(
+      base_ + KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET,
+      {
+          {KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET, kMultiBitBool4True},
+      });
+  EXPECT_ABS_READ32(
+      base_ + KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET,
+      {
+          {KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET, kMultiBitBool4False},
+      });
+  EXPECT_EQ(sc_keymgr_dpe_lock_uds(), kErrorKeymgrInternal);
+}
+
+TEST_F(KeymgrDpeTest, LockSecondaryRootKey) {
+  EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET,
+                     {
+                         {KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_OFFSET,
+                          kMultiBitBool4True},
+                     });
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET,
+                    {
+                        {KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_OFFSET,
+                         kMultiBitBool4True},
+                    });
+  EXPECT_EQ(sc_keymgr_dpe_lock_secondary_root_key(), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, LockSecondaryRootKeyReadbackFault) {
+  EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET,
+                     {
+                         {KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_OFFSET,
+                          kMultiBitBool4True},
+                     });
+  EXPECT_ABS_READ32(
+      base_ + KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET,
+      {
+          {KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_OFFSET, 0x1},
+      });
+  EXPECT_EQ(sc_keymgr_dpe_lock_secondary_root_key(), kErrorKeymgrInternal);
+}
+
+TEST_F(KeymgrDpeTest, CheckUdsLockedSuccess) {
+  EXPECT_ABS_READ32(
+      base_ + KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET,
+      {
+          {KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET, kMultiBitBool4True},
+      });
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET,
+                    {
+                        {KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_OFFSET,
+                         kMultiBitBool4True},
+                    });
+  EXPECT_EQ(sc_keymgr_dpe_check_uds_locked(), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, CheckUdsLockedPrimaryUnlockedFault) {
+  EXPECT_ABS_READ32(
+      base_ + KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET,
+      {
+          {KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET, kMultiBitBool4False},
+      });
+  EXPECT_EQ(sc_keymgr_dpe_check_uds_locked(), kErrorKeymgrInternal);
+}
+
+TEST_F(KeymgrDpeTest, CheckUdsLockedSecondaryUnlockedFault) {
+  EXPECT_ABS_READ32(
+      base_ + KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET,
+      {
+          {KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_OFFSET, kMultiBitBool4True},
+      });
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_REG_OFFSET,
+                    {
+                        {KEYMGR_DPE_LOAD_SECONDARY_ROOT_KEY_LOCK_LOCK_OFFSET,
+                         kMultiBitBool4False},
+                    });
+  EXPECT_EQ(sc_keymgr_dpe_check_uds_locked(), kErrorKeymgrInternal);
 }
 
 TEST_F(KeymgrDpeTest, EnforceSwBinding) {
