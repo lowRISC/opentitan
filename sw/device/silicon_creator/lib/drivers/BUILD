@@ -292,6 +292,7 @@ opentitan_test(
     deps = [
         ":hmac",
         "//hw/top:top_lib",
+        "//sw/device/lib/base:memory",
         "//sw/device/lib/testing:hexstr",
         "//sw/device/lib/testing/test_framework:ottf_main",
         "//sw/device/silicon_creator/lib:error",
