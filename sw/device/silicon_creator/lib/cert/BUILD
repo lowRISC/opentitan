@@ -42,8 +42,18 @@ certificate_template(
 )
 
 certificate_template(
+    name = "cdi_0_mldsa87_template",
+    template = "cdi_0_mldsa87.hjson",
+)
+
+certificate_template(
     name = "cdi_1_template",
     template = "cdi_1.hjson",
+)
+
+certificate_template(
+    name = "cdi_1_mldsa87_template",
+    template = "cdi_1_mldsa87.hjson",
 )
 
 certificate_template(
