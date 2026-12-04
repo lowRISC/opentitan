@@ -31,6 +31,16 @@ py_library(
     ],
 )
 
+py_test(
+    name = "immutable_section_processor_test",
+    srcs = ["ImmutableSectionProcessor_test.py"],
+    main = "ImmutableSectionProcessor_test.py",
+    deps = [
+        ":immutable_section_processor",
+        "//util/design:gen-otp-immutable-rom-ext-json",
+    ],
+)
+
 py_library(
     name = "lc_st_enc",
     srcs = ["LcStEnc.py"],
