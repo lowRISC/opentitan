@@ -188,10 +188,12 @@
                     name: "CREATOR_SW_CFG_RNG_EN",
                     size: "4",
                     desc: '''
-                    Whether or not to enable use of hardware generated entropy
-                    (from the entropy complex via EDN) in the `rnd_uint32`
-                    function. A value of kHardenedBoolTrue enables the use of
-                    hardware generated entropy, while all other values disable.
+                    Whether or not to enable the use of entropy from the PTRNG
+                    via ENTROPY_SRC, CSRNG and EDN in ROM. A value of
+                    kHardenedBoolTrue enables the use of entropy from the PTRNG.
+                    All other values disable it. EDN0 is then configured in
+                    fully deterministic mode. This is useful to de-risk bring-up
+                    and provisioning tests.
                     '''
                 }
                 {

@@ -15,6 +15,8 @@
 #include "sw/device/lib/dif/dif_entropy_src.h"
 #endif
 
+#include "hw/top/edn_regs.h"  // Generated
+
 #define MODULE_ID MAKE_MODULE_ID('e', 'n', 'y')
 
 status_t entropy_testutils_entropy_src_init(void) {
@@ -141,6 +143,10 @@ status_t entropy_testutils_auto_mode_init(void) {
 }
 
 status_t entropy_testutils_boot_mode_init(void) {
+  dif_edn_boot_params_t edn_boot_params = {
+      .boot_ins_cmd = EDN_BOOT_INS_CMD_REG_RESVAL,
+      .boot_gen_cmd = EDN_BOOT_GEN_CMD_REG_RESVAL,
+  };
   dif_csrng_t csrng;
   dif_edn_t edn0;
   dif_edn_t edn1;
@@ -152,8 +158,8 @@ status_t entropy_testutils_boot_mode_init(void) {
 
   TRY(entropy_testutils_entropy_src_init());
   TRY(dif_csrng_configure(&csrng));
-  TRY(dif_edn_set_boot_mode(&edn0));
-  TRY(dif_edn_set_boot_mode(&edn1));
+  TRY(dif_edn_set_boot_mode(&edn0, edn_boot_params));
+  TRY(dif_edn_set_boot_mode(&edn1, edn_boot_params));
   TRY(dif_edn_configure(&edn0));
   TRY(dif_edn_configure(&edn1));
   return OK_STATUS();

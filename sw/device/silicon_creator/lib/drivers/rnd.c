@@ -4,16 +4,18 @@
 
 #include "sw/device/silicon_creator/lib/drivers/rnd.h"
 
+#include "hw/top/dt/edn.h"
 #include "hw/top/dt/entropy_src.h"
 #include "hw/top/dt/rv_core_ibex.h"
-#include "sw/device/lib/arch/boot_stage.h"
 #include "sw/device/lib/base/abs_mmio.h"
+#include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/crc32.h"
 #include "sw/device/lib/base/csr.h"
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 
+#include "hw/top/edn_regs.h"
 #include "hw/top/entropy_src_regs.h"
 #include "hw/top/otp_ctrl_regs.h"
 #include "hw/top/rv_core_ibex_regs.h"
@@ -23,6 +25,10 @@ enum {
   // threshold register is not included here.
   kNumHealthRegisters = 5,
 };
+
+static inline uint32_t edn0_base(void) {
+  return dt_edn_primary_reg_block(kDtEdn0);
+}
 
 static inline uint32_t entropy_src_base(void) {
   return dt_entropy_src_primary_reg_block(kDtEntropySrc);
@@ -91,6 +97,24 @@ static uint32_t health_config_crc32(void) {
 
 rom_error_t rnd_health_config_check(lifecycle_state_t lc_state,
                                     hardened_bool_t boot_mode) {
+  // Always check that the boot-mode instantiate command of EDN0 is set
+  // correctly. In particular, flag0 must not be `kMultiBitBool4True` when
+  // CREATOR_SW_CFG_RNG_EN is set. For simplicity, we perform a more pessimistic
+  // check that ensures the entire boot-mode instantiate command matches the
+  // reset value whenever CREATOR_SW_CFG_RNG_EN is set.
+  uint32_t rng_en = otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET);
+  uint32_t edn_boot_ins_cmd =
+      abs_mmio_read32(edn0_base() + EDN_BOOT_INS_CMD_REG_OFFSET);
+  if (launder32(rng_en) == kHardenedBoolTrue) {
+    HARDENED_CHECK_EQ(rng_en, kHardenedBoolTrue);
+    if (launder32(edn_boot_ins_cmd) != EDN_BOOT_INS_CMD_REG_RESVAL) {
+      return kErrorRndBadCsrVal;
+    }
+    HARDENED_CHECK_EQ(edn_boot_ins_cmd, EDN_BOOT_INS_CMD_REG_RESVAL);
+  } else {
+    HARDENED_CHECK_NE(rng_en, kHardenedBoolTrue);
+  }
+
   // Check whether the digest value in OTP is programmed.
   uint32_t config_digest;
   uint32_t config_digest_offset =
@@ -128,14 +152,11 @@ rom_error_t rnd_health_config_check(lifecycle_state_t lc_state,
 }
 
 uint32_t rnd_uint32(void) {
-  if (kBootStage == kBootStageOwner ||
-      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET) ==
-          kHardenedBoolTrue) {
-    // When bit-0 is clear an EDN request for new data for RND_DATA is
-    // pending.
-    while (!(abs_mmio_read32(ibex_base() + RV_CORE_IBEX_RND_STATUS_REG_OFFSET) &
-             1)) {
-    }
+  // When RND_DATA_VALID is clear, an EDN request for new data for RND_DATA is
+  // pending.
+  while (!(bitfield_bit32_read(
+      abs_mmio_read32(ibex_base() + RV_CORE_IBEX_RND_STATUS_REG_OFFSET),
+      RV_CORE_IBEX_RND_STATUS_RND_DATA_VALID_BIT))) {
   }
   uint32_t mcycle;
   CSR_READ(CSR_REG_MCYCLE, &mcycle);

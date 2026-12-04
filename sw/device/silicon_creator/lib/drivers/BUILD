@@ -674,10 +674,11 @@ dual_cc_library(
         device = [
             ":otp",
             "//hw/top/dt",
-            "//sw/device/lib/arch:boot_stage",
-            "//sw/device/lib/base:csr",
             "//sw/device/lib/base:abs_mmio",
+            "//sw/device/lib/base:bitfield",
+            "//sw/device/lib/base:csr",
             "//sw/device/lib/base:hardened",
+            "//hw/top:edn_c_regs",
             "//hw/top:entropy_src_c_regs",
             "//hw/top:otp_ctrl_c_regs",
             "//hw/top:rv_core_ibex_c_regs",
@@ -703,6 +704,7 @@ cc_test(
     deps = [
         dual_cc_device_library_of(":rnd"),
         ":otp",
+        "//hw/top:edn_c_regs",
         "//hw/top:otp_ctrl_c_regs",
         "//hw/top:rv_core_ibex_c_regs",
         "//hw/top:top_lib",
