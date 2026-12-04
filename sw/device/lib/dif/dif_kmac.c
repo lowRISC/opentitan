@@ -321,9 +321,10 @@ dif_result_t dif_kmac_mode_sha3_start(
   operation_state->squeezing = false;
   operation_state->append_d = false;
 
-  // Configure SHA-3 mode with the given strength.
+  // Configure SHA-3 mode with the given strength and disable KMAC mode.
   uint32_t cfg_reg =
       mmio_region_read32(kmac->base_addr, KMAC_CFG_SHADOWED_REG_OFFSET);
+  cfg_reg = bitfield_bit32_write(cfg_reg, KMAC_CFG_SHADOWED_KMAC_EN_BIT, false);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_KSTRENGTH_FIELD,
                                    kstrength);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_MODE_FIELD,
@@ -371,9 +372,10 @@ dif_result_t dif_kmac_mode_shake_start(
   operation_state->d = 0;  // Zero indicates variable digest length.
   operation_state->offset = 0;
 
-  // Configure SHAKE mode with the given strength.
+  // Configure SHAKE mode with the given strength and disable KMAC mode.
   uint32_t cfg_reg =
       mmio_region_read32(kmac->base_addr, KMAC_CFG_SHADOWED_REG_OFFSET);
+  cfg_reg = bitfield_bit32_write(cfg_reg, KMAC_CFG_SHADOWED_KMAC_EN_BIT, false);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_KSTRENGTH_FIELD,
                                    kstrength);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_MODE_FIELD,
@@ -437,9 +439,10 @@ dif_result_t dif_kmac_mode_cshake_start(
   operation_state->d = 0;  // Zero indicates variable digest length.
   operation_state->offset = 0;
 
-  // Configure cSHAKE mode with the given strength.
+  // Configure cSHAKE mode with the given strength and disable KMAC mode.
   uint32_t cfg_reg =
       mmio_region_read32(kmac->base_addr, KMAC_CFG_SHADOWED_REG_OFFSET);
+  cfg_reg = bitfield_bit32_write(cfg_reg, KMAC_CFG_SHADOWED_KMAC_EN_BIT, false);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_KSTRENGTH_FIELD,
                                    kstrength);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_MODE_FIELD,

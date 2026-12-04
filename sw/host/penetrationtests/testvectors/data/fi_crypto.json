@@ -165,7 +165,7 @@
     "command": "Sha3",
     "input": "{\"plaintext\": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}",
     "mode": "{\"start_trigger\": false,\"absorb_trigger\": true,\"static_trigger\": false,\"squeeze_trigger\": false}",
-    "expected_output": ["{\"digest\":[3535339272,3897151877,2284061695,3051534210],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
+    "expected_output": ["{\"digest\":[707610169,3673694243,2962696791,3564344499],\"err_status\":0,\"alerts\":[0,0,0],\"ast_alerts\":[0,0],\"loc_alerts\":0}"]
   },
   {
     "test_case_id": 24,
