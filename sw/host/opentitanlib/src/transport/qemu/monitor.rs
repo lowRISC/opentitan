@@ -102,6 +102,14 @@ impl Monitor {
         Ok(())
     }
 
+    /// Query the current VM run state.
+    pub fn query_status(&mut self) -> anyhow::Result<StatusInfo> {
+        let response = self.send_cmd("query-status", None)?;
+        let status: StatusInfo =
+            serde_json::from_value(response).context("failed to parse status")?;
+        Ok(status)
+    }
+
     /// List the IDs of the currently configured `chardev`s.
     pub fn query_chardevs(&mut self) -> anyhow::Result<Vec<Chardev>> {
         let response = self.send_cmd("query-chardev", None)?;
@@ -279,6 +287,13 @@ struct QemuVersion {
     major: usize,
     minor: usize,
     micro: usize,
+}
+
+/// Response from QEMU's `query-status` describing the VM run state.
+#[derive(Clone, Debug, Deserialize)]
+pub struct StatusInfo {
+    pub running: bool,
+    pub status: String,
 }
 
 /// Response from QEMU's `query-chardev` describing a character device.
