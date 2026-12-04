@@ -3,17 +3,34 @@
 // SPDX-License-Identifier: Apache-2.0
 use anyhow::Result;
 use crc::{CRC_32_ISO_HDLC, Crc};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use thiserror::Error;
 
+use crate::impl_serializable_error;
 use crate::io::console::ext::{PassFail, PassFailResult};
-use crate::io::console::{ConsoleDevice, ConsoleError, ConsoleExt};
+use crate::io::console::{ConsoleDevice, ConsoleExt};
 use crate::regex;
 use crate::test_utils::status::Status;
 
 // Bring in the auto-generated sources.
 include!(env!("ottf"));
+
+/// Errors related to the OTTF RPC protocol.
+#[derive(Error, Debug, Serialize, Deserialize)]
+pub enum RpcError {
+    #[error(
+        "CRC didn't match received json body: computed {computed_crc}, received \
+        {received_crc}, body = {msg_body:?}"
+    )]
+    CrcMismatch {
+        computed_crc: u32,
+        received_crc: u32,
+        msg_body: String,
+    },
+}
+impl_serializable_error!(RpcError);
 
 pub trait ConsoleSend<T>
 where
@@ -139,9 +156,12 @@ fn check_crc(json_str: &str, crc_str: &str) -> Result<()> {
     let crc = crc_str.parse::<u32>()?;
     let actual_crc = Crc::<u32>::new(&CRC_32_ISO_HDLC).checksum(json_str.as_bytes());
     if crc != actual_crc {
-        return Err(
-            ConsoleError::GenericError("CRC didn't match received json body.".into()).into(),
-        );
+        return Err(RpcError::CrcMismatch {
+            computed_crc: actual_crc,
+            received_crc: crc,
+            msg_body: json_str.to_string(),
+        }
+        .into());
     }
     Ok(())
 }
