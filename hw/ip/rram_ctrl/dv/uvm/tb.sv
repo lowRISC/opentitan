@@ -17,19 +17,36 @@ module tb;
   `define RRAM_DATA_MEM_HIER tb.u_rram_macro.`RRAM_DATA_MEM_PATH
   `define RRAM_INFO_MEM_HIER tb.u_rram_macro.`RRAM_INFO_MEM_PATH
 
-  wire                          clk;
-  wire                          rst_n;
-  wire                          clk_otp;
-  wire                          rst_otp_n;
+  wire clk, rst_n;
+  wire clk_otp, rst_otp_n;
+
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
   wire                          rram_analog;
+
+  wire tlul_pkg::tl_h2d_t core_tl_h2d, host_tl_h2d, prim_tl_h2d;
+  wire tlul_pkg::tl_d2h_t core_tl_d2h, host_tl_d2h, prim_tl_d2h;
 
   // Interfaces
   clk_rst_if                    clk_rst_if    (.clk(clk),     .rst_n(rst_n));
   clk_rst_if                    otp_clk_rst_if(.clk(clk_otp), .rst_n(rst_otp_n));
-  tl_if                         tl_core_if    (.clk(clk),     .rst_n(rst_n));
-  tl_if                         tl_host_if    (.clk(clk),     .rst_n(rst_n));
-  tl_if                         tl_prim_if    (.clk(clk),     .rst_n(rst_n));
+  tl_if core_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (core_tl_h2d),
+    .d2h  (core_tl_d2h)
+  );
+  tl_if host_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (host_tl_h2d),
+    .d2h  (host_tl_d2h)
+  );
+  tl_if prim_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (prim_tl_h2d),
+    .d2h  (prim_tl_d2h)
+  );
   nvm_otp_key_if                otp_key_if    (.clk_i(clk_otp), .rst_ni(rst_otp_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if       (interrupts);
 
@@ -62,10 +79,10 @@ module tb;
     .rst_otp_ni(rst_otp_n),
 
     // various tlul interfaces
-    .core_tl_i(tl_core_if.h2d),
-    .core_tl_o(tl_core_if.d2h),
-    .host_tl_i(tl_host_if.h2d),
-    .host_tl_o(tl_host_if.d2h),
+    .core_tl_i(core_tl_h2d),
+    .core_tl_o(core_tl_d2h),
+    .host_tl_i(host_tl_h2d),
+    .host_tl_o(host_tl_d2h),
 
     // otp interface
     .otp_macro_i(otp_macro_req),
@@ -126,8 +143,8 @@ module tb;
     .scan_en_i          (1'b0),
     .scan_rst_ni        (1'b0),
     .rram_analog_io     (rram_analog),
-    .prim_tl_i          (tl_prim_if.h2d),
-    .prim_tl_o          (tl_prim_if.d2h)
+    .prim_tl_i          (prim_tl_h2d),
+    .prim_tl_o          (prim_tl_d2h)
   );
 
   // TODO(#31287): connect to something meaningful
@@ -162,9 +179,9 @@ module tb;
     uvm_config_db#(virtual clk_rst_if)::set(
       null, "*.env", "clk_rst_vif_rram_macro_prim_reg_block", clk_rst_if);
     uvm_config_db#(intr_vif)::set(null, "*.env", "intr_vif", intr_if);
-    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_core*", "vif", tl_core_if);
-    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_host*", "vif", tl_host_if);
-    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_prim*", "vif", tl_prim_if);
+    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_core*", "vif", core_tl_if);
+    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_host*", "vif", host_tl_if);
+    uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent_*_prim*", "vif", prim_tl_if);
     uvm_config_db#(virtual nvm_otp_key_if)::set(null, "*.env", "otp_key_vif", otp_key_if);
 
     uvm_config_db#(rram_ctrl_bkdr_util)::set(null, "*.env", "data_bkdr_util", data_bkdr_util);

@@ -48,6 +48,9 @@ module tb;
   tlul_pkg::tl_h2d_t dmi_tl_h2d;
   tlul_pkg::tl_d2h_t dmi_tl_d2h;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   // HW revision
   lc_hw_rev_t hw_rev_o;
 
@@ -59,7 +62,9 @@ module tb;
   pins_if #(LcPwrIfWidth) pwr_lc_if (pwr_lc);
   tl_if tl_if (
     .clk  (clk),
-    .rst_n(rst_n)
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
   );
   lc_ctrl_if #(.NumRmaAckSigs(NUM_RMA_ACK_SIGS))
   lc_ctrl_if (
@@ -140,8 +145,8 @@ module tb;
     .clk_kmac_i (clk),
     .rst_kmac_ni(rst_n),
 
-    .regs_tl_i (tl_if.h2d),
-    .regs_tl_o (tl_if.d2h),
+    .regs_tl_i (tl_h2d),
+    .regs_tl_o (tl_d2h),
     .alert_rx_i(alert_rx),
     .alert_tx_o(alert_tx),
 

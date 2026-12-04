@@ -32,6 +32,9 @@ module tb;
   wire intr_host_timeout;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   wire cio_scl;
   wire cio_sda;
   wire cio_scl_en;
@@ -44,7 +47,12 @@ module tb;
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
 
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
 
   wire scl, sda;
   i2c_if i2c_if(
@@ -82,8 +90,8 @@ module tb;
     .ram_cfg_i               (prim_ram_1p_pkg::RAM_1P_CFG_REQ_DEFAULT),
     .ram_cfg_o               (                                       ),
 
-    .tl_i                    (tl_if.h2d  ),
-    .tl_o                    (tl_if.d2h  ),
+    .tl_i                    (tl_h2d     ),
+    .tl_o                    (tl_d2h     ),
 
     .alert_rx_i              (alert_rx   ),
     .alert_tx_o              (alert_tx   ),

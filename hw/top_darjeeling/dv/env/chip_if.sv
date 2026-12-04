@@ -278,17 +278,26 @@ interface chip_if;
   wire dmi_clk = `CLKMGR_HIER.clocks_o.clk_main_infra;
   // The lc reset of rv_dm. The primary partition outputs it as a single variant.
   wire dmi_rst_n = `RSTMGR_HIER.resets_o.rst_lc_n;
+
+  wire tlul_pkg::tl_h2d_t dmi_tl_h2d;
+  wire tlul_pkg::tl_d2h_t dmi_tl_d2h;
+
   clk_rst_if dmi_clk_rst_if(.clk(dmi_clk), .rst_n(dmi_rst_n));
-  tl_if dmi_tl_if(.clk(dmi_clk), .rst_n(dmi_rst_n));
+  tl_if dmi_tl_if (
+    .clk  (dmi_clk),
+    .rst_n(dmi_rst_n),
+    .h2d  (dmi_tl_h2d),
+    .d2h  (dmi_tl_d2h)
+  );
 
   function automatic void configure_jtag_dmi(bit use_jtag_dmi);
 `ifndef GATE_LEVEL
     if (use_jtag_dmi) begin
-      force dmi_tl_if.h2d = `PD_MAIN_HIER.dbg_tl_req_i;
-      force dmi_tl_if.d2h = `PD_MAIN_HIER.dbg_tl_rsp_o;
+      force dmi_tl_h2d = `PD_MAIN_HIER.dbg_tl_req_i;
+      force dmi_tl_d2h = `PD_MAIN_HIER.dbg_tl_rsp_o;
     end else begin
-      force `PD_MAIN_HIER.dbg_tl_req_i = dmi_tl_if.h2d;
-      force dmi_tl_if.d2h = `PD_MAIN_HIER.dbg_tl_rsp_o;
+      force `PD_MAIN_HIER.dbg_tl_req_i = dmi_tl_h2d;
+      force dmi_tl_d2h = `PD_MAIN_HIER.dbg_tl_rsp_o;
     end
 `endif
   endfunction
@@ -405,13 +414,13 @@ interface chip_if;
   wire mbx_intr_signals_t[NUM_MBXS-1:0] mbx_interrupts;
   mbx_if darjeeling_mbx_if(.clk(mbx_if_clk), .rst_n(mbx_if_rst_n));
   function automatic void connect_mbx_if();
-    force darjeeling_mbx_if.interrupts    = mbx_interrupts;
-    force darjeeling_mbx_if.mbx_tl_if.d2h = `PD_MAIN_HIER.mbx_tl_rsp_o;
-    force `PD_MAIN_HIER.mbx_tl_req_i          = darjeeling_mbx_if.mbx_tl_if.h2d;
+    force darjeeling_mbx_if.interrupts = mbx_interrupts;
+    force darjeeling_mbx_if.mbx_tl_d2h = `PD_MAIN_HIER.mbx_tl_rsp_o;
+    force `PD_MAIN_HIER.mbx_tl_req_i   = darjeeling_mbx_if.mbx_tl_h2d;
   endfunction
   function automatic void disconnect_mbx_if();
     release darjeeling_mbx_if.interrupts;
-    release darjeeling_mbx_if.mbx_tl_if.d2h;
+    release darjeeling_mbx_if.mbx_tl_d2h;
     release `PD_MAIN_HIER.mbx_tl_req_i;
   endfunction
 
@@ -672,7 +681,17 @@ interface chip_if;
   // 2. The address translation modules in rv_core_ibex are held in reset.
   // 3. The TL agent interface takes over the tl_d interface on the adapter.
   bit stub_cpu;
-  tl_if cpu_d_tl_if(.clk(cpu_clk), .rst_n(cpu_rst_n));
+
+  wire tlul_pkg::tl_h2d_t cpu_d_tl_h2d;
+  wire tlul_pkg::tl_d2h_t cpu_d_tl_d2h;
+
+  tl_if cpu_d_tl_if (
+    .clk  (cpu_clk),
+    .rst_n(cpu_rst_n),
+    .h2d  (cpu_d_tl_h2d),
+    .d2h  (cpu_d_tl_d2h)
+  );
+
 `ifndef GATE_LEVEL
   initial begin
     void'($value$plusargs("stub_cpu=%0b", stub_cpu));
@@ -688,15 +707,15 @@ interface chip_if;
         force `CPU_CORE_HIER.clk_i = 1'b0;
         force `CPU_HIER.u_ibus_trans.rst_ni = 1'b0;
         force `CPU_HIER.u_dbus_trans.rst_ni = 1'b0;
-        force `CPU_TL_ADAPT_D_HIER.tl_out = cpu_d_tl_if.h2d;
-        force cpu_d_tl_if.d2h = `CPU_TL_ADAPT_D_HIER.tl_i;
+        force `CPU_TL_ADAPT_D_HIER.tl_out = cpu_d_tl_h2d;
+        force cpu_d_tl_d2h = `CPU_TL_ADAPT_D_HIER.tl_i;
 
         // TL command integrity gen is in the design data path. TL driver provides correct cmd intg.
         // Here forces it to random value to ensure that design generates the cmd intg
         fork
           forever begin : stub_cpu_cmd_intg_thread
-            @(cpu_d_tl_if.h2d.a_valid);
-            if (cpu_d_tl_if.h2d.a_valid) begin
+            @(cpu_d_tl_h2d.a_valid);
+            if (cpu_d_tl_h2d.a_valid) begin
               force `CPU_TL_ADAPT_D_HIER.tl_out.a_user.cmd_intg = $urandom;
             end else begin
               release `CPU_TL_ADAPT_D_HIER.tl_out.a_user.cmd_intg;
@@ -707,8 +726,8 @@ interface chip_if;
         // when en_sim_sram == 1, need to make sure the access to sim_sram doesn't appear on
         // cpu_d_tl_if, otherwise, we may have unmapped access as scb doesn't recognize addresses of
         // sim_sram. `CPU_HIER.tl_d_* is the right place to avoid seeing sim_sram accesses
-        force cpu_d_tl_if.h2d = `CPU_HIER.cored_tl_h_o;
-        force cpu_d_tl_if.d2h = `CPU_HIER.cored_tl_h_i;
+        force cpu_d_tl_h2d = `CPU_HIER.cored_tl_h_o;
+        force cpu_d_tl_d2h = `CPU_HIER.cored_tl_h_i;
       end
       @stub_cpu;
      disable stub_cpu_cmd_intg_thread;

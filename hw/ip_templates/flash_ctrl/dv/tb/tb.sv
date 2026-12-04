@@ -42,6 +42,9 @@ module tb;
 
   ast_pkg::ast_obs_ctrl_t obs_ctrl;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d, eflash_tl_h2d, prim_tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h, eflash_tl_d2h, prim_tl_d2h;
+
   // interfaces
   clk_rst_if clk_rst_if (
     .clk  (clk),
@@ -54,15 +57,21 @@ module tb;
   pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
   tl_if tl_if (
     .clk  (clk),
-    .rst_n(rst_n)
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
   );
   tl_if eflash_tl_if (
     .clk  (clk),
-    .rst_n(rst_n)
+    .rst_n(rst_n),
+    .h2d  (eflash_tl_h2d),
+    .d2h  (eflash_tl_d2h)
   );
   tl_if prim_tl_if (
     .clk  (clk),
-    .rst_n(rst_n)
+    .rst_n(rst_n),
+    .h2d  (prim_tl_h2d),
+    .d2h  (prim_tl_d2h)
   );
   flash_ctrl_if flash_ctrl_if (
     .clk  (clk),
@@ -143,12 +152,12 @@ module tb;
     .rst_otp_ni     (rst_n),
 
     // various tlul interfaces
-    .core_tl_i(tl_if.h2d),
-    .core_tl_o(tl_if.d2h),
-    .prim_tl_i(prim_tl_if.h2d),
-    .prim_tl_o(prim_tl_if.d2h),
-    .mem_tl_i (eflash_tl_if.h2d),
-    .mem_tl_o (eflash_tl_if.d2h),
+    .core_tl_i(tl_h2d),
+    .core_tl_o(tl_d2h),
+    .prim_tl_i(prim_tl_h2d),
+    .prim_tl_o(prim_tl_d2h),
+    .mem_tl_i (eflash_tl_h2d),
+    .mem_tl_o (eflash_tl_d2h),
 
     // otp interface
     .otp_i(otp_rsp),

@@ -33,6 +33,8 @@ module tb;
   import adc_ctrl_env_pkg::*;
   import adc_ctrl_test_pkg::*;
 
+  import tlul_pkg::tl_h2d_t, tlul_pkg::tl_d2h_t;
+
   // macro includes
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
@@ -49,6 +51,9 @@ module tb;
   ast_pkg::adc_ast_rsp_t adc_i;
   bit   cfg_lp_mode;
 
+  wire tl_h2d_t tl_h2d;
+  wire tl_d2h_t tl_d2h;
+
   `DV_ALERT_IF_CONNECT()
 
   // interfaces
@@ -64,7 +69,9 @@ module tb;
   pins_if #(1) wakeup_if (wakeup_req);
   tl_if tl_if (
     .clk  (clk),
-    .rst_n(rst_n)
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
   );
 
   // Array of push pull interfaces, one per ADC channel
@@ -81,8 +88,8 @@ module tb;
     .rst_ni               (rst_n),
     .clk_aon_i            (clk_aon),
     .rst_aon_ni           (rst_aon_n),
-    .tl_i                 (tl_if.h2d),
-    .tl_o                 (tl_if.d2h),
+    .tl_i                 (tl_h2d),
+    .tl_o                 (tl_d2h),
     .alert_rx_i           (alert_rx),
     .alert_tx_o           (alert_tx),
     .adc_o                (adc_o),

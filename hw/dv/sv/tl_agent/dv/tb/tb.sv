@@ -9,18 +9,19 @@ module tb;
   import tl_agent_pkg::*;
   import tl_agent_env_pkg::*;
   import tl_agent_test_pkg::*;
+  import tlul_pkg::tl_h2d_t, tlul_pkg::tl_d2h_t;
 
   // macro includes
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
 
-  wire clk, rst_n;
-  clk_rst_if clk_rst_if(.clk, .rst_n);
-  tl_if tl_host_if(.clk, .rst_n);
-  tl_if tl_device_if(.clk, .rst_n);
+  wire          clk, rst_n;
+  wire tl_h2d_t h2d;
+  wire tl_d2h_t d2h;
 
-  assign tl_device_if.h2d = tl_host_if.h2d;
-  assign tl_host_if.d2h   = tl_device_if.d2h;
+  clk_rst_if clk_rst_if(.clk, .rst_n);
+  tl_if tl_host_if(.clk, .rst_n, .h2d, .d2h);
+  tl_if tl_device_if(.clk, .rst_n, .h2d, .d2h);
 
   initial begin
     // drive clk and rst_n from clk_if

@@ -16,15 +16,34 @@ module tb;
 
   wire clk, rst_n, clk_lc, rst_lc_n;
   wire jtag_tdo_oe;
+
+  wire tlul_pkg::tl_h2d_t regs_tl_h2d, mem_tl_h2d, sba_tl_h2d;
+  wire tlul_pkg::tl_d2h_t regs_tl_d2h, mem_tl_d2h, sba_tl_d2h;
+
   racl_policy_vec_t racl_policies;
   assign racl_policies = 0; // Not currently used
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   clk_rst_if clk_lc_rst_if (.clk(clk_lc), .rst_n(rst_lc_n));
-  tl_if regs_tl_if(.clk(clk), .rst_n(rst_n));
-  tl_if mem_tl_if(.clk(clk), .rst_n(rst_n));
-  tl_if sba_tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if regs_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (regs_tl_h2d),
+    .d2h  (regs_tl_d2h)
+  );
+  tl_if mem_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (mem_tl_h2d),
+    .d2h  (mem_tl_d2h)
+  );
+  tl_if sba_tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (sba_tl_h2d),
+    .d2h  (sba_tl_d2h)
+  );
   jtag_if jtag_if();
   rv_dm_if rv_dm_if(.clk(clk), .rst_n(rst_n));
   rv_dm_mode_if mode_if(.clk(clk));
@@ -91,14 +110,14 @@ module tb;
     .debug_req_o               (rv_dm_if.debug_req     ),
     .unavailable_i             (rv_dm_if.unavailable   ),
 
-    .regs_tl_d_i               (regs_tl_if.h2d),
-    .regs_tl_d_o               (regs_tl_if.d2h),
+    .regs_tl_d_i               (regs_tl_h2d),
+    .regs_tl_d_o               (regs_tl_d2h),
 
-    .mem_tl_d_i                (mem_tl_if.h2d),
-    .mem_tl_d_o                (mem_tl_if.d2h),
+    .mem_tl_d_i                (mem_tl_h2d),
+    .mem_tl_d_o                (mem_tl_d2h),
 
-    .sba_tl_h_o                (sba_tl_if.h2d),
-    .sba_tl_h_i                (sba_tl_if.d2h),
+    .sba_tl_h_o                (sba_tl_h2d),
+    .sba_tl_h_i                (sba_tl_d2h),
 
     .alert_rx_i                (alert_rx ),
     .alert_tx_o                (alert_tx ),

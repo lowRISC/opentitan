@@ -43,22 +43,22 @@ def escape_if_name(qual_if_name):
    dut.top_${top["name"]}.${top["name"]}_pd_``power_domain``.u_``inst_name``
 
 `define DRIVE_CHIP_TL_HOST_IF(tl_name, inst_name, sig_name, power_domain, clk_port) ${"\\"}
-  force ``tl_name``_tl_if.d2h = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; ${"\\"}
-  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_if.h2d; ${"\\"}
+  force ``tl_name``_tl_d2h = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; ${"\\"}
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_h2d; ${"\\"}
   force `BLOCK_HIER_PATH(power_domain, inst_name).``clk_port`` = 0; ${"\\"}
   uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", ${"\\"}
                                      ``tl_name``_tl_if);
 
 `define DRIVE_CHIP_TL_DEVICE_IF(tl_name, inst_name, sig_name, power_domain, clk_port) ${"\\"}
-  force ``tl_name``_tl_if.h2d = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; ${"\\"}
-  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_if.d2h; ${"\\"}
+  force ``tl_name``_tl_h2d = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; ${"\\"}
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_d2h; ${"\\"}
   force `BLOCK_HIER_PATH(power_domain, inst_name).``clk_port`` = 0; ${"\\"}
   uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", ${"\\"}
                                      ``tl_name``_tl_if);
 
 `define DRIVE_CHIP_TL_EXT_DEVICE_IF(tl_name, inst_name, port_name) ${"\\"}
-  force ``tl_name``_tl_if.h2d = dut.u_``inst_name``.``port_name``_i; ${"\\"}
-  force dut.u_``inst_name``.``port_name``_o = ``tl_name``_tl_if.d2h; ${"\\"}
+  force ``tl_name``_tl_h2d = dut.u_``inst_name``.``port_name``_i; ${"\\"}
+  force dut.u_``inst_name``.``port_name``_o = ``tl_name``_tl_d2h; ${"\\"}
   uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", ${"\\"}
                                      ``tl_name``_tl_if);
 
@@ -67,12 +67,36 @@ wire clk_${c};
 clk_rst_if clk_rst_if_${c}(.clk(clk_${c}), .rst_n(rst_n));
 % endfor
 
+// Wires for TL connections to hosts
 % for i, clk in hosts.items():
-tl_if ${escape_if_name(i)}_tl_if(${clk}, rst_n);
+wire tlul_pkg::tl_h2d_t ${escape_if_name(i)}_tl_h2d;
+wire tlul_pkg::tl_d2h_t ${escape_if_name(i)}_tl_d2h;
 % endfor
 
+// Interfaces tracking TL connections to hosts
+% for i, clk in hosts.items():
+tl_if ${escape_if_name(i)}_tl_if (
+  .clk  (${clk}),
+  .rst_n(rst_n),
+  .h2d  (${escape_if_name(i)}_tl_h2d),
+  .d2h  (${escape_if_name(i)}_tl_d2h)
+);
+% endfor
+
+// Wires for TL connections to devices
 % for i, clk in devices.items():
-tl_if ${escape_if_name(i)}_tl_if(${clk}, rst_n);
+wire tlul_pkg::tl_h2d_t ${escape_if_name(i)}_tl_h2d;
+wire tlul_pkg::tl_d2h_t ${escape_if_name(i)}_tl_d2h;
+% endfor
+
+// Interfaces tracking TL connections to devices
+% for i, clk in devices.items():
+tl_if ${escape_if_name(i)}_tl_if (
+  .clk  (${clk}),
+  .rst_n(rst_n),
+  .h2d  (${escape_if_name(i)}_tl_h2d),
+  .d2h  (${escape_if_name(i)}_tl_d2h)
+);
 % endfor
 
 initial begin
