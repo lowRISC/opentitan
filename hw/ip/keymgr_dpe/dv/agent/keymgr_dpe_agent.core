@@ -1,0 +1,31 @@
+CAPI=2:
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:dv:keymgr_dpe_agent"
+description: "An Agent that drives non-response input signals to keymgr_dpe and monitors the
+              non-request/response IO ports in active mode. In passive mode, it just monitors those
+              ports."
+
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:dv:dv_base_agent
+      - lowrisc:prim:mubi_pkg
+      - lowrisc:ip:lc_ctrl_pkg
+    files:
+      - keymgr_dpe_agent_pkg.sv
+      - keymgr_dpe_agent_if.sv
+      - keymgr_dpe_agent_cfg.svh: {is_include_file: true}
+      - keymgr_dpe_driver.svh: {is_include_file: true}
+      - keymgr_dpe_monitor.svh: {is_include_file: true}
+      - keymgr_dpe_agent.svh: {is_include_file: true}
+      - keymgr_dpe_seq_item.svh: {is_include_file: true}
+      - seq/keymgr_dpe_base_seq.svh: {is_include_file: true}
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
