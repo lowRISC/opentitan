@@ -15,6 +15,7 @@
 #include "sw/device/silicon_creator/lib/drivers/mock_otp.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
+#include "hw/top/edn_regs.h"
 #include "hw/top/entropy_src_regs.h"
 #include "hw/top/otp_ctrl_regs.h"
 #include "hw/top/rv_core_ibex_regs.h"
@@ -28,6 +29,7 @@ using ::testing::Return;
 class RndTest : public rom_test::RomTest {
  protected:
   uint32_t base_rv_ = TOP_EARLGREY_RV_CORE_IBEX_CFG_BASE_ADDR;
+  uint32_t base_edn0_ = TOP_EARLGREY_EDN0_BASE_ADDR;
   uint32_t base_es_ = TOP_EARLGREY_ENTROPY_SRC_BASE_ADDR;
 
   rom_test::MockCrc32 crc32_;
@@ -38,9 +40,6 @@ class RndTest : public rom_test::RomTest {
 };
 
 TEST_F(RndTest, GetUint32Enabled) {
-  EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET))
-      .WillOnce(Return(kHardenedBoolTrue));
-
   EXPECT_ABS_READ32(base_rv_ + RV_CORE_IBEX_RND_STATUS_REG_OFFSET,
                     {{RV_CORE_IBEX_RND_STATUS_RND_DATA_VALID_BIT, false}});
   EXPECT_ABS_READ32(base_rv_ + RV_CORE_IBEX_RND_STATUS_REG_OFFSET,
@@ -48,15 +47,6 @@ TEST_F(RndTest, GetUint32Enabled) {
   EXPECT_CSR_READ(CSR_REG_MCYCLE, 67894);
   EXPECT_ABS_READ32(base_rv_ + RV_CORE_IBEX_RND_DATA_REG_OFFSET, 12345);
   EXPECT_EQ(rnd_uint32(), 67894 + 12345);
-}
-
-TEST_F(RndTest, GetUint32Disabled) {
-  EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET))
-      .WillOnce(Return(kHardenedBoolFalse));
-
-  EXPECT_CSR_READ(CSR_REG_MCYCLE, 978465);
-  EXPECT_ABS_READ32(base_rv_ + RV_CORE_IBEX_RND_DATA_REG_OFFSET, 193475837);
-  EXPECT_EQ(rnd_uint32(), 978465 + 193475837);
 }
 
 struct RndtLcStateTestCfg {
@@ -101,6 +91,10 @@ class RndtLcStateTest : public RndTest,
 };
 
 TEST_P(RndtLcStateTest, HealthCfgCrcEnabled) {
+  EXPECT_ABS_READ32(base_edn0_ + EDN_BOOT_INS_CMD_REG_OFFSET,
+                    EDN_BOOT_INS_CMD_REG_RESVAL);
+  EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET))
+      .WillOnce(Return(kHardenedBoolTrue));
   enum {
     kExpectedCrcValOk = 0x620fcf04,
     kExpectedCrcValOkOtp = kExpectedCrcValOk ^ kErrorOk,
@@ -121,6 +115,10 @@ TEST_P(RndtLcStateTest, HealthCfgCrcEnabled) {
 }
 
 TEST_P(RndtLcStateTest, HealthCfgCrcDisabled) {
+  EXPECT_ABS_READ32(base_edn0_ + EDN_BOOT_INS_CMD_REG_OFFSET,
+                    EDN_BOOT_INS_CMD_REG_RESVAL);
+  EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET))
+      .WillOnce(Return(kHardenedBoolTrue));
   EXPECT_CALL(
       otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST_OFFSET))
       .WillOnce(Return(0));
