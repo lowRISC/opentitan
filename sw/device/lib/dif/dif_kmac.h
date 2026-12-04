@@ -45,7 +45,7 @@ extern "C" {
  *
  * The following sequence of operations is required to execute an operation:
  *
- * - `dif_kmac_{sha3,shake,cshake,kmac}_start()`
+ * - `dif_kmac_mode_{sha3,shake,cshake,kmac}_start()`
  * - `dif_kmac_absorb()`
  * - `dif_kmac_squeeze()`
  * - `dif_kmac_end()`
@@ -693,7 +693,7 @@ dif_result_t dif_kmac_mode_kmac_start(
  * @param msg Pointer to data to absorb.
  * @param len Number of bytes of data to absorb.
  * @param[out] processed Number of bytes processed (optional).
- * @preturn The result of the operation.
+ * @return The result of the operation.
  */
 OT_WARN_UNUSED_RESULT
 dif_result_t dif_kmac_absorb(const dif_kmac_t *kmac,
@@ -732,7 +732,7 @@ dif_result_t dif_kmac_absorb(const dif_kmac_t *kmac,
  * @param[out] processed Number of 32-bit words written to output buffer
  * (optional).
  * @param[out] capacity Optional buffer to read capacity along with the digest.
- * @preturn The result of the operation.
+ * @return The result of the operation.
  */
 OT_WARN_UNUSED_RESULT
 dif_result_t dif_kmac_squeeze(const dif_kmac_t *kmac,
