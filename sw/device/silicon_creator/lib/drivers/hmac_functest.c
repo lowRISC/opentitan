@@ -58,6 +58,10 @@ static const uint32_t kGettysburgDigest[] = {
 static const char kGettysburgDigestBigEndian[] =
     "1e6fd4030f9034cd775708a396c324ed420ec587eb3dd433e29f6ac08b8cc7ba";
 
+static const char kGettysburgSha384DigestBigEndian[] =
+    "e374353ec80a030059ff409f94615e3a08d91c90b43efbd1"
+    "95875a2b1176711931527cfa83edf30384b22e3da6ca566d";
+
 /**
  * @brief Prints a single word comparison between a computed digest and the
  * expected digest.
@@ -334,6 +338,23 @@ rom_error_t hmac_save_restore_repeated_test(void) {
   return kErrorOk;
 }
 
+rom_error_t hmac_sha384_test(void) {
+  uint32_t expected[kHmacSha384DigestNumWords];
+  hexstr_decode(&expected, sizeof(expected), kGettysburgSha384DigestBigEndian);
+
+  hmac_sha384_digest_t digest;
+  hmac_sha384(kGettysburgPrelude, sizeof(kGettysburgPrelude) - 1, &digest);
+
+  const size_t len = ARRAYSIZE(digest.digest);
+  for (size_t i = 0; i < len; ++i) {
+    if (digest.digest[i] != expected[i]) {
+      print_digest_word_mismatch((int)i, digest.digest[i], expected[i]);
+      return kErrorUnknown;
+    }
+  }
+  return kErrorOk;
+}
+
 OTTF_DEFINE_TEST_CONFIG();
 
 bool test_main(void) {
@@ -348,5 +369,6 @@ bool test_main(void) {
   EXECUTE_TEST(result, hmac_bigendian_truncated_test);
   EXECUTE_TEST(result, hmac_save_restore_test);
   EXECUTE_TEST(result, hmac_save_restore_repeated_test);
+  EXECUTE_TEST(result, hmac_sha384_test);
   return status_ok(result);
 }

@@ -66,7 +66,13 @@ class RomExtImmutableSectionOtpFields(ImmutableSectionProcessor):
         self.insert_key_value(_START_OFFSET_FIELD_NAME,
                               f"{hex(self.start_offset)}")
         self.insert_key_value(_SIZE_FIELD_NAME, f"{hex(self.size_in_bytes)}")
-        self.insert_key_value(_HASH_FIELD_NAME, f"0x{self.hash.hex()}")
+        # `hmac_sha384_final()` produces the digest in natural FIPS 180-4
+        # big-endian byte order (`digest_bytes[j] == SHA384[j]`). Since OTP
+        # image generation encodes hex integer values in little-endian byte
+        # order, reverse the digest bytes so OTP memory matches
+        # `hmac_sha384_final()` word-for-word.
+        self.insert_key_value(_HASH_FIELD_NAME,
+                              f"0x{bytes(reversed(self.hash)).hex()}")
 
     def immutable_rom_ext_enable(self) -> bool:
         """Checks if immutable ROM extension is enabled.
