@@ -36,11 +36,15 @@ interface keymgr_dpe_if(input clk, input rst_n);
   keymgr_dpe_pkg::wide_hw_key_req_t otbn_key_exp;
 
   // connect KDF interface for assertion check
-  wire kmac_pkg::app_req_t kmac_data_req;
-  wire kmac_pkg::app_rsp_t kmac_data_rsp;
+  wire kmac_pkg::app_req_t kmac_req;
+  wire kmac_pkg::app_rsp_t kmac_rsp;
+
+  // Connect to the OTBN HKDF request/response interface.
+  wire kmac_pkg::app_req_t otbn_req;
+  wire kmac_pkg::app_rsp_t otbn_rsp;
 
   // connect EDN for assertion check
-  wire edn_clk, edn_rst_n, edn_req, edn_ack;
+  wire edn_req, edn_ack;
 
   // connect to PRNG to track PRNG updates for EDN assertion
   wire lfsr_en;
@@ -105,9 +109,31 @@ interface keymgr_dpe_if(input clk, input rst_n);
 
   int edn_tolerance_upd = 20;
 
+  // Instantiate the EDN clock/reset interface and the req/ack interface, and register them in the
+  // config DB.
+  `DV_EDN_IF_CONNECT
+
+  assign edn_req = edn_if[0].req;
+  assign edn_ack = edn_if[0].ack;
+
   // assigned from the keymgr_dpe.keymgr_dpe_ctrl.key_slots_q signal, which should hold the
   // current value of the keyslots in the dut.
   keymgr_dpe_pkg::keymgr_dpe_slot_t [DvNumInstHwSlot-1:0] internal_key_slots;
+
+  // KMAC app's req/rsp interface. The request carries the message used in the key derivation
+  // function by KMAC. The response carries the derived child key.
+  kmac_app_if u_kmac_app_if (.clk_i(clk), .rst_ni(rst_n), .req(kmac_req), .rsp(kmac_rsp));
+
+  // OTBN app's req/rsp interface. The request carries the message used in the HMAC-based key
+  // derivation function run by OTBN firmware. The response carries the derived child key.
+  //
+  // For now, instantiate the KMAC interface in place of the OTBN one until we get a new HKDF agent
+  // (tracked in #32188).
+  kmac_app_if u_otbn_app_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
+
+  // No agent drives u_otbn_app_if yet, so otbn_rsp would float. Tie it to its default value until
+  // the HKDF agent exists in keymgr_dpe_env.
+  assign otbn_rsp = kmac_pkg::APP_RSP_DEFAULT;
 
   task automatic init(bit rand_otp_key, bit invalid_otp_key, bit rand_secondary_root_key,
                       bit invalid_secondary_root_key, bit rand_field_entropy,
@@ -455,9 +481,9 @@ interface keymgr_dpe_if(input clk, input rst_n);
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       valid_done_window <= 0;
-    end else if (kmac_data_req.req_last) begin
+    end else if (kmac_req.req_last) begin
       valid_done_window <= 1;
-    end else if (kmac_data_rsp.rsp_valid) begin
+    end else if (kmac_rsp.rsp_valid) begin
       valid_done_window <= 0;
     end
   end
@@ -510,9 +536,9 @@ interface keymgr_dpe_if(input clk, input rst_n);
         `DV_CHECK_STD_RANDOMIZE_FATAL(invalid_kmac_rsp, , msg_id)
         // set rsp_valid to 1, force the other fields to a random value to avoid X propagation
         invalid_kmac_rsp.rsp_valid = 1;
-        force tb.kmac_if.rsp = invalid_kmac_rsp;
+        force u_kmac_app_if.rsp = invalid_kmac_rsp;
         @(negedge clk);
-        release tb.kmac_if.rsp;
+        release u_kmac_app_if.rsp;
       end
       FaultSideloadNotConsistent: begin
         pre_sideload_valids = tb.dut.u_sideload_ctrl.valids;
@@ -523,7 +549,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
         force tb.dut.u_sideload_ctrl.valids = force_sideload_valids;
         @(posedge clk);
 
-        `DV_WAIT(kmac_data_rsp.rsp_valid, , 500_000, // TIMEOUT_NS_
+        `DV_WAIT(kmac_rsp.rsp_valid, , 500_000, // TIMEOUT_NS_
                   msg_id)
         @(posedge clk);
         release tb.dut.u_sideload_ctrl.valids;
@@ -563,15 +589,15 @@ interface keymgr_dpe_if(input clk, input rst_n);
     // these signals are wires, need force and then release at reset
     if (force_cmds[AdvOpIdx]) force tb.dut.u_ctrl.adv_en_o = 1;
     if (force_cmds[GenOpIdx]) force tb.dut.u_ctrl.gen_en_o = 1;
-    // if in current cycle, kmac_data_rsp is unknown, assign it with a random value to
+    // if in current cycle, kmac_rsp is unknown, assign it with a random value to
     // avoid X propagation, because forcing *en_o may cause design to read `kmac_app_i`.
     #1ps;
-    if ($isunknown(kmac_data_rsp)) begin
+    if ($isunknown(kmac_rsp)) begin
       string path = "tb.dut.kmac_app_i";
       `DV_CHECK_STD_RANDOMIZE_FATAL(invalid_kmac_rsp, , msg_id)
       // don't change these control signals, otherwise, handshaking may get stuck
-      invalid_kmac_rsp.req_ready = kmac_data_rsp.req_ready;
-      invalid_kmac_rsp.rsp_valid = kmac_data_rsp.rsp_valid;
+      invalid_kmac_rsp.req_ready = kmac_rsp.req_ready;
+      invalid_kmac_rsp.rsp_valid = kmac_rsp.rsp_valid;
       // use deposit rather than force, so that the valid can be preserved until next update
       `DV_CHECK_FATAL(uvm_hdl_deposit(path, invalid_kmac_rsp), , msg_id)
     end
@@ -620,7 +646,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
       force tb.dut.u_ctrl.u_data_en.data_sw_en_o = 1;
     end
     // force until the transaction is done.
-    @(negedge kmac_data_rsp.rsp_valid);
+    @(negedge kmac_rsp.rsp_valid);
     if (force_hw_key_sel_or_data_en) begin
       trigger_force_hw_key_sel = 0;
     end else begin
@@ -644,7 +670,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
   initial begin
     forever begin
       @(posedge clk);
-      if (kmac_data_rsp.rsp_valid) begin
+      if (kmac_rsp.rsp_valid) begin
         if (kmac_sideload_status == SideLoadAvail) begin
           kmac_key_exp <= '{1'b1, kmac_sideload_key_shares};
           is_kmac_key_good <= 1;
@@ -652,7 +678,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
           kmac_key_exp.valid <= 0;
           is_kmac_key_good   <= 0;
         end
-      end // kmac_data_rsp.rsp_valid
+      end // kmac_rsp.rsp_valid
     end // forever
   end
 
