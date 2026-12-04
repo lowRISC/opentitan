@@ -40,6 +40,7 @@ module clkmgr_part_secondary
 );
 
   import prim_mubi_pkg::MuBi4False;
+  import prim_mubi_pkg::mubi4_test_true_strict;
 
   // The scan mode goes on to the primary partition.
   assign intraip_s2p_o.scanmode = scanmode_i;
@@ -62,27 +63,36 @@ module clkmgr_part_secondary
   );
 
   // The primary partition takes the buffered clock of this source from here. The source clock
-  // comes with its reset, as the clocking of the IP declares them in pairs. The assertions below
-  // use this reset, and no other logic here uses it. The primary partition has its own port for
-  // it, for the clock measurement.
+  // comes with its reset, as the clocking of the IP declares them in pairs. The assertions
+  // below, and those in the scan mode synchroniser, use this reset. The primary partition has its
+  // own port for it, for the clock measurement.
   // This gate controls the always-on clock of the primary partition. The clock runs only while the
   // power domain of the primary partition has power and its isolation is off. The power manager
   // opens the gate before it releases the clamp, and closes the gate before the clamp asserts. Thus
   // the gate is open while any clock or reset of that domain is active. The slow FSM's terminal
   // state is the one exception. There the gate closes in the same cycle as the clamp. The enable
   // changes on this clock. Thus the primary partition and its modules see a continuous clock.
-  // TODO(#32351): test_en_i is tied off. A follow-up connects it to the scan mode, which this
-  // partition receives.
+  // In scan mode the gate is open, so the scan flow controls this clock.
+  // Declared as size 1 packed array to avoid FPV warning.
+  prim_mubi_pkg::mubi4_t [0:0] aon_main_pd_scanmode;
+  prim_mubi4_sync #(
+    .NumCopies(1),
+    .AsyncOn(0)
+  ) u_aon_main_pd_scanmode_sync (
+    .clk_i(clk_aon),
+    .rst_ni(rst_aon_ni),
+    .mubi_i(scanmode_i),
+    .mubi_o(aon_main_pd_scanmode)
+  );
+
   prim_clock_gating #(
     .NoFpgaGate(1'b1)
   ) u_clk_aon_main_pd_cg (
     .clk_i(clk_aon),
     .en_i(main_pd_aon_clk_en_i),
-    .test_en_i(1'b0),
+    .test_en_i(mubi4_test_true_strict(aon_main_pd_scanmode[0])),
     .clk_o(intraip_s2p_o.clk_aon)
   );
-  logic unused_rst_aon_ni;
-  assign unused_rst_aon_ni = rst_aon_ni;
 
   ////////////////////////////////////////////////////
   // Feed-through clocks sourced from the always-on clocks
