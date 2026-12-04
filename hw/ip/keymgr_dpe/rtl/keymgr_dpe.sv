@@ -371,7 +371,7 @@ module keymgr_dpe
     .q_o(field_entropy.secret_valid)
   );
 
-  keymgr_dpe_slot_t active_key_slot;
+  keymgr_dpe_metadata_slot_t metadata_active_slot;
   logic op_start;
   assign op_start = reg2hw.start.q;
   logic invalid_advance;
@@ -442,7 +442,7 @@ module keymgr_dpe
     .adv_en_o(adv_en),
     .gen_en_o(gen_en),
     .key_o(kmac_key),
-    .active_key_slot_o(active_key_slot),
+    .metadata_active_slot_o(metadata_active_slot),
     .invalid_advance_o(invalid_advance),
     .kmac_done_i(kmac_done),
     .kmac_input_invalid_i(kmac_input_invalid),
@@ -661,7 +661,7 @@ module keymgr_dpe
   mubi4_t adv_consumes_hw_binding;
   assign adv_consumes_hw_binding = mubi4_bool_to_mubi(
       !reg2hw.control_shadowed.sw_binding_only.q &
-      (active_key_slot.boot_stage < BootStageRuntime));
+      (metadata_active_slot.boot_stage < BootStageRuntime));
 
   // Raise a `invalid_op` error if `enforce_sw_binding` is active but the option
   // is not set in the control register. Only boot stages that consume HW binding
@@ -704,22 +704,16 @@ module keymgr_dpe
 
   assign output_key = mubi4_test_true_strict(hw_key_sel) ? hard_output_seed :
                       soft_output_seed;
-  assign gen_in = active_key_slot.valid ? {reg2hw.key_version,
-                                           reg2hw.salt,
-                                           dest_seed,
-                                           output_key} : {GenLfsrCopies{lfsr[31:0]}};
+  assign gen_in = metadata_active_slot.valid ? {reg2hw.key_version,
+                                                reg2hw.salt,
+                                                dest_seed,
+                                                output_key} : {GenLfsrCopies{lfsr[31:0]}};
   // Indicate if destination selection is out-of-bounds
   assign dest_sel_oob = !(dest_sel inside {None,
                                            Aes,
                                            Kmac,
                                            Otbn,
                                            Hmac});
-
-  internal_key_t curr_active_key;
-  assign curr_active_key = '{
-    valid: active_key_slot.valid,
-    key: active_key_slot.key
-  };
 
   // General module for checking inputs
   logic key_vld;
@@ -736,7 +730,7 @@ module keymgr_dpe
     .creator_seed_i(creator_seed),
     .owner_seed_i(owner_seed),
     .field_entropy_i(field_entropy_binding),
-    .key_i(curr_active_key),
+    .key_i(kmac_key),
     .devid_i(device_id_i),
     .health_state_i(lc_keymgr_div_i),
     .creator_seed_vld_o(creator_seed_chk_vld),
@@ -765,8 +759,8 @@ module keymgr_dpe
 
   // Only latch required signals to advance the bootstage during consumption.
   logic is_creator_boot_stage, is_owner_boot_stage;
-  assign is_creator_boot_stage   = active_key_slot.boot_stage == BootStageCreator;
-  assign is_owner_boot_stage     = active_key_slot.boot_stage == BootStageOwner;
+  assign is_creator_boot_stage   = metadata_active_slot.boot_stage == BootStageCreator;
+  assign is_owner_boot_stage     = metadata_active_slot.boot_stage == BootStageOwner;
 
   // dev_id, health_state and rom digest is used when boot_stage is incremented
   // from 0 (= Creator) to either 1 (= CreatorInt) in the four-stage configuration
@@ -787,9 +781,9 @@ module keymgr_dpe
     assign hw2reg.debug.invalid_field_entropy.de = 1'b0;
   end else begin : gen_invalid_seed_de_for_4_boot_stages
     assign hw2reg.debug.invalid_creator_seed.de =
-        adv_en & (active_key_slot.boot_stage == BootStageOwnerInt);
+        adv_en & (metadata_active_slot.boot_stage == BootStageOwnerInt);
     assign hw2reg.debug.invalid_field_entropy.de =
-        adv_en & (active_key_slot.boot_stage == BootStageCreatorInt);
+        adv_en & (metadata_active_slot.boot_stage == BootStageCreatorInt);
   end
 
   // owner_seed is used when boot_stage is incremented from 3 (= Owner) to 4 (= Runtime).
@@ -828,7 +822,7 @@ module keymgr_dpe
   // keymgr operation encoding, and drop the dead identity-generation path.
   logic [3:0] invalid_data;
   assign invalid_data[OpDpeAdvance] = ~key_vld | invalid_advance |
-                                      ~adv_dvalid[active_key_slot.boot_stage];
+                                      ~adv_dvalid[metadata_active_slot.boot_stage];
   // OpDpeErase does not use KMAC, so this is a don't-care; assign it to 0 for lint.
   assign invalid_data[OpDpeErase] = 1'b0;
   assign invalid_data[OpDpeGenSwOut] = ~key_vld | ~key_version_vld;
@@ -843,7 +837,7 @@ module keymgr_dpe
     .clk_i,
     .rst_ni,
     .prng_en_o(data_lfsr_en),
-    .adv_data_i(adv_matrix[active_key_slot.boot_stage]),
+    .adv_data_i(adv_matrix[metadata_active_slot.boot_stage]),
     // Keymgr DPE does not have id generation, so assign '0 to `id_data_i`
     // TODO(#384): instead of '0, assign some random netlist constant here.
     .id_data_i('0),
@@ -1148,12 +1142,12 @@ module keymgr_dpe
   logic unused_kmac_en_masking;
   assign unused_kmac_en_masking = kmac_en_masking_i;
 
-  // We are passing `active_key_slot` from ctrl to main module in its original struct for simplicity
+  // We are passing all metadata from ctrl to main module in its original struct for simplicity
   // so `key_policy` and `max_key_version` fields are not really used.
   keymgr_dpe_policy_t unused_active_policy;
   logic [KeyVersionWidth-1:0] unused_active_key_version;
-  assign unused_active_policy = active_key_slot.key_policy;
-  assign unused_active_key_version = active_key_slot.max_key_version;
+  assign unused_active_policy = metadata_active_slot.key_policy;
+  assign unused_active_key_version = metadata_active_slot.max_key_version;
 
   // Verify the kdf engine selection parameter
   `ASSERT_INIT(InvalidKdfEngineSelection_A,

@@ -77,7 +77,7 @@ module keymgr_dpe_ctrl
   output logic adv_en_o,
   output logic gen_en_o,
   output internal_key_t key_o,
-  output keymgr_dpe_slot_t active_key_slot_o,
+  output keymgr_dpe_metadata_slot_t metadata_active_slot_o,
   output logic invalid_advance_o,
 
   input logic kmac_done_i,
@@ -131,6 +131,7 @@ module keymgr_dpe_ctrl
 
   keymgr_dpe_slot_t [NumInstHwSlot-1:0] key_slots_q;
   keymgr_dpe_slot_t [NumInstHwSlot-1:0] key_slots_d;
+  keymgr_dpe_slot_t active_key_slot;
 
   // error conditions
   logic invalid_kmac_out;
@@ -280,11 +281,11 @@ module keymgr_dpe_ctrl
   // If requested operation is invalid or does not need the key, then pass
   // random data to sideload ctrl interface.
   logic release_real_key;
-  assign release_real_key = active_key_slot_o.valid && !invalid_op &&
+  assign release_real_key = active_key_slot.valid && !invalid_op &&
                             (adv_req || gen_req);
   for (genvar i = 0; i < Shares; i++) begin : gen_key_out_assign
     assign key_o.key[i] = release_real_key ?
-                          active_key_slot_o.key[i] :
+                          active_key_slot.key[i] :
                           {EntropyRounds{entropy_i[i]}};
   end
 
@@ -300,8 +301,9 @@ module keymgr_dpe_ctrl
   end
 
   keymgr_dpe_policy_t active_slot_policy;
-  assign active_key_slot_o      = key_slots_q[slot_src_sel_i];
-  assign active_slot_policy     = active_key_slot_o.key_policy;
+  assign active_key_slot        = key_slots_q[slot_src_sel_i];
+  assign active_slot_policy     = active_key_slot.key_policy;
+  assign metadata_active_slot_o = extract_metadata_from_slot(active_key_slot);
 
   assign data_valid_o = op_ack & gen_key_op & ~invalid_op;
   assign wipe_key_o = update_sel == SlotWipeAll;
@@ -314,13 +316,13 @@ module keymgr_dpe_ctrl
   keymgr_dpe_boot_stage_e next_boot_stage;
   if (NumBootStages == 2) begin : gen_two_boot_stage
     assign next_boot_stage =
-        (active_key_slot_o.boot_stage == BootStageCreator) ? BootStageOwner :
+        (active_key_slot.boot_stage == BootStageCreator) ? BootStageOwner :
         BootStageRuntime;
   end else begin : gen_four_boot_stage
     assign next_boot_stage =
-        (active_key_slot_o.boot_stage == BootStageCreator) ? BootStageCreatorInt :
-        (active_key_slot_o.boot_stage == BootStageCreatorInt) ? BootStageOwnerInt :
-        (active_key_slot_o.boot_stage == BootStageOwnerInt) ? BootStageOwner :
+        (active_key_slot.boot_stage == BootStageCreator) ? BootStageCreatorInt :
+        (active_key_slot.boot_stage == BootStageCreatorInt) ? BootStageOwnerInt :
+        (active_key_slot.boot_stage == BootStageOwnerInt) ? BootStageOwner :
         BootStageRuntime;
   end
 
@@ -750,7 +752,7 @@ module keymgr_dpe_ctrl
   assign enforce_sw_binding_err = mubi4_test_true_loose(enforce_sw_binding_err_i);
 
   // key version must be smaller than or equal to max version
-  assign key_version_vld_o = key_version_i <= active_key_slot_o.max_key_version;
+  assign key_version_vld_o = key_version_i <= active_key_slot.max_key_version;
 
   // All `err_*` signals below are gated with `adv_req` before they are used, since they are deemed
   // errors only during advance calls.
@@ -759,7 +761,7 @@ module keymgr_dpe_ctrl
 
   // Check source validity
   logic invalid_src_slot;
-  assign invalid_src_slot = ~active_key_slot_o.valid;
+  assign invalid_src_slot = ~active_key_slot.valid;
 
   // If `retain_parent` is set, it means we intend to keep the parent context around. Therefore,
   // the destination must be 1) a different slot than src, 2) not occupied.
