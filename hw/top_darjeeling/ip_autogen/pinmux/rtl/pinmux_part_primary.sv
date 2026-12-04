@@ -59,7 +59,10 @@ module pinmux_part_primary
   output prim_pad_wrapper_pkg::pad_attr_t [NDioPads-1:0] dio_attr_o,
   output logic                            [NDioPads-1:0] dio_out_o,
   output logic                            [NDioPads-1:0] dio_oe_o,
-  input                                   [NDioPads-1:0] dio_in_i
+  input                                   [NDioPads-1:0] dio_in_i,
+  // Intra-IP connections
+  output p2s_t p2s_o,
+  input  s2p_t s2p_i
 );
 
   //////////////////////////////////
@@ -82,6 +85,9 @@ module pinmux_part_primary
     // SEC_CM: BUS.INTEGRITY
     .intg_err_o(alerts[0])
   );
+
+  // Forward reg2hw to secondary partition for muxing.
+  assign p2s_o.reg2hw = reg2hw;
 
   ////////////
   // Alerts //
@@ -298,55 +304,178 @@ module pinmux_part_primary
   /////////////////////
   // MIO Input Muxes //
   /////////////////////
+  // For each peripheral input mux the possible options. Only instantiate a multiplexer for
+  // peripheral inputs which are in the domain of this partition (the left 2 muxs of the image
+  // below). We however stack and loop over all peripherals for convenient indexing but just
+  // tie-off irrelevant mio_to_periph_o signals. These signals should be ignored when distributing
+  // the muxing results to the IPs. The other pinmux partition will handle these. We also rely on
+  // synthesis to optimize away the unused mio_in signals. (The trailing x on the INSEL muxs is to
+  // prevent the template rendering from removing the line breaks).
+  //
+  // Primary partition (domain A)           ' Secondary partition (domain B)
+  //         +---------+  +---------+       '         +---------+  +---------+
+  //         | Peri 00 |  | Peri 01 |  ...  '         | Peri 10 |  | Peri 11 |  ...
+  //         +---------+  +---------+       '         +---------+  +---------+
+  //              |            |            '              |            |
+  //           /-----\      /-----\         '           /-----\      /-----\                     x
+  // INSEL -->/-------\    /-------\        ' INSEL -->/-------\    /-------\                    x
+  //           | | | |      | | | |         '           | | | |      | | | |
+  //           =======================++======================================= ...
+  //                                  ||    '
+  // All MIO input signals as one     ||    '''''''''''''''''''''''''''''''''''''''''
+  // vector (mio_in). Goes to both -> ||             ^-- partition / domain boundary
+  // partitions for convenient        ||
+  // indexing.                        ||
+  //                     +--------------------------+
+  //                     | JTAG mux, strap sampling |
+  //                     | wakeup logic             |
+  //                     +--------------------------+
+  //                       ^  ^  ^             ^  ^
+  //                       |  |  |     ...     |  |
+  //       +---------------+  |  +---+         |  +-----------------+
+  //       |            +-----+      |         +-------+            |
+  //       |            |            |                 |            |
+  //  +---------+  +---------+  +---------+       +---------+  +---------+
+  //  | Pad 000 |  | Pad 001 |  | Pad 003 |  ...  | Pad 049 |  | Pad 050 |
+  //  +---------+  +---------+  +---------+       +---------+  +---------+
 
-  localparam int AlignedMuxSize = (NMioPads + 2 > NDioPads) ? 2**$clog2(NMioPads + 2) :
-                                                              2**$clog2(NDioPads);
+  // Stack input and default signals for convenient indexing below. Possible defaults are
+  // constant 0 or 1. Make sure mux is aligned to a power of 2 to avoid Xes.
+  logic [AlignedMioInMuxSize-1:0] mio_mux;
+  assign mio_mux = AlignedMioInMuxSize'({mio_in, 1'b1, 1'b0});
 
-  // stack input and default signals for convenient indexing below possible defaults:
-  // constant 0 or 1. make sure mux is aligned to a power of 2 to avoid Xes.
-  logic [AlignedMuxSize-1:0] mio_mux;
-  assign mio_mux = AlignedMuxSize'({mio_in, 1'b1, 1'b0});
+  // Forward all input signals to the other partition for the other muxing part.
+  assign p2s_o.mio_in = mio_in;
 
   for (genvar k = 0; k < NMioPeriphIn; k++) begin : gen_mio_periph_in
-    // Illegal selections are masked to constant 0.
-    logic [AlignedMuxSize-1:0] mio_mux_legal;
-    assign mio_mux_legal = mio_mux & AlignedMuxSize'(MioPeriphInselLegal[k]);
+    if (MioPeriphInselPartition[k] == MuxPartPrimary ||
+        MioPeriphInselPartition[k] == MuxPartBoth) begin : gen_mio_in_mux
+      // This peripheral is handled by this pinmux partition. Apply the pinmux matrix and
+      // instantiate the mux. Illegal selections are masked to constant 0.
+      logic [AlignedMioInMuxSize-1:0] mio_mux_legal;
+      assign mio_mux_legal = mio_mux & AlignedMioInMuxSize'(MioPeriphInselLegal[k]);
 
-    // Index using configured insel.
-    assign mio_to_periph_o[k] = mio_mux_legal[reg2hw.mio_periph_insel[k].q];
+      // The actual mux. Index using configured insel.
+      assign mio_to_periph_o[k] = mio_mux_legal[reg2hw.mio_periph_insel[k].q];
+    end else begin : gen_no_mio_in_mux
+      // This peripheral is not managed by this partition. Its signal will not be used in this
+      // domain. Tie it off here.
+      assign mio_to_periph_o[k] = '0;
+    end
+  end
 
-    // For configurations with NMioPads + 2 < NDioPads, mio_in is zero-extended to NDioPads bits
-    // for convenience. However, mio_periph_insel is sized to select the lowest NMioPads + 2
-    // bits. Most of the zero bits cannot actually be selected. Tie them off to avoid lint
-    // warnings.
-    logic unused_mio_mux_legal;
-    assign unused_mio_mux_legal = ^{mio_mux_legal[(AlignedMuxSize - 1):(NMioPads + 2)]};
+  if (!AnyMioInMuxedInPrimary) begin : gen_no_mio_in_muxes
+    // This is highly unlikely so we keep it as a separate part to avoid extra indentation of the
+    // actual INSEL muxing code.
+    logic unused_mio_mux_all;
+    assign unused_mio_mux_all = ^mio_mux;
   end
 
   //////////////////////
   // MIO Output Muxes //
   //////////////////////
+  // The parameter MioPadMuxedInPrimary decides for each pad which partition does the OUTSEL
+  // muxing / where the MIO output muxes reside. Topgen generates this parameter depending on the
+  // possible input sources of a pad. Usually, all pads are muxed in the primary partition, such
+  // that the muxing is also active during deep sleep. If however all sources are in the same
+  // domain as the secondary partition, topgen can move the OUTSEL muxing to the secondary
+  // partition. In this case this partition has no muxing for this pad and takes the muxing result
+  // of the secondary partition.
+  // For convenient indexing, when the muxing is in this partition, all output values from
+  // peripherals connected to the secondary partition are forwarded to the primary partition. We
+  // rely on synthesis to optimize away unused forwarding signals (unused because muxing option is
+  // not legal for any OUTSEL mux in this partition). Isolation values should produce a high-Z
+  // (data = 0, oe = 0).
+  //
+  // Primary partition (domain A)   ' Secondary partition (domain B)
+  // +---------+  +---------+       '  +---------+  +---------+  +---------+  +---------+
+  // | Peri 00 |  | Peri 01 |  ...  '  | Peri 10 |  | Peri 11 |  | Peri 12 |  | Peri 13 |  ...
+  // +---------+  +---------+       '  +---------+  +---------+  +---------+  +---------+
+  //      |            |            '       |            |            |            |
+  //      |        +---+       ++===========x============x============x============x==========
+  //      |        |           ||   '       |            |            |            |  ^-- This is
+  //      |        |  +--------||   '       |        +---+            |            |  periph_oe_2nd
+  //      +-----+  |  |        ||   '       +-----+  |  +-------------+--+   +-----+  (and data)
+  //            |  |  |             '             |  |  |                |   |
+  //          \---------/           '           \---------/           \---------/
+  // OUTSEL -->\ Pad 1 /   ...      '  OUTSEL -->\ Pad 4 /   OUTSEL -->\ Pad 5 /           ...
+  //            \-----/             '             \-----/               \-----/
+  //               |                '                |                     |
+  //   ============x===========++   '   ++===========x=====================x==================
+  //   ^                       ||   '   ||
+  //   |                       ||   ''''||''''''''''''''''''''''''''''''''''''''''''''''''''''
+  //   Full vector w/ tied-off ||       ||                   ^-- partition / domain boundary
+  //   values for pads not     vv       vv
+  //   managed by this       \-------------/<-- Per pad select which partition does the muxing.
+  //   partition.             \-----------/     This is static (MioPadMuxedInPrimary).
+  //                                |
+  //                                |  <-- Full vector including all pads
+  //                                v
+  //                          +-----------+
+  //                          | JTAG mux, |<-- Pad attributes from CSRs
+  //                          | Retention |
+  //                          +-----------+
+  //                            |   |   |
+  //                +-----------+   |   +------+
+  //                |               |          |
+  //                v               v          v
+  //            +-------+       +-------+  +-------+
+  //       ...  | Pad 1 |  ...  | Pad 4 |  | Pad 5 |  ...
+  //            +-------+       +-------+  +-------+
 
-  // stack output data/enable and default signals for convenient indexing below
-  // possible defaults: 0, 1 or 2 (high-Z). make sure mux is aligned to a power of 2 to avoid Xes.
-  logic [2**$clog2(NMioPeriphOut+3)-1:0] periph_data_mux, periph_oe_mux;
-  assign periph_data_mux = $bits(periph_data_mux)'({periph_to_mio_i, 1'b0, 1'b1, 1'b0});
-  assign periph_oe_mux   = $bits(periph_oe_mux)'({periph_to_mio_oe_i,  1'b0, 1'b1, 1'b1});
+  // Stack output data/enable and default signals for convenient indexing below.
+  // Possible defaults: 0, 1 or 2 (high-Z). Make sure mux is aligned to a power of 2 to avoid Xes.
+  logic [AlignedMioOutMuxSize-1:0] periph_data_1st, periph_oe_1st;
+  logic [AlignedMioOutMuxSize-1:0] periph_data_2nd, periph_oe_2nd;
+
+  assign periph_data_1st = AlignedMioOutMuxSize'({periph_to_mio_i,    1'b0, 1'b1, 1'b0});
+  assign periph_oe_1st   = AlignedMioOutMuxSize'({periph_to_mio_oe_i, 1'b0, 1'b1, 1'b1});
+  assign periph_data_2nd = AlignedMioOutMuxSize'({s2p_i.periph_data,  1'b0, 1'b1, 1'b0});
+  assign periph_oe_2nd   = AlignedMioOutMuxSize'({s2p_i.periph_oe,    1'b0, 1'b1, 1'b1});
 
   for (genvar k = 0; k < NMioPads; k++) begin : gen_mio_out
-    // Illegal selections are masked to high-Z (data and enable 0)
-    logic [$bits(periph_data_mux)-1:0] periph_data_mux_legal, periph_oe_mux_legal;
-    assign periph_data_mux_legal = periph_data_mux & $bits(periph_data_mux)'(MioOutselLegal[k]);
-    assign periph_oe_mux_legal   = periph_oe_mux & $bits(periph_oe_mux)'(MioOutselLegal[k]);
+    logic periph_data_muxed, periph_oe_muxed;
 
-    // Check individual sleep enable status bits
+    // Either multiplex pad value from peripherals or take already muxed result from other
+    // partition.
+    if (MioPadMuxedInPrimary[k]) begin : gen_mio_out_mux
+      // Combine periph output values first depending on in which domain the source is.
+      logic [AlignedMioOutMuxSize-1:0] periph_data, periph_oe;
+      for (genvar ii = 0; ii < AlignedMioOutMuxSize; ii++) begin : gen_merge_mio
+        // The constants are the same for both sources, so the selection doesn't matter.
+        assign periph_data[ii] = MioPeriphOutFromPrimary[ii] ? periph_data_1st[ii] :
+                                                               periph_data_2nd[ii];
+        assign periph_oe[ii]   = MioPeriphOutFromPrimary[ii] ? periph_oe_1st[ii]   :
+                                                               periph_oe_2nd[ii];
+      end
+
+      // Apply the pinmux matrix. Illegal selections are masked implicitly to high-Z (data and
+      // enable are 0)
+      logic [AlignedMioOutMuxSize-1:0] periph_data_legal, periph_oe_legal;
+      assign periph_data_legal = periph_data & AlignedMioOutMuxSize'(MioOutselLegal[k]);
+      assign periph_oe_legal   = periph_oe   & AlignedMioOutMuxSize'(MioOutselLegal[k]);
+
+      // Mux from the peripheral sources based on the configured index.
+      assign periph_data_muxed = periph_data_legal[reg2hw.mio_outsel[k].q];
+      assign periph_oe_muxed   = periph_oe_legal[reg2hw.mio_outsel[k].q];
+
+      logic unused_s2p_pad;
+      assign unused_s2p_pad = ^{s2p_i.pad_data[k], s2p_i.pad_oe[k]};
+    end else begin : gen_no_mio_out_mux
+      // This output is managed by the other partition, so we take directly their already muxed
+      // result.
+      assign periph_data_muxed = s2p_i.pad_data[k];
+      assign periph_oe_muxed   = s2p_i.pad_oe[k];
+    end
+
+    // Check individual sleep enable status bits and select source
     assign mio_out[k] = reg2hw.mio_pad_sleep_status[k].q ?
                         mio_out_retreg_q[k]              :
-                        periph_data_mux_legal[reg2hw.mio_outsel[k].q];
+                        periph_data_muxed;
 
     assign mio_oe[k]  = reg2hw.mio_pad_sleep_status[k].q ?
                         mio_oe_retreg_q[k]               :
-                        periph_oe_mux_legal[reg2hw.mio_outsel[k].q];
+                        periph_oe_muxed;
 
     // latch state when going to sleep
     // 0: drive low
@@ -367,22 +496,47 @@ module pinmux_part_primary
     assign hw2reg.mio_pad_sleep_status[k].de = mio_sleep_trig[k];
   end
 
+  if (!AnyMioPadMuxedInPrimary) begin : gen_no_mio_out_muxes
+    logic unused_periph_out;
+    assign unused_periph_out = ^{periph_data_1st, periph_oe_1st, periph_data_2nd, periph_oe_2nd};
+  end
+
   /////////////////////
   // DIO connections //
   /////////////////////
 
-  // Inputs are just fed through
+  // Inputs are just fed through. Only the inputs of the DIOs handled by the secondary partition are
+  // forwarded there.
   assign dio_to_periph_o = dio_in;
+  assign p2s_o.dio_to_periph = dio_in & ~DioPadSourceInPrimary;
 
   for (genvar k = 0; k < NDioPads; k++) begin : gen_dio_out
+    // Select source domain for output direction
+    logic periph_to_dio;
+    logic periph_to_dio_oe;
+
+    if (DioPadSourceInPrimary[k]) begin : gen_dio_out_primary
+      assign periph_to_dio    = periph_to_dio_i[k];
+      assign periph_to_dio_oe = periph_to_dio_oe_i[k];
+
+      logic unused_s2p_dio;
+      assign unused_s2p_dio = ^{s2p_i.periph_to_dio[k], s2p_i.periph_to_dio_oe[k]};
+    end else begin : gen_dio_out_secondary
+      assign periph_to_dio    = s2p_i.periph_to_dio[k];
+      assign periph_to_dio_oe = s2p_i.periph_to_dio_oe[k];
+
+      logic unused_periph_to_dio;
+      assign unused_periph_to_dio = ^{periph_to_dio_i[k], periph_to_dio_oe_i[k]};
+    end
+
     // Check individual sleep enable status bits
     assign dio_out[k] = reg2hw.dio_pad_sleep_status[k].q ?
                         dio_out_retreg_q[k]              :
-                        periph_to_dio_i[k];
+                        periph_to_dio;
 
     assign dio_oe[k]  = reg2hw.dio_pad_sleep_status[k].q ?
                         dio_oe_retreg_q[k]               :
-                        periph_to_dio_oe_i[k];
+                        periph_to_dio_oe;
 
     // latch state when going to sleep
     // 0: drive low
@@ -437,17 +591,19 @@ module pinmux_part_primary
     end
   end
 
-  // Wakeup detector taps are not affected by JTAG/strap
-  // selection mux. I.e., we always sample the unmuxed inputs
-  // that come directly from the pads.
-  logic [AlignedMuxSize-1:0] dio_wkup_mux;
-  logic [AlignedMuxSize-1:0] mio_wkup_mux;
-  assign dio_wkup_mux = AlignedMuxSize'(dio_wkup_no_scan);
+  // Wakeup detector taps are not affected by JTAG/strap selection mux. I.e., we always sample the
+  // unmuxed inputs that come directly from the pads. The pad select of a wakeup detector indexes
+  // either the MIO or the DIO pads, so both muxes are aligned to the larger of the two.
+  localparam int AlignedWkupMuxSize = (NMioPads + 2 > NDioPads) ? 2**$clog2(NMioPads + 2) :
+                                                                  2**$clog2(NDioPads);
+  logic [AlignedWkupMuxSize-1:0] dio_wkup_mux;
+  logic [AlignedWkupMuxSize-1:0] mio_wkup_mux;
+  assign dio_wkup_mux = AlignedWkupMuxSize'(dio_wkup_no_scan);
   // The two constants that are concatenated here make sure tha the selection
   // indices used to index this array are the same as the ones used to index
   // the mio_mux array above, where positions 0 and 1 select constant 0 and
   // 1, respectively.
-  assign mio_wkup_mux = AlignedMuxSize'({mio_wkup_no_scan, 1'b1, 1'b0});
+  assign mio_wkup_mux = AlignedWkupMuxSize'({mio_wkup_no_scan, 1'b1, 1'b0});
 
   logic [NWkupDetect-1:0] aon_wkup_req;
   for (genvar k = 0; k < NWkupDetect; k++) begin : gen_wkup_detect

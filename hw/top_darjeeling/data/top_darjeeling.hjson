@@ -1746,6 +1746,16 @@
     //                       If this default is not specified, the signal is driven to '0 and no pad
     //                       default is derived.
     //
+    // - follower: A signal can define another comportable input as its follower. This follower
+    //             then will use the same INSEL CSR and thus will always receive the same value. A
+    //             follower must not have its own entry in the signals list and must be a 1 bit
+    //             signal, vectors are not supported. The follower key is encoded as
+    //             'instance.port'. This is useful for signals like the reset detector signals of
+    //             I3C which must follow the SCL/SDA signals.
+    //             The key can also be an empty string. In this case the pinmux instantiates the
+    //             muxing in both partitions. This is useful when directly/manually tapping into
+    //             the mux results, see for example the USB wakeup detector inside the pinmux.
+    //
     // - desc: Optional description field.
     //
     // - attr: Manual direct IOs may specify an additional pad attr field.

@@ -15,18 +15,22 @@
       {
         name: soc_proxy_soc_gpi[12]
         pads: []
+        partition: primary
       }
       {
         name: soc_proxy_soc_gpi[13]
         pads: []
+        partition: primary
       }
       {
         name: soc_proxy_soc_gpi[14]
         pads: []
+        partition: primary
       }
       {
         name: soc_proxy_soc_gpi[15]
         pads: []
+        partition: primary
       }
     ]
     mio_periph_outs:
@@ -34,22 +38,27 @@
       {
         name: soc_proxy_soc_gpo[12]
         pads: []
+        partition: primary
       }
       {
         name: soc_proxy_soc_gpo[13]
         pads: []
+        partition: primary
       }
       {
         name: soc_proxy_soc_gpo[14]
         pads: []
+        partition: primary
       }
       {
         name: soc_proxy_soc_gpo[15]
         pads: []
+        partition: primary
       }
       {
         name: otp_macro_test[0]
         pads: []
+        partition: primary
       }
     ]
     mio_pad_attr_resvals:
@@ -397,6 +406,301 @@
       [
         SOC_GPO11
         {}
+      ]
+    ]
+    dio_partitions:
+    [
+      [
+        spi_host0_sd[0]
+        primary
+      ]
+      [
+        spi_host0_sd[1]
+        primary
+      ]
+      [
+        spi_host0_sd[2]
+        primary
+      ]
+      [
+        spi_host0_sd[3]
+        primary
+      ]
+      [
+        spi_device_sd[0]
+        primary
+      ]
+      [
+        spi_device_sd[1]
+        primary
+      ]
+      [
+        spi_device_sd[2]
+        primary
+      ]
+      [
+        spi_device_sd[3]
+        primary
+      ]
+      [
+        i2c0_scl
+        primary
+      ]
+      [
+        i2c0_sda
+        primary
+      ]
+      [
+        gpio0_gpio[0]
+        primary
+      ]
+      [
+        gpio0_gpio[1]
+        primary
+      ]
+      [
+        gpio0_gpio[2]
+        primary
+      ]
+      [
+        gpio0_gpio[3]
+        primary
+      ]
+      [
+        gpio0_gpio[4]
+        primary
+      ]
+      [
+        gpio0_gpio[5]
+        primary
+      ]
+      [
+        gpio0_gpio[6]
+        primary
+      ]
+      [
+        gpio0_gpio[7]
+        primary
+      ]
+      [
+        gpio0_gpio[8]
+        primary
+      ]
+      [
+        gpio0_gpio[9]
+        primary
+      ]
+      [
+        gpio0_gpio[10]
+        primary
+      ]
+      [
+        gpio0_gpio[11]
+        primary
+      ]
+      [
+        gpio0_gpio[12]
+        primary
+      ]
+      [
+        gpio0_gpio[13]
+        primary
+      ]
+      [
+        gpio0_gpio[14]
+        primary
+      ]
+      [
+        gpio0_gpio[15]
+        primary
+      ]
+      [
+        gpio0_gpio[16]
+        primary
+      ]
+      [
+        gpio0_gpio[17]
+        primary
+      ]
+      [
+        gpio0_gpio[18]
+        primary
+      ]
+      [
+        gpio0_gpio[19]
+        primary
+      ]
+      [
+        gpio0_gpio[20]
+        primary
+      ]
+      [
+        gpio0_gpio[21]
+        primary
+      ]
+      [
+        gpio0_gpio[22]
+        primary
+      ]
+      [
+        gpio0_gpio[23]
+        primary
+      ]
+      [
+        gpio0_gpio[24]
+        primary
+      ]
+      [
+        gpio0_gpio[25]
+        primary
+      ]
+      [
+        gpio0_gpio[26]
+        primary
+      ]
+      [
+        gpio0_gpio[27]
+        primary
+      ]
+      [
+        gpio0_gpio[28]
+        primary
+      ]
+      [
+        gpio0_gpio[29]
+        primary
+      ]
+      [
+        gpio0_gpio[30]
+        primary
+      ]
+      [
+        gpio0_gpio[31]
+        primary
+      ]
+      [
+        spi_device_sck
+        primary
+      ]
+      [
+        spi_device_csb
+        primary
+      ]
+      [
+        spi_device_tpm_csb
+        primary
+      ]
+      [
+        uart0_rx
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[0]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[1]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[2]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[3]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[4]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[5]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[6]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[7]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[8]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[9]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[10]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpi[11]
+        primary
+      ]
+      [
+        spi_host0_sck
+        primary
+      ]
+      [
+        spi_host0_csb
+        primary
+      ]
+      [
+        uart0_tx
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[0]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[1]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[2]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[3]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[4]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[5]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[6]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[7]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[8]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[9]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[10]
+        primary
+      ]
+      [
+        soc_proxy_soc_gpo[11]
+        primary
       ]
     ]
     n_dio_periph_in: 58

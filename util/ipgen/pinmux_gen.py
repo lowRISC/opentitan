@@ -5,6 +5,8 @@
 
 from typing import Dict, List, Tuple
 
+from topgen.lib import PART_BOTH, PART_PRIMARY, PART_SECONDARY
+
 # Maps pad attribute names to their pad_attr_t member name and width. This is required because the
 # CSR field names and the SV code mismatch.
 PAD_ATTR_FIELDS = {
@@ -29,21 +31,33 @@ OUTSEL_NUM_CONST = 3
 INSEL_RESVAL = 0  # constant 0
 OUTSEL_RESVAL = 2  # high-Z
 
+# A mapping to convert topgen partition names to RTL enum.
+PARTITIONS_TO_RTL = {
+    PART_PRIMARY: "MuxPartPrimary",
+    PART_SECONDARY: "MuxPartSecondary",
+    PART_BOTH: "MuxPartBoth",
+}
+
+ALL_PARTITION_OPTIONS = [PART_PRIMARY, PART_SECONDARY, PART_BOTH]
+SINGLE_PARTITION_OPTIONS = [PART_PRIMARY, PART_SECONDARY]
+
 
 def check_params(n_mio_pads: int, n_dio_pads: int, n_mio_periph_in: int, n_mio_periph_out: int,
                  mio_periph_ins: List[Dict], mio_periph_outs: List[Dict],
                  mio_pad_attr_resvals: List[Tuple[str, Dict]],
-                 dio_pad_attr_resvals: List[Tuple[str, Dict]]) -> None:
+                 dio_pad_attr_resvals: List[Tuple[str, Dict]],
+                 dio_partitions: List[Tuple[str, str]]) -> None:
     """Check the parameters passed to the pinmux template."""
     errors: List[str] = []
     _check_pad_attrs(errors, "mio_pad_attr_resvals", n_mio_pads, mio_pad_attr_resvals)
     _check_pad_attrs(errors, "dio_pad_attr_resvals", n_dio_pads, dio_pad_attr_resvals)
+    _check_dio_partitions(errors, n_dio_pads, dio_partitions, SINGLE_PARTITION_OPTIONS)
     # The MIO pad attrs list has one entry per MIO pad, take the pad names from there.
     mio_pad_names = [name for name, _ in mio_pad_attr_resvals]
     _check_mio_periph_list(errors, "input", n_mio_pads, mio_pad_names, n_mio_periph_in,
-                           mio_periph_ins, True)
+                           mio_periph_ins, ALL_PARTITION_OPTIONS, True)
     _check_mio_periph_list(errors, "output", n_mio_pads, mio_pad_names, n_mio_periph_out,
-                           mio_periph_outs, False)
+                           mio_periph_outs, SINGLE_PARTITION_OPTIONS, False)
     for pad in range(n_mio_pads):
         outs = [periph.get("name") for periph in mio_periph_outs
                 if periph.get("default_pad") == pad]
@@ -87,21 +101,24 @@ def _pad_indices(periph: Dict, n_mio_pads: int) -> List[int]:
 
 def _check_mio_periph_list(errors: List[str], kind: str, n_mio_pads: int,
                            mio_pad_names: List[str], n_periphs: int, periphs: List[Dict],
-                           expect_const_default: bool) -> None:
-    """Check a list of dicts defining the muxing and default selection.
+                           partitions: List[str], expect_const_default: bool) -> None:
+    """Check a list of dicts defining the muxing, partition and default selection.
 
     Each list item is for one MIO peripheral input or output.
     """
     if len(periphs) != n_periphs:
         errors.append(f"Expected {n_periphs} MIO {kind}s, got {len(periphs)}")
     for periph in periphs:
-        if not {"name", "pads"} <= set(periph):
-            errors.append(f"MIO {kind} {periph} needs a name and pads")
+        if not {"name", "pads", "partition"} <= set(periph):
+            errors.append(f"MIO {kind} {periph} needs a name, pads and partition")
             continue
         name, pads = periph["name"], periph["pads"]
-        unknown = set(periph) - {"name", "pads", "default_pad", "default_const"}
+        unknown = set(periph) - {"name", "pads", "partition", "default_pad", "default_const"}
         if unknown:
             errors.append(f"MIO {kind} {name} has unknown keys {sorted(unknown)}")
+        if periph["partition"] not in partitions:
+            errors.append(f"MIO {kind} {name} has the partition {periph['partition']!r}. Expected "
+                          f"one of {partitions}")
         if "default_pad" in periph and "default_const" in periph:
             errors.append(f"MIO {kind} {name} has more than one default")
         for pad in pads:
@@ -128,6 +145,18 @@ def _check_mio_periph_list(errors: List[str], kind: str, n_mio_pads: int,
             elif type(const) is not int or const not in (0, 1):
                 errors.append(f"MIO {kind} {name} has the default {const!r}. Expected a pad or the "
                               "constant 0 or 1")
+
+
+def _check_dio_partitions(errors: List[str], n_dio_pads: int,
+                          dio_partitions: List[Tuple[str, str]],
+                          partitions: List[str]) -> None:
+    """Validate that each DIO is assigned to a valid partition."""
+    if len(dio_partitions) != n_dio_pads:
+        errors.append(f"dio_partitions needs {n_dio_pads} entries, got {len(dio_partitions)}")
+    for name, part in dio_partitions:
+        if part not in partitions:
+            errors.append(f"DIO {name} has the partition {part!r}. Expected one of "
+                          f"{partitions}")
 
 
 def _sel_mask(idxs: List[int], num_const: int) -> int:
@@ -172,6 +201,35 @@ def mio_outsel_resvals(n_mio_pads: int, mio_periph_outs: List[Dict]) -> List[int
         if "default_pad" in periph:
             resvals[periph["default_pad"]] = idx + OUTSEL_NUM_CONST
     return resvals
+
+
+def mio_periph_in_partition(mio_periph_ins: List[Dict]) -> List[Tuple[str, str]]:
+    """Returns (name, muxing_partition_e literal) for each MIO peripheral input."""
+    return [(periph["name"], PARTITIONS_TO_RTL[periph["partition"]]) for periph in mio_periph_ins]
+
+
+def mio_outsel_in_primary(mio_periph_outs: List[Dict]) -> List[Tuple[str, bool]]:
+    """Returns (name, OUTSEL is in the primary partition) for each MIO peripheral output."""
+    return [(periph["name"], periph["partition"] == PART_PRIMARY) for periph in mio_periph_outs]
+
+
+def mio_pad_muxed_in_primary(mio_pad_names: List[str],
+                             mio_periph_outs: List[Dict]) -> List[Tuple[str, bool]]:
+    """Returns (pad name, output mux of the pad is in primary partition) for each MIO pad.
+
+    By default, the output mux of a pad is in the primary partition. Only a pad whose legal
+    peripheral outputs are all in the secondary partition is muxed there.
+    """
+    pad_parts = [set() for _ in mio_pad_names]
+    for periph in mio_periph_outs:
+        for pad in _pad_indices(periph, len(mio_pad_names)):
+            pad_parts[pad].add(periph["partition"])
+    return [(name, parts != {PART_SECONDARY}) for name, parts in zip(mio_pad_names, pad_parts)]
+
+
+def dio_pad_source_in_primary(dio_partitions: List[Tuple[str, str]]) -> List[Tuple[str, bool]]:
+    """Returns (name, peripheral of the DIO is in primary partition) for each DIO."""
+    return [(name, part == PART_PRIMARY) for name, part in dio_partitions]
 
 
 def gen_index_label(items: List[Tuple], offset: int = 0) -> List[Tuple]:
