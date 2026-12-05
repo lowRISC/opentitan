@@ -257,7 +257,7 @@ When a controller operation completes with [`OP_STATUS.err`](registers.md#op_sta
 | `rd_err` | RRAM read error (ECC or integrity failure) |
 | `wr_err` | RRAM write error (integrity failure, or a failed store buffer or array write reported by the RRAM) |
 
-[`ERR_ADDR`](registers.md#err_addr) records the address at which the first error was encountered.
+[`ERR_ADDR`](registers.md#err_addr) records the 32-bit aligned address at which the first error was encountered.
 For multi-word operations, the controller aborts at the first error but the FIFO may still contain partially valid data.
 
 #### Errors During Multi-Word Controller Reads
