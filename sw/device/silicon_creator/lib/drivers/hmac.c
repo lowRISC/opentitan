@@ -19,7 +19,20 @@ static inline uint32_t hmac_base(void) {
   return dt_hmac_primary_reg_block(kHmacDt);
 }
 
-static void hmac_configure(bool big_endian_digest, bool hmac_mode) {
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_1_REG_OFFSET, HMAC_DIGEST_0_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_2_REG_OFFSET, HMAC_DIGEST_1_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_3_REG_OFFSET, HMAC_DIGEST_2_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_4_REG_OFFSET, HMAC_DIGEST_3_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_5_REG_OFFSET, HMAC_DIGEST_4_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_6_REG_OFFSET, HMAC_DIGEST_5_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_7_REG_OFFSET, HMAC_DIGEST_6_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_8_REG_OFFSET, HMAC_DIGEST_7_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_9_REG_OFFSET, HMAC_DIGEST_8_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_10_REG_OFFSET, HMAC_DIGEST_9_REG_OFFSET + 4);
+OT_ASSERT_ENUM_VALUE(HMAC_DIGEST_11_REG_OFFSET, HMAC_DIGEST_10_REG_OFFSET + 4);
+
+static void hmac_configure_internal(bool big_endian_digest, bool hmac_mode,
+                                    uint32_t digest_size, uint32_t key_length) {
   // Clear the config, stopping the SHA engine.
   abs_mmio_write32(hmac_base() + HMAC_CFG_REG_OFFSET, 0u);
 
@@ -32,16 +45,15 @@ static void hmac_configure(bool big_endian_digest, bool hmac_mode) {
   reg = bitfield_bit32_write(reg, HMAC_CFG_ENDIAN_SWAP_BIT, false);
   reg = bitfield_bit32_write(reg, HMAC_CFG_SHA_EN_BIT, true);
   reg = bitfield_bit32_write(reg, HMAC_CFG_HMAC_EN_BIT, hmac_mode);
-  // configure to run SHA-2 256 with 256-bit key
-  reg = bitfield_field32_write(reg, HMAC_CFG_DIGEST_SIZE_FIELD,
-                               HMAC_CFG_DIGEST_SIZE_VALUE_SHA2_256);
-  reg = bitfield_field32_write(reg, HMAC_CFG_KEY_LENGTH_FIELD,
-                               HMAC_CFG_KEY_LENGTH_VALUE_KEY_256);
+  reg = bitfield_field32_write(reg, HMAC_CFG_DIGEST_SIZE_FIELD, digest_size);
+  reg = bitfield_field32_write(reg, HMAC_CFG_KEY_LENGTH_FIELD, key_length);
   abs_mmio_write32(hmac_base() + HMAC_CFG_REG_OFFSET, reg);
 }
 
 void sc_hmac_hmac_sha256_configure(bool big_endian_digest, hmac_key_t key) {
-  hmac_configure(big_endian_digest, /*hmac_mode=*/true);
+  hmac_configure_internal(big_endian_digest, /*hmac_mode=*/true,
+                          HMAC_CFG_DIGEST_SIZE_VALUE_SHA2_256,
+                          HMAC_CFG_KEY_LENGTH_VALUE_KEY_256);
   for (size_t i = 0; i < kHmacKeyNumWords; ++i) {
     abs_mmio_write32(hmac_base() + HMAC_KEY_0_REG_OFFSET + i * sizeof(uint32_t),
                      key.key[i]);
@@ -49,7 +61,15 @@ void sc_hmac_hmac_sha256_configure(bool big_endian_digest, hmac_key_t key) {
 }
 
 void hmac_sha256_configure(bool big_endian_digest) {
-  hmac_configure(big_endian_digest, /*hmac_mode=*/false);
+  hmac_configure_internal(big_endian_digest, /*hmac_mode=*/false,
+                          HMAC_CFG_DIGEST_SIZE_VALUE_SHA2_256,
+                          HMAC_CFG_KEY_LENGTH_VALUE_KEY_256);
+}
+
+void hmac_sha384_configure(void) {
+  hmac_configure_internal(/*big_endian_digest=*/true, /*hmac_mode=*/false,
+                          HMAC_CFG_DIGEST_SIZE_VALUE_SHA2_384,
+                          HMAC_CFG_KEY_LENGTH_VALUE_KEY_NONE);
 }
 
 inline void hmac_sha256_start(void) {
@@ -201,6 +221,36 @@ void hmac_sha256_restore(const hmac_context_t *ctx) {
   // Issue the CONTINUE command to restart the operation.
   uint32_t cmd = bitfield_bit32_write(0, HMAC_CMD_HASH_CONTINUE_BIT, true);
   abs_mmio_write32(hmac_base() + HMAC_CMD_REG_OFFSET, cmd);
+}
+
+void hmac_sha384_init(void) {
+  hmac_sha384_configure();
+  hmac_sha256_start();
+}
+
+void hmac_sha384_update(const void *data, size_t len) {
+  hmac_sha256_update(data, len);
+}
+
+void hmac_sha384_update_words(const uint32_t *data, size_t len) {
+  hmac_sha256_update_words(data, len);
+}
+
+void hmac_sha384_process(void) { hmac_sha256_process(); }
+
+void hmac_sha384_final(hmac_sha384_digest_t *digest) {
+  wait_for_done();
+  for (uint32_t i = 0; i < kHmacSha384DigestNumWords; ++i) {
+    digest->digest[i] = abs_mmio_read32(hmac_base() + HMAC_DIGEST_0_REG_OFFSET +
+                                        i * sizeof(uint32_t));
+  }
+}
+
+void hmac_sha384(const void *data, size_t len, hmac_sha384_digest_t *digest) {
+  hmac_sha384_init();
+  hmac_sha384_update(data, len);
+  hmac_sha384_process();
+  hmac_sha384_final(digest);
 }
 
 extern void sc_hmac_hmac_sha256_init(hmac_key_t key, bool big_endian_digest);

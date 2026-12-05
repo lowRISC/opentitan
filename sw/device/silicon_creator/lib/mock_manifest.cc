@@ -39,5 +39,11 @@ rom_error_t manifest_ext_get_isfb(const manifest_t *manifest,
   return MockManifest::Instance().Isfb(manifest, isfb);
 }
 
+rom_error_t manifest_ext_get_delegation_chain(
+    const manifest_t *manifest, const manifest_ext_delegation_chain_t **chain,
+    const manifest_ext_delegation_chain_spx_t **chain_spx) {
+  return MockManifest::Instance().DelegationChain(manifest, chain, chain_spx);
+}
+
 }  // extern "C"
 }  // namespace rom_test

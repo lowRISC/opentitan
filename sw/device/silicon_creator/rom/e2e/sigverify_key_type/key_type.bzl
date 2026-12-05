@@ -25,12 +25,12 @@ SPX_DISABLED_LC_STATES = [
     CONST.LCV.TEST_UNLOCKED7,
 ]
 
-def ecdsa_exit_failure(lc_state_val, key):
-    """Generate expected failure test signature.
+def root_exit_failure(lc_state_val, key):
+    """Generate expected failure test signature for a matched unified root slot.
 
     Args:
         lc_state_val: Lifecycle state value.
-        key: Key object. Must have ecdsa key.
+        key: Key object with matched (ecdsa, spx) from the same OTP root slot.
     Returns:
         Expected failure test signature to be used in opentitan_test.
     """
@@ -42,12 +42,12 @@ def ecdsa_exit_failure(lc_state_val, key):
         hex_digits(lc_state_val),
     )
 
-def ecdsa_exit_success(lc_state_val, key):
-    """Generate expected success test signature.
+def root_exit_success(lc_state_val, key):
+    """Generate expected success test signature for a matched unified root slot.
 
     Args:
         lc_state_val: Lifecycle state value.
-        key: Key object. Must have ecdsa key.
+        key: Key object with matched (ecdsa, spx) from the same OTP root slot.
     Returns:
         Expected success test signature to be used in opentitan_test.
     """
@@ -59,48 +59,22 @@ def ecdsa_exit_success(lc_state_val, key):
         hex_digits(lc_state_val),
     )
 
-def spx_exit_failure(lc_state_val, key):
-    """Generate expected failure test signature.
+def cross_slot_exit_failure(lc_state_val):
+    """Generate expected failure signature for cross-slot (ECDSA, SPX) mixing.
 
-    Returns `MSG_DEFAULT_TEST_FAILURE_MSGPASS` if `lc_state_val` is in
-    `SPX_DISABLED_LC_STATES`. This is because in this case ECDSA signature
-    verification is expected to pass.
-
-    Args:
-        lc_state_val: Lifecycle state value.
-        key: Key object. Must have spx key.
-    Returns:
-        Expected failure test signature to be used in opentitan_test.
+    In TEST_UNLOCKED* states SPX is disabled so the PROD ECDSA key passes; in
+    all SPX-enabled LC states atomic 52-byte `H_root` rejects cross-slot mixing
+    with `BAD_ECDSA_KEY`.
     """
     if lc_state_val in SPX_DISABLED_LC_STATES:
         return DEFAULT_TEST_FAILURE_MSG
-    return MSG_PASS if not key_allowed_in_lc_state(
-        key.ecdsa,
-        lc_state_val,
-    ) else MSG_TEMPLATE_BFV_LCV.format(
-        hex_digits(CONST.BFV.SIGVERIFY.BAD_SPX_KEY),
-        hex_digits(lc_state_val),
-    )
+    return MSG_PASS
 
-def spx_exit_success(lc_state_val, key):
-    """Generate expected success test signature.
-
-    Returns `MSG_PASS` if `lc_state_val` is in `SPX_DISABLED_LC_STATES`. This
-    is because in this case ECDSA signature verification is expected to
-    pass.
-
-    Args:
-        lc_state_val: Lifecycle state value.
-        key: Key object. Must have spx key.
-    Returns:
-        Expected success test signature to be used in opentitat_test.
-    """
+def cross_slot_exit_success(lc_state_val):
+    """Generate expected success signature for cross-slot (ECDSA, SPX) mixing."""
     if lc_state_val in SPX_DISABLED_LC_STATES:
         return MSG_PASS
-    return MSG_PASS if key_allowed_in_lc_state(
-        key.ecdsa,
-        lc_state_val,
-    ) else MSG_TEMPLATE_BFV_LCV.format(
-        hex_digits(CONST.BFV.SIGVERIFY.BAD_SPX_KEY),
+    return MSG_TEMPLATE_BFV_LCV.format(
+        hex_digits(CONST.BFV.SIGVERIFY.BAD_ECDSA_KEY),
         hex_digits(lc_state_val),
     )

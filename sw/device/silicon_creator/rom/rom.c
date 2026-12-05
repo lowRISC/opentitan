@@ -24,6 +24,7 @@
 #include "sw/device/silicon_creator/lib/boot_log.h"
 #include "sw/device/silicon_creator/lib/build_info.h"
 #include "sw/device/silicon_creator/lib/cfi.h"
+#include "sw/device/silicon_creator/lib/delegation.h"
 #include "sw/device/silicon_creator/lib/drivers/alert.h"
 #include "sw/device/silicon_creator/lib/drivers/ast.h"
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
@@ -31,6 +32,7 @@
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/kmac.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
+#include "sw/device/silicon_creator/lib/drivers/otbn.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 #include "sw/device/silicon_creator/lib/drivers/pwrmgr.h"
@@ -43,6 +45,7 @@
 #include "sw/device/silicon_creator/lib/error.h"
 #include "sw/device/silicon_creator/lib/nvm_ctrl.h"
 #include "sw/device/silicon_creator/lib/otbn_boot_services.h"
+#include "sw/device/silicon_creator/lib/ownership/datatypes.h"
 #include "sw/device/silicon_creator/lib/shutdown.h"
 #include "sw/device/silicon_creator/lib/sigverify/sigverify.h"
 #include "sw/device/silicon_creator/lib/stack_utilization.h"
@@ -106,6 +109,25 @@ uint32_t nvm_ecc_exc_handler_en;
 uint32_t reset_reason_check;
 
 /**
+ * Verified delegation state latched by `rom_verify()` for KeyMgr DPE
+ * dual-slot isolation and `boot_log` observability in `rom_boot()`.
+ *
+ * Reset at the entry of every `rom_verify()` call so failed Slot-A state can
+ * never leak into Slot-B fallback.
+ */
+typedef struct rom_delegation_state {
+  hardened_bool_t delegated;
+  uint32_t tier0_slot;
+  uint32_t depth;
+  uint32_t leaf_key_domain;
+  uint32_t leaf_key_diversifier[7];
+  hardened_bool_t allow_prod_attest;
+  hardened_bool_t allow_secver_ratchet;
+} rom_delegation_state_t;
+
+static rom_delegation_state_t rom_dlg_state;
+
+/**
  * Keymgr dpe constant
  */
 // TODO(#30777): Replace the hard-coded slot number
@@ -128,6 +150,28 @@ static const sc_keymgr_dpe_policies_t kKeymgrDPEDefaultPolicy = {
     .parent = kScKeymgrDPESlotPolEraseParent,
     .keygen = kScKeymgrDPESlotPolAllowKeygen,
 };
+
+/**
+ * Maps a hardened OTP root `sigverify_key_type_t` to its corresponding
+ * `owner_app_domain_t` privilege rank for Tier-0 -> Tier-1 containment.
+ */
+OT_WARN_UNUSED_RESULT
+static uint32_t rom_root_key_type_to_domain(sigverify_key_type_t key_type) {
+  switch (launder32(key_type)) {
+    case kSigverifyKeyTypeProd:
+      HARDENED_CHECK_EQ(key_type, kSigverifyKeyTypeProd);
+      return kOwnerAppDomainProd;
+    case kSigverifyKeyTypeDev:
+      HARDENED_CHECK_EQ(key_type, kSigverifyKeyTypeDev);
+      return kOwnerAppDomainDev;
+    case kSigverifyKeyTypeTest:
+      HARDENED_CHECK_EQ(key_type, kSigverifyKeyTypeTest);
+      return kOwnerAppDomainTest;
+    default:
+      HARDENED_TRAP();
+      OT_UNREACHABLE();
+  }
+}
 
 static inline bool rom_console_enabled(void) {
   return otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_BANNER_EN_OFFSET) !=
@@ -324,20 +368,390 @@ static rom_error_t rom_init(void) {
 }
 
 /**
- * Verifies a ROM_EXT.
+ * Computes the ROM_EXT SHA-256 measurement over the anti-rollback poisoning
+ * word, hardware-derived usage constraints, and manifest digest region, and
+ * latches it into `.static_critical` (`boot_measurements.rom_ext`).
+ */
+static void rom_measure_rom_ext(
+    const manifest_t *manifest, const uint32_t *anti_rollback,
+    size_t anti_rollback_len,
+    manifest_usage_constraints_t *usage_constraints_from_hw,
+    manifest_digest_region_t *digest_region, hmac_digest_t *rev_digest) {
+  // Initialize ROM_EXT measurement in .static_critical with garbage.
+  memset(boot_measurements.rom_ext.data, (int)rnd_uint32(),
+         sizeof(boot_measurements.rom_ext.data));
+  // Add anti-rollback poisoning word to measurement.
+  hmac_sha256_init();
+  hmac_sha256_update(anti_rollback, anti_rollback_len);
+  HARDENED_CHECK_GE(manifest->security_version,
+                    boot_data.min_security_version_rom_ext);
+  // Add manifest usage constraints to the measurement.
+  sigverify_usage_constraints_get(manifest->usage_constraints.selector_bits,
+                                  usage_constraints_from_hw);
+  hmac_sha256_update(usage_constraints_from_hw,
+                     sizeof(*usage_constraints_from_hw));
+  // Add remaining part of manifest / ROM_EXT image to the measurement.
+  *digest_region = manifest_digest_region_get(manifest);
+  hmac_sha256_update(digest_region->start, digest_region->length);
+  hmac_sha256_process();
+  // The ECDSA verify function expects the digest in reverse order, which
+  // is what hmac_sha256_final produces.
+  hmac_sha256_final(rev_digest);
+  // Copy the ROM_EXT measurement to the .static_critical section.
+  static_assert(sizeof(boot_measurements.rom_ext) == sizeof(*rev_digest),
+                "Unexpected ROM_EXT digest size.");
+  memcpy(&boot_measurements.rom_ext, rev_digest,
+         sizeof(boot_measurements.rom_ext));
+}
+
+/**
+ * Verifies a Direct Boot ROM_EXT (ECDSA-only or Hybrid ECDSA + SPHINCS+)
+ * anchored against the unified 52-byte OTP Root Key commitment slots.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t rom_verify_direct(
+    const manifest_t *manifest, const ecdsa_p256_public_key_t *root_ecdsa_sram,
+    uint32_t sigverify_spx_en, const uint32_t *anti_rollback,
+    size_t anti_rollback_len, uint32_t *nvm_exec) {
+  size_t tier0_slot = UINT32_MAX;
+  sigverify_key_type_t root_key_type = (sigverify_key_type_t)0;
+
+  sigverify_spx_key_t root_spx_sram;
+  const sigverify_spx_key_t *spx_key = NULL;
+  sigverify_spx_config_id_t spx_config = (sigverify_spx_config_id_t)0;
+  const sigverify_spx_signature_t *spx_signature = NULL;
+
+  if (launder32(sigverify_spx_en) != kSigverifySpxDisabledOtp) {
+    HARDENED_CHECK_NE(sigverify_spx_en, kSigverifySpxDisabledOtp);
+    const manifest_ext_spx_key_t *ext_spx_key;
+    HARDENED_RETURN_IF_ERROR(manifest_ext_get_spx_key(manifest, &ext_spx_key));
+    memcpy(&root_spx_sram, &ext_spx_key->key, sizeof(root_spx_sram));
+    HARDENED_RETURN_IF_ERROR(sigverify_spx_root_key_verify(
+        &sigverify_ctx, root_ecdsa_sram, &root_spx_sram, lc_state, &spx_config,
+        &tier0_slot, &root_key_type));
+    spx_key = &root_spx_sram;
+
+    const manifest_ext_spx_signature_t *ext_spx_signature;
+    HARDENED_RETURN_IF_ERROR(
+        manifest_ext_get_spx_signature(manifest, &ext_spx_signature));
+    spx_signature = &ext_spx_signature->signature;
+  } else {
+    HARDENED_CHECK_EQ(sigverify_spx_en, kSigverifySpxDisabledOtp);
+    HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_root_key_verify(
+        &sigverify_ctx, root_ecdsa_sram, lc_state, &tier0_slot,
+        &root_key_type));
+  }
+
+  manifest_usage_constraints_t usage_constraints_from_hw;
+  manifest_digest_region_t digest_region;
+  hmac_digest_t rev_digest;
+  rom_measure_rom_ext(manifest, anti_rollback, anti_rollback_len,
+                      &usage_constraints_from_hw, &digest_region, &rev_digest);
+
+  // The SPHINCS+ verify function expects the digest in natural order,
+  // so copy and reverse the bytes.
+  hmac_digest_t fwd_digest = rev_digest;
+  util_reverse_bytes(&fwd_digest, sizeof(fwd_digest));
+
+  CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomVerify, 2);
+
+  // Verify the ECDSA/SPX+ signatures of ROM_EXT in randomized order.
+  *nvm_exec = 0;
+  rom_error_t err;
+  if (rnd_uint32() < 0x80000000) {
+    HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_verify(
+        &manifest->ecdsa_signature, root_ecdsa_sram, &rev_digest, nvm_exec));
+
+    err = sigverify_spx_verify(spx_signature, spx_key, spx_config, lc_state,
+                               &usage_constraints_from_hw,
+                               sizeof(usage_constraints_from_hw), anti_rollback,
+                               anti_rollback_len, digest_region.start,
+                               digest_region.length, &fwd_digest, nvm_exec);
+  } else {
+    HARDENED_RETURN_IF_ERROR(sigverify_spx_verify(
+        spx_signature, spx_key, spx_config, lc_state,
+        &usage_constraints_from_hw, sizeof(usage_constraints_from_hw),
+        anti_rollback, anti_rollback_len, digest_region.start,
+        digest_region.length, &fwd_digest, nvm_exec));
+
+    err = sigverify_ecdsa_p256_verify(&manifest->ecdsa_signature,
+                                      root_ecdsa_sram, &rev_digest, nvm_exec);
+  }
+  if (launder32(err) == kErrorOk) {
+    HARDENED_CHECK_EQ(err, kErrorOk);
+    rom_dlg_state.delegated = kHardenedBoolFalse;
+    rom_dlg_state.tier0_slot = (uint32_t)tier0_slot;
+    rom_dlg_state.depth = 0;
+    rom_dlg_state.leaf_key_domain = rom_root_key_type_to_domain(root_key_type);
+    rom_dlg_state.allow_prod_attest = kHardenedBoolTrue;
+    rom_dlg_state.allow_secver_ratchet = kHardenedBoolTrue;
+  }
+  return err;
+}
+
+/**
+ * Verifies a 1-tier or 2-tier ECDSA-P256 delegated ROM_EXT anchored against
+ * the unified 52-byte OTP Root Key commitment slots.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t rom_verify_delegated(
+    const manifest_t *manifest, boot_slot_t slot,
+    const ecdsa_p256_public_key_t *root_ecdsa_sram,
+    const manifest_ext_delegation_chain_t *flash_chain,
+    uint32_t sigverify_spx_en, const uint32_t *extra_word,
+    const uint32_t *anti_rollback, size_t anti_rollback_len,
+    uint32_t *nvm_exec) {
+  // Reject delegation unconditionally when SPHINCS+ is active (Companion RFC
+  // Section 4.2) to bound Mask ROM watchdog timing.
+  if (launder32(sigverify_spx_en) != kSigverifySpxDisabledOtp) {
+    return kErrorDelegationBadAlgorithm;
+  }
+  HARDENED_CHECK_EQ(sigverify_spx_en, kSigverifySpxDisabledOtp);
+
+  uint32_t cert_count = flash_chain->cert_count;
+  if (launder32(cert_count) == 0 ||
+      launder32(cert_count) > kDelegationMaxDepth) {
+    return kErrorDelegationBadDepth;
+  }
+  HARDENED_CHECK_GE(cert_count, 1u);
+  HARDENED_CHECK_LE(cert_count, (uint32_t)kDelegationMaxDepth);
+
+  // Copy the entire `DLGC` certificate array into SRAM once (<= 504 B) to
+  // eliminate flash/RRAM TOCTOU between validation and verification.
+  manifest_ext_delegation_cert_t certs[kDelegationMaxDepth];
+  memcpy(certs, flash_chain->certs,
+         cert_count * sizeof(manifest_ext_delegation_cert_t));
+
+  // Bind Tier-0 `issuer_key_id` to the SRAM-copied Root ECDSA public key and
+  // authenticate it against OTP.
+  uint32_t root_key_id = sigverify_ecdsa_p256_key_id_get(root_ecdsa_sram);
+  if (launder32(certs[0].issuer_key_id) != root_key_id) {
+    return kErrorSigverifyBadEcdsaKey;
+  }
+  HARDENED_CHECK_EQ(certs[0].issuer_key_id, root_key_id);
+
+  size_t tier0_slot = UINT32_MAX;
+  sigverify_key_type_t root_key_type = (sigverify_key_type_t)0;
+  HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_root_key_verify(
+      &sigverify_ctx, root_ecdsa_sram, lc_state, &tier0_slot, &root_key_type));
+  uint32_t root_domain = rom_root_key_type_to_domain(root_key_type);
+
+  // Mask ROM currently accepts ECDSA-P256 delegation only.
+  if (launder32(certs[0].delegate_key_alg) != kOwnershipKeyAlgEcdsaP256) {
+    return kErrorDelegationBadAlgorithm;
+  }
+  HARDENED_CHECK_EQ(certs[0].delegate_key_alg, kOwnershipKeyAlgEcdsaP256);
+
+  // Validate certificate structure, Tier-0 -> Tier-1 domain monotonicity, and
+  // 2-tier policy containment. Wildcard `key_domain == 0` is forbidden in Mask
+  // ROM (`allow_wildcard_domain = kHardenedBoolFalse`).
+  if (launder32(cert_count) == 1) {
+    HARDENED_CHECK_EQ(cert_count, 1u);
+    HARDENED_RETURN_IF_ERROR(delegation_validate_cert_structure(
+        &certs[0], kCertTypeLeaf, CHIP_ROM_EXT_IDENTIFIER, kHardenedBoolFalse));
+    HARDENED_RETURN_IF_ERROR(delegation_check_domain_containment(
+        root_domain, certs[0].constraints.key_domain));
+  } else {
+    HARDENED_CHECK_EQ(cert_count, 2u);
+    HARDENED_RETURN_IF_ERROR(delegation_validate_cert_structure(
+        &certs[0], kCertTypeIntermediate, CHIP_ROM_EXT_IDENTIFIER,
+        kHardenedBoolFalse));
+    HARDENED_RETURN_IF_ERROR(delegation_check_domain_containment(
+        root_domain, certs[0].constraints.key_domain));
+    HARDENED_RETURN_IF_ERROR(delegation_validate_cert_structure(
+        &certs[1], kCertTypeLeaf, CHIP_ROM_EXT_IDENTIFIER, kHardenedBoolFalse));
+
+    uint32_t tier1_key_id =
+        sigverify_ecdsa_p256_key_id_get(&certs[0].delegate_public_key);
+    if (launder32(certs[1].issuer_key_id) != tier1_key_id) {
+      return kErrorDelegationBadConstraint;
+    }
+    HARDENED_CHECK_EQ(certs[1].issuer_key_id, tier1_key_id);
+
+    HARDENED_RETURN_IF_ERROR(delegation_check_containment(
+        &certs[0], &certs[1], /*root_raw_diversifier=*/NULL));
+  }
+
+  const manifest_ext_delegation_cert_t *leaf = &certs[cert_count - 1];
+  HARDENED_CHECK_EQ(leaf->delegate_key_alg, kOwnershipKeyAlgEcdsaP256);
+
+  // Extend the anti-rollback poisoning word to cover the leaf SVN window and
+  // `max_key_version` ceiling so skipping `delegation_check_constraints` via
+  // FI still corrupts the payload digest verified by OTBN.
+  if (launder32(manifest->security_version) <
+          leaf->constraints.min_security_version ||
+      launder32(manifest->security_version) >
+          leaf->constraints.max_security_version ||
+      launder32(manifest->max_key_version) >
+          leaf->constraints.max_security_version) {
+    anti_rollback = extra_word;
+    anti_rollback_len = sizeof(*extra_word);
+  }
+  HARDENED_RETURN_IF_ERROR(delegation_check_constraints(
+      manifest, boot_data.min_security_version_rom_ext, leaf, slot,
+      /*root_usage_constraint=*/0));
+
+  // Measure the payload ROM_EXT image and prepare all `cert_count + 1` digests.
+  manifest_usage_constraints_t usage_constraints_from_hw;
+  manifest_digest_region_t digest_region;
+  hmac_digest_t digests[kDelegationMaxDepth + 1];
+  const ecdsa_p256_signature_t *sigs[kDelegationMaxDepth + 1];
+  const ecdsa_p256_public_key_t *keys[kDelegationMaxDepth + 1];
+
+  rom_measure_rom_ext(manifest, anti_rollback, anti_rollback_len,
+                      &usage_constraints_from_hw, &digest_region,
+                      &digests[cert_count]);
+  HARDENED_CHECK_GE(manifest->security_version,
+                    leaf->constraints.min_security_version);
+  HARDENED_CHECK_LE(manifest->security_version,
+                    leaf->constraints.max_security_version);
+  HARDENED_CHECK_LE(manifest->max_key_version,
+                    leaf->constraints.max_security_version);
+
+  // Tier 0: Root signs Cert_1.
+  sigs[0] = &certs[0].issuer_signature;
+  keys[0] = root_ecdsa_sram;
+  delegation_cert_digest_compute(&certs[0], /*parent_cert=*/NULL,
+                                 /*delegate_pq_key=*/NULL, 0,
+                                 /*big_endian_digest=*/false, &digests[0]);
+
+  if (launder32(cert_count) == 2) {
+    HARDENED_CHECK_EQ(cert_count, 2u);
+    // Tier 1: Cert_1 delegate signs Cert_2 (bound to SHA256_BE(Cert_1)).
+    sigs[1] = &certs[1].issuer_signature;
+    keys[1] = &certs[0].delegate_public_key;
+    delegation_cert_digest_compute(&certs[1], /*parent_cert=*/&certs[0],
+                                   /*delegate_pq_key=*/NULL, 0,
+                                   /*big_endian_digest=*/false, &digests[1]);
+  } else {
+    HARDENED_CHECK_EQ(cert_count, 1u);
+  }
+
+  // Final tier: Leaf delegate signs the ROM_EXT payload.
+  sigs[cert_count] = &manifest->ecdsa_signature;
+  keys[cert_count] = &leaf->delegate_public_key;
+
+  CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomVerify, 2);
+
+  // Verify all `cert_count + 1` ECDSA P-256 signatures in randomized cyclic
+  // order with dual forward/backward loop counters.
+  const size_t total_tiers = (size_t)cert_count + 1u;
+  uint32_t ec_shares[kDelegationMaxDepth + 1] = {0, 0, 0};
+  size_t t = ((uint64_t)rnd_uint32() * (uint64_t)total_tiers) >> 32;
+  size_t iter = 0;
+  size_t r_iter = total_tiers - 1u;
+  for (; launder32(iter) < total_tiers && launder32(r_iter) < total_tiers;
+       ++iter, --r_iter) {
+    uint32_t tier_share = 0;
+    rom_error_t err =
+        sigverify_ecdsa_p256_verify(sigs[t], keys[t], &digests[t], &tier_share);
+    if (launder32(err) != kErrorOk) {
+      // Wipe OTBN DMEM immediately on any intermediate/final signature failure.
+      (void)sc_otbn_dmem_sec_wipe();
+      *nvm_exec = 0;
+      if (launder32(t) < cert_count) {
+        HARDENED_CHECK_LT(t, cert_count);
+        return kErrorDelegationBadSignature;
+      }
+      HARDENED_CHECK_EQ(t, cert_count);
+      return err;
+    }
+    HARDENED_CHECK_EQ(err, kErrorOk);
+    ec_shares[t] = tier_share;
+    t++;
+    if (launder32(t) >= total_tiers) {
+      t -= total_tiers;
+    }
+    HARDENED_CHECK_LT(t, total_tiers);
+  }
+  HARDENED_CHECK_EQ(iter, total_tiers);
+  HARDENED_CHECK_EQ(r_iter, SIZE_MAX);
+
+  // Deterministically fold the OTP SPX-disabled share and all per-tier ECDSA
+  // shares into `*nvm_exec` via the branchless odd-multiplier accumulator.
+  *nvm_exec = delegation_fold_rom_ecdsa_shares(ec_shares, total_tiers,
+                                               sigverify_spx_en);
+
+  rom_error_t spx_ok = sigverify_spx_success_to_ok(sigverify_spx_en);
+  if (launder32(spx_ok) != kErrorOk) {
+    *nvm_exec = 0;
+    return kErrorDelegationBadAlgorithm;
+  }
+  HARDENED_CHECK_EQ(spx_ok, kErrorOk);
+
+  // Latch verified leaf delegation attributes for `rom_boot()` KeyMgr DPE
+  // dual-slot isolation and `boot_log` observability using laundered bitmask
+  // checks with paired `HARDENED_CHECK_EQ` guards.
+  rom_dlg_state.delegated = kHardenedBoolTrue;
+  rom_dlg_state.tier0_slot = (uint32_t)tier0_slot;
+  rom_dlg_state.depth = cert_count;
+  rom_dlg_state.leaf_key_domain = leaf->constraints.key_domain;
+  memcpy(rom_dlg_state.leaf_key_diversifier, leaf->constraints.key_diversifier,
+         sizeof(rom_dlg_state.leaf_key_diversifier));
+
+  const uint32_t kAllowProdAttestMask =
+      1u << kDelegationUsageBitAllowProductionAttestation;
+  uint32_t allow_prod_bit =
+      leaf->constraints.usage_constraint & kAllowProdAttestMask;
+  if (launder32(allow_prod_bit) == kAllowProdAttestMask) {
+    HARDENED_CHECK_EQ(allow_prod_bit, kAllowProdAttestMask);
+    rom_dlg_state.allow_prod_attest = kHardenedBoolTrue;
+  } else {
+    HARDENED_CHECK_EQ(allow_prod_bit, 0u);
+    rom_dlg_state.allow_prod_attest = kHardenedBoolFalse;
+  }
+
+  const uint32_t kAllowSecverRatchetMask =
+      1u << kDelegationUsageBitAllowSecverRatchet;
+  uint32_t allow_ratchet_bit =
+      leaf->constraints.usage_constraint & kAllowSecverRatchetMask;
+  if (launder32(allow_ratchet_bit) == kAllowSecverRatchetMask) {
+    HARDENED_CHECK_EQ(allow_ratchet_bit, kAllowSecverRatchetMask);
+    rom_dlg_state.allow_secver_ratchet = kHardenedBoolTrue;
+  } else {
+    HARDENED_CHECK_EQ(allow_ratchet_bit, 0u);
+    rom_dlg_state.allow_secver_ratchet = kHardenedBoolFalse;
+  }
+  return spx_ok;
+}
+
+/**
+ * Verifies a ROM_EXT (Direct Boot or 1-/2-Tier Delegated Boot).
  *
  * This function performs bounds checks on the fields of the manifest, checks
- * its `identifier` and `security_version` fields, and verifies its signature.
+ * its `identifier` and `security_version` fields, and verifies its signature
+ * (and optional delegation chain).
  *
- * @param Manifest of the ROM_EXT to be verified.
+ * @param manifest Manifest of the ROM_EXT to be verified.
  * @param[out] nvm_exec Value to write to the NVM EXEC register.
+ * @param[out] is_delegated Set to `kHardenedBoolTrue` whenever the candidate
+ *                          manifest carries (or attempts to carry) delegation
+ *                          extensions (`entries[8]`/`entries[9]`), else
+ *                          `kHardenedBoolFalse`.
  * @return Result of the operation.
  */
 OT_WARN_UNUSED_RESULT
-static rom_error_t rom_verify(const manifest_t *manifest, uint32_t *nvm_exec) {
+static rom_error_t rom_verify(const manifest_t *manifest, uint32_t *nvm_exec,
+                              hardened_bool_t *is_delegated) {
+  *nvm_exec = 0;
+  *is_delegated = kHardenedBoolFalse;
+  memset(&rom_dlg_state, 0, sizeof(rom_dlg_state));
+  rom_dlg_state.delegated = kHardenedBoolFalse;
+  rom_dlg_state.allow_prod_attest = kHardenedBoolFalse;
+  rom_dlg_state.allow_secver_ratchet = kHardenedBoolFalse;
+
+  boot_slot_t slot =
+      manifest == boot_policy_manifest_a_get() ? kBootSlotA : kBootSlotB;
+  if (launder32(slot) == kBootSlotA) {
+    HARDENED_CHECK_EQ(manifest, boot_policy_manifest_a_get());
+  } else {
+    HARDENED_CHECK_EQ(slot, kBootSlotB);
+    HARDENED_CHECK_EQ(manifest, boot_policy_manifest_b_get());
+  }
+
   // Check security version and manifest constraints.
   //
-  // The poisoning work (`anti_rollback`) invalidates signatures if the
+  // The poisoning word (`anti_rollback`) invalidates signatures if the
   // security version of the manifest is smaller than the minimum required
   // security version.
   const uint32_t extra_word = UINT32_MAX;
@@ -348,7 +762,6 @@ static rom_error_t rom_verify(const manifest_t *manifest, uint32_t *nvm_exec) {
     anti_rollback = &extra_word;
     anti_rollback_len = sizeof(extra_word);
   }
-  *nvm_exec = 0;
   HARDENED_RETURN_IF_ERROR(boot_policy_manifest_check(manifest, &boot_data));
 
   // Load OTBN boot services app.
@@ -357,94 +770,54 @@ static rom_error_t rom_verify(const manifest_t *manifest, uint32_t *nvm_exec) {
   HARDENED_RETURN_IF_ERROR(otbn_boot_app_load());
   CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomVerify, 1);
 
-  // Load secure boot keys from OTP into RAM.
+  // Load secure boot root key commitments from OTP into RAM.
   HARDENED_RETURN_IF_ERROR(sigverify_otp_keys_init(&sigverify_ctx));
-  // ECDSA key.
-  const ecdsa_p256_public_key_t *ecdsa_key = NULL;
-  HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_key_get(
-      &sigverify_ctx,
-      sigverify_ecdsa_p256_key_id_get(&manifest->ecdsa_public_key), lc_state,
-      &ecdsa_key));
-  // SPX+ key.
-  const sigverify_spx_key_t *spx_key = NULL;
-  sigverify_spx_config_id_t spx_config = 0;
-  const sigverify_spx_signature_t *spx_signature = NULL;
+
+  // Copy Tier-0 Root ECDSA public key from NVM into SRAM once (eliminating
+  // flash TOCTOU across OTP commitment hashing and OTBN verification).
+  ecdsa_p256_public_key_t root_ecdsa_sram;
+  memcpy(&root_ecdsa_sram, &manifest->ecdsa_public_key,
+         sizeof(root_ecdsa_sram));
+
   uint32_t sigverify_spx_en = sigverify_spx_verify_enabled(lc_state);
-  if (launder32(sigverify_spx_en) != kSigverifySpxDisabledOtp) {
-    const manifest_ext_spx_key_t *ext_spx_key;
-    HARDENED_RETURN_IF_ERROR(manifest_ext_get_spx_key(manifest, &ext_spx_key));
-    HARDENED_RETURN_IF_ERROR(sigverify_spx_key_get(
-        &sigverify_ctx, sigverify_spx_key_id_get(&ext_spx_key->key), lc_state,
-        &spx_key, &spx_config));
-    const manifest_ext_spx_signature_t *ext_spx_signature;
-    HARDENED_RETURN_IF_ERROR(
-        manifest_ext_get_spx_signature(manifest, &ext_spx_signature));
-    spx_signature = &ext_spx_signature->signature;
-  } else {
-    HARDENED_CHECK_EQ(sigverify_spx_en, kSigverifySpxDisabledOtp);
+
+  // Mark as delegated as soon as `entries[8]` or `entries[9]` is non-empty so
+  // any malformed delegation header fails closed without falling back to the
+  // alternate slot.
+  const manifest_ext_table_entry_t *dlg_entry =
+      &manifest->extensions.entries[kManifestExtTableIndexDelegationCert];
+  const manifest_ext_table_entry_t *dlg_pq_entry =
+      &manifest->extensions.entries[kManifestExtTableIndexDelegationCertPq];
+  if (launder32(dlg_entry->identifier) != 0 ||
+      launder32(dlg_entry->offset) != 0 ||
+      launder32(dlg_pq_entry->identifier) != 0 ||
+      launder32(dlg_pq_entry->offset) != 0) {
+    *is_delegated = kHardenedBoolTrue;
   }
 
-  // Measure ROM_EXT and portions of manifest via SHA256 digest.
-  // Initialize ROM_EXT measurement in .static_critical with garbage.
-  memset(boot_measurements.rom_ext.data, (int)rnd_uint32(),
-         sizeof(boot_measurements.rom_ext.data));
-  // Add anti-rollback poisoning word to measurement.
-  hmac_sha256_init();
-  hmac_sha256_update(anti_rollback, anti_rollback_len);
-  HARDENED_CHECK_GE(manifest->security_version,
-                    boot_data.min_security_version_rom_ext);
-  // Add manifest usage constraints to the measurement.
-  manifest_usage_constraints_t usage_constraints_from_hw;
-  sigverify_usage_constraints_get(manifest->usage_constraints.selector_bits,
-                                  &usage_constraints_from_hw);
-  hmac_sha256_update(&usage_constraints_from_hw,
-                     sizeof(usage_constraints_from_hw));
-  // Add remaining part of manifest / ROM_EXT image to the measurement.
-  manifest_digest_region_t digest_region = manifest_digest_region_get(manifest);
-  // Add remaining part of manifest / ROM_EXT image to the measurement.
-  hmac_sha256_update(digest_region.start, digest_region.length);
-  hmac_sha256_process();
-  // The ECDSA verify function expects the digest in reverse order, which
-  // is what hmac_sha256_final produces.
-  hmac_digest_t rev_digest;
-  hmac_sha256_final(&rev_digest);
-  // The SPHINCS+ verify function expects the digest in the natural order,
-  // so we copy and reverse the bytes.
-  hmac_digest_t fwd_digest = rev_digest;
-  util_reverse_bytes(&fwd_digest, sizeof(fwd_digest));
-  // Copy the ROM_EXT measurement to the .static_critical section.
-  static_assert(sizeof(boot_measurements.rom_ext) == sizeof(rev_digest),
-                "Unexpected ROM_EXT digest size.");
-  memcpy(&boot_measurements.rom_ext, &rev_digest,
-         sizeof(boot_measurements.rom_ext));
-
-  CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomVerify, 2);
-
-  /**
-   * Verify the ECDSA/SPX+ signatures of ROM_EXT.
-   *
-   * We swap the order of signature verifications randomly.
-   */
-  *nvm_exec = 0;
-  if (rnd_uint32() < 0x80000000) {
-    HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_verify(
-        &manifest->ecdsa_signature, ecdsa_key, &rev_digest, nvm_exec));
-
-    return sigverify_spx_verify(
-        spx_signature, spx_key, spx_config, lc_state,
-        &usage_constraints_from_hw, sizeof(usage_constraints_from_hw),
-        anti_rollback, anti_rollback_len, digest_region.start,
-        digest_region.length, &fwd_digest, nvm_exec);
-  } else {
-    HARDENED_RETURN_IF_ERROR(sigverify_spx_verify(
-        spx_signature, spx_key, spx_config, lc_state,
-        &usage_constraints_from_hw, sizeof(usage_constraints_from_hw),
-        anti_rollback, anti_rollback_len, digest_region.start,
-        digest_region.length, &fwd_digest, nvm_exec));
-
-    return sigverify_ecdsa_p256_verify(&manifest->ecdsa_signature, ecdsa_key,
-                                       &rev_digest, nvm_exec);
+  // Check for optional `DLGC` delegation chain (`entries[8]`); fail closed on
+  // any malformed extension or non-empty `entries[9]` PQC delegation container.
+  const manifest_ext_delegation_chain_t *flash_chain = NULL;
+  rom_error_t ext_err = manifest_ext_get_delegation_chain(
+      manifest, &flash_chain, /*chain_spx=*/NULL);
+  if (launder32(ext_err) != kErrorOk) {
+    *is_delegated = kHardenedBoolTrue;
+    return ext_err;
   }
+  HARDENED_CHECK_EQ(ext_err, kErrorOk);
+
+  if (launder32((uintptr_t)flash_chain) == 0) {
+    HARDENED_CHECK_EQ(flash_chain, NULL);
+    HARDENED_CHECK_EQ(*is_delegated, kHardenedBoolFalse);
+    return rom_verify_direct(manifest, &root_ecdsa_sram, sigverify_spx_en,
+                             anti_rollback, anti_rollback_len, nvm_exec);
+  }
+  HARDENED_CHECK_NE(flash_chain, NULL);
+  *is_delegated = kHardenedBoolTrue;
+  HARDENED_CHECK_EQ(*is_delegated, kHardenedBoolTrue);
+  return rom_verify_delegated(manifest, slot, &root_ecdsa_sram, flash_chain,
+                              sigverify_spx_en, &extra_word, anti_rollback,
+                              anti_rollback_len, nvm_exec);
 }
 
 /* These symbols are defined in
@@ -465,6 +838,64 @@ static inline uintptr_t rom_ext_vma_get(const manifest_t *manifest,
                                         uintptr_t lma_addr) {
   return (lma_addr - (uintptr_t)manifest +
           (uintptr_t)_rom_ext_virtual_start_address);
+}
+
+/**
+ * Checks if the keymgr_dpe is enabled by the OTP
+ *
+ * TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
+ * generation in the ROM section.
+ *
+ * @return kHardenedBoolTrue if the keymgr_dpe is enabled, kHardenedBoolFalse
+ * otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+static hardened_bool_t rom_keymgr_dpe_enabled(void) {
+  // TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
+  // generation in the ROM section.
+  return kHardenedBoolTrue;
+}
+
+/**
+ * Returns whether the SECRET2 OTP partition has been locked.
+ */
+OT_WARN_UNUSED_RESULT
+static hardened_bool_t rom_secret2_locked(void) {
+  uint32_t base = dt_otp_ctrl_primary_reg_block(kDtOtpCtrl);
+  uint32_t digest_lo =
+      sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_0_REG_OFFSET);
+  uint32_t digest_hi =
+      sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_1_REG_OFFSET);
+  if (launder32(digest_lo) == 0 && launder32(digest_hi) == 0) {
+    return kHardenedBoolFalse;
+  }
+  HARDENED_CHECK_NE(digest_lo | digest_hi, 0);
+  return kHardenedBoolTrue;
+}
+
+/**
+ * Returns whether Mask ROM must lock KeyMgr DPE UDS and secondary root key
+ * reload before jumping to the next stage.
+ *
+ * Locking is required whenever `OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN`
+ * is not `kHardenedBoolFalse` OR when delegation is active (so isolated
+ * delegates can never reload raw UDS after erasing Slot 0/1).
+ */
+OT_WARN_UNUSED_RESULT
+static hardened_bool_t rom_should_lock_uds(void) {
+  uint32_t lock_en = otp_read32(
+      OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN_OFFSET);
+  if (launder32(lock_en) != kHardenedBoolFalse) {
+    HARDENED_CHECK_NE(lock_en, kHardenedBoolFalse);
+    return kHardenedBoolTrue;
+  }
+  HARDENED_CHECK_EQ(lock_en, kHardenedBoolFalse);
+  if (launder32(rom_dlg_state.delegated) == kHardenedBoolTrue) {
+    HARDENED_CHECK_EQ(rom_dlg_state.delegated, kHardenedBoolTrue);
+    return kHardenedBoolTrue;
+  }
+  HARDENED_CHECK_EQ(rom_dlg_state.delegated, kHardenedBoolFalse);
+  return kHardenedBoolFalse;
 }
 
 /**
@@ -516,6 +947,29 @@ static void rom_pre_boot_check(void) {
   // Check rstmgr alert and cpu info collection configuration.
   SHUTDOWN_IF_ERROR(
       rstmgr_info_en_check(retention_sram_get()->creator.reset_reasons));
+
+  // Re-verify KeyMgr DPE primary UDS and secondary root key locks whenever
+  // KeyMgr DPE was initialized and advanced and UDS locking was required,
+  // closing any single-glitch skip window on the lock calls in `rom_boot()`.
+  hardened_bool_t keymgr_dpe_enabled = rom_keymgr_dpe_enabled();
+  hardened_bool_t secret2_locked = rom_secret2_locked();
+  if (launder32(keymgr_dpe_enabled) == kHardenedBoolTrue) {
+    HARDENED_CHECK_EQ(keymgr_dpe_enabled, kHardenedBoolTrue);
+    if (launder32(secret2_locked) == kHardenedBoolTrue) {
+      HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolTrue);
+      hardened_bool_t should_lock_uds = rom_should_lock_uds();
+      if (launder32(should_lock_uds) == kHardenedBoolTrue) {
+        HARDENED_CHECK_EQ(should_lock_uds, kHardenedBoolTrue);
+        SHUTDOWN_IF_ERROR(sc_keymgr_dpe_check_uds_locked());
+      } else {
+        HARDENED_CHECK_EQ(should_lock_uds, kHardenedBoolFalse);
+      }
+    } else {
+      HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
+    }
+  } else {
+    HARDENED_CHECK_EQ(keymgr_dpe_enabled, kHardenedBoolFalse);
+  }
   CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomPreBootCheck, 6);
 
   sec_mmio_check_counters(/*expected_check_count=*/6);
@@ -564,22 +1018,6 @@ static rom_error_t rom_measure_otp_partitions(
 }
 
 /**
- * Checks if the keymgr_dpe is enabled by the OTP
- *
- * TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
- * generation in the ROM section.
- *
- * @return kHardenedBoolTrue if the keymgr_dpe is enabled, kHardenedBoolFalse
- * otherwise.
- */
-OT_WARN_UNUSED_RESULT
-static hardened_bool_t rom_keymgr_dpe_enabled(void) {
-  // TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
-  // generation in the ROM section.
-  return kHardenedBoolTrue;
-}
-
-/**
  * Reads the keymgr_dpe KDF engine selection from the OTP.
  *
  * `OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION` selects OTBN if set to
@@ -600,20 +1038,27 @@ static sc_keymgr_dpe_kdf_engine_t rom_keymgr_dpe_fetch_kdf_engine(void) {
 }
 
 /**
- * Returns whether the SECRET2 OTP partition has been locked.
+ * Diversifies a 32-byte KeyMgr DPE binding value with a 16-byte domain prefix
+ * and the verified leaf delegation `key_domain` + `key_diversifier[7]`.
+ *
+ * Output: `SHA256(prefix [16 B] || binding [32 B] || leaf_key_domain [4 B] ||
+ *                 leaf_key_diversifier[7] [28 B])`
  */
-OT_WARN_UNUSED_RESULT
-static hardened_bool_t rom_secret2_locked(void) {
-  uint32_t base = dt_otp_ctrl_primary_reg_block(kDtOtpCtrl);
-  uint32_t digest_lo =
-      sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_0_REG_OFFSET);
-  uint32_t digest_hi =
-      sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_1_REG_OFFSET);
-  if (launder32(digest_lo) == 0 && launder32(digest_hi) == 0) {
-    return kHardenedBoolFalse;
-  }
-  HARDENED_CHECK_NE(digest_lo | digest_hi, 0);
-  return kHardenedBoolTrue;
+static void rom_diversify_binding(const uint8_t prefix[16],
+                                  keymgr_dpe_binding_value_t *binding) {
+  hmac_digest_t diversified;
+  hmac_sha256_init();
+  hmac_sha256_update(prefix, 16);
+  hmac_sha256_update(binding->data, sizeof(binding->data));
+  hmac_sha256_update(&rom_dlg_state.leaf_key_domain,
+                     sizeof(rom_dlg_state.leaf_key_domain));
+  hmac_sha256_update(rom_dlg_state.leaf_key_diversifier,
+                     sizeof(rom_dlg_state.leaf_key_diversifier));
+  hmac_sha256_process();
+  hmac_sha256_final(&diversified);
+  static_assert(sizeof(binding->data) == sizeof(diversified),
+                "Unexpected diversified binding digest size.");
+  memcpy(binding->data, diversified.digest, sizeof(binding->data));
 }
 
 /**
@@ -623,6 +1068,8 @@ static hardened_bool_t rom_secret2_locked(void) {
  * from this function must result in shutdown.
  *
  * @param manifest Manifest of the ROM_EXT to boot.
+ * @param imm_section_entry_point Immutable ROM_EXT section entry point or
+ *                                `kHardenedBoolFalse`.
  * @param nvm_exec Value to write to the NVM EXEC register.
  * @return rom_error_t Result of the operation.
  */
@@ -635,6 +1082,12 @@ static rom_error_t rom_boot(const manifest_t *manifest,
   boot_log_t *boot_log = &retention_sram_get()->creator.boot_log;
   boot_log->rom_ext_slot =
       manifest == boot_policy_manifest_a_get() ? kBootSlotA : kBootSlotB;
+  // Record verified Creator delegation observability attributes in
+  // `boot_log->reserved[0..3]` without resizing `.static_critical`.
+  boot_log->reserved[0] = rom_dlg_state.tier0_slot;
+  boot_log->reserved[1] = rom_dlg_state.depth;
+  boot_log->reserved[2] = rom_dlg_state.leaf_key_domain;
+  boot_log->reserved[3] = rom_dlg_state.allow_secver_ratchet;
   boot_log_digest_update(boot_log);
 
   // The attestation measurement is either the OTP measurement or the binding
@@ -650,6 +1103,54 @@ static rom_error_t rom_boot(const manifest_t *manifest,
     HARDENED_CHECK_NE(use_otp_measurement, kHardenedBoolTrue);
     memcpy(&attestation_measurement, &manifest->binding_value,
            sizeof(attestation_measurement));
+  }
+
+  // Prepare the sealing binding value before branching on `keymgr_dpe_enabled`,
+  // applying dual-slot KeyMgr DPE isolation for non-pass-through delegated
+  // boots (Companion RFC Section 4.3 / Decision D6).
+  keymgr_dpe_binding_value_t seal_binding_value = manifest->binding_value;
+  if (launder32(rom_dlg_state.delegated) != kHardenedBoolFalse) {
+    HARDENED_CHECK_EQ(rom_dlg_state.delegated, kHardenedBoolTrue);
+
+    uint32_t div_or = 0;
+    size_t d = 0;
+    for (; launder32(d) < ARRAYSIZE(rom_dlg_state.leaf_key_diversifier); ++d) {
+      div_or |= rom_dlg_state.leaf_key_diversifier[d];
+    }
+    HARDENED_CHECK_EQ(d, ARRAYSIZE(rom_dlg_state.leaf_key_diversifier));
+
+    // Default fail-closed to isolated (non-pass-through) unless ALL three
+    // Production Pass-Through predicates hold simultaneously.
+    hardened_bool_t prod_passthrough = kHardenedBoolFalse;
+    if (launder32(rom_dlg_state.leaf_key_domain) == kOwnerAppDomainProd &&
+        launder32(rom_dlg_state.allow_prod_attest) == kHardenedBoolTrue &&
+        launder32(div_or) == 0) {
+      HARDENED_CHECK_EQ(rom_dlg_state.leaf_key_domain, kOwnerAppDomainProd);
+      HARDENED_CHECK_EQ(rom_dlg_state.allow_prod_attest, kHardenedBoolTrue);
+      HARDENED_CHECK_EQ(div_or, 0u);
+      prod_passthrough = kHardenedBoolTrue;
+    }
+
+    if (launder32(prod_passthrough) != kHardenedBoolTrue) {
+      HARDENED_CHECK_EQ(prod_passthrough, kHardenedBoolFalse);
+      static const uint8_t kSealPrefix[16] = {
+          'O', 'T', '-', 'D', 'L', 'G', '-', 'S',
+          'E', 'A', 'L', '-', 'v', '1', 0,   0,
+      };
+      static const uint8_t kAttestPrefix[16] = {
+          'O', 'T', '-', 'D', 'L', 'G', '-', 'A',
+          'T', 'T', 'E', 'S', 'T', '-', 'v', '1',
+      };
+      rom_diversify_binding(kSealPrefix, &seal_binding_value);
+      rom_diversify_binding(kAttestPrefix, &attestation_measurement);
+    } else {
+      HARDENED_CHECK_EQ(prod_passthrough, kHardenedBoolTrue);
+      HARDENED_CHECK_EQ(rom_dlg_state.leaf_key_domain, kOwnerAppDomainProd);
+      HARDENED_CHECK_EQ(rom_dlg_state.allow_prod_attest, kHardenedBoolTrue);
+      HARDENED_CHECK_EQ(div_or, 0u);
+    }
+  } else {
+    HARDENED_CHECK_EQ(rom_dlg_state.delegated, kHardenedBoolFalse);
   }
 
   // Keymgr_dpe must be in the reset state
@@ -749,7 +1250,6 @@ static rom_error_t rom_boot(const manifest_t *manifest,
           sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable));
 
       // Prepare the data to derive the sealing CreatorRootKey.
-      keymgr_dpe_binding_value_t seal_binding_value = manifest->binding_value;
       const sc_keymgr_dpe_advance_data_t adv_sealing_data = {
           .sel_src_slot = kKeymgrDPESealSlot,
           .sel_dst_slot = kKeymgrDPESealSlot,
@@ -782,17 +1282,19 @@ static rom_error_t rom_boot(const manifest_t *manifest,
       HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_creator(
           adv_sealing_data, adv_attestation_data));
 
-      // Lock the keymgr_dpe load root key (UDS) operation
-      uint32_t keymgr_dpe_load_root_key_lock_en = otp_read32(
-          OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN_OFFSET);
-      if (launder32(keymgr_dpe_load_root_key_lock_en) != kHardenedBoolFalse) {
-        HARDENED_CHECK_NE(keymgr_dpe_load_root_key_lock_en, kHardenedBoolFalse);
+      // Lock primary UDS and secondary root key reload until reset whenever
+      // OTP enables locking OR delegation is active so no subsequent boot
+      // stage (including isolated delegates) can reload raw UDS after erasing
+      // Slot 0/1.
+      hardened_bool_t should_lock_uds = rom_should_lock_uds();
+      if (launder32(should_lock_uds) == kHardenedBoolTrue) {
+        HARDENED_CHECK_EQ(should_lock_uds, kHardenedBoolTrue);
         SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioLockUds);
-        sc_keymgr_dpe_lock_uds();
+        HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_lock_uds());
+        HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_lock_secondary_root_key());
       } else {
-        HARDENED_CHECK_EQ(keymgr_dpe_load_root_key_lock_en, kHardenedBoolFalse);
+        HARDENED_CHECK_EQ(should_lock_uds, kHardenedBoolFalse);
       }
-
     } else {
       HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
       // TODO(#30830): Gracefully handle if secret2 is not locked. This option
@@ -989,9 +1491,11 @@ static rom_error_t rom_try_boot(void) {
   boot_policy_manifests_t manifests = boot_policy_manifests_get();
   uint32_t nvm_exec = 0;
   uintptr_t imm_section_entry_point = kHardenedBoolFalse;
+  hardened_bool_t is_delegated = kHardenedBoolFalse;
 
   CFI_FUNC_COUNTER_PREPCALL(rom_counters, kCfiRomTryBoot, 2, kCfiRomVerify);
-  rom_error_t error = rom_verify(manifests.ordered[0], &nvm_exec);
+  rom_error_t error =
+      rom_verify(manifests.ordered[0], &nvm_exec, &is_delegated);
   CFI_FUNC_COUNTER_PREPCALL(rom_counters, kCfiRomTryBoot, 4, kCfiRomVerifyImm);
   error = rom_verify_immutable_section(error, manifests.ordered[0],
                                        &imm_section_entry_point);
@@ -1008,8 +1512,25 @@ static rom_error_t rom_try_boot(void) {
     return kErrorRomBootFailed;
   }
 
+  // For Delegated Boot, only soft slot failures (`BadSlot`, `BadVersion`,
+  // `BootPolicyRollback`, `BootPolicyBadIdentifier`) permit fallback to the
+  // alternate slot (Base RFC Section 4.3.5). Hard cryptographic, structural,
+  // and containment errors halt immediately without probing the alternate slot.
+  // Direct Boot preserves legacy A/B fallback for OTA corruption recovery.
+  if (launder32(is_delegated) != kHardenedBoolFalse) {
+    HARDENED_CHECK_EQ(is_delegated, kHardenedBoolTrue);
+    hardened_bool_t is_hard_error = delegation_is_hard_error(error);
+    if (launder32(is_hard_error) != kHardenedBoolFalse) {
+      HARDENED_CHECK_EQ(is_hard_error, kHardenedBoolTrue);
+      return error;
+    }
+    HARDENED_CHECK_EQ(is_hard_error, kHardenedBoolFalse);
+  } else {
+    HARDENED_CHECK_EQ(is_delegated, kHardenedBoolFalse);
+  }
+
   CFI_FUNC_COUNTER_PREPCALL(rom_counters, kCfiRomTryBoot, 7, kCfiRomVerify);
-  error = rom_verify(manifests.ordered[1], &nvm_exec);
+  error = rom_verify(manifests.ordered[1], &nvm_exec, &is_delegated);
   CFI_FUNC_COUNTER_PREPCALL(rom_counters, kCfiRomTryBoot, 9, kCfiRomVerifyImm);
   HARDENED_RETURN_IF_ERROR(rom_verify_immutable_section(
       error, manifests.ordered[1], &imm_section_entry_point));
