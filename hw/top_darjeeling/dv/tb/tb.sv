@@ -91,7 +91,8 @@ module tb;
     alert_if alert_if(
       .clk     (`ALERT_HANDLER_HIER.clk_i),
       .rst_n   (`ALERT_HANDLER_HIER.rst_ni),
-      .alert_rx(alert_rx)
+      .alert_rx(alert_rx),
+      .alert_tx()
     );
   end
 
