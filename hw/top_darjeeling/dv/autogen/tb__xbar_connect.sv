@@ -6,114 +6,697 @@
 
 // This file must be `included in `hw/top_<toplevel>/dv/tb/tb.sv.
 
+`define BLOCK_HIER_PATH(power_domain, inst_name) \
+   dut.top_darjeeling.darjeeling_pd_``power_domain``.u_``inst_name``
+
 `define DRIVE_CHIP_TL_HOST_IF(tl_name, inst_name, sig_name, power_domain, clk_port) \
-     force ``tl_name``_tl_if.d2h = dut.top_darjeeling.darjeeling_pd_``power_domain``.u_``inst_name``.``sig_name``_i; \
-     force dut.top_darjeeling.darjeeling_pd_``power_domain``.u_``inst_name``.``sig_name``_o = ``tl_name``_tl_if.h2d; \
-     force dut.top_darjeeling.darjeeling_pd_``power_domain``.u_``inst_name``.``clk_port`` = 0; \
-     uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
-                                        ``tl_name``_tl_if);
+  force ``tl_name``_tl_d2h = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_h2d; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``clk_port`` = 0; \
+  uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
+                                     ``tl_name``_tl_if);
 
 `define DRIVE_CHIP_TL_DEVICE_IF(tl_name, inst_name, sig_name, power_domain, clk_port) \
-     force ``tl_name``_tl_if.h2d = dut.top_darjeeling.darjeeling_pd_``power_domain``.u_``inst_name``.``sig_name``_i; \
-     force dut.top_darjeeling.darjeeling_pd_``power_domain``.u_``inst_name``.``sig_name``_o = ``tl_name``_tl_if.d2h; \
-     force dut.top_darjeeling.darjeeling_pd_``power_domain``.u_``inst_name``.``clk_port`` = 0; \
-     uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
-                                        ``tl_name``_tl_if);
+  force ``tl_name``_tl_h2d = `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_i; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``sig_name``_o = ``tl_name``_tl_d2h; \
+  force `BLOCK_HIER_PATH(power_domain, inst_name).``clk_port`` = 0; \
+  uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
+                                     ``tl_name``_tl_if);
 
 `define DRIVE_CHIP_TL_EXT_DEVICE_IF(tl_name, inst_name, port_name) \
-     force ``tl_name``_tl_if.h2d = dut.u_``inst_name``.``port_name``_i; \
-     force dut.u_``inst_name``.``port_name``_o = ``tl_name``_tl_if.d2h; \
-     uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
-                                        ``tl_name``_tl_if);
+  force ``tl_name``_tl_h2d = dut.u_``inst_name``.``port_name``_i; \
+  force dut.u_``inst_name``.``port_name``_o = ``tl_name``_tl_d2h; \
+  uvm_config_db#(virtual tl_if)::set(null, $sformatf("*env.%0s_agent", `"tl_name`"), "vif", \
+                                     ``tl_name``_tl_if);
 
 wire clk_main;
 clk_rst_if clk_rst_if_main(.clk(clk_main), .rst_n(rst_n));
 wire clk_io;
 clk_rst_if clk_rst_if_io(.clk(clk_io), .rst_n(rst_n));
 
-tl_if rv_core_ibex__corei_tl_if(clk_main, rst_n);
-tl_if rv_core_ibex__cored_tl_if(clk_main, rst_n);
-tl_if rv_dm__sba_tl_if(clk_main, rst_n);
-tl_if dma__host_tl_if(clk_main, rst_n);
-tl_if mbx0__sram_tl_if(clk_main, rst_n);
-tl_if mbx1__sram_tl_if(clk_main, rst_n);
-tl_if mbx2__sram_tl_if(clk_main, rst_n);
-tl_if mbx3__sram_tl_if(clk_main, rst_n);
-tl_if mbx4__sram_tl_if(clk_main, rst_n);
-tl_if mbx5__sram_tl_if(clk_main, rst_n);
-tl_if mbx6__sram_tl_if(clk_main, rst_n);
-tl_if mbx_jtag__sram_tl_if(clk_main, rst_n);
-tl_if mbx_pcie0__sram_tl_if(clk_main, rst_n);
-tl_if mbx_pcie1__sram_tl_if(clk_main, rst_n);
+// Wires for TL connections to hosts
+wire tlul_pkg::tl_h2d_t rv_core_ibex__corei_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_core_ibex__corei_tl_d2h;
+wire tlul_pkg::tl_h2d_t rv_core_ibex__cored_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_core_ibex__cored_tl_d2h;
+wire tlul_pkg::tl_h2d_t rv_dm__sba_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_dm__sba_tl_d2h;
+wire tlul_pkg::tl_h2d_t dma__host_tl_h2d;
+wire tlul_pkg::tl_d2h_t dma__host_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx0__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx0__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx1__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx1__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx2__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx2__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx3__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx3__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx4__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx4__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx5__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx5__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx6__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx6__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_jtag__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_jtag__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_pcie0__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_pcie0__sram_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_pcie1__sram_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_pcie1__sram_tl_d2h;
 
-tl_if rv_dm__regs_tl_if(clk_main, rst_n);
-tl_if rv_dm__mem_tl_if(clk_main, rst_n);
-tl_if rom_ctrl0__rom_tl_if(clk_main, rst_n);
-tl_if rom_ctrl0__regs_tl_if(clk_main, rst_n);
-tl_if rom_ctrl1__rom_tl_if(clk_main, rst_n);
-tl_if rom_ctrl1__regs_tl_if(clk_main, rst_n);
-tl_if soc_proxy__core_tl_if(clk_main, rst_n);
-tl_if soc_proxy__ctn_tl_if(clk_main, rst_n);
-tl_if hmac_tl_if(clk_main, rst_n);
-tl_if kmac_tl_if(clk_main, rst_n);
-tl_if aes_tl_if(clk_main, rst_n);
-tl_if entropy_src_tl_if(clk_main, rst_n);
-tl_if csrng_tl_if(clk_main, rst_n);
-tl_if edn0_tl_if(clk_main, rst_n);
-tl_if edn1_tl_if(clk_main, rst_n);
-tl_if rv_plic_tl_if(clk_main, rst_n);
-tl_if otbn_tl_if(clk_main, rst_n);
-tl_if keymgr_dpe_tl_if(clk_main, rst_n);
-tl_if rv_core_ibex__cfg_tl_if(clk_main, rst_n);
-tl_if sram_ctrl_main__regs_tl_if(clk_main, rst_n);
-tl_if sram_ctrl_main__ram_tl_if(clk_main, rst_n);
-tl_if sram_ctrl_mbox__regs_tl_if(clk_main, rst_n);
-tl_if sram_ctrl_mbox__ram_tl_if(clk_main, rst_n);
-tl_if dma_tl_if(clk_main, rst_n);
-tl_if mbx0__core_tl_if(clk_main, rst_n);
-tl_if mbx1__core_tl_if(clk_main, rst_n);
-tl_if mbx2__core_tl_if(clk_main, rst_n);
-tl_if mbx3__core_tl_if(clk_main, rst_n);
-tl_if mbx4__core_tl_if(clk_main, rst_n);
-tl_if mbx5__core_tl_if(clk_main, rst_n);
-tl_if mbx6__core_tl_if(clk_main, rst_n);
-tl_if mbx_jtag__core_tl_if(clk_main, rst_n);
-tl_if mbx_pcie0__core_tl_if(clk_main, rst_n);
-tl_if mbx_pcie1__core_tl_if(clk_main, rst_n);
-tl_if uart0_tl_if(clk_io, rst_n);
-tl_if i2c0_tl_if(clk_io, rst_n);
-tl_if gpio0_tl_if(clk_io, rst_n);
-tl_if spi_host0_tl_if(clk_io, rst_n);
-tl_if spi_device_tl_if(clk_io, rst_n);
-tl_if rv_timer_tl_if(clk_io, rst_n);
-tl_if pwrmgr_tl_if(clk_io, rst_n);
-tl_if rstmgr_tl_if(clk_io, rst_n);
-tl_if clkmgr_tl_if(clk_io, rst_n);
-tl_if pinmux_tl_if(clk_io, rst_n);
-tl_if otp_ctrl__core_tl_if(clk_io, rst_n);
-tl_if otp_macro__prim_tl_if(clk_io, rst_n);
-tl_if lc_ctrl__regs_tl_if(clk_io, rst_n);
-tl_if alert_handler_tl_if(clk_io, rst_n);
-tl_if sram_ctrl_ret__regs_tl_if(clk_io, rst_n);
-tl_if sram_ctrl_ret__ram_tl_if(clk_io, rst_n);
-tl_if aon_timer_tl_if(clk_io, rst_n);
-tl_if ast_tl_if(clk_io, rst_n);
-tl_if soc_dbg_ctrl__core_tl_if(clk_io, rst_n);
-tl_if mbx0__soc_tl_if(clk_main, rst_n);
-tl_if mbx1__soc_tl_if(clk_main, rst_n);
-tl_if mbx2__soc_tl_if(clk_main, rst_n);
-tl_if mbx3__soc_tl_if(clk_main, rst_n);
-tl_if mbx4__soc_tl_if(clk_main, rst_n);
-tl_if mbx5__soc_tl_if(clk_main, rst_n);
-tl_if mbx6__soc_tl_if(clk_main, rst_n);
-tl_if mbx_pcie0__soc_tl_if(clk_main, rst_n);
-tl_if mbx_pcie1__soc_tl_if(clk_main, rst_n);
-tl_if racl_ctrl_tl_if(clk_main, rst_n);
-tl_if ac_range_check_tl_if(clk_main, rst_n);
-tl_if rv_dm__dbg_tl_if(clk_main, rst_n);
-tl_if mbx_jtag__soc_tl_if(clk_main, rst_n);
-tl_if lc_ctrl__dmi_tl_if(clk_io, rst_n);
-tl_if soc_dbg_ctrl__jtag_tl_if(clk_io, rst_n);
+// Interfaces tracking TL connections to hosts
+tl_if rv_core_ibex__corei_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_core_ibex__corei_tl_h2d),
+  .d2h  (rv_core_ibex__corei_tl_d2h)
+);
+tl_if rv_core_ibex__cored_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_core_ibex__cored_tl_h2d),
+  .d2h  (rv_core_ibex__cored_tl_d2h)
+);
+tl_if rv_dm__sba_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_dm__sba_tl_h2d),
+  .d2h  (rv_dm__sba_tl_d2h)
+);
+tl_if dma__host_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (dma__host_tl_h2d),
+  .d2h  (dma__host_tl_d2h)
+);
+tl_if mbx0__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx0__sram_tl_h2d),
+  .d2h  (mbx0__sram_tl_d2h)
+);
+tl_if mbx1__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx1__sram_tl_h2d),
+  .d2h  (mbx1__sram_tl_d2h)
+);
+tl_if mbx2__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx2__sram_tl_h2d),
+  .d2h  (mbx2__sram_tl_d2h)
+);
+tl_if mbx3__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx3__sram_tl_h2d),
+  .d2h  (mbx3__sram_tl_d2h)
+);
+tl_if mbx4__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx4__sram_tl_h2d),
+  .d2h  (mbx4__sram_tl_d2h)
+);
+tl_if mbx5__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx5__sram_tl_h2d),
+  .d2h  (mbx5__sram_tl_d2h)
+);
+tl_if mbx6__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx6__sram_tl_h2d),
+  .d2h  (mbx6__sram_tl_d2h)
+);
+tl_if mbx_jtag__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_jtag__sram_tl_h2d),
+  .d2h  (mbx_jtag__sram_tl_d2h)
+);
+tl_if mbx_pcie0__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_pcie0__sram_tl_h2d),
+  .d2h  (mbx_pcie0__sram_tl_d2h)
+);
+tl_if mbx_pcie1__sram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_pcie1__sram_tl_h2d),
+  .d2h  (mbx_pcie1__sram_tl_d2h)
+);
+
+// Wires for TL connections to devices
+wire tlul_pkg::tl_h2d_t rv_dm__regs_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_dm__regs_tl_d2h;
+wire tlul_pkg::tl_h2d_t rv_dm__mem_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_dm__mem_tl_d2h;
+wire tlul_pkg::tl_h2d_t rom_ctrl0__rom_tl_h2d;
+wire tlul_pkg::tl_d2h_t rom_ctrl0__rom_tl_d2h;
+wire tlul_pkg::tl_h2d_t rom_ctrl0__regs_tl_h2d;
+wire tlul_pkg::tl_d2h_t rom_ctrl0__regs_tl_d2h;
+wire tlul_pkg::tl_h2d_t rom_ctrl1__rom_tl_h2d;
+wire tlul_pkg::tl_d2h_t rom_ctrl1__rom_tl_d2h;
+wire tlul_pkg::tl_h2d_t rom_ctrl1__regs_tl_h2d;
+wire tlul_pkg::tl_d2h_t rom_ctrl1__regs_tl_d2h;
+wire tlul_pkg::tl_h2d_t soc_proxy__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t soc_proxy__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t soc_proxy__ctn_tl_h2d;
+wire tlul_pkg::tl_d2h_t soc_proxy__ctn_tl_d2h;
+wire tlul_pkg::tl_h2d_t hmac_tl_h2d;
+wire tlul_pkg::tl_d2h_t hmac_tl_d2h;
+wire tlul_pkg::tl_h2d_t kmac_tl_h2d;
+wire tlul_pkg::tl_d2h_t kmac_tl_d2h;
+wire tlul_pkg::tl_h2d_t aes_tl_h2d;
+wire tlul_pkg::tl_d2h_t aes_tl_d2h;
+wire tlul_pkg::tl_h2d_t entropy_src_tl_h2d;
+wire tlul_pkg::tl_d2h_t entropy_src_tl_d2h;
+wire tlul_pkg::tl_h2d_t csrng_tl_h2d;
+wire tlul_pkg::tl_d2h_t csrng_tl_d2h;
+wire tlul_pkg::tl_h2d_t edn0_tl_h2d;
+wire tlul_pkg::tl_d2h_t edn0_tl_d2h;
+wire tlul_pkg::tl_h2d_t edn1_tl_h2d;
+wire tlul_pkg::tl_d2h_t edn1_tl_d2h;
+wire tlul_pkg::tl_h2d_t rv_plic_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_plic_tl_d2h;
+wire tlul_pkg::tl_h2d_t otbn_tl_h2d;
+wire tlul_pkg::tl_d2h_t otbn_tl_d2h;
+wire tlul_pkg::tl_h2d_t keymgr_dpe_tl_h2d;
+wire tlul_pkg::tl_d2h_t keymgr_dpe_tl_d2h;
+wire tlul_pkg::tl_h2d_t rv_core_ibex__cfg_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_core_ibex__cfg_tl_d2h;
+wire tlul_pkg::tl_h2d_t sram_ctrl_main__regs_tl_h2d;
+wire tlul_pkg::tl_d2h_t sram_ctrl_main__regs_tl_d2h;
+wire tlul_pkg::tl_h2d_t sram_ctrl_main__ram_tl_h2d;
+wire tlul_pkg::tl_d2h_t sram_ctrl_main__ram_tl_d2h;
+wire tlul_pkg::tl_h2d_t sram_ctrl_mbox__regs_tl_h2d;
+wire tlul_pkg::tl_d2h_t sram_ctrl_mbox__regs_tl_d2h;
+wire tlul_pkg::tl_h2d_t sram_ctrl_mbox__ram_tl_h2d;
+wire tlul_pkg::tl_d2h_t sram_ctrl_mbox__ram_tl_d2h;
+wire tlul_pkg::tl_h2d_t dma_tl_h2d;
+wire tlul_pkg::tl_d2h_t dma_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx0__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx0__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx1__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx1__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx2__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx2__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx3__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx3__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx4__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx4__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx5__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx5__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx6__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx6__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_jtag__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_jtag__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_pcie0__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_pcie0__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_pcie1__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_pcie1__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t uart0_tl_h2d;
+wire tlul_pkg::tl_d2h_t uart0_tl_d2h;
+wire tlul_pkg::tl_h2d_t i2c0_tl_h2d;
+wire tlul_pkg::tl_d2h_t i2c0_tl_d2h;
+wire tlul_pkg::tl_h2d_t gpio0_tl_h2d;
+wire tlul_pkg::tl_d2h_t gpio0_tl_d2h;
+wire tlul_pkg::tl_h2d_t spi_host0_tl_h2d;
+wire tlul_pkg::tl_d2h_t spi_host0_tl_d2h;
+wire tlul_pkg::tl_h2d_t spi_device_tl_h2d;
+wire tlul_pkg::tl_d2h_t spi_device_tl_d2h;
+wire tlul_pkg::tl_h2d_t rv_timer_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_timer_tl_d2h;
+wire tlul_pkg::tl_h2d_t pwrmgr_tl_h2d;
+wire tlul_pkg::tl_d2h_t pwrmgr_tl_d2h;
+wire tlul_pkg::tl_h2d_t rstmgr_tl_h2d;
+wire tlul_pkg::tl_d2h_t rstmgr_tl_d2h;
+wire tlul_pkg::tl_h2d_t clkmgr_tl_h2d;
+wire tlul_pkg::tl_d2h_t clkmgr_tl_d2h;
+wire tlul_pkg::tl_h2d_t pinmux_tl_h2d;
+wire tlul_pkg::tl_d2h_t pinmux_tl_d2h;
+wire tlul_pkg::tl_h2d_t otp_ctrl__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t otp_ctrl__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t otp_macro__prim_tl_h2d;
+wire tlul_pkg::tl_d2h_t otp_macro__prim_tl_d2h;
+wire tlul_pkg::tl_h2d_t lc_ctrl__regs_tl_h2d;
+wire tlul_pkg::tl_d2h_t lc_ctrl__regs_tl_d2h;
+wire tlul_pkg::tl_h2d_t alert_handler_tl_h2d;
+wire tlul_pkg::tl_d2h_t alert_handler_tl_d2h;
+wire tlul_pkg::tl_h2d_t sram_ctrl_ret__regs_tl_h2d;
+wire tlul_pkg::tl_d2h_t sram_ctrl_ret__regs_tl_d2h;
+wire tlul_pkg::tl_h2d_t sram_ctrl_ret__ram_tl_h2d;
+wire tlul_pkg::tl_d2h_t sram_ctrl_ret__ram_tl_d2h;
+wire tlul_pkg::tl_h2d_t aon_timer_tl_h2d;
+wire tlul_pkg::tl_d2h_t aon_timer_tl_d2h;
+wire tlul_pkg::tl_h2d_t ast_tl_h2d;
+wire tlul_pkg::tl_d2h_t ast_tl_d2h;
+wire tlul_pkg::tl_h2d_t soc_dbg_ctrl__core_tl_h2d;
+wire tlul_pkg::tl_d2h_t soc_dbg_ctrl__core_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx0__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx0__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx1__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx1__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx2__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx2__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx3__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx3__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx4__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx4__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx5__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx5__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx6__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx6__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_pcie0__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_pcie0__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_pcie1__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_pcie1__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t racl_ctrl_tl_h2d;
+wire tlul_pkg::tl_d2h_t racl_ctrl_tl_d2h;
+wire tlul_pkg::tl_h2d_t ac_range_check_tl_h2d;
+wire tlul_pkg::tl_d2h_t ac_range_check_tl_d2h;
+wire tlul_pkg::tl_h2d_t rv_dm__dbg_tl_h2d;
+wire tlul_pkg::tl_d2h_t rv_dm__dbg_tl_d2h;
+wire tlul_pkg::tl_h2d_t mbx_jtag__soc_tl_h2d;
+wire tlul_pkg::tl_d2h_t mbx_jtag__soc_tl_d2h;
+wire tlul_pkg::tl_h2d_t lc_ctrl__dmi_tl_h2d;
+wire tlul_pkg::tl_d2h_t lc_ctrl__dmi_tl_d2h;
+wire tlul_pkg::tl_h2d_t soc_dbg_ctrl__jtag_tl_h2d;
+wire tlul_pkg::tl_d2h_t soc_dbg_ctrl__jtag_tl_d2h;
+
+// Interfaces tracking TL connections to devices
+tl_if rv_dm__regs_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_dm__regs_tl_h2d),
+  .d2h  (rv_dm__regs_tl_d2h)
+);
+tl_if rv_dm__mem_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_dm__mem_tl_h2d),
+  .d2h  (rv_dm__mem_tl_d2h)
+);
+tl_if rom_ctrl0__rom_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rom_ctrl0__rom_tl_h2d),
+  .d2h  (rom_ctrl0__rom_tl_d2h)
+);
+tl_if rom_ctrl0__regs_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rom_ctrl0__regs_tl_h2d),
+  .d2h  (rom_ctrl0__regs_tl_d2h)
+);
+tl_if rom_ctrl1__rom_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rom_ctrl1__rom_tl_h2d),
+  .d2h  (rom_ctrl1__rom_tl_d2h)
+);
+tl_if rom_ctrl1__regs_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rom_ctrl1__regs_tl_h2d),
+  .d2h  (rom_ctrl1__regs_tl_d2h)
+);
+tl_if soc_proxy__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (soc_proxy__core_tl_h2d),
+  .d2h  (soc_proxy__core_tl_d2h)
+);
+tl_if soc_proxy__ctn_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (soc_proxy__ctn_tl_h2d),
+  .d2h  (soc_proxy__ctn_tl_d2h)
+);
+tl_if hmac_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (hmac_tl_h2d),
+  .d2h  (hmac_tl_d2h)
+);
+tl_if kmac_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (kmac_tl_h2d),
+  .d2h  (kmac_tl_d2h)
+);
+tl_if aes_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (aes_tl_h2d),
+  .d2h  (aes_tl_d2h)
+);
+tl_if entropy_src_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (entropy_src_tl_h2d),
+  .d2h  (entropy_src_tl_d2h)
+);
+tl_if csrng_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (csrng_tl_h2d),
+  .d2h  (csrng_tl_d2h)
+);
+tl_if edn0_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (edn0_tl_h2d),
+  .d2h  (edn0_tl_d2h)
+);
+tl_if edn1_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (edn1_tl_h2d),
+  .d2h  (edn1_tl_d2h)
+);
+tl_if rv_plic_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_plic_tl_h2d),
+  .d2h  (rv_plic_tl_d2h)
+);
+tl_if otbn_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (otbn_tl_h2d),
+  .d2h  (otbn_tl_d2h)
+);
+tl_if keymgr_dpe_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (keymgr_dpe_tl_h2d),
+  .d2h  (keymgr_dpe_tl_d2h)
+);
+tl_if rv_core_ibex__cfg_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_core_ibex__cfg_tl_h2d),
+  .d2h  (rv_core_ibex__cfg_tl_d2h)
+);
+tl_if sram_ctrl_main__regs_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (sram_ctrl_main__regs_tl_h2d),
+  .d2h  (sram_ctrl_main__regs_tl_d2h)
+);
+tl_if sram_ctrl_main__ram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (sram_ctrl_main__ram_tl_h2d),
+  .d2h  (sram_ctrl_main__ram_tl_d2h)
+);
+tl_if sram_ctrl_mbox__regs_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (sram_ctrl_mbox__regs_tl_h2d),
+  .d2h  (sram_ctrl_mbox__regs_tl_d2h)
+);
+tl_if sram_ctrl_mbox__ram_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (sram_ctrl_mbox__ram_tl_h2d),
+  .d2h  (sram_ctrl_mbox__ram_tl_d2h)
+);
+tl_if dma_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (dma_tl_h2d),
+  .d2h  (dma_tl_d2h)
+);
+tl_if mbx0__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx0__core_tl_h2d),
+  .d2h  (mbx0__core_tl_d2h)
+);
+tl_if mbx1__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx1__core_tl_h2d),
+  .d2h  (mbx1__core_tl_d2h)
+);
+tl_if mbx2__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx2__core_tl_h2d),
+  .d2h  (mbx2__core_tl_d2h)
+);
+tl_if mbx3__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx3__core_tl_h2d),
+  .d2h  (mbx3__core_tl_d2h)
+);
+tl_if mbx4__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx4__core_tl_h2d),
+  .d2h  (mbx4__core_tl_d2h)
+);
+tl_if mbx5__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx5__core_tl_h2d),
+  .d2h  (mbx5__core_tl_d2h)
+);
+tl_if mbx6__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx6__core_tl_h2d),
+  .d2h  (mbx6__core_tl_d2h)
+);
+tl_if mbx_jtag__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_jtag__core_tl_h2d),
+  .d2h  (mbx_jtag__core_tl_d2h)
+);
+tl_if mbx_pcie0__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_pcie0__core_tl_h2d),
+  .d2h  (mbx_pcie0__core_tl_d2h)
+);
+tl_if mbx_pcie1__core_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_pcie1__core_tl_h2d),
+  .d2h  (mbx_pcie1__core_tl_d2h)
+);
+tl_if uart0_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (uart0_tl_h2d),
+  .d2h  (uart0_tl_d2h)
+);
+tl_if i2c0_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (i2c0_tl_h2d),
+  .d2h  (i2c0_tl_d2h)
+);
+tl_if gpio0_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (gpio0_tl_h2d),
+  .d2h  (gpio0_tl_d2h)
+);
+tl_if spi_host0_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (spi_host0_tl_h2d),
+  .d2h  (spi_host0_tl_d2h)
+);
+tl_if spi_device_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (spi_device_tl_h2d),
+  .d2h  (spi_device_tl_d2h)
+);
+tl_if rv_timer_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (rv_timer_tl_h2d),
+  .d2h  (rv_timer_tl_d2h)
+);
+tl_if pwrmgr_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (pwrmgr_tl_h2d),
+  .d2h  (pwrmgr_tl_d2h)
+);
+tl_if rstmgr_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (rstmgr_tl_h2d),
+  .d2h  (rstmgr_tl_d2h)
+);
+tl_if clkmgr_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (clkmgr_tl_h2d),
+  .d2h  (clkmgr_tl_d2h)
+);
+tl_if pinmux_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (pinmux_tl_h2d),
+  .d2h  (pinmux_tl_d2h)
+);
+tl_if otp_ctrl__core_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (otp_ctrl__core_tl_h2d),
+  .d2h  (otp_ctrl__core_tl_d2h)
+);
+tl_if otp_macro__prim_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (otp_macro__prim_tl_h2d),
+  .d2h  (otp_macro__prim_tl_d2h)
+);
+tl_if lc_ctrl__regs_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (lc_ctrl__regs_tl_h2d),
+  .d2h  (lc_ctrl__regs_tl_d2h)
+);
+tl_if alert_handler_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (alert_handler_tl_h2d),
+  .d2h  (alert_handler_tl_d2h)
+);
+tl_if sram_ctrl_ret__regs_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (sram_ctrl_ret__regs_tl_h2d),
+  .d2h  (sram_ctrl_ret__regs_tl_d2h)
+);
+tl_if sram_ctrl_ret__ram_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (sram_ctrl_ret__ram_tl_h2d),
+  .d2h  (sram_ctrl_ret__ram_tl_d2h)
+);
+tl_if aon_timer_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (aon_timer_tl_h2d),
+  .d2h  (aon_timer_tl_d2h)
+);
+tl_if ast_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (ast_tl_h2d),
+  .d2h  (ast_tl_d2h)
+);
+tl_if soc_dbg_ctrl__core_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (soc_dbg_ctrl__core_tl_h2d),
+  .d2h  (soc_dbg_ctrl__core_tl_d2h)
+);
+tl_if mbx0__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx0__soc_tl_h2d),
+  .d2h  (mbx0__soc_tl_d2h)
+);
+tl_if mbx1__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx1__soc_tl_h2d),
+  .d2h  (mbx1__soc_tl_d2h)
+);
+tl_if mbx2__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx2__soc_tl_h2d),
+  .d2h  (mbx2__soc_tl_d2h)
+);
+tl_if mbx3__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx3__soc_tl_h2d),
+  .d2h  (mbx3__soc_tl_d2h)
+);
+tl_if mbx4__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx4__soc_tl_h2d),
+  .d2h  (mbx4__soc_tl_d2h)
+);
+tl_if mbx5__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx5__soc_tl_h2d),
+  .d2h  (mbx5__soc_tl_d2h)
+);
+tl_if mbx6__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx6__soc_tl_h2d),
+  .d2h  (mbx6__soc_tl_d2h)
+);
+tl_if mbx_pcie0__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_pcie0__soc_tl_h2d),
+  .d2h  (mbx_pcie0__soc_tl_d2h)
+);
+tl_if mbx_pcie1__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_pcie1__soc_tl_h2d),
+  .d2h  (mbx_pcie1__soc_tl_d2h)
+);
+tl_if racl_ctrl_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (racl_ctrl_tl_h2d),
+  .d2h  (racl_ctrl_tl_d2h)
+);
+tl_if ac_range_check_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (ac_range_check_tl_h2d),
+  .d2h  (ac_range_check_tl_d2h)
+);
+tl_if rv_dm__dbg_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (rv_dm__dbg_tl_h2d),
+  .d2h  (rv_dm__dbg_tl_d2h)
+);
+tl_if mbx_jtag__soc_tl_if (
+  .clk  (clk_main),
+  .rst_n(rst_n),
+  .h2d  (mbx_jtag__soc_tl_h2d),
+  .d2h  (mbx_jtag__soc_tl_d2h)
+);
+tl_if lc_ctrl__dmi_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (lc_ctrl__dmi_tl_h2d),
+  .d2h  (lc_ctrl__dmi_tl_d2h)
+);
+tl_if soc_dbg_ctrl__jtag_tl_if (
+  .clk  (clk_io),
+  .rst_n(rst_n),
+  .h2d  (soc_dbg_ctrl__jtag_tl_h2d),
+  .d2h  (soc_dbg_ctrl__jtag_tl_d2h)
+);
 
 initial begin
   wait (xbar_mode !== 1'bx);
@@ -243,6 +826,7 @@ initial begin
   end
 end
 
-`undef DRIVE_CHIP_TL_HOST_IF
-`undef DRIVE_CHIP_TL_DEVICE_IF
 `undef DRIVE_CHIP_TL_EXT_DEVICE_IF
+`undef DRIVE_CHIP_TL_DEVICE_IF
+`undef DRIVE_CHIP_TL_HOST_IF
+`undef BLOCK_HIER_PATH

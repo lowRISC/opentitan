@@ -22,13 +22,21 @@ module tb;
   wire                          wkup_expired, wdog_bark, wdog_bark_nmi;
   wire                          wkup_req, rst_req;
   wire                          sleep;
-  racl_policy_vec_t racl_policies;
+  racl_policy_vec_t             racl_policies;
+  wire tlul_pkg::tl_h2d_t       tl_h2d;
+  wire tlul_pkg::tl_d2h_t       tl_d2h;
+
   assign racl_policies = 0;
 
   clk_rst_if fast_clk_rst_if(.clk(clk),     .rst_n(rst_n));
   clk_rst_if aon_clk_rst_if (.clk(clk_aon), .rst_n(rst_aon_n));
 
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
 
   // An input to the DUT that shows whether the CPU is enabled. Rather than wire up an interface
   // with an lc_tx_t member, we expose lc_escalate_en as a single bit and translate it to the right
@@ -54,8 +62,8 @@ module tb;
     .rst_ni                    (rst_n),
     .clk_aon_i                 (clk_aon),
     .rst_aon_ni                (rst_aon_n),
-    .tl_i                      (tl_if.h2d),
-    .tl_o                      (tl_if.d2h),
+    .tl_i                      (tl_h2d),
+    .tl_o                      (tl_d2h),
     .alert_rx_i                (alert_rx),
     .alert_tx_o                (alert_tx),
     .racl_policies_i           (racl_policies),

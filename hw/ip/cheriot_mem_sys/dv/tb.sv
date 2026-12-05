@@ -13,13 +13,20 @@ module tb;
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
 
-  wire clk, rst_n, rst_shadowed_n;
+  wire                          clk, rst_n, rst_shadowed_n;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
+  wire tlul_pkg::tl_h2d_t       tl_h2d;
+  wire tlul_pkg::tl_d2h_t       tl_d2h;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   rst_shadowed_if rst_shad_if(.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(.pins(interrupts));
 
   `DV_ALERT_IF_CONNECT()
@@ -35,8 +42,8 @@ module tb;
     .scan_rst_ni          (1'b1),
 
     // Bus interface (device) for CSRs
-    .regs_tl_d_i          (tl_if.h2d),
-    .regs_tl_d_o          (tl_if.d2h),
+    .regs_tl_d_i          (tl_h2d),
+    .regs_tl_d_o          (tl_d2h),
 
     // Interrupts
     .intr_tbre_done_o     (interrupts[0]),
