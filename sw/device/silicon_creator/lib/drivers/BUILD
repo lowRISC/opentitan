@@ -677,6 +677,7 @@ dual_cc_library(
             "//sw/device/lib/base:csr",
             "//sw/device/lib/base:abs_mmio",
             "//sw/device/lib/base:hardened",
+            "//hw/top:edn_c_regs",
             "//hw/top:entropy_src_c_regs",
             "//hw/top:otp_ctrl_c_regs",
             "//hw/top:rv_core_ibex_c_regs",
@@ -690,6 +691,7 @@ dual_cc_library(
         shared = [
             ":lifecycle",
             "//sw/device/lib/base:macros",
+            "//sw/device/lib/base:multibits",
             "//sw/device/silicon_creator/lib:error",
         ],
     ),

@@ -16,7 +16,8 @@ extern "C" {
 
 /**
  * Compare the CRC32 of the configuration registers with the boot-time / bypass
- * mode or FIPS / CC compliant value in OTP.
+ * mode or FIPS / CC compliant value in OTP if the OTP value is programmed,
+ * i.e., non zero.
  *
  * This function does not check the CRC32 in TEST_UNLOCKED* life cycle states to
  * allow a test program to configure the entropy src before transitioning to
@@ -35,8 +36,9 @@ rom_error_t rnd_health_config_check(lifecycle_state_t lc_state,
  * Returns a random word from the RISC-V Ibex core wrapper.
  *
  * Requires the CREATOR_SW_CFG_RNG_EN OTP value set to `kHardenedBoolTrue`
- * in order to enable the use of entropy, otherwise it only returns the current
- * value of the MCYCLE CSR register.
+ * in order to enable the use of entropy, otherwise it only returns the sum of a
+ * value from a deterministic random number stream and the current value of the
+ * MCYCLE CSR register.
  *
  * @returns MCYCLE CSR + entropy value.
  */
