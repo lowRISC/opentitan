@@ -19,7 +19,8 @@ module tb;
   prim_mubi_pkg::mubi4_t                  idle_s;
   lc_ctrl_pkg::lc_tx_t                    lc_escalate_en;
   keymgr_dpe_pkg::hw_key_req_t            keymgr_key;
-
+  wire tlul_pkg::tl_h2d_t                 tl_h2d;
+  wire tlul_pkg::tl_d2h_t                 tl_d2h;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
@@ -27,7 +28,12 @@ module tb;
 
   pins_if #($bits(lc_escalate)) lc_escalate_if (lc_escalate);
   pins_if #(1) idle_if (idle);
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
 
   // edn_clk, edn_rst_n and edn_if is defined and driven in below macro
   `DV_EDN_IF_CONNECT
@@ -61,8 +67,8 @@ module tb;
     .edn_i            ( {edn_if[0].ack, edn_if[0].d_data} ),
     .keymgr_key_i     ( sideload_if.sideload_key          ),
 
-    .tl_i             ( tl_if.h2d                         ),
-    .tl_o             ( tl_if.d2h                         ),
+    .tl_i             ( tl_h2d                            ),
+    .tl_o             ( tl_d2h                            ),
 
     .alert_rx_i       ( alert_rx                          ),
     .alert_tx_o       ( alert_tx                          )

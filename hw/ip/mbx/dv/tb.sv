@@ -18,10 +18,30 @@ module tb;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts_soc;
 
+  wire tlul_pkg::tl_h2d_t core_h2d, soc_h2d, sram_h2d;
+  wire tlul_pkg::tl_d2h_t core_d2h, soc_d2h, sram_d2h;
+
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
-  tl_if tl_core_if(.clk(clk), .rst_n(rst_n));
-  tl_if tl_soc_if(.clk(clk), .rst_n(rst_n));
-  tl_if tl_sram_if(.clk(clk), .rst_n(rst_n));
+
+  tl_if tl_core_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (core_h2d),
+    .d2h  (core_d2h)
+  );
+  tl_if tl_soc_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (soc_h2d),
+    .d2h  (soc_d2h)
+  );
+  tl_if tl_sram_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (sram_h2d),
+    .d2h  (sram_d2h)
+  );
+
   pins_if #(NUM_MAX_INTERRUPTS) intr_core_if(interrupts);
   pins_if #(NUM_MAX_INTERRUPTS) intr_soc_if(interrupts_soc);
 
@@ -38,12 +58,12 @@ module tb;
     .doe_async_msg_support_o(),
     .racl_policies_i (top_racl_pkg::RACL_POLICY_VEC_DEFAULT),
     // various tlul interfaces
-    .core_tl_d_o(tl_core_if.d2h),
-    .core_tl_d_i(tl_core_if.h2d),
-    .soc_tl_d_o(tl_soc_if.d2h),
-    .soc_tl_d_i(tl_soc_if.h2d),
-    .sram_tl_h_o(tl_sram_if.h2d),
-    .sram_tl_h_i(tl_sram_if.d2h),
+    .core_tl_d_o(core_d2h),
+    .core_tl_d_i(core_h2d),
+    .soc_tl_d_o(soc_d2h),
+    .soc_tl_d_i(soc_h2d),
+    .sram_tl_h_o(sram_h2d),
+    .sram_tl_h_i(sram_d2h),
     // alerts and interrupts
     .intr_mbx_ready_o(interrupts[MbxCoreReady]),
     .intr_mbx_abort_o(interrupts[MbxCoreAbort]),

@@ -25,6 +25,9 @@ module tb;
   gpio_straps_t sampled_straps;
   wire strap_en;
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   `DV_ALERT_IF_CONNECT()
 
   // interfaces
@@ -39,7 +42,9 @@ module tb;
   );
   tl_if tl_if (
     .clk  (clk),
-    .rst_n(rst_n)
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
   );
   pins_if #(NUM_GPIOS) gpio_if (.pins(gpio_pins));
 
@@ -59,8 +64,8 @@ module tb;
     .strap_en_i(straps_if_inst.strap_en),
     .sampled_straps_o(straps_if_inst.sampled_straps),
 
-    .tl_i(tl_if.h2d),
-    .tl_o(tl_if.d2h),
+    .tl_i(tl_h2d),
+    .tl_o(tl_d2h),
 
     .intr_gpio_o(gpio_intr),
 

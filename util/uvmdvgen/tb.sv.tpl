@@ -20,13 +20,21 @@ module tb;
 % endif
 % endif
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
 % if is_cip:
 % if has_interrupts:
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
 % endif
-  tl_if tl_if(.clk(clk), .rst_n(rst_n));
+  tl_if tl_if (
+    .clk  (clk),
+    .rst_n(rst_n),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
+  );
 % endif
 % for agent in env_agents:
   ${agent}_if ${agent}_if();

@@ -38,9 +38,14 @@ module tb;
   );
 
 
+  wire tlul_pkg::tl_h2d_t tl_h2d;
+  wire tlul_pkg::tl_d2h_t tl_d2h;
+
   tl_if tl_if (
-    .clk,
-    .rst_n(rstmgr_if.resets_o.rst_lc_io_n[rstmgr_pkg::DomainMainSel])
+    .clk  (clk),
+    .rst_n(rstmgr_if.resets_o.rst_lc_io_n[rstmgr_pkg::DomainMainSel]),
+    .h2d  (tl_h2d),
+    .d2h  (tl_d2h)
   );
 
   rstmgr_if rstmgr_if (
@@ -77,8 +82,8 @@ module tb;
     .clk_por_i    (clk_io),
     .rst_por_ni   (rstmgr_if.resets_o.rst_por_io_n[rstmgr_pkg::DomainMainSel]),
 
-    .tl_i      (tl_if.h2d),
-    .tl_o      (tl_if.d2h),
+    .tl_i      (tl_h2d),
+    .tl_o      (tl_d2h),
     .alert_rx_i(alert_rx),
     .alert_tx_o(alert_tx),
 
