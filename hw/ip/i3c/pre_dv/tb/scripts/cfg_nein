@@ -1,0 +1,43 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Addressing non-existent devices; basic test of the following:
+// - NACK detection and handling.
+// - command retrying within the controller.
+// - reporting of response code to the host driver.
+//
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Note: Wilfully omitting Target configuration so that there is no response.
+// Enable controller and target.
+W:HC_CONTROL:f:80000000
+w:TARG_ENABLE:f:0000000f
+w:TARG_CONTROL:f:00000001
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:3000:TARG_STATUS:40000000:40000000
+// Populate the first DAT entry
+// - Up to 3 retries for this Target.
+W:DAT:f:60130000
+W:+DAT,4:f:00000000
+//
+// ----- Private Write to Target -----
+//
+// Load message for controller to transmit
+LF:XFER_DATA_PORT:data_in/shortmsg.dat
+// write a Regular Transfer Command
+// SDR transfer:
+W:COMMAND_QUEUE_PORT:f:c0000020
+W:COMMAND_QUEUE_PORT:f:00c00000
+// We want to leave a long enough delay for the command to be retried 3 times.
+#130000
+// Check the Response Queue level.
+C:QUEUE_STATUS_LEVEL:110
+// Check the Transfer Response; this should indicate NACK, the TID and the remaining data length.
+C:RESPONSE_QUEUE_PORT:540000c0
+// Short delay to allow the check to complete.
+#20
+// Terminate simulation
+X:fff:0:0

@@ -16,6 +16,7 @@ allowed_suffixes=(
     png
     ico
     bin
+    dat
     der
     vsdx
     elf

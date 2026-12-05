@@ -1,0 +1,67 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of RSTACT CCC.
+`i:scripts/config
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Configure two targets.
+// Supply target address configuration.
+W:TARG_ADDR_0:f:801b0000
+W:TARG_ADDR_1:f:801a0000
+// Enable controller and target.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+R:CTRL_CONTROL
+C:TARG_CONTROL:1
+W:HC_CONTROL:f:80000000
+// Complete the DAT entries.
+w:DAT:f:001a0000
+w:+DAT,4:f:00000000
+w:+DAT,8:f:001b0000
+w:+DAT,c:f:00000000
+// Wait for Target to become ready.
+#2600
+// Exercise both possible states of the Virtual Target Detect bit.
+=exp_vtag,0
+.vtag_loop
+// Check the Virtual Target bit from each of the targets.
+// TODO: The Target presently cannot execute GET CCCs.
+//w:COMMAND_QUEUE_PORT:f:e301cd01
+//w:COMMAND_QUEUE_PORT:f:00000004
+// TODO: Await the response being posted.
+// TODO: Check the Rx data and Rx Descriptor.
+//w:COMMAND_QUEUE_PORT:f:e300cd01
+//w:COMMAND_QUEUE_PORT:f:00000004
+#1000
+// TODO: Await the response being posted.
+// TODO: Check the Rx data and Rx Descriptor.
+// Check the Virtual Target bit via the register API.
+i:!=exp_vtag,0
+c:TARG_STATUS:|e0040000,|exp_vtag,targm1
+e
+c:TARG_STATUS:|e0000000,|exp_vtag,targm1
+f
+// Toggle the expected state.
+=exp_vtag,^exp_vtag,0x01000000
+// Broadcast RSTACT to set the Virtual Target bit to a known state.
+// - wait this does not make a lot of sense!
+w:COMMAND_QUEUE_PORT:f:c3009501
+i:!=exp_vtag,0
+w:COMMAND_QUEUE_PORT:f:00000004
+e
+w:COMMAND_QUEUE_PORT:f:00000000
+f
+b:!=exp_vtag,0:vtag_loop
+// Terminate simulation
+// TODO: Copy the checking code here once implemented.
+#1000
+// Check the Virtual Target bit via the register API.
+i:!=exp_vtag,0
+c:TARG_STATUS:|e0040000,|exp_vtag,targm1
+e
+c:TARG_STATUS:|e0000000,|exp_vtag,targm1
+f
+x

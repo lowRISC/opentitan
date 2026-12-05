@@ -1,0 +1,72 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of operation with two OT I3C blocks; one operating as the Active Controller and the
+// other as a Standby Controller.
+// TODO: This script is rather dated.
+`i:scripts/flow
+t:o0
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Supply target address configuration.
+W:TARG_ADDR_0:f:801b0000
+// Enable target-side operation.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+// Enablet controller-side operation.
+W:HC_CONTROL:f:80000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+#2500
+// Populate the first DAT entry; we want to write to 1b which is the OT I3C Target.
+W:DAT:f:001b0000
+W:+DAT,4:f:00000000
+LF:XFER_DATA_PORT:data_in/targrxdata.dat
+
+// ----- Private Write to Target -----
+// SDR transfer to the OT Target:
+W:COMMAND_QUEUE_PORT:f:d8000028
+W:COMMAND_QUEUE_PORT:f:00100000
+#2048
+// Save the message received by the OT Target.
+// - we read a little bit extra which should cause the message buffer to return a dummy word.
+i:!=ref_capture,0
+SF:RX_DATA_PORT:14:otrxdataS0_0.dat
+e
+VF:RX_DATA_PORT:14:ref_out/otrxdataS0_0.dat
+f
+
+// Populate the second DAT entry; we want to read from 3b which is the second OT I3C Target.
+// Load data into the Controller for transmission.
+W:+DAT,8:f:003b0000
+W:+DAT,c:f:00000000
+LF:XFER_DATA_PORT:data_in/targrxdata.dat
+
+t:o1
+// Reset message buffer; required to initialise pointers.
+W:BUFFER_CTRL:f:80000000
+// Enable target-side operation.
+W:CTRL:f:2
+C:CTRL:2
+W:TARG_ADDR_0:f:803b0000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+#2600
+t:o0
+// ----- Private Write to the second Target -----
+// SDR transfer to the OT Target:
+W:COMMAND_QUEUE_PORT:f:d8010028
+W:COMMAND_QUEUE_PORT:f:00100000
+#2048
+// Save the message received by the OT Target.
+// - we read a little bit extra which should cause the message buffer to return a dummy word.
+t:o1
+i:!=ref_capture,0
+SF:RX_DATA_PORT:14:otrxdataS1_0.dat
+e
+VF:RX_DATA_PORT:14:ref_out/otrxdataS1_0.dat
+f
+
+// Terminate simulation
+x

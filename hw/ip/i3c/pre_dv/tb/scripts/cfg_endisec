@@ -1,0 +1,56 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Enable/Disable Events Command
+// - send ENEC and DISEC as Broadcast and Direct Write as a very basic test of Target-side
+//   CCC handling.
+
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Enable the Target functionality.
+`i:scripts/en_target
+// Enable the Host Controller.
+W:HC_CONTROL:f:80000000
+// Supply target address configuration; this replaces the default from en_target.
+W:TARG_ADDR_0:f:806a0000
+// Populate the first DAT entry; we want to write to 6a which WILL BE the
+// OT I3C Target. Parity bit set to 1.
+W:DAT:f:00ea0000
+W:+DAT,4:f:00000000
+// Wait for logic to become active.
+#2600
+// Construct a Command Descriptor to Broadcast DISEC and disable all events; they should have been
+// enabled by default; this should affect all enabled targets.
+W:COMMAND_QUEUE_PORT:f:80808081
+W:COMMAND_QUEUE_PORT:f:0000000b
+// TODO: Introduce waiting and checking of new register state here.
+// Re-enable IBI
+W:COMMAND_QUEUE_PORT:f:80808001
+W:COMMAND_QUEUE_PORT:f:00000001
+// Re-enable CR
+W:COMMAND_QUEUE_PORT:f:80808001
+W:COMMAND_QUEUE_PORT:f:00000002
+// Re-enable HJ
+W:COMMAND_QUEUE_PORT:f:80808001
+W:COMMAND_QUEUE_PORT:f:00000008
+
+// TODO: This should wait on Target-side Async Event reporting and check the new register state
+// really.
+// UF:
+
+// TODO: We must delay here if we want the above commands to affect only the first target;
+// pending a proper completion check above.
+#2500
+
+// Configure the second Virtual Target and then try Broadcast a DISEC again; this should disable
+// IBI on all enabled targets.
+// Supply target address configuration; this replaces the default from en_target.
+W:TARG_ADDR_1:f:80730000
+// DISEC IBI
+W:COMMAND_QUEUE_PORT:f:80808081
+W:COMMAND_QUEUE_PORT:f:00000001
+#1000
+// Terminate simulation.
+x
