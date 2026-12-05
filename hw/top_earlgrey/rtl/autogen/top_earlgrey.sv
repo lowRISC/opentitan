@@ -310,6 +310,8 @@ module top_earlgrey #(
   rstmgr_pkg::intraip_p2s_t       rstmgr_intraip_p2s;
   clkmgr_pkg::intraip_s2p_t       clkmgr_intraip_s2p;
   clkmgr_pkg::intraip_p2s_t       clkmgr_intraip_p2s;
+  pinmux_pkg::p2s_t       pinmux_p2s;
+  pinmux_pkg::s2p_t       pinmux_s2p;
   ast_intraip_pkg::s2p_t       ast_intraip_s2p;
   ast_intraip_pkg::p2s_t       ast_intraip_p2s;
   tlul_pkg::tl_h2d_t       pwrmgr_tl_req;
@@ -328,87 +330,6 @@ module top_earlgrey #(
   tlul_pkg::tl_d2h_t       sysrst_ctrl_tl_rsp;
   tlul_pkg::tl_h2d_t       adc_ctrl_tl_req;
   tlul_pkg::tl_d2h_t       adc_ctrl_tl_rsp;
-  logic       cio_uart0_rx_p2d;
-  logic       cio_uart0_tx_d2p;
-  logic       cio_uart0_tx_en_d2p;
-  logic       cio_uart1_rx_p2d;
-  logic       cio_uart1_tx_d2p;
-  logic       cio_uart1_tx_en_d2p;
-  logic       cio_uart2_rx_p2d;
-  logic       cio_uart2_tx_d2p;
-  logic       cio_uart2_tx_en_d2p;
-  logic       cio_uart3_rx_p2d;
-  logic       cio_uart3_tx_d2p;
-  logic       cio_uart3_tx_en_d2p;
-  logic [31:0] cio_gpio0_gpio_d2p;
-  logic [31:0] cio_gpio0_gpio_en_d2p;
-  logic [31:0] cio_gpio0_gpio_p2d;
-  logic [31:0] cio_gpio1_gpio_d2p;
-  logic [31:0] cio_gpio1_gpio_en_d2p;
-  logic [31:0] cio_gpio1_gpio_p2d;
-  logic [3:0] cio_spi_device_sd_d2p;
-  logic [3:0] cio_spi_device_sd_en_d2p;
-  logic [3:0] cio_spi_device_sd_p2d;
-  logic       cio_spi_device_sck_p2d;
-  logic       cio_spi_device_csb_p2d;
-  logic       cio_spi_device_tpm_csb_p2d;
-  logic       cio_i2c0_sda_d2p;
-  logic       cio_i2c0_sda_en_d2p;
-  logic       cio_i2c0_sda_p2d;
-  logic       cio_i2c0_scl_d2p;
-  logic       cio_i2c0_scl_en_d2p;
-  logic       cio_i2c0_scl_p2d;
-  logic       cio_i2c1_sda_d2p;
-  logic       cio_i2c1_sda_en_d2p;
-  logic       cio_i2c1_sda_p2d;
-  logic       cio_i2c1_scl_d2p;
-  logic       cio_i2c1_scl_en_d2p;
-  logic       cio_i2c1_scl_p2d;
-  logic       cio_i2c2_sda_d2p;
-  logic       cio_i2c2_sda_en_d2p;
-  logic       cio_i2c2_sda_p2d;
-  logic       cio_i2c2_scl_d2p;
-  logic       cio_i2c2_scl_en_d2p;
-  logic       cio_i2c2_scl_p2d;
-  logic       cio_i3c0_scl_d2p;
-  logic       cio_i3c0_scl_en_d2p;
-  logic       cio_i3c0_scl_p2d;
-  logic       cio_i3c0_sda_d2p;
-  logic       cio_i3c0_sda_en_d2p;
-  logic       cio_i3c0_sda_p2d;
-  logic       cio_i3c0_ctrl_sda_pu_d2p;
-  logic       cio_i3c0_ctrl_sda_pu_en_d2p;
-  logic       cio_i3c1_scl_d2p;
-  logic       cio_i3c1_scl_en_d2p;
-  logic       cio_i3c1_scl_p2d;
-  logic       cio_i3c1_sda_d2p;
-  logic       cio_i3c1_sda_en_d2p;
-  logic       cio_i3c1_sda_p2d;
-  logic       cio_i3c1_rstdet_scl_p2d;
-  logic       cio_i3c1_rstdet_sda_p2d;
-  logic       cio_i3c1_ctrl_sda_pu_d2p;
-  logic       cio_i3c1_ctrl_sda_pu_en_d2p;
-  logic [3:0] cio_spi_host0_sd_d2p;
-  logic [3:0] cio_spi_host0_sd_en_d2p;
-  logic [3:0] cio_spi_host0_sd_p2d;
-  logic       cio_spi_host0_sck_d2p;
-  logic       cio_spi_host0_sck_en_d2p;
-  logic [2:0] cio_spi_host0_csb_d2p;
-  logic [2:0] cio_spi_host0_csb_en_d2p;
-  logic [3:0] cio_spi_host1_sd_d2p;
-  logic [3:0] cio_spi_host1_sd_en_d2p;
-  logic [3:0] cio_spi_host1_sd_p2d;
-  logic       cio_spi_host1_sck_d2p;
-  logic       cio_spi_host1_sck_en_d2p;
-  logic [2:0] cio_spi_host1_csb_d2p;
-  logic [2:0] cio_spi_host1_csb_en_d2p;
-  logic       cio_usbdev_usb_dp_d2p;
-  logic       cio_usbdev_usb_dp_en_d2p;
-  logic       cio_usbdev_usb_dp_p2d;
-  logic       cio_usbdev_usb_dn_d2p;
-  logic       cio_usbdev_usb_dn_en_d2p;
-  logic       cio_usbdev_usb_dn_p2d;
-  logic       cio_usbdev_sense_p2d;
 
 
   ///////////////////////////
@@ -623,6 +544,8 @@ module top_earlgrey #(
     .rstmgr_intraip_p2s_o              (rstmgr_intraip_p2s       ),
     .clkmgr_intraip_s2p_i              (clkmgr_intraip_s2p       ),
     .clkmgr_intraip_p2s_o              (clkmgr_intraip_p2s       ),
+    .pinmux_p2s_i                      (pinmux_p2s               ),
+    .pinmux_s2p_o                      (pinmux_s2p               ),
     .ast_intraip_s2p_i                 (ast_intraip_s2p          ),
     .ast_intraip_p2s_o                 (ast_intraip_p2s          ),
     .pwrmgr_tl_req_o                   (pwrmgr_tl_req            ),
@@ -641,87 +564,6 @@ module top_earlgrey #(
     .sysrst_ctrl_tl_rsp_i              (sysrst_ctrl_tl_rsp       ),
     .adc_ctrl_tl_req_o                 (adc_ctrl_tl_req          ),
     .adc_ctrl_tl_rsp_i                 (adc_ctrl_tl_rsp          ),
-    .cio_uart0_rx_p2d_i                (cio_uart0_rx_p2d         ),
-    .cio_uart0_tx_d2p_o                (cio_uart0_tx_d2p         ),
-    .cio_uart0_tx_en_d2p_o             (cio_uart0_tx_en_d2p      ),
-    .cio_uart1_rx_p2d_i                (cio_uart1_rx_p2d         ),
-    .cio_uart1_tx_d2p_o                (cio_uart1_tx_d2p         ),
-    .cio_uart1_tx_en_d2p_o             (cio_uart1_tx_en_d2p      ),
-    .cio_uart2_rx_p2d_i                (cio_uart2_rx_p2d         ),
-    .cio_uart2_tx_d2p_o                (cio_uart2_tx_d2p         ),
-    .cio_uart2_tx_en_d2p_o             (cio_uart2_tx_en_d2p      ),
-    .cio_uart3_rx_p2d_i                (cio_uart3_rx_p2d         ),
-    .cio_uart3_tx_d2p_o                (cio_uart3_tx_d2p         ),
-    .cio_uart3_tx_en_d2p_o             (cio_uart3_tx_en_d2p      ),
-    .cio_gpio0_gpio_d2p_o              (cio_gpio0_gpio_d2p       ),
-    .cio_gpio0_gpio_en_d2p_o           (cio_gpio0_gpio_en_d2p    ),
-    .cio_gpio0_gpio_p2d_i              (cio_gpio0_gpio_p2d       ),
-    .cio_gpio1_gpio_d2p_o              (cio_gpio1_gpio_d2p       ),
-    .cio_gpio1_gpio_en_d2p_o           (cio_gpio1_gpio_en_d2p    ),
-    .cio_gpio1_gpio_p2d_i              (cio_gpio1_gpio_p2d       ),
-    .cio_spi_device_sd_d2p_o           (cio_spi_device_sd_d2p    ),
-    .cio_spi_device_sd_en_d2p_o        (cio_spi_device_sd_en_d2p ),
-    .cio_spi_device_sd_p2d_i           (cio_spi_device_sd_p2d    ),
-    .cio_spi_device_sck_p2d_i          (cio_spi_device_sck_p2d   ),
-    .cio_spi_device_csb_p2d_i          (cio_spi_device_csb_p2d   ),
-    .cio_spi_device_tpm_csb_p2d_i      (cio_spi_device_tpm_csb_p2d),
-    .cio_i2c0_sda_d2p_o                (cio_i2c0_sda_d2p         ),
-    .cio_i2c0_sda_en_d2p_o             (cio_i2c0_sda_en_d2p      ),
-    .cio_i2c0_sda_p2d_i                (cio_i2c0_sda_p2d         ),
-    .cio_i2c0_scl_d2p_o                (cio_i2c0_scl_d2p         ),
-    .cio_i2c0_scl_en_d2p_o             (cio_i2c0_scl_en_d2p      ),
-    .cio_i2c0_scl_p2d_i                (cio_i2c0_scl_p2d         ),
-    .cio_i2c1_sda_d2p_o                (cio_i2c1_sda_d2p         ),
-    .cio_i2c1_sda_en_d2p_o             (cio_i2c1_sda_en_d2p      ),
-    .cio_i2c1_sda_p2d_i                (cio_i2c1_sda_p2d         ),
-    .cio_i2c1_scl_d2p_o                (cio_i2c1_scl_d2p         ),
-    .cio_i2c1_scl_en_d2p_o             (cio_i2c1_scl_en_d2p      ),
-    .cio_i2c1_scl_p2d_i                (cio_i2c1_scl_p2d         ),
-    .cio_i2c2_sda_d2p_o                (cio_i2c2_sda_d2p         ),
-    .cio_i2c2_sda_en_d2p_o             (cio_i2c2_sda_en_d2p      ),
-    .cio_i2c2_sda_p2d_i                (cio_i2c2_sda_p2d         ),
-    .cio_i2c2_scl_d2p_o                (cio_i2c2_scl_d2p         ),
-    .cio_i2c2_scl_en_d2p_o             (cio_i2c2_scl_en_d2p      ),
-    .cio_i2c2_scl_p2d_i                (cio_i2c2_scl_p2d         ),
-    .cio_i3c0_scl_d2p_o                (cio_i3c0_scl_d2p         ),
-    .cio_i3c0_scl_en_d2p_o             (cio_i3c0_scl_en_d2p      ),
-    .cio_i3c0_scl_p2d_i                (cio_i3c0_scl_p2d         ),
-    .cio_i3c0_sda_d2p_o                (cio_i3c0_sda_d2p         ),
-    .cio_i3c0_sda_en_d2p_o             (cio_i3c0_sda_en_d2p      ),
-    .cio_i3c0_sda_p2d_i                (cio_i3c0_sda_p2d         ),
-    .cio_i3c0_ctrl_sda_pu_d2p_o        (cio_i3c0_ctrl_sda_pu_d2p ),
-    .cio_i3c0_ctrl_sda_pu_en_d2p_o     (cio_i3c0_ctrl_sda_pu_en_d2p),
-    .cio_i3c1_scl_d2p_o                (cio_i3c1_scl_d2p         ),
-    .cio_i3c1_scl_en_d2p_o             (cio_i3c1_scl_en_d2p      ),
-    .cio_i3c1_scl_p2d_i                (cio_i3c1_scl_p2d         ),
-    .cio_i3c1_sda_d2p_o                (cio_i3c1_sda_d2p         ),
-    .cio_i3c1_sda_en_d2p_o             (cio_i3c1_sda_en_d2p      ),
-    .cio_i3c1_sda_p2d_i                (cio_i3c1_sda_p2d         ),
-    .cio_i3c1_rstdet_scl_p2d_i         (cio_i3c1_rstdet_scl_p2d  ),
-    .cio_i3c1_rstdet_sda_p2d_i         (cio_i3c1_rstdet_sda_p2d  ),
-    .cio_i3c1_ctrl_sda_pu_d2p_o        (cio_i3c1_ctrl_sda_pu_d2p ),
-    .cio_i3c1_ctrl_sda_pu_en_d2p_o     (cio_i3c1_ctrl_sda_pu_en_d2p),
-    .cio_spi_host0_sd_d2p_o            (cio_spi_host0_sd_d2p     ),
-    .cio_spi_host0_sd_en_d2p_o         (cio_spi_host0_sd_en_d2p  ),
-    .cio_spi_host0_sd_p2d_i            (cio_spi_host0_sd_p2d     ),
-    .cio_spi_host0_sck_d2p_o           (cio_spi_host0_sck_d2p    ),
-    .cio_spi_host0_sck_en_d2p_o        (cio_spi_host0_sck_en_d2p ),
-    .cio_spi_host0_csb_d2p_o           (cio_spi_host0_csb_d2p    ),
-    .cio_spi_host0_csb_en_d2p_o        (cio_spi_host0_csb_en_d2p ),
-    .cio_spi_host1_sd_d2p_o            (cio_spi_host1_sd_d2p     ),
-    .cio_spi_host1_sd_en_d2p_o         (cio_spi_host1_sd_en_d2p  ),
-    .cio_spi_host1_sd_p2d_i            (cio_spi_host1_sd_p2d     ),
-    .cio_spi_host1_sck_d2p_o           (cio_spi_host1_sck_d2p    ),
-    .cio_spi_host1_sck_en_d2p_o        (cio_spi_host1_sck_en_d2p ),
-    .cio_spi_host1_csb_d2p_o           (cio_spi_host1_csb_d2p    ),
-    .cio_spi_host1_csb_en_d2p_o        (cio_spi_host1_csb_en_d2p ),
-    .cio_usbdev_usb_dp_d2p_o           (cio_usbdev_usb_dp_d2p    ),
-    .cio_usbdev_usb_dp_en_d2p_o        (cio_usbdev_usb_dp_en_d2p ),
-    .cio_usbdev_usb_dp_p2d_i           (cio_usbdev_usb_dp_p2d    ),
-    .cio_usbdev_usb_dn_d2p_o           (cio_usbdev_usb_dn_d2p    ),
-    .cio_usbdev_usb_dn_en_d2p_o        (cio_usbdev_usb_dn_en_d2p ),
-    .cio_usbdev_usb_dn_p2d_i           (cio_usbdev_usb_dn_p2d    ),
-    .cio_usbdev_sense_p2d_i            (cio_usbdev_sense_p2d     ),
 
     // Regular ports (auto-generated)
     .clks_osc_byp_i,
@@ -825,6 +667,8 @@ module top_earlgrey #(
     .rstmgr_intraip_p2s_i              (rstmgr_intraip_p2s       ),
     .clkmgr_intraip_s2p_o              (clkmgr_intraip_s2p       ),
     .clkmgr_intraip_p2s_i              (clkmgr_intraip_p2s       ),
+    .pinmux_p2s_o                      (pinmux_p2s               ),
+    .pinmux_s2p_i                      (pinmux_s2p               ),
     .ast_intraip_s2p_o                 (ast_intraip_s2p          ),
     .ast_intraip_p2s_i                 (ast_intraip_p2s          ),
     .pwrmgr_tl_req_i                   (pwrmgr_tl_req            ),
@@ -843,87 +687,6 @@ module top_earlgrey #(
     .sysrst_ctrl_tl_rsp_o              (sysrst_ctrl_tl_rsp       ),
     .adc_ctrl_tl_req_i                 (adc_ctrl_tl_req          ),
     .adc_ctrl_tl_rsp_o                 (adc_ctrl_tl_rsp          ),
-    .cio_uart0_rx_p2d_o                (cio_uart0_rx_p2d         ),
-    .cio_uart0_tx_d2p_i                (cio_uart0_tx_d2p         ),
-    .cio_uart0_tx_en_d2p_i             (cio_uart0_tx_en_d2p      ),
-    .cio_uart1_rx_p2d_o                (cio_uart1_rx_p2d         ),
-    .cio_uart1_tx_d2p_i                (cio_uart1_tx_d2p         ),
-    .cio_uart1_tx_en_d2p_i             (cio_uart1_tx_en_d2p      ),
-    .cio_uart2_rx_p2d_o                (cio_uart2_rx_p2d         ),
-    .cio_uart2_tx_d2p_i                (cio_uart2_tx_d2p         ),
-    .cio_uart2_tx_en_d2p_i             (cio_uart2_tx_en_d2p      ),
-    .cio_uart3_rx_p2d_o                (cio_uart3_rx_p2d         ),
-    .cio_uart3_tx_d2p_i                (cio_uart3_tx_d2p         ),
-    .cio_uart3_tx_en_d2p_i             (cio_uart3_tx_en_d2p      ),
-    .cio_gpio0_gpio_d2p_i              (cio_gpio0_gpio_d2p       ),
-    .cio_gpio0_gpio_en_d2p_i           (cio_gpio0_gpio_en_d2p    ),
-    .cio_gpio0_gpio_p2d_o              (cio_gpio0_gpio_p2d       ),
-    .cio_gpio1_gpio_d2p_i              (cio_gpio1_gpio_d2p       ),
-    .cio_gpio1_gpio_en_d2p_i           (cio_gpio1_gpio_en_d2p    ),
-    .cio_gpio1_gpio_p2d_o              (cio_gpio1_gpio_p2d       ),
-    .cio_spi_device_sd_d2p_i           (cio_spi_device_sd_d2p    ),
-    .cio_spi_device_sd_en_d2p_i        (cio_spi_device_sd_en_d2p ),
-    .cio_spi_device_sd_p2d_o           (cio_spi_device_sd_p2d    ),
-    .cio_spi_device_sck_p2d_o          (cio_spi_device_sck_p2d   ),
-    .cio_spi_device_csb_p2d_o          (cio_spi_device_csb_p2d   ),
-    .cio_spi_device_tpm_csb_p2d_o      (cio_spi_device_tpm_csb_p2d),
-    .cio_i2c0_sda_d2p_i                (cio_i2c0_sda_d2p         ),
-    .cio_i2c0_sda_en_d2p_i             (cio_i2c0_sda_en_d2p      ),
-    .cio_i2c0_sda_p2d_o                (cio_i2c0_sda_p2d         ),
-    .cio_i2c0_scl_d2p_i                (cio_i2c0_scl_d2p         ),
-    .cio_i2c0_scl_en_d2p_i             (cio_i2c0_scl_en_d2p      ),
-    .cio_i2c0_scl_p2d_o                (cio_i2c0_scl_p2d         ),
-    .cio_i2c1_sda_d2p_i                (cio_i2c1_sda_d2p         ),
-    .cio_i2c1_sda_en_d2p_i             (cio_i2c1_sda_en_d2p      ),
-    .cio_i2c1_sda_p2d_o                (cio_i2c1_sda_p2d         ),
-    .cio_i2c1_scl_d2p_i                (cio_i2c1_scl_d2p         ),
-    .cio_i2c1_scl_en_d2p_i             (cio_i2c1_scl_en_d2p      ),
-    .cio_i2c1_scl_p2d_o                (cio_i2c1_scl_p2d         ),
-    .cio_i2c2_sda_d2p_i                (cio_i2c2_sda_d2p         ),
-    .cio_i2c2_sda_en_d2p_i             (cio_i2c2_sda_en_d2p      ),
-    .cio_i2c2_sda_p2d_o                (cio_i2c2_sda_p2d         ),
-    .cio_i2c2_scl_d2p_i                (cio_i2c2_scl_d2p         ),
-    .cio_i2c2_scl_en_d2p_i             (cio_i2c2_scl_en_d2p      ),
-    .cio_i2c2_scl_p2d_o                (cio_i2c2_scl_p2d         ),
-    .cio_i3c0_scl_d2p_i                (cio_i3c0_scl_d2p         ),
-    .cio_i3c0_scl_en_d2p_i             (cio_i3c0_scl_en_d2p      ),
-    .cio_i3c0_scl_p2d_o                (cio_i3c0_scl_p2d         ),
-    .cio_i3c0_sda_d2p_i                (cio_i3c0_sda_d2p         ),
-    .cio_i3c0_sda_en_d2p_i             (cio_i3c0_sda_en_d2p      ),
-    .cio_i3c0_sda_p2d_o                (cio_i3c0_sda_p2d         ),
-    .cio_i3c0_ctrl_sda_pu_d2p_i        (cio_i3c0_ctrl_sda_pu_d2p ),
-    .cio_i3c0_ctrl_sda_pu_en_d2p_i     (cio_i3c0_ctrl_sda_pu_en_d2p),
-    .cio_i3c1_scl_d2p_i                (cio_i3c1_scl_d2p         ),
-    .cio_i3c1_scl_en_d2p_i             (cio_i3c1_scl_en_d2p      ),
-    .cio_i3c1_scl_p2d_o                (cio_i3c1_scl_p2d         ),
-    .cio_i3c1_sda_d2p_i                (cio_i3c1_sda_d2p         ),
-    .cio_i3c1_sda_en_d2p_i             (cio_i3c1_sda_en_d2p      ),
-    .cio_i3c1_sda_p2d_o                (cio_i3c1_sda_p2d         ),
-    .cio_i3c1_rstdet_scl_p2d_o         (cio_i3c1_rstdet_scl_p2d  ),
-    .cio_i3c1_rstdet_sda_p2d_o         (cio_i3c1_rstdet_sda_p2d  ),
-    .cio_i3c1_ctrl_sda_pu_d2p_i        (cio_i3c1_ctrl_sda_pu_d2p ),
-    .cio_i3c1_ctrl_sda_pu_en_d2p_i     (cio_i3c1_ctrl_sda_pu_en_d2p),
-    .cio_spi_host0_sd_d2p_i            (cio_spi_host0_sd_d2p     ),
-    .cio_spi_host0_sd_en_d2p_i         (cio_spi_host0_sd_en_d2p  ),
-    .cio_spi_host0_sd_p2d_o            (cio_spi_host0_sd_p2d     ),
-    .cio_spi_host0_sck_d2p_i           (cio_spi_host0_sck_d2p    ),
-    .cio_spi_host0_sck_en_d2p_i        (cio_spi_host0_sck_en_d2p ),
-    .cio_spi_host0_csb_d2p_i           (cio_spi_host0_csb_d2p    ),
-    .cio_spi_host0_csb_en_d2p_i        (cio_spi_host0_csb_en_d2p ),
-    .cio_spi_host1_sd_d2p_i            (cio_spi_host1_sd_d2p     ),
-    .cio_spi_host1_sd_en_d2p_i         (cio_spi_host1_sd_en_d2p  ),
-    .cio_spi_host1_sd_p2d_o            (cio_spi_host1_sd_p2d     ),
-    .cio_spi_host1_sck_d2p_i           (cio_spi_host1_sck_d2p    ),
-    .cio_spi_host1_sck_en_d2p_i        (cio_spi_host1_sck_en_d2p ),
-    .cio_spi_host1_csb_d2p_i           (cio_spi_host1_csb_d2p    ),
-    .cio_spi_host1_csb_en_d2p_i        (cio_spi_host1_csb_en_d2p ),
-    .cio_usbdev_usb_dp_d2p_i           (cio_usbdev_usb_dp_d2p    ),
-    .cio_usbdev_usb_dp_en_d2p_i        (cio_usbdev_usb_dp_en_d2p ),
-    .cio_usbdev_usb_dp_p2d_o           (cio_usbdev_usb_dp_p2d    ),
-    .cio_usbdev_usb_dn_d2p_i           (cio_usbdev_usb_dn_d2p    ),
-    .cio_usbdev_usb_dn_en_d2p_i        (cio_usbdev_usb_dn_en_d2p ),
-    .cio_usbdev_usb_dn_p2d_o           (cio_usbdev_usb_dn_p2d    ),
-    .cio_usbdev_sense_p2d_o            (cio_usbdev_sense_p2d     ),
 
     // Regular ports (auto-generated)
     .manual_in_por_n_i,

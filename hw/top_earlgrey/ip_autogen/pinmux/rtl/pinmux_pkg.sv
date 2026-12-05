@@ -53,6 +53,11 @@ package pinmux_pkg;
     mio_scan_role:     {NMioPads{NoScan}}
   };
 
+  // Widths of the dense mux vectors aligned to power of two to avoid Xes. Input has two constant
+  // options (0, 1) and output has 3 (0, 1, high-Z).
+  parameter int AlignedMioInMuxSize  = 2**$clog2(NMioPads + 2);
+  parameter int AlignedMioOutMuxSize = 2**$clog2(NMioPeriphOut + 3);
+
   // Legal MIO_PERIPH_INSEL values for each MIO peripheral input. LSB corresponds to lowest index.
   // Includes static options.
   parameter logic [NMioPeriphIn-1:0][NMioPads+1:0] MioPeriphInselLegal = {
@@ -230,6 +235,329 @@ package pinmux_pkg;
     119'h00000000000000000000000000800f  //  0: SPI_HOST_D0
   };
 
+  // Type to define which partition handles the muxing of a MIO peripheral input.
+  typedef enum logic [1:0] {
+    MuxPartPrimary   = 2'b01,
+    MuxPartSecondary = 2'b10,
+    MuxPartBoth      = 2'b11
+  } muxing_partition_e;
+
+  // Defines for each MIO peripheral input in which partition the INSEL muxing resides. LSB
+  // corresponds to lowest index.
+  parameter muxing_partition_e [NMioPeriphIn-1:0] MioPeriphInselPartition = {
+    MuxPartPrimary, // 105: sysrst_ctrl_lid_open
+    MuxPartPrimary, // 104: sysrst_ctrl_pwrb_in
+    MuxPartPrimary, // 103: sysrst_ctrl_key2_in
+    MuxPartPrimary, // 102: sysrst_ctrl_key1_in
+    MuxPartPrimary, // 101: sysrst_ctrl_key0_in
+    MuxPartPrimary, // 100: sysrst_ctrl_ac_present
+    MuxPartSecondary, //  99: i3c1_rstdet_sda
+    MuxPartSecondary, //  98: i3c1_rstdet_scl
+    MuxPartPrimary, //  97: i3c0_rstdet_sda
+    MuxPartPrimary, //  96: i3c0_rstdet_scl
+    MuxPartSecondary, //  95: uart3_rx
+    MuxPartSecondary, //  94: uart2_rx
+    MuxPartSecondary, //  93: uart1_rx
+    MuxPartSecondary, //  92: uart0_rx
+    MuxPartSecondary, //  91: spi_device_tpm_csb
+    MuxPartSecondary, //  90: spi_device_csb
+    MuxPartSecondary, //  89: spi_device_sck
+    MuxPartBoth, //  88: usbdev_sense
+    MuxPartPrimary, //  87: sysrst_ctrl_flash_wp_l
+    MuxPartPrimary, //  86: sysrst_ctrl_ec_rst_l
+    MuxPartSecondary, //  85: i3c1_sda
+    MuxPartSecondary, //  84: i3c1_scl
+    MuxPartSecondary, //  83: i3c0_sda
+    MuxPartSecondary, //  82: i3c0_scl
+    MuxPartSecondary, //  81: i2c2_scl
+    MuxPartSecondary, //  80: i2c2_sda
+    MuxPartSecondary, //  79: i2c1_scl
+    MuxPartSecondary, //  78: i2c1_sda
+    MuxPartSecondary, //  77: i2c0_scl
+    MuxPartSecondary, //  76: i2c0_sda
+    MuxPartSecondary, //  75: gpio1_gpio[31]
+    MuxPartSecondary, //  74: gpio1_gpio[30]
+    MuxPartSecondary, //  73: gpio1_gpio[29]
+    MuxPartSecondary, //  72: gpio1_gpio[28]
+    MuxPartSecondary, //  71: gpio1_gpio[27]
+    MuxPartSecondary, //  70: gpio1_gpio[26]
+    MuxPartSecondary, //  69: gpio1_gpio[25]
+    MuxPartSecondary, //  68: gpio1_gpio[24]
+    MuxPartSecondary, //  67: gpio1_gpio[23]
+    MuxPartSecondary, //  66: gpio1_gpio[22]
+    MuxPartSecondary, //  65: gpio1_gpio[21]
+    MuxPartSecondary, //  64: gpio1_gpio[20]
+    MuxPartSecondary, //  63: gpio1_gpio[19]
+    MuxPartSecondary, //  62: gpio1_gpio[18]
+    MuxPartSecondary, //  61: gpio1_gpio[17]
+    MuxPartSecondary, //  60: gpio1_gpio[16]
+    MuxPartSecondary, //  59: gpio1_gpio[15]
+    MuxPartSecondary, //  58: gpio1_gpio[14]
+    MuxPartSecondary, //  57: gpio1_gpio[13]
+    MuxPartSecondary, //  56: gpio1_gpio[12]
+    MuxPartSecondary, //  55: gpio1_gpio[11]
+    MuxPartSecondary, //  54: gpio1_gpio[10]
+    MuxPartSecondary, //  53: gpio1_gpio[9]
+    MuxPartSecondary, //  52: gpio1_gpio[8]
+    MuxPartSecondary, //  51: gpio1_gpio[7]
+    MuxPartSecondary, //  50: gpio1_gpio[6]
+    MuxPartSecondary, //  49: gpio1_gpio[5]
+    MuxPartSecondary, //  48: gpio1_gpio[4]
+    MuxPartSecondary, //  47: gpio1_gpio[3]
+    MuxPartSecondary, //  46: gpio1_gpio[2]
+    MuxPartSecondary, //  45: gpio1_gpio[1]
+    MuxPartSecondary, //  44: gpio1_gpio[0]
+    MuxPartSecondary, //  43: gpio0_gpio[31]
+    MuxPartSecondary, //  42: gpio0_gpio[30]
+    MuxPartSecondary, //  41: gpio0_gpio[29]
+    MuxPartSecondary, //  40: gpio0_gpio[28]
+    MuxPartSecondary, //  39: gpio0_gpio[27]
+    MuxPartSecondary, //  38: gpio0_gpio[26]
+    MuxPartSecondary, //  37: gpio0_gpio[25]
+    MuxPartSecondary, //  36: gpio0_gpio[24]
+    MuxPartSecondary, //  35: gpio0_gpio[23]
+    MuxPartSecondary, //  34: gpio0_gpio[22]
+    MuxPartSecondary, //  33: gpio0_gpio[21]
+    MuxPartSecondary, //  32: gpio0_gpio[20]
+    MuxPartSecondary, //  31: gpio0_gpio[19]
+    MuxPartSecondary, //  30: gpio0_gpio[18]
+    MuxPartSecondary, //  29: gpio0_gpio[17]
+    MuxPartSecondary, //  28: gpio0_gpio[16]
+    MuxPartSecondary, //  27: gpio0_gpio[15]
+    MuxPartSecondary, //  26: gpio0_gpio[14]
+    MuxPartSecondary, //  25: gpio0_gpio[13]
+    MuxPartSecondary, //  24: gpio0_gpio[12]
+    MuxPartSecondary, //  23: gpio0_gpio[11]
+    MuxPartSecondary, //  22: gpio0_gpio[10]
+    MuxPartSecondary, //  21: gpio0_gpio[9]
+    MuxPartSecondary, //  20: gpio0_gpio[8]
+    MuxPartSecondary, //  19: gpio0_gpio[7]
+    MuxPartSecondary, //  18: gpio0_gpio[6]
+    MuxPartSecondary, //  17: gpio0_gpio[5]
+    MuxPartSecondary, //  16: gpio0_gpio[4]
+    MuxPartSecondary, //  15: gpio0_gpio[3]
+    MuxPartSecondary, //  14: gpio0_gpio[2]
+    MuxPartSecondary, //  13: gpio0_gpio[1]
+    MuxPartSecondary, //  12: gpio0_gpio[0]
+    MuxPartSecondary, //  11: spi_device_sd[3]
+    MuxPartSecondary, //  10: spi_device_sd[2]
+    MuxPartSecondary, //   9: spi_device_sd[1]
+    MuxPartSecondary, //   8: spi_device_sd[0]
+    MuxPartSecondary, //   7: spi_host1_sd[3]
+    MuxPartSecondary, //   6: spi_host1_sd[2]
+    MuxPartSecondary, //   5: spi_host1_sd[1]
+    MuxPartSecondary, //   4: spi_host1_sd[0]
+    MuxPartSecondary, //   3: spi_host0_sd[3]
+    MuxPartSecondary, //   2: spi_host0_sd[2]
+    MuxPartSecondary, //   1: spi_host0_sd[1]
+    MuxPartSecondary  //   0: spi_host0_sd[0]
+  };
+
+  // Whether the source of each MIO_OUTSEL value is in the primary partition. LSB corresponds to
+  // lowest index. Includes the static options, which exist in both partitions.
+  parameter logic [AlignedMioOutMuxSize-1:0] MioPeriphOutFromPrimary = AlignedMioOutMuxSize'({
+    1'b1, // 118: sysrst_ctrl_z3_wakeup
+    1'b1, // 117: sysrst_ctrl_pwrb_out
+    1'b1, // 116: sysrst_ctrl_key2_out
+    1'b1, // 115: sysrst_ctrl_key1_out
+    1'b1, // 114: sysrst_ctrl_key0_out
+    1'b1, // 113: sysrst_ctrl_bat_disable
+    1'b1, // 112: sensor_ctrl_ast_debug_out[7]
+    1'b1, // 111: sensor_ctrl_ast_debug_out[6]
+    1'b1, // 110: sensor_ctrl_ast_debug_out[5]
+    1'b1, // 109: sensor_ctrl_ast_debug_out[4]
+    1'b1, // 108: sensor_ctrl_ast_debug_out[3]
+    1'b1, // 107: sensor_ctrl_ast_debug_out[2]
+    1'b1, // 106: sensor_ctrl_ast_debug_out[1]
+    1'b1, // 105: sensor_ctrl_ast_debug_out[0]
+    1'b0, // 104: i3c1_ctrl_sda_pu
+    1'b0, // 103: i3c0_ctrl_sda_pu
+    1'b0, // 102: uart3_tx
+    1'b0, // 101: uart2_tx
+    1'b0, // 100: uart1_tx
+    1'b0, //  99: uart0_tx
+    1'b0, //  98: spi_host1_csb[2]
+    1'b0, //  97: spi_host1_csb[1]
+    1'b0, //  96: spi_host1_csb[0]
+    1'b0, //  95: spi_host1_sck
+    1'b0, //  94: spi_host0_csb[2]
+    1'b0, //  93: spi_host0_csb[1]
+    1'b0, //  92: spi_host0_csb[0]
+    1'b0, //  91: spi_host0_sck
+    1'b1, //  90: sysrst_ctrl_flash_wp_l
+    1'b1, //  89: sysrst_ctrl_ec_rst_l
+    1'b0, //  88: i3c1_sda
+    1'b0, //  87: i3c1_scl
+    1'b0, //  86: i3c0_sda
+    1'b0, //  85: i3c0_scl
+    1'b0, //  84: i2c2_scl
+    1'b0, //  83: i2c2_sda
+    1'b0, //  82: i2c1_scl
+    1'b0, //  81: i2c1_sda
+    1'b0, //  80: i2c0_scl
+    1'b0, //  79: i2c0_sda
+    1'b0, //  78: gpio1_gpio[31]
+    1'b0, //  77: gpio1_gpio[30]
+    1'b0, //  76: gpio1_gpio[29]
+    1'b0, //  75: gpio1_gpio[28]
+    1'b0, //  74: gpio1_gpio[27]
+    1'b0, //  73: gpio1_gpio[26]
+    1'b0, //  72: gpio1_gpio[25]
+    1'b0, //  71: gpio1_gpio[24]
+    1'b0, //  70: gpio1_gpio[23]
+    1'b0, //  69: gpio1_gpio[22]
+    1'b0, //  68: gpio1_gpio[21]
+    1'b0, //  67: gpio1_gpio[20]
+    1'b0, //  66: gpio1_gpio[19]
+    1'b0, //  65: gpio1_gpio[18]
+    1'b0, //  64: gpio1_gpio[17]
+    1'b0, //  63: gpio1_gpio[16]
+    1'b0, //  62: gpio1_gpio[15]
+    1'b0, //  61: gpio1_gpio[14]
+    1'b0, //  60: gpio1_gpio[13]
+    1'b0, //  59: gpio1_gpio[12]
+    1'b0, //  58: gpio1_gpio[11]
+    1'b0, //  57: gpio1_gpio[10]
+    1'b0, //  56: gpio1_gpio[9]
+    1'b0, //  55: gpio1_gpio[8]
+    1'b0, //  54: gpio1_gpio[7]
+    1'b0, //  53: gpio1_gpio[6]
+    1'b0, //  52: gpio1_gpio[5]
+    1'b0, //  51: gpio1_gpio[4]
+    1'b0, //  50: gpio1_gpio[3]
+    1'b0, //  49: gpio1_gpio[2]
+    1'b0, //  48: gpio1_gpio[1]
+    1'b0, //  47: gpio1_gpio[0]
+    1'b0, //  46: gpio0_gpio[31]
+    1'b0, //  45: gpio0_gpio[30]
+    1'b0, //  44: gpio0_gpio[29]
+    1'b0, //  43: gpio0_gpio[28]
+    1'b0, //  42: gpio0_gpio[27]
+    1'b0, //  41: gpio0_gpio[26]
+    1'b0, //  40: gpio0_gpio[25]
+    1'b0, //  39: gpio0_gpio[24]
+    1'b0, //  38: gpio0_gpio[23]
+    1'b0, //  37: gpio0_gpio[22]
+    1'b0, //  36: gpio0_gpio[21]
+    1'b0, //  35: gpio0_gpio[20]
+    1'b0, //  34: gpio0_gpio[19]
+    1'b0, //  33: gpio0_gpio[18]
+    1'b0, //  32: gpio0_gpio[17]
+    1'b0, //  31: gpio0_gpio[16]
+    1'b0, //  30: gpio0_gpio[15]
+    1'b0, //  29: gpio0_gpio[14]
+    1'b0, //  28: gpio0_gpio[13]
+    1'b0, //  27: gpio0_gpio[12]
+    1'b0, //  26: gpio0_gpio[11]
+    1'b0, //  25: gpio0_gpio[10]
+    1'b0, //  24: gpio0_gpio[9]
+    1'b0, //  23: gpio0_gpio[8]
+    1'b0, //  22: gpio0_gpio[7]
+    1'b0, //  21: gpio0_gpio[6]
+    1'b0, //  20: gpio0_gpio[5]
+    1'b0, //  19: gpio0_gpio[4]
+    1'b0, //  18: gpio0_gpio[3]
+    1'b0, //  17: gpio0_gpio[2]
+    1'b0, //  16: gpio0_gpio[1]
+    1'b0, //  15: gpio0_gpio[0]
+    1'b0, //  14: spi_device_sd[3]
+    1'b0, //  13: spi_device_sd[2]
+    1'b0, //  12: spi_device_sd[1]
+    1'b0, //  11: spi_device_sd[0]
+    1'b0, //  10: spi_host1_sd[3]
+    1'b0, //   9: spi_host1_sd[2]
+    1'b0, //   8: spi_host1_sd[1]
+    1'b0, //   7: spi_host1_sd[0]
+    1'b0, //   6: spi_host0_sd[3]
+    1'b0, //   5: spi_host0_sd[2]
+    1'b0, //   4: spi_host0_sd[1]
+    1'b0, //   3: spi_host0_sd[0]
+    3'b111  // 2..0: static options
+  });
+
+  // Defines for each MIO pad in which partition the OUTSEL muxing resides. LSB corresponds to
+  // lowest index.
+  parameter logic [NMioPads-1:0] MioPadMuxedInPrimary = {
+    1'b1, // 60: IOR13
+    1'b1, // 59: IOR12
+    1'b0, // 58: IOR11
+    1'b1, // 57: IOR10
+    1'b1, // 56: IOR9
+    1'b1, // 55: IOR8
+    1'b1, // 54: IOR7
+    1'b1, // 53: IOR6
+    1'b0, // 52: IOR5
+    1'b1, // 51: IOR4
+    1'b0, // 50: IOR3
+    1'b0, // 49: IOR2
+    1'b0, // 48: IOR1
+    1'b0, // 47: IOR0
+    1'b0, // 46: IOC12
+    1'b0, // 45: IOC11
+    1'b0, // 44: IOC10
+    1'b0, // 43: IOC9
+    1'b0, // 42: IOC8
+    1'b0, // 41: IOC7
+    1'b0, // 40: IOC6
+    1'b0, // 39: IOC5
+    1'b1, // 38: IOC4
+    1'b1, // 37: IOC3
+    1'b1, // 36: IOC2
+    1'b1, // 35: IOC1
+    1'b1, // 34: IOC0
+    1'b0, // 33: IOB12
+    1'b0, // 32: IOB11
+    1'b0, // 31: IOB10
+    1'b0, // 30: IOB9
+    1'b0, // 29: IOB8
+    1'b0, // 28: IOB7
+    1'b0, // 27: IOB6
+    1'b0, // 26: IOB5
+    1'b0, // 25: IOB4
+    1'b0, // 24: IOB3
+    1'b0, // 23: IOB2
+    1'b0, // 22: IOB1
+    1'b0, // 21: IOB0
+    1'b1, // 20: IOA8
+    1'b1, // 19: IOA7
+    1'b0, // 18: IOA6
+    1'b0, // 17: IOA5
+    1'b0, // 16: IOA4
+    1'b0, // 15: IOA3
+    1'b0, // 14: IOA2
+    1'b0, // 13: IOA1
+    1'b0, // 12: IOA0
+    1'b0, // 11: SPI_DEV_CS_L
+    1'b0, // 10: SPI_DEV_CLK
+    1'b0, //  9: SPI_DEV_D3
+    1'b0, //  8: SPI_DEV_D2
+    1'b0, //  7: SPI_DEV_D1
+    1'b0, //  6: SPI_DEV_D0
+    1'b0, //  5: SPI_HOST_CS_L
+    1'b0, //  4: SPI_HOST_CLK
+    1'b1, //  3: SPI_HOST_D3
+    1'b0, //  2: SPI_HOST_D2
+    1'b0, //  1: SPI_HOST_D1
+    1'b0  //  0: SPI_HOST_D0
+  };
+
+  // Whether any MIO peripheral input is muxed in the primary or secondary partition.
+  parameter bit AnyMioInMuxedInPrimary   =
+      |(MioPeriphInselPartition & {NMioPeriphIn{MuxPartPrimary}});
+  parameter bit AnyMioInMuxedInSecondary =
+      |(MioPeriphInselPartition & {NMioPeriphIn{MuxPartSecondary}});
+
+  // Whether any MIO pad is muxed in the primary or secondary partition.
+  parameter bit AnyMioPadMuxedInPrimary   = |MioPadMuxedInPrimary;
+  parameter bit AnyMioPadMuxedInSecondary = !(&MioPadMuxedInPrimary);
+
+  // Whether the peripheral connected to each DIO pad is in the primary partition. LSB corresponds
+  // to lowest index.
+  parameter logic [NDioPads-1:0] DioPadSourceInPrimary = {
+    1'b0, // 1: usbdev_usb_dn
+    1'b0  // 0: usbdev_usb_dp
+  };
+
   // Reset values of the MIO_PAD_ATTR CSRs defined by the top. LSB corresponds to lowest index.
   parameter pad_attr_t [NMioPads-1:0] MioPadAttrResval = {
     pad_attr_t'{default: '0}, // 60: IOR13
@@ -322,5 +650,21 @@ package pinmux_pkg;
     RvTapSel  = 2'b10,
     DftTapSel = 2'b11
   } tap_strap_t;
+
+  // Intra-IP connections
+  typedef struct packed {
+    logic [NMioPads-1:0] mio_in;
+    logic [NDioPads-1:0] dio_to_periph;
+    pinmux_reg2hw_t reg2hw;
+  } p2s_t;
+
+  typedef struct packed {
+    logic [NMioPeriphOut-1:0] periph_data;
+    logic [NMioPeriphOut-1:0] periph_oe;
+    logic [NMioPads-1:0] pad_data;
+    logic [NMioPads-1:0] pad_oe;
+    logic [NDioPads-1:0] periph_to_dio;
+    logic [NDioPads-1:0] periph_to_dio_oe;
+  } s2p_t;
 
 endpackage : pinmux_pkg

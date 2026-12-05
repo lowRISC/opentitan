@@ -459,13 +459,20 @@ def generate_regfile_from_path(hjson_path: Path,
         sys.exit(1)
 
 
+def _pinmux_io_name(io: Dict) -> str:
+    """Returns the name of a pinmux IO including the bit index of a multibit signal."""
+    return io['name'] + (f"[{io['idx']}]" if io['idx'] >= 0 else '')
+
+
 def _gen_mio_periphs(top: ConfigT) -> Tuple[List[Dict], List[Dict]]:
     """Get the connectivity of the muxed peripheral inputs and outputs.
 
     Returns two lists of dicts, one entry per MIO peripheral input and output ordered by its
-    INSEL/OUTSEL index. Each dict has the keys name and pads and optionally default_pad (pad index)
-    or default_const (raw value) if the top defines a default muxing option. pads lists the indices
-    of the MIO pads the signal can be muxed to. An empty list means all MIO pads. The pinmux
+    INSEL/OUTSEL index. Each dict has the keys name, pads, partition, and optionally default_pad
+    (pad index) or default_const (raw value) if the top defines a default muxing option. pads lists
+    the indices of the MIO pads the signal can be muxed to. An empty list means all MIO pads.
+    partition defines in which pinmux partition the muxing logic is placed. An input with an empty
+    follower or a follower handled by the other partition is muxed in both partitions. The pinmux
     template checks the values."""
 
     pinmux = top["pinmux"]
@@ -482,9 +489,19 @@ def _gen_mio_periphs(top: ConfigT) -> Tuple[List[Dict], List[Dict]]:
         # misconfiguration is reported by validate, skip them here.
         pads = [mio_pad_idx[pad] for pad in io['pads'] if pad in mio_pad_idx]
 
-        name = io['name'] + (f"[{io['idx']}]" if io['idx'] >= 0 else '')
-        periph_in = {'name': name, 'pads': pads}
-        periph_out = {'name': name, 'pads': pads}
+        name = _pinmux_io_name(io)
+        io_partition = lib.get_pinmux_cio_partition(top, io['domain'])
+        # If a CIO has a follower, the input is also muxed in the partition of its follower. An
+        # empty follower muxes it in both partitions.
+        input_partition = io_partition
+        if io.get('follower') == '':
+            input_partition = lib.PART_BOTH
+        elif 'follower' in io:
+            follower_partition = lib.get_pinmux_cio_partition(top, io['follower_domain'])
+            if follower_partition != io_partition:
+                input_partition = lib.PART_BOTH
+        periph_in = {'name': name, 'pads': pads, 'partition': input_partition}
+        periph_out = {'name': name, 'pads': pads, 'partition': io_partition}
 
         default = io.get('default')
         if isinstance(default, str):
@@ -507,28 +524,40 @@ def _gen_mio_periphs(top: ConfigT) -> Tuple[List[Dict], List[Dict]]:
     return mio_periph_ins, mio_periph_outs
 
 
+def _get_dio_pads(top: ConfigT) -> List[Tuple[Dict, Optional[Dict]]]:
+    """Get the (io, pad) tuple of each DIO, ordered by the DIO index.
+
+    pad is None for manual DIOs because it is not clear to which pad they are connected to.
+    """
+    dios = sorted((io for io in top['pinmux']['ios'] if io['connection'] != 'muxed'),
+                  key=lambda io: io['glob_idx'])
+    pads = {pad['name']: pad for pad in top['pinout']['pads']}
+    # Invalid pads lists are reported by validate.
+    return [(io, pads.get(io['pads'][0]) if io['connection'] == 'direct' and io['pads'] else None)
+            for io in dios]
+
+
+def _gen_dio_partitions(top: ConfigT) -> List[Tuple[str, str]]:
+    """For each DIO get the pinmux partition to which the peripheral is connected.
+
+    Returns a list of (name, partition) tuples ordered by the DIO index. A DIO connects to a single
+    peripheral, manual DIOs included, so the peripheral defines the partition of the DIO."""
+    return [(_pinmux_io_name(io), lib.get_pinmux_cio_partition(top, io['domain']))
+            for io, _ in _get_dio_pads(top)]
+
+
 def _gen_pad_attr_resvals(
         top: ConfigT) -> Tuple[List[Tuple[str, Dict]], List[Tuple[str, Dict]]]:
     """Get the reset values of the pad attributes defined by the pinout of the top.
 
     Returns a list of (name, attrs) tuples for the MIO pads and one for the DIOs, ordered by their
-    PAD_ATTR CSR index. The attrs are passed as defined in the hjson. Pads without attrs get an
-    empty dict.
+    PAD_ATTR CSR index. The attrs are passed as defined in the hjson. Pads without attrs and manual
+    DIOs get an empty dict.
     """
     mio_attrs = [(pad['name'], pad.get('attrs', {}))
                  for pad in top['pinout']['pads'] if pad['connection'] == 'muxed']
-
-    # We do not support default attrs for manual signals because it is not clear to which pad they
-    # are connected to.
-    dios = sorted((io for io in top['pinmux']['ios'] if io['connection'] != 'muxed'),
-                  key=lambda io: io['glob_idx'])
-    dio_attrs = []
-    pads = {pad['name']: pad for pad in top['pinout']['pads']}
-    for io in dios:
-        # Invalid pads lists are reported by validate.
-        pad = pads.get(io['pads'][0]) if io['connection'] == 'direct' and io['pads'] else None
-        dio_attrs.append((pad['name'], pad.get('attrs', {})) if pad else (io['name'], {}))
-
+    dio_attrs = [(pad['name'], pad.get('attrs', {})) if pad else (io['name'], {})
+                 for io, pad in _get_dio_pads(top)]
     return mio_attrs, dio_attrs
 
 
@@ -588,6 +617,9 @@ def _get_pinmux_params(top: ConfigT) -> ParamsT:
     # Determine the reset values of the pad attribute CSRs.
     mio_pad_attr_resvals, dio_pad_attr_resvals = _gen_pad_attr_resvals(top)
 
+    # Determine the partition of each DIO.
+    dio_partitions = _gen_dio_partitions(top)
+
     log.info("Generating pinmux with following info from hjson:")
     log.info("num_wkup_detect:  %d" % num_wkup_detect)
     log.info("wkup_cnt_width:   %d" % wkup_cnt_width)
@@ -612,6 +644,7 @@ def _get_pinmux_params(top: ConfigT) -> ParamsT:
         "mio_pad_attr_resvals": mio_pad_attr_resvals,
         "n_dio_pads": n_dio_pads,
         "dio_pad_attr_resvals": dio_pad_attr_resvals,
+        "dio_partitions": dio_partitions,
         "n_dio_periph_in": n_dio_periph_in,
         "n_dio_periph_out": n_dio_periph_out,
         "enable_usb_wakeup": pinmux['enable_usb_wakeup'],
