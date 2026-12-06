@@ -624,7 +624,7 @@ module i2c_target_fsm import i2c_pkg::*;
     // start / stop override
     if (target_enable_i && (stop_detect_i || bus_timeout_i)) begin
       event_cmd_complete_o = xfer_for_us_q;
-      event_tx_bus_timeout_o = bus_timeout_i && rw_bit_q;
+      event_tx_bus_timeout_o = xfer_for_us_q && bus_timeout_i && rw_bit_q;
       // Note that we assume the ACQ FIFO can accept a new item and will
       // receive the arbiter grant without delay. No other FIFOs should have
       // activity during a Start or Stop symbol.
