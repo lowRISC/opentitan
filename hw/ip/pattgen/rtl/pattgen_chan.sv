@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+`include "prim_assert.sv"
+
 module pattgen_chan
   import pattgen_ctrl_pkg::*;
 (
@@ -42,7 +44,7 @@ module pattgen_chan
   logic        complete_q;
   logic        complete_q2;
 
-  logic        active, active_d, active_q;
+  logic        active;
 
   // only accept new control signals when
   // enable is deasserted
@@ -169,23 +171,12 @@ module pattgen_chan
   // Trigger the event-type interrupt upon completion of the pattern.
   assign event_done_o = complete_q & ~complete_q2;
 
-  // Track the state of the pattern generation with the 'active' signal (IDLE/END=0:ACTIVE=1)
-  // _Transitions_
-  // IDLE   -> (enable -> 1)     -> ACTIVE
-  // ACTIVE -> (complete_q -> 1) -> END
-  // ACTIVE -> (enable -> 0)     -> IDLE
-  // END    -> (enable -> 0)     -> IDLE
-  assign active_d = complete_q ? 1'b0 : // clearing on completion takes precedence
-                    enable     ? 1'b1 : // set to active when enabled (and not complete)
-                    active_q;           // otherwise hold
-  assign active = enable ? active_d : active_q;
+  // Select the inactive levels when the channel is disabled or after completion.
+  assign active = enable & ~complete_q;
 
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
-      active_q <= 1'b0;
-    end else begin
-      active_q <= active_d;
-    end
-  end
+  // A disabled channel must drive its inactive levels on the next cycle.
+  `ASSERT(InactiveLevelWhenDisabled_A,
+          !enable |=> (pcl_o == $past(inactive_level_pcl_q)) &&
+                      (pda_o == $past(inactive_level_pda_q)))
 
 endmodule : pattgen_chan
