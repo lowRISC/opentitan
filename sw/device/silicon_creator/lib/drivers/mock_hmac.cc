@@ -43,5 +43,27 @@ void hmac_sha256_save(hmac_context_t *ctx) {
 void hmac_sha256_restore(const hmac_context_t *ctx) {
   MockHmac::Instance().sha256_restore(ctx);
 }
+
+void hmac_sha384_configure(void) { MockHmac::Instance().sha384_configure(); }
+
+void hmac_sha384_init(void) { MockHmac::Instance().sha384_init(); }
+
+void hmac_sha384_update(const void *data, size_t len) {
+  MockHmac::Instance().sha384_update(data, len);
+}
+
+void hmac_sha384_update_words(const uint32_t *data, size_t len) {
+  MockHmac::Instance().sha384_update_words(data, len);
+}
+
+void hmac_sha384_process(void) { MockHmac::Instance().sha384_process(); }
+
+void hmac_sha384_final(hmac_sha384_digest_t *digest) {
+  MockHmac::Instance().sha384_final(digest);
+}
+
+void hmac_sha384(const void *data, size_t len, hmac_sha384_digest_t *digest) {
+  MockHmac::Instance().sha384(data, len, digest);
+}
 }  // extern "C"
 }  // namespace rom_test
