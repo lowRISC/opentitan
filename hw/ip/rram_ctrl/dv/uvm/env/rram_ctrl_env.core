@@ -39,6 +39,7 @@ filesets:
       - seq_lib/rram_ctrl_base_vseq.sv: {is_include_file: true}
       - seq_lib/rram_ctrl_common_vseq.sv: {is_include_file: true}
       - seq_lib/rram_ctrl_smoke_vseq.sv: {is_include_file: true}
+      - seq_lib/rram_ctrl_uncorr_double_read_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:
