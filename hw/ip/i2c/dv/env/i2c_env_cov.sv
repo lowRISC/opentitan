@@ -242,7 +242,7 @@ endgroup : i2c_fmt_fifo_cg
 // rw_ack_nack(abyte[0]) -> indicates R/W bit for adress bytes
 //                       -> indicates ACK/NACK bit for RSTART or STOP
 covergroup i2c_acq_fifo_cg
-  with function sample(bit[6:0] abyte, bit rw_ack_nack, bit[1:0] signal);
+  with function sample(bit[6:0] abyte, bit rw_ack_nack, i2c_acq_byte_id_e signal);
   option.per_instance = 1;
 
   cp_abyte : coverpoint {abyte, rw_ack_nack} {
@@ -253,13 +253,16 @@ covergroup i2c_acq_fifo_cg
     bins all_ones = {8'hFF};
   }
   cp_action : coverpoint signal {
-                         // 'signal'/'format_flags' encoding
-    bins none = {2'b00};   // No START or STOP: 00
-    bins stop = {2'b10};   //             STOP: 10
-    bins start = {2'b01};  //            START: 01
-    bins rstart = {2'b11}; //   repeated START: 11
+                              // 'signal'/'format_flags' encoding
+    bins none       = {AcqData};      // 3'b000: data byte
+    bins start      = {AcqStart};     // 3'b001: START
+    bins stop       = {AcqStop};      // 3'b010: STOP
+    bins rstart     = {AcqRestart};   // 3'b011: repeated START
+    bins nack       = {AcqNack};      // 3'b100: NACK'd data / full ACQ
+    bins nack_start = {AcqNackStart}; // 3'b101: stretch-timeout RSTART
+    bins nack_stop  = {AcqNackStop};  // 3'b110: stretch-timeout STOP
   }
-  cp_request_type: coverpoint rw_ack_nack iff (signal == 2'b01){
+  cp_request_type: coverpoint rw_ack_nack iff (signal == AcqStart) {
     bins read = {1'b1};
     bins write = {1'b0};
   }
@@ -274,15 +277,15 @@ covergroup i2c_acq_fifo_cg
   //  1 -> NACK
   cp_target_read_ack_nack: coverpoint {signal, rw_ack_nack} {
                                     // Read request start   // request termination
-    bins read_req_ack_before_stop    = ({2'b01, 1'b1} => {2'b10, 1'b0});
-    bins read_req_nack_before_rstart = ({2'b01, 1'b1} => {2'b11, 1'b0});
+    bins read_req_ack_before_stop    = ({AcqStart, 1'b1} => {AcqStop, 1'b0});
+    bins read_req_nack_before_rstart = ({AcqStart, 1'b1} => {AcqRestart, 1'b0});
     // This scenario is not possible to achieve since in target mode, DUT will receive NACK/ACK
     // from external host.
     // With ACK, SDA will be driven low, but RStart requires SDA transition from high to low
-    ignore_bins read_req_ack_before_rstart = ({2'b01, 1'b1} => {2'b11, 1'b0});
+    ignore_bins read_req_ack_before_rstart = ({AcqStart, 1'b1} => {AcqRestart, 1'b0});
     // Similar to above bin, Stop requires SDA low to high transition,
     // but during NACK SDA is driven high
-    ignore_bins read_req_nack_before_stop = ({2'b01, 1'b1} => {2'b10, 1'b0});
+    ignore_bins read_req_nack_before_stop = ({AcqStart, 1'b1} => {AcqStop, 1'b0});
   }
 endgroup : i2c_acq_fifo_cg
 // Cover different back to back transactions issued by or received by DUT
