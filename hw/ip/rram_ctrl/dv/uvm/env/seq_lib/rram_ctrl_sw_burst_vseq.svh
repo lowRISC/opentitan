@@ -11,6 +11,9 @@ class rram_ctrl_sw_burst_vseq extends uvm_sequence;
   // starting this sequence.
   int unsigned m_num_words;
 
+  // The percentage of the sequences that are run that should generate errors
+  int unsigned m_error_pct = 10;
+
   // A status that accumulates the results of all the register transactions in the child sequences.
   // When start finishes, it will either be UVM_IS_OK (if everything worked) or UVM_NOT_OK (if
   // anything failed responded with an error code).
@@ -48,6 +51,7 @@ function void rram_ctrl_sw_burst_vseq::do_print(uvm_printer printer);
   super.do_print(printer);
 
   printer.print_field_int("m_num_words", m_num_words, 32);
+  printer.print_field_int("m_error_pct", m_error_pct, 32);
   printer.print_generic("m_status", "uvm_status_e", $bits(m_status),
                         $sformatf("%0s (0x%0h)", status_name, m_status));
   printer.print_field_int("m_abort", m_abort, 1);
@@ -56,6 +60,8 @@ endfunction
 task rram_ctrl_sw_burst_vseq::pre_start();
   if (m_ral == null) `uvm_fatal("no_ral", "m_ral not set before starting sequence.")
   if (m_num_words == 0) `uvm_fatal("no_words", "m_num_words is not positive: nothing to do!")
+  if (m_error_pct > 100) `uvm_fatal("bad_cfg", $sformatf("m_error_pct = %0d > 100", m_error_pct))
+
   m_abort = 0;
 
   super.pre_start();
@@ -73,7 +79,10 @@ task rram_ctrl_sw_burst_vseq::body();
     rram_ctrl_sw_vseq sw_vseq = rram_ctrl_sw_vseq::type_id::create("sw_vseq");
     sw_vseq.set_ral(m_ral);
 
-    if (!sw_vseq.randomize() with { m_num + 1 <= budget; }) begin
+    if (!sw_vseq.randomize() with {
+          m_num + 1 <= budget;
+          m_gen_error dist { 1'b1 := local::m_error_pct, 1'b0 := 100 - local::m_error_pct };
+        }) begin
       `uvm_fatal("rand_failed", "Failed to randomize sw_vseq.")
     end
 

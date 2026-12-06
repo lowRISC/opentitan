@@ -45,6 +45,9 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
   // The start address for the operation (written to ADDR.START)
   rand bit [20:0] m_addr;
 
+  // If true, the requested operation should generate an MP error
+  rand bit        m_gen_error;
+
   // A status that accumulates the results of all the register transactions in the sequence. When
   // start finishes, it will either be UVM_IS_OK (if everything worked) or UVM_NOT_OK (if anything
   // failed responded with an error code).
@@ -73,8 +76,8 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
   // The index of the readable/writeable range being addressed (if m_partition is Data). This will
   // index into m_readable_ranges or m_writable_ranges, depending on m_op.
   //
-  // This is constrained to be zero if m_partition == Info or if m_op == Rewrite. This constraint
-  // avoids extra unused state space.
+  // This is constrained to be zero if m_partition == Info, if m_op == Rewrite or if m_gen_error is
+  // true. This constraint avoids extra unused state space.
   rand int unsigned m_range_idx;
 
   // The index of the page being addressed (if m_partition is Info).
@@ -109,16 +112,19 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
                                                     addr_range_t ranges[$]);
 
   // If the operation targets the Data partition, the operation's top byte must be below the start
-  // of the OTP pages (to avoid the access being rejected by the hardware)
+  // of the OTP pages (to avoid the access being rejected by the hardware for non-MP reasons)
   extern constraint not_otp_c;
 
   // A constraint for when addressing the Data partition.
   //
-  // - For a Read or Write operation, this guarantees that m_addr and m_num lie in a range which
-  //   allows that operation.
+  // - For a Read or Write operation that shouldn't generate an error, this guarantees that m_addr
+  //   and m_num lie in a range which allows that operation.
   //
-  // - For a Rewrite operation it just guarantees that the top of the operation lands before the
-  //   start of OTP data.
+  // - For a Rewrite operation that shouldn't generate an error, it just guarantees that the top of
+  //   the operation lands before the start of OTP data.
+  //
+  // - For a Read or Write that *should* generate an error, it guarantees that the operation doesn't
+  //   lie in any of the ranges that would allow the operation.
   extern constraint data_c;
 
   // A constraint for when addressing the Info partition. This guarantees that m_addr and m_num give
@@ -128,6 +134,10 @@ class rram_ctrl_sw_vseq extends uvm_sequence;
   // An address alignment constraint. Reads aren't affected but Write and Rewrite operations must be
   // aligned to an RRAM word and have a length (m_num+1) that is a whole number of RRAM words.
   extern constraint addr_align_c;
+
+  // Don't generate Rewrite operations if m_gen_error is true (because the Rewrite operation cannot
+  // cause MP errors unless fields in DIS are set, which isn't expected by this sequence)
+  extern constraint errors_need_rw_c;
 endclass
 
 function rram_ctrl_sw_vseq::new(string name="");
@@ -291,6 +301,8 @@ function void rram_ctrl_sw_vseq::do_print(uvm_printer printer);
   printer.print_field_int("m_num", m_num, 10);
   printer.print_field_int("m_addr", m_addr, 21);
 
+  printer.print_field_int("m_gen_error", m_gen_error, 1);
+
   printer.print_generic("m_status", "uvm_status_e", $bits(m_status),
                         $sformatf("%0s (0x%0h)", status_name, m_status));
 
@@ -412,34 +424,61 @@ function void rram_ctrl_sw_vseq::print_addr_range_queue(uvm_printer  printer,
 endfunction
 
 constraint rram_ctrl_sw_vseq::not_otp_c {
-  if (m_partition == Data) {
+  if (m_partition == Data && !m_gen_error) {
     (m_addr + 4 * (1 + m_num)) <= OtpStartAddr;
   }
 }
 
 constraint rram_ctrl_sw_vseq::data_c {
   if (m_partition == Data) {
-    if (m_op == Rewrite) {
-      // For Rewrite operations the ranges don't imply any constraint (but we want to constrain
-      // m_range_idx to be zero).
+    if (!m_gen_error) {
+      // We are not trying to generate an error.
+      if (m_op == Rewrite) {
+        // For Rewrite operations the ranges don't imply any constraint (but we want to constrain
+        // m_range_idx to be zero).
+        m_range_idx == 0;
+
+        // There is no other constraint needed on the range: keeping in the bounds of the partition
+        // is ensured by not_otp_c.
+      } else if (m_op == Read) {
+        // This is a Read. Pick the index of an addressable range and ensure that the operation only
+        // touches addresses in that range
+        m_range_idx < m_readable_ranges.size();
+
+        m_readable_ranges[m_range_idx].rng_start <= m_addr;
+        m_addr + 4 * (1 + m_num) <= m_readable_ranges[m_range_idx].rng_end;
+      } else if (m_op == Write) {
+        // This is a Write. Pick the index of an addressable range and ensure that the operation
+        // only touches addresses in that range
+        m_range_idx < m_writable_ranges.size();
+
+        m_writable_ranges[m_range_idx].rng_start <= m_addr;
+        m_addr + 4 * (1 + m_num) <= m_writable_ranges[m_range_idx].rng_end;
+      }
+    } else {
+      // We are trying to generate an error
+
+      // Constrain the address to make sure it fits in the partition itself (length TotalBytes)
+      m_addr < rram_ctrl_pkg::TotalBytes;
+
+      // Constrain m_range_idx=0 (because region ranges are not being used)
       m_range_idx == 0;
 
-      // There is no other constraint needed on the range: keeping in the bounds of the partition
-      // is ensured by not_otp_c.
-    } else if (m_op == Read) {
-      // This is a Read. Pick the index of an addressable range and ensure that the operation only
-      // touches addresses in that range
-      m_range_idx < m_readable_ranges.size();
-
-      m_readable_ranges[m_range_idx].rng_start <= m_addr;
-      m_addr + 4 * (1 + m_num) <= m_readable_ranges[m_range_idx].rng_end;
-    } else if (m_op == Write) {
-      // This is a Write. Pick the index of an addressable range and ensure that the operation only
-      // touches addresses in that range
-      m_range_idx < m_writable_ranges.size();
-
-      m_writable_ranges[m_range_idx].rng_start <= m_addr;
-      m_addr + 4 * (1 + m_num) <= m_writable_ranges[m_range_idx].rng_end;
+      if (m_op == Read) {
+        // To generate an MP error with a Read operation, we need to make sure that it doesn't only
+        // address data inside one of the readable ranges.
+        foreach(m_readable_ranges[i]) {
+          ((m_addr < m_readable_ranges[i].rng_start) ||
+           (m_addr + 4 * (1 + m_num) > m_readable_ranges[i].rng_end));
+        }
+      } else if (m_op == Write) {
+        // To generate an MP error with a Write operation, we need to make sure that it doesn't only
+        // address data inside one of the writable ranges.
+        foreach(m_writable_ranges[i]) {
+          ((m_addr < m_writable_ranges[i].rng_start) ||
+           (m_addr + 4 * (1 + m_num) > m_writable_ranges[i].rng_end));
+        }
+      }
     }
   } else {
     // In the info partition, constrain m_range_idx=0 (because region ranges are not being used)
@@ -457,10 +496,10 @@ constraint rram_ctrl_sw_vseq::info_c {
     // The page must be enabled
     m_page_en[m_page_idx];
 
-    // A Read operation needs the page to have rd_en asserted
-    (m_op == Read) -> m_page_rd_en[m_page_idx];
-    // A Write operation needs the page to have wr_en asserted
-    (m_op == Write) -> m_page_wr_en[m_page_idx];
+    // A Read operation needs the page to have rd_en true (if !m_gen_error) or false (else).
+    (m_op == Read) -> (m_page_rd_en[m_page_idx] == !m_gen_error);
+    // A Write operation needs the page to have wr_en true (if !m_gen_error) or false (else).
+    (m_op == Write) -> (m_page_wr_en[m_page_idx] == !m_gen_error);
 
     // The starting address for the operation needs to be after the start of the page
     m_page_idx * rram_ctrl_reg_pkg::BytesPerPage <= m_addr;
@@ -481,4 +520,8 @@ constraint rram_ctrl_sw_vseq::addr_align_c {
     // It must also address a whole number of RRAM words.
     (m_num + 1) % (DataWidth / 32) == 0;
   }
+}
+
+constraint rram_ctrl_sw_vseq::errors_need_rw_c {
+  m_gen_error -> m_op != Rewrite;
 }
