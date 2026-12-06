@@ -73,6 +73,10 @@ bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
     // Verify this interrupt was actually expected.
     CHECK(interrupt_expected);
     interrupt_serviced = true;
+    // match_pending is a status interrupt: clear its cause or it fires again.
+    uint32_t causes;
+    CHECK_DIF_OK(dif_adc_ctrl_irq_get_causes(&adc_ctrl, &causes));
+    CHECK_DIF_OK(dif_adc_ctrl_irq_clear_causes(&adc_ctrl, causes));
     CHECK_DIF_OK(
         dif_adc_ctrl_irq_acknowledge(&adc_ctrl, kDtAdcCtrlIrqMatchPending));
     return true;
