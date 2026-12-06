@@ -4,7 +4,6 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "DEFAULT_TEST_FAILURE_MSG",
     "fpga_params",
     "opentitan_test",
 )
@@ -51,21 +50,13 @@ SPX_OTP_LC_STATES = get_lc_items(
     CONST.LCV.RMA,
 )
 
-# SPHINCS+ is disabled uncoditionally in these lifecycle states.
-SPX_DISABLED_LC_STATES = get_lc_items(
-    CONST.LCV.TEST_UNLOCKED0,
-    CONST.LCV.TEST_UNLOCKED1,
-    CONST.LCV.TEST_UNLOCKED2,
-    CONST.LCV.TEST_UNLOCKED3,
-    CONST.LCV.TEST_UNLOCKED4,
-    CONST.LCV.TEST_UNLOCKED5,
-    CONST.LCV.TEST_UNLOCKED6,
-    CONST.LCV.TEST_UNLOCKED7,
-)
-
+# Under unified 52-byte atomic OTP root key slots, a single `ROOT_KEY{0..3}`
+# state governs each slot across both ECDSA-only (`TEST_UNLOCKED*`) and hybrid
+# (`DEV`, `PROD`, `PROD_END`, `RMA`) verification, failing closed with
+# `BAD_ECDSA_KEY` whenever the slot is REVOKED or BLANK.
 KEY_VALIDITY_TESTS = [
     {
-        "name": "ecdsa_revoked",
+        "name": "root_revoked",
         "exit_failure": dicts.add(
             {
                 lc_state: MSG_PASS
@@ -81,11 +72,10 @@ KEY_VALIDITY_TESTS = [
                 for lc_state, lc_state_val in get_lc_items()
             },
         ),
-        "ecdsa_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.REVOKED),
-        "spx_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.PROVISIONED),
+        "root_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.REVOKED),
     },
     {
-        "name": "ecdsa_blank",
+        "name": "root_blank",
         "exit_failure": dicts.add(
             {
                 lc_state: MSG_PASS
@@ -101,64 +91,7 @@ KEY_VALIDITY_TESTS = [
                 for lc_state, lc_state_val in get_lc_items()
             },
         ),
-        "ecdsa_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.BLANK),
-        "spx_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.PROVISIONED),
-    },
-    {
-        "name": "spx_revoked",
-        "exit_failure": dicts.add(
-            {
-                lc_state: MSG_PASS
-                for lc_state, _ in SPX_OTP_LC_STATES
-            },
-            {
-                lc_state: DEFAULT_TEST_FAILURE_MSG
-                for lc_state, _ in SPX_DISABLED_LC_STATES
-            },
-        ),
-        "exit_success": dicts.add(
-            {
-                lc_state: MSG_TEMPLATE_BFV_LCV.format(
-                    hex_digits(CONST.BFV.SIGVERIFY.BAD_SPX_KEY),
-                    hex_digits(lc_state_val),
-                )
-                for lc_state, lc_state_val in SPX_OTP_LC_STATES
-            },
-            {
-                lc_state: MSG_PASS
-                for lc_state, _ in SPX_DISABLED_LC_STATES
-            },
-        ),
-        "ecdsa_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.PROVISIONED),
-        "spx_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.REVOKED),
-    },
-    {
-        "name": "spx_blank",
-        "exit_failure": dicts.add(
-            {
-                lc_state: MSG_PASS
-                for lc_state, _ in SPX_OTP_LC_STATES
-            },
-            {
-                lc_state: DEFAULT_TEST_FAILURE_MSG
-                for lc_state, _ in SPX_DISABLED_LC_STATES
-            },
-        ),
-        "exit_success": dicts.add(
-            {
-                lc_state: MSG_TEMPLATE_BFV_LCV.format(
-                    hex_digits(CONST.BFV.SIGVERIFY.BAD_SPX_KEY),
-                    hex_digits(lc_state_val),
-                )
-                for lc_state, lc_state_val in SPX_OTP_LC_STATES
-            },
-            {
-                lc_state: MSG_PASS
-                for lc_state, _ in SPX_DISABLED_LC_STATES
-            },
-        ),
-        "ecdsa_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.PROVISIONED),
-        "spx_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.BLANK),
+        "root_state": otp_hex(CONST.SIGVERIFY.KEY_STATE.BLANK),
     },
 ]
 
@@ -175,14 +108,10 @@ KEY_VALIDITY_TESTS = [
             otp_partition(
                 name = "ROT_CREATOR_AUTH_STATE",
                 items = {
-                    "ROT_CREATOR_AUTH_STATE_ECDSA_KEY0": test["ecdsa_state"],
-                    "ROT_CREATOR_AUTH_STATE_ECDSA_KEY1": test["ecdsa_state"],
-                    "ROT_CREATOR_AUTH_STATE_ECDSA_KEY2": test["ecdsa_state"],
-                    "ROT_CREATOR_AUTH_STATE_ECDSA_KEY3": test["ecdsa_state"],
-                    "ROT_CREATOR_AUTH_STATE_SPX_KEY0": test["spx_state"],
-                    "ROT_CREATOR_AUTH_STATE_SPX_KEY1": test["spx_state"],
-                    "ROT_CREATOR_AUTH_STATE_SPX_KEY2": test["spx_state"],
-                    "ROT_CREATOR_AUTH_STATE_SPX_KEY3": test["spx_state"],
+                    "ROT_CREATOR_AUTH_STATE_ROOT_KEY0": test["root_state"],
+                    "ROT_CREATOR_AUTH_STATE_ROOT_KEY1": test["root_state"],
+                    "ROT_CREATOR_AUTH_STATE_ROOT_KEY2": test["root_state"],
+                    "ROT_CREATOR_AUTH_STATE_ROOT_KEY3": test["root_state"],
                 },
             ),
         ],
@@ -197,7 +126,9 @@ KEY_VALIDITY_TESTS = [
             lc_state,
         ),
         src = "//hw/top_earlgrey/data/otp:otp_json_{}".format(lc_state),
-        overlays = STD_OTP_OVERLAYS + [
+        overlays = STD_OTP_OVERLAYS + (
+            ["//sw/device/silicon_creator/rom/keys/fake/otp:json_rot_keys_hybrid_spx"] if lc_state in [s for s, _ in SPX_OTP_LC_STATES] else []
+        ) + [
             ":otp_json_sigverify_key_validity_{}".format(test["name"]),
         ],
     )

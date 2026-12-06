@@ -5,6 +5,7 @@
 #ifndef OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_SIGVERIFY_KEYS_ECDSA_P256_H_
 #define OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_SIGVERIFY_KEYS_ECDSA_P256_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
@@ -18,21 +19,22 @@ extern "C" {
 #endif  // __cplusplus
 
 /**
- * Returns the key with the given ID.
+ * Authenticates an ECDSA-only Tier-0 Root P-256 public key against the unified
+ * 52-byte OTP root key commitment slots in `sigverify_ctx`.
  *
- * This function returns the key only if it can be used in the given life cycle
- * state and is valid in OTP. OTP check is performed only if the device is in a
- * non-test operational state (PROD, PROD_END, DEV, RMA).
- *
- * @param key_id A key ID.
+ * @param sigverify_ctx Initialized OTP root key context in SRAM.
+ * @param ecdsa_key Candidate Tier-0 ECDSA P-256 public key (copied to SRAM).
  * @param lc_state Life cycle state of the device.
- * @param key Key with the given ID, valid only if it exists.
- * @return Result of the operation.
+ * @param[out] out_slot_index Optional matched OTP slot index (`0..3`).
+ * @param[out] out_key_type Optional matched hardened `sigverify_key_type_t`.
+ * @return `kErrorOk` if authenticated and valid in `lc_state`,
+ *         `kErrorSigverifyBadEcdsaKey` otherwise.
  */
 OT_WARN_UNUSED_RESULT
-rom_error_t sigverify_ecdsa_p256_key_get(
-    const sigverify_otp_key_ctx_t *sigverify_ctx, uint32_t key_id,
-    lifecycle_state_t lc_state, const ecdsa_p256_public_key_t **key);
+rom_error_t sigverify_ecdsa_p256_root_key_verify(
+    const sigverify_otp_key_ctx_t *sigverify_ctx,
+    const ecdsa_p256_public_key_t *ecdsa_key, lifecycle_state_t lc_state,
+    size_t *out_slot_index, sigverify_key_type_t *out_key_type);
 
 #ifdef __cplusplus
 }  // extern "C"
