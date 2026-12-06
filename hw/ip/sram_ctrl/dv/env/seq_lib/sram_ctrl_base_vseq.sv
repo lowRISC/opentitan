@@ -159,19 +159,24 @@ class sram_ctrl_base_vseq #(
   virtual task req_mem_init(bit wait_done = 1);
     // Use csr_wr rather than csr_update, because we change this reg type to RO in RAL when
     // ctrl_regwen is clear. csr_update won't issue a write to this CSR
-    csr_wr(.ptr(ral.ctrl), .value('b11));
-
-    // if ctrl_regwen is off, init won't start
-    if (!`gmv(ral.ctrl_regwen)) begin
-      `uvm_info(`gfn, "regwen blocks mem_init", UVM_MEDIUM)
-      return;
-    end
+    bit regwen = `gmv(ral.ctrl_regwen);
 
     // The following flags are set in the process_tl_access when the scoreboard is enabled.
-    if (!cfg.en_scb) begin
+    // Without the scoreboard, raise them before the CTRL write: the key request to OTP can
+    // complete (and be retired by the scoreboard's KDI monitor) before csr_wr returns, and a
+    // flag raised after that point would never be cleared.
+    if (!cfg.en_scb && regwen) begin
       cfg.in_init = 1'b1;
       `uvm_info(`gfn, "In req_mem_init setting in_key_req = 1", UVM_MEDIUM)
       cfg.in_key_req = 1'b1;
+    end
+
+    csr_wr(.ptr(ral.ctrl), .value('b11));
+
+    // if ctrl_regwen is off, init won't start
+    if (!regwen) begin
+      `uvm_info(`gfn, "regwen blocks mem_init", UVM_MEDIUM)
+      return;
     end
     if (wait_done) begin
       `DV_WAIT(cfg.in_init == 1'b0, "Timed out waiting for initialization done")
@@ -186,13 +191,14 @@ class sram_ctrl_base_vseq #(
     // If we only do scrambling without re-initializing the mem, data intg will be wrong
     // since it's data intg passthru mem, it doesn't matter, just don't check it.
     cfg.disable_d_user_data_intg_check_for_passthru_mem = 1;
-    ral.ctrl.renew_scr_key.set(1);
-    csr_update(.csr(ral.ctrl));
     // The following flags are set in process_tl_access when the scoreboard is enabled.
+    // Without the scoreboard, raise in_key_req before the CTRL write (see req_mem_init).
     if (!cfg.en_scb) begin
       `uvm_info(`gfn, "In req_src_init setting in_key_req = 1", UVM_MEDIUM)
       cfg.in_key_req = 1'b1;
     end
+    ral.ctrl.renew_scr_key.set(1);
+    csr_update(.csr(ral.ctrl));
     if (wait_valid) begin
       `DV_WAIT(cfg.in_key_req == 1'b0, "Timed out waiting for key request done")
       cfg.disable_d_user_data_intg_check_for_passthru_mem = 0;
