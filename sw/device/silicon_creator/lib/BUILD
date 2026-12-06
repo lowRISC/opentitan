@@ -455,13 +455,13 @@ dual_cc_library(
 cc_test(
     name = "shutdown_unittest",
     srcs = ["shutdown_unittest.cc"],
-    # Mocks flash_ctrl directly and predates RRAM support (TODO(#30967)).
-    target_compatible_with = opentitan_require_ip("flash_ctrl") + opentitan_require_top("earlgrey"),
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
         dual_cc_device_library_of(":shutdown"),
-        "//hw/top:flash_ctrl_c_regs",
-        "//hw/top:top_lib",
+        "//hw/top:sram_ctrl_c_regs",
         "//hw/top/dt",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/silicon_creator/lib/drivers:rram_ctrl",
         "//sw/device/silicon_creator/testing:rom_test",
         "@googletest//:gtest_main",
     ],

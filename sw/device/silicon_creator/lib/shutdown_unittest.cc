@@ -10,22 +10,24 @@
 #include "hw/top/dt/lc_ctrl.h"
 #include "hw/top/dt/otp_ctrl.h"
 #include "hw/top/dt/rv_core_ibex.h"
+#include "hw/top/dt/sram_ctrl.h"
 #include "sw/device/lib/base/global_mock.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/base/mock_abs_mmio.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
 #include "sw/device/silicon_creator/lib/drivers/mock_alert.h"
 #include "sw/device/silicon_creator/lib/drivers/mock_otp.h"
+#include "sw/device/silicon_creator/lib/drivers/mock_rram_ctrl.h"
 #include "sw/device/silicon_creator/lib/error.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
 #include "hw/top/alert_handler_regs.h"
-#include "hw/top/flash_ctrl_regs.h"
 #include "hw/top/lc_ctrl_regs.h"
 #include "hw/top/otp_ctrl_regs.h"
 #include "hw/top/rv_core_ibex_regs.h"
-#include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
+#include "hw/top/sram_ctrl_regs.h"
 
 namespace shutdown_unittest {
 
@@ -73,6 +75,7 @@ void shutdown_hang(void) {
 // Real implementations of the above mocks.
 extern void unmocked_shutdown_nvm_kill(void);
 extern void unmocked_shutdown_software_escalate(void);
+extern void unmocked_shutdown_hang(void);
 }  // extern "C"
 
 constexpr uint32_t Pack32(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
@@ -367,6 +370,7 @@ class ShutdownTest : public rom_test::RomTest {
   rom_test::NiceMockOtp otp_;
   MockShutdownImpl shutdown_;
   rom_test::MockAlert alert_;
+  rom_test::MockRramCtrl rram_ctrl_;
   rom_test::MockAbsMmio mmio_;
 };
 
@@ -593,11 +597,7 @@ TEST_F(ShutdownTest, ShutdownFinalize) {
 }
 
 TEST_F(ShutdownTest, NvmKill) {
-  // Host tests always build nvm_ctrl against the flash backend (USE_FLASH),
-  // independent of the selected top, so shutdown_nvm_kill() disables the
-  // flash controller here.
-  EXPECT_ABS_WRITE32(
-      TOP_EARLGREY_FLASH_CTRL_CORE_BASE_ADDR + FLASH_CTRL_DIS_REG_OFFSET, 0);
+  EXPECT_CALL(rram_ctrl_, Disable());
   unmocked_shutdown_nvm_kill();
 }
 
@@ -617,6 +617,15 @@ TEST_F(ShutdownTest, SoftwareEscalate) {
       dt_rv_core_ibex_primary_reg_block(kDtRvCoreIbex);
   EXPECT_ABS_WRITE32(ibex_core_base + RV_CORE_IBEX_SW_FATAL_ERR_REG_OFFSET, 0);
   unmocked_shutdown_software_escalate();
+}
+
+TEST_F(ShutdownTest, HangDisablesSramExec) {
+  const uint32_t sram_ctrl_base =
+      dt_sram_ctrl_primary_reg_block(kDtSramCtrlMain);
+  EXPECT_ABS_WRITE32(sram_ctrl_base + SRAM_CTRL_EXEC_REG_OFFSET,
+                     kMultiBitBool4False);
+  EXPECT_ABS_WRITE32(sram_ctrl_base + SRAM_CTRL_EXEC_REGWEN_REG_OFFSET, 0);
+  unmocked_shutdown_hang();
 }
 }  // namespace
 }  // namespace shutdown_unittest
