@@ -53,6 +53,14 @@ function tl_reg_adapter::new(string name = "");
   super.new(name);
   // Force the uvm_reg_map to use this sequence to sync with the driver instead.
   parent_sequence = tl_host_base_seq#(ITEM_T)::type_id::create("parent_sequence");
+  // This sequence is never started, so its priority would stay at the UVM default of -1.
+  // That is harmless under the default FIFO arbitration (which never evaluates priorities),
+  // but under STRICT_FIFO arbitration the sequencer evaluates every queued request's priority
+  // and fatals with SEQDEFPRI when it finds -1 (see uvm_sequencer_base::m_get_seq_item_priority).
+  // run_seq_with_rand_reset_vseq sets STRICT_FIFO on the TL sequencer, so give RAL accesses
+  // the same priority as any other root sequence (100). The clone() override in
+  // tl_host_base_seq carries this across the per-access clones the RAL map makes.
+  parent_sequence.set_priority(100);
   supports_byte_enable = 1;
   provides_responses = 1;
 endfunction
