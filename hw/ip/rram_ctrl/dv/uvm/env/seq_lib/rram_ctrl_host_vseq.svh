@@ -56,44 +56,15 @@ class rram_ctrl_host_vseq extends uvm_sequence;
   // before starting the sequence.
   local tl_sequencer m_host_sequencer;
 
-  // Information about the various configured regions. These give the byte address and length, then
-  // whether the region is enabled and whether it allows reads.
-  //
-  // These values are copied from predicted register contents in pre_randomize(). Note that the
-  // actual behaviour of the regions is more complicated (because overlapping regions can yield more
-  // resolved regions). See the next block of variables for the model.
-  local uvm_reg_addr_t [NumRegions-1:0] m_region_start_addrs;
-  local uvm_reg_addr_t [NumRegions-1:0] m_region_byte_sizes;
-  local bit [NumRegions-1:0]            m_region_en;
-  local bit [NumRegions-1:0]            m_region_rd_en;
-  local bit                             m_default_region_rd_en;
+  // Information about which MP regions are configured to allow reads
+  local bit [NumRegions-1:0] m_region_rd_en;
+
+  // Does the default region allow reads?
+  local bit                  m_default_region_rd_en;
 
   // These values describe the "resolved regions" that result from the enabled regions copied from
-  // the register configuration.
-  //
-  // For an example of what might happen, suppose that:
-  //    - Regions 0 and 1 are enabled.
-  //    - Region 1 is addresses 0 ... 0xfff
-  //    - Region 0 is addresses 0x100 .. 0x200
-  //
-  // Because 0 < 1, region 0 will take precedence when both apply and there will be three "resolved
-  // regions":
-  //
-  //    - Addresses 0 .. 0xff behave like region 1
-  //    - Addresses 0x100 .. 0x1ff behave like region 0
-  //    - Addresses 0x200 .. 0xfff behave like region 1
-  //
-  // The queues below each have m_num_resolved_regions items and are indexed the same as each other.
-  // They are disjoint and are in ascending address order. In the example above, they would be:
-  //
-  //    m_num_resolved_regions = 3
-  //    m_resolved_mapping     = {1, 0, 1};
-  //    m_resolved_start_addrs = {0, 0x100, 0x200};
-  //    m_resolved_end_addrs   = {0x100, 0x200, 0x1000};
-  local int unsigned   m_num_resolved_regions;
-  local int unsigned   m_resolved_mapping[$];
-  local uvm_reg_addr_t m_resolved_start_addrs[$];
-  local uvm_reg_addr_t m_resolved_end_addrs[$];
+  // the register configuration. Computed in pre_randomize.
+  local resolved_regions m_resolved_regions;
 
   extern function new(string name="");
   extern function void pre_randomize();
@@ -113,53 +84,10 @@ class rram_ctrl_host_vseq extends uvm_sequence;
   // Set the sequencer for the host_tl interface's tl_agent. Call this before starting the sequence.
   extern function void set_host_sequencer(tl_sequencer sequencer);
 
-  // Utility structure used in some local functions below
-  //
-  // This describes an address that's one end of an enabled region. If is_start is true, this is the
-  // first address inside the region. If is_start is false, this is the first address above the
-  // region.
-  typedef struct {
-    uvm_reg_addr_t addr;
-    bit            is_start;
-    int unsigned   region_idx;
-  } region_edge_t;
-
-  // Utility structure used in some local functions below
-  //
-  // This describes the first address of a section of addresses where a particular set of regions
-  // are enabled.
-  typedef struct {
-    uvm_reg_addr_t       addr;
-    bit [NumRegions-1:0] enabled_regions;
-  } resolved_region_start_t;
-
-  // Queues of region edges and resolved region starts (need typedefs to allow functions to return
-  // them)
-  typedef region_edge_t           region_edge_queue[$];
-  typedef resolved_region_start_t resolved_region_start_queue[$];
-
-  // Return a queue of addresses with the "edges" of enabled regions, ordered by address (and with
-  // no claim on ordering if multiple edges land at the same address)
-  extern local function region_edge_queue get_enabled_region_edges();
-
-  // Resolve the queue of region edges in edge_queue into a queue of "resolved" regions, which each
-  // have a start address and a bit-mask of enabled regions.
-  //
-  // Note that this will always return a queue with at least one start: the returned queue will end
-  // with the start of a region with nothing enabled.
-  extern local function resolved_region_start_queue
-    resolve_region_edges(region_edge_queue edge_queue);
-
-  // Return the lowest index of a region that is enabled.
-  //
-  // The enabled argument is assumed to be nonzero.
-  extern local function int unsigned region_ffs(bit [NumRegions-1:0] enabled);
-
   // Check that there is at least one access that will allow a host access that doesn't return an
   // error.
   //
-  // This is called by pre_randomize after it has filled in the resolved regions variables
-  // (m_num_resolved_regions, m_resolved_start_addrs, m_resolved_end_addrs and m_resolved_mapping)
+  // This is called by pre_randomize after it has built m_resolved_regions.
   extern local function void check_readable();
 
   // Constrain the address targeted by the access
@@ -181,46 +109,21 @@ endclass
 
 function rram_ctrl_host_vseq::new(string name="");
   super.new(name);
+  m_resolved_regions = resolved_regions::type_id::create("m_resolved_regions");
 endfunction
 
 function void rram_ctrl_host_vseq::pre_randomize();
-  import rram_ctrl_reg_pkg::BytesPerPage;
-
-  region_edge_queue           edge_queue;
-  resolved_region_start_queue resolved_start_queue;
-
   if (m_ral == null) begin
     `uvm_fatal("no_ral", "Register model not set.")
   end
 
-  // Copy region information directly from the register configuration
+  m_resolved_regions.build(m_ral);
+
+  // Which regions are readable? Copy region information from the register configuration
   for (int unsigned i = 0; i < NumRegions; i++) begin
-    m_region_start_addrs[i] = m_ral.mp_region[i].base.get_mirrored_value() * BytesPerPage;
-    m_region_byte_sizes[i] = (m_ral.mp_region[i].size.get_mirrored_value() + 1) * BytesPerPage;
-    m_region_en[i] = (m_ral.mp_region_cfg[i].en.get_mirrored_value() == MuBi4True);
     m_region_rd_en[i] = (m_ral.mp_region_cfg[i].rd_en.get_mirrored_value() == MuBi4True);
   end
   m_default_region_rd_en = (m_ral.default_region.rd_en.get_mirrored_value() == MuBi4True);
-
-  // Get a queue of edges of regions, sorted by address.
-  edge_queue = get_enabled_region_edges();
-
-  // Get a queue of starts of resolved regions, sorted by address
-  resolved_start_queue = resolve_region_edges(edge_queue);
-
-  // "Integrate", defining regions between the resolved region edges
-  m_num_resolved_regions = 0;
-  m_resolved_start_addrs.delete();
-  m_resolved_end_addrs.delete();
-  m_resolved_mapping.delete();
-  for (int unsigned i = 0; i < resolved_start_queue.size() - 1; i++) begin
-    if (resolved_start_queue[i].enabled_regions) begin
-      m_num_resolved_regions++;
-      m_resolved_start_addrs.push_back(resolved_start_queue[i].addr);
-      m_resolved_end_addrs.push_back(resolved_start_queue[i + 1].addr);
-      m_resolved_mapping.push_back(region_ffs(resolved_start_queue[i].enabled_regions));
-    end
-  end
 
   // Check that there is at least one address that can be read
   check_readable();
@@ -239,43 +142,14 @@ function void rram_ctrl_host_vseq::do_print(uvm_printer printer);
 
   // Only print out the configuration inferred from registers under UVM_FULL
   if (uvm_report_enabled(UVM_FULL, UVM_INFO, "config")) begin
-    for (int unsigned i = 0; i < NumRegions; i++) begin
-      printer.print_field_int($sformatf("m_region_start_addrs[%0d]", i),
-                              m_region_start_addrs[i],
-                              $bits(uvm_reg_addr_t),
-                              UVM_HEX);
-    end
-    for (int unsigned i = 0; i < NumRegions; i++) begin
-      printer.print_field_int($sformatf("m_region_byte_sizes[%0d]", i),
-                              m_region_byte_sizes[i],
-                              $bits(uvm_reg_addr_t),
-                              UVM_HEX);
-    end
-    printer.print_field("m_region_en", m_region_en, NumRegions, UVM_BIN);
     printer.print_field("m_region_rd_en", m_region_rd_en, NumRegions, UVM_BIN);
     printer.print_field("m_default_region_rd_en", m_default_region_rd_en, 1, UVM_BIN);
-
-    printer.print_field_int("m_num_resolved_regions", m_num_resolved_regions, 32);
-    for (int unsigned i = 0; i < m_num_resolved_regions; i++) begin
-      printer.print_field_int($sformatf("m_resolved_mapping[%0d]", i),
-                              m_resolved_mapping[i],
-                              32,
-                              UVM_DEC);
-      printer.print_field_int($sformatf("m_resolved_start_addrs[%0d]", i),
-                              m_resolved_start_addrs[i],
-                              $bits(uvm_reg_addr_t),
-                              UVM_HEX);
-      printer.print_field_int($sformatf("m_resolved_end_addrs[%0d]", i),
-                              m_resolved_end_addrs[i],
-                              $bits(uvm_reg_addr_t),
-                              UVM_HEX);
-    end
+    printer.print_object("m_resolved_regions", m_resolved_regions);
   end
 endfunction
 
 task rram_ctrl_host_vseq::pre_start();
   if (m_host_sequencer == null) `uvm_fatal("no_sqr", "No sequencer for host_tl interface.")
-
   super.pre_start();
 endtask
 
@@ -311,95 +185,49 @@ function void rram_ctrl_host_vseq::set_host_sequencer(tl_sequencer sequencer);
   m_host_sequencer = sequencer;
 endfunction
 
-function rram_ctrl_host_vseq::region_edge_queue rram_ctrl_host_vseq::get_enabled_region_edges();
-  region_edge_t ret[$];
-
-  for (int unsigned i = 0; i < NumRegions; i++) begin
-    if (m_region_en[i] && m_region_byte_sizes[i]) begin
-      uvm_reg_addr_t lo_addr = m_region_start_addrs[i];
-      uvm_reg_addr_t hi_addr = lo_addr + m_region_byte_sizes[i];
-
-      ret.push_back('{addr: lo_addr, is_start: 1, region_idx: i});
-      ret.push_back('{addr: hi_addr, is_start: 0, region_idx: i});
-    end
-  end
-
-  ret.sort(r) with (r.addr);
-  return ret;
-endfunction
-
-function rram_ctrl_host_vseq::resolved_region_start_queue
-  rram_ctrl_host_vseq::resolve_region_edges(region_edge_queue edge_queue);
-
-  resolved_region_start_queue ret;
-  bit [NumRegions-1:0]        enabled;
-  uvm_reg_addr_t              cur_addr = '1;
-
-  foreach (edge_queue[i]) begin
-    if (edge_queue[i].addr == cur_addr) begin
-      enabled[edge_queue[i].region_idx] = edge_queue[i].is_start;
-    end else begin
-      // This edge is the first at a new address. If i > 0, the previous items were being collected
-      // at cur_addr. Now that we've moved on, report the change to enabled regions that happened at
-      // cur_addr.
-      if (i > 0) begin
-        ret.push_back('{addr: cur_addr, enabled_regions: enabled});
-      end
-
-      cur_addr = edge_queue[i].addr;
-      enabled[edge_queue[i].region_idx] = edge_queue[i].is_start;
-    end
-  end
-
-  ret.push_back('{addr: cur_addr, enabled_regions: enabled});
-
-  return ret;
-endfunction
-
-function int unsigned rram_ctrl_host_vseq::region_ffs(bit [NumRegions-1:0] enabled);
-  for (int unsigned i = 0; i < NumRegions; i++) begin
-    if (enabled[i]) return i;
-  end
-  `uvm_fatal("none_set", "None of the bits in enabled are set.")
-  return 0;
-endfunction
-
 function void rram_ctrl_host_vseq::check_readable();
   uvm_reg_addr_t first_otp_addr = OtpStartPage * rram_ctrl_reg_pkg::BytesPerPage;
 
   // Are there any resolved regions allowing reads that are enabled and contain addresses strictly
   // before the start of the OTP region? If so, there's a way to do a valid access.
-  for (int unsigned i = 0; i < m_num_resolved_regions; i++) begin
-    int unsigned idx = m_resolved_mapping[i];
-    if (m_region_rd_en[idx] && m_resolved_start_addrs[i] < first_otp_addr) return;
+  foreach (m_resolved_regions.m_resolved[i]) begin
+    int unsigned   region_idx = m_resolved_regions.m_resolved[i].m_region;
+    uvm_reg_addr_t start_addr = m_resolved_regions.m_resolved[i].m_start_addr;
+
+    if (m_region_rd_en[region_idx] && start_addr < first_otp_addr) return;
   end
 
   // If we get here then there aren't any enabled regions that would allow a host read. But maybe
   // there's a gap in the enabled regions and the default region allows read accesses?
   if (m_default_region_rd_en) begin
+    resolved_region prev, cur;
+
     // If there aren't any regions enabled, the whole data partition up to the start of the OTP
     // region is such a gap!
-    if (!m_num_resolved_regions) return;
+    if (!m_resolved_regions.m_resolved.size()) return;
 
     // If the first enabled region starts at a positive address, there's a gap beforehand.
-    if (m_resolved_start_addrs[0] > 0) return;
+    cur = m_resolved_regions.m_resolved[0];
+    if (cur.m_start_addr > 0) return;
 
-    for (int i = 1; i < m_num_resolved_regions; i++) begin
-      // The gap after resolved region i-1 starts at address m_resolved_end_addrs[i-1]. If that is
-      // strictly less than both m_resolved_start_addrs[i] and first_otp_addr, that gives an address
-      // that can be read.
-      if (m_resolved_end_addrs[i-1] < m_resolved_start_addrs[i] &&
-          m_resolved_end_addrs[i-1] < first_otp_addr) begin
+    for (int i = 1; i < m_resolved_regions.m_resolved.size(); i++) begin
+      // The gap after resolved region i-1 starts at address m_resolved[i-1].m_end_addr. If that is
+      // strictly less than both m_resolved[i].m_start_addr and first_otp_addr, this gives an
+      // address that can be read.
+      prev = cur;
+      cur =  m_resolved_regions.m_resolved[i];
+
+      if (prev.m_end_addr < cur.m_start_addr && prev.m_end_addr < first_otp_addr) begin
         return;
       end
     end
 
     // If we get here, the enabled regions were a contiguous block of addresses starting at zero.
     // But maybe there's a gap above the last resolved region before the start of the OTP region.
-    if (m_resolved_end_addrs[m_num_resolved_regions-1] < first_otp_addr) return;
+    if (cur.m_end_addr < first_otp_addr) return;
   end
 
-  // Note that this doesn't need to fatal. The sequence will still work but m_error will be
+  // Note that this doesn't need to be fatal. The sequence will still work but m_error will be
   // constrained to 1, which isn't really the design in this environment.
   `uvm_error("no_valid_access",
              {"There are no enabled regions that allow reads and the default region ",
@@ -436,33 +264,34 @@ constraint rram_ctrl_host_vseq::addr_c {
     m_use_default_region -> (m_error == !m_default_region_rd_en);
 
     if (m_use_default_region) {
-      foreach (m_resolved_start_addrs[i]) {
+      foreach (m_resolved_regions.m_resolved[i]) {
         // The access must start after the top of the resolved region, or the top byte of the access
         // must be before the start of the resolved region.
-        ((m_resolved_end_addrs[i] <= m_addr) ||
-         (m_addr + (1 << m_size) <= (m_resolved_start_addrs[i])));
+        ((m_resolved_regions.m_resolved[i].m_end_addr <= m_addr) ||
+         (m_addr + (1 << m_size) <= (m_resolved_regions.m_resolved[i].m_start_addr)));
       }
       m_resolved_region_idx == 0;
     } else {
       // Choose a valid index for a resolved region.
-      m_resolved_region_idx < m_num_resolved_regions;
+      m_resolved_region_idx < m_resolved_regions.m_resolved.size();
 
-      // The constraints below only make sense if m_num_resolved_regions is positive (because
+      // The constraints below only make sense if there is at least one resolved region (because
       // otherwise the previous constraint wouldn't be satisfiable). Qualify them with
-      // m_num_resolved_regions > 0 to make sure they don't look like they are addressing elements
-      // of empty queues.
-      if (m_num_resolved_regions > 0) {
+      // m_resolved_regions.m_resolved.size() > 0 to make sure they don't look like they are
+      // addressing elements of empty queues.
+      if (m_resolved_regions.m_resolved.size() > 0) {
 
         // Access to the region will cause an error if the targeted region's m_region_rd_en is
         // false. Make sure this matches m_error.
-        m_error == !m_region_rd_en[m_resolved_mapping[m_resolved_region_idx]];
+        m_error == !m_region_rd_en[m_resolved_regions.m_resolved[m_resolved_region_idx].m_region];
 
         // The address must be at least equal to the start of the resolved region
-        m_resolved_start_addrs[m_resolved_region_idx] <= m_addr;
+        m_resolved_regions.m_resolved[m_resolved_region_idx].m_start_addr <= m_addr;
 
         // The highest byte in the access must be before the end of the resolved region. This byte
         // has address m_addr + (1 << m_size) - 1.
-        m_addr + (1 << m_size) - 1 < m_resolved_end_addrs[m_resolved_region_idx];
+        (m_addr +
+         (1 << m_size) - 1) < m_resolved_regions.m_resolved[m_resolved_region_idx].m_end_addr;
       }
     }
   }
