@@ -29,6 +29,7 @@ package scan_role_pkg;
   parameter scan_role_e DioPadCc1ScanRole             = NoScan;
   parameter scan_role_e DioPadCc2ScanRole             = NoScan;
   parameter scan_role_e DioPadRramAnalogScanRole      = NoScan;
+  parameter scan_role_e DioPadAstMiscScanRole         = NoScan;
   parameter scan_role_e MioPadSpiHostD0ScanRole       = NoScan;
   parameter scan_role_e MioPadSpiHostD1ScanRole       = NoScan;
   parameter scan_role_e MioPadSpiHostD2ScanRole       = NoScan;

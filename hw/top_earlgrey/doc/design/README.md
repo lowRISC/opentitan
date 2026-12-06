@@ -660,6 +660,7 @@ The first EDN instance, `u_edn0` is intended to be configured to deliver entropy
 | 4    | CC1           | AVCC   | BidirTol     | manual            | ADC input 1                |
 | 5    | CC2           | AVCC   | BidirTol     | manual            | ADC input 2                |
 | 6    | RRAM_ANALOG   | VCC    | AnalogIn0    | manual            | RRAM analog test signal    |
+| 7    | AST_MISC      | VCC    | InputStd     | manual            | AST related test signal    |
 | 0    | SPI_HOST_D0   | VIOA   | BidirStr     | muxed             | SPI host data              |
 | 1    | SPI_HOST_D1   | VIOA   | BidirStr     | muxed             | SPI host data              |
 | 2    | SPI_HOST_D2   | VIOA   | BidirStr     | muxed             | SPI host data              |

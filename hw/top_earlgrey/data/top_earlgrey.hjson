@@ -1702,6 +1702,7 @@
       { name: 'CC1'             , type: 'BidirTol',     bank: 'AVCC', connection: 'manual', desc: 'ADC input 1', port_type: '`INOUT_AI'},
       { name: 'CC2'             , type: 'BidirTol',     bank: 'AVCC', connection: 'manual', desc: 'ADC input 2', port_type: '`INOUT_AI'},
       { name: 'RRAM_ANALOG'     , type: 'AnalogIn0',    bank: 'VCC' , connection: 'manual', desc: 'RRAM analog test signal'},
+      { name: 'AST_MISC'        , type: 'InputStd',     bank: 'VCC' , connection: 'manual', desc: 'AST related test signal'},
       // SPI
       { name: 'SPI_HOST_D0'     , type: 'BidirStr', bank: 'VIOA', connection: 'muxed', desc: 'SPI host data'},
       { name: 'SPI_HOST_D1'     , type: 'BidirStr', bank: 'VIOA', connection: 'muxed', desc: 'SPI host data'},
@@ -2190,6 +2191,7 @@
           'PORA_N',
           'CC1', 'CC2',
           'RRAM_ANALOG',
+          'AST_MISC',
           'USB_P', 'USB_N'
         ],
 
