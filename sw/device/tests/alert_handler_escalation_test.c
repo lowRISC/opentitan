@@ -165,11 +165,18 @@ bool test_main(void) {
   if (rst_info & kDifRstmgrResetInfoPor) {
     config_alert_handler();
 
-    // Initialize keymgr dpe with otp contents
-    CHECK_STATUS_OK(
-        keymgr_dpe_testutils_advance_state(&keymgr_dpe, &kCreatorIntKeyParams));
-    CHECK_STATUS_OK(
-        keymgr_dpe_testutils_advance_state(&keymgr_dpe, &kOwnerIntKeyParams));
+    // From reset, only load the root key; a second advance would be locked.
+    dif_keymgr_dpe_state_t keymgr_dpe_state;
+    CHECK_DIF_OK(dif_keymgr_dpe_get_state(&keymgr_dpe, &keymgr_dpe_state));
+    if (keymgr_dpe_state == kDifKeymgrDpeStateReset) {
+      CHECK_STATUS_OK(keymgr_dpe_testutils_initial_load_uds(&keymgr_dpe,
+                                                            &kInitialParams));
+    } else {
+      CHECK_STATUS_OK(keymgr_dpe_testutils_advance_state(
+          &keymgr_dpe, &kCreatorIntKeyParams));
+      CHECK_STATUS_OK(keymgr_dpe_testutils_advance_state(&keymgr_dpe,
+                                                         &kOwnerIntKeyParams));
+    }
 
     // DO NOT REMOVE, DV sync message
     LOG_INFO("Keymgr entered Init State");
