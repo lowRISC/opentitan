@@ -297,7 +297,7 @@ module i2c_controller_fsm import i2c_pkg::*;
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       pend_restart <= '0;
-    end else if (pend_restart && !host_enable_i) begin
+    end else if (pend_restart && (!host_enable_i || event_arbitration_lost_o)) begin
       pend_restart <= '0;
     end else if (req_restart) begin
       pend_restart <= 1'b1;
