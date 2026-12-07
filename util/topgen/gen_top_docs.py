@@ -28,7 +28,7 @@ def set_md_table_font_size(row, size):
 def create_pinout_table(top, c_helper, target):
     """Create the pinout table for a specific target and extract some stats"""
     header = [
-        "Pad Name", "Type", "Bank", "Connection", "Special Function",
+        "Pad Name", "Type", "Bank", "Connection", "Wakeup", "Special Function",
         "Pinmux Insel Constant / Muxed Output Index", "Description"
     ]
     table_rows = [set_md_table_font_size(header, "smaller")]
@@ -83,8 +83,13 @@ def create_pinout_table(top, c_helper, target):
         else:
             special_func = "-"
             desc = pad['desc']
+        # Only muxed and direct pads can be wakeup sources.
+        if pad['connection'] == 'manual':
+            wakeup = "-"
+        else:
+            wakeup = "yes" if pad.get('wakeup', False) else "no"
         row = [
-            pad['name'], pad['type'], pad['bank'], pad['connection'],
+            pad['name'], pad['type'], pad['bank'], pad['connection'], wakeup,
             special_func, insel + ' / ' + mio_out, desc
         ]
         table_rows.append(set_md_table_font_size(row, "smaller"))
