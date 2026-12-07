@@ -542,11 +542,12 @@ module lc_ctrl
       // THE RISK OF A BROKEN OTP MACRO. THIS WILL BE DISABLED VIA
       // SecVolatileRawUnlockEn AT COMPILETIME FOR PRODUCTION DEVICES.
       // ---------------------------------------------------------------
-      // In case of a volatile RAW unlock, this bit has to be cleared when the volatile
-      // unlock is followed by a real transition.
+      // After a volatile RAW unlock the controller accepts further transition commands, so this
+      // bit is cleared by each command. A successful volatile unlock sets trans_success_d in the
+      // cycle of its command, so the bit takes trans_success_d instead of 0.
       // ----------- VOLATILE_TEST_UNLOCKED CODE SECTION END -----------
-      if (SecVolatileRawUnlockEn && transition_cmd && !volatile_raw_unlock_q) begin
-        trans_success_q <= 1'b0;
+      if (SecVolatileRawUnlockEn && transition_cmd) begin
+        trans_success_q <= trans_success_d;
       end else begin
         trans_success_q <= trans_success_d | trans_success_q;
       end
