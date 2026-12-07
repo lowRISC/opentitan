@@ -3989,6 +3989,16 @@
                     '''
           resval:   "0",
         }
+        { bits:     "29",
+          name:     "TRANSFER_ERR_STAT",
+          desc:     "Transfer Error Status.",
+          resval:   "0"
+        }
+        { bits:     "28",
+          name:     "TRANSFER_ABORT_STAT",
+          desc:     "Transfer Abort Status.",
+          resval:   "0"
+        }
         { bits:     "19",
           name:     "TX3_DESC_READY_STAT",
           desc:     '''Target 3 Tx Descriptor Queue Ready Status.
@@ -4018,28 +4028,28 @@
           resval:   "0"
         }
         { bits:     "11",
-          name:     "TX3_THLD_STAT",
+          name:     "TX3_BUF_THLD_STAT",
           desc:     '''Target 3 Tx Data Buffer Threshold Status.
                     Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.
                     '''
           resval:   "0"
         }
         { bits:     "10",
-          name:     "TX2_THLD_STAT",
+          name:     "TX2_BUF_THLD_STAT",
           desc:     '''Target 2 Tx Data Buffer Threshold Status.
                     Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.
                     '''
           resval:   "0"
         }
         { bits:     "9",
-          name:     "TX1_THLD_STAT",
+          name:     "TX1_BUF_THLD_STAT",
           desc:     '''Target 1 Tx Data Buffer Threshold Status.
                     Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.
                     '''
           resval:   "0"
         }
         { bits:     "8",
-          name:     "TX0_THLD_STAT",
+          name:     "TX0_BUF_THLD_STAT",
           desc:     '''Target 0 Tx Data Buffer Threshold Status.
                     Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.
                     '''
@@ -4050,34 +4060,29 @@
           desc:     "Asynchronous Event Queue Overflow Status.",
           resval:   "0"
         }
-        { bits:     "6",
-          name:     "RX_BUFFER_OVF_STAT",
+        { bits:     "5",
+          name:     "RX_BUF_OVF_STAT",
           desc:     "Rx Data Buffer Overflow Status.",
           resval:   "0"
         }
-        { bits:     "5",
+        { bits:     "4",
           name:     "RX_DESC_OVF_STAT",
           desc:     "Rx Desc Queue Overflow Status.",
           resval:   "0"
         }
-        { bits:     "4",
-          name:     "TRANSFER_ERR_STAT",
-          desc:     "Transfer Error Status.",
-          resval:   "0"
-        }
         { bits:     "3",
-          name:     "TRANSFER_ABORT_STAT",
-          desc:     "Transfer Abort Status.",
-          resval:   "0"
-        }
-        { bits:     "2",
           name:     "ASYNC_EVT_READY_STAT",
           desc:     "Asynchronous Event Queue Ready Status.",
           resval:   "0"
         }
-        { bits:     "1",
+        { bits:     "2",
           name:     "IBI_STATUS_THLD_STAT",
           desc:     "IBI Status Threshold Status.",
+          resval:   "0"
+        }
+        { bits:     "1",
+          name:     "RX_BUF_THLD_STAT",
+          desc:     "Rx Data Buffer Threshold Status.",
           resval:   "0"
         }
         { bits:     "0",
@@ -4103,6 +4108,16 @@
           desc:   "Target Internal Error Status Enable.",
           resval: "0",
         }
+        { bits:   "29",
+          name:   "TRANSFER_ERR_STAT_EN",
+          desc:   "Transfer Error Status Enable.",
+          resval: "0"
+        }
+        { bits:   "28",
+          name:   "TRANSFER_ABORT_STAT_EN",
+          desc:   "Transfer Abort Status Enable.",
+          resval: "0"
+        }
         { bits:   "19",
           name:   "TX3_DESC_READY_STAT_EN",
           desc:   "Target 3 Tx Descriptor Queue Ready Status Enable.",
@@ -4124,22 +4139,22 @@
           resval: "0"
         }
         { bits:   "11",
-          name:   "TX3_THLD_STAT_EN",
+          name:   "TX3_BUF_THLD_STAT_EN",
           desc:   "Target 3 Tx Data Buffer Threshold Status Enable.",
           resval: "0"
         }
         { bits:   "10",
-          name:   "TX2_THLD_STAT_EN",
+          name:   "TX2_BUF_THLD_STAT_EN",
           desc:   "Target 2 Tx Data Buffer Threshold Status Enable.",
           resval: "0"
         }
         { bits:   "9",
-          name:   "TX1_THLD_STAT_EN",
+          name:   "TX1_BUF_THLD_STAT_EN",
           desc:   "Target 1 Tx Data Buffer Threshold Status Enable.",
           resval: "0"
         }
         { bits:   "8",
-          name:   "TX0_THLD_STAT_EN",
+          name:   "TX0_BUF_THLD_STAT_EN",
           desc:   "Target 0 Tx Data Buffer Threshold Status Enable.",
           resval: "0"
         }
@@ -4148,35 +4163,29 @@
           desc:   "Asynchronous Event Queue Overflow Status Enable.",
           resval: "0"
         }
-        { bits:   "6",
-          name:   "RX_BUFFER_OVF_STAT_EN",
+        { bits:   "5",
+          name:   "RX_BUF_OVF_STAT_EN",
           desc:   "Rx Data Buffer Overflow Status Enable.",
           resval: "0"
         }
-        { bits:   "5",
+        { bits:   "4",
           name:   "RX_DESC_OVF_STAT_EN",
           desc:   "Rx Desc Queue Overflow Status Enable.",
           resval: "0"
         }
-        { bits:   "4",
-          name:   "TRANSFER_ERR_STAT_EN",
-          desc:   "Transfer Error Status Enable.",
-          resval: "0"
-        }
         { bits:   "3",
-          name:   "TRANSFER_ABORT_STAT_EN",
-          desc:   "Transfer Abort Status Enable.",
-          resval: "0"
-        }
-        { bits:   "2",
           name:   "ASYNC_EVT_READY_STAT_EN",
           desc:   "Asynchronous Event Queue Ready Status Enable.",
           resval: "0"
         }
-        { bits:   "1",
+        { bits:   "2",
           name:   "IBI_STATUS_THLD_STAT_EN",
           desc:   "IBI Status Threshold Status Enable.",
           resval: "0"
+        }
+        { bits:   "1",
+          name:   "RX_BUF_THLD_STAT_EN",
+          desc:   "Rx Data Buffer Threshold Status Enable.",
         }
         { bits:   "0",
           name:   "RX_DESC_READY_STAT_EN",
@@ -4201,6 +4210,16 @@
           desc:   "Target Internal Error Signal Enable.",
           resval: "0",
         }
+        { bits:   "29",
+          name:   "TRANSFER_ERR_SIGNAL_EN",
+          desc:   "Transfer Error Signal Enable.",
+          resval: "0"
+        }
+        { bits:   "28",
+          name:   "TRANSFER_ABORT_SIGNAL_EN",
+          desc:   "Transfer Abort Signal Enable.",
+          resval: "0"
+        }
         { bits:   "19",
           name:   "TX3_DESC_READY_SIGNAL_EN",
           desc:   "Target 3 Tx Descriptor Queue Ready Signal Enable.",
@@ -4222,22 +4241,22 @@
           resval: "0"
         }
         { bits:   "11",
-          name:   "TX3_THLD_SIGNAL_EN",
+          name:   "TX3_BUF_THLD_SIGNAL_EN",
           desc:   "Target 3 Tx Data Buffer Threshold Signal Enable.",
           resval: "0"
         }
         { bits:   "10",
-          name:   "TX2_THLD_SIGNAL_EN",
+          name:   "TX2_BUF_THLD_SIGNAL_EN",
           desc:   "Target 2 Tx Data Buffer Threshold Signal Enable.",
           resval: "0"
         }
         { bits:   "9",
-          name:   "TX1_THLD_SIGNAL_EN",
+          name:   "TX1_BUF_THLD_SIGNAL_EN",
           desc:   "Target 1 Tx Data Buffer Threshold Signal Enable.",
           resval: "0"
         }
         { bits:   "8",
-          name:   "TX0_THLD_SIGNAL_EN",
+          name:   "TX0_BUF_THLD_SIGNAL_EN",
           desc:   "Target 0 Tx Data Buffer Threshold Signal Enable.",
           resval: "0"
         }
@@ -4246,34 +4265,29 @@
           desc:   "Asynchronous Event Queue Overflow Signal Enable.",
           resval: "0"
         }
-        { bits:   "6",
-          name:   "RX_BUFFER_OVF_SIGNAL_EN",
+        { bits:   "5",
+          name:   "RX_BUF_OVF_SIGNAL_EN",
           desc:   "Rx Data Buffer Overflow Signal Enable.",
           resval: "0"
         }
-        { bits:   "5",
+        { bits:   "4",
           name:   "RX_DESC_OVF_SIGNAL_EN",
           desc:   "Rx Desc Queue Overflow Signal Enable.",
           resval: "0"
         }
-        { bits:   "4",
-          name:   "TRANSFER_ERR_SIGNAL_EN",
-          desc:   "Transfer Error Signal Enable.",
-          resval: "0"
-        }
         { bits:   "3",
-          name:   "TRANSFER_ABORT_SIGNAL_EN",
-          desc:   "Transfer Abort Signal Enable.",
-          resval: "0"
-        }
-        { bits:   "2",
           name:   "ASYNC_EVT_READY_SIGNAL_EN",
           desc:   "Asynchronous Event Queue Ready Signal Enable.",
           resval: "0"
         }
-        { bits:   "1",
+        { bits:   "2",
           name:   "IBI_STATUS_THLD_SIGNAL_EN",
           desc:   "IBI Status Threshold Signal Enable.",
+          resval: "0"
+        }
+        { bits:   "1",
+          name:   "RX_BUF_THLD_SIGNAL_EN",
+          desc:   "Rx Data Buffer Threshold Signal Enable.",
           resval: "0"
         }
         { bits:   "0",
@@ -4300,6 +4314,16 @@
           desc:   "Force Target Internal Error.",
           resval: "0",
         }
+        { bits:   "29",
+          name:   "TRANSFER_ERR_FORCE",
+          desc:   "Force Transfer Error.",
+          resval: "0"
+        }
+        { bits:   "28",
+          name:   "TRANSFER_ABORT_FORCE",
+          desc:   "Force Transfer Abort.",
+          resval: "0"
+        }
         { bits:   "19",
           name:   "TX3_DESC_READY_FORCE",
           desc:   "Force Target 3 Tx Descriptor Queue Ready.",
@@ -4321,22 +4345,22 @@
           resval: "0"
         }
         { bits:   "11",
-          name:   "TX3_THLD_FORCE",
+          name:   "TX3_BUF_THLD_FORCE",
           desc:   "Force Target 3 Tx Data Buffer Threshold.",
           resval: "0"
         }
         { bits:   "10",
-          name:   "TX2_THLD_FORCE",
+          name:   "TX2_BUF_THLD_FORCE",
           desc:   "Force Target 2 Tx Data Buffer Threshold.",
           resval: "0"
         }
         { bits:   "9",
-          name:   "TX1_THLD_FORCE",
+          name:   "TX1_BUF_THLD_FORCE",
           desc:   "Force Target 1 Tx Data Buffer Threshold.",
           resval: "0"
         }
         { bits:   "8",
-          name:   "TX0_THLD_FORCE",
+          name:   "TX0_BUF_THLD_FORCE",
           desc:   "Force Target 0 Tx Data Buffer Threshold.",
           resval: "0"
         }
@@ -4345,34 +4369,29 @@
           desc:   "Force Asynchronous Event Queue Overflow.",
           resval: "0"
         }
-        { bits:   "6",
-          name:   "RX_BUFFER_OVF_FORCE",
+        { bits:   "5",
+          name:   "RX_BUF_OVF_FORCE",
           desc:   "Force Rx Data Buffer Overflow.",
           resval: "0"
         }
-        { bits:   "5",
+        { bits:   "4",
           name:   "RX_DESC_OVF_FORCE",
           desc:   "Force Rx Desc Queue Overflow.",
           resval: "0"
         }
-        { bits:   "4",
-          name:   "TRANSFER_ERR_FORCE",
-          desc:   "Force Transfer Error.",
-          resval: "0"
-        }
         { bits:   "3",
-          name:   "TRANSFER_ABORT_FORCE",
-          desc:   "Force Transfer Abort.",
-          resval: "0"
-        }
-        { bits:   "2",
           name:   "ASYNC_EVT_READY_FORCE",
           desc:   "Force Asynchronous Event Queue Ready.",
           resval: "0"
         }
-        { bits:   "1",
+        { bits:   "2",
           name:   "IBI_THLD_FORCE",
           desc:   "Force IBI Status Threshold.",
+          resval: "0"
+        }
+        { bits:   "1",
+          name:   "RX_BUF_THLD_FORCE",
+          desc:   "Force Rx Data Buffer Threshold.",
           resval: "0"
         }
         { bits:   "0",
@@ -4665,17 +4684,26 @@
         { bits:   "30:28",
           name:   "RX_START_THLD",
           desc:   '''Receive Start Threshold in DWORDs.
-                  Wait until there are at least 2^(N+1) DWORD available before accepting a Private Write transfer.
+                  Wait until there are at least 2^N DWORDs of free space before accepting a Private Write transfer.
                   If the Active Controller attempts to perform a write transfer when this condition is not met, it will be NACKed.
+                  0: Do not raise any interrupts.
                   '''
-          resval: "1"
+          resval: "2"
+        }
+        { bits:   "27:24",
+          name:   "RX_BUF_THLD",
+          desc:   '''Receive Buffer Threshold.
+                  Interrupt triggers when there are at least 2^N Rx Buffer DWORDs of data available.
+                  0: Do not raise any interrupts.
+                  ''',
+          resval: "4"
         }
         { bits:   "11:0",
           name:   "RX_SEGMENT_SIZE",
           desc:   '''Maximum length of received data segment, minus 1.
                   Received data is divided into DWORDs of no more than the maximum length.
                   '''
-          resval: "1"
+          resval: "127"
         }
       ]
     }

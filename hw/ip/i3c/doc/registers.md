@@ -2958,140 +2958,148 @@ Target Transaction Interface Extended Capability Header
 Target Interrupt Status.
 - Offset: `0x314`
 - Reset default: `0x0`
-- Reset mask: `0xc00f0fff`
+- Reset mask: `0xf00f0fbf`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "RX_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "IBI_STATUS_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "ASYNC_EVT_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TRANSFER_ABORT_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TRANSFER_ERR_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "RX_DESC_OVF_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "RX_BUFFER_OVF_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "ASYNC_EVT_OVF_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX0_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX1_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX2_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX3_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX1_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX2_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX3_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 10}, {"name": "INTERNAL_ERR_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TE_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 220}}
+{"reg": [{"name": "RX_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "RX_BUF_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "IBI_STATUS_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "ASYNC_EVT_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "RX_DESC_OVF_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "RX_BUF_OVF_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 1}, {"name": "ASYNC_EVT_OVF_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX0_BUF_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX1_BUF_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX2_BUF_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX3_BUF_THLD_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX1_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX2_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TX3_DESC_READY_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 8}, {"name": "TRANSFER_ABORT_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TRANSFER_ERR_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "INTERNAL_ERR_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "TE_STAT", "bits": 1, "attr": ["ro"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 220}}
 ```
 
 |  Bits  |  Type  |  Reset  | Name                 | Description                                                                                                                                                                                                                                       |
 |:------:|:------:|:-------:|:---------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 |   31   |   ro   |   0x0   | TE_STAT              | Target Error Status.                                                                                                                                                                                                                              |
 |   30   |   ro   |   0x0   | INTERNAL_ERR_STAT    | Target Internal Error Status. Asserted when the Target logic encounters an unrecoverable internal error. To resume operation, software must reset the Target logic using `TARG_CONTROL.SW_RESET`, and all Virtual Targets are therefore affected. |
-| 29:20  |        |         |                      | Reserved                                                                                                                                                                                                                                          |
+|   29   |   ro   |   0x0   | TRANSFER_ERR_STAT    | Transfer Error Status.                                                                                                                                                                                                                            |
+|   28   |   ro   |   0x0   | TRANSFER_ABORT_STAT  | Transfer Abort Status.                                                                                                                                                                                                                            |
+| 27:20  |        |         |                      | Reserved                                                                                                                                                                                                                                          |
 |   19   |   ro   |   0x0   | TX3_DESC_READY_STAT  | Target 3 Tx Descriptor Queue Ready Status. Asserted when the Tx Descriptor Queue has at least the requested amount of space, see `TARG_TX_THLD_CTRL.TX_DESC_EMPTY_THLD`.                                                                          |
 |   18   |   ro   |   0x0   | TX2_DESC_READY_STAT  | Target 2 Tx Descriptor Queue Ready Status. Asserted when the Tx Descriptor Queue has at least the requested amount of space, see `TARG_TX_THLD_CTRL.TX_DESC_EMPTY_THLD`.                                                                          |
 |   17   |   ro   |   0x0   | TX1_DESC_READY_STAT  | Target 1 Tx Descriptor Queue Ready Status. Asserted when the Tx Descriptor Queue has at least the requested amount of space, see `TARG_TX_THLD_CTRL.TX_DESC_EMPTY_THLD`.                                                                          |
 |   16   |   ro   |   0x0   | TX0_DESC_READY_STAT  | Target 0 Tx Descriptor Queue Ready Status. Asserted when the Tx Descriptor Queue has at least the requested amount of space, see `TARG_TX_THLD_CTRL.TX_DESC_EMPTY_THLD`.                                                                          |
 | 15:12  |        |         |                      | Reserved                                                                                                                                                                                                                                          |
-|   11   |   ro   |   0x0   | TX3_THLD_STAT        | Target 3 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
-|   10   |   ro   |   0x0   | TX2_THLD_STAT        | Target 2 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
-|   9    |   ro   |   0x0   | TX1_THLD_STAT        | Target 1 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
-|   8    |   ro   |   0x0   | TX0_THLD_STAT        | Target 0 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
+|   11   |   ro   |   0x0   | TX3_BUF_THLD_STAT    | Target 3 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
+|   10   |   ro   |   0x0   | TX2_BUF_THLD_STAT    | Target 2 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
+|   9    |   ro   |   0x0   | TX1_BUF_THLD_STAT    | Target 1 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
+|   8    |   ro   |   0x0   | TX0_BUF_THLD_STAT    | Target 0 Tx Data Buffer Threshold Status. Asserted when the requested amount of space is available in the Tx Data Buffer, see `TARG_TX_THLD_CTRL.TX_BUF_FREE_THLD`.                                                                               |
 |   7    |   ro   |   0x0   | ASYNC_EVT_OVF_STAT   | Asynchronous Event Queue Overflow Status.                                                                                                                                                                                                         |
-|   6    |   ro   |   0x0   | RX_BUFFER_OVF_STAT   | Rx Data Buffer Overflow Status.                                                                                                                                                                                                                   |
-|   5    |   ro   |   0x0   | RX_DESC_OVF_STAT     | Rx Desc Queue Overflow Status.                                                                                                                                                                                                                    |
-|   4    |   ro   |   0x0   | TRANSFER_ERR_STAT    | Transfer Error Status.                                                                                                                                                                                                                            |
-|   3    |   ro   |   0x0   | TRANSFER_ABORT_STAT  | Transfer Abort Status.                                                                                                                                                                                                                            |
-|   2    |   ro   |   0x0   | ASYNC_EVT_READY_STAT | Asynchronous Event Queue Ready Status.                                                                                                                                                                                                            |
-|   1    |   ro   |   0x0   | IBI_STATUS_THLD_STAT | IBI Status Threshold Status.                                                                                                                                                                                                                      |
+|   6    |        |         |                      | Reserved                                                                                                                                                                                                                                          |
+|   5    |   ro   |   0x0   | RX_BUF_OVF_STAT      | Rx Data Buffer Overflow Status.                                                                                                                                                                                                                   |
+|   4    |   ro   |   0x0   | RX_DESC_OVF_STAT     | Rx Desc Queue Overflow Status.                                                                                                                                                                                                                    |
+|   3    |   ro   |   0x0   | ASYNC_EVT_READY_STAT | Asynchronous Event Queue Ready Status.                                                                                                                                                                                                            |
+|   2    |   ro   |   0x0   | IBI_STATUS_THLD_STAT | IBI Status Threshold Status.                                                                                                                                                                                                                      |
+|   1    |   ro   |   0x0   | RX_BUF_THLD_STAT     | Rx Data Buffer Threshold Status.                                                                                                                                                                                                                  |
 |   0    |   ro   |   0x0   | RX_DESC_READY_STAT   | Rx Descriptor Queue Ready Status.                                                                                                                                                                                                                 |
 
 ## TARG_INTR_STATUS_ENABLE
 Target Interrupt Status Enable.
 - Offset: `0x318`
 - Reset default: `0x0`
-- Reset mask: `0xc00f0fff`
+- Reset mask: `0xf00f0fbf`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "RX_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "IBI_STATUS_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "ASYNC_EVT_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TRANSFER_ABORT_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TRANSFER_ERR_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_DESC_OVF_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_BUFFER_OVF_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "ASYNC_EVT_OVF_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX0_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 10}, {"name": "INTERNAL_ERR_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TE_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 250}}
+{"reg": [{"name": "RX_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_BUF_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "IBI_STATUS_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "ASYNC_EVT_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_DESC_OVF_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_BUF_OVF_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 1}, {"name": "ASYNC_EVT_OVF_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX0_BUF_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_BUF_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_BUF_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_BUF_THLD_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_DESC_READY_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 8}, {"name": "TRANSFER_ABORT_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TRANSFER_ERR_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "INTERNAL_ERR_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TE_STAT_EN", "bits": 1, "attr": ["rw"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 250}}
 ```
 
 |  Bits  |  Type  |  Reset  | Name                    | Description                                       |
 |:------:|:------:|:-------:|:------------------------|:--------------------------------------------------|
 |   31   |   rw   |   0x0   | TE_STAT_EN              | Target Error Status Enable.                       |
 |   30   |   rw   |   0x0   | INTERNAL_ERR_STAT_EN    | Target Internal Error Status Enable.              |
-| 29:20  |        |         |                         | Reserved                                          |
+|   29   |   rw   |   0x0   | TRANSFER_ERR_STAT_EN    | Transfer Error Status Enable.                     |
+|   28   |   rw   |   0x0   | TRANSFER_ABORT_STAT_EN  | Transfer Abort Status Enable.                     |
+| 27:20  |        |         |                         | Reserved                                          |
 |   19   |   rw   |   0x0   | TX3_DESC_READY_STAT_EN  | Target 3 Tx Descriptor Queue Ready Status Enable. |
 |   18   |   rw   |   0x0   | TX2_DESC_READY_STAT_EN  | Target 2 Tx Descriptor Queue Ready Status Enable. |
 |   17   |   rw   |   0x0   | TX1_DESC_READY_STAT_EN  | Target 1 Tx Descriptor Queue Ready Status Enable. |
 |   16   |   rw   |   0x0   | TX0_DESC_READY_STAT_EN  | Target 0 Tx Descriptor Queue Ready Status Enable. |
 | 15:12  |        |         |                         | Reserved                                          |
-|   11   |   rw   |   0x0   | TX3_THLD_STAT_EN        | Target 3 Tx Data Buffer Threshold Status Enable.  |
-|   10   |   rw   |   0x0   | TX2_THLD_STAT_EN        | Target 2 Tx Data Buffer Threshold Status Enable.  |
-|   9    |   rw   |   0x0   | TX1_THLD_STAT_EN        | Target 1 Tx Data Buffer Threshold Status Enable.  |
-|   8    |   rw   |   0x0   | TX0_THLD_STAT_EN        | Target 0 Tx Data Buffer Threshold Status Enable.  |
+|   11   |   rw   |   0x0   | TX3_BUF_THLD_STAT_EN    | Target 3 Tx Data Buffer Threshold Status Enable.  |
+|   10   |   rw   |   0x0   | TX2_BUF_THLD_STAT_EN    | Target 2 Tx Data Buffer Threshold Status Enable.  |
+|   9    |   rw   |   0x0   | TX1_BUF_THLD_STAT_EN    | Target 1 Tx Data Buffer Threshold Status Enable.  |
+|   8    |   rw   |   0x0   | TX0_BUF_THLD_STAT_EN    | Target 0 Tx Data Buffer Threshold Status Enable.  |
 |   7    |   rw   |   0x0   | ASYNC_EVT_OVF_STAT_EN   | Asynchronous Event Queue Overflow Status Enable.  |
-|   6    |   rw   |   0x0   | RX_BUFFER_OVF_STAT_EN   | Rx Data Buffer Overflow Status Enable.            |
-|   5    |   rw   |   0x0   | RX_DESC_OVF_STAT_EN     | Rx Desc Queue Overflow Status Enable.             |
-|   4    |   rw   |   0x0   | TRANSFER_ERR_STAT_EN    | Transfer Error Status Enable.                     |
-|   3    |   rw   |   0x0   | TRANSFER_ABORT_STAT_EN  | Transfer Abort Status Enable.                     |
-|   2    |   rw   |   0x0   | ASYNC_EVT_READY_STAT_EN | Asynchronous Event Queue Ready Status Enable.     |
-|   1    |   rw   |   0x0   | IBI_STATUS_THLD_STAT_EN | IBI Status Threshold Status Enable.               |
+|   6    |        |         |                         | Reserved                                          |
+|   5    |   rw   |   0x0   | RX_BUF_OVF_STAT_EN      | Rx Data Buffer Overflow Status Enable.            |
+|   4    |   rw   |   0x0   | RX_DESC_OVF_STAT_EN     | Rx Desc Queue Overflow Status Enable.             |
+|   3    |   rw   |   0x0   | ASYNC_EVT_READY_STAT_EN | Asynchronous Event Queue Ready Status Enable.     |
+|   2    |   rw   |   0x0   | IBI_STATUS_THLD_STAT_EN | IBI Status Threshold Status Enable.               |
+|   1    |   rw   |   0x0   | RX_BUF_THLD_STAT_EN     | Rx Data Buffer Threshold Status Enable.           |
 |   0    |   rw   |   0x0   | RX_DESC_READY_STAT_EN   | Rx Descriptor Queue Ready Status Enable.          |
 
 ## TARG_INTR_SIGNAL_ENABLE
 Target Interrupt Signal Enable.
 - Offset: `0x31c`
 - Reset default: `0x0`
-- Reset mask: `0xc00f0fff`
+- Reset mask: `0xf00f0fbf`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "RX_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "IBI_STATUS_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "ASYNC_EVT_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TRANSFER_ABORT_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TRANSFER_ERR_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_DESC_OVF_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_BUFFER_OVF_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "ASYNC_EVT_OVF_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX0_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 10}, {"name": "INTERNAL_ERR_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TE_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 270}}
+{"reg": [{"name": "RX_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_BUF_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "IBI_STATUS_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "ASYNC_EVT_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_DESC_OVF_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "RX_BUF_OVF_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 1}, {"name": "ASYNC_EVT_OVF_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX0_BUF_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_BUF_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_BUF_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_BUF_THLD_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX1_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX2_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TX3_DESC_READY_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 8}, {"name": "TRANSFER_ABORT_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TRANSFER_ERR_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "INTERNAL_ERR_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "TE_SIGNAL_EN", "bits": 1, "attr": ["rw"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 270}}
 ```
 
 |  Bits  |  Type  |  Reset  | Name                      | Description                                       |
 |:------:|:------:|:-------:|:--------------------------|:--------------------------------------------------|
 |   31   |   rw   |   0x0   | TE_SIGNAL_EN              | Target Error Signal Enable.                       |
 |   30   |   rw   |   0x0   | INTERNAL_ERR_SIGNAL_EN    | Target Internal Error Signal Enable.              |
-| 29:20  |        |         |                           | Reserved                                          |
+|   29   |   rw   |   0x0   | TRANSFER_ERR_SIGNAL_EN    | Transfer Error Signal Enable.                     |
+|   28   |   rw   |   0x0   | TRANSFER_ABORT_SIGNAL_EN  | Transfer Abort Signal Enable.                     |
+| 27:20  |        |         |                           | Reserved                                          |
 |   19   |   rw   |   0x0   | TX3_DESC_READY_SIGNAL_EN  | Target 3 Tx Descriptor Queue Ready Signal Enable. |
 |   18   |   rw   |   0x0   | TX2_DESC_READY_SIGNAL_EN  | Target 2 Tx Descriptor Queue Ready Signal Enable. |
 |   17   |   rw   |   0x0   | TX1_DESC_READY_SIGNAL_EN  | Target 1 Tx Descriptor Queue Ready Signal Enable. |
 |   16   |   rw   |   0x0   | TX0_DESC_READY_SIGNAL_EN  | Target 0 Tx Descriptor Queue Ready Signal Enable. |
 | 15:12  |        |         |                           | Reserved                                          |
-|   11   |   rw   |   0x0   | TX3_THLD_SIGNAL_EN        | Target 3 Tx Data Buffer Threshold Signal Enable.  |
-|   10   |   rw   |   0x0   | TX2_THLD_SIGNAL_EN        | Target 2 Tx Data Buffer Threshold Signal Enable.  |
-|   9    |   rw   |   0x0   | TX1_THLD_SIGNAL_EN        | Target 1 Tx Data Buffer Threshold Signal Enable.  |
-|   8    |   rw   |   0x0   | TX0_THLD_SIGNAL_EN        | Target 0 Tx Data Buffer Threshold Signal Enable.  |
+|   11   |   rw   |   0x0   | TX3_BUF_THLD_SIGNAL_EN    | Target 3 Tx Data Buffer Threshold Signal Enable.  |
+|   10   |   rw   |   0x0   | TX2_BUF_THLD_SIGNAL_EN    | Target 2 Tx Data Buffer Threshold Signal Enable.  |
+|   9    |   rw   |   0x0   | TX1_BUF_THLD_SIGNAL_EN    | Target 1 Tx Data Buffer Threshold Signal Enable.  |
+|   8    |   rw   |   0x0   | TX0_BUF_THLD_SIGNAL_EN    | Target 0 Tx Data Buffer Threshold Signal Enable.  |
 |   7    |   rw   |   0x0   | ASYNC_EVT_OVF_SIGNAL_EN   | Asynchronous Event Queue Overflow Signal Enable.  |
-|   6    |   rw   |   0x0   | RX_BUFFER_OVF_SIGNAL_EN   | Rx Data Buffer Overflow Signal Enable.            |
-|   5    |   rw   |   0x0   | RX_DESC_OVF_SIGNAL_EN     | Rx Desc Queue Overflow Signal Enable.             |
-|   4    |   rw   |   0x0   | TRANSFER_ERR_SIGNAL_EN    | Transfer Error Signal Enable.                     |
-|   3    |   rw   |   0x0   | TRANSFER_ABORT_SIGNAL_EN  | Transfer Abort Signal Enable.                     |
-|   2    |   rw   |   0x0   | ASYNC_EVT_READY_SIGNAL_EN | Asynchronous Event Queue Ready Signal Enable.     |
-|   1    |   rw   |   0x0   | IBI_STATUS_THLD_SIGNAL_EN | IBI Status Threshold Signal Enable.               |
+|   6    |        |         |                           | Reserved                                          |
+|   5    |   rw   |   0x0   | RX_BUF_OVF_SIGNAL_EN      | Rx Data Buffer Overflow Signal Enable.            |
+|   4    |   rw   |   0x0   | RX_DESC_OVF_SIGNAL_EN     | Rx Desc Queue Overflow Signal Enable.             |
+|   3    |   rw   |   0x0   | ASYNC_EVT_READY_SIGNAL_EN | Asynchronous Event Queue Ready Signal Enable.     |
+|   2    |   rw   |   0x0   | IBI_STATUS_THLD_SIGNAL_EN | IBI Status Threshold Signal Enable.               |
+|   1    |   rw   |   0x0   | RX_BUF_THLD_SIGNAL_EN     | Rx Data Buffer Threshold Signal Enable.           |
 |   0    |   rw   |   0x0   | RX_DESC_READY_SIGNAL_EN   | Rx Descriptor Queue Ready Signal Enable.          |
 
 ## TARG_INTR_FORCE
 Target Interrupt Force.
 - Offset: `0x320`
 - Reset default: `0x0`
-- Reset mask: `0xc00f0fff`
+- Reset mask: `0xf00f0fbf`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "RX_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "IBI_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "ASYNC_EVT_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TRANSFER_ABORT_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TRANSFER_ERR_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "RX_DESC_OVF_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "RX_BUFFER_OVF_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "ASYNC_EVT_OVF_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX0_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX1_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX2_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX3_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX1_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX2_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX3_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 10}, {"name": "INTERNAL_ERR_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TE_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 230}}
+{"reg": [{"name": "RX_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "RX_BUF_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "IBI_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "ASYNC_EVT_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "RX_DESC_OVF_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "RX_BUF_OVF_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 1}, {"name": "ASYNC_EVT_OVF_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX0_BUF_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX1_BUF_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX2_BUF_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX3_BUF_THLD_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 4}, {"name": "TX0_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX1_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX2_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TX3_DESC_READY_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 8}, {"name": "TRANSFER_ABORT_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TRANSFER_ERR_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "INTERNAL_ERR_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "TE_FORCE", "bits": 1, "attr": ["wo"], "rotate": -90}], "config": {"lanes": 1, "fontsize": 10, "vspace": 230}}
 ```
 
 |  Bits  |  Type  |  Reset  | Name                  | Description                               |
 |:------:|:------:|:-------:|:----------------------|:------------------------------------------|
 |   31   |   wo   |   0x0   | TE_FORCE              | Force Target Error.                       |
 |   30   |   wo   |   0x0   | INTERNAL_ERR_FORCE    | Force Target Internal Error.              |
-| 29:20  |        |         |                       | Reserved                                  |
+|   29   |   wo   |   0x0   | TRANSFER_ERR_FORCE    | Force Transfer Error.                     |
+|   28   |   wo   |   0x0   | TRANSFER_ABORT_FORCE  | Force Transfer Abort.                     |
+| 27:20  |        |         |                       | Reserved                                  |
 |   19   |   wo   |   0x0   | TX3_DESC_READY_FORCE  | Force Target 3 Tx Descriptor Queue Ready. |
 |   18   |   wo   |   0x0   | TX2_DESC_READY_FORCE  | Force Target 2 Tx Descriptor Queue Ready. |
 |   17   |   wo   |   0x0   | TX1_DESC_READY_FORCE  | Force Target 1 Tx Descriptor Queue Ready. |
 |   16   |   wo   |   0x0   | TX0_DESC_READY_FORCE  | Force Target 0 Tx Descriptor Queue Ready. |
 | 15:12  |        |         |                       | Reserved                                  |
-|   11   |   wo   |   0x0   | TX3_THLD_FORCE        | Force Target 3 Tx Data Buffer Threshold.  |
-|   10   |   wo   |   0x0   | TX2_THLD_FORCE        | Force Target 2 Tx Data Buffer Threshold.  |
-|   9    |   wo   |   0x0   | TX1_THLD_FORCE        | Force Target 1 Tx Data Buffer Threshold.  |
-|   8    |   wo   |   0x0   | TX0_THLD_FORCE        | Force Target 0 Tx Data Buffer Threshold.  |
+|   11   |   wo   |   0x0   | TX3_BUF_THLD_FORCE    | Force Target 3 Tx Data Buffer Threshold.  |
+|   10   |   wo   |   0x0   | TX2_BUF_THLD_FORCE    | Force Target 2 Tx Data Buffer Threshold.  |
+|   9    |   wo   |   0x0   | TX1_BUF_THLD_FORCE    | Force Target 1 Tx Data Buffer Threshold.  |
+|   8    |   wo   |   0x0   | TX0_BUF_THLD_FORCE    | Force Target 0 Tx Data Buffer Threshold.  |
 |   7    |   wo   |   0x0   | ASYNC_EVT_OVF_FORCE   | Force Asynchronous Event Queue Overflow.  |
-|   6    |   wo   |   0x0   | RX_BUFFER_OVF_FORCE   | Force Rx Data Buffer Overflow.            |
-|   5    |   wo   |   0x0   | RX_DESC_OVF_FORCE     | Force Rx Desc Queue Overflow.             |
-|   4    |   wo   |   0x0   | TRANSFER_ERR_FORCE    | Force Transfer Error.                     |
-|   3    |   wo   |   0x0   | TRANSFER_ABORT_FORCE  | Force Transfer Abort.                     |
-|   2    |   wo   |   0x0   | ASYNC_EVT_READY_FORCE | Force Asynchronous Event Queue Ready.     |
-|   1    |   wo   |   0x0   | IBI_THLD_FORCE        | Force IBI Status Threshold.               |
+|   6    |        |         |                       | Reserved                                  |
+|   5    |   wo   |   0x0   | RX_BUF_OVF_FORCE      | Force Rx Data Buffer Overflow.            |
+|   4    |   wo   |   0x0   | RX_DESC_OVF_FORCE     | Force Rx Desc Queue Overflow.             |
+|   3    |   wo   |   0x0   | ASYNC_EVT_READY_FORCE | Force Asynchronous Event Queue Ready.     |
+|   2    |   wo   |   0x0   | IBI_THLD_FORCE        | Force IBI Status Threshold.               |
+|   1    |   wo   |   0x0   | RX_BUF_THLD_FORCE     | Force Rx Data Buffer Threshold.           |
 |   0    |   wo   |   0x0   | RX_DESC_READY_FORCE   | Force Rx Descriptor Queue Ready.          |
 
 ## TARG_PIO_CONTROL
@@ -3259,21 +3267,37 @@ Target-side queue levels.
 ## TARG_BUF_THLD_CTRL
 Target-side control register for setting buffer interrupt thresholds.
 - Offset: `0x338`
-- Reset default: `0x10000001`
-- Reset mask: `0x70000fff`
+- Reset default: `0x2400007f`
+- Reset mask: `0x7f000fff`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "RX_SEGMENT_SIZE", "bits": 12, "attr": ["rw"], "rotate": 0}, {"bits": 16}, {"name": "RX_START_THLD", "bits": 3, "attr": ["rw"], "rotate": -90}, {"bits": 1}], "config": {"lanes": 1, "fontsize": 10, "vspace": 150}}
+{"reg": [{"name": "RX_SEGMENT_SIZE", "bits": 12, "attr": ["rw"], "rotate": 0}, {"bits": 12}, {"name": "RX_BUF_THLD", "bits": 4, "attr": ["rw"], "rotate": -90}, {"name": "RX_START_THLD", "bits": 3, "attr": ["rw"], "rotate": -90}, {"bits": 1}], "config": {"lanes": 1, "fontsize": 10, "vspace": 150}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name            | Description                                                                                                                                                                                                                                          |
-|:------:|:------:|:-------:|:----------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|   31   |        |         |                 | Reserved                                                                                                                                                                                                                                             |
-| 30:28  |   rw   |   0x1   | RX_START_THLD   | Receive Start Threshold in DWORDs. Wait until there are at least 2^(N+1) DWORD available before accepting a Private Write transfer. If the Active Controller attempts to perform a write transfer when this condition is not met, it will be NACKed. |
-| 27:12  |        |         |                 | Reserved                                                                                                                                                                                                                                             |
-|  11:0  |   rw   |   0x1   | RX_SEGMENT_SIZE | Maximum length of received data segment, minus 1. Received data is divided into DWORDs of no more than the maximum length.                                                                                                                           |
+|  Bits  |  Type  |  Reset  | Name                                                    |
+|:------:|:------:|:-------:|:--------------------------------------------------------|
+|   31   |        |         | Reserved                                                |
+| 30:28  |   rw   |   0x2   | [RX_START_THLD](#targ_buf_thld_ctrl--rx_start_thld)     |
+| 27:24  |   rw   |   0x4   | [RX_BUF_THLD](#targ_buf_thld_ctrl--rx_buf_thld)         |
+| 23:12  |        |         | Reserved                                                |
+|  11:0  |   rw   |  0x7f   | [RX_SEGMENT_SIZE](#targ_buf_thld_ctrl--rx_segment_size) |
+
+### TARG_BUF_THLD_CTRL . RX_START_THLD
+Receive Start Threshold in DWORDs.
+Wait until there are at least 2^N DWORDs of free space before accepting a Private Write transfer.
+If the Active Controller attempts to perform a write transfer when this condition is not met, it will be NACKed.
+0: Do not raise any interrupts.
+
+### TARG_BUF_THLD_CTRL . RX_BUF_THLD
+Receive Buffer Threshold.
+Interrupt triggers when there are at least 2^N Rx Buffer DWORDs of data available.
+0: Do not raise any interrupts.
+
+### TARG_BUF_THLD_CTRL . RX_SEGMENT_SIZE
+Maximum length of received data segment, minus 1.
+Received data is divided into DWORDs of no more than the maximum length.
 
 ## TARG_BUF_STATUS_LEVEL
 Target-side data buffer levels.

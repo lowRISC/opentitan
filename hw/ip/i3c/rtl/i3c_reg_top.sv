@@ -1007,48 +1007,47 @@ module i3c_reg_top
   logic [7:0] tti_extcap_header_cap_id_qs;
   logic [15:0] tti_extcap_header_cap_length_qs;
   logic targ_intr_status_rx_desc_ready_stat_qs;
+  logic targ_intr_status_rx_buf_thld_stat_qs;
   logic targ_intr_status_ibi_status_thld_stat_qs;
   logic targ_intr_status_async_evt_ready_stat_qs;
-  logic targ_intr_status_transfer_abort_stat_qs;
-  logic targ_intr_status_transfer_err_stat_qs;
   logic targ_intr_status_rx_desc_ovf_stat_qs;
-  logic targ_intr_status_rx_buffer_ovf_stat_qs;
+  logic targ_intr_status_rx_buf_ovf_stat_qs;
   logic targ_intr_status_async_evt_ovf_stat_qs;
-  logic targ_intr_status_tx0_thld_stat_qs;
-  logic targ_intr_status_tx1_thld_stat_qs;
-  logic targ_intr_status_tx2_thld_stat_qs;
-  logic targ_intr_status_tx3_thld_stat_qs;
+  logic targ_intr_status_tx0_buf_thld_stat_qs;
+  logic targ_intr_status_tx1_buf_thld_stat_qs;
+  logic targ_intr_status_tx2_buf_thld_stat_qs;
+  logic targ_intr_status_tx3_buf_thld_stat_qs;
   logic targ_intr_status_tx0_desc_ready_stat_qs;
   logic targ_intr_status_tx1_desc_ready_stat_qs;
   logic targ_intr_status_tx2_desc_ready_stat_qs;
   logic targ_intr_status_tx3_desc_ready_stat_qs;
+  logic targ_intr_status_transfer_abort_stat_qs;
+  logic targ_intr_status_transfer_err_stat_qs;
   logic targ_intr_status_internal_err_stat_qs;
   logic targ_intr_status_te_stat_qs;
   logic targ_intr_status_enable_we;
   logic targ_intr_status_enable_rx_desc_ready_stat_en_qs;
   logic targ_intr_status_enable_rx_desc_ready_stat_en_wd;
+  logic targ_intr_status_enable_rx_buf_thld_stat_en_qs;
+  logic targ_intr_status_enable_rx_buf_thld_stat_en_wd;
   logic targ_intr_status_enable_ibi_status_thld_stat_en_qs;
   logic targ_intr_status_enable_ibi_status_thld_stat_en_wd;
   logic targ_intr_status_enable_async_evt_ready_stat_en_qs;
   logic targ_intr_status_enable_async_evt_ready_stat_en_wd;
-  logic targ_intr_status_enable_transfer_abort_stat_en_qs;
-  logic targ_intr_status_enable_transfer_abort_stat_en_wd;
-  logic targ_intr_status_enable_transfer_err_stat_en_qs;
-  logic targ_intr_status_enable_transfer_err_stat_en_wd;
   logic targ_intr_status_enable_rx_desc_ovf_stat_en_qs;
   logic targ_intr_status_enable_rx_desc_ovf_stat_en_wd;
-  logic targ_intr_status_enable_rx_buffer_ovf_stat_en_qs;
-  logic targ_intr_status_enable_rx_buffer_ovf_stat_en_wd;
+  logic targ_intr_status_enable_rx_buf_ovf_stat_en_qs;
+  logic targ_intr_status_enable_rx_buf_ovf_stat_en_wd;
   logic targ_intr_status_enable_async_evt_ovf_stat_en_qs;
   logic targ_intr_status_enable_async_evt_ovf_stat_en_wd;
-  logic targ_intr_status_enable_tx0_thld_stat_en_qs;
-  logic targ_intr_status_enable_tx0_thld_stat_en_wd;
-  logic targ_intr_status_enable_tx1_thld_stat_en_qs;
-  logic targ_intr_status_enable_tx1_thld_stat_en_wd;
-  logic targ_intr_status_enable_tx2_thld_stat_en_qs;
-  logic targ_intr_status_enable_tx2_thld_stat_en_wd;
-  logic targ_intr_status_enable_tx3_thld_stat_en_qs;
-  logic targ_intr_status_enable_tx3_thld_stat_en_wd;
+  logic targ_intr_status_enable_tx0_buf_thld_stat_en_qs;
+  logic targ_intr_status_enable_tx0_buf_thld_stat_en_wd;
+  logic targ_intr_status_enable_tx1_buf_thld_stat_en_qs;
+  logic targ_intr_status_enable_tx1_buf_thld_stat_en_wd;
+  logic targ_intr_status_enable_tx2_buf_thld_stat_en_qs;
+  logic targ_intr_status_enable_tx2_buf_thld_stat_en_wd;
+  logic targ_intr_status_enable_tx3_buf_thld_stat_en_qs;
+  logic targ_intr_status_enable_tx3_buf_thld_stat_en_wd;
   logic targ_intr_status_enable_tx0_desc_ready_stat_en_qs;
   logic targ_intr_status_enable_tx0_desc_ready_stat_en_wd;
   logic targ_intr_status_enable_tx1_desc_ready_stat_en_qs;
@@ -1057,6 +1056,10 @@ module i3c_reg_top
   logic targ_intr_status_enable_tx2_desc_ready_stat_en_wd;
   logic targ_intr_status_enable_tx3_desc_ready_stat_en_qs;
   logic targ_intr_status_enable_tx3_desc_ready_stat_en_wd;
+  logic targ_intr_status_enable_transfer_abort_stat_en_qs;
+  logic targ_intr_status_enable_transfer_abort_stat_en_wd;
+  logic targ_intr_status_enable_transfer_err_stat_en_qs;
+  logic targ_intr_status_enable_transfer_err_stat_en_wd;
   logic targ_intr_status_enable_internal_err_stat_en_qs;
   logic targ_intr_status_enable_internal_err_stat_en_wd;
   logic targ_intr_status_enable_te_stat_en_qs;
@@ -1064,28 +1067,26 @@ module i3c_reg_top
   logic targ_intr_signal_enable_we;
   logic targ_intr_signal_enable_rx_desc_ready_signal_en_qs;
   logic targ_intr_signal_enable_rx_desc_ready_signal_en_wd;
+  logic targ_intr_signal_enable_rx_buf_thld_signal_en_qs;
+  logic targ_intr_signal_enable_rx_buf_thld_signal_en_wd;
   logic targ_intr_signal_enable_ibi_status_thld_signal_en_qs;
   logic targ_intr_signal_enable_ibi_status_thld_signal_en_wd;
   logic targ_intr_signal_enable_async_evt_ready_signal_en_qs;
   logic targ_intr_signal_enable_async_evt_ready_signal_en_wd;
-  logic targ_intr_signal_enable_transfer_abort_signal_en_qs;
-  logic targ_intr_signal_enable_transfer_abort_signal_en_wd;
-  logic targ_intr_signal_enable_transfer_err_signal_en_qs;
-  logic targ_intr_signal_enable_transfer_err_signal_en_wd;
   logic targ_intr_signal_enable_rx_desc_ovf_signal_en_qs;
   logic targ_intr_signal_enable_rx_desc_ovf_signal_en_wd;
-  logic targ_intr_signal_enable_rx_buffer_ovf_signal_en_qs;
-  logic targ_intr_signal_enable_rx_buffer_ovf_signal_en_wd;
+  logic targ_intr_signal_enable_rx_buf_ovf_signal_en_qs;
+  logic targ_intr_signal_enable_rx_buf_ovf_signal_en_wd;
   logic targ_intr_signal_enable_async_evt_ovf_signal_en_qs;
   logic targ_intr_signal_enable_async_evt_ovf_signal_en_wd;
-  logic targ_intr_signal_enable_tx0_thld_signal_en_qs;
-  logic targ_intr_signal_enable_tx0_thld_signal_en_wd;
-  logic targ_intr_signal_enable_tx1_thld_signal_en_qs;
-  logic targ_intr_signal_enable_tx1_thld_signal_en_wd;
-  logic targ_intr_signal_enable_tx2_thld_signal_en_qs;
-  logic targ_intr_signal_enable_tx2_thld_signal_en_wd;
-  logic targ_intr_signal_enable_tx3_thld_signal_en_qs;
-  logic targ_intr_signal_enable_tx3_thld_signal_en_wd;
+  logic targ_intr_signal_enable_tx0_buf_thld_signal_en_qs;
+  logic targ_intr_signal_enable_tx0_buf_thld_signal_en_wd;
+  logic targ_intr_signal_enable_tx1_buf_thld_signal_en_qs;
+  logic targ_intr_signal_enable_tx1_buf_thld_signal_en_wd;
+  logic targ_intr_signal_enable_tx2_buf_thld_signal_en_qs;
+  logic targ_intr_signal_enable_tx2_buf_thld_signal_en_wd;
+  logic targ_intr_signal_enable_tx3_buf_thld_signal_en_qs;
+  logic targ_intr_signal_enable_tx3_buf_thld_signal_en_wd;
   logic targ_intr_signal_enable_tx0_desc_ready_signal_en_qs;
   logic targ_intr_signal_enable_tx0_desc_ready_signal_en_wd;
   logic targ_intr_signal_enable_tx1_desc_ready_signal_en_qs;
@@ -1094,27 +1095,32 @@ module i3c_reg_top
   logic targ_intr_signal_enable_tx2_desc_ready_signal_en_wd;
   logic targ_intr_signal_enable_tx3_desc_ready_signal_en_qs;
   logic targ_intr_signal_enable_tx3_desc_ready_signal_en_wd;
+  logic targ_intr_signal_enable_transfer_abort_signal_en_qs;
+  logic targ_intr_signal_enable_transfer_abort_signal_en_wd;
+  logic targ_intr_signal_enable_transfer_err_signal_en_qs;
+  logic targ_intr_signal_enable_transfer_err_signal_en_wd;
   logic targ_intr_signal_enable_internal_err_signal_en_qs;
   logic targ_intr_signal_enable_internal_err_signal_en_wd;
   logic targ_intr_signal_enable_te_signal_en_qs;
   logic targ_intr_signal_enable_te_signal_en_wd;
   logic targ_intr_force_we;
   logic targ_intr_force_rx_desc_ready_force_wd;
+  logic targ_intr_force_rx_buf_thld_force_wd;
   logic targ_intr_force_ibi_thld_force_wd;
   logic targ_intr_force_async_evt_ready_force_wd;
-  logic targ_intr_force_transfer_abort_force_wd;
-  logic targ_intr_force_transfer_err_force_wd;
   logic targ_intr_force_rx_desc_ovf_force_wd;
-  logic targ_intr_force_rx_buffer_ovf_force_wd;
+  logic targ_intr_force_rx_buf_ovf_force_wd;
   logic targ_intr_force_async_evt_ovf_force_wd;
-  logic targ_intr_force_tx0_thld_force_wd;
-  logic targ_intr_force_tx1_thld_force_wd;
-  logic targ_intr_force_tx2_thld_force_wd;
-  logic targ_intr_force_tx3_thld_force_wd;
+  logic targ_intr_force_tx0_buf_thld_force_wd;
+  logic targ_intr_force_tx1_buf_thld_force_wd;
+  logic targ_intr_force_tx2_buf_thld_force_wd;
+  logic targ_intr_force_tx3_buf_thld_force_wd;
   logic targ_intr_force_tx0_desc_ready_force_wd;
   logic targ_intr_force_tx1_desc_ready_force_wd;
   logic targ_intr_force_tx2_desc_ready_force_wd;
   logic targ_intr_force_tx3_desc_ready_force_wd;
+  logic targ_intr_force_transfer_abort_force_wd;
+  logic targ_intr_force_transfer_err_force_wd;
   logic targ_intr_force_internal_err_force_wd;
   logic targ_intr_force_te_force_wd;
   logic targ_pio_control_we;
@@ -1178,6 +1184,8 @@ module i3c_reg_top
   logic targ_buf_thld_ctrl_we;
   logic [11:0] targ_buf_thld_ctrl_rx_segment_size_qs;
   logic [11:0] targ_buf_thld_ctrl_rx_segment_size_wd;
+  logic [3:0] targ_buf_thld_ctrl_rx_buf_thld_qs;
+  logic [3:0] targ_buf_thld_ctrl_rx_buf_thld_wd;
   logic [2:0] targ_buf_thld_ctrl_rx_start_thld_qs;
   logic [2:0] targ_buf_thld_ctrl_rx_start_thld_wd;
   logic targ_buf_status_level_re;
@@ -11787,7 +11795,35 @@ module i3c_reg_top
     .qs     (targ_intr_status_rx_desc_ready_stat_qs)
   );
 
-  //   F[ibi_status_thld_stat]: 1:1
+  //   F[rx_buf_thld_stat]: 1:1
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_status_rx_buf_thld_stat (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.targ_intr_status.rx_buf_thld_stat.de),
+    .d      (hw2reg.targ_intr_status.rx_buf_thld_stat.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_status.rx_buf_thld_stat.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_status_rx_buf_thld_stat_qs)
+  );
+
+  //   F[ibi_status_thld_stat]: 2:2
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
@@ -11815,7 +11851,7 @@ module i3c_reg_top
     .qs     (targ_intr_status_ibi_status_thld_stat_qs)
   );
 
-  //   F[async_evt_ready_stat]: 2:2
+  //   F[async_evt_ready_stat]: 3:3
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
@@ -11843,63 +11879,7 @@ module i3c_reg_top
     .qs     (targ_intr_status_async_evt_ready_stat_qs)
   );
 
-  //   F[transfer_abort_stat]: 3:3
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessRO),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_status_transfer_abort_stat (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (1'b0),
-    .wd     ('0),
-
-    // from internal hardware
-    .de     (hw2reg.targ_intr_status.transfer_abort_stat.de),
-    .d      (hw2reg.targ_intr_status.transfer_abort_stat.d),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.targ_intr_status.transfer_abort_stat.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (targ_intr_status_transfer_abort_stat_qs)
-  );
-
-  //   F[transfer_err_stat]: 4:4
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessRO),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_status_transfer_err_stat (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (1'b0),
-    .wd     ('0),
-
-    // from internal hardware
-    .de     (hw2reg.targ_intr_status.transfer_err_stat.de),
-    .d      (hw2reg.targ_intr_status.transfer_err_stat.d),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.targ_intr_status.transfer_err_stat.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (targ_intr_status_transfer_err_stat_qs)
-  );
-
-  //   F[rx_desc_ovf_stat]: 5:5
+  //   F[rx_desc_ovf_stat]: 4:4
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
@@ -11927,13 +11907,13 @@ module i3c_reg_top
     .qs     (targ_intr_status_rx_desc_ovf_stat_qs)
   );
 
-  //   F[rx_buffer_ovf_stat]: 6:6
+  //   F[rx_buf_ovf_stat]: 5:5
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_rx_buffer_ovf_stat (
+  ) u_targ_intr_status_rx_buf_ovf_stat (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
@@ -11943,16 +11923,16 @@ module i3c_reg_top
     .wd     ('0),
 
     // from internal hardware
-    .de     (hw2reg.targ_intr_status.rx_buffer_ovf_stat.de),
-    .d      (hw2reg.targ_intr_status.rx_buffer_ovf_stat.d),
+    .de     (hw2reg.targ_intr_status.rx_buf_ovf_stat.de),
+    .d      (hw2reg.targ_intr_status.rx_buf_ovf_stat.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status.rx_buffer_ovf_stat.q),
+    .q      (reg2hw.targ_intr_status.rx_buf_ovf_stat.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_rx_buffer_ovf_stat_qs)
+    .qs     (targ_intr_status_rx_buf_ovf_stat_qs)
   );
 
   //   F[async_evt_ovf_stat]: 7:7
@@ -11983,13 +11963,13 @@ module i3c_reg_top
     .qs     (targ_intr_status_async_evt_ovf_stat_qs)
   );
 
-  //   F[tx0_thld_stat]: 8:8
+  //   F[tx0_buf_thld_stat]: 8:8
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_tx0_thld_stat (
+  ) u_targ_intr_status_tx0_buf_thld_stat (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
@@ -11999,25 +11979,25 @@ module i3c_reg_top
     .wd     ('0),
 
     // from internal hardware
-    .de     (hw2reg.targ_intr_status.tx0_thld_stat.de),
-    .d      (hw2reg.targ_intr_status.tx0_thld_stat.d),
+    .de     (hw2reg.targ_intr_status.tx0_buf_thld_stat.de),
+    .d      (hw2reg.targ_intr_status.tx0_buf_thld_stat.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status.tx0_thld_stat.q),
+    .q      (reg2hw.targ_intr_status.tx0_buf_thld_stat.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_tx0_thld_stat_qs)
+    .qs     (targ_intr_status_tx0_buf_thld_stat_qs)
   );
 
-  //   F[tx1_thld_stat]: 9:9
+  //   F[tx1_buf_thld_stat]: 9:9
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_tx1_thld_stat (
+  ) u_targ_intr_status_tx1_buf_thld_stat (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
@@ -12027,25 +12007,25 @@ module i3c_reg_top
     .wd     ('0),
 
     // from internal hardware
-    .de     (hw2reg.targ_intr_status.tx1_thld_stat.de),
-    .d      (hw2reg.targ_intr_status.tx1_thld_stat.d),
+    .de     (hw2reg.targ_intr_status.tx1_buf_thld_stat.de),
+    .d      (hw2reg.targ_intr_status.tx1_buf_thld_stat.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status.tx1_thld_stat.q),
+    .q      (reg2hw.targ_intr_status.tx1_buf_thld_stat.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_tx1_thld_stat_qs)
+    .qs     (targ_intr_status_tx1_buf_thld_stat_qs)
   );
 
-  //   F[tx2_thld_stat]: 10:10
+  //   F[tx2_buf_thld_stat]: 10:10
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_tx2_thld_stat (
+  ) u_targ_intr_status_tx2_buf_thld_stat (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
@@ -12055,25 +12035,25 @@ module i3c_reg_top
     .wd     ('0),
 
     // from internal hardware
-    .de     (hw2reg.targ_intr_status.tx2_thld_stat.de),
-    .d      (hw2reg.targ_intr_status.tx2_thld_stat.d),
+    .de     (hw2reg.targ_intr_status.tx2_buf_thld_stat.de),
+    .d      (hw2reg.targ_intr_status.tx2_buf_thld_stat.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status.tx2_thld_stat.q),
+    .q      (reg2hw.targ_intr_status.tx2_buf_thld_stat.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_tx2_thld_stat_qs)
+    .qs     (targ_intr_status_tx2_buf_thld_stat_qs)
   );
 
-  //   F[tx3_thld_stat]: 11:11
+  //   F[tx3_buf_thld_stat]: 11:11
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_tx3_thld_stat (
+  ) u_targ_intr_status_tx3_buf_thld_stat (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
@@ -12083,16 +12063,16 @@ module i3c_reg_top
     .wd     ('0),
 
     // from internal hardware
-    .de     (hw2reg.targ_intr_status.tx3_thld_stat.de),
-    .d      (hw2reg.targ_intr_status.tx3_thld_stat.d),
+    .de     (hw2reg.targ_intr_status.tx3_buf_thld_stat.de),
+    .d      (hw2reg.targ_intr_status.tx3_buf_thld_stat.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status.tx3_thld_stat.q),
+    .q      (reg2hw.targ_intr_status.tx3_buf_thld_stat.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_tx3_thld_stat_qs)
+    .qs     (targ_intr_status_tx3_buf_thld_stat_qs)
   );
 
   //   F[tx0_desc_ready_stat]: 16:16
@@ -12207,6 +12187,62 @@ module i3c_reg_top
     .qs     (targ_intr_status_tx3_desc_ready_stat_qs)
   );
 
+  //   F[transfer_abort_stat]: 28:28
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_status_transfer_abort_stat (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.targ_intr_status.transfer_abort_stat.de),
+    .d      (hw2reg.targ_intr_status.transfer_abort_stat.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_status.transfer_abort_stat.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_status_transfer_abort_stat_qs)
+  );
+
+  //   F[transfer_err_stat]: 29:29
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_status_transfer_err_stat (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.targ_intr_status.transfer_err_stat.de),
+    .d      (hw2reg.targ_intr_status.transfer_err_stat.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_status.transfer_err_stat.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_status_transfer_err_stat_qs)
+  );
+
   //   F[internal_err_stat]: 30:30
   prim_subreg #(
     .DW      (1),
@@ -12296,7 +12332,35 @@ module i3c_reg_top
     .qs     (targ_intr_status_enable_rx_desc_ready_stat_en_qs)
   );
 
-  //   F[ibi_status_thld_stat_en]: 1:1
+  //   F[rx_buf_thld_stat_en]: 1:1
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_status_enable_rx_buf_thld_stat_en (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_status_enable_we),
+    .wd     (targ_intr_status_enable_rx_buf_thld_stat_en_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_status_enable.rx_buf_thld_stat_en.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_status_enable_rx_buf_thld_stat_en_qs)
+  );
+
+  //   F[ibi_status_thld_stat_en]: 2:2
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -12324,7 +12388,7 @@ module i3c_reg_top
     .qs     (targ_intr_status_enable_ibi_status_thld_stat_en_qs)
   );
 
-  //   F[async_evt_ready_stat_en]: 2:2
+  //   F[async_evt_ready_stat_en]: 3:3
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -12352,63 +12416,7 @@ module i3c_reg_top
     .qs     (targ_intr_status_enable_async_evt_ready_stat_en_qs)
   );
 
-  //   F[transfer_abort_stat_en]: 3:3
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_status_enable_transfer_abort_stat_en (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (targ_intr_status_enable_we),
-    .wd     (targ_intr_status_enable_transfer_abort_stat_en_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.targ_intr_status_enable.transfer_abort_stat_en.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (targ_intr_status_enable_transfer_abort_stat_en_qs)
-  );
-
-  //   F[transfer_err_stat_en]: 4:4
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_status_enable_transfer_err_stat_en (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (targ_intr_status_enable_we),
-    .wd     (targ_intr_status_enable_transfer_err_stat_en_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.targ_intr_status_enable.transfer_err_stat_en.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (targ_intr_status_enable_transfer_err_stat_en_qs)
-  );
-
-  //   F[rx_desc_ovf_stat_en]: 5:5
+  //   F[rx_desc_ovf_stat_en]: 4:4
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -12436,20 +12444,20 @@ module i3c_reg_top
     .qs     (targ_intr_status_enable_rx_desc_ovf_stat_en_qs)
   );
 
-  //   F[rx_buffer_ovf_stat_en]: 6:6
+  //   F[rx_buf_ovf_stat_en]: 5:5
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_enable_rx_buffer_ovf_stat_en (
+  ) u_targ_intr_status_enable_rx_buf_ovf_stat_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_status_enable_we),
-    .wd     (targ_intr_status_enable_rx_buffer_ovf_stat_en_wd),
+    .wd     (targ_intr_status_enable_rx_buf_ovf_stat_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -12457,11 +12465,11 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status_enable.rx_buffer_ovf_stat_en.q),
+    .q      (reg2hw.targ_intr_status_enable.rx_buf_ovf_stat_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_enable_rx_buffer_ovf_stat_en_qs)
+    .qs     (targ_intr_status_enable_rx_buf_ovf_stat_en_qs)
   );
 
   //   F[async_evt_ovf_stat_en]: 7:7
@@ -12492,20 +12500,20 @@ module i3c_reg_top
     .qs     (targ_intr_status_enable_async_evt_ovf_stat_en_qs)
   );
 
-  //   F[tx0_thld_stat_en]: 8:8
+  //   F[tx0_buf_thld_stat_en]: 8:8
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_enable_tx0_thld_stat_en (
+  ) u_targ_intr_status_enable_tx0_buf_thld_stat_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_status_enable_we),
-    .wd     (targ_intr_status_enable_tx0_thld_stat_en_wd),
+    .wd     (targ_intr_status_enable_tx0_buf_thld_stat_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -12513,27 +12521,27 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status_enable.tx0_thld_stat_en.q),
+    .q      (reg2hw.targ_intr_status_enable.tx0_buf_thld_stat_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_enable_tx0_thld_stat_en_qs)
+    .qs     (targ_intr_status_enable_tx0_buf_thld_stat_en_qs)
   );
 
-  //   F[tx1_thld_stat_en]: 9:9
+  //   F[tx1_buf_thld_stat_en]: 9:9
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_enable_tx1_thld_stat_en (
+  ) u_targ_intr_status_enable_tx1_buf_thld_stat_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_status_enable_we),
-    .wd     (targ_intr_status_enable_tx1_thld_stat_en_wd),
+    .wd     (targ_intr_status_enable_tx1_buf_thld_stat_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -12541,27 +12549,27 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status_enable.tx1_thld_stat_en.q),
+    .q      (reg2hw.targ_intr_status_enable.tx1_buf_thld_stat_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_enable_tx1_thld_stat_en_qs)
+    .qs     (targ_intr_status_enable_tx1_buf_thld_stat_en_qs)
   );
 
-  //   F[tx2_thld_stat_en]: 10:10
+  //   F[tx2_buf_thld_stat_en]: 10:10
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_enable_tx2_thld_stat_en (
+  ) u_targ_intr_status_enable_tx2_buf_thld_stat_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_status_enable_we),
-    .wd     (targ_intr_status_enable_tx2_thld_stat_en_wd),
+    .wd     (targ_intr_status_enable_tx2_buf_thld_stat_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -12569,27 +12577,27 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status_enable.tx2_thld_stat_en.q),
+    .q      (reg2hw.targ_intr_status_enable.tx2_buf_thld_stat_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_enable_tx2_thld_stat_en_qs)
+    .qs     (targ_intr_status_enable_tx2_buf_thld_stat_en_qs)
   );
 
-  //   F[tx3_thld_stat_en]: 11:11
+  //   F[tx3_buf_thld_stat_en]: 11:11
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_status_enable_tx3_thld_stat_en (
+  ) u_targ_intr_status_enable_tx3_buf_thld_stat_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_status_enable_we),
-    .wd     (targ_intr_status_enable_tx3_thld_stat_en_wd),
+    .wd     (targ_intr_status_enable_tx3_buf_thld_stat_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -12597,11 +12605,11 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_status_enable.tx3_thld_stat_en.q),
+    .q      (reg2hw.targ_intr_status_enable.tx3_buf_thld_stat_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_status_enable_tx3_thld_stat_en_qs)
+    .qs     (targ_intr_status_enable_tx3_buf_thld_stat_en_qs)
   );
 
   //   F[tx0_desc_ready_stat_en]: 16:16
@@ -12716,6 +12724,62 @@ module i3c_reg_top
     .qs     (targ_intr_status_enable_tx3_desc_ready_stat_en_qs)
   );
 
+  //   F[transfer_abort_stat_en]: 28:28
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_status_enable_transfer_abort_stat_en (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_status_enable_we),
+    .wd     (targ_intr_status_enable_transfer_abort_stat_en_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_status_enable.transfer_abort_stat_en.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_status_enable_transfer_abort_stat_en_qs)
+  );
+
+  //   F[transfer_err_stat_en]: 29:29
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_status_enable_transfer_err_stat_en (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_status_enable_we),
+    .wd     (targ_intr_status_enable_transfer_err_stat_en_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_status_enable.transfer_err_stat_en.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_status_enable_transfer_err_stat_en_qs)
+  );
+
   //   F[internal_err_stat_en]: 30:30
   prim_subreg #(
     .DW      (1),
@@ -12805,7 +12869,35 @@ module i3c_reg_top
     .qs     (targ_intr_signal_enable_rx_desc_ready_signal_en_qs)
   );
 
-  //   F[ibi_status_thld_signal_en]: 1:1
+  //   F[rx_buf_thld_signal_en]: 1:1
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_signal_enable_rx_buf_thld_signal_en (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_signal_enable_we),
+    .wd     (targ_intr_signal_enable_rx_buf_thld_signal_en_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_signal_enable.rx_buf_thld_signal_en.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_signal_enable_rx_buf_thld_signal_en_qs)
+  );
+
+  //   F[ibi_status_thld_signal_en]: 2:2
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -12833,7 +12925,7 @@ module i3c_reg_top
     .qs     (targ_intr_signal_enable_ibi_status_thld_signal_en_qs)
   );
 
-  //   F[async_evt_ready_signal_en]: 2:2
+  //   F[async_evt_ready_signal_en]: 3:3
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -12861,63 +12953,7 @@ module i3c_reg_top
     .qs     (targ_intr_signal_enable_async_evt_ready_signal_en_qs)
   );
 
-  //   F[transfer_abort_signal_en]: 3:3
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_signal_enable_transfer_abort_signal_en (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (targ_intr_signal_enable_we),
-    .wd     (targ_intr_signal_enable_transfer_abort_signal_en_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.targ_intr_signal_enable.transfer_abort_signal_en.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (targ_intr_signal_enable_transfer_abort_signal_en_qs)
-  );
-
-  //   F[transfer_err_signal_en]: 4:4
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_signal_enable_transfer_err_signal_en (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (targ_intr_signal_enable_we),
-    .wd     (targ_intr_signal_enable_transfer_err_signal_en_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (),
-    .q      (reg2hw.targ_intr_signal_enable.transfer_err_signal_en.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     (targ_intr_signal_enable_transfer_err_signal_en_qs)
-  );
-
-  //   F[rx_desc_ovf_signal_en]: 5:5
+  //   F[rx_desc_ovf_signal_en]: 4:4
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -12945,20 +12981,20 @@ module i3c_reg_top
     .qs     (targ_intr_signal_enable_rx_desc_ovf_signal_en_qs)
   );
 
-  //   F[rx_buffer_ovf_signal_en]: 6:6
+  //   F[rx_buf_ovf_signal_en]: 5:5
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_signal_enable_rx_buffer_ovf_signal_en (
+  ) u_targ_intr_signal_enable_rx_buf_ovf_signal_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_signal_enable_we),
-    .wd     (targ_intr_signal_enable_rx_buffer_ovf_signal_en_wd),
+    .wd     (targ_intr_signal_enable_rx_buf_ovf_signal_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -12966,11 +13002,11 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_signal_enable.rx_buffer_ovf_signal_en.q),
+    .q      (reg2hw.targ_intr_signal_enable.rx_buf_ovf_signal_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_signal_enable_rx_buffer_ovf_signal_en_qs)
+    .qs     (targ_intr_signal_enable_rx_buf_ovf_signal_en_qs)
   );
 
   //   F[async_evt_ovf_signal_en]: 7:7
@@ -13001,20 +13037,20 @@ module i3c_reg_top
     .qs     (targ_intr_signal_enable_async_evt_ovf_signal_en_qs)
   );
 
-  //   F[tx0_thld_signal_en]: 8:8
+  //   F[tx0_buf_thld_signal_en]: 8:8
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_signal_enable_tx0_thld_signal_en (
+  ) u_targ_intr_signal_enable_tx0_buf_thld_signal_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_signal_enable_we),
-    .wd     (targ_intr_signal_enable_tx0_thld_signal_en_wd),
+    .wd     (targ_intr_signal_enable_tx0_buf_thld_signal_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -13022,27 +13058,27 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_signal_enable.tx0_thld_signal_en.q),
+    .q      (reg2hw.targ_intr_signal_enable.tx0_buf_thld_signal_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_signal_enable_tx0_thld_signal_en_qs)
+    .qs     (targ_intr_signal_enable_tx0_buf_thld_signal_en_qs)
   );
 
-  //   F[tx1_thld_signal_en]: 9:9
+  //   F[tx1_buf_thld_signal_en]: 9:9
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_signal_enable_tx1_thld_signal_en (
+  ) u_targ_intr_signal_enable_tx1_buf_thld_signal_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_signal_enable_we),
-    .wd     (targ_intr_signal_enable_tx1_thld_signal_en_wd),
+    .wd     (targ_intr_signal_enable_tx1_buf_thld_signal_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -13050,27 +13086,27 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_signal_enable.tx1_thld_signal_en.q),
+    .q      (reg2hw.targ_intr_signal_enable.tx1_buf_thld_signal_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_signal_enable_tx1_thld_signal_en_qs)
+    .qs     (targ_intr_signal_enable_tx1_buf_thld_signal_en_qs)
   );
 
-  //   F[tx2_thld_signal_en]: 10:10
+  //   F[tx2_buf_thld_signal_en]: 10:10
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_signal_enable_tx2_thld_signal_en (
+  ) u_targ_intr_signal_enable_tx2_buf_thld_signal_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_signal_enable_we),
-    .wd     (targ_intr_signal_enable_tx2_thld_signal_en_wd),
+    .wd     (targ_intr_signal_enable_tx2_buf_thld_signal_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -13078,27 +13114,27 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_signal_enable.tx2_thld_signal_en.q),
+    .q      (reg2hw.targ_intr_signal_enable.tx2_buf_thld_signal_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_signal_enable_tx2_thld_signal_en_qs)
+    .qs     (targ_intr_signal_enable_tx2_buf_thld_signal_en_qs)
   );
 
-  //   F[tx3_thld_signal_en]: 11:11
+  //   F[tx3_buf_thld_signal_en]: 11:11
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_signal_enable_tx3_thld_signal_en (
+  ) u_targ_intr_signal_enable_tx3_buf_thld_signal_en (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_signal_enable_we),
-    .wd     (targ_intr_signal_enable_tx3_thld_signal_en_wd),
+    .wd     (targ_intr_signal_enable_tx3_buf_thld_signal_en_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -13106,11 +13142,11 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.targ_intr_signal_enable.tx3_thld_signal_en.q),
+    .q      (reg2hw.targ_intr_signal_enable.tx3_buf_thld_signal_en.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (targ_intr_signal_enable_tx3_thld_signal_en_qs)
+    .qs     (targ_intr_signal_enable_tx3_buf_thld_signal_en_qs)
   );
 
   //   F[tx0_desc_ready_signal_en]: 16:16
@@ -13225,6 +13261,62 @@ module i3c_reg_top
     .qs     (targ_intr_signal_enable_tx3_desc_ready_signal_en_qs)
   );
 
+  //   F[transfer_abort_signal_en]: 28:28
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_signal_enable_transfer_abort_signal_en (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_signal_enable_we),
+    .wd     (targ_intr_signal_enable_transfer_abort_signal_en_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_signal_enable.transfer_abort_signal_en.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_signal_enable_transfer_abort_signal_en_qs)
+  );
+
+  //   F[transfer_err_signal_en]: 29:29
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_signal_enable_transfer_err_signal_en (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_signal_enable_we),
+    .wd     (targ_intr_signal_enable_transfer_err_signal_en_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_intr_signal_enable.transfer_err_signal_en.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_intr_signal_enable_transfer_err_signal_en_qs)
+  );
+
   //   F[internal_err_signal_en]: 30:30
   prim_subreg #(
     .DW      (1),
@@ -13284,7 +13376,7 @@ module i3c_reg_top
 
   // R[targ_intr_force]: V(False)
   logic targ_intr_force_qe;
-  logic [17:0] targ_intr_force_flds_we;
+  logic [18:0] targ_intr_force_flds_we;
   prim_flop #(
     .Width(1),
     .ResetValue(0)
@@ -13326,7 +13418,36 @@ module i3c_reg_top
   );
   assign reg2hw.targ_intr_force.rx_desc_ready_force.qe = targ_intr_force_qe;
 
-  //   F[ibi_thld_force]: 1:1
+  //   F[rx_buf_thld_force]: 1:1
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessWO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_force_rx_buf_thld_force (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_force_we),
+    .wd     (targ_intr_force_rx_buf_thld_force_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (targ_intr_force_flds_we[1]),
+    .q      (reg2hw.targ_intr_force.rx_buf_thld_force.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     ()
+  );
+  assign reg2hw.targ_intr_force.rx_buf_thld_force.qe = targ_intr_force_qe;
+
+  //   F[ibi_thld_force]: 2:2
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessWO),
@@ -13346,7 +13467,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[1]),
+    .qe     (targ_intr_force_flds_we[2]),
     .q      (reg2hw.targ_intr_force.ibi_thld_force.q),
     .ds     (),
 
@@ -13355,7 +13476,7 @@ module i3c_reg_top
   );
   assign reg2hw.targ_intr_force.ibi_thld_force.qe = targ_intr_force_qe;
 
-  //   F[async_evt_ready_force]: 2:2
+  //   F[async_evt_ready_force]: 3:3
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessWO),
@@ -13375,7 +13496,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[2]),
+    .qe     (targ_intr_force_flds_we[3]),
     .q      (reg2hw.targ_intr_force.async_evt_ready_force.q),
     .ds     (),
 
@@ -13384,65 +13505,7 @@ module i3c_reg_top
   );
   assign reg2hw.targ_intr_force.async_evt_ready_force.qe = targ_intr_force_qe;
 
-  //   F[transfer_abort_force]: 3:3
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessWO),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_force_transfer_abort_force (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (targ_intr_force_we),
-    .wd     (targ_intr_force_transfer_abort_force_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (targ_intr_force_flds_we[3]),
-    .q      (reg2hw.targ_intr_force.transfer_abort_force.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     ()
-  );
-  assign reg2hw.targ_intr_force.transfer_abort_force.qe = targ_intr_force_qe;
-
-  //   F[transfer_err_force]: 4:4
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessWO),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_force_transfer_err_force (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (targ_intr_force_we),
-    .wd     (targ_intr_force_transfer_err_force_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (targ_intr_force_flds_we[4]),
-    .q      (reg2hw.targ_intr_force.transfer_err_force.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     ()
-  );
-  assign reg2hw.targ_intr_force.transfer_err_force.qe = targ_intr_force_qe;
-
-  //   F[rx_desc_ovf_force]: 5:5
+  //   F[rx_desc_ovf_force]: 4:4
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessWO),
@@ -13462,7 +13525,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[5]),
+    .qe     (targ_intr_force_flds_we[4]),
     .q      (reg2hw.targ_intr_force.rx_desc_ovf_force.q),
     .ds     (),
 
@@ -13471,34 +13534,34 @@ module i3c_reg_top
   );
   assign reg2hw.targ_intr_force.rx_desc_ovf_force.qe = targ_intr_force_qe;
 
-  //   F[rx_buffer_ovf_force]: 6:6
+  //   F[rx_buf_ovf_force]: 5:5
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessWO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_force_rx_buffer_ovf_force (
+  ) u_targ_intr_force_rx_buf_ovf_force (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_force_we),
-    .wd     (targ_intr_force_rx_buffer_ovf_force_wd),
+    .wd     (targ_intr_force_rx_buf_ovf_force_wd),
 
     // from internal hardware
     .de     (1'b0),
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[6]),
-    .q      (reg2hw.targ_intr_force.rx_buffer_ovf_force.q),
+    .qe     (targ_intr_force_flds_we[5]),
+    .q      (reg2hw.targ_intr_force.rx_buf_ovf_force.q),
     .ds     (),
 
     // to register interface (read)
     .qs     ()
   );
-  assign reg2hw.targ_intr_force.rx_buffer_ovf_force.qe = targ_intr_force_qe;
+  assign reg2hw.targ_intr_force.rx_buf_ovf_force.qe = targ_intr_force_qe;
 
   //   F[async_evt_ovf_force]: 7:7
   prim_subreg #(
@@ -13520,7 +13583,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[7]),
+    .qe     (targ_intr_force_flds_we[6]),
     .q      (reg2hw.targ_intr_force.async_evt_ovf_force.q),
     .ds     (),
 
@@ -13529,20 +13592,49 @@ module i3c_reg_top
   );
   assign reg2hw.targ_intr_force.async_evt_ovf_force.qe = targ_intr_force_qe;
 
-  //   F[tx0_thld_force]: 8:8
+  //   F[tx0_buf_thld_force]: 8:8
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessWO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_force_tx0_thld_force (
+  ) u_targ_intr_force_tx0_buf_thld_force (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_force_we),
-    .wd     (targ_intr_force_tx0_thld_force_wd),
+    .wd     (targ_intr_force_tx0_buf_thld_force_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (targ_intr_force_flds_we[7]),
+    .q      (reg2hw.targ_intr_force.tx0_buf_thld_force.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     ()
+  );
+  assign reg2hw.targ_intr_force.tx0_buf_thld_force.qe = targ_intr_force_qe;
+
+  //   F[tx1_buf_thld_force]: 9:9
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessWO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_force_tx1_buf_thld_force (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_force_we),
+    .wd     (targ_intr_force_tx1_buf_thld_force_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -13550,28 +13642,28 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (targ_intr_force_flds_we[8]),
-    .q      (reg2hw.targ_intr_force.tx0_thld_force.q),
+    .q      (reg2hw.targ_intr_force.tx1_buf_thld_force.q),
     .ds     (),
 
     // to register interface (read)
     .qs     ()
   );
-  assign reg2hw.targ_intr_force.tx0_thld_force.qe = targ_intr_force_qe;
+  assign reg2hw.targ_intr_force.tx1_buf_thld_force.qe = targ_intr_force_qe;
 
-  //   F[tx1_thld_force]: 9:9
+  //   F[tx2_buf_thld_force]: 10:10
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessWO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_force_tx1_thld_force (
+  ) u_targ_intr_force_tx2_buf_thld_force (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_force_we),
-    .wd     (targ_intr_force_tx1_thld_force_wd),
+    .wd     (targ_intr_force_tx2_buf_thld_force_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -13579,28 +13671,28 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (targ_intr_force_flds_we[9]),
-    .q      (reg2hw.targ_intr_force.tx1_thld_force.q),
+    .q      (reg2hw.targ_intr_force.tx2_buf_thld_force.q),
     .ds     (),
 
     // to register interface (read)
     .qs     ()
   );
-  assign reg2hw.targ_intr_force.tx1_thld_force.qe = targ_intr_force_qe;
+  assign reg2hw.targ_intr_force.tx2_buf_thld_force.qe = targ_intr_force_qe;
 
-  //   F[tx2_thld_force]: 10:10
+  //   F[tx3_buf_thld_force]: 11:11
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessWO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_targ_intr_force_tx2_thld_force (
+  ) u_targ_intr_force_tx3_buf_thld_force (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(tti_sw_reinit_i),
 
     // from register interface
     .we     (targ_intr_force_we),
-    .wd     (targ_intr_force_tx2_thld_force_wd),
+    .wd     (targ_intr_force_tx3_buf_thld_force_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -13608,42 +13700,13 @@ module i3c_reg_top
 
     // to internal hardware
     .qe     (targ_intr_force_flds_we[10]),
-    .q      (reg2hw.targ_intr_force.tx2_thld_force.q),
+    .q      (reg2hw.targ_intr_force.tx3_buf_thld_force.q),
     .ds     (),
 
     // to register interface (read)
     .qs     ()
   );
-  assign reg2hw.targ_intr_force.tx2_thld_force.qe = targ_intr_force_qe;
-
-  //   F[tx3_thld_force]: 11:11
-  prim_subreg #(
-    .DW      (1),
-    .SwAccess(prim_subreg_pkg::SwAccessWO),
-    .RESVAL  (1'h0),
-    .Mubi    (1'b0)
-  ) u_targ_intr_force_tx3_thld_force (
-    .clk_i   (clk_i),
-    .rst_ni  (rst_ni),
-    .reinit_i(tti_sw_reinit_i),
-
-    // from register interface
-    .we     (targ_intr_force_we),
-    .wd     (targ_intr_force_tx3_thld_force_wd),
-
-    // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
-
-    // to internal hardware
-    .qe     (targ_intr_force_flds_we[11]),
-    .q      (reg2hw.targ_intr_force.tx3_thld_force.q),
-    .ds     (),
-
-    // to register interface (read)
-    .qs     ()
-  );
-  assign reg2hw.targ_intr_force.tx3_thld_force.qe = targ_intr_force_qe;
+  assign reg2hw.targ_intr_force.tx3_buf_thld_force.qe = targ_intr_force_qe;
 
   //   F[tx0_desc_ready_force]: 16:16
   prim_subreg #(
@@ -13665,7 +13728,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[12]),
+    .qe     (targ_intr_force_flds_we[11]),
     .q      (reg2hw.targ_intr_force.tx0_desc_ready_force.q),
     .ds     (),
 
@@ -13694,7 +13757,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[13]),
+    .qe     (targ_intr_force_flds_we[12]),
     .q      (reg2hw.targ_intr_force.tx1_desc_ready_force.q),
     .ds     (),
 
@@ -13723,7 +13786,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[14]),
+    .qe     (targ_intr_force_flds_we[13]),
     .q      (reg2hw.targ_intr_force.tx2_desc_ready_force.q),
     .ds     (),
 
@@ -13752,7 +13815,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[15]),
+    .qe     (targ_intr_force_flds_we[14]),
     .q      (reg2hw.targ_intr_force.tx3_desc_ready_force.q),
     .ds     (),
 
@@ -13760,6 +13823,64 @@ module i3c_reg_top
     .qs     ()
   );
   assign reg2hw.targ_intr_force.tx3_desc_ready_force.qe = targ_intr_force_qe;
+
+  //   F[transfer_abort_force]: 28:28
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessWO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_force_transfer_abort_force (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_force_we),
+    .wd     (targ_intr_force_transfer_abort_force_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (targ_intr_force_flds_we[15]),
+    .q      (reg2hw.targ_intr_force.transfer_abort_force.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     ()
+  );
+  assign reg2hw.targ_intr_force.transfer_abort_force.qe = targ_intr_force_qe;
+
+  //   F[transfer_err_force]: 29:29
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessWO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_targ_intr_force_transfer_err_force (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_intr_force_we),
+    .wd     (targ_intr_force_transfer_err_force_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (targ_intr_force_flds_we[16]),
+    .q      (reg2hw.targ_intr_force.transfer_err_force.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     ()
+  );
+  assign reg2hw.targ_intr_force.transfer_err_force.qe = targ_intr_force_qe;
 
   //   F[internal_err_force]: 30:30
   prim_subreg #(
@@ -13781,7 +13902,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[16]),
+    .qe     (targ_intr_force_flds_we[17]),
     .q      (reg2hw.targ_intr_force.internal_err_force.q),
     .ds     (),
 
@@ -13810,7 +13931,7 @@ module i3c_reg_top
     .d      ('0),
 
     // to internal hardware
-    .qe     (targ_intr_force_flds_we[17]),
+    .qe     (targ_intr_force_flds_we[18]),
     .q      (reg2hw.targ_intr_force.te_force.q),
     .ds     (),
 
@@ -14666,7 +14787,7 @@ module i3c_reg_top
   prim_subreg #(
     .DW      (12),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (12'h1),
+    .RESVAL  (12'h7f),
     .Mubi    (1'b0)
   ) u_targ_buf_thld_ctrl_rx_segment_size (
     .clk_i   (clk_i),
@@ -14690,11 +14811,39 @@ module i3c_reg_top
     .qs     (targ_buf_thld_ctrl_rx_segment_size_qs)
   );
 
+  //   F[rx_buf_thld]: 27:24
+  prim_subreg #(
+    .DW      (4),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (4'h4),
+    .Mubi    (1'b0)
+  ) u_targ_buf_thld_ctrl_rx_buf_thld (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(tti_sw_reinit_i),
+
+    // from register interface
+    .we     (targ_buf_thld_ctrl_we),
+    .wd     (targ_buf_thld_ctrl_rx_buf_thld_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.targ_buf_thld_ctrl.rx_buf_thld.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (targ_buf_thld_ctrl_rx_buf_thld_qs)
+  );
+
   //   F[rx_start_thld]: 30:28
   prim_subreg #(
     .DW      (3),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
-    .RESVAL  (3'h1),
+    .RESVAL  (3'h2),
     .Mubi    (1'b0)
   ) u_targ_buf_thld_ctrl_rx_start_thld (
     .clk_i   (clk_i),
@@ -20821,27 +20970,25 @@ module i3c_reg_top
 
   assign targ_intr_status_enable_rx_desc_ready_stat_en_wd = reg_wdata[0];
 
-  assign targ_intr_status_enable_ibi_status_thld_stat_en_wd = reg_wdata[1];
+  assign targ_intr_status_enable_rx_buf_thld_stat_en_wd = reg_wdata[1];
 
-  assign targ_intr_status_enable_async_evt_ready_stat_en_wd = reg_wdata[2];
+  assign targ_intr_status_enable_ibi_status_thld_stat_en_wd = reg_wdata[2];
 
-  assign targ_intr_status_enable_transfer_abort_stat_en_wd = reg_wdata[3];
+  assign targ_intr_status_enable_async_evt_ready_stat_en_wd = reg_wdata[3];
 
-  assign targ_intr_status_enable_transfer_err_stat_en_wd = reg_wdata[4];
+  assign targ_intr_status_enable_rx_desc_ovf_stat_en_wd = reg_wdata[4];
 
-  assign targ_intr_status_enable_rx_desc_ovf_stat_en_wd = reg_wdata[5];
-
-  assign targ_intr_status_enable_rx_buffer_ovf_stat_en_wd = reg_wdata[6];
+  assign targ_intr_status_enable_rx_buf_ovf_stat_en_wd = reg_wdata[5];
 
   assign targ_intr_status_enable_async_evt_ovf_stat_en_wd = reg_wdata[7];
 
-  assign targ_intr_status_enable_tx0_thld_stat_en_wd = reg_wdata[8];
+  assign targ_intr_status_enable_tx0_buf_thld_stat_en_wd = reg_wdata[8];
 
-  assign targ_intr_status_enable_tx1_thld_stat_en_wd = reg_wdata[9];
+  assign targ_intr_status_enable_tx1_buf_thld_stat_en_wd = reg_wdata[9];
 
-  assign targ_intr_status_enable_tx2_thld_stat_en_wd = reg_wdata[10];
+  assign targ_intr_status_enable_tx2_buf_thld_stat_en_wd = reg_wdata[10];
 
-  assign targ_intr_status_enable_tx3_thld_stat_en_wd = reg_wdata[11];
+  assign targ_intr_status_enable_tx3_buf_thld_stat_en_wd = reg_wdata[11];
 
   assign targ_intr_status_enable_tx0_desc_ready_stat_en_wd = reg_wdata[16];
 
@@ -20851,6 +20998,10 @@ module i3c_reg_top
 
   assign targ_intr_status_enable_tx3_desc_ready_stat_en_wd = reg_wdata[19];
 
+  assign targ_intr_status_enable_transfer_abort_stat_en_wd = reg_wdata[28];
+
+  assign targ_intr_status_enable_transfer_err_stat_en_wd = reg_wdata[29];
+
   assign targ_intr_status_enable_internal_err_stat_en_wd = reg_wdata[30];
 
   assign targ_intr_status_enable_te_stat_en_wd = reg_wdata[31];
@@ -20858,27 +21009,25 @@ module i3c_reg_top
 
   assign targ_intr_signal_enable_rx_desc_ready_signal_en_wd = reg_wdata[0];
 
-  assign targ_intr_signal_enable_ibi_status_thld_signal_en_wd = reg_wdata[1];
+  assign targ_intr_signal_enable_rx_buf_thld_signal_en_wd = reg_wdata[1];
 
-  assign targ_intr_signal_enable_async_evt_ready_signal_en_wd = reg_wdata[2];
+  assign targ_intr_signal_enable_ibi_status_thld_signal_en_wd = reg_wdata[2];
 
-  assign targ_intr_signal_enable_transfer_abort_signal_en_wd = reg_wdata[3];
+  assign targ_intr_signal_enable_async_evt_ready_signal_en_wd = reg_wdata[3];
 
-  assign targ_intr_signal_enable_transfer_err_signal_en_wd = reg_wdata[4];
+  assign targ_intr_signal_enable_rx_desc_ovf_signal_en_wd = reg_wdata[4];
 
-  assign targ_intr_signal_enable_rx_desc_ovf_signal_en_wd = reg_wdata[5];
-
-  assign targ_intr_signal_enable_rx_buffer_ovf_signal_en_wd = reg_wdata[6];
+  assign targ_intr_signal_enable_rx_buf_ovf_signal_en_wd = reg_wdata[5];
 
   assign targ_intr_signal_enable_async_evt_ovf_signal_en_wd = reg_wdata[7];
 
-  assign targ_intr_signal_enable_tx0_thld_signal_en_wd = reg_wdata[8];
+  assign targ_intr_signal_enable_tx0_buf_thld_signal_en_wd = reg_wdata[8];
 
-  assign targ_intr_signal_enable_tx1_thld_signal_en_wd = reg_wdata[9];
+  assign targ_intr_signal_enable_tx1_buf_thld_signal_en_wd = reg_wdata[9];
 
-  assign targ_intr_signal_enable_tx2_thld_signal_en_wd = reg_wdata[10];
+  assign targ_intr_signal_enable_tx2_buf_thld_signal_en_wd = reg_wdata[10];
 
-  assign targ_intr_signal_enable_tx3_thld_signal_en_wd = reg_wdata[11];
+  assign targ_intr_signal_enable_tx3_buf_thld_signal_en_wd = reg_wdata[11];
 
   assign targ_intr_signal_enable_tx0_desc_ready_signal_en_wd = reg_wdata[16];
 
@@ -20888,6 +21037,10 @@ module i3c_reg_top
 
   assign targ_intr_signal_enable_tx3_desc_ready_signal_en_wd = reg_wdata[19];
 
+  assign targ_intr_signal_enable_transfer_abort_signal_en_wd = reg_wdata[28];
+
+  assign targ_intr_signal_enable_transfer_err_signal_en_wd = reg_wdata[29];
+
   assign targ_intr_signal_enable_internal_err_signal_en_wd = reg_wdata[30];
 
   assign targ_intr_signal_enable_te_signal_en_wd = reg_wdata[31];
@@ -20895,27 +21048,25 @@ module i3c_reg_top
 
   assign targ_intr_force_rx_desc_ready_force_wd = reg_wdata[0];
 
-  assign targ_intr_force_ibi_thld_force_wd = reg_wdata[1];
+  assign targ_intr_force_rx_buf_thld_force_wd = reg_wdata[1];
 
-  assign targ_intr_force_async_evt_ready_force_wd = reg_wdata[2];
+  assign targ_intr_force_ibi_thld_force_wd = reg_wdata[2];
 
-  assign targ_intr_force_transfer_abort_force_wd = reg_wdata[3];
+  assign targ_intr_force_async_evt_ready_force_wd = reg_wdata[3];
 
-  assign targ_intr_force_transfer_err_force_wd = reg_wdata[4];
+  assign targ_intr_force_rx_desc_ovf_force_wd = reg_wdata[4];
 
-  assign targ_intr_force_rx_desc_ovf_force_wd = reg_wdata[5];
-
-  assign targ_intr_force_rx_buffer_ovf_force_wd = reg_wdata[6];
+  assign targ_intr_force_rx_buf_ovf_force_wd = reg_wdata[5];
 
   assign targ_intr_force_async_evt_ovf_force_wd = reg_wdata[7];
 
-  assign targ_intr_force_tx0_thld_force_wd = reg_wdata[8];
+  assign targ_intr_force_tx0_buf_thld_force_wd = reg_wdata[8];
 
-  assign targ_intr_force_tx1_thld_force_wd = reg_wdata[9];
+  assign targ_intr_force_tx1_buf_thld_force_wd = reg_wdata[9];
 
-  assign targ_intr_force_tx2_thld_force_wd = reg_wdata[10];
+  assign targ_intr_force_tx2_buf_thld_force_wd = reg_wdata[10];
 
-  assign targ_intr_force_tx3_thld_force_wd = reg_wdata[11];
+  assign targ_intr_force_tx3_buf_thld_force_wd = reg_wdata[11];
 
   assign targ_intr_force_tx0_desc_ready_force_wd = reg_wdata[16];
 
@@ -20924,6 +21075,10 @@ module i3c_reg_top
   assign targ_intr_force_tx2_desc_ready_force_wd = reg_wdata[18];
 
   assign targ_intr_force_tx3_desc_ready_force_wd = reg_wdata[19];
+
+  assign targ_intr_force_transfer_abort_force_wd = reg_wdata[28];
+
+  assign targ_intr_force_transfer_err_force_wd = reg_wdata[29];
 
   assign targ_intr_force_internal_err_force_wd = reg_wdata[30];
 
@@ -20990,6 +21145,8 @@ module i3c_reg_top
   assign targ_buf_thld_ctrl_we = racl_addr_hit_write[136] & reg_we & !reg_error;
 
   assign targ_buf_thld_ctrl_rx_segment_size_wd = reg_wdata[11:0];
+
+  assign targ_buf_thld_ctrl_rx_buf_thld_wd = reg_wdata[27:24];
 
   assign targ_buf_thld_ctrl_rx_start_thld_wd = reg_wdata[30:28];
   assign targ_buf_status_level_re = racl_addr_hit_read[137] & reg_re & !reg_error;
@@ -22300,63 +22457,66 @@ module i3c_reg_top
 
       racl_addr_hit_read[127]: begin
         reg_rdata_next[0] = targ_intr_status_rx_desc_ready_stat_qs;
-        reg_rdata_next[1] = targ_intr_status_ibi_status_thld_stat_qs;
-        reg_rdata_next[2] = targ_intr_status_async_evt_ready_stat_qs;
-        reg_rdata_next[3] = targ_intr_status_transfer_abort_stat_qs;
-        reg_rdata_next[4] = targ_intr_status_transfer_err_stat_qs;
-        reg_rdata_next[5] = targ_intr_status_rx_desc_ovf_stat_qs;
-        reg_rdata_next[6] = targ_intr_status_rx_buffer_ovf_stat_qs;
+        reg_rdata_next[1] = targ_intr_status_rx_buf_thld_stat_qs;
+        reg_rdata_next[2] = targ_intr_status_ibi_status_thld_stat_qs;
+        reg_rdata_next[3] = targ_intr_status_async_evt_ready_stat_qs;
+        reg_rdata_next[4] = targ_intr_status_rx_desc_ovf_stat_qs;
+        reg_rdata_next[5] = targ_intr_status_rx_buf_ovf_stat_qs;
         reg_rdata_next[7] = targ_intr_status_async_evt_ovf_stat_qs;
-        reg_rdata_next[8] = targ_intr_status_tx0_thld_stat_qs;
-        reg_rdata_next[9] = targ_intr_status_tx1_thld_stat_qs;
-        reg_rdata_next[10] = targ_intr_status_tx2_thld_stat_qs;
-        reg_rdata_next[11] = targ_intr_status_tx3_thld_stat_qs;
+        reg_rdata_next[8] = targ_intr_status_tx0_buf_thld_stat_qs;
+        reg_rdata_next[9] = targ_intr_status_tx1_buf_thld_stat_qs;
+        reg_rdata_next[10] = targ_intr_status_tx2_buf_thld_stat_qs;
+        reg_rdata_next[11] = targ_intr_status_tx3_buf_thld_stat_qs;
         reg_rdata_next[16] = targ_intr_status_tx0_desc_ready_stat_qs;
         reg_rdata_next[17] = targ_intr_status_tx1_desc_ready_stat_qs;
         reg_rdata_next[18] = targ_intr_status_tx2_desc_ready_stat_qs;
         reg_rdata_next[19] = targ_intr_status_tx3_desc_ready_stat_qs;
+        reg_rdata_next[28] = targ_intr_status_transfer_abort_stat_qs;
+        reg_rdata_next[29] = targ_intr_status_transfer_err_stat_qs;
         reg_rdata_next[30] = targ_intr_status_internal_err_stat_qs;
         reg_rdata_next[31] = targ_intr_status_te_stat_qs;
       end
 
       racl_addr_hit_read[128]: begin
         reg_rdata_next[0] = targ_intr_status_enable_rx_desc_ready_stat_en_qs;
-        reg_rdata_next[1] = targ_intr_status_enable_ibi_status_thld_stat_en_qs;
-        reg_rdata_next[2] = targ_intr_status_enable_async_evt_ready_stat_en_qs;
-        reg_rdata_next[3] = targ_intr_status_enable_transfer_abort_stat_en_qs;
-        reg_rdata_next[4] = targ_intr_status_enable_transfer_err_stat_en_qs;
-        reg_rdata_next[5] = targ_intr_status_enable_rx_desc_ovf_stat_en_qs;
-        reg_rdata_next[6] = targ_intr_status_enable_rx_buffer_ovf_stat_en_qs;
+        reg_rdata_next[1] = targ_intr_status_enable_rx_buf_thld_stat_en_qs;
+        reg_rdata_next[2] = targ_intr_status_enable_ibi_status_thld_stat_en_qs;
+        reg_rdata_next[3] = targ_intr_status_enable_async_evt_ready_stat_en_qs;
+        reg_rdata_next[4] = targ_intr_status_enable_rx_desc_ovf_stat_en_qs;
+        reg_rdata_next[5] = targ_intr_status_enable_rx_buf_ovf_stat_en_qs;
         reg_rdata_next[7] = targ_intr_status_enable_async_evt_ovf_stat_en_qs;
-        reg_rdata_next[8] = targ_intr_status_enable_tx0_thld_stat_en_qs;
-        reg_rdata_next[9] = targ_intr_status_enable_tx1_thld_stat_en_qs;
-        reg_rdata_next[10] = targ_intr_status_enable_tx2_thld_stat_en_qs;
-        reg_rdata_next[11] = targ_intr_status_enable_tx3_thld_stat_en_qs;
+        reg_rdata_next[8] = targ_intr_status_enable_tx0_buf_thld_stat_en_qs;
+        reg_rdata_next[9] = targ_intr_status_enable_tx1_buf_thld_stat_en_qs;
+        reg_rdata_next[10] = targ_intr_status_enable_tx2_buf_thld_stat_en_qs;
+        reg_rdata_next[11] = targ_intr_status_enable_tx3_buf_thld_stat_en_qs;
         reg_rdata_next[16] = targ_intr_status_enable_tx0_desc_ready_stat_en_qs;
         reg_rdata_next[17] = targ_intr_status_enable_tx1_desc_ready_stat_en_qs;
         reg_rdata_next[18] = targ_intr_status_enable_tx2_desc_ready_stat_en_qs;
         reg_rdata_next[19] = targ_intr_status_enable_tx3_desc_ready_stat_en_qs;
+        reg_rdata_next[28] = targ_intr_status_enable_transfer_abort_stat_en_qs;
+        reg_rdata_next[29] = targ_intr_status_enable_transfer_err_stat_en_qs;
         reg_rdata_next[30] = targ_intr_status_enable_internal_err_stat_en_qs;
         reg_rdata_next[31] = targ_intr_status_enable_te_stat_en_qs;
       end
 
       racl_addr_hit_read[129]: begin
         reg_rdata_next[0] = targ_intr_signal_enable_rx_desc_ready_signal_en_qs;
-        reg_rdata_next[1] = targ_intr_signal_enable_ibi_status_thld_signal_en_qs;
-        reg_rdata_next[2] = targ_intr_signal_enable_async_evt_ready_signal_en_qs;
-        reg_rdata_next[3] = targ_intr_signal_enable_transfer_abort_signal_en_qs;
-        reg_rdata_next[4] = targ_intr_signal_enable_transfer_err_signal_en_qs;
-        reg_rdata_next[5] = targ_intr_signal_enable_rx_desc_ovf_signal_en_qs;
-        reg_rdata_next[6] = targ_intr_signal_enable_rx_buffer_ovf_signal_en_qs;
+        reg_rdata_next[1] = targ_intr_signal_enable_rx_buf_thld_signal_en_qs;
+        reg_rdata_next[2] = targ_intr_signal_enable_ibi_status_thld_signal_en_qs;
+        reg_rdata_next[3] = targ_intr_signal_enable_async_evt_ready_signal_en_qs;
+        reg_rdata_next[4] = targ_intr_signal_enable_rx_desc_ovf_signal_en_qs;
+        reg_rdata_next[5] = targ_intr_signal_enable_rx_buf_ovf_signal_en_qs;
         reg_rdata_next[7] = targ_intr_signal_enable_async_evt_ovf_signal_en_qs;
-        reg_rdata_next[8] = targ_intr_signal_enable_tx0_thld_signal_en_qs;
-        reg_rdata_next[9] = targ_intr_signal_enable_tx1_thld_signal_en_qs;
-        reg_rdata_next[10] = targ_intr_signal_enable_tx2_thld_signal_en_qs;
-        reg_rdata_next[11] = targ_intr_signal_enable_tx3_thld_signal_en_qs;
+        reg_rdata_next[8] = targ_intr_signal_enable_tx0_buf_thld_signal_en_qs;
+        reg_rdata_next[9] = targ_intr_signal_enable_tx1_buf_thld_signal_en_qs;
+        reg_rdata_next[10] = targ_intr_signal_enable_tx2_buf_thld_signal_en_qs;
+        reg_rdata_next[11] = targ_intr_signal_enable_tx3_buf_thld_signal_en_qs;
         reg_rdata_next[16] = targ_intr_signal_enable_tx0_desc_ready_signal_en_qs;
         reg_rdata_next[17] = targ_intr_signal_enable_tx1_desc_ready_signal_en_qs;
         reg_rdata_next[18] = targ_intr_signal_enable_tx2_desc_ready_signal_en_qs;
         reg_rdata_next[19] = targ_intr_signal_enable_tx3_desc_ready_signal_en_qs;
+        reg_rdata_next[28] = targ_intr_signal_enable_transfer_abort_signal_en_qs;
+        reg_rdata_next[29] = targ_intr_signal_enable_transfer_err_signal_en_qs;
         reg_rdata_next[30] = targ_intr_signal_enable_internal_err_signal_en_qs;
         reg_rdata_next[31] = targ_intr_signal_enable_te_signal_en_qs;
       end
@@ -22368,7 +22528,6 @@ module i3c_reg_top
         reg_rdata_next[3] = '0;
         reg_rdata_next[4] = '0;
         reg_rdata_next[5] = '0;
-        reg_rdata_next[6] = '0;
         reg_rdata_next[7] = '0;
         reg_rdata_next[8] = '0;
         reg_rdata_next[9] = '0;
@@ -22378,6 +22537,8 @@ module i3c_reg_top
         reg_rdata_next[17] = '0;
         reg_rdata_next[18] = '0;
         reg_rdata_next[19] = '0;
+        reg_rdata_next[28] = '0;
+        reg_rdata_next[29] = '0;
         reg_rdata_next[30] = '0;
         reg_rdata_next[31] = '0;
       end
@@ -22428,6 +22589,7 @@ module i3c_reg_top
 
       racl_addr_hit_read[136]: begin
         reg_rdata_next[11:0] = targ_buf_thld_ctrl_rx_segment_size_qs;
+        reg_rdata_next[27:24] = targ_buf_thld_ctrl_rx_buf_thld_qs;
         reg_rdata_next[30:28] = targ_buf_thld_ctrl_rx_start_thld_qs;
       end
 
