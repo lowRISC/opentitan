@@ -160,7 +160,7 @@ If the gated clock did not toggle although it was enabled, an internal major ale
 Shadow CSRs
 -----------
 
-Certain critical CSRs (`mstatus`, `mtvec`, `cpuctrl`, `pmpcfg` and `pmpaddr`) have extra glitch detection enabled.
+Certain critical CSRs (`mstatus`, `mnstatus`, `mtvec`, `cpuctrl`, `pmpcfg` and `pmpaddr`) have extra glitch detection enabled.
 This creates a second copy of the register which stores a complemented version of the main CSR data.
 A constant check is made that the two copies are consistent, and an internal major alert is signalled if not.
 Note that this feature is not currently used when the SecureIbex parameter is set due to overlap with dual core lockstep.

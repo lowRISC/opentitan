@@ -46,6 +46,7 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
     InstrCategoryEBreakExc,
     InstrCategoryECall,
     InstrCategoryMRet,
+    InstrCategoryMNRet,
     InstrCategoryDRet,
     InstrCategoryWFI,
     InstrCategoryFence,
@@ -115,6 +116,7 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
               end
             end
             12'h302: id_instr_category = InstrCategoryMRet;
+            12'h702: id_instr_category = InstrCategoryMNRet;
             12'h7b2: id_instr_category = InstrCategoryDRet;
             12'h105: id_instr_category = InstrCategoryWFI;
           endcase
@@ -203,6 +205,9 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
 
   `ASSERT(InstrCategoryMRetCorrect,
       id_instr_category == InstrCategoryMRet |-> id_stage_i.mret_insn_dec)
+
+  `ASSERT(InstrCategoryMNRetCorrect,
+      id_instr_category == InstrCategoryMNRet |-> id_stage_i.mnret_insn_dec)
 
   `ASSERT(InstrCategoryDRetCorrect,
       id_instr_category == InstrCategoryDRet |-> id_stage_i.dret_insn_dec)
@@ -361,6 +366,20 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
                   id_instr_category == InstrCategoryLoad &&
                   prev_store_addr == curr_data_addr;
 
+  // Set while a regular trap handler runs, from the trap entry to the next MRET.
+  logic fcov_in_trap_handler;
+
+  always @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      fcov_in_trap_handler <= 1'b0;
+    end else if (cs_registers_i.csr_save_cause_i && !cs_registers_i.csr_save_nmi_i &&
+                 !cs_registers_i.debug_csr_save_i && !debug_mode) begin
+      fcov_in_trap_handler <= 1'b1;
+    end else if (cs_registers_i.csr_restore_mret_i) begin
+      fcov_in_trap_handler <= 1'b0;
+    end
+  end
+
   // Collect all the interrupts for collecting them in different bins.
   logic [5:0] fcov_irqs;
 
@@ -512,6 +531,7 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
     // Specific cover points for these as `id_instr_category` will be InstrCategoryPrivIllegal when
     // executing these instructions in U-mode.
     `DV_FCOV_EXPR_SEEN(mret_in_umode, id_stage_i.mret_insn_dec && priv_mode_id == PRIV_LVL_U)
+    `DV_FCOV_EXPR_SEEN(mnret_in_umode, id_stage_i.mnret_insn_dec && priv_mode_id == PRIV_LVL_U)
     `DV_FCOV_EXPR_SEEN(wfi_in_umode, id_stage_i.wfi_insn_dec && priv_mode_id == PRIV_LVL_U)
 
     // Unsupported writes to WARL type CSRs
@@ -581,6 +601,44 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
 
     cp_nmi_taken: coverpoint ((fcov_irqs[5] || fcov_irqs[4])) iff
                              (id_stage_i.controller_i.fcov_interrupt_taken);
+
+    // Resumable NMIs (Smrnmi)
+    cp_nmie: coverpoint cs_registers_i.mnstatus_q.nmie;
+
+    cp_in_trap_handler: coverpoint fcov_in_trap_handler;
+
+    // The crash dump switches to the NMI state on an NMI and back on a regular trap.
+    cp_last_trap_nmi: coverpoint cs_registers_i.last_trap_nmi_q {
+      bins nmi_taken          = (1'b0 => 1'b1);
+      bins regular_trap_taken = (1'b1 => 1'b0);
+    }
+
+    `DV_FCOV_EXPR_SEEN(nmie_clear_attempt,
+                       fcov_csr_write && (cs_registers_i.csr_addr_i == CSR_MNSTATUS) &&
+                       cs_registers_i.mnstatus_q.nmie &&
+                       !cs_registers_i.csr_wdata_int[CSR_MNSTATUS_NMIE_BIT])
+    `DV_FCOV_EXPR_SEEN(exception_with_nmie_clear,
+                       cs_registers_i.csr_save_cause_i && !cs_registers_i.csr_save_nmi_i &&
+                       !cs_registers_i.debug_csr_save_i && !debug_mode &&
+                       !cs_registers_i.mnstatus_q.nmie)
+    `DV_FCOV_EXPR_SEEN(mret_with_nmie_clear,
+                       cs_registers_i.csr_restore_mret_i && !cs_registers_i.mnstatus_q.nmie)
+    `DV_FCOV_EXPR_SEEN(mprv_with_nmie_clear,
+                       cs_registers_i.mstatus_q.mprv && !cs_registers_i.mnstatus_q.nmie)
+    `DV_FCOV_EXPR_SEEN(mnret_to_umode,
+                       cs_registers_i.csr_restore_mnret_i &&
+                       (cs_registers_i.mnstatus_q.mnpp == PRIV_LVL_U))
+    `DV_FCOV_EXPR_SEEN(mnret_clears_mprv,
+                       cs_registers_i.csr_restore_mnret_i && cs_registers_i.mstatus_q.mprv &&
+                       (cs_registers_i.mnstatus_q.mnpp == PRIV_LVL_U))
+    `DV_FCOV_EXPR_SEEN(nmi_pending_in_debug_mode,
+                       debug_mode && cs_registers_i.nmi_pending_i)
+    `DV_FCOV_EXPR_SEEN(dcsr_nmip_read,
+                       fcov_csr_read_only && (cs_registers_i.csr_addr_i == CSR_DCSR) &&
+                       debug_mode && cs_registers_i.nmi_pending_i)
+    `DV_FCOV_EXPR_SEEN(nmi_pending_single_step,
+                       cs_registers_i.nmi_pending_i && cs_registers_i.mnstatus_q.nmie &&
+                       !debug_mode && cs_registers_i.debug_single_step_o)
 
     cp_interrupt_taken: coverpoint fcov_irqs iff (id_stage_i.controller_i.fcov_interrupt_taken){
       wildcard bins nmi_external  = {6'b1?????};
@@ -695,6 +753,12 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
         binsof(cs_registers_i.mstatus_q.mie) intersect {1'b0} &&
         binsof(cp_priv_mode_id) intersect {PRIV_LVL_M} with (cp_interrupt_taken >> 4 == 6'd0);
     }
+
+    // An NMI interrupts a regular trap handler
+    nmi_in_trap_handler_cross: cross cp_nmi_taken, cp_in_trap_handler;
+
+    // Interrupts pending with mnstatus.NMIE set and clear
+    irq_pending_nmie_cross: cross cp_irq_pending, cp_nmie;
 
     priv_mode_exception_cross: cross cp_priv_mode_id, cp_ls_pmp_exception, cp_ls_error_exception {
       illegal_bins pmp_and_error_exeption_both =

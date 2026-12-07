@@ -4,6 +4,7 @@ Exceptions and Interrupts
 =========================
 
 Ibex implements trap handling for interrupts and exceptions according to the RISC-V Privileged Specification, version 1.11.
+Non-maskable interrupts follow the Smrnmi extension for resumable non-maskable interrupts, version 1.0 (see :ref:`resumable-nmi`).
 
 When entering an interrupt/exception handler, the core sets the ``mepc`` CSR to the current program counter and saves ``mstatus``.MIE to ``mstatus``.MPIE.
 All exceptions cause the core to jump to the base address of the vector table in the ``mtvec`` CSR.
@@ -44,9 +45,14 @@ Ibex supports the following interrupts.
 |                         |       | interrupt register                               |
 +-------------------------+-------+--------------------------------------------------+
 
+.. important::
+   ``mnstatus``.NMIE resets to 0, which masks **all** interrupts, including the NMI.
+   Software must set it once (``csrsi mnstatus, 8``) after it has set up ``mtvec``, otherwise no interrupt is ever taken.
+   See :ref:`resumable-nmi`.
+
 All interrupts except for the non-maskable interrupt (NMI) are controlled via the ``mstatus``, ``mie`` and ``mip`` CSRs.
 After reset, all interrupts are disabled.
-To enable interrupts, both the global interrupt enable (MIE) bit in the ``mstatus`` CSR and the corresponding individual interrupt enable bit in the ``mie`` CSR need to be set.
+To enable interrupts, ``mnstatus``.NMIE, the global interrupt enable (MIE) bit in the ``mstatus`` CSR and the corresponding individual interrupt enable bit in the ``mie`` CSR need to be set.
 For more information, see the :ref:`cs-registers` documentation.
 
 If multiple interrupts are pending, they are handled in the priority order defined by the RISC-V Privileged Specification, version 1.11 (see Machine Interrupt Registers, Section 3.1.9).
@@ -55,13 +61,14 @@ In Ibex they take priority over all other interrupts and between fast interrupts
 
 The NMI is enabled independent of the values in the ``mstatus`` and ``mie`` CSRs, and it is not visible through the ``mip`` CSR.
 It has interrupt ID 31, i.e., it has the highest priority of all interrupts and the core jumps to the trap-handler base address (in ``mtvec``) plus 0x7C to handle the NMI.
+It is taken as a resumable NMI, which has its own trap CSRs and return instruction (see :ref:`resumable-nmi`).
 When handling the NMI, all interrupts including the NMI are ignored.
 Nested NMIs are not supported.
 
 All interrupt lines are level-sensitive.
 It is assumed that the interrupt handler signals completion of the handling routine to the interrupt source, e.g., through a memory-mapped register, which then deasserts the corresponding interrupt line.
 
-In Debug Mode, all interrupts including the NMI are ignored independent of ``mstatus``.MIE and the content of the ``mie`` CSR.
+In Debug Mode and during a single step, all interrupts including the NMI are ignored independent of ``mnstatus``.NMIE, ``mstatus``.MIE and the content of the ``mie`` CSR.
 
 .. _internal-interrupts:
 
@@ -69,35 +76,64 @@ Internal Interrupts
 -------------------
 
 Some events produce an 'internal interrupt'.
-An internal interrupt produces an NMI (using the same vector as the external NMI) with ``mcause`` and ``mtval`` being set to indicate the cause of the internal interrupt.
+An internal interrupt produces an NMI (using the same vector as the external NMI) with ``mncause`` and ``mnval`` being set to indicate the cause of the internal interrupt.
 The external NMI takes priority over all internal interrupts.
 Entering the handler for an internal interrupt automatically clears the internal interrupt.
 Internal interrupts are considered to be non-recoverable in general.
 Specific details of how an internal interrupt relates to the event that triggers it are listed below.
 Given these details it may be possible for software to recover from an internal interrupt under specific circumstances.
 
-The possible ``mcause`` values for an internal interrupt are listed below:
+The possible ``mncause`` values of an NMI are listed below:
 
 +-------------+-------------------------------------------------------------------------------------------------------------+
-| ``mcause``  | Description                                                                                                 |
+| ``mncause`` | Description                                                                                                 |
 +-------------+-------------------------------------------------------------------------------------------------------------+
 | 0xFFFFFFE0  | Load integrity error internal interrupt.                                                                    |
 |             | Only generated when SecureIbex == 1.                                                                        |
-|             | ``mtval`` gives the faulting address.                                                                       |
+|             | ``mnval`` gives the faulting address.                                                                       |
 |             | The interrupt will be taken at most one instruction after the faulting load.                                |
 |             | In particular a load or store immediately after a faulting load may execute before the interrupt is taken.  |
 +-------------+-------------------------------------------------------------------------------------------------------------+
-| 0x8000001F  | External NMI                                                                                                |
+| 0x8000001F  | External NMI.                                                                                               |
+|             | ``mnval`` is 0.                                                                                             |
 +-------------+-------------------------------------------------------------------------------------------------------------+
 
-Recoverable Non-Maskable Interrupt
-----------------------------------
+.. _resumable-nmi:
 
-To support recovering from an NMI happening during a trap handling routine, Ibex features additional CSRs for backing up ``mstatus``.MPP, ``mstatus``.MPIE, ``mepc`` and ``mcause``.
-These CSRs are not accessible by software running on the core.
+Resumable Non-Maskable Interrupts
+---------------------------------
 
-These CSRs are nonstandard.
-For more information, see `the corresponding proposal <https://github.com/riscv/riscv-isa-manual/issues/261>`_.
+Ibex implements NMIs according to the Smrnmi extension, version 1.0.
+An NMI has its own trap CSRs (``mnscratch``, ``mnepc``, ``mncause`` and ``mnstatus``, see :ref:`cs-registers`) and returns with MNRET, so it does not destroy the state of a trap handler it interrupts.
+Software can set ``mnstatus``.NMIE, but not clear it.
+
+Smrnmi leaves the following to the implementation:
+
+NMI handler address
+  Trap-handler base address (in ``mtvec``) plus 0x7C.
+
+Exceptions while NMIE is 0
+  A regular trap to the trap-handler base address, which leaves NMIE at 0.
+  It overwrites ``mepc``, ``mcause``, ``mtval`` and ``mstatus``, so an NMI handler that resumes the interrupted code must save them before anything that can raise an exception.
+
+``mncause`` and ``mnval``
+  ``mncause`` is 0x8000001F for the external NMI and 0xFFFFFFE0 for an internal interrupt.
+  The custom read-only CSR ``mnval`` holds the fault address of an internal interrupt and 0 for the external NMI.
+
+Reset values
+  All NMI CSRs reset to 0, i.e. NMIE is 0 and MNPP is U-Mode.
+
+Ibex adds the following:
+
+Debug
+  ``dcsr``.nmip shows a pending NMI, masked or not.
+
+Crash dump
+  From an NMI until the next regular trap, ``crash_dump_o.exception_pc`` and ``crash_dump_o.exception_addr`` carry ``mnepc`` and ``mnval`` instead of ``mepc`` and ``mtval``.
+
+CHERIoT mode
+  An NMI enters at ``mtcc``, like any other trap in CHERIoT mode, and MNRET leaves PCC unchanged.
+  The capability of the interrupted PCC is not saved, so resuming from an NMI is not supported in CHERIoT mode.
 
 
 Exceptions
@@ -173,8 +209,7 @@ The following pseudo-code snippet visualizes how to perform nested interrupt han
    }
 
 Nesting of interrupts/exceptions in hardware is not supported.
-The purpose of the nonstandard ``mstack`` CSRs in Ibex is only to support recoverable NMIs.
-These CSRs are not accessible by software.
+The only exception is the NMI, which has its own trap CSRs and can therefore interrupt a trap handler (see :ref:`resumable-nmi`).
 While handling an NMI, all interrupts are ignored independent of ``mstatus``.MIE.
 Nested NMIs are not supported.
 
@@ -190,6 +225,7 @@ The ``cpuctrl`` custom CSR has fields to provide software visibility and access 
 When a synchronous exception occurs, Ibex sets ``cpuctrl``.sync_exception_seen.
 Ibex clears ``cpuctrl``.sync_exception_seen when ``mret`` is executed.
 If a synchronous exception occurs whilst ``cpuctrl``.sync_exception_seen is set, a double fault has been detected.
+Taking an NMI and executing ``mnret`` do not change ``cpuctrl``.sync_exception_seen.
 
 When a double fault is detected, the ``double_fault_seen_o`` output is asserted for one cycle and ``cpuctrl``.double_fault_seen is set.
 Note that writing the ``cpuctrl``.double_fault_seen field has no effect on the ``double_fault_seen_o`` output.

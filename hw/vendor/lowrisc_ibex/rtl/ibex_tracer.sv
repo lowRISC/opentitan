@@ -464,6 +464,10 @@ module ibex_tracer import ibex_cheriot_pkg::*; import ibex_pkg::*; (
       12'd829: return "mhpmevent29";
       12'd830: return "mhpmevent30";
       12'd831: return "mhpmevent31";
+      12'd1856: return "mnscratch";
+      12'd1857: return "mnepc";
+      12'd1858: return "mncause";
+      12'd1860: return "mnstatus";
       12'd1952: return "tselect";
       12'd1953: return "tdata1";
       12'd1954: return "tdata2";
@@ -491,6 +495,7 @@ module ibex_tracer import ibex_cheriot_pkg::*; import ibex_pkg::*; (
       12'd3009: return "mshwm";
       12'd3010: return "mshwmb";
       12'd3012: return "cdbgctrl";
+      12'd4032: return "mnval";
       default: return $sformatf("0x%x", csr_addr);
     endcase
   endfunction
@@ -1302,6 +1307,7 @@ module ibex_tracer import ibex_cheriot_pkg::*; import ibex_pkg::*; (
         INSN_ECALL:      decode_mnemonic("ecall");
         INSN_EBREAK:     decode_mnemonic("ebreak");
         INSN_MRET:       decode_mnemonic("mret");
+        INSN_MNRET:      decode_mnemonic("mnret");
         INSN_DRET:       decode_mnemonic("dret");
         INSN_WFI:        decode_mnemonic("wfi");
         // RV32M

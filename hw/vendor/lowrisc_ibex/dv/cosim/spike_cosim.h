@@ -38,17 +38,6 @@ class SpikeCosim : public simif_t, public Cosim {
   bus_t bus;
   std::vector<std::unique_ptr<mem_t>> mems;
   std::vector<std::string> errors;
-  bool nmi_mode;
-
-  typedef struct {
-    uint8_t mpp;
-    bool mpie;
-    uint32_t epc;
-    uint32_t cause;
-  } mstack_t;
-
-  mstack_t mstack;
-
   void fixup_csr(int csr_num, uint32_t csr_val);
 
   struct PendingMemAccess {
@@ -60,6 +49,14 @@ class SpikeCosim : public simif_t, public Cosim {
 
   bool pending_iside_error;
   uint32_t pending_iside_err_addr;
+
+  // mnval for the internal NMI of the first pending dside integrity error
+  bool intg_err_pending;
+  uint32_t intg_err_addr;
+  // load in the current step saw an integrity error
+  bool load_intg_err_seen;
+
+  void record_intg_error(bool store, uint32_t addr);
 
   typedef enum {
     kCheckMemOk,           // Checks passed and access succeeded in RTL
@@ -84,8 +81,6 @@ class SpikeCosim : public simif_t, public Cosim {
 
   void on_csr_write(const commit_log_reg_t::value_type &reg_change);
 
-  void leave_nmi_mode();
-
   bool change_cpuctrlsts_sync_exc_seen(bool flag);
   void set_cpuctrlsts_double_fault_seen();
   void handle_cpuctrl_exception_entry(bool debug_mode_at_trap);
@@ -94,6 +89,9 @@ class SpikeCosim : public simif_t, public Cosim {
                           uint32_t mhpm_counter_num, bool rv32b_enabled);
 
   void early_interrupt_handle();
+
+  bool nmie();
+  bool irqs_unmasked();
 
   void misaligned_pmp_fixup();
 
@@ -130,6 +128,7 @@ class SpikeCosim : public simif_t, public Cosim {
   void set_mip(uint32_t pre_mip, uint32_t post_mip) override;
   void set_nmi(bool nmi) override;
   void set_nmi_int(bool nmi_int) override;
+  void set_nmip(bool nmip) override;
   void set_debug_req(bool debug_req) override;
   void set_mcycle(uint64_t mcycle) override;
   void set_csr(const int csr_num, const uint32_t new_val) override;

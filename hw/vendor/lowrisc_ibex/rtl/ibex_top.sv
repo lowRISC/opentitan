@@ -171,6 +171,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   output logic [31:0]                                                 rvfi_ext_post_mip,
   output logic                                                        rvfi_ext_nmi,
   output logic                                                        rvfi_ext_nmi_int,
+  output logic                                                        rvfi_ext_nmip,
   output logic                                                        rvfi_ext_debug_req,
   output logic                                                        rvfi_ext_debug_mode,
   output logic                                                        rvfi_ext_rf_wr_suppress,
@@ -576,6 +577,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .rvfi_ext_post_mip,
     .rvfi_ext_nmi,
     .rvfi_ext_nmi_int,
+    .rvfi_ext_nmip,
     .rvfi_ext_debug_req,
     .rvfi_ext_debug_mode,
     .rvfi_ext_rf_wr_suppress,
@@ -1964,9 +1966,11 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   `ASSERT(CrashDumpLastDataAddrConn,
     crash_dump_o.last_data_addr === u_ibex_core.load_store_unit_i.addr_last_q)
   `ASSERT(CrashDumpExceptionPCConn,
-    crash_dump_o.exception_pc === u_ibex_core.cs_registers_i.mepc_q)
+    crash_dump_o.exception_pc === (u_ibex_core.cs_registers_i.last_trap_nmi_q ?
+      u_ibex_core.cs_registers_i.mnepc_q : u_ibex_core.cs_registers_i.mepc_q))
   `ASSERT(CrashDumpExceptionAddrConn,
-    crash_dump_o.exception_addr === u_ibex_core.cs_registers_i.mtval_q)
+    crash_dump_o.exception_addr === (u_ibex_core.cs_registers_i.last_trap_nmi_q ?
+      u_ibex_core.cs_registers_i.mnval_q : u_ibex_core.cs_registers_i.mtval_q))
 
   // Explicit INC_ASSERT due to instantiation of prim_secded_inv_39_32_dec below that is only used
   // by assertions

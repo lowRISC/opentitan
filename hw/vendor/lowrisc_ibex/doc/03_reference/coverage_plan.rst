@@ -62,6 +62,7 @@ Some categories are just a single instruction, which is named without further de
   Which occurs depends upon the setting of ``dcsr.ebreakm`` / ``dcsr.ebreaku`` combined with the privilege level of executed instruction.
 * **ECall** - ``ECALL`` is an environment call used for escalation of privilege.
 * **MRet** - ``MRET`` return out of M-mode
+* **MNRet** - ``MNRET`` return out of an NMI handler
 * **DRet** - ``DRET`` ruturn from debug mode.
 * **WFI** - wait for interrupt.
 * **Fence** - ``FENCE`` memory fence on the data side.
@@ -218,6 +219,18 @@ Furthermore they can all occur together and must be appropriately prioritised (c
     For cross coverage, the precise interrupt that's raised/taken is not relevant and it only needs to be grouped by NMI vs non-NMI.
     This is done by using ``cp_nmi_taken`` coverpoint in the crosses.
   * ``interrupt_taken_instr_cross`` - Interrupt raised/taken the first cycle an instruction is in ID/EX or some other cycle the instruction is in ID/EX.
+
+* Resumable NMIs.
+
+  * ``cp_nmie``, ``irq_pending_nmie_cross`` - Interrupts pending with ``mnstatus``.NMIE set and clear.
+  * ``nmi_in_trap_handler_cross`` - NMI taken inside and outside a regular trap handler.
+  * ``cp_exception_with_nmie_clear``, ``cp_mret_with_nmie_clear`` - Exception inside the NMI handler and the MRET that returns from it.
+  * ``cp_mprv_with_nmie_clear`` - ``mstatus``.MPRV set while it is ignored.
+  * ``cp_nmie_clear_attempt`` - Write that tries to clear ``mnstatus``.NMIE.
+  * ``cp_mnret_to_umode``, ``cp_mnret_clears_mprv``, ``cp_mnret_in_umode`` - MNRET to U-Mode, with ``mstatus``.MPRV set, and MNRET executed in U-Mode.
+    MNRET itself is the **MNRet** instruction category.
+  * ``cp_nmi_pending_in_debug_mode``, ``cp_dcsr_nmip_read``, ``cp_nmi_pending_single_step`` - NMI pending in debug mode, when ``dcsr`` is read and during a single step.
+  * ``cp_last_trap_nmi`` - The crash dump switches to the NMI state and back.
 
 * ``cp_debug_req`` - External debug request.
 * ``cp_single_step_taken`` - Instruction executed when debug single step enabled.

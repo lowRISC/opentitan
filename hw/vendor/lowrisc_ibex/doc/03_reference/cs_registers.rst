@@ -54,6 +54,14 @@ These are summarised in a separate table below.
 +---------+--------------------+--------+-----------------------------------------------+
 |  0x5A8  | ``scontext``       | WARL   | Supervisor Context Register                   |
 +---------+--------------------+--------+-----------------------------------------------+
+|  0x740  | ``mnscratch``      | RW     | Resumable NMI Scratch Register                |
++---------+--------------------+--------+-----------------------------------------------+
+|  0x741  | ``mnepc``          | WARL   | Resumable NMI Program Counter                 |
++---------+--------------------+--------+-----------------------------------------------+
+|  0x742  | ``mncause``        | WLRL   | Resumable NMI Cause Register                  |
++---------+--------------------+--------+-----------------------------------------------+
+|  0x744  | ``mnstatus``       | WARL   | Resumable NMI Status Register                 |
++---------+--------------------+--------+-----------------------------------------------+
 |  0x747  | ``mseccfg``        | WARL   | Machine Security Configuration                |
 +---------+--------------------+--------+-----------------------------------------------+
 |  0x757  | ``mseccfgh``       | WARL   | Upper 32 bits of ``mseccfg``                  |
@@ -135,6 +143,8 @@ These are summarised in a separate table below.
 +---------+--------------------+--------+-----------------------------------------------+
 |  0xF14  | ``mhartid``        | R      | Hardware Thread ID                            |
 +---------+--------------------+--------+-----------------------------------------------+
+|  0xFC0  | ``mnval``          | R      | Resumable NMI Trap Value (Custom CSR)         |
++---------+--------------------+--------+-----------------------------------------------+
 
 See the :ref:`performance-counters` documentation for a description of the counter registers.
 
@@ -152,6 +162,7 @@ Reset Value: ``0x0000_0080``
 | 21    | RW  | **TW:** Timeout Wait (WFI executed in User Mode will trap to Machine Mode).     |
 +-------+-----+---------------------------------------------------------------------------------+
 | 17    | RW  | **MPRV:** Modify Privilege (Loads and stores use MPP for privilege checking).   |
+|       |     | Treated as 0 while ``mnstatus``.NMIE is 0.                                      |
 +-------+-----+---------------------------------------------------------------------------------+
 | 12:11 | RW  | **MPP:** Machine Previous Privilege mode.                                       |
 +-------+-----+---------------------------------------------------------------------------------+
@@ -371,6 +382,88 @@ Reset Value: ``0x0000_0000``
 | address[33:2]  |
 +----------------+
 
+Resumable NMI Scratch Register (mnscratch)
+------------------------------------------
+
+CSR Address: ``0x740``
+
+Reset Value: ``0x0000_0000``
+
+Accessible in Machine Mode only.
+
+Scratch register for the NMI handler, e.g. to hold a pointer to its save area.
+The hardware never writes it.
+
+Resumable NMI Program Counter (mnepc)
+-------------------------------------
+
+CSR Address: ``0x741``
+
+Reset Value: ``0x0000_0000``
+
+Accessible in Machine Mode only.
+
+When an NMI is taken, the program counter of the interrupted instruction is saved in ``mnepc``.
+When an MNRET instruction is executed, the value from ``mnepc`` replaces the current program counter.
+Bit 0 is always zero.
+
+Resumable NMI Cause Register (mncause)
+--------------------------------------
+
+CSR Address: ``0x742``
+
+Reset Value: ``0x0000_0000``
+
+Accessible in Machine Mode only.
+
+When an NMI is taken, its cause is stored in this register: ``0x8000_001F`` for the external NMI and ``0xFFFF_FFE0`` for the internal interrupt (see :ref:`internal-interrupts`).
+Software writes behave as for ``mcause``.
+
+.. _csr-mnstatus:
+
+Resumable NMI Status Register (mnstatus)
+----------------------------------------
+
+CSR Address: ``0x744``
+
+Reset Value: ``0x0000_0000``
+
+Accessible in Machine Mode only.
+
++-------+-----+---------------------------------------------------------------------------------+
+| Bit#  | R/W | Description                                                                     |
++-------+-----+---------------------------------------------------------------------------------+
+| 12:11 | RW  | **MNPP:** Privilege mode the NMI was taken from.                                |
++-------+-----+---------------------------------------------------------------------------------+
+| 3     | RW1 | **NMIE:** NMI Enable. While 0, all interrupts including the NMI are masked and  |
+|       |     | ``mstatus``.MPRV is treated as 0. Software can set this bit, but writing 0 has  |
+|       |     | no effect.                                                                      |
++-------+-----+---------------------------------------------------------------------------------+
+
+NMIE is 0 after reset, so software must set it once before any interrupt can be taken.
+Taking an NMI clears NMIE and sets MNPP to the current privilege mode.
+The MNRET instruction sets NMIE and restores the privilege mode from MNPP.
+
+Only Machine Mode and User Mode are supported.
+Any write to ``mnstatus``.MNPP of an unsupported value will be interpreted as User Mode.
+
+A write to ``mnstatus`` flushes the pipeline, so setting NMIE takes effect on the next instruction.
+See :ref:`resumable-nmi` for more information.
+
+.. _csr-mnval:
+
+Resumable NMI Trap Value (mnval)
+--------------------------------
+
+CSR Address: ``0xFC0``
+
+Reset Value: ``0x0000_0000``
+
+Custom CSR, read-only and accessible in Machine Mode only.
+
+When an NMI is taken, ``mnval`` is set to the address of the load or store that saw the integrity error for the internal interrupt, and to 0 for the external NMI.
+Without integrity checking (SecureIbex parameter == 0) it always reads as zero.
+
 Machine Security Configuration (mseccfg/mseccfgh)
 -------------------------------------------------
 
@@ -540,6 +633,9 @@ Other bit fields read as zero.
 +-------+------+------------------------------------------------------------------+
 | 8:6   | R    | **cause:** 1 = EBREAK, 2 = trigger, 3 = halt request, 4 = step   |
 +-------+------+------------------------------------------------------------------+
+| 3     | R    | **nmip:** An NMI is pending. This covers the external NMI and    |
+|       |      | the internal interrupts, whether or not they are masked.         |
++-------+------+------------------------------------------------------------------+
 | 2     | RW   | **step:** When set and not in Debug Mode, execute a single       |
 |       |      | instruction and enter Debug Mode.                                |
 +-------+------+------------------------------------------------------------------+
@@ -622,7 +718,8 @@ Other bit fields read as zero.
 |       |      | cleared, hardware only sets it (see :ref:`double-fault-detect`). |
 +-------+------+------------------------------------------------------------------+
 | 6     | RW   | **sync_exc_seen:** A synchronous exception has been observed.    |
-|       |      | This flag is cleared when ``mret`` is executed.                  |
+|       |      | This flag is cleared when ``mret`` is executed. NMIs and         |
+|       |      | ``mnret`` do not change it.                                      |
 |       |      | (see :ref:`double-fault-detect`).                                |
 +-------+------+------------------------------------------------------------------+
 | 5:3   | WARL | **dummy_instr_mask:** Mask to control frequency of dummy         |

@@ -142,6 +142,9 @@ The RVFI is used in this way, as opposed to a separate notification interface, s
 
 See the comments in :file:`rtl/ibex_core.sv`, around the ``new_debug_req``, ``new_nmi``, ``new_irq`` and ``rvfi_irq_valid`` signals for further details.
 
+NMIs are taken as resumable NMIs (see :ref:`resumable-nmi`), which the ISS models itself.
+``rvfi_ext_nmip`` is the pending NMI state an instruction observes in ``dcsr``.nmip, which the DV environment passes on with ``set_nmip``.
+
 Memory Access Checking and Bus Errors
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -150,6 +153,9 @@ See :file:`dv/cosim/cosim.h` for further details.
 As Ibex doesn't perform speculative Dside memory accesses, all notified accesses are expected to match with accesses performed by the ISS in the same order they are notified.
 
 Accesses notified via ``notify_dside_access`` can specify they saw an error response, the co-simulation system will produce the appropriate trap when the ISS attempts to access the address that saw the error.
+
+Accesses can also specify they saw an integrity error.
+Loads must then suppress their register write, and the address of the access is what the following internal NMI (``set_nmi_int``) writes to ``mnval``.
 
 Accesses must be notified before they occur in the ISS for the access matching and trapping on errors to work.
 
