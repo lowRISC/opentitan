@@ -14,8 +14,8 @@ use opentitanlib::uart::console::UartConsole;
 
 const GPIO_PINS: &[&str] = &["IOB0", "IOB1", "IOB2", "IOB3"];
 const NUM_GPIO_PINS: usize = GPIO_PINS.len();
-const WAKEUP_PIN: &str = "IOR10";
-const SYNC_PIN: &str = "IOR11";
+const WAKEUP_PIN: &str = "IOR11";
+const SYNC_PIN: &str = "IOR10";
 
 #[derive(Debug, Parser)]
 struct Opts {
