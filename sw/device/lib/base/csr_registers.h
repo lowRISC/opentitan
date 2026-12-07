@@ -157,6 +157,11 @@
 
 #define CSR_REG_MNSTATUS_NMIE_BIT 3
 
+// CHERIoT SCRs for NMIs, by index as the assembler does not know their names.
+#define CHERIOT_SCR_MNTCC 20
+#define CHERIOT_SCR_MNSCRATCHC 22
+#define CHERIOT_SCR_MNEPCC 23
+
 // MNRET for assembly sources, which needs the Smrnmi extension enabled.
 // clang-format off
 #define MNRET .option push; .option arch, +smrnmi; mnret; .option pop
