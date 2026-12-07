@@ -1108,6 +1108,12 @@ package i3c_reg_pkg;
     } internal_err_stat;
     struct packed {
       logic        q;
+    } transfer_err_stat;
+    struct packed {
+      logic        q;
+    } transfer_abort_stat;
+    struct packed {
+      logic        q;
     } tx3_desc_ready_stat;
     struct packed {
       logic        q;
@@ -1120,37 +1126,34 @@ package i3c_reg_pkg;
     } tx0_desc_ready_stat;
     struct packed {
       logic        q;
-    } tx3_thld_stat;
+    } tx3_buf_thld_stat;
     struct packed {
       logic        q;
-    } tx2_thld_stat;
+    } tx2_buf_thld_stat;
     struct packed {
       logic        q;
-    } tx1_thld_stat;
+    } tx1_buf_thld_stat;
     struct packed {
       logic        q;
-    } tx0_thld_stat;
+    } tx0_buf_thld_stat;
     struct packed {
       logic        q;
     } async_evt_ovf_stat;
     struct packed {
       logic        q;
-    } rx_buffer_ovf_stat;
+    } rx_buf_ovf_stat;
     struct packed {
       logic        q;
     } rx_desc_ovf_stat;
-    struct packed {
-      logic        q;
-    } transfer_err_stat;
-    struct packed {
-      logic        q;
-    } transfer_abort_stat;
     struct packed {
       logic        q;
     } async_evt_ready_stat;
     struct packed {
       logic        q;
     } ibi_status_thld_stat;
+    struct packed {
+      logic        q;
+    } rx_buf_thld_stat;
     struct packed {
       logic        q;
     } rx_desc_ready_stat;
@@ -1166,6 +1169,12 @@ package i3c_reg_pkg;
     } internal_err_stat_en;
     struct packed {
       logic        q;
+    } transfer_err_stat_en;
+    struct packed {
+      logic        q;
+    } transfer_abort_stat_en;
+    struct packed {
+      logic        q;
     } tx3_desc_ready_stat_en;
     struct packed {
       logic        q;
@@ -1178,37 +1187,34 @@ package i3c_reg_pkg;
     } tx0_desc_ready_stat_en;
     struct packed {
       logic        q;
-    } tx3_thld_stat_en;
+    } tx3_buf_thld_stat_en;
     struct packed {
       logic        q;
-    } tx2_thld_stat_en;
+    } tx2_buf_thld_stat_en;
     struct packed {
       logic        q;
-    } tx1_thld_stat_en;
+    } tx1_buf_thld_stat_en;
     struct packed {
       logic        q;
-    } tx0_thld_stat_en;
+    } tx0_buf_thld_stat_en;
     struct packed {
       logic        q;
     } async_evt_ovf_stat_en;
     struct packed {
       logic        q;
-    } rx_buffer_ovf_stat_en;
+    } rx_buf_ovf_stat_en;
     struct packed {
       logic        q;
     } rx_desc_ovf_stat_en;
-    struct packed {
-      logic        q;
-    } transfer_err_stat_en;
-    struct packed {
-      logic        q;
-    } transfer_abort_stat_en;
     struct packed {
       logic        q;
     } async_evt_ready_stat_en;
     struct packed {
       logic        q;
     } ibi_status_thld_stat_en;
+    struct packed {
+      logic        q;
+    } rx_buf_thld_stat_en;
     struct packed {
       logic        q;
     } rx_desc_ready_stat_en;
@@ -1224,6 +1230,12 @@ package i3c_reg_pkg;
     } internal_err_signal_en;
     struct packed {
       logic        q;
+    } transfer_err_signal_en;
+    struct packed {
+      logic        q;
+    } transfer_abort_signal_en;
+    struct packed {
+      logic        q;
     } tx3_desc_ready_signal_en;
     struct packed {
       logic        q;
@@ -1236,37 +1248,34 @@ package i3c_reg_pkg;
     } tx0_desc_ready_signal_en;
     struct packed {
       logic        q;
-    } tx3_thld_signal_en;
+    } tx3_buf_thld_signal_en;
     struct packed {
       logic        q;
-    } tx2_thld_signal_en;
+    } tx2_buf_thld_signal_en;
     struct packed {
       logic        q;
-    } tx1_thld_signal_en;
+    } tx1_buf_thld_signal_en;
     struct packed {
       logic        q;
-    } tx0_thld_signal_en;
+    } tx0_buf_thld_signal_en;
     struct packed {
       logic        q;
     } async_evt_ovf_signal_en;
     struct packed {
       logic        q;
-    } rx_buffer_ovf_signal_en;
+    } rx_buf_ovf_signal_en;
     struct packed {
       logic        q;
     } rx_desc_ovf_signal_en;
-    struct packed {
-      logic        q;
-    } transfer_err_signal_en;
-    struct packed {
-      logic        q;
-    } transfer_abort_signal_en;
     struct packed {
       logic        q;
     } async_evt_ready_signal_en;
     struct packed {
       logic        q;
     } ibi_status_thld_signal_en;
+    struct packed {
+      logic        q;
+    } rx_buf_thld_signal_en;
     struct packed {
       logic        q;
     } rx_desc_ready_signal_en;
@@ -1282,6 +1291,14 @@ package i3c_reg_pkg;
       logic        q;
       logic        qe;
     } internal_err_force;
+    struct packed {
+      logic        q;
+      logic        qe;
+    } transfer_err_force;
+    struct packed {
+      logic        q;
+      logic        qe;
+    } transfer_abort_force;
     struct packed {
       logic        q;
       logic        qe;
@@ -1301,19 +1318,19 @@ package i3c_reg_pkg;
     struct packed {
       logic        q;
       logic        qe;
-    } tx3_thld_force;
+    } tx3_buf_thld_force;
     struct packed {
       logic        q;
       logic        qe;
-    } tx2_thld_force;
+    } tx2_buf_thld_force;
     struct packed {
       logic        q;
       logic        qe;
-    } tx1_thld_force;
+    } tx1_buf_thld_force;
     struct packed {
       logic        q;
       logic        qe;
-    } tx0_thld_force;
+    } tx0_buf_thld_force;
     struct packed {
       logic        q;
       logic        qe;
@@ -1321,19 +1338,11 @@ package i3c_reg_pkg;
     struct packed {
       logic        q;
       logic        qe;
-    } rx_buffer_ovf_force;
+    } rx_buf_ovf_force;
     struct packed {
       logic        q;
       logic        qe;
     } rx_desc_ovf_force;
-    struct packed {
-      logic        q;
-      logic        qe;
-    } transfer_err_force;
-    struct packed {
-      logic        q;
-      logic        qe;
-    } transfer_abort_force;
     struct packed {
       logic        q;
       logic        qe;
@@ -1342,6 +1351,10 @@ package i3c_reg_pkg;
       logic        q;
       logic        qe;
     } ibi_thld_force;
+    struct packed {
+      logic        q;
+      logic        qe;
+    } rx_buf_thld_force;
     struct packed {
       logic        q;
       logic        qe;
@@ -1458,6 +1471,9 @@ package i3c_reg_pkg;
     struct packed {
       logic [2:0]  q;
     } rx_start_thld;
+    struct packed {
+      logic [3:0]  q;
+    } rx_buf_thld;
     struct packed {
       logic [11:0] q;
     } rx_segment_size;
@@ -2541,6 +2557,14 @@ package i3c_reg_pkg;
     struct packed {
       logic        d;
       logic        de;
+    } transfer_err_stat;
+    struct packed {
+      logic        d;
+      logic        de;
+    } transfer_abort_stat;
+    struct packed {
+      logic        d;
+      logic        de;
     } tx3_desc_ready_stat;
     struct packed {
       logic        d;
@@ -2557,19 +2581,19 @@ package i3c_reg_pkg;
     struct packed {
       logic        d;
       logic        de;
-    } tx3_thld_stat;
+    } tx3_buf_thld_stat;
     struct packed {
       logic        d;
       logic        de;
-    } tx2_thld_stat;
+    } tx2_buf_thld_stat;
     struct packed {
       logic        d;
       logic        de;
-    } tx1_thld_stat;
+    } tx1_buf_thld_stat;
     struct packed {
       logic        d;
       logic        de;
-    } tx0_thld_stat;
+    } tx0_buf_thld_stat;
     struct packed {
       logic        d;
       logic        de;
@@ -2577,19 +2601,11 @@ package i3c_reg_pkg;
     struct packed {
       logic        d;
       logic        de;
-    } rx_buffer_ovf_stat;
+    } rx_buf_ovf_stat;
     struct packed {
       logic        d;
       logic        de;
     } rx_desc_ovf_stat;
-    struct packed {
-      logic        d;
-      logic        de;
-    } transfer_err_stat;
-    struct packed {
-      logic        d;
-      logic        de;
-    } transfer_abort_stat;
     struct packed {
       logic        d;
       logic        de;
@@ -2598,6 +2614,10 @@ package i3c_reg_pkg;
       logic        d;
       logic        de;
     } ibi_status_thld_stat;
+    struct packed {
+      logic        d;
+      logic        de;
+    } rx_buf_thld_stat;
     struct packed {
       logic        d;
       logic        de;
@@ -2813,84 +2833,84 @@ package i3c_reg_pkg;
 
   // Register -> HW type
   typedef struct packed {
-    i3c_reg2hw_intr_state_reg_t intr_state; // [2339:2338]
-    i3c_reg2hw_intr_enable_reg_t intr_enable; // [2337:2336]
-    i3c_reg2hw_intr_test_reg_t intr_test; // [2335:2332]
-    i3c_reg2hw_alert_test_reg_t alert_test; // [2331:2330]
-    i3c_reg2hw_ctrl_error_reg_t ctrl_error; // [2329:2313]
-    i3c_reg2hw_targ_control_reg_t targ_control; // [2312:2300]
-    i3c_reg2hw_targ_status_reg_t targ_status; // [2299:2298]
-    i3c_reg2hw_targ_ext_status_reg_t targ_ext_status; // [2297:2281]
-    i3c_reg2hw_targ_sink_control_reg_t targ_sink_control; // [2280:2263]
-    i3c_reg2hw_reset_det_control_reg_t reset_det_control; // [2262:2259]
-    i3c_reg2hw_ctrl_time_sp_reg_t ctrl_time_sp; // [2258:2239]
-    i3c_reg2hw_ctrl_time_od_reg_t ctrl_time_od; // [2238:2219]
-    i3c_reg2hw_ctrl_time_pp_reg_t ctrl_time_pp; // [2218:2198]
-    i3c_reg2hw_ctrl_time_sdr0_reg_t ctrl_time_sdr0; // [2197:2178]
-    i3c_reg2hw_ctrl_time_sdr1_reg_t ctrl_time_sdr1; // [2177:2158]
-    i3c_reg2hw_ctrl_time_sdr2_reg_t ctrl_time_sdr2; // [2157:2138]
-    i3c_reg2hw_ctrl_time_sdr3_reg_t ctrl_time_sdr3; // [2137:2118]
-    i3c_reg2hw_ctrl_time_sdr4_reg_t ctrl_time_sdr4; // [2117:2098]
-    i3c_reg2hw_ctrl_time_fmp_reg_t ctrl_time_fmp; // [2097:2078]
-    i3c_reg2hw_ctrl_time_fm_reg_t ctrl_time_fm; // [2077:2058]
-    i3c_reg2hw_interval_time0_reg_t interval_time0; // [2057:2026]
-    i3c_reg2hw_interval_time1_reg_t interval_time1; // [2025:1994]
-    i3c_reg2hw_interval_time2_reg_t interval_time2; // [1993:1962]
-    i3c_reg2hw_bus_control_reg_t bus_control; // [1961:1959]
-    i3c_reg2hw_phy_config_reg_t phy_config; // [1958:1948]
-    i3c_reg2hw_blocked_addr_reg_t blocked_addr; // [1947:1920]
-    i3c_reg2hw_buffer_control_reg_t buffer_control; // [1919:1915]
-    i3c_reg2hw_ctrl_txbuf_config_reg_t ctrl_txbuf_config; // [1914:1892]
-    i3c_reg2hw_ctrl_rxbuf_config_reg_t ctrl_rxbuf_config; // [1891:1869]
-    i3c_reg2hw_command_queue_config_reg_t command_queue_config; // [1868:1841]
-    i3c_reg2hw_response_queue_config_reg_t response_queue_config; // [1840:1813]
-    i3c_reg2hw_ibi_config_reg_t ibi_config; // [1812:1785]
-    i3c_reg2hw_ibi_stat_config_reg_t ibi_stat_config; // [1784:1765]
-    i3c_reg2hw_targ_txbuf_config_mreg_t [3:0] targ_txbuf_config; // [1764:1685]
-    i3c_reg2hw_targ_rxbuf_config_reg_t targ_rxbuf_config; // [1684:1665]
-    i3c_reg2hw_targ_ibi_config_reg_t targ_ibi_config; // [1664:1645]
-    i3c_reg2hw_targ_txdesc_config_mreg_t [3:0] targ_txdesc_config; // [1644:1565]
-    i3c_reg2hw_targ_rxdesc_config_reg_t targ_rxdesc_config; // [1564:1545]
-    i3c_reg2hw_targ_ibidesc_config_reg_t targ_ibidesc_config; // [1544:1525]
-    i3c_reg2hw_targ_async_config_reg_t targ_async_config; // [1524:1505]
-    i3c_reg2hw_hc_control_reg_t hc_control; // [1504:1488]
-    i3c_reg2hw_controller_device_addr_reg_t controller_device_addr; // [1487:1478]
-    i3c_reg2hw_reset_control_reg_t reset_control; // [1477:1466]
-    i3c_reg2hw_intr_status_reg_t intr_status; // [1465:1460]
-    i3c_reg2hw_intr_status_enable_reg_t intr_status_enable; // [1459:1454]
-    i3c_reg2hw_intr_signal_enable_reg_t intr_signal_enable; // [1453:1448]
-    i3c_reg2hw_intr_force_reg_t intr_force; // [1447:1437]
-    i3c_reg2hw_dct_section_offset_reg_t dct_section_offset; // [1436:1431]
-    i3c_reg2hw_ibi_notify_ctrl_reg_t ibi_notify_ctrl; // [1430:1427]
-    i3c_reg2hw_ibi_data_abort_ctrl_reg_t ibi_data_abort_ctrl; // [1426:1412]
-    i3c_reg2hw_queue_thld_ctrl_reg_t queue_thld_ctrl; // [1411:1379]
-    i3c_reg2hw_data_buffer_thld_ctrl_reg_t data_buffer_thld_ctrl; // [1378:1366]
-    i3c_reg2hw_pio_intr_status_reg_t pio_intr_status; // [1365:1358]
-    i3c_reg2hw_pio_intr_status_enable_reg_t pio_intr_status_enable; // [1357:1350]
-    i3c_reg2hw_pio_intr_signal_enable_reg_t pio_intr_signal_enable; // [1349:1342]
-    i3c_reg2hw_pio_intr_force_reg_t pio_intr_force; // [1341:1332]
-    i3c_reg2hw_pio_control_reg_t pio_control; // [1331:1328]
-    i3c_reg2hw_dbr_engage_reg_t dbr_engage; // [1327:1308]
-    i3c_reg2hw_mx_error_counters_reg_t mx_error_counters; // [1307:1298]
-    i3c_reg2hw_stby_cr_control_reg_t stby_cr_control; // [1297:1269]
-    i3c_reg2hw_stby_cr_device_addr_reg_t stby_cr_device_addr; // [1268:1259]
-    i3c_reg2hw_stby_cr_device_char_reg_t stby_cr_device_char; // [1258:1228]
-    i3c_reg2hw_stby_cr_device_pid_lo_reg_t stby_cr_device_pid_lo; // [1227:1195]
-    i3c_reg2hw_stby_cr_intr_status_reg_t stby_cr_intr_status; // [1194:1181]
-    i3c_reg2hw_stby_cr_intr_signal_enable_reg_t stby_cr_intr_signal_enable; // [1180:1167]
-    i3c_reg2hw_stby_cr_intr_force_reg_t stby_cr_intr_force; // [1166:1148]
-    i3c_reg2hw_stby_cr_ccc_config_getcaps_reg_t stby_cr_ccc_config_getcaps; // [1147:1139]
+    i3c_reg2hw_intr_state_reg_t intr_state; // [2348:2347]
+    i3c_reg2hw_intr_enable_reg_t intr_enable; // [2346:2345]
+    i3c_reg2hw_intr_test_reg_t intr_test; // [2344:2341]
+    i3c_reg2hw_alert_test_reg_t alert_test; // [2340:2339]
+    i3c_reg2hw_ctrl_error_reg_t ctrl_error; // [2338:2322]
+    i3c_reg2hw_targ_control_reg_t targ_control; // [2321:2309]
+    i3c_reg2hw_targ_status_reg_t targ_status; // [2308:2307]
+    i3c_reg2hw_targ_ext_status_reg_t targ_ext_status; // [2306:2290]
+    i3c_reg2hw_targ_sink_control_reg_t targ_sink_control; // [2289:2272]
+    i3c_reg2hw_reset_det_control_reg_t reset_det_control; // [2271:2268]
+    i3c_reg2hw_ctrl_time_sp_reg_t ctrl_time_sp; // [2267:2248]
+    i3c_reg2hw_ctrl_time_od_reg_t ctrl_time_od; // [2247:2228]
+    i3c_reg2hw_ctrl_time_pp_reg_t ctrl_time_pp; // [2227:2207]
+    i3c_reg2hw_ctrl_time_sdr0_reg_t ctrl_time_sdr0; // [2206:2187]
+    i3c_reg2hw_ctrl_time_sdr1_reg_t ctrl_time_sdr1; // [2186:2167]
+    i3c_reg2hw_ctrl_time_sdr2_reg_t ctrl_time_sdr2; // [2166:2147]
+    i3c_reg2hw_ctrl_time_sdr3_reg_t ctrl_time_sdr3; // [2146:2127]
+    i3c_reg2hw_ctrl_time_sdr4_reg_t ctrl_time_sdr4; // [2126:2107]
+    i3c_reg2hw_ctrl_time_fmp_reg_t ctrl_time_fmp; // [2106:2087]
+    i3c_reg2hw_ctrl_time_fm_reg_t ctrl_time_fm; // [2086:2067]
+    i3c_reg2hw_interval_time0_reg_t interval_time0; // [2066:2035]
+    i3c_reg2hw_interval_time1_reg_t interval_time1; // [2034:2003]
+    i3c_reg2hw_interval_time2_reg_t interval_time2; // [2002:1971]
+    i3c_reg2hw_bus_control_reg_t bus_control; // [1970:1968]
+    i3c_reg2hw_phy_config_reg_t phy_config; // [1967:1957]
+    i3c_reg2hw_blocked_addr_reg_t blocked_addr; // [1956:1929]
+    i3c_reg2hw_buffer_control_reg_t buffer_control; // [1928:1924]
+    i3c_reg2hw_ctrl_txbuf_config_reg_t ctrl_txbuf_config; // [1923:1901]
+    i3c_reg2hw_ctrl_rxbuf_config_reg_t ctrl_rxbuf_config; // [1900:1878]
+    i3c_reg2hw_command_queue_config_reg_t command_queue_config; // [1877:1850]
+    i3c_reg2hw_response_queue_config_reg_t response_queue_config; // [1849:1822]
+    i3c_reg2hw_ibi_config_reg_t ibi_config; // [1821:1794]
+    i3c_reg2hw_ibi_stat_config_reg_t ibi_stat_config; // [1793:1774]
+    i3c_reg2hw_targ_txbuf_config_mreg_t [3:0] targ_txbuf_config; // [1773:1694]
+    i3c_reg2hw_targ_rxbuf_config_reg_t targ_rxbuf_config; // [1693:1674]
+    i3c_reg2hw_targ_ibi_config_reg_t targ_ibi_config; // [1673:1654]
+    i3c_reg2hw_targ_txdesc_config_mreg_t [3:0] targ_txdesc_config; // [1653:1574]
+    i3c_reg2hw_targ_rxdesc_config_reg_t targ_rxdesc_config; // [1573:1554]
+    i3c_reg2hw_targ_ibidesc_config_reg_t targ_ibidesc_config; // [1553:1534]
+    i3c_reg2hw_targ_async_config_reg_t targ_async_config; // [1533:1514]
+    i3c_reg2hw_hc_control_reg_t hc_control; // [1513:1497]
+    i3c_reg2hw_controller_device_addr_reg_t controller_device_addr; // [1496:1487]
+    i3c_reg2hw_reset_control_reg_t reset_control; // [1486:1475]
+    i3c_reg2hw_intr_status_reg_t intr_status; // [1474:1469]
+    i3c_reg2hw_intr_status_enable_reg_t intr_status_enable; // [1468:1463]
+    i3c_reg2hw_intr_signal_enable_reg_t intr_signal_enable; // [1462:1457]
+    i3c_reg2hw_intr_force_reg_t intr_force; // [1456:1446]
+    i3c_reg2hw_dct_section_offset_reg_t dct_section_offset; // [1445:1440]
+    i3c_reg2hw_ibi_notify_ctrl_reg_t ibi_notify_ctrl; // [1439:1436]
+    i3c_reg2hw_ibi_data_abort_ctrl_reg_t ibi_data_abort_ctrl; // [1435:1421]
+    i3c_reg2hw_queue_thld_ctrl_reg_t queue_thld_ctrl; // [1420:1388]
+    i3c_reg2hw_data_buffer_thld_ctrl_reg_t data_buffer_thld_ctrl; // [1387:1375]
+    i3c_reg2hw_pio_intr_status_reg_t pio_intr_status; // [1374:1367]
+    i3c_reg2hw_pio_intr_status_enable_reg_t pio_intr_status_enable; // [1366:1359]
+    i3c_reg2hw_pio_intr_signal_enable_reg_t pio_intr_signal_enable; // [1358:1351]
+    i3c_reg2hw_pio_intr_force_reg_t pio_intr_force; // [1350:1341]
+    i3c_reg2hw_pio_control_reg_t pio_control; // [1340:1337]
+    i3c_reg2hw_dbr_engage_reg_t dbr_engage; // [1336:1317]
+    i3c_reg2hw_mx_error_counters_reg_t mx_error_counters; // [1316:1307]
+    i3c_reg2hw_stby_cr_control_reg_t stby_cr_control; // [1306:1278]
+    i3c_reg2hw_stby_cr_device_addr_reg_t stby_cr_device_addr; // [1277:1268]
+    i3c_reg2hw_stby_cr_device_char_reg_t stby_cr_device_char; // [1267:1237]
+    i3c_reg2hw_stby_cr_device_pid_lo_reg_t stby_cr_device_pid_lo; // [1236:1204]
+    i3c_reg2hw_stby_cr_intr_status_reg_t stby_cr_intr_status; // [1203:1190]
+    i3c_reg2hw_stby_cr_intr_signal_enable_reg_t stby_cr_intr_signal_enable; // [1189:1176]
+    i3c_reg2hw_stby_cr_intr_force_reg_t stby_cr_intr_force; // [1175:1157]
+    i3c_reg2hw_stby_cr_ccc_config_getcaps_reg_t stby_cr_ccc_config_getcaps; // [1156:1148]
     i3c_reg2hw_stby_cr_ccc_config_rstact_params_reg_t
-        stby_cr_ccc_config_rstact_params; // [1138:1110]
-    i3c_reg2hw_targ_intr_status_reg_t targ_intr_status; // [1109:1091]
-    i3c_reg2hw_targ_intr_status_enable_reg_t targ_intr_status_enable; // [1090:1072]
-    i3c_reg2hw_targ_intr_signal_enable_reg_t targ_intr_signal_enable; // [1071:1053]
-    i3c_reg2hw_targ_intr_force_reg_t targ_intr_force; // [1052:1016]
-    i3c_reg2hw_targ_pio_control_reg_t targ_pio_control; // [1015:991]
-    i3c_reg2hw_targ_async_evt_control_reg_t targ_async_evt_control; // [990:980]
-    i3c_reg2hw_targ_error_reg_t targ_error; // [979:947]
-    i3c_reg2hw_targ_queue_thld_ctrl_reg_t targ_queue_thld_ctrl; // [946:930]
-    i3c_reg2hw_targ_buf_thld_ctrl_reg_t targ_buf_thld_ctrl; // [929:914]
+        stby_cr_ccc_config_rstact_params; // [1147:1119]
+    i3c_reg2hw_targ_intr_status_reg_t targ_intr_status; // [1118:1099]
+    i3c_reg2hw_targ_intr_status_enable_reg_t targ_intr_status_enable; // [1098:1079]
+    i3c_reg2hw_targ_intr_signal_enable_reg_t targ_intr_signal_enable; // [1078:1059]
+    i3c_reg2hw_targ_intr_force_reg_t targ_intr_force; // [1058:1020]
+    i3c_reg2hw_targ_pio_control_reg_t targ_pio_control; // [1019:995]
+    i3c_reg2hw_targ_async_evt_control_reg_t targ_async_evt_control; // [994:984]
+    i3c_reg2hw_targ_error_reg_t targ_error; // [983:951]
+    i3c_reg2hw_targ_queue_thld_ctrl_reg_t targ_queue_thld_ctrl; // [950:934]
+    i3c_reg2hw_targ_buf_thld_ctrl_reg_t targ_buf_thld_ctrl; // [933:914]
     i3c_reg2hw_targ_rw_len_mreg_t [3:0] targ_rw_len; // [913:782]
     i3c_reg2hw_targ_ibi_len_mreg_t [3:0] targ_ibi_len; // [781:746]
     i3c_reg2hw_targ_event_enable_mreg_t [3:0] targ_event_enable; // [745:730]
@@ -2907,73 +2927,73 @@ package i3c_reg_pkg;
 
   // HW -> register type
   typedef struct packed {
-    i3c_hw2reg_intr_state_reg_t intr_state; // [2052:2049]
-    i3c_hw2reg_info_reg_t info; // [2048:2020]
-    i3c_hw2reg_ctrl_status_reg_t ctrl_status; // [2019:2019]
-    i3c_hw2reg_ctrl_error_reg_t ctrl_error; // [2018:1999]
-    i3c_hw2reg_targ_control_reg_t targ_control; // [1998:1997]
-    i3c_hw2reg_targ_status_reg_t targ_status; // [1996:1979]
-    i3c_hw2reg_targ_ext_status_reg_t targ_ext_status; // [1978:1962]
-    i3c_hw2reg_targ_sink_status_reg_t targ_sink_status; // [1961:1949]
-    i3c_hw2reg_reset_det_status_reg_t reset_det_status; // [1948:1935]
-    i3c_hw2reg_buffer_control_reg_t buffer_control; // [1934:1933]
-    i3c_hw2reg_buffer_status_reg_t buffer_status; // [1932:1929]
-    i3c_hw2reg_ctrl_txbuf_state_reg_t ctrl_txbuf_state; // [1928:1907]
-    i3c_hw2reg_ctrl_rxbuf_state_reg_t ctrl_rxbuf_state; // [1906:1885]
-    i3c_hw2reg_command_queue_state_reg_t command_queue_state; // [1884:1863]
-    i3c_hw2reg_response_queue_state_reg_t response_queue_state; // [1862:1841]
-    i3c_hw2reg_ibi_state_reg_t ibi_state; // [1840:1819]
-    i3c_hw2reg_ibi_stat_state_reg_t ibi_stat_state; // [1818:1797]
-    i3c_hw2reg_targ_txbuf_state_mreg_t [3:0] targ_txbuf_state; // [1796:1709]
-    i3c_hw2reg_targ_rxbuf_state_reg_t targ_rxbuf_state; // [1708:1687]
-    i3c_hw2reg_targ_ibi_state_reg_t targ_ibi_state; // [1686:1665]
-    i3c_hw2reg_targ_txdesc_state_mreg_t [3:0] targ_txdesc_state; // [1664:1577]
-    i3c_hw2reg_targ_rxdesc_state_reg_t targ_rxdesc_state; // [1576:1555]
-    i3c_hw2reg_targ_ibidesc_state_reg_t targ_ibidesc_state; // [1554:1533]
-    i3c_hw2reg_targ_async_state_reg_t targ_async_state; // [1532:1511]
-    i3c_hw2reg_hci_version_reg_t hci_version; // [1510:1479]
-    i3c_hw2reg_hc_control_reg_t hc_control; // [1478:1469]
-    i3c_hw2reg_controller_device_addr_reg_t controller_device_addr; // [1468:1461]
-    i3c_hw2reg_hc_capabilities_reg_t hc_capabilities; // [1460:1447]
-    i3c_hw2reg_present_state_reg_t present_state; // [1446:1446]
-    i3c_hw2reg_intr_status_reg_t intr_status; // [1445:1436]
-    i3c_hw2reg_dat_section_offset_reg_t dat_section_offset; // [1435:1413]
-    i3c_hw2reg_dct_section_offset_reg_t dct_section_offset; // [1412:1385]
-    i3c_hw2reg_ring_headers_section_offset_reg_t ring_headers_section_offset; // [1384:1369]
-    i3c_hw2reg_pio_section_offset_reg_t pio_section_offset; // [1368:1353]
-    i3c_hw2reg_ext_caps_section_offset_reg_t ext_caps_section_offset; // [1352:1337]
-    i3c_hw2reg_int_ctrl_cmds_en_reg_t int_ctrl_cmds_en; // [1336:1321]
-    i3c_hw2reg_dev_ctx_base_lo_reg_t dev_ctx_base_lo; // [1320:1289]
-    i3c_hw2reg_dev_ctx_base_hi_reg_t dev_ctx_base_hi; // [1288:1257]
-    i3c_hw2reg_dev_ctx_sg_reg_t dev_ctx_sg; // [1256:1240]
-    i3c_hw2reg_queue_size_reg_t queue_size; // [1239:1208]
-    i3c_hw2reg_alt_queue_size_reg_t alt_queue_size; // [1207:1198]
-    i3c_hw2reg_pio_intr_status_reg_t pio_intr_status; // [1197:1184]
-    i3c_hw2reg_id_extcap_header_reg_t id_extcap_header; // [1183:1160]
-    i3c_hw2reg_comp_manufacturer_reg_t comp_manufacturer; // [1159:1128]
-    i3c_hw2reg_comp_version_reg_t comp_version; // [1127:1096]
-    i3c_hw2reg_comp_type_reg_t comp_type; // [1095:1064]
-    i3c_hw2reg_ctrl_cfg_extcap_header_reg_t ctrl_cfg_extcap_header; // [1063:1040]
-    i3c_hw2reg_controller_config_reg_t controller_config; // [1039:1038]
-    i3c_hw2reg_dbr_extcap_header_reg_t dbr_extcap_header; // [1037:1014]
-    i3c_hw2reg_debug_extcap_header_reg_t debug_extcap_header; // [1013:990]
-    i3c_hw2reg_queue_status_level_reg_t queue_status_level; // [989:961]
-    i3c_hw2reg_data_buffer_status_level_reg_t data_buffer_status_level; // [960:945]
-    i3c_hw2reg_present_state_debug_reg_t present_state_debug; // [944:927]
-    i3c_hw2reg_mx_error_counters_reg_t mx_error_counters; // [926:919]
-    i3c_hw2reg_sched_cmds_debug_reg_t sched_cmds_debug; // [918:897]
-    i3c_hw2reg_stby_cr_extcap_header_reg_t stby_cr_extcap_header; // [896:873]
-    i3c_hw2reg_stby_cr_control_reg_t stby_cr_control; // [872:857]
-    i3c_hw2reg_stby_cr_device_addr_reg_t stby_cr_device_addr; // [856:841]
-    i3c_hw2reg_stby_cr_capabilities_reg_t stby_cr_capabilities; // [840:836]
-    i3c_hw2reg_stby_cr_status_reg_t stby_cr_status; // [835:831]
-    i3c_hw2reg_stby_cr_device_char_reg_t stby_cr_device_char; // [830:800]
-    i3c_hw2reg_stby_cr_device_pid_lo_reg_t stby_cr_device_pid_lo; // [799:768]
-    i3c_hw2reg_stby_cr_intr_status_reg_t stby_cr_intr_status; // [767:742]
-    i3c_hw2reg_stby_cr_ccc_config_getcaps_reg_t stby_cr_ccc_config_getcaps; // [741:735]
-    i3c_hw2reg_stby_cr_ccc_config_rstact_params_reg_t stby_cr_ccc_config_rstact_params; // [734:710]
-    i3c_hw2reg_tti_extcap_header_reg_t tti_extcap_header; // [709:686]
-    i3c_hw2reg_targ_intr_status_reg_t targ_intr_status; // [685:650]
+    i3c_hw2reg_intr_state_reg_t intr_state; // [2054:2051]
+    i3c_hw2reg_info_reg_t info; // [2050:2022]
+    i3c_hw2reg_ctrl_status_reg_t ctrl_status; // [2021:2021]
+    i3c_hw2reg_ctrl_error_reg_t ctrl_error; // [2020:2001]
+    i3c_hw2reg_targ_control_reg_t targ_control; // [2000:1999]
+    i3c_hw2reg_targ_status_reg_t targ_status; // [1998:1981]
+    i3c_hw2reg_targ_ext_status_reg_t targ_ext_status; // [1980:1964]
+    i3c_hw2reg_targ_sink_status_reg_t targ_sink_status; // [1963:1951]
+    i3c_hw2reg_reset_det_status_reg_t reset_det_status; // [1950:1937]
+    i3c_hw2reg_buffer_control_reg_t buffer_control; // [1936:1935]
+    i3c_hw2reg_buffer_status_reg_t buffer_status; // [1934:1931]
+    i3c_hw2reg_ctrl_txbuf_state_reg_t ctrl_txbuf_state; // [1930:1909]
+    i3c_hw2reg_ctrl_rxbuf_state_reg_t ctrl_rxbuf_state; // [1908:1887]
+    i3c_hw2reg_command_queue_state_reg_t command_queue_state; // [1886:1865]
+    i3c_hw2reg_response_queue_state_reg_t response_queue_state; // [1864:1843]
+    i3c_hw2reg_ibi_state_reg_t ibi_state; // [1842:1821]
+    i3c_hw2reg_ibi_stat_state_reg_t ibi_stat_state; // [1820:1799]
+    i3c_hw2reg_targ_txbuf_state_mreg_t [3:0] targ_txbuf_state; // [1798:1711]
+    i3c_hw2reg_targ_rxbuf_state_reg_t targ_rxbuf_state; // [1710:1689]
+    i3c_hw2reg_targ_ibi_state_reg_t targ_ibi_state; // [1688:1667]
+    i3c_hw2reg_targ_txdesc_state_mreg_t [3:0] targ_txdesc_state; // [1666:1579]
+    i3c_hw2reg_targ_rxdesc_state_reg_t targ_rxdesc_state; // [1578:1557]
+    i3c_hw2reg_targ_ibidesc_state_reg_t targ_ibidesc_state; // [1556:1535]
+    i3c_hw2reg_targ_async_state_reg_t targ_async_state; // [1534:1513]
+    i3c_hw2reg_hci_version_reg_t hci_version; // [1512:1481]
+    i3c_hw2reg_hc_control_reg_t hc_control; // [1480:1471]
+    i3c_hw2reg_controller_device_addr_reg_t controller_device_addr; // [1470:1463]
+    i3c_hw2reg_hc_capabilities_reg_t hc_capabilities; // [1462:1449]
+    i3c_hw2reg_present_state_reg_t present_state; // [1448:1448]
+    i3c_hw2reg_intr_status_reg_t intr_status; // [1447:1438]
+    i3c_hw2reg_dat_section_offset_reg_t dat_section_offset; // [1437:1415]
+    i3c_hw2reg_dct_section_offset_reg_t dct_section_offset; // [1414:1387]
+    i3c_hw2reg_ring_headers_section_offset_reg_t ring_headers_section_offset; // [1386:1371]
+    i3c_hw2reg_pio_section_offset_reg_t pio_section_offset; // [1370:1355]
+    i3c_hw2reg_ext_caps_section_offset_reg_t ext_caps_section_offset; // [1354:1339]
+    i3c_hw2reg_int_ctrl_cmds_en_reg_t int_ctrl_cmds_en; // [1338:1323]
+    i3c_hw2reg_dev_ctx_base_lo_reg_t dev_ctx_base_lo; // [1322:1291]
+    i3c_hw2reg_dev_ctx_base_hi_reg_t dev_ctx_base_hi; // [1290:1259]
+    i3c_hw2reg_dev_ctx_sg_reg_t dev_ctx_sg; // [1258:1242]
+    i3c_hw2reg_queue_size_reg_t queue_size; // [1241:1210]
+    i3c_hw2reg_alt_queue_size_reg_t alt_queue_size; // [1209:1200]
+    i3c_hw2reg_pio_intr_status_reg_t pio_intr_status; // [1199:1186]
+    i3c_hw2reg_id_extcap_header_reg_t id_extcap_header; // [1185:1162]
+    i3c_hw2reg_comp_manufacturer_reg_t comp_manufacturer; // [1161:1130]
+    i3c_hw2reg_comp_version_reg_t comp_version; // [1129:1098]
+    i3c_hw2reg_comp_type_reg_t comp_type; // [1097:1066]
+    i3c_hw2reg_ctrl_cfg_extcap_header_reg_t ctrl_cfg_extcap_header; // [1065:1042]
+    i3c_hw2reg_controller_config_reg_t controller_config; // [1041:1040]
+    i3c_hw2reg_dbr_extcap_header_reg_t dbr_extcap_header; // [1039:1016]
+    i3c_hw2reg_debug_extcap_header_reg_t debug_extcap_header; // [1015:992]
+    i3c_hw2reg_queue_status_level_reg_t queue_status_level; // [991:963]
+    i3c_hw2reg_data_buffer_status_level_reg_t data_buffer_status_level; // [962:947]
+    i3c_hw2reg_present_state_debug_reg_t present_state_debug; // [946:929]
+    i3c_hw2reg_mx_error_counters_reg_t mx_error_counters; // [928:921]
+    i3c_hw2reg_sched_cmds_debug_reg_t sched_cmds_debug; // [920:899]
+    i3c_hw2reg_stby_cr_extcap_header_reg_t stby_cr_extcap_header; // [898:875]
+    i3c_hw2reg_stby_cr_control_reg_t stby_cr_control; // [874:859]
+    i3c_hw2reg_stby_cr_device_addr_reg_t stby_cr_device_addr; // [858:843]
+    i3c_hw2reg_stby_cr_capabilities_reg_t stby_cr_capabilities; // [842:838]
+    i3c_hw2reg_stby_cr_status_reg_t stby_cr_status; // [837:833]
+    i3c_hw2reg_stby_cr_device_char_reg_t stby_cr_device_char; // [832:802]
+    i3c_hw2reg_stby_cr_device_pid_lo_reg_t stby_cr_device_pid_lo; // [801:770]
+    i3c_hw2reg_stby_cr_intr_status_reg_t stby_cr_intr_status; // [769:744]
+    i3c_hw2reg_stby_cr_ccc_config_getcaps_reg_t stby_cr_ccc_config_getcaps; // [743:737]
+    i3c_hw2reg_stby_cr_ccc_config_rstact_params_reg_t stby_cr_ccc_config_rstact_params; // [736:712]
+    i3c_hw2reg_tti_extcap_header_reg_t tti_extcap_header; // [711:688]
+    i3c_hw2reg_targ_intr_status_reg_t targ_intr_status; // [687:650]
     i3c_hw2reg_targ_pio_control_reg_t targ_pio_control; // [649:636]
     i3c_hw2reg_targ_error_reg_t targ_error; // [635:596]
     i3c_hw2reg_targ_queue_status_level_reg_t targ_queue_status_level; // [595:576]
