@@ -4,6 +4,9 @@
 
 #include "sw/device/silicon_creator/rom/sigverify_otp_keys.h"
 
+#include "sw/device/lib/base/hardened.h"
+#include "sw/device/lib/base/hardened_memory.h"
+#include "sw/device/lib/base/memory.h"
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/drivers/rnd.h"
@@ -21,14 +24,10 @@ enum {
   kAuthCodesignPartitionSizeInWords =
       kAuthCodesignPartitionSize / sizeof(uint32_t),
 
-  // The size of the `ROT_CREATOR_AUTH_CODESIGN` region used to store the key
-  // material. This is the size of the partition minus the size of the HMAC
-  // digest used to measure the integrity of the keys.
+  // Size of the hashed message portion of `ROT_CREATOR_AUTH_CODESIGN`
+  // (4 * 52 B slots + 224 B zero-filled reserved = 432 B).
   kAuthcodesignPartitionMsgSize =
       kAuthCodesignPartitionSize - sizeof(hmac_digest_t),
-
-  kAuthcodesignPartitionMsgSizeInWords =
-      kAuthcodesignPartitionMsgSize / sizeof(uint32_t),
 
   // The size of the `ROT_CREATOR_AUTH_STATE` partition ignoring the size of the
   // partition digest.
@@ -45,6 +44,26 @@ static_assert(
     sizeof(sigverify_otp_key_states_t) == kAuthStatePartitionSize,
     "Size of sigverify_otp_key_states_t must match the size of the OTP "
     "partition.");
+
+/**
+ * Canonical 128-byte preimage for unified OTP Root Key commitment `H_root`.
+ */
+typedef struct root_key_commit_preimage {
+  uint8_t prefix[kSigVerifyOtpRootPrefixLen];
+  uint32_t alg_id;
+  ecdsa_p256_public_key_t ecdsa_key;
+  uint8_t pq_anchor[kSigVerifyOtpRootPqAnchorBytes];
+} root_key_commit_preimage_t;
+
+OT_ASSERT_MEMBER_OFFSET(root_key_commit_preimage_t, prefix, 0);
+OT_ASSERT_MEMBER_OFFSET(root_key_commit_preimage_t, alg_id, 12);
+OT_ASSERT_MEMBER_OFFSET(root_key_commit_preimage_t, ecdsa_key, 16);
+OT_ASSERT_MEMBER_OFFSET(root_key_commit_preimage_t, pq_anchor, 80);
+OT_ASSERT_SIZE(root_key_commit_preimage_t, 128);
+
+static const uint8_t kRootKeyCommitPrefix[kSigVerifyOtpRootPrefixLen] = {
+    'O', 'T', '-', 'R', 'O', 'O', 'T', '-', 'v', '1', 0, 0,
+};
 
 /**
  * Determines whether a key is valid in the RMA life cycle state.
@@ -205,90 +224,109 @@ rom_error_t sigverify_otp_keys_init(sigverify_otp_key_ctx_t *ctx) {
 rom_error_t sigverify_otp_keys_check(sigverify_otp_key_ctx_t *ctx) {
   hmac_digest_t got;
   hmac_sha256(&ctx->keys, kAuthcodesignPartitionMsgSize, &got);
-  size_t i = 0;
-  for (; launder32(i) < kHmacDigestNumWords; ++i) {
-    if (got.digest[i] != ctx->keys.integrity_measurement.digest[i]) {
-      return kErrorSigverifyBadAuthPartition;
-    }
+  hardened_bool_t eq = hardened_memeq(
+      got.digest, ctx->keys.integrity_measurement.digest, kHmacDigestNumWords);
+  if (launder32(eq) != kHardenedBoolTrue) {
+    return kErrorSigverifyBadAuthPartition;
   }
-  HARDENED_CHECK_EQ(i, kHmacDigestNumWords);
+  HARDENED_CHECK_EQ(eq, kHardenedBoolTrue);
   return kErrorOk;
 }
 
-/**
- * Utility function to get a key entry from any array.
- *
- * @param array An array.
- * @param entry_size Size of each entry in `array`.
- * @param entry_index Index of the entry to get.
- * @return Requested entry.
- */
-OT_WARN_UNUSED_RESULT
-static inline const sigverify_rom_key_header_t *array_get_generic(
-    const sigverify_rom_key_header_t *array, size_t entry_size,
-    size_t entry_index) {
-  return (const sigverify_rom_key_header_t *)((const char *)array +
-                                              entry_size * entry_index);
+void sigverify_otp_root_key_commit_compute(
+    uint32_t alg_id, const ecdsa_p256_public_key_t *ecdsa_key,
+    const uint8_t pq_anchor[kSigVerifyOtpRootPqAnchorBytes],
+    hmac_sha384_digest_t *commit) {
+  root_key_commit_preimage_t preimage;
+  memcpy(preimage.prefix, kRootKeyCommitPrefix, sizeof(preimage.prefix));
+  preimage.alg_id = alg_id;
+  memcpy(&preimage.ecdsa_key, ecdsa_key, sizeof(preimage.ecdsa_key));
+  if (pq_anchor != NULL) {
+    memcpy(preimage.pq_anchor, pq_anchor, sizeof(preimage.pq_anchor));
+  } else {
+    memset(preimage.pq_anchor, 0, sizeof(preimage.pq_anchor));
+  }
+  hmac_sha384(&preimage, sizeof(preimage), commit);
 }
 
-rom_error_t sigverify_otp_keys_get(sigverify_otp_keys_get_params_t params,
-                                   const sigverify_rom_key_header_t **key) {
+rom_error_t sigverify_otp_root_key_verify(
+    const sigverify_otp_key_ctx_t *ctx, lifecycle_state_t lc_state,
+    uint32_t alg_id, const ecdsa_p256_public_key_t *ecdsa_key,
+    const uint8_t pq_anchor[kSigVerifyOtpRootPqAnchorBytes],
+    size_t *out_slot_index, sigverify_key_type_t *out_key_type) {
+  if (out_slot_index != NULL) {
+    *out_slot_index = UINT32_MAX;
+  }
+  if (out_key_type != NULL) {
+    *out_key_type = (sigverify_key_type_t)0;
+  }
+
+  hmac_sha384_digest_t expected_commit;
+  sigverify_otp_root_key_commit_compute(alg_id, ecdsa_key, pq_anchor,
+                                        &expected_commit);
+
   size_t cand_key_index = UINT32_MAX;
 
-  // Randomize the start index to avoid always picking the first key. A
-  // potential attacker will have a hardtime predicting the timing in which the
-  // key will be selected.
-  size_t i = ((uint64_t)rnd_uint32() * (uint64_t)params.key_cnt) >> 32;
+  // Randomize the start index to harden against timing/power side-channel
+  // prediction of which slot matched.
+  size_t i =
+      ((uint64_t)rnd_uint32() * (uint64_t)kSigVerifyOtpKeysRootCount) >> 32;
 
-  // Use forward and backwards iteration counters to ensure that the loop was
-  // executed exactly `params.key_cnt` times. This is to prevent faults causing
-  // the loop to skip inner iterations.
-  size_t iter_cnt = 0, r_iter_cnt = params.key_cnt - 1;
-  for (; launder32(iter_cnt) < params.key_cnt &&
-         launder32(r_iter_cnt) < params.key_cnt;
+  // Forward and backward loop counters verify that all 4 slots were inspected.
+  size_t iter_cnt = 0;
+  size_t r_iter_cnt = kSigVerifyOtpKeysRootCount - 1;
+  for (; launder32(iter_cnt) < kSigVerifyOtpKeysRootCount &&
+         launder32(r_iter_cnt) < kSigVerifyOtpKeysRootCount;
        ++iter_cnt, --r_iter_cnt) {
-    const sigverify_rom_key_header_t *k =
-        array_get_generic(params.key_array, params.key_size, i);
-    if (k->key_id == params.key_id) {
-      HARDENED_CHECK_EQ(k->key_id, params.key_id);
-      if (params.key_states[i] == kSigVerifyKeyAuthStateProvisioned) {
-        rom_error_t error = key_is_valid(k->key_type, params.lc_state);
+    // Check OTP provisioning state and SHA-384 commitment match BEFORE
+    // `key_is_valid()` so blank/revoked slots (key_type == 0) never trap.
+    if (launder32(ctx->states.root[i]) == kSigVerifyKeyAuthStateProvisioned) {
+      HARDENED_CHECK_EQ(ctx->states.root[i], kSigVerifyKeyAuthStateProvisioned);
+      hardened_bool_t commit_eq =
+          hardened_memeq(ctx->keys.slots[i].key_commit.digest,
+                         expected_commit.digest, kHmacSha384DigestNumWords);
+      if (launder32(commit_eq) == kHardenedBoolTrue) {
+        HARDENED_CHECK_EQ(commit_eq, kHardenedBoolTrue);
+        rom_error_t error = key_is_valid(ctx->keys.slots[i].key_type, lc_state);
         if (launder32(error) == kErrorOk) {
           HARDENED_CHECK_EQ(error, kErrorOk);
-          // Store the index of the valid key rather than returning early. This
-          // is to make it harder for an attacker to predict the timing of the
-          // function. This will also allow us to perform a redundant check to
-          // ensure that the key is valid.
           cand_key_index = i;
         }
       }
     }
     i++;
-    if (launder32(i) >= params.key_cnt) {
-      i -= params.key_cnt;
+    if (launder32(i) >= kSigVerifyOtpKeysRootCount) {
+      i -= kSigVerifyOtpKeysRootCount;
     }
-    HARDENED_CHECK_LT(i, params.key_cnt);
+    HARDENED_CHECK_LT(i, kSigVerifyOtpKeysRootCount);
   }
-  // Ensure that the loop was executed exactly `params.key_cnt` times.
-  HARDENED_CHECK_EQ(iter_cnt, params.key_cnt);
+  HARDENED_CHECK_EQ(iter_cnt, kSigVerifyOtpKeysRootCount);
   HARDENED_CHECK_EQ(r_iter_cnt, SIZE_MAX);
 
-  // Verify the key a second time and only return it if it passes all checks.
-  // The hardened check macros create barriers in the code, causing the binary
-  // to perform the checks as written in the code (i.e. the checks, or their
-  // order, cannot be optimized out by the compiler). This is a security measure
-  // to ensure that the checks are performed as intended.
-  if (launder32(cand_key_index) < params.key_cnt) {
-    HARDENED_CHECK_LT(cand_key_index, params.key_cnt);
-    const sigverify_rom_key_header_t *cand_key =
-        array_get_generic(params.key_array, params.key_size, cand_key_index);
-    if (params.key_states[cand_key_index] ==
+  // Redundant second verification pass over the matched slot.
+  if (launder32(cand_key_index) < kSigVerifyOtpKeysRootCount) {
+    HARDENED_CHECK_LT(cand_key_index, kSigVerifyOtpKeysRootCount);
+    if (launder32(ctx->states.root[cand_key_index]) ==
         kSigVerifyKeyAuthStateProvisioned) {
-      rom_error_t error = key_is_valid(cand_key->key_type, params.lc_state);
-      HARDENED_CHECK_EQ(error, kErrorOk);
-      *key = cand_key;
-      return error;
+      HARDENED_CHECK_EQ(ctx->states.root[cand_key_index],
+                        kSigVerifyKeyAuthStateProvisioned);
+      hardened_bool_t commit_eq =
+          hardened_memeq(ctx->keys.slots[cand_key_index].key_commit.digest,
+                         expected_commit.digest, kHmacSha384DigestNumWords);
+      if (launder32(commit_eq) == kHardenedBoolTrue) {
+        HARDENED_CHECK_EQ(commit_eq, kHardenedBoolTrue);
+        rom_error_t error =
+            key_is_valid(ctx->keys.slots[cand_key_index].key_type, lc_state);
+        HARDENED_CHECK_EQ(error, kErrorOk);
+        if (out_slot_index != NULL) {
+          *out_slot_index = cand_key_index;
+        }
+        if (out_key_type != NULL) {
+          *out_key_type = ctx->keys.slots[cand_key_index].key_type;
+        }
+        return error;
+      }
     }
   }
-  return kErrorSigverifyBadKey;
+  return kErrorSigverifyBadEcdsaKey;
 }
