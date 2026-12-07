@@ -197,22 +197,18 @@ rom_error_t keymgr_dpe_rom_test(void) {
                                      &kDefaultPolicy) == kErrorOk);
   sc_keymgr_dpe_metadata_t slot1_meta;
   RETURN_IF_ERROR(sc_keymgr_dpe_get_metadata(kAttestationSlot, &slot1_meta));
-  bool retain_uds =
-      slot1_meta.slot_policy.parent == kScKeymgrDPESlotPolRetainParent;
-  const sc_keymgr_dpe_policies_t *uds_policy =
-      retain_uds ? &kRetainParentPolicy : &kDefaultPolicy;
-  uint32_t cdi0_slot = retain_uds ? kAttestationAltSlot : kAttestationSlot;
+  CHECK(slot1_meta.slot_policy.parent == kScKeymgrDPESlotPolRetainParent);
+  const uint32_t cdi0_slot = kAttestationAltSlot;
   CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, creator_max_key_version,
                                      kScKeymgrDPEBootStageCreatorInt,
-                                     uds_policy) == kErrorOk);
+                                     &kRetainParentPolicy) == kErrorOk);
   uint32_t active_slot = 0;
   CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageCreatorInt,
                                        &active_slot) == kErrorOk);
   CHECK(active_slot == kAttestationSlot);
 
   // ------ CreatorIntKey Stage ------------------------
-  // Derive sealing in-place (0 -> 0) and attestation into `cdi0_slot` (1 -> 2
-  // when UDS has RetainParent, or 1 -> 1 under legacy Mask ROM).
+  // Derive sealing in-place (0 -> 0) and attestation 1 -> 2 into `cdi0_slot`.
   attestation_key.binding_value = &kBindingValueCreatorIntAttestation;
   attestation_key.policy = kDefaultPolicy;
   attestation_key.sel_src_slot = kAttestationSlot;
@@ -233,15 +229,12 @@ rom_error_t keymgr_dpe_rom_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(kSealingSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwnerInt,
                                      &kDefaultPolicy) == kErrorOk);
-  if (retain_uds) {
-    CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot,
-                                       creator_max_key_version,
-                                       kScKeymgrDPEBootStageCreatorInt,
-                                       &kRetainParentPolicy) == kErrorOk);
-    CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageCreatorInt,
-                                         &active_slot) == kErrorOk);
-    CHECK(active_slot == kAttestationSlot);
-  }
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, creator_max_key_version,
+                                     kScKeymgrDPEBootStageCreatorInt,
+                                     &kRetainParentPolicy) == kErrorOk);
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageCreatorInt,
+                                       &active_slot) == kErrorOk);
+  CHECK(active_slot == kAttestationSlot);
   CHECK(sc_keymgr_dpe_check_metadata(cdi0_slot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwnerInt,
                                      &kDefaultPolicy) == kErrorOk);
@@ -251,7 +244,7 @@ rom_error_t keymgr_dpe_rom_test(void) {
 
   // ------ OwnerIntKey Stage ------------------------
   // Derive sealing in-place (0 -> 0) and attestation CDI_0 in-place with
-  // RetainParent=1, then erase the retained UDS parent in Slot 1 when present.
+  // RetainParent=1, then erase the retained UDS parent in Slot 1.
   attestation_key.binding_value = &kBindingValueRomExt;
   attestation_key.policy = kRetainParentPolicy;
   attestation_key.sel_src_slot = cdi0_slot;
@@ -277,9 +270,7 @@ rom_error_t keymgr_dpe_rom_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(cdi0_slot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwner,
                                      &kRetainParentPolicy) == kErrorOk);
-  if (retain_uds) {
-    RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(kAttestationSlot));
-  }
+  RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(kAttestationSlot));
   CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageCreatorInt,
                                        &active_slot) ==
         kErrorDiceKeymgrSlotInvalid);
@@ -296,14 +287,12 @@ rom_error_t keymgr_dpe_rom_ext_test(void) {
   // `sc_keymgr_dpe_advance_owner()`.
   RETURN_IF_ERROR(kmac_shake256_configure());
 
-  // Discover the active CDI_0 attestation slot and advance into the alternate
-  // non-zero slot (2 -> 1 when UDS had RetainParent, or 1 -> 2 otherwise).
+  // Discover the active CDI_0 attestation slot (Slot 2) and advance 2 -> 1.
   uint32_t cdi0_slot = 0;
   RETURN_IF_ERROR(
       sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &cdi0_slot));
-  CHECK(cdi0_slot == kAttestationSlot || cdi0_slot == kAttestationAltSlot);
-  uint32_t cdi1_slot =
-      (cdi0_slot == kAttestationSlot) ? kAttestationAltSlot : kAttestationSlot;
+  CHECK(cdi0_slot == kAttestationAltSlot);
+  const uint32_t cdi1_slot = kAttestationSlot;
 
   // ------ OwnerKey Stage ------------------------
   // Derive both the attestation and sealing OwnerKey
