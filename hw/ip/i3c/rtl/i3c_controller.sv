@@ -280,6 +280,9 @@ module i3c_controller
     .addr_blocked_i    (addr_blocked_i),
     .mask_blocked_i    (mask_blocked_i),
 
+    // Interrupt signals.
+    .intr_hc_o         (intr_hc_o),
+
     // Software writes to the DAT must update the DAT cache.
     .sw_datc_we_i      (sw_datc_we),
     .sw_datc_widx_i    (sw_datc_widx),
@@ -465,8 +468,6 @@ module i3c_controller
 
   // Interrupt generation.
   always_comb begin
-    // TODO(#31305): Error-related interrupts yet to be implemented; no scheduled cmds.
-    intr_hc_o = '0;
     intr_pio_o = '0;
     intr_stby_cr_o = '0;  // TODO(#31308): Standby Controller role deferred.
 
