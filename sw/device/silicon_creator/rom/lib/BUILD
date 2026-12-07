@@ -222,6 +222,30 @@ cc_library(
 )
 
 cc_library(
+    name = "rom_attestation",
+    srcs = ["rom_attestation.c"],
+    hdrs = ["rom_attestation.h"],
+    target_compatible_with = [OPENTITAN_CPU],
+    deps = [
+        ":rom_common",
+        "//hw/top:otp_ctrl_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:memory",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib:manifest",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
+        "//sw/device/silicon_creator/lib/drivers:kmac",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/drivers:rnd",
+    ],
+    alwayslink = True,
+)
+
+cc_library(
     name = "rom_try_boot",
     srcs = ["rom_try_boot.c"],
     hdrs = ["rom_try_boot.h"],
@@ -229,13 +253,13 @@ cc_library(
     deps = [
         ":boot_policy",
         ":boot_policy_ptrs",
+        ":rom_attestation",
         ":rom_common",
         ":rom_epmp",
         ":sigverify_keys_ecdsa_p256",
         ":sigverify_keys_spx",
         ":sigverify_otp_keys",
         "//hw/top:otp_ctrl_c_regs",
-        "//hw/top/dt",
         "//sw/device/lib/base:bitfield",
         "//sw/device/lib/base:csr",
         "//sw/device/lib/base:hardened",
@@ -255,8 +279,6 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:alert",
         "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/drivers:ibex",
-        "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
-        "//sw/device/silicon_creator/lib/drivers:kmac",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
         "//sw/device/silicon_creator/lib/drivers:otp",
         "//sw/device/silicon_creator/lib/drivers:retention_sram",
