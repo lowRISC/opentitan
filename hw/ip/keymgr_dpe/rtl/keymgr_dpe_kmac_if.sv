@@ -365,10 +365,22 @@ module keymgr_dpe_kmac_if
   logic unused_kmac_finish_rsp;
   assign unused_kmac_finish_rsp = kmac_data_i.rsp_finish;
 
-  // kmac done is asserted outside of expected window
+  // A response that is presented must be held until it is accepted with `rsp_ready`.
+  logic kmac_rsp_pending_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      kmac_rsp_pending_q <= 1'b0;
+    end else begin
+      kmac_rsp_pending_q <= kmac_data_i.rsp_valid & ~kmac_rsp_ready;
+    end
+  end
+
+  // kmac done is asserted outside of expected window or the response is withdrawn
+  // before it is accepted.
   // SEC_CM: KMAC_IF_DONE.CTRL.CONSISTENCY
   logic kmac_done_err_q, kmac_done_err_d;
   assign kmac_done_err_d = ~kmac_done_vld & kmac_data_i.rsp_valid |
+                           kmac_rsp_pending_q & ~kmac_data_i.rsp_valid |
                            kmac_done_err_q;
   assign kmac_done_error_o = kmac_done_err_q;
 
