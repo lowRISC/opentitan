@@ -21,13 +21,14 @@
 
             **Checks**:
             - After lc_ctrl initialization finishes, check lc_ctrl broadcast outputs, check
-              the value of lc_state and lc_transition_cnt CSRs, and check device_id and id_state
-              CSRs.
+              the value of lc_state and lc_transition_cnt CSRs, and check the device_id,
+              manuf_state and lc_id_state CSRs.
             - After lc_ctrl state transition request, check status to ensure the transition is
               valid and successful.
             - Check token matching for both conditional and unconditional requests.
-            - Once the transition is successful, check lc_ctrl broadcast outputs are all turned
-              off.
+            - Once the transition is successful, the life cycle enable outputs are Off.
+            - lc_check_byp_en_o, lc_clk_byp_req_o and lc_nvm_rma_req_o turn On when the
+              transition needs them, and stay On until reset.
             '''
       stage: V1
       tests: ["lc_ctrl_smoke"]
