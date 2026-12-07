@@ -167,6 +167,31 @@ uint32_t ibex_mepc_read(void);
 void ibex_mepc_write(uint32_t mepc);
 
 /**
+ * Reads the mncause register, the cause of the last NMI.
+ *
+ * @return The mncause register value.
+ */
+OT_WARN_UNUSED_RESULT
+uint32_t ibex_mncause_read(void);
+
+/**
+ * Reads the mnepc register, the return address of the last NMI.
+ *
+ * @return The mnepc register value.
+ */
+OT_WARN_UNUSED_RESULT
+uint32_t ibex_mnepc_read(void);
+
+/**
+ * Reads the Ibex-specific mnval register, the fault address of the last
+ * internal NMI (0 after an external NMI).
+ *
+ * @return The mnval register value.
+ */
+OT_WARN_UNUSED_RESULT
+uint32_t ibex_mnval_read(void);
+
+/**
  * Initializes the ibex timeout based on current mcycle count.
  *
  * @param timeout_usec Timeout in microseconds.
