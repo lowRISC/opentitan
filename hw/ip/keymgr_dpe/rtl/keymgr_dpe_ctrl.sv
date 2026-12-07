@@ -922,6 +922,7 @@ module keymgr_dpe_ctrl
 
     .op_update_i(op_update),
     .op_done_i(op_done_o),
+    .op_ack_i(op_ack),
 
     .sync_err_o(sync_err),
     .async_err_o(),
