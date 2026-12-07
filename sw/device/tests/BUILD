@@ -759,6 +759,7 @@ opentitan_test(
 )
 
 CHERIOT_SMOKETEST_DEPS = [
+    "//hw/top:aon_timer_c_regs",
     "//hw/top:cheriot_mem_sys_c_regs",
     "//hw/top:rv_core_ibex_c_regs",
     "//hw/top:sram_ctrl_c_regs",
@@ -818,6 +819,24 @@ opentitan_test(
         exit_failure = CHERIOT_SMOKETEST_FAILURE,
         exit_success = "ePMP PASS!\r\n",
     ),
+    deps = CHERIOT_SMOKETEST_DEPS,
+)
+
+# Takes an NMI in CHERIoT mode and returns from it.
+opentitan_test(
+    name = "cheriot_nmi_test",
+    srcs = ["cheriot_smoketest.S"],
+    dv = dv_params(
+        defines = ["DV_TEST_STATUS"],
+    ),
+    exec_env = {
+        "//hw/top_earlgrey:sim_dv": None,
+    },
+    local_defines = [
+        "CHERIOT_MODE=1",
+        "CHERIOT_NMI_TEST",
+    ],
+    platform = CHERIOT_PLATFORM,
     deps = CHERIOT_SMOKETEST_DEPS,
 )
 
