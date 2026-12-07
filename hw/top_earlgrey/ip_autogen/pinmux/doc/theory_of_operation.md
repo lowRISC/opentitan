@@ -18,7 +18,7 @@ The chip-level module `padring` instantiates the bidirectional pads and connects
 The `pinmux` supports two different IO signal categories:
 Muxed IO (MIO) signals that are routed through the `pinmux` matrix, and dedicated IO (DIO) signals that bypass the `pinmux` matrix.
 This distinction is useful for accommodating IO signals that are timing critical or that must have a fixed IO mapping for another reason.
-Note that although DIO signals are not routed through the `pinmux` matrix, they are still connected to the retention logic and the wakeup detectors (see next section below).
+Note that although DIO signals are not routed through the `pinmux` matrix, they are still connected to the retention logic and, if wakeup capable, to the wakeup detectors (see next section below).
 
 The number of available peripheral IOs, pads, and their assignment to the MIO / DIO categories is done at design time as part of the top-level configuration.
 This configurability is achieved by representing inputs / outputs as packed arrays, in combination with the SystemVerilog parameters `NPeriphIn`, `NPeriphOut`, `NMioPads` and `NDioPads`.
@@ -37,7 +37,7 @@ The retention logic allows SW to specify a certain behavior during sleep for eac
 Legal behaviors are tie low, tie high, high-Z, keeping the previous state, or driving the current value (useful for peripherals that are always on).
 
 The wakeup detectors can detect patterns such as rising / falling edges and pulses of a certain width up to 255 AON clock cycles.
-Each wakeup detector can listen on any one of the MIO / DIO signals that are routed through the `pinmux`, and if a pattern is detected, the power manager is informed of that event via a wakeup request.
+Each wakeup detector can listen on one of the MIO / DIO signals specified by the wakeup source IP-template parameters, and if a pattern is detected, the power manager is informed of that event via a wakeup request.
 
 If the primary partition resides in the always-on (AON) power domain, the `pinmux` does not lose configuration state when a sleep power cycle is performed.
 However, only the wakeup detector logic will be actively clocked during sleep in order to save power.
@@ -95,7 +95,8 @@ This ensures that the output values remain stable until the system and its perip
 
 ## Wakeup Detectors
 
-The `pinmux` contains eight programmable wakeup detector modules that can listen on any of the MIO or DIO pins.
+The `pinmux` contains 8 programmable wakeup detector modules that can listen on the MIO or DIO signals which are defined to be wakeup capable by the IP-template parameters `mio_pad_wakeup` / `dio_pad_wakeup`.
+Selecting another signal via [`WKUP_DETECTOR_PADSEL_0`](registers.md#wkup_detector_padsel) ties the detector input to 0.
 Each detector contains a debounce filter and an 8bit counter running on the AON clock domain.
 The detectors can be programmed via the [`WKUP_DETECTOR_0`](registers.md#wkup_detector) and [`WKUP_DETECTOR_CNT_TH_0`](registers.md#wkup_detector_cnt_th) registers to detect the following patterns:
 

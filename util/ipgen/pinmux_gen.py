@@ -46,14 +46,18 @@ def check_params(n_mio_pads: int, n_dio_pads: int, n_mio_periph_in: int, n_mio_p
                  mio_periph_ins: List[Dict], mio_periph_outs: List[Dict],
                  mio_pad_attr_resvals: List[Tuple[str, Dict]],
                  dio_pad_attr_resvals: List[Tuple[str, Dict]],
-                 dio_partitions: List[Tuple[str, str]]) -> None:
+                 dio_partitions: List[Tuple[str, str]], mio_pad_wakeup: List[bool],
+                 dio_pad_wakeup: List[bool]) -> None:
     """Check the parameters passed to the pinmux template."""
     errors: List[str] = []
     _check_pad_attrs(errors, "mio_pad_attr_resvals", n_mio_pads, mio_pad_attr_resvals)
     _check_pad_attrs(errors, "dio_pad_attr_resvals", n_dio_pads, dio_pad_attr_resvals)
     _check_dio_partitions(errors, n_dio_pads, dio_partitions, SINGLE_PARTITION_OPTIONS)
-    # The MIO pad attrs list has one entry per MIO pad, take the pad names from there.
+    # The pad attrs lists have one entry per pad, take the pad names from there.
     mio_pad_names = [name for name, _ in mio_pad_attr_resvals]
+    dio_pad_names = [name for name, _ in dio_pad_attr_resvals]
+    _check_pad_wakeup(errors, "mio_pad_wakeup", n_mio_pads, mio_pad_names, mio_pad_wakeup)
+    _check_pad_wakeup(errors, "dio_pad_wakeup", n_dio_pads, dio_pad_names, dio_pad_wakeup)
     _check_mio_periph_list(errors, "input", n_mio_pads, mio_pad_names, n_mio_periph_in,
                            mio_periph_ins, ALL_PARTITION_OPTIONS, True)
     _check_mio_periph_list(errors, "output", n_mio_pads, mio_pad_names, n_mio_periph_out,
@@ -97,6 +101,17 @@ def _pad_indices(periph: Dict, n_mio_pads: int) -> List[int]:
     An empty pads entry expands to all MIO pads.
     """
     return periph["pads"] or list(range(n_mio_pads))
+
+
+def _check_pad_wakeup(errors: List[str], param: str, n_pads: int, pad_names: List[str],
+                      pad_wakeup: List[bool]) -> None:
+    """Validate that the wakeup parameter has one bool per pad."""
+    if len(pad_wakeup) != n_pads:
+        errors.append(f"{param} needs {n_pads} entries, got {len(pad_wakeup)}")
+    for idx, wakeup in enumerate(pad_wakeup):
+        if type(wakeup) is not bool:
+            errors.append(f"{param} has {wakeup!r} for pad {_pad_name(pad_names, idx)}. "
+                          "Expected a bool")
 
 
 def _check_mio_periph_list(errors: List[str], kind: str, n_mio_pads: int,

@@ -620,6 +620,10 @@ def _get_pinmux_params(top: ConfigT) -> ParamsT:
     # Determine the partition of each DIO.
     dio_partitions = _gen_dio_partitions(top)
 
+    # All pads can be sampled by the wakeup detectors.
+    mio_pad_wakeup = [True] * n_mio_pads
+    dio_pad_wakeup = [True] * n_dio_pads
+
     log.info("Generating pinmux with following info from hjson:")
     log.info("num_wkup_detect:  %d" % num_wkup_detect)
     log.info("wkup_cnt_width:   %d" % wkup_cnt_width)
@@ -645,6 +649,8 @@ def _get_pinmux_params(top: ConfigT) -> ParamsT:
         "n_dio_pads": n_dio_pads,
         "dio_pad_attr_resvals": dio_pad_attr_resvals,
         "dio_partitions": dio_partitions,
+        "mio_pad_wakeup": mio_pad_wakeup,
+        "dio_pad_wakeup": dio_pad_wakeup,
         "n_dio_periph_in": n_dio_periph_in,
         "n_dio_periph_out": n_dio_periph_out,
         "enable_usb_wakeup": pinmux['enable_usb_wakeup'],
