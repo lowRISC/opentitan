@@ -74,6 +74,8 @@ The crash dump information transmitted to the `rstmgr` contains 7 words of debug
 * word 6: The previous exception PC (`mepc`)
 * MSB: Previous state valid indication.
 
+From an NMI until `MNRET` or the next regular trap, the current exception address and PC are those of the NMI (`mnval` and `mnepc`).
+
 Under normal circumstances, only the current crash dump state is valid.
 When the CPU encounters a double fault, the current crash dump is moved to previous, and the new crash dump is shown in current.
 
@@ -97,6 +99,14 @@ The wrapper raises the non-maskable interrupt (NMI) of Ibex for two sources:
 * The watchdog bark from the AON timer on ``nmi_wdog_i``.
 
 An NMI is raised while a source is set in both [`NMI_STATE`](registers.md#nmi_state) and [`NMI_ENABLE`](registers.md#nmi_enable).
+
+Ibex takes NMIs as resumable NMIs of the RISC-V Smrnmi extension, see the [Ibex documentation](https://ibex-core.readthedocs.io/en/latest/03_reference/exception_interrupts.html#resumable-non-maskable-interrupts).
+The handler is at `mtvec` + 0x7C, and the Ibex-specific `mnval` CSR holds the fault address of an internal NMI.
+In CHERIoT mode, an NMI enters at `mtcc` like any other trap and cannot be resumed.
+
+No interrupt is taken until software sets `mnstatus.NMIE`.
+The ROM sets it when it enables the watchdog NMI, so every later boot stage needs a valid NMI handler in slot 31 of its vector table.
+Code that does not run through the ROM, such as a program loaded into SRAM over JTAG, must set it itself.
 
 Software can both set and clear the bits of [`NMI_ENABLE`](registers.md#nmi_enable).
 An enabled source is therefore only truly non-maskable once software also clears [`NMI_ENABLE_REGWEN`](registers.md#nmi_enable_regwen), which locks [`NMI_ENABLE`](registers.md#nmi_enable) until the next reset.
