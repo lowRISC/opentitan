@@ -177,6 +177,7 @@ cc_library(
         "//hw/top:sensor_ctrl_c_regs",
         "//hw/top:sram_ctrl_c_regs",
         "//hw/top:top_lib",
+        "//sw/device/lib/base:csr",
         "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:multibits",
