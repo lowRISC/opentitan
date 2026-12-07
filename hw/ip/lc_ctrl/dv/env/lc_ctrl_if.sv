@@ -212,6 +212,11 @@ interface lc_ctrl_if #(
   endfunction
 
   `ASSERT(StrapEnHigh_A, strap_en_override_o |=> strap_en_override_o, clk, !rst_n)
+
+  `ASSERT(NvmRmaSeedStable_A
+        , ((nvm_rma_req_o == On) |=> $stable(nvm_rma_seed_o))
+        , clk, !rst_n)
+  `COVER(NvmRmaReq_C, (nvm_rma_req_o == On), clk, !rst_n)
 endinterface
 
 `undef LC_CTRL_FSM_PATH
