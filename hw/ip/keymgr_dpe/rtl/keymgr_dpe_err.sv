@@ -36,6 +36,7 @@ module keymgr_dpe_err
   input cnt_err_i,
   input reseed_cnt_err_i,
   input sideload_fsm_err_i,
+  input slot_update_err_i,
 
   input op_update_i,
   input op_done_i,
@@ -135,10 +136,11 @@ module keymgr_dpe_err
   assign async_fault_d[AsyncFaultKeyEcc]   = ecc_err_i;
 
   // SEC_CM: CTRL.FSM.CONSISTENCY
-  assign async_fault_d[AsyncFaultFsmChk]   = state_change_err_i | op_state_cmd_err_i;
-  assign async_fault_d[AsyncFaultCntErr ]  = cnt_err_i;
-  assign async_fault_d[AsyncFaultRCntErr]  = reseed_cnt_err_i;
-  assign async_fault_d[AsyncFaultSideErr]  = sideload_fsm_err_i;
+  assign async_fault_d[AsyncFaultFsmChk]     = state_change_err_i | op_state_cmd_err_i;
+  assign async_fault_d[AsyncFaultCntErr ]    = cnt_err_i;
+  assign async_fault_d[AsyncFaultRCntErr]    = reseed_cnt_err_i;
+  assign async_fault_d[AsyncFaultSideErr]    = sideload_fsm_err_i;
+  assign async_fault_d[AsyncFaultSlotUpdate] = slot_update_err_i;
 
   // certain errors/faults can only happen when there's an actual kmac transaction,
   // others can happen with or without.
@@ -161,6 +163,7 @@ module keymgr_dpe_err
   assign fault_o[FaultReseedCnt]  = async_fault_o[AsyncFaultRCntErr];
   assign fault_o[FaultSideFsm]    = async_fault_o[AsyncFaultSideErr];
   assign fault_o[FaultKeyEcc]     = async_fault_o[AsyncFaultKeyEcc];
+  assign fault_o[FaultSlotUpdate] = async_fault_o[AsyncFaultSlotUpdate];
 
 
 endmodule // keymgr_dpe_err

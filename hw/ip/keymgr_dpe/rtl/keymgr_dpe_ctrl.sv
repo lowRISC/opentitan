@@ -337,7 +337,6 @@ module keymgr_dpe_ctrl
   /////////////////////////
 
   logic last_field_sel, last_slot_sel;
-  logic err_verify_slot_failed;
 
   keymgr_dpe_slot_t wr_context_from_kmac;
   assign wr_context_from_kmac = '{
@@ -465,20 +464,42 @@ module keymgr_dpe_ctrl
 
   assign metadata_active_slot_o = active_metadata_stable_d;
 
-  logic err_write_in_occ_slot;
+
+  // Track the write of the child in `AdvStore`, so `AdvVerify` only checks
+  // a written slot.
+  // Additionally flag a write into an occupied slot.
+  logic slot_written, slot_written_q;
+  logic err_write_in_occ_slot, err_write_in_occ_slot_q;
+
+  assign slot_written = (update_sel == SlotLoadFromKmac);
   assign err_write_in_occ_slot = (update_sel == SlotLoadFromKmac) &&
                                  key_slots_q[slot_dst_sel_i].valid;
 
-  // Verify the written data unless the op was invalid. An invalid op will never trigger a slot
-  // update thus this signal would always be asserted.
-  assign err_verify_slot_failed = verify_kmac_digest ?
-      (wr_context_from_kmac != key_slots_q[slot_dst_sel_i]) && !invalid_op : 1'b0;
+  // The "write in occupied slot" error is registered to avoid a combinatorial loop
+  // as it depends on `update_sel`, which in turn depends on the faults.
+  // Remember if a slot was written in the last cycle.
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      err_write_in_occ_slot_q <= 1'b0;
+      slot_written_q <= 1'b0;
+    end else begin
+      err_write_in_occ_slot_q <= err_write_in_occ_slot;
+      slot_written_q <= slot_written;
+    end
+  end
+
+  // Verify the written data only if the slot was written in the previous cycle. An invalid op or
+  // an invalid KMAC input blocks the write.
+  logic err_verify_slot_failed;
+  assign err_verify_slot_failed = verify_kmac_digest & slot_written_q &
+                                  (wr_context_from_kmac != key_slots_q[slot_dst_sel_i]);
+
+  // SEC_CM: SLOT_UPDATE.CTRL.CONSISTENCY
+  logic slot_update_err;
+  assign slot_update_err = err_verify_slot_failed | err_write_in_occ_slot_q;
 
   // Always accept a pending kmac digest, unless an ongoing advance still needs it.
   assign kmac_digest_consumed_o = kmac_digest_valid_i && !stall_kmac_digest;
-
-  logic unused_error;
-  assign unused_error = err_verify_slot_failed ^ err_write_in_occ_slot;
 
   assign last_field_sel = (unsigned'(cnt_field_sel) == EntropyRounds - 1);
   assign last_slot_sel = (unsigned'(cnt_slot_sel) == NumInstHwSlot - 1);
@@ -919,6 +940,7 @@ module keymgr_dpe_ctrl
     .cnt_err_i(|cnt_err),
     .reseed_cnt_err_i,
     .sideload_fsm_err_i,
+    .slot_update_err_i(slot_update_err),
 
     .op_update_i(op_update),
     .op_done_i(op_done_o),
