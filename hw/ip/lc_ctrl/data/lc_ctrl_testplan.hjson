@@ -106,7 +106,7 @@
       name: lc_errors
       desc: '''
             This test randomly executes the error scenarios:
-            - otp_ctrl input lc_trans_cnt reaches 16
+            - otp_ctrl input lc_trans_cnt reaches 24
             - lc_ctrl state transition request is invalid
             - input LC token does not match the output from otp_ctrl
             - nvm rma responses to lc_ctrl request with error
