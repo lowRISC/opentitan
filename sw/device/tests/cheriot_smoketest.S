@@ -77,7 +77,7 @@
  *   CTRAP <mcause>    entered in CHERIoT mode - the switch worked, something
  *                     after it faulted
  *
- * telling the two apart by MISA.E.
+ * telling the two apart by MISA.E. For an NMI, the value is `mncause`.
  *
  * `mtvec` is set before the switch, while a plain `csrw` to it is still legal.
  * RV32 mode vectors (exceptions at the base, NMIs at base + 0x7C). Until `mtcc`
@@ -146,8 +146,14 @@ _trap_handler_cheriot:
   addi t2, x0, ' '
   sw   t2, UART_WDATA_REG_OFFSET(t1)
 
-  // `mcause` as eight hex digits, most significant first.
+  // `mcause` as eight hex digits, most significant first. `mnstatus.NMIE` is
+  // clear in an NMI, which reports `mncause` instead.
   csrr s0, mcause
+  csrr a0, CSR_REG_MNSTATUS
+  andi a0, a0, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
+  bnez a0, .L_trap_cause
+  csrr s0, CSR_REG_MNCAUSE
+.L_trap_cause:
   addi s1, x0, 8
 .L_trap_nibble:
   srli a0, s0, 28
