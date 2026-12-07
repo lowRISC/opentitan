@@ -190,7 +190,8 @@
             - Claim the mutex.
             - Set volatile_raw_unlock to 1.
             - Trigger a lc_transition.
-            - Trigger a second lc_transition without reset.
+            - After a successful volatile unlock, clear volatile_raw_unlock and trigger a second
+              lc_transition without reset.
 
             **Checks if the feature is enabled in HW**:
             - If the current state is RawState, and transition state is TestUnlocked0, and if the

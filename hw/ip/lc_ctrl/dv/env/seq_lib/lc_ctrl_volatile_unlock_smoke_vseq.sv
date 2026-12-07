@@ -89,12 +89,18 @@ class lc_ctrl_volatile_unlock_smoke_vseq extends lc_ctrl_smoke_vseq;
     `uvm_info(`gfn, $sformatf("start another transition after volatile unlock: from %0s to %0s",
               next_state.name,  next_lc_state.name), UVM_LOW)
     sw_transition_req(next_lc_state, token_val);
-    csr_spinwait(.ptr(ral.status.transition_successful), .exp_data(1), .timeout_ns(100_000));
+    csr_spinwait(.ptr(ral.status.transition_successful), .exp_data(1));
   endtask
 
   virtual task sw_transition_req(bit [TL_DW-1:0] next_lc_state, bit [TL_DW*4-1:0] token_val);
+    uvm_reg_data_t ctrl_val;
     csr_wr(ral.claim_transition_if, CLAIM_TRANS_VAL);
-    if ($urandom_range(0, 1)) csr_wr(ral.transition_ctrl, $urandom_range(0, 1));
+    // The volatile unlock left VOLATILE_RAW_UNLOCK at 1. Clear it so that this is a regular
+    // transition, and set EXT_CLOCK_EN at random.
+    ctrl_val = get_csr_val_with_updated_field(ral.transition_ctrl.volatile_raw_unlock, ctrl_val, 0);
+    ctrl_val = get_csr_val_with_updated_field(ral.transition_ctrl.ext_clock_en, ctrl_val,
+                                              $urandom_range(0, 1));
+    csr_wr(.ptr(ral.transition_ctrl), .value(ctrl_val));
     csr_wr(ral.transition_target, {DecLcStateNumRep{next_lc_state[DecLcStateWidth-1:0]}});
     foreach (ral.transition_token[i]) begin
       csr_wr(ral.transition_token[i], token_val[TL_DW-1:0]);
