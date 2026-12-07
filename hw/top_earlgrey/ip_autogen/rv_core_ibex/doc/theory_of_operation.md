@@ -102,7 +102,7 @@ An NMI is raised while a source is set in both [`NMI_STATE`](registers.md#nmi_st
 
 Ibex takes NMIs as resumable NMIs of the RISC-V Smrnmi extension, see the [Ibex documentation](https://ibex-core.readthedocs.io/en/latest/03_reference/exception_interrupts.html#resumable-non-maskable-interrupts).
 The handler is at `mtvec` + 0x7C, and the Ibex-specific `mnval` CSR holds the fault address of an internal NMI.
-In CHERIoT mode, an NMI enters at `mtcc` like any other trap and cannot be resumed.
+In CHERIoT mode, an NMI enters at `mntcc`, see [Non-Maskable Interrupts in CHERIoT Mode](#non-maskable-interrupts-in-cheriot-mode).
 
 No interrupt is taken until software sets `mnstatus.NMIE`.
 The ROM sets it when it enables the watchdog NMI, so every later boot stage needs a valid NMI handler in slot 31 of its vector table.
@@ -188,18 +188,19 @@ The shadow core's enable trails the core's by one cycle only while Ibex's clock 
 Switching from RV32I to CHERIoT mode at runtime needs the software sequence described in the [Ibex documentation](https://ibex-core.readthedocs.io/en/latest/03_reference/cheriot.html).
 On Earl Grey, it consists of the following steps, which `sw/device/tests/cheriot_smoketest.S` implements:
 
-1. Disable interrupts until `mtcc` is set up in CHERIoT mode.
-   NMIs are not masked by this.
-   Unless [`NMI_ENABLE`](registers.md#nmi_enable) is already locked, software can disable them during the switch and only lock them afterwards.
-   Otherwise the `mtvec` handler must work in both modes, including a mode change while it runs.
-   As an NMI is fatal, the handler can raise a fatal alert and stop.
+1. Disable interrupts until `mtcc` is set up in CHERIoT mode, and clear [`NMI_ENABLE`](registers.md#nmi_enable) until `mntcc` is set up.
+   If [`NMI_ENABLE`](registers.md#nmi_enable) is already locked, the `mtvec` handler must work in both modes, including a mode change while it runs.
+   This also holds for the internal NMI of Ibex, which has no enable.
+   Until `mntcc` is set up, an NMI in CHERIoT mode faults on its first fetch and traps to the `mtvec` base with the cause in `mncause`.
+   As an NMI is fatal there, the handler can raise a fatal alert and stop.
 2. Zero-initialize the meta SRAM, which holds the capability tags and the revocation bitmap.
 3. Save `cpuctrlsts`, clear `cpuctrlsts.dummy_instr_en` and write zero to `x16`-`x31`.
 4. Write `MuBi4True` to [`CHERIOT_ENA`](registers.md#cheriot_ena) and `MuBi4False` to [`CHERIOT_ENA_BAR`](registers.md#cheriot_ena_bar).
 5. Write `MuBi4True` to [`CHERIOT_LOCK`](registers.md#cheriot_lock) and poll `misa` until `misa.E` is set.
    In CHERIoT mode, Ibex is set to RV32E, and in ePMP mode on Earl Grey to RV32I, so `misa.E` tells the two modes apart.
    Until then, only use 32-bit instructions that behave the same in both modes.
-6. Restore `cpuctrlsts`, and set up `mtcc` before any instruction that can trap.
+6. Restore `cpuctrlsts`, and set up `mtcc` and `mntcc` before any instruction that can trap.
+   Then set [`NMI_ENABLE`](registers.md#nmi_enable) again.
 
 Debug is not supported during the switch.
 
@@ -208,6 +209,22 @@ Only trusted code should therefore have access to their `CTRL` registers, or the
 
 CHERIoT mode turns off the ePMP protection, including locked entries.
 The boot stage that configures the ePMP should therefore make the mode decision, or lock ePMP mode, before it hands over to less trusted code.
+
+### Non-Maskable Interrupts in CHERIoT Mode
+
+The CHERIoT specification does not define NMIs.
+Ibex adds three special capability registers for them, see the [Ibex documentation](https://ibex-core.readthedocs.io/en/latest/03_reference/cheriot.html#non-maskable-interrupts): `mntcc` (20) is the entry point of the NMI handler, `mnscratchc` (22) a data capability for it and `mnepcc` (23) the return capability.
+The assembler does not know these names yet, `sw/device/lib/base/csr_registers.h` defines their indices.
+
+Software chooses between two models:
+
+* A dedicated NMI handler outside the RTOS, which saves crash state through `mnscratchc` and resets the system.
+  This is the recommended model, as it adds no second entry point into the RTOS.
+* A shared entry, with `mntcc` set to the same value as `mtcc`.
+  `mnstatus.NMIE` is also clear for an exception inside the NMI handler and for any trap before NMIE is first set, so it alone does not identify an NMI.
+  The trap handler needs flags of its own for that, as the Ibex documentation describes.
+
+An NMI taken with an untagged `mntcc` raises the CHERIoT fatal error of Ibex, which sets [`FATAL_CORE_ERR`](registers.md#err_status), raises the `fatal_hw_err` alert and stops the core.
 
 ### Error State
 
