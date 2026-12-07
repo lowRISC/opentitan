@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-#ifndef OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_BOOT_POLICY_PTRS_H_
-#define OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_BOOT_POLICY_PTRS_H_
+#ifndef OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_LIB_BOOT_POLICY_PTRS_H_
+#define OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_LIB_BOOT_POLICY_PTRS_H_
 
 #include "sw/device/silicon_creator/lib/manifest.h"
 #include "sw/device/silicon_creator/lib/nvm_ctrl.h"
@@ -51,4 +51,4 @@ const manifest_t *boot_policy_manifest_b_get(void);
 }  // extern "C"
 #endif  // __cplusplus
 
-#endif  // OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_BOOT_POLICY_PTRS_H_
+#endif  // OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_LIB_BOOT_POLICY_PTRS_H_

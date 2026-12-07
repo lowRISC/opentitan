@@ -180,21 +180,24 @@ clang_tidy_rv_test(
     deps = [
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:memory_perftest",
-        "//sw/device/silicon_creator/rom:boot_policy",
-        "//sw/device/silicon_creator/rom:bootstrap",
         "//sw/device/silicon_creator/rom:earlgrey_rom_lib",
-        "//sw/device/silicon_creator/rom:mask_rom_lib",
-        "//sw/device/silicon_creator/rom:rom_common",
-        "//sw/device/silicon_creator/rom:rom_epmp",
-        "//sw/device/silicon_creator/rom:sigverify_keys_spx",
+        "//sw/device/silicon_creator/rom/lib:boot_policy",
+        "//sw/device/silicon_creator/rom/lib:bootstrap",
+        "//sw/device/silicon_creator/rom/lib:fips_kat_data",
+        "//sw/device/silicon_creator/rom/lib:rom_common",
+        "//sw/device/silicon_creator/rom/lib:rom_epmp",
+        "//sw/device/silicon_creator/rom/lib:rom_init",
+        "//sw/device/silicon_creator/rom/lib:rom_startup",
+        "//sw/device/silicon_creator/rom/lib:rom_try_boot",
+        "//sw/device/silicon_creator/rom/lib:sigverify_keys_spx",
     ],
 )
 
 clang_tidy_test(
     name = "clang_tidy_check_host",
     deps = [
-        "//sw/device/silicon_creator/rom:boot_policy_unittest",
-        "//sw/device/silicon_creator/rom:bootstrap_unittest",
+        "//sw/device/silicon_creator/rom/lib:boot_policy_unittest",
+        "//sw/device/silicon_creator/rom/lib:bootstrap_unittest",
     ],
 )
 
