@@ -135,7 +135,8 @@ pinmux_sig_optional = {
     'default': ['s', 'Default signal or/and pad connection'],
     'desc': ['s', 'Signal description'],
     'attr': ['s', 'Pad type for generating the correct attribute CSR'],
-    'follower': ['s', 'Input muxed with the same INSEL CSR as this signal']
+    'follower': ['s', 'Input muxed with the same INSEL CSR as this signal'],
+    'wakeup': ['pb', 'Set to true if the pinmux wakeup detectors can sample this manual DIO']
 }
 pinmux_sig_added = {}
 
@@ -181,6 +182,7 @@ pad_required = {
 }
 pad_optional = {
     'desc': ['s', 'Pad description'],
+    'wakeup': ['pb', 'Set to true if the pinmux wakeup detectors can sample the pad'],
     'port_type': ['s', 'Special port type other than `inout wire`'],
     'attrs': ['g', 'Reset values of pad attribute fields']
 }
@@ -666,6 +668,12 @@ def check_pad(top: ConfigT, pad: Dict, known_pad_names: Dict,
                     "not clear if a manual pad has a DIO_PAD_ATTR CSR.")
         error += 1
 
+    if 'wakeup' in pad and pad['connection'] not in ['direct', 'muxed']:
+        log.warning(f"topgen does not support wakeup for manual pad {pad['name']} because it is "
+                    "not clear to which DIO a manual pad is connected. Set wakeup on the manual "
+                    "pinmux signal instead.")
+        error += 1
+
     pad.setdefault('port_type', 'inout')
 
     return error
@@ -788,6 +796,12 @@ def check_pinmux(top: ConfigT, prefix: str) -> int:
 
         if sig['connection'] not in ['direct', 'manual', 'muxed']:
             log.warning(f'Invalid connection type {sig["connection"]}')
+            error += 1
+
+        # Muxed and direct signals take the wakeup key of their pads.
+        if 'wakeup' in sig and sig['connection'] != 'manual':
+            log.warning(f"Pinmux signal {sig['instance']}.{sig.get('port', '')} has wakeup, but "
+                        "only manual signals can. Set wakeup on the pads instead.")
             error += 1
 
         # A missing pads key is already reported by check_keys.
