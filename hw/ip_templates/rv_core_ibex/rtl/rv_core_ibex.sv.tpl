@@ -751,6 +751,7 @@ module ${module_instance_name}
     .rvfi_ext_post_mip           (),
     .rvfi_ext_nmi                (),
     .rvfi_ext_nmi_int            (),
+    .rvfi_ext_nmip               (),
     .rvfi_ext_debug_req          (),
     .rvfi_ext_debug_mode         (),
     .rvfi_ext_rf_wr_suppress     (),
@@ -829,6 +830,7 @@ module ${module_instance_name}
       prev_exception_pc <= '0;
       prev_exception_addr <= '0;
     end else if (double_fault) begin
+      // After an NMI, these are mnepc and mnval until MNRET or the next regular trap.
       prev_valid <= 1'b1;
       prev_exception_pc <= crash_dump.exception_pc;
       prev_exception_addr <= crash_dump.exception_addr;
