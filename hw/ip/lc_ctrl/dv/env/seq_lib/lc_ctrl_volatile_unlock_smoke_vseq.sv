@@ -7,6 +7,8 @@ class lc_ctrl_volatile_unlock_smoke_vseq extends lc_ctrl_smoke_vseq;
 
   rand dec_lc_state_e next_state;
   rand bit next_state_is_testunlock0;
+  // Leave VOLATILE_RAW_UNLOCK at 1 for the command that follows a successful volatile unlock
+  rand bit keep_volatile_raw_unlock;
 
   `uvm_object_utils(lc_ctrl_volatile_unlock_smoke_vseq)
   `uvm_object_new
@@ -87,23 +89,36 @@ class lc_ctrl_volatile_unlock_smoke_vseq extends lc_ctrl_smoke_vseq;
     randomize_next_lc_state(next_state);
     lc_state = encode_lc_state(next_state);
     set_hashed_token();
-    `uvm_info(`gfn, $sformatf("start another transition after volatile unlock: from %0s to %0s",
-              next_state.name,  next_lc_state.name), UVM_LOW)
+    `uvm_info(`gfn,
+              $sformatf("start another transition after volatile unlock: from %0s to %0s, %0s",
+                        next_state.name, next_lc_state.name,
+                        keep_volatile_raw_unlock ? "VOLATILE_RAW_UNLOCK kept at 1" : "regular"),
+              UVM_LOW)
     sw_transition_req(next_lc_state, token_val);
     `DV_SPINWAIT(poll_transition_status(status_val);, "STATUS reports neither success nor an error")
-    `DV_CHECK(!status_has_error(status_val),
-              $sformatf("STATUS is 0x%0h after the second transition", status_val))
-    // Every transition attempt ends in POST_TRANSITION, so a TRANSITION_SUCCESSFUL left by the
-    // volatile unlock cannot pass for the result of this one
-    csr_spinwait(.ptr(ral.lc_state), .exp_data({DecLcStateNumRep{DecLcStPostTrans}}));
+    if (keep_volatile_raw_unlock) begin
+      // The command asks for a volatile unlock outside RAW, which has to fail. STATUS reports the
+      // last request, so the success of the volatile unlock no longer shows.
+      `DV_CHECK_EQ(get_field_val(ral.status.transition_error, status_val), 1,
+                   $sformatf("STATUS is 0x%0h after the second command", status_val))
+      `DV_CHECK_EQ(get_field_val(ral.status.transition_successful, status_val), 0,
+                   $sformatf("STATUS is 0x%0h after the second command", status_val))
+    end else begin
+      `DV_CHECK(!status_has_error(status_val),
+                $sformatf("STATUS is 0x%0h after the second transition", status_val))
+      // Every transition attempt ends in POST_TRANSITION, so a TRANSITION_SUCCESSFUL left by the
+      // volatile unlock cannot pass for the result of this one
+      csr_spinwait(.ptr(ral.lc_state), .exp_data({DecLcStateNumRep{DecLcStPostTrans}}));
+    end
   endtask
 
   virtual task sw_transition_req(bit [TL_DW-1:0] next_lc_state, bit [TL_DW*4-1:0] token_val);
     uvm_reg_data_t ctrl_val;
     csr_wr(ral.claim_transition_if, CLAIM_TRANS_VAL);
     // The volatile unlock left VOLATILE_RAW_UNLOCK at 1. Clear it so that this is a regular
-    // transition, and set EXT_CLOCK_EN at random.
-    ctrl_val = get_csr_val_with_updated_field(ral.transition_ctrl.volatile_raw_unlock, ctrl_val, 0);
+    // transition, unless keep_volatile_raw_unlock is set, and set EXT_CLOCK_EN at random.
+    ctrl_val = get_csr_val_with_updated_field(ral.transition_ctrl.volatile_raw_unlock, ctrl_val,
+                                              keep_volatile_raw_unlock);
     ctrl_val = get_csr_val_with_updated_field(ral.transition_ctrl.ext_clock_en, ctrl_val,
                                               $urandom_range(0, 1));
     csr_wr(.ptr(ral.transition_ctrl), .value(ctrl_val));
