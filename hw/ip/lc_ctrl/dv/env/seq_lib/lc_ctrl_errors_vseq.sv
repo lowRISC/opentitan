@@ -91,7 +91,10 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     foreach (invalid_lc_state_lvl[i]) {
       invalid_lc_state_lvl[i] <= LcLvlOne;
     }
-    !(invalid_lc_state_lvl inside {ValidLcStatesLvl});
+    // Not written with inside: Xcelium 24.03 segfaults solving that alongside the foreach above.
+    foreach (lc_ctrl_dv_utils_pkg::ValidLcStatesLvl[j]) {
+      invalid_lc_state_lvl != lc_ctrl_dv_utils_pkg::ValidLcStatesLvl[j];
+    }
     !(invalid_lc_count_bin inside {ValidLcCountsBin});
     !(invalid_next_state inside {ValidDecodedStates});
   }
