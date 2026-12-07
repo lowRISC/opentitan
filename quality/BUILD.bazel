@@ -184,6 +184,7 @@ clang_tidy_rv_test(
         "//sw/device/silicon_creator/rom/lib:boot_policy",
         "//sw/device/silicon_creator/rom/lib:bootstrap",
         "//sw/device/silicon_creator/rom/lib:fips_kat_data",
+        "//sw/device/silicon_creator/rom/lib:rom_attestation",
         "//sw/device/silicon_creator/rom/lib:rom_common",
         "//sw/device/silicon_creator/rom/lib:rom_epmp",
         "//sw/device/silicon_creator/rom/lib:rom_init",
