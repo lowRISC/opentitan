@@ -198,7 +198,8 @@
               input token is correct, expect the transition to be successful.
             - Check status and volatile_raw_unlock output.
             - If the raw unlock transition is successful, check the second lc_transition can be
-              performed without any error.
+              performed without any error: STATUS reports TRANSITION_SUCCESSFUL and no error bit,
+              and LC_STATE reaches POST_TRANSITION.
 
             **Checks if the feature is disabled in HW**:
             - Check that the volatile_raw_unlock CSR stays at 0

@@ -83,13 +83,19 @@ class lc_ctrl_volatile_unlock_smoke_vseq extends lc_ctrl_smoke_vseq;
   virtual task transition_to_next_valid_state(bit volatile_raw_unlock_success);
     lc_ctrl_state_pkg::lc_token_t token_val = get_random_token();
     lc_ctrl_pkg::token_idx_e token;
+    uvm_reg_data_t status_val;
     randomize_next_lc_state(next_state);
     lc_state = encode_lc_state(next_state);
     set_hashed_token();
     `uvm_info(`gfn, $sformatf("start another transition after volatile unlock: from %0s to %0s",
               next_state.name,  next_lc_state.name), UVM_LOW)
     sw_transition_req(next_lc_state, token_val);
-    csr_spinwait(.ptr(ral.status.transition_successful), .exp_data(1));
+    `DV_SPINWAIT(poll_transition_status(status_val);, "STATUS reports neither success nor an error")
+    `DV_CHECK(!status_has_error(status_val),
+              $sformatf("STATUS is 0x%0h after the second transition", status_val))
+    // Every transition attempt ends in POST_TRANSITION, so a TRANSITION_SUCCESSFUL left by the
+    // volatile unlock cannot pass for the result of this one
+    csr_spinwait(.ptr(ral.lc_state), .exp_data({DecLcStateNumRep{DecLcStPostTrans}}));
   endtask
 
   virtual task sw_transition_req(bit [TL_DW-1:0] next_lc_state, bit [TL_DW*4-1:0] token_val);
@@ -110,4 +116,26 @@ class lc_ctrl_volatile_unlock_smoke_vseq extends lc_ctrl_smoke_vseq;
     // Execute transition
     csr_wr(ral.transition_cmd, 'h01);
   endtask
+
+  // Read STATUS until it reports a successful transition or an error
+  protected task poll_transition_status(output uvm_reg_data_t status_val);
+    do begin
+      csr_rd(ral.status, status_val);
+    end while (!get_field_val(ral.status.transition_successful, status_val) &&
+               !status_has_error(status_val));
+  endtask : poll_transition_status
+
+  // Return whether status_val, a STATUS value, has any error bit set
+  protected function bit status_has_error(uvm_reg_data_t status_val);
+    uvm_reg_field error_flds[] = '{ral.status.transition_count_error, ral.status.transition_error,
+                                   ral.status.token_error, ral.status.nvm_rma_error,
+                                   ral.status.otp_error, ral.status.state_error,
+                                   ral.status.bus_integ_error, ral.status.otp_partition_error};
+    foreach (error_flds[i]) begin
+      if (get_field_val(error_flds[i], status_val)) begin
+        return 1;
+      end
+    end
+    return 0;
+  endfunction : status_has_error
 endclass : lc_ctrl_volatile_unlock_smoke_vseq
