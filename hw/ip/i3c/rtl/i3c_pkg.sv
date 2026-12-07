@@ -104,15 +104,16 @@ package i3c_pkg;
     // The order of these fields is important in connecting to the `i3c_intr` instance.
     logic te;
     logic internal_err;
-    logic [MaxTargets-1:0] tx_desc_ready;
-    logic [MaxTargets-1:0] tx_thld;
-    logic async_evt_ovf;
-    logic rx_buffer_ovf;
-    logic rx_desc_ovf;
     logic transfer_err;
     logic transfer_abort;
+    logic [MaxTargets-1:0] tx_desc_ready;
+    logic [MaxTargets-1:0] tx_buf_thld;
+    logic async_evt_ovf;
+    logic rx_buf_ovf;
+    logic rx_desc_ovf;
     logic async_evt_ready;
     logic ibi_status_thld;
+    logic rx_buf_thld;
     logic rx_desc_ready;
   } i3c_targ_intr_t;
 

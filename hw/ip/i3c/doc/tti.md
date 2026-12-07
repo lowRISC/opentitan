@@ -378,7 +378,9 @@ A modified scheme is used with the IBI Status Descriptor Queue because the IBI p
 When enabled, an interrupt is asserted if the number of free slots in the IBI Status Descriptor Queue equals or exceeds a programmable threshold (see [`TARG_QUEUE_THLD_CTRL.IBI_STATUS_THLD`](registers.md#targ_queue_thld_ctrl--ibi_status_thld).
 Software is responsible for checking the IBI Data Buffer Level and ensuring that there is sufficient space in the IBI Data Buffer to hold the IBI payload.
 
-The TTI also implements a threshold-driven interrupt for the number of descriptors in the Rx Queue (see [`TARG_QUEUE_THLD_CTRL.TX_DESC_THLD`](registers.md#targ_queue_thld_ctrl--rx_desc_thld), and the amount of data in the Rx Data Buffer [`TARG_BUF_THLD_CTRL.RX_START_THLD`](registers.md#targ_buf_thld_ctrl--rx_start_thld).
+The TTI also implements a threshold-driven interrupt for the number of descriptors in the Rx Queue (see [`TARG_QUEUE_THLD_CTRL.RX_DESC_THLD`](registers.md#targ_queue_thld_ctrl--rx_desc_thld), and the amount of data in the Rx Data Buffer [`TARG_BUF_THLD_CTRL.RX_BUF_THLD`](registers.md#targ_buf_thld_ctrl--rx_buf_thld).
+An additional configuration parameter (`TARG_BUF_THLD_CTRL.RX_START_THLD`](registers.md#targ_buf_thld_ctrl--rx_start_thld)) determines when the Target will accept a Private Write Transfer from the Active Controller by responding with an ACK.
+If necessary, this may be increased to accommodate higher latency in software collection of earlier received data, by relying upon the Controller to retry the transfer.
 
 The Asynchronous Event Queue is simpler in its operation because it is anticipated to be handling a smaller amount of data and the majority of the events are just a single-DWORD descriptor.
 Software is notified whenever the queue is non-empty, and is expected to collect descriptors individually in a timely fashion.
