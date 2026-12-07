@@ -2286,6 +2286,7 @@ opentitan_test(
         {
             "//hw/top_earlgrey:fpga_cw340_sival": None,
             "//hw/top_earlgrey:fpga_cw340_sival_rom_ext": None,
+            "//hw/top_earlgrey:sim_verilator": None,
         },
     ),
     fpga = fpga_params(
@@ -2299,6 +2300,14 @@ opentitan_test(
         test_cmd = """
             --bootstrap={firmware}
         """,
+        test_harness = "//sw/host/tests/chip/gpio:gpio_intr",
+    ),
+    verilator = verilator_params(
+        tags = [
+            "nightly",
+            "skip_in_ci",
+        ],
+        test_cmd = CLEAR_TEST_CMD,
         test_harness = "//sw/host/tests/chip/gpio:gpio_intr",
     ),
     deps = [
