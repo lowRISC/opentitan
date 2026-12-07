@@ -456,7 +456,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
 
     // Disable assertions depending on error injection
     if (err_inj.clk_byp_error_rsp || err_inj.clk_byp_rsp_mubi_err ||
-        err_inj.security_escalation_err || err_inj.nvm_rma_error_rsp) begin
+        err_inj.security_escalation_err || err_inj.nvm_rma_error_rsp ||
+        err_inj.nvm_rma_rsp_mubi_err) begin
       `DV_ASSERT_CTRL_REQ("OtpProgH_DataStableWhenBidirectionalAndReq_A", 0)
       `DV_ASSERT_CTRL_REQ("OtpProgReqHighUntilAck_A", 0)
       `DV_ASSERT_CTRL_REQ("OtpProgAckAssertedOnlyWhenReqAsserted_A", 0)
