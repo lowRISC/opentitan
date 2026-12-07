@@ -81,8 +81,10 @@
  *
  * `mtvec` is set before the switch, while a plain `csrw` to it is still legal.
  * RV32 mode vectors (exceptions at the base, NMIs at base + 0x7C). Until `mtcc`
- * is set up after the switch, CHERIoT mode enters every trap at the `mtvec`
- * base, so the body checks the mode. `mtcc` then points at the CHERIoT part.
+ * is set up after the switch, CHERIoT mode enters every trap but NMIs at the
+ * `mtvec` base, so the body checks the mode. `mtcc` then points at the CHERIoT
+ * part, and so does `mntcc` for NMIs. Before that, `mntcc` has address 0, where
+ * the first fetch of an NMI faults and traps to the `mtvec` base.
  *
  * NMIs cannot be masked, so the mode can also change while the RV32 path runs.
  * Its stores then fault before any bus access and the trap re-enters in
@@ -213,6 +215,10 @@ _ottf_start:
   csrci mstatus, MSTATUS_MIE
   csrw  mie, x0
 
+  // Disable the external NMI sources, as `mntcc` is only set up after the
+  // switch. This has no effect if `NMI_ENABLE` is locked.
+  sw   x0, RV_CORE_IBEX_NMI_ENABLE_REG_OFFSET(s1)
+
 #if CHERIOT_MODE
   // Zero the capability tags and the revocation bitmap. Nothing before this
   // stage initializes the meta SRAM.
@@ -287,9 +293,11 @@ _ottf_start:
 .L_switched:
   csrw CSR_REG_CPUCTRL, a1
 
-  // Set up `mtcc` before anything that can trap.
+  // Set up `mtcc` and `mntcc` before anything that can trap. Every trap is
+  // fatal here, so NMIs share the entry point and need no `mnscratchc`.
   cllc      ct0, _trap_handler_cheriot
   cspecialw mtcc, ct0
+  cspecialw CHERIOT_SCR_MNTCC, ct0
 #endif
   .option pop
 
