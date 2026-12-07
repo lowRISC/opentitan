@@ -5,6 +5,7 @@
 #include "sram_start.h"
 
 #include "hw/top/top_memory.h"
+#include "sw/device/lib/base/csr_registers.h"
 #include "sw/device/lib/base/multibits_asm.h"
 #include "sw/device/lib/testing/test_framework/ottf_macros.h"
 
@@ -151,6 +152,10 @@ sram_start:
    */
   la   t0, (sram_interrupt_vector + 1)
   csrw mtvec, t0
+
+  // No interrupt is taken until `mnstatus.NMIE` is set, and SRAM programs can
+  // start before the ROM sets it.
+  csrsi mnstatus, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
 
   // t3 will contain either the CRC_SKIPPED or CRC_ERROR magic values. We push
   // it to the stack so we can check it when the SRAM program has executed.

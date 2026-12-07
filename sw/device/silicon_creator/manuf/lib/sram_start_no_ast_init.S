@@ -5,6 +5,7 @@
 #include "sram_start.h"
 
 #include "hw/top/top_memory.h"
+#include "sw/device/lib/base/csr_registers.h"
 #include "sw/device/lib/base/multibits_asm.h"
 
 #include "hw/top/csrng_regs.h"  // Generated.
@@ -143,6 +144,10 @@ sram_start:
    */
   la   t0, (sram_interrupt_vector + 1)
   csrw mtvec, t0
+
+  // No interrupt is taken until `mnstatus.NMIE` is set, and SRAM programs can
+  // start before the ROM sets it.
+  csrsi mnstatus, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
 
   // Zero out the `.bss` segment.
   la   a0, _bss_start
