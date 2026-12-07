@@ -248,7 +248,8 @@ typedef struct dif_pinmux_wakeup_config {
    * same as used for `dif_pinmux_input_select`, meaning that index 0 and 1 just
    * select constant 0, and the MIO pads live at indices >= 2. In the case of
    * DIO pads, the pad select index corresponds 1:1 to the DIO pad to be
-   * selected.
+   * selected. Selecting an illegal pad index (a pad not defined as wakeup
+   * capable) ties the detector input to 0.
    */
   dif_pinmux_index_t pad_select;
   /**

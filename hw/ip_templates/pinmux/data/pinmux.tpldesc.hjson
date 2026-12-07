@@ -105,6 +105,16 @@
       ]
     }
     {
+      name: "mio_pad_wakeup"
+      desc: '''
+            A list of bools defining which MIOs are valid wakeup sources, ordered ascending by
+            the MIO pad index.
+            True if the wakeup detectors can sample the corresponding MIO.
+            '''
+      type: "object"
+      default: [true, true, true, true, true, true, true, true]
+    }
+    {
       name: "n_dio_pads"
       desc: "Number of DIO pads"
       type: "int"
@@ -148,6 +158,16 @@
         ["dio_0", "primary"], ["dio_1", "primary"], ["dio_2", "primary"], ["dio_3", "primary"],
         ["dio_4", "primary"], ["dio_5", "primary"], ["dio_6", "primary"], ["dio_7", "primary"]
       ]
+    }
+    {
+      name: "dio_pad_wakeup"
+      desc: '''
+            A list of bools defining which DIOs are valid wakeup sources, ordered ascending by
+            the DIO index.
+            True if the wakeup detectors can sample the corresponding DIO.
+            '''
+      type: "object"
+      default: [true, true, true, true, true, true, true, true]
     }
     {
       name: "enable_usb_wakeup"

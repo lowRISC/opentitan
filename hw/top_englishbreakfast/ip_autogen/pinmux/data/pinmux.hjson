@@ -1207,6 +1207,8 @@
                       In case of MIO, the pad select index is the same as used for !!MIO_PERIPH_INSEL, meaning that index
                       0 and 1 just select constants 0 and 1, and the MIO pads live at indices >= 2. In case of DIO pads,
                       the pad select index corresponds 1:1 to the DIO pad to be selected.
+                      Selecting a pad that is not a legal wakeup source ties the detector input
+                      constantly to zero.
                       '''
                     }
                   ]

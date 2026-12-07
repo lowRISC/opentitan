@@ -21,6 +21,8 @@
 ##                          DIO_PAD_ATTR fields to non-default reset values.
 ##  - dio_partitions:       A list of (name, partition) tuples for each DIO pad. partition is the
 ##                          pinmux partition of the peripheral connected to the DIO.
+##  - mio_pad_wakeup:       A list of bools defining which MIOs are valid wakeup sources.
+##  - dio_pad_wakeup:       A list of bools defining which DIOs are valid wakeup sources.
 ##  - n_wkup_detect:        Number of wakeup condition detectors
 ##  - wkup_cnt_width:       Width of wakeup counters
 <%!
@@ -29,7 +31,8 @@
 %>\
 <%
   check_params(n_mio_pads, n_dio_pads, n_mio_periph_in, n_mio_periph_out, mio_periph_ins,
-               mio_periph_outs, mio_pad_attr_resvals, dio_pad_attr_resvals, dio_partitions)
+               mio_periph_outs, mio_pad_attr_resvals, dio_pad_attr_resvals, dio_partitions,
+               mio_pad_wakeup, dio_pad_wakeup)
 %>\
 {
   name:               "pinmux",
@@ -1282,6 +1285,8 @@
                       In case of MIO, the pad select index is the same as used for !!MIO_PERIPH_INSEL, meaning that index
                       0 and 1 just select constants 0 and 1, and the MIO pads live at indices >= 2. In case of DIO pads,
                       the pad select index corresponds 1:1 to the DIO pad to be selected.
+                      Selecting a pad that is not a legal wakeup source ties the detector input
+                      constantly to zero.
                       '''
                     }
                   ]

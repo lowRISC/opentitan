@@ -539,7 +539,8 @@
     // `pin_wkup_req_o` tests
     // Symbolic variable `wkup_sel_i` is used to select a specific wkup_cause.
     // Variable `final_pin_val` is created to capture selected wakeup pins based on register
-    // `wkup_detector_padsel` and `wkup_detector.filter`.
+    // `wkup_detector_padsel` and `wkup_detector.filter`. Pads that are not a legal wakeup source
+    // read as 0.
     {
       name: WkupPosedge_A
       desc: '''When register `wkup_detector_en` is set to 1 and `wkup_detector.mode` is set to 0,

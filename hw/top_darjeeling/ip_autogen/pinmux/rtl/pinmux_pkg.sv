@@ -275,6 +275,102 @@ package pinmux_pkg;
     pad_attr_t'{default: '0}  //  0: SPI_HOST_D0
   };
 
+  // Legal WKUP_DETECTOR_PADSEL values for the MIO pads (WKUP_DETECTOR.MIODIO = 0). LSB corresponds
+  // to lowest index. Includes static options.
+  parameter logic [NMioPads+2-1:0] MioWkupPadselLegal = {
+    1'b1, // 13: MIO11
+    1'b1, // 12: MIO10
+    1'b1, // 11: MIO9
+    1'b1, // 10: MIO8
+    1'b1, //  9: MIO7
+    1'b1, //  8: MIO6
+    1'b1, //  7: MIO5
+    1'b1, //  6: MIO4
+    1'b1, //  5: MIO3
+    1'b1, //  4: MIO2
+    1'b1, //  3: MIO1
+    1'b1, //  2: MIO0
+    2'b11  // 1..0: static options
+  };
+
+  // Legal WKUP_DETECTOR_PADSEL values for the DIOs (WKUP_DETECTOR.MIODIO = 1). LSB corresponds to
+  // lowest index.
+  parameter logic [NDioPads-1:0] DioWkupPadselLegal = {
+    1'b1, // 72: SOC_GPO11
+    1'b1, // 71: SOC_GPO10
+    1'b1, // 70: SOC_GPO9
+    1'b1, // 69: SOC_GPO8
+    1'b1, // 68: SOC_GPO7
+    1'b1, // 67: SOC_GPO6
+    1'b1, // 66: SOC_GPO5
+    1'b1, // 65: SOC_GPO4
+    1'b1, // 64: SOC_GPO3
+    1'b1, // 63: SOC_GPO2
+    1'b1, // 62: SOC_GPO1
+    1'b1, // 61: SOC_GPO0
+    1'b1, // 60: UART_TX
+    1'b1, // 59: SPI_HOST_CS_L
+    1'b1, // 58: SPI_HOST_CLK
+    1'b1, // 57: SOC_GPI11
+    1'b1, // 56: SOC_GPI10
+    1'b1, // 55: SOC_GPI9
+    1'b1, // 54: SOC_GPI8
+    1'b1, // 53: SOC_GPI7
+    1'b1, // 52: SOC_GPI6
+    1'b1, // 51: SOC_GPI5
+    1'b1, // 50: SOC_GPI4
+    1'b1, // 49: SOC_GPI3
+    1'b1, // 48: SOC_GPI2
+    1'b1, // 47: SOC_GPI1
+    1'b1, // 46: SOC_GPI0
+    1'b1, // 45: UART_RX
+    1'b1, // 44: SPI_DEV_TPM_CS_L
+    1'b1, // 43: SPI_DEV_CS_L
+    1'b1, // 42: SPI_DEV_CLK
+    1'b1, // 41: GPIO31
+    1'b1, // 40: GPIO30
+    1'b1, // 39: GPIO29
+    1'b1, // 38: GPIO28
+    1'b1, // 37: GPIO27
+    1'b1, // 36: GPIO26
+    1'b1, // 35: GPIO25
+    1'b1, // 34: GPIO24
+    1'b1, // 33: GPIO23
+    1'b1, // 32: GPIO22
+    1'b1, // 31: GPIO21
+    1'b1, // 30: GPIO20
+    1'b1, // 29: GPIO19
+    1'b1, // 28: GPIO18
+    1'b1, // 27: GPIO17
+    1'b1, // 26: GPIO16
+    1'b1, // 25: GPIO15
+    1'b1, // 24: GPIO14
+    1'b1, // 23: GPIO13
+    1'b1, // 22: GPIO12
+    1'b1, // 21: GPIO11
+    1'b1, // 20: GPIO10
+    1'b1, // 19: GPIO9
+    1'b1, // 18: GPIO8
+    1'b1, // 17: GPIO7
+    1'b1, // 16: GPIO6
+    1'b1, // 15: GPIO5
+    1'b1, // 14: GPIO4
+    1'b1, // 13: GPIO3
+    1'b1, // 12: GPIO2
+    1'b1, // 11: GPIO1
+    1'b1, // 10: GPIO0
+    1'b1, //  9: I2C_SDA
+    1'b1, //  8: I2C_SCL
+    1'b1, //  7: SPI_DEV_D3
+    1'b1, //  6: SPI_DEV_D2
+    1'b1, //  5: SPI_DEV_D1
+    1'b1, //  4: SPI_DEV_D0
+    1'b1, //  3: SPI_HOST_D3
+    1'b1, //  2: SPI_HOST_D2
+    1'b1, //  1: SPI_HOST_D1
+    1'b1  //  0: SPI_HOST_D0
+  };
+
   // Wakeup Detector Modes
   typedef enum logic [2:0] {
     Posedge   = 3'b000,

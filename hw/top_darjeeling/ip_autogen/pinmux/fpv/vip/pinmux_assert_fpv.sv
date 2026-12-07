@@ -457,8 +457,10 @@ module pinmux_assert_fpv
   logic pin_val;
   assign pin_val = wkup_detector.miodio.q ?
                    (wkup_detector_padsel.q >= pinmux_reg_pkg::NDioPads ? 0 :
+                    !DioWkupPadselLegal[wkup_detector_padsel.q] ? 0 :
                     dio_in_i[wkup_detector_padsel.q]) :
                    (wkup_detector_padsel.q >= (pinmux_reg_pkg::NMioPads + 2) ? 0 :
+                    !MioWkupPadselLegal[wkup_detector_padsel.q] ? 0 :
                     wkup_detector_padsel == 0 ? 0 :
                     wkup_detector_padsel == 1 ? 1 :
                     mio_in_i[wkup_detector_padsel.q - 2]);

@@ -384,6 +384,78 @@ package pinmux_pkg;
     pad_attr_t'{default: '0}  //  0: SPI_HOST_D0
   };
 
+  // Legal WKUP_DETECTOR_PADSEL values for the MIO pads (WKUP_DETECTOR.MIODIO = 0). LSB corresponds
+  // to lowest index. Includes static options.
+  parameter logic [NMioPads+2-1:0] MioWkupPadselLegal = {
+    1'b1, // 48: IOR13
+    1'b1, // 47: IOR12
+    1'b1, // 46: IOR11
+    1'b1, // 45: IOR10
+    1'b1, // 44: IOR7
+    1'b1, // 43: IOR6
+    1'b1, // 42: IOR5
+    1'b1, // 41: IOR4
+    1'b1, // 40: IOR3
+    1'b1, // 39: IOR2
+    1'b1, // 38: IOR1
+    1'b1, // 37: IOR0
+    1'b1, // 36: IOC12
+    1'b1, // 35: IOC11
+    1'b1, // 34: IOC10
+    1'b1, // 33: IOC9
+    1'b1, // 32: IOC8
+    1'b1, // 31: IOC7
+    1'b1, // 30: IOC6
+    1'b1, // 29: IOC5
+    1'b1, // 28: IOC4
+    1'b1, // 27: IOC3
+    1'b1, // 26: IOC2
+    1'b1, // 25: IOC1
+    1'b1, // 24: IOC0
+    1'b1, // 23: IOB12
+    1'b1, // 22: IOB11
+    1'b1, // 21: IOB10
+    1'b1, // 20: IOB9
+    1'b1, // 19: IOB8
+    1'b1, // 18: IOB7
+    1'b1, // 17: IOB6
+    1'b1, // 16: IOB5
+    1'b1, // 15: IOB4
+    1'b1, // 14: IOB3
+    1'b1, // 13: IOB2
+    1'b1, // 12: IOB1
+    1'b1, // 11: IOB0
+    1'b1, // 10: IOA8
+    1'b1, //  9: IOA7
+    1'b1, //  8: IOA6
+    1'b1, //  7: IOA5
+    1'b1, //  6: IOA4
+    1'b1, //  5: IOA3
+    1'b1, //  4: IOA2
+    1'b1, //  3: IOA1
+    1'b1, //  2: IOA0
+    2'b11  // 1..0: static options
+  };
+
+  // Legal WKUP_DETECTOR_PADSEL values for the DIOs (WKUP_DETECTOR.MIODIO = 1). LSB corresponds to
+  // lowest index.
+  parameter logic [NDioPads-1:0] DioWkupPadselLegal = {
+    1'b1, // 13: SPI_HOST_CS_L
+    1'b1, // 12: SPI_HOST_CLK
+    1'b1, // 11: SPI_DEV_CS_L
+    1'b1, // 10: SPI_DEV_CLK
+    1'b1, //  9: usbdev_usb_dn
+    1'b1, //  8: usbdev_usb_dp
+    1'b1, //  7: SPI_DEV_D3
+    1'b1, //  6: SPI_DEV_D2
+    1'b1, //  5: SPI_DEV_D1
+    1'b1, //  4: SPI_DEV_D0
+    1'b1, //  3: SPI_HOST_D3
+    1'b1, //  2: SPI_HOST_D2
+    1'b1, //  1: SPI_HOST_D1
+    1'b1  //  0: SPI_HOST_D0
+  };
+
   // Wakeup Detector Modes
   typedef enum logic [2:0] {
     Posedge   = 3'b000,
