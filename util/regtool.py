@@ -197,6 +197,11 @@ def main():
     if fmt is None:
         fmt = 'hjson'
 
+    if args.novalidate and fmt not in ('hjson', 'json', 'compact'):
+        log.error('--novalidate only works with the JSON output formats, '
+                  'not with the {} format.'.format(fmt))
+        sys.exit(1)
+
     infile = args.input
 
     # Split parameters into key=value pairs.
