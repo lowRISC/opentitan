@@ -112,7 +112,7 @@
             - nvm rma responses to lc_ctrl request with error
             - lc_ctrl clock bypass responses with error
             - input otp_lc_data's error bit is set to 1
-            Note that all the above scenarios except the last one requires a reset to recover.
+            Note that all the above scenarios require a reset to recover.
 
             **Checks**:
             - Check if status register reflects the correct error bit.
