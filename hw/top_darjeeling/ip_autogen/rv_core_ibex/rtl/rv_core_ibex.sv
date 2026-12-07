@@ -661,6 +661,7 @@ module rv_core_ibex
       prev_exception_pc <= '0;
       prev_exception_addr <= '0;
     end else if (double_fault) begin
+      // After an NMI, these are mnepc and mnval until the next regular trap.
       prev_valid <= 1'b1;
       prev_exception_pc <= crash_dump.exception_pc;
       prev_exception_addr <= crash_dump.exception_addr;
