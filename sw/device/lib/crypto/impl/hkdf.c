@@ -66,6 +66,35 @@ static status_t digest_num_words_from_key_mode(otcrypto_key_mode_t key_mode,
   return OTCRYPTO_OK;
 }
 
+/**
+ * HMAC context cleanup guard.
+ */
+OT_USED static void hmac_ctx_shred(otcrypto_hmac_context_t *ctx) {
+  hardened_memshred(ctx->data, kOtcryptoHmacCtxStructWords);
+}
+
+/**
+ * Derived key block cleanup guard.
+ */
+OT_USED static void key_block_shred(uint32_t (*block)[kHmacMaxDigestWords]) {
+  hardened_memshred(*block, kHmacMaxDigestWords);
+}
+
+/**
+ * Pseudo-random key blob cleanup guard.
+ */
+OT_USED static void prk_keyblob_shred(
+    uint32_t (*keyblob)[kHmacMaxDigestWords * 2]) {
+  hardened_memshred(*keyblob, kHmacMaxDigestWords * 2);
+}
+
+/**
+ * Unmasked input key cleanup guard.
+ */
+OT_USED static void ikm_shred(uint32_t (*ikm)[kHkdfMaxIkmWords]) {
+  hardened_memshred(*ikm, kHkdfMaxIkmWords);
+}
+
 otcrypto_status_t otcrypto_hkdf(const otcrypto_blinded_key_t *ikm,
                                 const otcrypto_const_byte_buf_t *salt,
                                 const otcrypto_const_byte_buf_t *info,
@@ -93,16 +122,21 @@ otcrypto_status_t otcrypto_hkdf(const otcrypto_blinded_key_t *ikm,
       .security_level = ikm->config.security_level,
   };
   size_t keyblob_wordlen = keyblob_num_words(prk_config);
-  uint32_t keyblob[kHmacMaxDigestWords * 2];
-  otcrypto_blinded_key_t prk = {
-      .config = prk_config,
-      .keyblob = keyblob,
-      .keyblob_length = keyblob_wordlen * sizeof(uint32_t),
-  };
+  otcrypto_status_t status;
+  {
+    uint32_t keyblob[kHmacMaxDigestWords * 2]
+        __attribute__((cleanup(prk_keyblob_shred)));
+    otcrypto_blinded_key_t prk = {
+        .config = prk_config,
+        .keyblob = keyblob,
+        .keyblob_length = keyblob_wordlen * sizeof(uint32_t),
+    };
 
-  // Call extract and expand.
-  HARDENED_TRY(otcrypto_hkdf_extract(ikm, salt, &prk));
-  return otcrypto_eval_exit(otcrypto_hkdf_expand(&prk, info, okm));
+    // Call extract and expand.
+    HARDENED_TRY(otcrypto_hkdf_extract(ikm, salt, &prk));
+    status = otcrypto_hkdf_expand(&prk, info, okm);
+  }
+  return otcrypto_eval_exit(status);
 }
 
 /**
@@ -210,51 +244,54 @@ otcrypto_status_t otcrypto_hkdf_extract(const otcrypto_blinded_key_t *ikm,
     // COVERAGE (MISSING) Oversized IKM is not covered.
     return OTCRYPTO_BAD_ARGS;
   }
-  uint32_t unmasked_ikm_data[kHkdfMaxIkmWords];
-  HARDENED_TRY(
-      keyblob_key_unmask(ikm, unmasked_ikm_wordlen, unmasked_ikm_data));
-  otcrypto_const_byte_buf_t unmasked_ikm = OTCRYPTO_MAKE_BUF(
-      otcrypto_const_byte_buf_t, (unsigned char *)unmasked_ikm_data,
-      ikm->config.key_length);
+  {
+    uint32_t tag_data[kHmacMaxDigestWords]
+        __attribute__((cleanup(key_block_shred)));
+    otcrypto_word32_buf_t tag =
+        OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
+    {
+      uint32_t unmasked_ikm_data[kHkdfMaxIkmWords]
+          __attribute__((cleanup(ikm_shred)));
+      HARDENED_TRY(
+          keyblob_key_unmask(ikm, unmasked_ikm_wordlen, unmasked_ikm_data));
+      otcrypto_const_byte_buf_t unmasked_ikm = OTCRYPTO_MAKE_BUF(
+          otcrypto_const_byte_buf_t, (unsigned char *)unmasked_ikm_data,
+          ikm->config.key_length);
 
-  // Package the salt value in a blinded key, using an all-zero mask because
-  // the salt is not actually secret.
-  uint32_t salt_mask[kHkdfMaxSaltWords];
-  memset(salt_mask, 0, salt_wordlen * sizeof(uint32_t));
-  otcrypto_key_config_t salt_key_config = {
-      .version = otcrypto_lib_version(),
-      .key_mode = ikm->config.key_mode,
-      .key_length = salt_bytelen,
-      .hw_backed = kHardenedBoolFalse,
-      .exportable = kHardenedBoolFalse,
-      .security_level = ikm->config.security_level,
-  };
-  uint32_t salt_keyblob[keyblob_num_words(salt_key_config)];
-  HARDENED_TRY(keyblob_from_key_and_mask(salt_aligned_data, salt_mask,
-                                         salt_key_config, salt_keyblob));
-  otcrypto_blinded_key_t salt_key = {
-      .config = salt_key_config,
-      .keyblob = salt_keyblob,
-      .keyblob_length = sizeof(salt_keyblob),
-  };
-  salt_key.checksum = otcrypto_integrity_blinded_checksum(&salt_key);
+      // Package the salt value in a blinded key, using an all-zero mask
+      // because the salt is not actually secret.
+      uint32_t salt_mask[kHkdfMaxSaltWords];
+      memset(salt_mask, 0, salt_wordlen * sizeof(uint32_t));
+      otcrypto_key_config_t salt_key_config = {
+          .version = otcrypto_lib_version(),
+          .key_mode = ikm->config.key_mode,
+          .key_length = salt_bytelen,
+          .hw_backed = kHardenedBoolFalse,
+          .exportable = kHardenedBoolFalse,
+          .security_level = ikm->config.security_level,
+      };
+      uint32_t salt_keyblob[keyblob_num_words(salt_key_config)];
+      HARDENED_TRY(keyblob_from_key_and_mask(salt_aligned_data, salt_mask,
+                                             salt_key_config, salt_keyblob));
+      otcrypto_blinded_key_t salt_key = {
+          .config = salt_key_config,
+          .keyblob = salt_keyblob,
+          .keyblob_length = sizeof(salt_keyblob),
+      };
+      salt_key.checksum = otcrypto_integrity_blinded_checksum(&salt_key);
 
-  // Call HMAC(salt, IKM).
-  uint32_t tag_data[kHmacMaxDigestWords];
-  otcrypto_word32_buf_t tag =
-      OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
-  HARDENED_TRY(otcrypto_hmac(&salt_key, &unmasked_ikm, &tag));
+      // Call HMAC(salt, IKM).
+      HARDENED_TRY(otcrypto_hmac(&salt_key, &unmasked_ikm, &tag));
+    }
 
-  // Mask the PRK
-  uint32_t prk_mask[kHmacMaxDigestWords];
-  hardened_memshred(prk_mask, digest_words);
+    // Mask the PRK
+    uint32_t prk_mask[kHmacMaxDigestWords]
+        __attribute__((cleanup(key_block_shred)));
+    hardened_memshred(prk_mask, digest_words);
 
-  HARDENED_TRY(
-      keyblob_from_key_and_mask(tag_data, prk_mask, prk->config, prk->keyblob));
-
-  // Wipe the sensitive buffers
-  hardened_memshred(unmasked_ikm_data, unmasked_ikm_wordlen);
-  hardened_memshred(tag_data, digest_words);
+    HARDENED_TRY(keyblob_from_key_and_mask(tag_data, prk_mask, prk->config,
+                                           prk->keyblob));
+  }
 
   prk->checksum = otcrypto_integrity_blinded_checksum(prk);
   return otcrypto_eval_exit(OTCRYPTO_OK);
@@ -319,56 +356,59 @@ otcrypto_status_t otcrypto_hkdf_expand(const otcrypto_blinded_key_t *prk,
   // section 2.3).
   size_t words_written = 0;
 
-  // Arrays to hold T(i) and per-iteration intermediates.
-  uint32_t prev_t[kHmacMaxDigestWords];
-  uint32_t tag_data[kHmacMaxDigestWords];
-  uint32_t share0_data[kHmacMaxDigestWords];
+  // Array to hold T(i) for the next iteration.
+  {
+    uint32_t prev_t[kHmacMaxDigestWords]
+        __attribute__((cleanup(key_block_shred)));
 
-  for (size_t i = 0; i < num_iterations; i++) {
-    otcrypto_hmac_context_t ctx;
-    HARDENED_TRY(otcrypto_hmac_init(&ctx, prk));
-    if (launder32(i) != 0) {
-      otcrypto_const_byte_buf_t t_bytes =
-          OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, (unsigned char *)prev_t,
-                            digest_words * sizeof(uint32_t));
-      HARDENED_TRY(otcrypto_hmac_update(&ctx, &t_bytes));
+    for (size_t i = 0; i < num_iterations; i++) {
+      otcrypto_hmac_context_t ctx __attribute__((cleanup(hmac_ctx_shred)));
+      HARDENED_TRY(otcrypto_hmac_init(&ctx, prk));
+      if (launder32(i) != 0) {
+        otcrypto_const_byte_buf_t t_bytes = OTCRYPTO_MAKE_BUF(
+            otcrypto_const_byte_buf_t, (unsigned char *)prev_t,
+            digest_words * sizeof(uint32_t));
+        HARDENED_TRY(otcrypto_hmac_update(&ctx, &t_bytes));
+      }
+
+      HARDENED_TRY(otcrypto_hmac_update(&ctx, info));
+
+      uint8_t counter_val = (uint8_t)(i + 1);
+      otcrypto_const_byte_buf_t counter_buf =
+          OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, &counter_val, 1);
+      HARDENED_TRY(otcrypto_hmac_update(&ctx, &counter_buf));
+
+      uint32_t tag_data[kHmacMaxDigestWords]
+          __attribute__((cleanup(key_block_shred)));
+      otcrypto_word32_buf_t t_words =
+          OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
+      HARDENED_TRY(otcrypto_hmac_final(&ctx, &t_words));
+
+      memcpy(prev_t, tag_data, digest_words * sizeof(uint32_t));
+
+      size_t words_to_copy = digest_words;
+      if (words_written + digest_words > okm_wordlen) {
+        words_to_copy = okm_wordlen - words_written;
+      }
+
+      uint32_t mask_data[kHmacMaxDigestWords]
+          __attribute__((cleanup(key_block_shred)));
+      hardened_memshred(mask_data, words_to_copy);
+
+      uint32_t share0_data[kHmacMaxDigestWords]
+          __attribute__((cleanup(key_block_shred)));
+      HARDENED_TRY(
+          hardened_xor(tag_data, mask_data, words_to_copy, share0_data));
+
+      HARDENED_TRY(keyblob_write_shares(share0_data, mask_data, words_written,
+                                        words_to_copy, okm->config,
+                                        okm->keyblob));
+
+      words_written += words_to_copy;
     }
-
-    HARDENED_TRY(otcrypto_hmac_update(&ctx, info));
-
-    uint8_t counter_val = (uint8_t)(i + 1);
-    otcrypto_const_byte_buf_t counter_buf =
-        OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, &counter_val, 1);
-    HARDENED_TRY(otcrypto_hmac_update(&ctx, &counter_buf));
-
-    otcrypto_word32_buf_t t_words =
-        OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
-    HARDENED_TRY(otcrypto_hmac_final(&ctx, &t_words));
-
-    memcpy(prev_t, tag_data, digest_words * sizeof(uint32_t));
-
-    size_t words_to_copy = digest_words;
-    if (words_written + digest_words > okm_wordlen) {
-      words_to_copy = okm_wordlen - words_written;
-    }
-
-    uint32_t mask_data[kHmacMaxDigestWords];
-    hardened_memshred(mask_data, words_to_copy);
-
-    HARDENED_TRY(hardened_xor(tag_data, mask_data, words_to_copy, share0_data));
-
-    HARDENED_TRY(keyblob_write_shares(share0_data, mask_data, words_written,
-                                      words_to_copy, okm->config,
-                                      okm->keyblob));
-
-    words_written += words_to_copy;
   }
   HARDENED_CHECK_EQ(words_written, okm_wordlen);
   HARDENED_CHECK_GT(words_written, 0);
-
-  hardened_memshred(prev_t, digest_words);
-  hardened_memshred(tag_data, digest_words);
-  hardened_memshred(share0_data, digest_words);
 
   // Manually compute and assign the checksum
   okm->checksum = otcrypto_integrity_blinded_checksum(okm);
