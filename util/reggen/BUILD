@@ -10,6 +10,7 @@ package(default_visibility = ["//visibility:public"])
 py_library(
     name = "lib",
     srcs = ["lib.py"],
+    imports = [".."],
 )
 
 py_library(
@@ -343,6 +344,27 @@ py_library(
 )
 
 py_library(
+    name = "gen_cfg_md",
+    srcs = ["gen_cfg_md.py"],
+    deps = [
+        ":ip_block",
+        ":md_helpers",
+    ],
+)
+
+py_library(
+    name = "gen_md",
+    srcs = ["gen_md.py"],
+    deps = [":ip_block"],
+)
+
+py_library(
+    name = "vendor_specific",
+    srcs = ["vendor_specific.py"],
+    deps = [":ip_block"],
+)
+
+py_library(
     name = "systemrdl_exporter",
     srcs = ["systemrdl_exporter.py"],
     deps = [
@@ -354,6 +376,7 @@ py_library(
         ":reg_block",
         ":register",
         ":window",
+        "//util/reggen/systemrdl:udp",
         requirement("peakrdl_systemrdl"),
     ],
 )
