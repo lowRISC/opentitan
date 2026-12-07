@@ -5919,6 +5919,7 @@ opentitan_test(
     ),
     deps = [
         "//hw/top/dt",
+        "//sw/device/lib/base:csr",
         "//sw/device/lib/dif:alert_handler",
         "//sw/device/lib/dif:aon_timer",
         "//sw/device/lib/dif:rv_core_ibex",
