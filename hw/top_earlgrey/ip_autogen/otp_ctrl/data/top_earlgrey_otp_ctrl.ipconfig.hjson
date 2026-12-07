@@ -12,8 +12,8 @@
       otp:
       {
         width: 2
-        depth: 1128
-        size: 2256
+        depth: 1160
+        size: 2320
         addr_width: 11
         byte_addr_width: 12
       }
@@ -1540,7 +1540,7 @@
             }
             {
               name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0
-              size: 32
+              size: 48
               isdigest: false
               iszer: false
               ismubi: false
@@ -1548,17 +1548,6 @@
               iskeymgr_owner: false
               inv_default: 0
               offset: 1428
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG0
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1460
             }
             {
               name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE1
@@ -1569,29 +1558,18 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1464
+              offset: 1476
             }
             {
               name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1
-              size: 32
+              size: 48
               isdigest: false
               iszer: false
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1468
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG1
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1500
+              offset: 1480
             }
             {
               name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE2
@@ -1602,29 +1580,18 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1504
+              offset: 1528
             }
             {
               name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2
-              size: 32
+              size: 48
               isdigest: false
               iszer: false
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1508
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG2
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1540
+              offset: 1532
             }
             {
               name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE3
@@ -1635,33 +1602,11 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1544
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3
-              size: 32
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
-              offset: 1548
-            }
-            {
-              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG3
-              size: 4
-              isdigest: false
-              iszer: false
-              ismubi: false
-              iskeymgr_creator: false
-              iskeymgr_owner: false
-              inv_default: 0
               offset: 1580
             }
             {
-              name: ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH
-              size: 32
+              name: ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3
+              size: 48
               isdigest: false
               iszer: false
               ismubi: false
@@ -1671,9 +1616,20 @@
               offset: 1584
             }
             {
+              name: ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_384_HASH
+              size: 48
+              isdigest: false
+              iszer: false
+              ismubi: false
+              iskeymgr_creator: false
+              iskeymgr_owner: false
+              inv_default: 0
+              offset: 1632
+            }
+            {
               name: ROT_CREATOR_AUTH_CODESIGN_DIGEST
               size: 8
-              offset: 1616
+              offset: 1680
               ismubi: false
               isdigest: true
               iszer: false
@@ -1685,15 +1641,15 @@
           desc:
             '''
             This OTP partition is used to store four P-256 keys
-            and four Sphincs+ keys. The partition requires 464
-            bytes of software visible storage. The partition is
-            locked at manufacturing time to protect against
-            malicious write attempts.
+            and four post-quantum (SPHINCS+ or ML-DSA) keys. The
+            partition requires 528 bytes of software visible
+            storage. The partition is locked at manufacturing time
+            to protect against malicious write attempts.
             '''
           iskeymgr_creator: false
           iskeymgr_owner: false
           ignore_read_lock_in_rma: false
-          size: 472
+          size: 536
           offset: 1152
         }
         {
@@ -1720,7 +1676,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1624
+              offset: 1688
             }
             {
               name: ROT_CREATOR_AUTH_STATE_ECDSA_KEY1
@@ -1731,7 +1687,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1628
+              offset: 1692
             }
             {
               name: ROT_CREATOR_AUTH_STATE_ECDSA_KEY2
@@ -1742,7 +1698,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1632
+              offset: 1696
             }
             {
               name: ROT_CREATOR_AUTH_STATE_ECDSA_KEY3
@@ -1753,7 +1709,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1636
+              offset: 1700
             }
             {
               name: ROT_CREATOR_AUTH_STATE_SPX_KEY0
@@ -1764,7 +1720,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1640
+              offset: 1704
             }
             {
               name: ROT_CREATOR_AUTH_STATE_SPX_KEY1
@@ -1775,7 +1731,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1644
+              offset: 1708
             }
             {
               name: ROT_CREATOR_AUTH_STATE_SPX_KEY2
@@ -1786,7 +1742,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1648
+              offset: 1712
             }
             {
               name: ROT_CREATOR_AUTH_STATE_SPX_KEY3
@@ -1797,12 +1753,12 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1652
+              offset: 1716
             }
             {
               name: ROT_CREATOR_AUTH_STATE_DIGEST
               size: 8
-              offset: 1656
+              offset: 1720
               ismubi: false
               isdigest: true
               iszer: false
@@ -1831,7 +1787,7 @@
           iskeymgr_owner: false
           ignore_read_lock_in_rma: false
           size: 40
-          offset: 1624
+          offset: 1688
         }
         {
           name: HW_CFG0
@@ -1863,7 +1819,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1664
+              offset: 1728
             }
             {
               name: MANUF_STATE
@@ -1879,12 +1835,12 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1696
+              offset: 1760
             }
             {
               name: HW_CFG0_DIGEST
               size: 8
-              offset: 1728
+              offset: 1792
               ismubi: false
               isdigest: true
               iszer: false
@@ -1903,7 +1859,7 @@
           iskeymgr_owner: false
           ignore_read_lock_in_rma: false
           size: 72
-          offset: 1664
+          offset: 1728
         }
         {
           name: HW_CFG1
@@ -1935,7 +1891,7 @@
               iszer: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1736
+              offset: 1800
             }
             {
               name: DIS_RV_DM_LATE_DEBUG
@@ -1954,12 +1910,12 @@
               iszer: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1737
+              offset: 1801
             }
             {
               name: HW_CFG1_DIGEST
               size: 8
-              offset: 1744
+              offset: 1808
               ismubi: false
               isdigest: true
               iszer: false
@@ -1978,7 +1934,7 @@
           iskeymgr_owner: false
           ignore_read_lock_in_rma: false
           size: 16
-          offset: 1736
+          offset: 1800
         }
         {
           name: SECRET0
@@ -2005,7 +1961,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1752
+              offset: 1816
             }
             {
               name: TEST_EXIT_TOKEN
@@ -2016,12 +1972,12 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1768
+              offset: 1832
             }
             {
               name: SECRET0_DIGEST
               size: 8
-              offset: 1784
+              offset: 1848
               ismubi: false
               isdigest: true
               iszer: false
@@ -2032,7 +1988,7 @@
             {
               name: SECRET0_ZER
               size: 8
-              offset: 1792
+              offset: 1856
               ismubi: false
               isdigest: false
               iszer: true
@@ -2050,7 +2006,7 @@
           iskeymgr_creator: false
           iskeymgr_owner: false
           size: 48
-          offset: 1752
+          offset: 1816
         }
         {
           name: SECRET1
@@ -2077,7 +2033,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1800
+              offset: 1864
             }
             {
               name: NVM_DATA_KEY_SEED
@@ -2088,7 +2044,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1832
+              offset: 1896
             }
             {
               name: SRAM_DATA_KEY_SEED
@@ -2099,12 +2055,12 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1864
+              offset: 1928
             }
             {
               name: SECRET1_DIGEST
               size: 8
-              offset: 1880
+              offset: 1944
               ismubi: false
               isdigest: true
               iszer: false
@@ -2115,7 +2071,7 @@
             {
               name: SECRET1_ZER
               size: 8
-              offset: 1888
+              offset: 1952
               ismubi: false
               isdigest: false
               iszer: true
@@ -2133,7 +2089,7 @@
           iskeymgr_creator: false
           iskeymgr_owner: false
           size: 96
-          offset: 1800
+          offset: 1864
         }
         {
           name: SECRET2
@@ -2160,7 +2116,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 1896
+              offset: 1960
             }
             {
               name: CREATOR_ROOT_KEY_SHARE0
@@ -2171,7 +2127,7 @@
               iszer: false
               ismubi: false
               iskeymgr_owner: false
-              offset: 1912
+              offset: 1976
             }
             {
               name: CREATOR_ROOT_KEY_SHARE1
@@ -2182,12 +2138,12 @@
               iszer: false
               ismubi: false
               iskeymgr_owner: false
-              offset: 1960
+              offset: 2024
             }
             {
               name: SECRET2_DIGEST
               size: 8
-              offset: 2008
+              offset: 2072
               ismubi: false
               isdigest: true
               iszer: false
@@ -2198,7 +2154,7 @@
             {
               name: SECRET2_ZER
               size: 8
-              offset: 2016
+              offset: 2080
               ismubi: false
               isdigest: false
               iszer: true
@@ -2216,7 +2172,7 @@
           iskeymgr_creator: true
           iskeymgr_owner: false
           size: 128
-          offset: 1896
+          offset: 1960
         }
         {
           name: SECRET3
@@ -2243,7 +2199,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 2024
+              offset: 2088
             }
             {
               name: SECONDARY_ROOT_KEY_SHARE0
@@ -2254,7 +2210,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 2056
+              offset: 2120
             }
             {
               name: SECONDARY_ROOT_KEY_SHARE1
@@ -2265,12 +2221,12 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 2104
+              offset: 2168
             }
             {
               name: SECRET3_DIGEST
               size: 8
-              offset: 2152
+              offset: 2216
               ismubi: false
               isdigest: true
               iszer: false
@@ -2281,7 +2237,7 @@
             {
               name: SECRET3_ZER
               size: 8
-              offset: 2160
+              offset: 2224
               ismubi: false
               isdigest: false
               iszer: true
@@ -2299,7 +2255,7 @@
           iskeymgr_creator: false
           iskeymgr_owner: false
           size: 144
-          offset: 2024
+          offset: 2088
         }
         {
           name: LIFE_CYCLE
@@ -2325,7 +2281,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 2168
+              offset: 2232
             }
             {
               name: LC_STATE
@@ -2336,7 +2292,7 @@
               ismubi: false
               iskeymgr_creator: false
               iskeymgr_owner: false
-              offset: 2216
+              offset: 2280
             }
           ]
           desc:
@@ -2356,7 +2312,7 @@
           iskeymgr_owner: false
           ignore_read_lock_in_rma: false
           size: 88
-          offset: 2168
+          offset: 2232
         }
       ]
     }
