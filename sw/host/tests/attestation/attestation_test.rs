@@ -8,6 +8,7 @@ use base64ct::{Base64, Decoder};
 use clap::Parser;
 use num_bigint_dig::BigUint;
 use regex::Regex;
+use sha2::{Digest, Sha384};
 use std::time::Duration;
 
 use opentitanlib::app::TransportWrapper;
@@ -69,16 +70,24 @@ fn get_base64_blob(haystack: &str, rx: &str) -> Result<Vec<u8>> {
 }
 
 fn check_public_key(key: &SubjectPublicKeyInfo, id: &[u8], subject: &Name) -> Result<bool> {
-    let SubjectPublicKeyInfo::EcPublicKey(info) = key;
+    let hash = match key {
+        SubjectPublicKeyInfo::EcPublicKey(info) => {
+            let mut material = Vec::new();
+            let x = &info.public_key.x.get_value().to_bytes_be();
+            let y = &info.public_key.y.get_value().to_bytes_be();
+            material.extend(vec![0; 32 - x.len()]);
+            material.extend(x);
+            material.extend(vec![0; 32 - y.len()]);
+            material.extend(y);
+            Sha256Digest::hash(&material).to_vec()
+        }
+        SubjectPublicKeyInfo::Mldsa44(info)
+        | SubjectPublicKeyInfo::Mldsa65(info)
+        | SubjectPublicKeyInfo::Mldsa87(info) => {
+            Sha384::digest(info.public_key.get_value()).to_vec()
+        }
+    };
 
-    let mut material = Vec::new();
-    let x = &info.public_key.x.get_value().to_bytes_be();
-    let y = &info.public_key.y.get_value().to_bytes_be();
-    material.extend(vec![0; 32 - x.len()]);
-    material.extend(x);
-    material.extend(vec![0; 32 - y.len()]);
-    material.extend(y);
-    let hash = Sha256Digest::hash(&material).to_vec();
     let keyid = &hash[..20];
     log::info!("computed id = {:?}", hex::encode(keyid));
     log::info!("         id = {:?}", hex::encode(id));
