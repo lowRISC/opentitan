@@ -657,7 +657,7 @@ module i3c_target
   // - where a threshold is used, a threshold of zero deactivates the interrupt.
   always_comb begin
     // Reception uses a single buffer for all Targets.
-    intr_o = '0;  // Note: this provides drivers for non-extant Virtual Targets.
+    intr_o = '0;  // Note: this provides drivers for any non-existent Virtual Targets.
     intr_o.rx_desc_ready   = |reg2hw_i.targ_queue_thld_ctrl.rx_desc_thld.q &&
                              (32'(rx_desc_wused_i) >=
                               32'(reg2hw_i.targ_queue_thld_ctrl.rx_desc_thld.q));
