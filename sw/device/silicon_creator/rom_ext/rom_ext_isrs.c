@@ -10,16 +10,7 @@
 #include "sw/device/silicon_creator/lib/error.h"
 
 OT_WARN_UNUSED_RESULT
-static rom_error_t rom_ext_irq_error(void) {
-  uint32_t mcause;
-  CSR_READ(CSR_REG_MCAUSE, &mcause);
-
-  // TODO(opentitan#22947): Remove this debug print prior to a formal release.
-  uint32_t mepc, mtval;
-  CSR_READ(CSR_REG_MEPC, &mepc);
-  CSR_READ(CSR_REG_MTVAL, &mtval);
-  dbg_printf("MCAUSE=%x MEPC=%x MTVAL=%x\r\n", mcause, mepc, mtval);
-
+static rom_error_t rom_ext_irq_error(uint32_t mcause) {
   // Shuffle the mcause bits into the uppermost byte of the word and report
   // the cause as kErrorRomExtInterrupt.
   // Based on the ibex verilog, it appears that the most significant bit
@@ -36,18 +27,38 @@ static rom_error_t rom_ext_irq_error(void) {
 
 OT_USED
 void rom_ext_interrupt_handler(void) {
-  register rom_error_t error asm("a0") = rom_ext_irq_error();
+  uint32_t mcause;
+  CSR_READ(CSR_REG_MCAUSE, &mcause);
+
+  // TODO(opentitan#22947): Remove this debug print prior to a formal release.
+  uint32_t mepc, mtval;
+  CSR_READ(CSR_REG_MEPC, &mepc);
+  CSR_READ(CSR_REG_MTVAL, &mtval);
+  dbg_printf("MCAUSE=%x MEPC=%x MTVAL=%x\r\n", mcause, mepc, mtval);
+
+  register rom_error_t error asm("a0") = rom_ext_irq_error(mcause);
   asm volatile("tail shutdown_finalize;" ::"r"(error));
   OT_UNREACHABLE();
 }
 
-// We only need a single handler for all ROM_EXT interrupts, but we want to
-// keep distinct symbols to make writing tests easier.  In the ROM_EXT,
-// alias all interrupt handler symbols to the single handler.
+// We only need a single handler for ROM_EXT interrupts and exceptions, but we
+// want to keep distinct symbols to make writing tests easier.
 OT_USED
 OT_ALIAS("rom_ext_interrupt_handler")
 void rom_ext_exception_handler(void);
 
 OT_USED
-OT_ALIAS("rom_ext_interrupt_handler")
-void rom_ext_nmi_handler(void);
+void rom_ext_nmi_handler(void) {
+  uint32_t mncause;
+  CSR_READ(CSR_REG_MNCAUSE, &mncause);
+
+  // TODO(opentitan#22947): Remove this debug print prior to a formal release.
+  uint32_t mnepc, mnval;
+  CSR_READ(CSR_REG_MNEPC, &mnepc);
+  CSR_READ(CSR_REG_MNVAL, &mnval);
+  dbg_printf("MNCAUSE=%x MNEPC=%x MNVAL=%x\r\n", mncause, mnepc, mnval);
+
+  register rom_error_t error asm("a0") = rom_ext_irq_error(mncause);
+  asm volatile("tail shutdown_finalize;" ::"r"(error));
+  OT_UNREACHABLE();
+}
