@@ -13,12 +13,15 @@ class keymgr_dpe_env extends cip_base_env #(
   `uvm_component_new
 
   kmac_app_device_agent m_kmac_agent;
+  kmac_app_device_agent m_otbn_agent;
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
 
     // create m_kmac_agent.
     m_kmac_agent = kmac_app_device_agent::type_id::create("m_kmac_agent", this);
+    m_otbn_agent = kmac_app_device_agent::type_id::create("m_otbn_agent", this);
+
     if (!uvm_config_db#(keymgr_dpe_vif)::get(this, "", "keymgr_dpe_vif", cfg.keymgr_dpe_vif)) begin
       `uvm_fatal(`gfn, "failed to get keymgr_dpe_vif from uvm_config_db")
     end
@@ -28,17 +31,19 @@ class keymgr_dpe_env extends cip_base_env #(
       `uvm_fatal(get_full_name(), "Could not get keymgr_dpe_ctrl_vif from uvm_config_db.")
     end
 
-    // Set the config object for the KMAC agent directly. The config object is constructed in the
-    // keymgr_dpe_env_cfg::new() call.
+    // Set the config objects for KMAC and OTBN agents directly. Their config objects are
+    // constructed in the keymgr_dpe_env_cfg::new() call.
     m_kmac_agent.cfg = cfg.m_kmac_agent_cfg;
+    m_otbn_agent.cfg = cfg.m_otbn_agent_cfg;
 
     // For vertical reuse, the interfaces that carry the request/response ports should live in the
     // top-level wrapper interface (keymgr_dpe_if). tb.sv sets only keymgr_dpe_if in the config DB;
     // the environment retrieves it and assigns the vif handle of each agent from it. This makes it
     // easy to instantiate the environment at chip level and reuse the block-level scoreboard.
     //
-    // Set the interface handle for the KMAC device agent.
+    // Set the interface handle for the KMAC and OTBN device agents.
     cfg.m_kmac_agent_cfg.vif = cfg.keymgr_dpe_vif.u_kmac_app_if;
+    cfg.m_otbn_agent_cfg.vif = cfg.keymgr_dpe_vif.u_otbn_app_if;
   endfunction
 
   function void connect_phase(uvm_phase phase);

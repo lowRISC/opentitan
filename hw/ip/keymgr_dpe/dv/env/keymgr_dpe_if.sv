@@ -133,10 +133,6 @@ interface keymgr_dpe_if(input clk, input rst_n);
   // (tracked in #32188).
   kmac_app_if u_otbn_app_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
 
-  // No agent drives u_otbn_app_if yet, so otbn_rsp would float. Tie it to its default value until
-  // the HKDF agent exists in keymgr_dpe_env.
-  assign otbn_rsp = kmac_pkg::APP_RSP_DEFAULT;
-
   task automatic init(bit rand_otp_key, bit invalid_otp_key, bit rand_secondary_root_key,
                       bit invalid_secondary_root_key, bit rand_field_entropy,
                       bit unprovisioned_field_entropy);

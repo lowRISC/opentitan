@@ -22,12 +22,14 @@ class keymgr_dpe_base_test extends cip_base_test #(
     // activity from EDN interface which may prevent sim from finishing
     drain_time_ns = 0;
 
-    // Run a sequence in m_kmac_agent that will respond with to requests with digests
+    // Run a sequence in m_kmac_agent and m_otbn_agent that will respond with to requests with
+    // digests.
     //
     // This gets run in the background: it will run forever and we want to be able to finish the
     // test when the rest of run_phase completes.
     fork
       env.m_kmac_agent.run_device_seq();
+      env.m_otbn_agent.run_device_seq();
     join_none
 
     super.run_phase(phase);
