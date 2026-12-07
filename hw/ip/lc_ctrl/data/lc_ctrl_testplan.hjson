@@ -51,8 +51,8 @@
             registers.
 
             **Checks**:
-            - Check `transition_regwen` register is set to 1 during lc_state transition request.
-            - Check that accessing its locked CSRs is gated during the transition operation.
+            - Check that `transition_regwen` reads 0 while a life cycle transition is in progress.
+            - Check that writes to its locked CSRs are ignored during the transition.
             '''
       stage: V2
       tests: ["lc_ctrl_regwen_during_op"]
