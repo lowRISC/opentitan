@@ -2489,6 +2489,7 @@ opentitan_test(
     ],
     verilator = verilator_params(timeout = "long"),
     deps = [
+        "//hw/top:keymgr_dpe_c_regs",
         "//hw/top/dt",
         "//sw/device/lib/arch:device",
         "//sw/device/lib/base:macros",
@@ -2525,6 +2526,7 @@ opentitan_test(
     ],
     verilator = verilator_params(timeout = "long"),
     deps = [
+        "//hw/top:keymgr_dpe_c_regs",
         "//hw/top/dt",
         "//sw/device/lib/dif:keymgr_dpe",
         "//sw/device/lib/dif:kmac",
