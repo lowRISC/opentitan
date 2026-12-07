@@ -12,6 +12,7 @@
 #include "hw/top/dt/pwrmgr.h"         // Generated
 #include "hw/top/dt/rv_core_ibex.h"   // Generated
 #include "hw/top/dt/rv_timer.h"       // Generated
+#include "sw/device/lib/base/csr.h"
 #include "sw/device/lib/dif/dif_alert_handler.h"
 #include "sw/device/lib/dif/dif_aon_timer.h"
 #include "sw/device/lib/dif/dif_pwrmgr.h"
@@ -228,6 +229,23 @@ static void alert_handler_nmi_test(void) {
         nmi_state.alert_enabled, nmi_state.alert_raised);
 }
 
+// Values of `mepc`, `mcause` and `mtval` that an NMI must preserve.
+enum {
+  kMepc = 0x1234abcc,
+  kMcause = 0x15,
+  kMtval = 0x1234abcd,
+};
+
+static volatile bool ebreak_fired = false;
+
+/**
+ * OTTF breakpoint handler.
+ * This functions overrides the OTTF weak definition.
+ */
+void ottf_breakpoint_handler(ottf_trapframe_t *exc_info) {
+  ebreak_fired = true;
+}
+
 /**
  * OTTF external NMI internal IRQ handler.
  * This functions overrides the OTTF weak definition.
@@ -236,6 +254,9 @@ static void alert_handler_nmi_test(void) {
  */
 void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   nmi_fired = true;
+
+  // Trap inside the NMI handler, which overwrites the regular trap CSRs.
+  asm volatile("ebreak");
 
   expected_isr_handler();
 
@@ -280,6 +301,20 @@ bool test_main(void) {
   irq_external_ctrl(false);
   init_peripherals();
 
+  // The boot code has set `mnstatus.NMIE`.
+  uint32_t mnstatus;
+  CSR_READ(CSR_REG_MNSTATUS, &mnstatus);
+  CHECK(mnstatus & (1u << CSR_REG_MNSTATUS_NMIE_BIT),
+        "mnstatus.NMIE is not set.");
+
+  CSR_WRITE(CSR_REG_MEPC, kMepc);
+  CSR_WRITE(CSR_REG_MCAUSE, kMcause);
+  CSR_WRITE(CSR_REG_MTVAL, kMtval);
+  // Set `mstatus.MPP` to M, which an MRET inside the NMI handler clears.
+  CSR_SET_BITS(CSR_REG_MSTATUS, 0x3 << 11);
+  uint32_t mstatus;
+  CSR_READ(CSR_REG_MSTATUS, &mstatus);
+
   // Enable both NMIs.
   CHECK_DIF_OK(
       dif_rv_core_ibex_enable_nmi(&rv_core_ibex, kDifRvCoreIbexNmiSourceWdog));
@@ -294,6 +329,14 @@ bool test_main(void) {
     wdog_nmi_test();
     LOG_INFO("Test iteration %d end", k);
   }
+
+  // The NMI handler has restored the regular trap CSRs after its trap.
+  CHECK(ebreak_fired, "No trap was taken in the NMI handler.");
+  uint32_t mstatus_after;
+  CSR_READ(CSR_REG_MSTATUS, &mstatus_after);
+  CHECK(ibex_mepc_read() == kMepc && ibex_mcause_read() == kMcause &&
+            ibex_mtval_read() == kMtval && mstatus_after == mstatus,
+        "An NMI changed mepc, mcause, mtval or mstatus.");
 
   // Double check that no external interrupts have occurred.
   CHECK(ext_irq_fired == false, "Unexpected external interrupt triggered.");

@@ -17,6 +17,11 @@
             If the NMI interrupt is triggered by alert_handle and the `class_clr_regwen` register
             is not locked, check that alert_handler can clear this NMI escalation stage. Then make
             sure that the alert_handler won't move forward to the next escalation stage.
+
+            Ibex takes NMIs as Smrnmi resumable NMIs:
+            - Check that the boot code has set `mnstatus.NMIE`.
+            - Trap inside the NMI handler and check that `mepc`, `mcause`, `mtval` and `mstatus`
+              are unchanged after the NMI.
             '''
       stage: V2
       si_stage: SV2
