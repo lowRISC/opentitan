@@ -236,6 +236,22 @@
      bazel: []
     }
     {
+      name: chip_sw_cheriot_nmi
+      desc: '''Verify that an NMI is taken and resumed in CHERIoT mode.
+
+            - Switch to CHERIoT mode.
+            - Point `mntcc` to a dedicated NMI handler and `mnscratchc` to its save area.
+            - Trigger a watchdog bark.
+            - Check that the handler is entered through `mntcc` with the external NMI cause in
+              `mncause`, and that MNRET resumes the interrupted code.
+            - Check that the NMI did not write `mcause` and that `mnstatus.NMIE` is set again.
+            '''
+      stage: V2
+      si_stage: NA
+      tests: ["chip_sw_cheriot_nmi"]
+      bazel: ["//sw/device/tests:cheriot_nmi_test"]
+    }
+    {
      name: chip_sw_cheriot_cored_tag_mubi
      desc: '''Verify the multi-bit encoding of the capability tag sideband between rv_core_ibex and
               cheriot_mem_sys (CORED_TAG.INTERSIG.MUBI).
