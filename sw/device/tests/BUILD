@@ -3939,6 +3939,7 @@ opentitan_test(
     ),
     deps = [
         "//hw/top:top_lib",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/dif:pinmux",
         "//sw/device/lib/dif:pwrmgr",
         "//sw/device/lib/dif:rv_plic",
