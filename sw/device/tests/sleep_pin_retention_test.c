@@ -144,7 +144,7 @@ void gpio_test(dif_pwrmgr_t *pwrmgr, dif_pinmux_t *pinmux, dif_gpio_t *gpio,
   bool end_round = false;
   if (kDeviceType != kDeviceSimDV)
     do {
-      CHECK_DIF_OK(dif_gpio_read(sync_gpio, 26, &end_round));
+      CHECK_DIF_OK(dif_gpio_read(sync_gpio, 25, &end_round));
     } while (!end_round);
 }
 
@@ -178,8 +178,8 @@ void gpio_init(const dif_pinmux_t *pinmux, const dif_gpio_t *gpio) {
   // Configure PINMUX an additional GPIO pin for the SiVal host to sync with
   // the device and indicate the round can end.
   CHECK_DIF_OK(dif_pinmux_input_select(
-      pinmux, (dif_pinmux_index_t)kTopEarlgreyPinmuxPeripheralInGpio1Gpio26,
-      (dif_pinmux_index_t)kTopEarlgreyPinmuxInselIor11));
+      pinmux, (dif_pinmux_index_t)kTopEarlgreyPinmuxPeripheralInGpio1Gpio25,
+      (dif_pinmux_index_t)kTopEarlgreyPinmuxInselIor10));
 }
 
 bool test_main(void) {
@@ -221,7 +221,7 @@ bool test_main(void) {
   wakeup_cfg.pad_type = kDifPinmuxPadKindMio;
   wakeup_cfg.pad_select = kDeviceType == kDeviceSimDV
                               ? kTopEarlgreyPinmuxInselIoa8
-                              : kTopEarlgreyPinmuxInselIor10;
+                              : kTopEarlgreyPinmuxInselIor11;
 
   // Configure Wakeup Detector 0
   CHECK_DIF_OK(dif_pinmux_wakeup_detector_enable(&pinmux, 0, wakeup_cfg));
