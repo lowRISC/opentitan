@@ -332,7 +332,7 @@ module lc_ctrl_fsm
         end else if (trans_cmd_i) begin
           fsm_state_d = ClkMuxSt;
         end
-        // If we are in a non-PROD life cycle state, steer the clock mux if requested. This
+        // If we are in a RAW, TEST* or RMA life cycle state, steer the clock mux if requested. This
         // action is available in IdleSt so that the mux can be steered without having to initiate
         // a life cycle transition. If a transition is initiated however, the life cycle controller
         // will wait for the clock mux acknowledgement in the ClkMuxSt state before proceeding.
