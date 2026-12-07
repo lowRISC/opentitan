@@ -45,9 +45,13 @@ static status_t run_negative_test(void) {
   CHECK(entropy_csrng_generate_start(NULL, 0x2001).value ==
         OTCRYPTO_BAD_ARGS.value);
 
-  // Test too large seed material lengths
+  // Test invalid seed material lengths.
   entropy_seed_material_t bad_len_seed = {.len = kEntropySeedWords + 1,
                                           .data = {0}};
+  CHECK(entropy_csrng_update(&bad_len_seed).value == OTCRYPTO_RECOV_ERR.value);
+  bad_len_seed.len = 1;
+  CHECK(entropy_csrng_update(&bad_len_seed).value == OTCRYPTO_RECOV_ERR.value);
+  bad_len_seed.len = kEntropySeedWords - 1;
   CHECK(entropy_csrng_update(&bad_len_seed).value == OTCRYPTO_RECOV_ERR.value);
 
   // Test entropy_complex_check with a disabled CSRNG

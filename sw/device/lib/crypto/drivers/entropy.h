@@ -41,8 +41,7 @@ enum {
  */
 typedef struct entropy_seed_material {
   /**
-   * Number of words set in `data`. CSRNG will extend the `data` to zeros if the
-   * provided value is less than 12.
+   * Number of words set in `data`. Must be either 0 or `kEntropySeedWords`.
    */
   size_t len;
   /**
