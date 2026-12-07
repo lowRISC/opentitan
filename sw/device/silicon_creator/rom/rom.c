@@ -761,11 +761,15 @@ static rom_error_t rom_boot(const manifest_t *manifest,
       // Prepare the data to derive the attestation CreatorRootKey.
       // Before deriving the CreatorRootKey the driver loads the UDS
       // into the attestation slot. Therefore, the source register
-      // points to an empty HW slot.
+      // points to an empty HW slot. RetainParent keeps UDS alive in Slot 1
+      // while IMM_ROM_EXT derives CreatorInt -> CDI_0 in Slot 2 so UDS can
+      // endorse CDI_0 before Slot 1 is erased.
+      sc_keymgr_dpe_policies_t attest_policy = kKeymgrDPEDefaultPolicy;
+      attest_policy.parent = kScKeymgrDPESlotPolRetainParent;
       const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
           .sel_src_slot = kKeymgrDPEAttestSlot,
           .sel_dst_slot = kKeymgrDPEAttestSlot,
-          .policy = kKeymgrDPEDefaultPolicy,
+          .policy = attest_policy,
           .binding_value = &attestation_measurement,
           .version = manifest->max_key_version,
       };
@@ -792,7 +796,6 @@ static rom_error_t rom_boot(const manifest_t *manifest,
       } else {
         HARDENED_CHECK_EQ(keymgr_dpe_load_root_key_lock_en, kHardenedBoolFalse);
       }
-
     } else {
       HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
       // TODO(#30830): Gracefully handle if secret2 is not locked. This option
