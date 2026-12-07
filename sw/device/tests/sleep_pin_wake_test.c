@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/dif/dif_pinmux.h"
 #include "sw/device/lib/dif/dif_pwrmgr.h"
 #include "sw/device/lib/dif/dif_rv_plic.h"
@@ -38,16 +39,27 @@ enum {
   kPlicTarget = 0,
 };
 
-static const uint32_t kNumDio = NUM_DIO_PADS;
-
-// kDirectMio lists the INSEL values of the MIO pads whose value the TB cannot
-// control because the SPI agents drive them. The list should be in increasing
-// order (see the code below).
-#define NUM_DIRECT_MIO 5
-static const uint32_t kDirectMio[NUM_DIRECT_MIO] = {
-    kTopEarlgreyPinmuxInselSpiHostClk, kTopEarlgreyPinmuxInselSpiHostCsL,
-    kTopEarlgreyPinmuxInselSpiDevD0, kTopEarlgreyPinmuxInselSpiDevClk,
-    kTopEarlgreyPinmuxInselSpiDevCsL};
+// kWakeupPads lists the pads that the wakeup detectors can sample and the TB
+// can control. SPI_DEV_CS_L could be sampled as well, but the SPI agent drives
+// it so we must exclude it. See top's hjson which pads are wakeup capable.
+static const struct {
+  dif_pinmux_pad_kind_t kind;
+  dif_pinmux_index_t pad;
+} kWakeupPads[] = {
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIoa2},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIoa3},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIoa7},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIoa8},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIob6},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIoc3},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIoc7},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIoc12},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIor0},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIor2},
+    {kDifPinmuxPadKindMio, kTopEarlgreyMuxedPadsIor11},
+    {kDifPinmuxPadKindDio, kTopEarlgreyDirectPadsUsbdevUsbDp},
+    {kDifPinmuxPadKindDio, kTopEarlgreyDirectPadsUsbdevUsbDn},
+};
 
 // Preserve wakeup_detector_selected over multiple resets
 OT_SET_BSS_SECTION(".non_volatile_scratch", uint32_t wakeup_detector_idx;)
@@ -135,9 +147,8 @@ bool test_main(void) {
 
     // Prepare which PAD SW want to select. In SiVal we only test the MIO pads,
     // as the DIO ones are generally not testable with our setup.
-    uint32_t mio0_dio1 =
-        (kDeviceType == kDeviceSimDV) ? rand_testutils_gen32_range(0, 1) : 0;
-    uint32_t pad_sel = 0;
+    dif_pinmux_pad_kind_t mio0_dio1 = kDifPinmuxPadKindMio;
+    dif_pinmux_index_t pad = 0;
 
     // Enable AonWakeup Interrupt if normal sleep
     if (deep_powerdown_en == 0) {
@@ -149,42 +160,30 @@ bool test_main(void) {
       CHECK_DIF_OK(dif_pwrmgr_irq_set_enabled(&pwrmgr, 0, kDifToggleEnabled));
     }
 
-    if (mio0_dio1) {
-      // DIO
-      pad_sel = rand_testutils_gen32_range(0, kNumDio - 1);
-      LOG_INFO("Pad Selection: %d / %d", mio0_dio1, pad_sel);
+    if (kDeviceType == kDeviceSimDV) {
+      uint32_t idx = rand_testutils_gen32_range(0, ARRAYSIZE(kWakeupPads) - 1);
+      mio0_dio1 = kWakeupPads[idx].kind;
+      pad = kWakeupPads[idx].pad;
     } else {
-      // MIO: 0, 1 are tie-0, tie-1
-      if (kDeviceType == kDeviceSimDV) {
-        // SpiDev CLK, CS#, D0 and SpiHost CLK, CS# are driven by the SPI
-        // agents. Roll NUM_DIRECT_MIO less and compensate.
-        pad_sel = rand_testutils_gen32_range(
-            2, kTopEarlgreyPinmuxInselLast - NUM_DIRECT_MIO);
-        for (int i = 0; i < NUM_DIRECT_MIO; i++) {
-          if (pad_sel >= kDirectMio[i]) {
-            pad_sel++;
-          }
-        }
-      } else {
-        OTTF_WAIT_FOR(sival_mio_pad != -1, 1000000);
-        pad_sel = (uint32_t)sival_mio_pad + 2;  // skip 0, 1 (see above)
-      }
-
-      LOG_INFO("Pad Selection: %d / %d", mio0_dio1, pad_sel - 2);
+      OTTF_WAIT_FOR(sival_mio_pad != -1, 1000000);
+      pad = (dif_pinmux_index_t)sival_mio_pad;
     }
 
-    if (mio0_dio1 == 0) {
+    LOG_INFO("Pad Selection: %d / %d", mio0_dio1, pad);
+
+    if (mio0_dio1 == kDifPinmuxPadKindMio) {
       // TODO: Check if the PAD is locked (kDifPinmuxLockTargetOutsel), then
       // skip if locked.
       // Turn off Pinmux output selection
       CHECK_DIF_OK(dif_pinmux_output_select(
-          &pinmux, pad_sel - 2, kTopEarlgreyPinmuxOutselConstantHighZ));
+          &pinmux, pad, kTopEarlgreyPinmuxOutselConstantHighZ));
     }
 
     wakeup_cfg.mode = kDifPinmuxWakeupModePositiveEdge;
     wakeup_cfg.signal_filter = false;
     wakeup_cfg.pad_type = mio0_dio1;
-    wakeup_cfg.pad_select = pad_sel;
+    // The MIO pad selects 0 and 1 are the constants 0 and 1.
+    wakeup_cfg.pad_select = mio0_dio1 == kDifPinmuxPadKindMio ? pad + 2 : pad;
 
     // TODO: A better test would be to program ALL wakeup detectors with
     // randomly chosen pin wakeup sources and prove the right wakeup source
@@ -240,5 +239,4 @@ bool test_main(void) {
   return false;
 }
 
-#undef NUM_DIRECT_MIO
 #undef NUM_LOCKED_MIO

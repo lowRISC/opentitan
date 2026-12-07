@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use clap::Parser;
-use fpga_pads::{MIO_PADS, is_valid_pad};
+use fpga_pads::{MIO_PADS, Pad, is_valid_pad};
 use opentitanlib::app::TransportWrapper;
 use opentitanlib::execute_test;
 use opentitanlib::io::gpio::PinMode;
@@ -31,6 +31,28 @@ struct Opts {
     firmware_elf: PathBuf,
 }
 
+/// The MIO pads that the wakeup detectors can sample, see top_earlgrey.hjson.
+const WAKEUP_PADS: &[&str] = &[
+    "SPI_DEV_CS_L",
+    "IOA2",
+    "IOA3",
+    "IOA7",
+    "IOA8",
+    "IOB6",
+    "IOC3",
+    "IOC7",
+    "IOC12",
+    "IOR0",
+    "IOR2",
+    "IOR11",
+];
+
+/// A pad is a wakeup pad of a board if the host can drive it and the wakeup detectors can
+/// sample it.
+fn is_wakeup_pad(pad: &Pad, interface: &str) -> bool {
+    is_valid_pad(pad, interface) && WAKEUP_PADS.contains(&pad.name)
+}
+
 fn sleep_pin_wake_test(
     opts: &Opts,
     transport: &TransportWrapper,
@@ -52,13 +74,13 @@ fn sleep_pin_wake_test(
 
     let num_valid_pads = MIO_PADS
         .iter()
-        .filter(|&x| is_valid_pad(x, interface))
+        .filter(|&x| is_wakeup_pad(x, interface))
         .count();
     let rand_valid_pad_index = rand::thread_rng().gen_range(0..num_valid_pads);
     let rand_pad_index = MIO_PADS
         .iter()
         .enumerate()
-        .filter(|(_, x)| is_valid_pad(x, interface))
+        .filter(|(_, x)| is_wakeup_pad(x, interface))
         .nth(rand_valid_pad_index)
         .map(|(i, _)| i)
         .unwrap();
