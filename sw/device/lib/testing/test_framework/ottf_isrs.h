@@ -168,6 +168,9 @@ bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t inst_id,
 /**
  * OTTF external NMI internal IRQ handler.
  *
+ * For an NMI, `exc_info->mepc` holds `mnepc` and the cause is in `mncause`.
+ * This also applies to the two handlers below.
+ *
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */

@@ -65,10 +65,7 @@ static const char *exc_frame[kOttfTrapframeRegs] = {
     "  s9", " s10", " s11", "  t3", "  t4", "  t5", "  t6",
 };
 
-void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
-                              uint32_t mcause) {
-  uint32_t mtval = ibex_mtval_read();
-  uint32_t mepc = ibex_mepc_read();
+static void exc_frame_print(ottf_trapframe_t *exc_info) {
   if (exc_info) {
     base_printf("===== Exception Frame @ %08x =====\n", exc_info);
     base_printf(" mepc=%08x", exc_info->mepc);
@@ -100,8 +97,13 @@ void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
       }
     }
   }
-  LOG_ERROR("FAULT: %s. MCAUSE=%08x MEPC=%08x MTVAL=%08x", reason, mcause, mepc,
-            mtval);
+}
+
+void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
+                              uint32_t mcause) {
+  exc_frame_print(exc_info);
+  LOG_ERROR("FAULT: %s. MCAUSE=%08x MEPC=%08x MTVAL=%08x", reason, mcause,
+            ibex_mepc_read(), ibex_mtval_read());
 }
 
 static void generic_fault_handler(ottf_trapframe_t *exc_info) {
@@ -230,7 +232,9 @@ void ottf_external_isr(ottf_trapframe_t *exc_info) {
 }
 
 static void generic_internal_irq_handler(ottf_trapframe_t *exc_info) {
-  ottf_generic_fault_print(exc_info, "Internal IRQ", ibex_mcause_read());
+  exc_frame_print(exc_info);
+  LOG_ERROR("FAULT: Internal IRQ. MNCAUSE=%08x MNEPC=%08x MNVAL=%08x",
+            ibex_mncause_read(), ibex_mnepc_read(), ibex_mnval_read());
   abort();
 }
 
@@ -253,8 +257,8 @@ void ottf_load_integrity_error_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 void ottf_internal_isr(ottf_trapframe_t *exc_info) {
-  uint32_t mcause = ibex_mcause_read();
-  switch ((ibex_internal_irq_t)(mcause)) {
+  uint32_t mncause = ibex_mncause_read();
+  switch ((ibex_internal_irq_t)(mncause)) {
     case kIbexInternalIrqLoadInteg:
       ottf_load_integrity_error_handler(exc_info);
       break;
