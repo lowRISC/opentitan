@@ -16,6 +16,7 @@ Note that all transition interface registers are protected by the hardware-gover
 
 4. If required, software can switch to the external clock via the [`TRANSITION_CTRL.EXT_CLK_EN`](registers.md#transition_ctrl--ext_clock_en) register in `RAW`, `TEST*` and `RMA` life cycle states.
    This setting is ignored in the `PROD*` and `DEV` states.
+   After a volatile `RAW` unlock, SW has to clear [`TRANSITION_CTRL.VOLATILE_RAW_UNLOCK`](registers.md#transition_ctrl--volatile_raw_unlock) before a regular transition.
 
 5. Write the desired target state to [`TRANSITION_TARGET`](registers.md#transition_target). For conditional transitions, the corresponding token has to be written to [`TRANSITION_TOKEN`](registers.md#transition_token). For all unconditional transitions, the token registers have to be set to zero.
 
