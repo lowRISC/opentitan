@@ -55,6 +55,9 @@ module i3c_controller_fsm
   input                 [6:0] addr_blocked_i[NumBlocked],
   input                 [6:0] mask_blocked_i[NumBlocked],
 
+  // Interrupt signals.
+  output i3c_hc_intr_t        intr_hc_o,
+
   // Software writes to the DAT must update the DAT cache.
   input                 [1:0] sw_datc_we_i,
   input        [DATAddrW-1:0] sw_datc_widx_i,
@@ -1499,6 +1502,9 @@ module i3c_controller_fsm
       end
     end
   end
+
+  // TODO(#31305): Error-related interrupts yet to be implemented.
+  assign intr_hc_o = '0;
 
   // -------------------------------- Debug Extended Capability ------------------------------------
 

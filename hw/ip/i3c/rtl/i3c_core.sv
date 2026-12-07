@@ -1793,7 +1793,6 @@ module i3c_core
   );
 
   // General Host Controller interrupts.
-  // TODO(#31334): Check interrupt types.
   i3c_intr #(
     .Width    ($bits(i3c_hc_intr_t)),
     .EventType({$bits(i3c_hc_intr_t){1'b1}})
@@ -1841,7 +1840,6 @@ module i3c_core
   );
 
   // PIO interrupts.
-  // TODO(#31334): Check interrupt types.
   i3c_intr #(.Width($bits(i3c_pio_intr_t)), .EventType(7'b11_00000)) u_pio_intr (
     .event_i    (pio_interrupts),
 
@@ -1895,7 +1893,6 @@ module i3c_core
   );
 
   // Secondary Controller interrupts.
-  // TODO(#31334): Check interrupt types.
   i3c_intr #(
     .Width    ($bits(i3c_stby_cr_intr_t)),
     .EventType({$bits(i3c_stby_cr_intr_t){1'b1}})
