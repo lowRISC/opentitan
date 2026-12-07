@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/silicon_creator/lib/error.h"
 
 #ifdef __cplusplus
@@ -23,6 +24,14 @@ enum {
    */
   kHmacDigestNumWords = kHmacDigestNumBytes / sizeof(uint32_t),
   /**
+   * Size of a SHA-384 digest in bytes.
+   */
+  kHmacSha384DigestNumBytes = 48,
+  /**
+   * Size of a SHA-384 digest in 32-bit words.
+   */
+  kHmacSha384DigestNumWords = kHmacSha384DigestNumBytes / sizeof(uint32_t),
+  /**
    * Size of a HMAC-SHA-256 key in bytes.
    */
   kHmacKeyNumBytes = kHmacDigestNumBytes,
@@ -38,6 +47,18 @@ enum {
 typedef struct hmac_digest {
   uint32_t digest[kHmacDigestNumWords];
 } hmac_digest_t;
+
+/**
+ * A typed representation of a SHA-384 digest.
+ *
+ * Words are read in ascending order (`HMAC_DIGEST_0 .. HMAC_DIGEST_11`) with
+ * `DIGEST_SWAP = 1`, yielding natural FIPS 180-4 big-endian byte order on
+ * little-endian Ibex: `((const uint8_t *)digest)[j] == SHA384[j]`.
+ */
+typedef struct hmac_sha384_digest {
+  uint32_t digest[kHmacSha384DigestNumWords];
+} hmac_sha384_digest_t;
+OT_ASSERT_SIZE(hmac_sha384_digest_t, 48);
 
 /**
  * A typed representation of the HMAC secret key (for HMAC-SHA256 mode).
@@ -217,6 +238,60 @@ void hmac_sha256_save(hmac_context_t *ctx);
  * @param ctx Saved operation state.
  */
 void hmac_sha256_restore(const hmac_context_t *ctx);
+
+/**
+ * Configure the HMAC block in SHA2-384 mode with big-endian (natural FIPS
+ * 180-4) digest output (`ENDIAN_SWAP = 0`, `DIGEST_SWAP = 1`, `KEY_NONE`).
+ *
+ * This function resets the HMAC module to clear the digest register.
+ */
+void hmac_sha384_configure(void);
+
+/**
+ * Configures and starts HMAC in SHA2-384 mode with natural big-endian output.
+ */
+void hmac_sha384_init(void);
+
+/**
+ * Sends `len` bytes from `data` to the SHA2-384 function.
+ *
+ * @param data Buffer to copy data from.
+ * @param len Size of the `data` buffer in bytes.
+ */
+void hmac_sha384_update(const void *data, size_t len);
+
+/**
+ * Sends `len` 32-bit words from `data` to the SHA2-384 function.
+ *
+ * @param data Buffer to copy data from.
+ * @param len Size of the `data` buffer in words.
+ */
+void hmac_sha384_update_words(const uint32_t *data, size_t len);
+
+/**
+ * Begin processing the final digest for SHA2-384.
+ */
+void hmac_sha384_process(void);
+
+/**
+ * Finalizes SHA2-384 operation and writes all 12 words (`HMAC_DIGEST_0 ..
+ * HMAC_DIGEST_11` in ascending order) to `digest`.
+ *
+ * Note: the caller must call `hmac_sha384_process()` before calling this.
+ *
+ * @param[out] digest Buffer to copy the 48-byte digest to.
+ */
+void hmac_sha384_final(hmac_sha384_digest_t *digest);
+
+/**
+ * Convenience single-shot function for computing the SHA-384 digest of a
+ * contiguous buffer.
+ *
+ * @param data Buffer to copy data from.
+ * @param len Size of the `data` buffer in bytes.
+ * @param[out] digest Buffer to copy the 48-byte digest to.
+ */
+void hmac_sha384(const void *data, size_t len, hmac_sha384_digest_t *digest);
 
 #ifdef __cplusplus
 }

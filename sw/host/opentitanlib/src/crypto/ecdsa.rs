@@ -255,7 +255,7 @@ impl TryFrom<&EcdsaRawPublicKey> for EcdsaPublicKey {
     }
 }
 
-#[derive(Debug, Deserialize, Annotate, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Annotate, PartialEq)]
 pub struct EcdsaRawPublicKey {
     #[serde(with = "serde_bytes")]
     #[annotate(format = hexstr)]
@@ -325,5 +325,19 @@ impl EcdsaRawPublicKey {
         dest.write_all(&self.x)?;
         dest.write_all(&self.y)?;
         Ok(())
+    }
+    pub fn to_vec(&self) -> Result<Vec<u8>> {
+        let mut buf = Vec::with_capacity(Self::SIZE);
+        self.write(&mut buf)?;
+        Ok(buf)
+    }
+    /// Returns the 32-bit key ID (least significant word of little-endian `x`),
+    /// matching C `sigverify_ecdsa_p256_key_id_get()`.
+    pub fn key_id(&self) -> Result<u32> {
+        ensure!(
+            self.x.len() >= 4,
+            Error::InvalidPublicKey(anyhow!("bad x length: {}", self.x.len()))
+        );
+        Ok(u32::from_le_bytes(self.x[0..4].try_into().unwrap()))
     }
 }

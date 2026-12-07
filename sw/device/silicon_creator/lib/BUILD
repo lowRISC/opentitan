@@ -144,6 +144,44 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "delegation",
+    srcs = ["delegation.c"],
+    hdrs = ["delegation.h"],
+    deps = [
+        ":boot_data_header",
+        ":error",
+        ":manifest",
+        "//hw/top:otp_ctrl_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib/base:chip",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/lib/sigverify:spx_key",
+    ],
+)
+
+cc_test(
+    name = "delegation_unittest",
+    srcs = ["delegation_unittest.cc"],
+    deps = [
+        ":delegation",
+        "//hw/top:otp_ctrl_c_regs",
+        "//sw/device/silicon_creator/lib/base:chip",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/ownership:datatypes",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
 filegroup(
     name = "flash_exc_handler",
     srcs = ["flash_exc_handler.S"],
@@ -330,6 +368,7 @@ dual_cc_library(
             ":epmp_state",
             ":error",
             ":keymgr_dpe_binding",
+            "//sw/device/lib/base:hardened",
             "//sw/device/lib/base:macros",
             "//sw/device/silicon_creator/lib/drivers:lifecycle",
             "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
