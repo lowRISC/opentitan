@@ -21,13 +21,18 @@
 
             **Checks**:
             - After lc_ctrl initialization finishes, check lc_ctrl broadcast outputs, check
-              the value of lc_state and lc_transition_cnt CSRs, and check device_id and id_state
-              CSRs.
+              the value of lc_state and lc_transition_cnt CSRs, and check the device_id,
+              manuf_state and lc_id_state CSRs.
             - After lc_ctrl state transition request, check status to ensure the transition is
               valid and successful.
             - Check token matching for both conditional and unconditional requests.
-            - Once the transition is successful, check lc_ctrl broadcast outputs are all turned
-              off.
+            - Once the transition is successful, lc_raw_test_rma_o, lc_rma_state_o and all lc_*_en_o
+              outputs except lc_check_byp_en_o are Off.
+            - These outputs turn On under the following conditions, and then stay On until reset:
+              - lc_check_byp_en_o: a transition starts.
+              - lc_clk_byp_req_o: `transition_ctrl.ext_clock_en` is set and the LC state is RAW,
+                TEST_LOCKED*, TEST_UNLOCKED* or RMA.
+              - lc_nvm_rma_req_o: the transition target is RMA and the token matches.
             '''
       stage: V1
       tests: ["lc_ctrl_smoke"]
