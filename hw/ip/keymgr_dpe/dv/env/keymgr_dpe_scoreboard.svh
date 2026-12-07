@@ -664,15 +664,20 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
                   slot, cfg.keymgr_dpe_vif.internal_key_slots[slot].key))
               end
             end
-            // check sideload keys are preserved from available to disable state
-            if (cfg.keymgr_dpe_vif.aes_key_exp != cfg.keymgr_dpe_vif.aes_key) begin
+            // Check that sideload keys are preserved from available to disable state.
+            // Only compare them if they are valid as otherwise they will be filled with entropy.
+            if (cfg.keymgr_dpe_vif.aes_key_exp.valid != cfg.keymgr_dpe_vif.aes_key.valid ||
+                (cfg.keymgr_dpe_vif.aes_key_exp.valid &&
+                 cfg.keymgr_dpe_vif.aes_key_exp.key != cfg.keymgr_dpe_vif.aes_key.key)) begin
                 `uvm_error(`gfn,
                            $sformatf({"After a disable aes sideload key was not preserved ",
                                       "exp 'h%0h vs. act 'h%0h"},
                                       cfg.keymgr_dpe_vif.aes_key_exp, cfg.keymgr_dpe_vif.aes_key))
             end
 
-            if (cfg.keymgr_dpe_vif.otbn_key_exp != cfg.keymgr_dpe_vif.otbn_key) begin
+            if (cfg.keymgr_dpe_vif.otbn_key_exp.valid != cfg.keymgr_dpe_vif.otbn_key.valid ||
+                (cfg.keymgr_dpe_vif.otbn_key_exp.valid &&
+                 cfg.keymgr_dpe_vif.otbn_key_exp.key != cfg.keymgr_dpe_vif.otbn_key.key)) begin
                 `uvm_error(`gfn,
                            $sformatf({"After a disable otbn sideload key was not preserved ",
                                       "exp 'h%0h vs. act 'h%0h"},
@@ -680,7 +685,9 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
                                       cfg.keymgr_dpe_vif.otbn_key))
             end
 
-            if (cfg.keymgr_dpe_vif.hmac_key_exp != cfg.keymgr_dpe_vif.hmac_key) begin
+            if (cfg.keymgr_dpe_vif.hmac_key_exp.valid != cfg.keymgr_dpe_vif.hmac_key.valid ||
+                (cfg.keymgr_dpe_vif.hmac_key_exp.valid &&
+                 cfg.keymgr_dpe_vif.hmac_key_exp.key != cfg.keymgr_dpe_vif.hmac_key.key)) begin
                 `uvm_error(`gfn,
                            $sformatf({"After a disable hmac sideload key was not preserved ",
                                       "exp 'h%0h vs. act 'h%0h"},
