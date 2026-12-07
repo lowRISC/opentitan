@@ -15952,6 +15952,7 @@
         bank: VIO
         connection: direct
         desc: SPI host data
+        wakeup: true
         idx: 7
         port_type: inout
       }
@@ -15961,6 +15962,7 @@
         bank: VIO
         connection: direct
         desc: SPI host data
+        wakeup: true
         idx: 8
         port_type: inout
       }
@@ -15970,6 +15972,7 @@
         bank: VIO
         connection: direct
         desc: SPI host data
+        wakeup: true
         idx: 9
         port_type: inout
       }
@@ -15979,6 +15982,7 @@
         bank: VIO
         connection: direct
         desc: SPI host data
+        wakeup: true
         idx: 10
         port_type: inout
       }
@@ -15988,6 +15992,7 @@
         bank: VIO
         connection: direct
         desc: SPI host clock
+        wakeup: true
         idx: 11
         port_type: inout
       }
@@ -15997,6 +16002,7 @@
         bank: VIO
         connection: direct
         desc: SPI host chip select
+        wakeup: true
         idx: 12
         port_type: inout
       }
@@ -16006,6 +16012,7 @@
         bank: VIO
         connection: direct
         desc: SPI device data
+        wakeup: true
         idx: 13
         port_type: inout
       }
@@ -16015,6 +16022,7 @@
         bank: VIO
         connection: direct
         desc: SPI device data
+        wakeup: true
         idx: 14
         port_type: inout
       }
@@ -16024,6 +16032,7 @@
         bank: VIO
         connection: direct
         desc: SPI device data
+        wakeup: true
         idx: 15
         port_type: inout
       }
@@ -16033,6 +16042,7 @@
         bank: VIO
         connection: direct
         desc: SPI device data
+        wakeup: true
         idx: 16
         port_type: inout
       }
@@ -16042,6 +16052,7 @@
         bank: VIO
         connection: direct
         desc: SPI device clock
+        wakeup: true
         idx: 17
         port_type: inout
       }
@@ -16051,6 +16062,7 @@
         bank: VIO
         connection: direct
         desc: SPI device chip select
+        wakeup: true
         idx: 18
         port_type: inout
       }
@@ -16060,6 +16072,7 @@
         bank: VIO
         connection: direct
         desc: SPI device TPM chip select
+        wakeup: true
         idx: 19
         port_type: inout
       }
@@ -16069,6 +16082,7 @@
         bank: VIO
         connection: direct
         desc: UART receive
+        wakeup: true
         idx: 20
         port_type: inout
       }
@@ -16078,6 +16092,7 @@
         bank: VIO
         connection: direct
         desc: UART transmit
+        wakeup: true
         idx: 21
         port_type: inout
       }
@@ -16087,6 +16102,7 @@
         bank: VIO
         connection: direct
         desc: I2C clock
+        wakeup: true
         idx: 22
         port_type: inout
       }
@@ -16096,6 +16112,7 @@
         bank: VIO
         connection: direct
         desc: I2C data
+        wakeup: true
         idx: 23
         port_type: inout
       }
@@ -16105,6 +16122,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 24
         port_type: inout
       }
@@ -16114,6 +16132,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 25
         port_type: inout
       }
@@ -16123,6 +16142,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 26
         port_type: inout
       }
@@ -16132,6 +16152,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 27
         port_type: inout
       }
@@ -16141,6 +16162,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 28
         port_type: inout
       }
@@ -16150,6 +16172,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 29
         port_type: inout
       }
@@ -16159,6 +16182,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 30
         port_type: inout
       }
@@ -16168,6 +16192,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 31
         port_type: inout
       }
@@ -16177,6 +16202,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 32
         port_type: inout
       }
@@ -16186,6 +16212,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 33
         port_type: inout
       }
@@ -16195,6 +16222,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 34
         port_type: inout
       }
@@ -16204,6 +16232,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 35
         port_type: inout
       }
@@ -16213,6 +16242,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 36
         port_type: inout
       }
@@ -16222,6 +16252,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 37
         port_type: inout
       }
@@ -16231,6 +16262,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 38
         port_type: inout
       }
@@ -16240,6 +16272,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 39
         port_type: inout
       }
@@ -16249,6 +16282,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 40
         port_type: inout
       }
@@ -16258,6 +16292,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 41
         port_type: inout
       }
@@ -16267,6 +16302,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 42
         port_type: inout
       }
@@ -16276,6 +16312,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 43
         port_type: inout
       }
@@ -16285,6 +16322,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 44
         port_type: inout
       }
@@ -16294,6 +16332,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 45
         port_type: inout
       }
@@ -16303,6 +16342,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 46
         port_type: inout
       }
@@ -16312,6 +16352,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 47
         port_type: inout
       }
@@ -16321,6 +16362,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 48
         port_type: inout
       }
@@ -16330,6 +16372,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 49
         port_type: inout
       }
@@ -16339,6 +16382,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 50
         port_type: inout
       }
@@ -16348,6 +16392,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 51
         port_type: inout
       }
@@ -16357,6 +16402,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 52
         port_type: inout
       }
@@ -16366,6 +16412,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 53
         port_type: inout
       }
@@ -16375,6 +16422,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 54
         port_type: inout
       }
@@ -16384,6 +16432,7 @@
         bank: VIO
         connection: direct
         desc: GPIO pad
+        wakeup: true
         idx: 55
         port_type: inout
       }
@@ -16393,6 +16442,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 56
         port_type: inout
       }
@@ -16402,6 +16452,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 57
         port_type: inout
       }
@@ -16411,6 +16462,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 58
         port_type: inout
       }
@@ -16420,6 +16472,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 59
         port_type: inout
       }
@@ -16429,6 +16482,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 60
         port_type: inout
       }
@@ -16438,6 +16492,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 61
         port_type: inout
       }
@@ -16447,6 +16502,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 62
         port_type: inout
       }
@@ -16456,6 +16512,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 63
         port_type: inout
       }
@@ -16465,6 +16522,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 64
         port_type: inout
       }
@@ -16474,6 +16532,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 65
         port_type: inout
       }
@@ -16483,6 +16542,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 66
         port_type: inout
       }
@@ -16492,6 +16552,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose input
+        wakeup: true
         idx: 67
         port_type: inout
       }
@@ -16501,6 +16562,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 68
         port_type: inout
       }
@@ -16510,6 +16572,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 69
         port_type: inout
       }
@@ -16519,6 +16582,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 70
         port_type: inout
       }
@@ -16528,6 +16592,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 71
         port_type: inout
       }
@@ -16537,6 +16602,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 72
         port_type: inout
       }
@@ -16546,6 +16612,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 73
         port_type: inout
       }
@@ -16555,6 +16622,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 74
         port_type: inout
       }
@@ -16564,6 +16632,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 75
         port_type: inout
       }
@@ -16573,6 +16642,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 76
         port_type: inout
       }
@@ -16582,6 +16652,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 77
         port_type: inout
       }
@@ -16591,6 +16662,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 78
         port_type: inout
       }
@@ -16600,6 +16672,7 @@
         bank: VIO
         connection: direct
         desc: SoC general purpose output
+        wakeup: true
         idx: 79
         port_type: inout
       }
@@ -16609,6 +16682,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 0
         port_type: inout
       }
@@ -16618,6 +16692,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 1
         port_type: inout
       }
@@ -16627,6 +16702,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 2
         port_type: inout
       }
@@ -16636,6 +16712,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 3
         port_type: inout
       }
@@ -16645,6 +16722,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 4
         port_type: inout
       }
@@ -16654,6 +16732,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 5
         port_type: inout
       }
@@ -16663,6 +16742,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 6
         port_type: inout
       }
@@ -16672,6 +16752,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 7
         port_type: inout
       }
@@ -16681,6 +16762,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 8
         port_type: inout
       }
@@ -16690,6 +16772,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 9
         port_type: inout
       }
@@ -16699,6 +16782,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 10
         port_type: inout
       }
@@ -16708,6 +16792,7 @@
         bank: VIO
         connection: muxed
         desc: Muxed IO pad
+        wakeup: true
         idx: 11
         port_type: inout
       }

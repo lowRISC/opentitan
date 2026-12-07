@@ -2145,6 +2145,8 @@ def amend_pinmux_io(top: ConfigT,
         }
         if 'default' in sig:
             sig_fields['default'] = sig['default']
+        if 'wakeup' in sig:
+            sig_fields['wakeup'] = sig['wakeup']
         # If the signal is explicitly named.
         if sig['port'] != '':
 
