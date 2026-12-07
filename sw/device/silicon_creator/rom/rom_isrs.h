@@ -33,6 +33,13 @@ ROM_VECTOR_FUNCTION
 ROM_INTERRUPT_HANDLER_ABI
 noreturn void rom_interrupt_handler(void);
 
+/**
+ * ROM non-maskable interrupt handler.
+ */
+ROM_VECTOR_FUNCTION
+ROM_INTERRUPT_HANDLER_ABI
+noreturn void rom_nmi_handler(void);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

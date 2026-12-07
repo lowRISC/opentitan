@@ -10,9 +10,7 @@
 
 OT_ALWAYS_INLINE
 OT_WARN_UNUSED_RESULT
-static rom_error_t rom_irq_error(void) {
-  uint32_t mcause;
-  CSR_READ(CSR_REG_MCAUSE, &mcause);
+static rom_error_t rom_irq_error(uint32_t mcause) {
   // Shuffle the mcause bits into the uppermost byte of the word and report
   // the cause as kErrorInterrupt.
   // Based on the ibex verilog, it appears that the most significant bit
@@ -28,13 +26,17 @@ static rom_error_t rom_irq_error(void) {
 }
 
 void rom_interrupt_handler(void) {
-  register rom_error_t error asm("a0") = rom_irq_error();
+  uint32_t mcause;
+  CSR_READ(CSR_REG_MCAUSE, &mcause);
+  register rom_error_t error asm("a0") = rom_irq_error(mcause);
   asm volatile("tail shutdown_finalize;" ::"r"(error));
   OT_UNREACHABLE();
 }
 
-// We only need a single handler for all ROM interrupts, but we want to
-// keep distinct symbols to make writing tests easier.  In the ROM,
-// alias all interrupt handler symbols to the single handler.
-OT_ALIAS("rom_interrupt_handler")
-noreturn void rom_nmi_handler(void);
+void rom_nmi_handler(void) {
+  uint32_t mncause;
+  CSR_READ(CSR_REG_MNCAUSE, &mncause);
+  register rom_error_t error asm("a0") = rom_irq_error(mncause);
+  asm volatile("tail shutdown_finalize;" ::"r"(error));
+  OT_UNREACHABLE();
+}
