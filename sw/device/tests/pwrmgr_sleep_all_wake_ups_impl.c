@@ -162,7 +162,7 @@ static void adc_ctrl_wakeup_clear(dt_pwrmgr_wakeup_src_t src) {
 
 /**
  * pinmux config for test #3
- * . use IOB7 as an input for DV, IOC0 otherwise
+ * . use IOR11 as an input
  * . set posedge detection
  */
 static void pinmux_wakeup_config(dt_pwrmgr_wakeup_src_t src) {
@@ -170,12 +170,8 @@ static void pinmux_wakeup_config(dt_pwrmgr_wakeup_src_t src) {
 #ifdef OPENTITAN_IS_EARLGREY
   // Make sure the pin has a pulldown before we enable it for wakeup.
   // FPGA doesn't implement pullup/down, so just use that attribute for SimDV.
-  dif_pinmux_index_t wakeup_pin = kDeviceType == kDeviceSimDV
-                                      ? kTopEarlgreyPinmuxInselIob7
-                                      : kTopEarlgreyPinmuxInselIoc0;
-  dif_pinmux_index_t wakeup_pad = kDeviceType == kDeviceSimDV
-                                      ? kTopEarlgreyMuxedPadsIob7
-                                      : kTopEarlgreyMuxedPadsIoc0;
+  dif_pinmux_index_t wakeup_pin = kTopEarlgreyPinmuxInselIor11;
+  dif_pinmux_index_t wakeup_pad = kTopEarlgreyMuxedPadsIor11;
 #else
 #error Unsupported top, please provide a pin configuration
 #endif
