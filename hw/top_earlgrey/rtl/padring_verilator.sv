@@ -53,6 +53,7 @@ module padring_verilator
   logic [31:0] cio_gpio_en_d2p;
   logic [31:0] cio_gpio_pull_en;
   logic [31:0] cio_gpio_pull_select;
+  logic [31:0] cio_gpio_pad;
 
   // UART
   logic cio_uart_rx_p2d;
@@ -110,20 +111,26 @@ module padring_verilator
   // Multiplexed I/O mapping                                              //
   //////////////////////////////////////////////////////////////////////////
 
+  // While the chip drives a pad it reads back its own value, and otherwise it
+  // sees whatever the DPI host drives. This is needed so a test that drives a
+  // pad from the chip can see the result as well (e.g. gpio_intr_test).
+  assign cio_gpio_pad = (cio_gpio_en_d2p & cio_gpio_d2p) |
+                        (~cio_gpio_en_d2p & cio_gpio_p2d);
+
   always_comb begin : assign_mio_in
     mio_in_o = '0;
     // 22 generic GPIOs
-    mio_in_o[MioPadIob12:MioPadIob6] = cio_gpio_p2d[6:0];
-    mio_in_o[MioPadIor7:MioPadIor5] = cio_gpio_p2d[9:7];
-    mio_in_o[MioPadIor13:MioPadIor10] = cio_gpio_p2d[13:10];
-    mio_in_o[MioPadIoa3:MioPadIoa2] = cio_gpio_p2d[15:14];
-    mio_in_o[MioPadIoc12:MioPadIoc10] = cio_gpio_p2d[18:16];
-    mio_in_o[MioPadIor2:MioPadIor0] = cio_gpio_p2d[21:19];
+    mio_in_o[MioPadIob12:MioPadIob6] = cio_gpio_pad[6:0];
+    mio_in_o[MioPadIor7:MioPadIor5] = cio_gpio_pad[9:7];
+    mio_in_o[MioPadIor13:MioPadIor10] = cio_gpio_pad[13:10];
+    mio_in_o[MioPadIoa3:MioPadIoa2] = cio_gpio_pad[15:14];
+    mio_in_o[MioPadIoc12:MioPadIoc10] = cio_gpio_pad[18:16];
+    mio_in_o[MioPadIor2:MioPadIor0] = cio_gpio_pad[21:19];
     // SW straps
-    mio_in_o[MioPadIoc2:MioPadIoc0] = cio_gpio_p2d[24:22];
+    mio_in_o[MioPadIoc2:MioPadIoc0] = cio_gpio_pad[24:22];
     // TAP straps
-    mio_in_o[MioPadIoc5] = cio_gpio_p2d[27];
-    mio_in_o[MioPadIoc8] = cio_gpio_p2d[30];
+    mio_in_o[MioPadIoc5] = cio_gpio_pad[27];
+    mio_in_o[MioPadIoc8] = cio_gpio_pad[30];
     // UART RX
     mio_in_o[MioPadIoc3] = cio_uart_rx_p2d;
     // SPI device
