@@ -36,7 +36,7 @@ package ibex_pmp_reset_pkg;
   // off at coarser granularities.
   //
   // Note: The size of region 2 below must match `_epmp_reset_rx_size` in
-  // `sw/device/silicon_creator/rom/rom.ld`
+  // `sw/device/silicon_creator/rom/lib/rom.ld`
   localparam logic [33:0] PmpAddrRst[16] = '{
     34'h00000000, // rgn 0
     34'h00000000, // rgn 1
