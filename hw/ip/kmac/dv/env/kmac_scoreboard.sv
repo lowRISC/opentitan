@@ -339,13 +339,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                  (`KMAC_APP_VALID_TRANS(AppKeymgr) ||
                   `KMAC_APP_VALID_TRANS(AppLc) ||
                   `KMAC_APP_VALID_TRANS(AppRom)));
-            in_kmac_app = 1;
             sha3_idle = 0;
             sha3_absorb = 1;
 
-            `uvm_info(`gfn, "Raised in_kmac_app and sha3_absorb. Dropped sha3_idle.", UVM_HIGH)
-
-            // we need to choose the correct application interface
+            // Choose the application interface before publishing in_kmac_app.
             if (`KMAC_APP_VALID_TRANS(AppKeymgr)) begin
               app_mode = AppKeymgr;
               strength = APP_CFG[app_mode].session_cfg.kstrength;
@@ -360,6 +357,9 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
               `uvm_fatal(get_full_name(),
                          "Cannot start KMAC app for OTBN (no support for dynamic apps yet)")
             end
+
+            in_kmac_app = 1;
+            `uvm_info(`gfn, "Raised in_kmac_app and sha3_absorb. Dropped sha3_idle.", UVM_HIGH)
 
             // sample sideload-related coverage
             if (cfg.en_cov) begin
@@ -524,20 +524,20 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
       // An item should only arrive when the currently selected app is app_index.
       //
-      // TODO: The first req for a packet will race against the monitor code that is in this file as
-      // detect_kmac_app_start. That task should be folded into this one.
-      //
-      // As a stop-gap solution, we have a tiny delay here to ensure that detect_kmac_app_start has
-      // run.
-      #1ps;
-
-      if (! (in_kmac_app && (app_mode == app_index))) begin
-        `uvm_error(get_full_name(),
-                   $sformatf("Saw request be handled for app %0d when that app was not selected.",
-                             app_index))
-      end
-
-      m_part_way_through_req = !item.m_last;
+      // Wait for the scoreboard to establish the active application before checking it.
+      // Wait until the KMAC_APP operation is active
+      // Added reset cancellation
+      `DV_SPINWAIT_EXIT(
+          wait(in_kmac_app);
+          if (! (in_kmac_app && (app_mode == app_index))) begin
+            `uvm_error(get_full_name(),
+                       $sformatf("Saw request be handled for app %0d when that app was not selected.",
+                                 app_index))
+          end
+          m_part_way_through_req = !item.m_last;
+          ,
+          wait(cfg.under_reset);
+      )
     end
   endtask
 
@@ -629,7 +629,6 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
               kmac_app_digest_share1 = item.m_rsp.m_digest_s1;
               if (do_check_digest) check_digest();
             end
-
             in_kmac_app = 0;
             sha3_squeeze = 0;
             sha3_absorb = 0;

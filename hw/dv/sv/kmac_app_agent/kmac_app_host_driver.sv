@@ -38,6 +38,7 @@ task kmac_app_host_driver::on_enter_reset();
   cfg.vif.host_cb.data_s1   <= 'x;
   cfg.vif.host_cb.strb      <= 'x;
   cfg.vif.host_cb.req_last  <= 'x;
+  cfg.vif.host_cb.rsp_ready <= 0;
 endtask
 
 task kmac_app_host_driver::send_req();
@@ -51,6 +52,9 @@ task kmac_app_host_driver::send_req();
   cfg.vif.host_cb.data_s1 <= req.m_data_s1;
   cfg.vif.host_cb.strb <= (1 << req.m_num_bytes) - 1;
   cfg.vif.host_cb.req_last <= req.m_last;
+  // Accept KMAC responses while driving this request.
+  // rsp ready policy will change this behaviour is planned
+  cfg.vif.host_cb.rsp_ready <= 1;
   fork : isolation_fork begin
     fork
       wait (cfg.in_reset);
@@ -74,4 +78,5 @@ task kmac_app_host_driver::send_req();
   cfg.vif.host_cb.data_s1   <= 'x;
   cfg.vif.host_cb.strb      <= 'x;
   cfg.vif.host_cb.req_last  <= 'x;
+  cfg.vif.host_cb.rsp_ready <= 0;
 endtask
