@@ -121,8 +121,8 @@ class keymgr_dpe_base_vseq extends cip_base_vseq #(
     `uvm_info(`gfn,
               $sformatf({"Top dependent dv parameter > # Bootstages: %0d # HW slots: %0d ",
                          "# ROM Digest values: %0d Size Adv Data: %0d"},
-                         keymgr_dpe_env_pkg::DvBootStages, keymgr_dpe_env_pkg::DvNumInstHwSlot,
-                         keymgr_dpe_env_pkg::DvNumRomDigestInputs,
+                         keymgr_dpe_env_pkg::NUM_BOOT_STAGES, keymgr_dpe_env_pkg::NUM_HW_SLOTS,
+                         keymgr_dpe_env_pkg::NUM_ROM_DIGESTS,
                          keymgr_dpe_env_pkg::DvDpeAdvDataWidth),
               UVM_LOW)
 
