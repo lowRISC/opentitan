@@ -617,6 +617,13 @@
         Sideload control FSM is sparsely encoded.
       '''
     }
+    { name: "SLOT_UPDATE.CTRL.CONSISTENCY",
+      desc: '''
+        After an advance the written key slot is read back and compared against the KMAC digest
+        and the expected metadata.
+        Writing into an occupied slot or a mismatch raises a fault.
+      '''
+    }
     { name: "CTRL.KEY.INTEGRITY",
       desc: '''
         Internal secret key is protected with ECC.
@@ -1508,6 +1515,11 @@
           name: "KEY_ECC",
           resval: "0x0"
           desc: "Secret key ecc error, asynchronous fault",
+        },
+        { bits: "14",
+          name: "SLOT_UPDATE",
+          resval: "0x0"
+          desc: "Slot update error, asynchronous fault",
         },
       ]
     },

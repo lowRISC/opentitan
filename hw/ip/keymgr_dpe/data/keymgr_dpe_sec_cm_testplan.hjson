@@ -216,6 +216,12 @@
       tests: []
     }
     {
+      name: sec_cm_slot_update_ctrl_consistency
+      desc: "Verify the countermeasure(s) SLOT_UPDATE.CTRL.CONSISTENCY."
+      stage: V2S
+      tests: []
+    }
+    {
       name: sec_cm_ctrl_key_integrity
       desc: "Verify the countermeasure(s) CTRL.KEY.INTEGRITY."
       stage: V2S
