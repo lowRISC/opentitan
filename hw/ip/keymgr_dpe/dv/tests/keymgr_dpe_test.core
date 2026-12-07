@@ -10,7 +10,7 @@ filesets:
       - lowrisc:dv:keymgr_dpe_env
     files:
       - keymgr_dpe_test_pkg.sv
-      - keymgr_dpe_base_test.sv: {is_include_file: true}
+      - keymgr_dpe_base_test.svh: {is_include_file: true}
     file_type: systemVerilogSource
 
 targets:
