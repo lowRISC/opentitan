@@ -23,10 +23,11 @@ struct Opts {
 }
 
 fn sleep_all_wakeups_test(opts: &Opts, transport: &TransportWrapper) -> Result<()> {
-    // sysrst_ctrl pwrb_in can only be muxed to IOR0, the pinmux wakeup detector uses IOC0.
+    // sysrst_ctrl pwrb_in can only be muxed to IOR0, the pinmux wakeup detector uses IOR11.
     let pwrb_pin = transport.gpio_pin("Ior0")?;
     pwrb_pin.set(Some(PinMode::PushPull), Some(false), None, None)?;
-    let ioc0_pin = transport.gpio_pin("Ioc0")?;
+    let wakeup_pin = transport.gpio_pin("Ior11")?;
+    wakeup_pin.set(Some(PinMode::PushPull), Some(false), None, None)?;
     let uart = transport.uart("console")?;
     uart.set_flow_control(true)?;
     loop {
@@ -58,8 +59,8 @@ fn sleep_all_wakeups_test(opts: &Opts, transport: &TransportWrapper) -> Result<(
                 pwrb_pin.write(false)?;
             }
             "PINMUX" => {
-                ioc0_pin.write(false)?;
-                ioc0_pin.write(true)?;
+                wakeup_pin.write(false)?;
+                wakeup_pin.write(true)?;
             }
             _ => (),
         }
@@ -70,7 +71,7 @@ fn sleep_all_wakeups_test(opts: &Opts, transport: &TransportWrapper) -> Result<(
         )?;
         match test_sleep_name.as_str() {
             "SYSRST_CTRL" => pwrb_pin.write(true)?,
-            "PINMUX" => ioc0_pin.write(false)?,
+            "PINMUX" => wakeup_pin.write(false)?,
             _ => (),
         }
     }
