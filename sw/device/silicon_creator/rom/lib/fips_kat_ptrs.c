@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #include "sw/device/lib/base/macros.h"
-#include "sw/device/silicon_creator/rom/fips_kat_table.h"
+#include "sw/device/silicon_creator/rom/lib/fips_kat_table.h"
 
 /**
  * =============================================================================

@@ -36,7 +36,7 @@ CONST = struct(
         SHA2_128S_Q20_PREHASH = 0xa3ed7f9a,
     ),
     # Signature verification key types. Must match the definitions in
-    # //sw/device/silicon_creator/rom/sigverify_key_types.h
+    # //sw/device/silicon_creator/rom/lib/sigverify_key_types.h
     SIGVERIFY = struct(
         KEY_TYPE = struct(
             TEST = 0x3ff0c819,
