@@ -221,9 +221,11 @@
             - Perform a successful volatile RAW unlock.
             - Reset lc_ctrl from a terminal state and re-initialize into a state where
               lc_hw_debug_en_o is On.
+            - Escalate lc_ctrl before the LC state has been read from OTP.
 
             **Checks**:
-            - Both outputs are Off in reset and until the LC state has been read from OTP.
+            - Both outputs are Off in reset and until the LC state has been read from OTP,
+              unless lc_ctrl escalates first.
             - lc_hw_debug_clr_o is Off in valid non-SCRAP states, including during transitions
               and after a successful volatile RAW unlock.
             - In POST_TRANSITION, SCRAP, ESCALATE and INVALID, lc_hw_debug_clr_o is On and
