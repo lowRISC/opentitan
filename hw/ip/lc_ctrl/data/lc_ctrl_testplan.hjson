@@ -190,16 +190,19 @@
             - Claim the mutex.
             - Set volatile_raw_unlock to 1.
             - Trigger a lc_transition.
-            - After a successful volatile unlock, clear volatile_raw_unlock and trigger a second
-              lc_transition without reset.
+            - After a successful volatile unlock, trigger a second lc_transition without reset,
+              with volatile_raw_unlock cleared or, at random, still at 1.
 
             **Checks if the feature is enabled in HW**:
             - If the current state is RawState, and transition state is TestUnlocked0, and if the
               input token is correct, expect the transition to be successful.
             - Check status and volatile_raw_unlock output.
-            - If the raw unlock transition is successful, check the second lc_transition can be
-              performed without any error: STATUS reports TRANSITION_SUCCESSFUL and no error bit,
-              and LC_STATE reaches POST_TRANSITION.
+            - If the raw unlock transition is successful and volatile_raw_unlock is cleared, check
+              the second lc_transition can be performed without any error: STATUS reports
+              TRANSITION_SUCCESSFUL and no error bit, and LC_STATE reaches POST_TRANSITION.
+            - If volatile_raw_unlock is still at 1, the second command asks for a volatile unlock
+              outside RAW: check that STATUS reports TRANSITION_ERROR and not
+              TRANSITION_SUCCESSFUL.
 
             **Checks if the feature is disabled in HW**:
             - Check that the volatile_raw_unlock CSR stays at 0
