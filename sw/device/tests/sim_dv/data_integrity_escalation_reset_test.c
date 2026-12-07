@@ -278,9 +278,9 @@ void ottf_load_integrity_error_handler(ottf_trapframe_t *exc_info) {
   CHECK(kFaultTarget != kFaultTargetMainSramInstr,
         "Expected fault target 0 or 1, got %d", kFaultTarget);
 
-  uint32_t mtval = ibex_mtval_read();
-  CHECK(mtval == kErrorRamAddress, "Unexpected mtval: expected 0x%x, got 0x%x",
-        kErrorRamAddress, mtval);
+  uint32_t mnval = ibex_mnval_read();
+  CHECK(mnval == kErrorRamAddress, "Unexpected mnval: expected 0x%x, got 0x%x",
+        kErrorRamAddress, mnval);
 
   CHECK_STATUS_OK(ret_sram_testutils_counter_increment(kCounterException));
 
