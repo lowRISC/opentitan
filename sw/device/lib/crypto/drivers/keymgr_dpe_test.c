@@ -45,10 +45,8 @@ status_t test_setup(void) {
   // After startup the keymgr dpe state should be available
   TRY(keymgr_dpe_testutils_check_state(&keymgr_dpe,
                                        kDifKeymgrDpeStateAvailable));
-  // Generate Creator Int Key (Only one key).
-  TRY(keymgr_dpe_testutils_advance_state(&keymgr_dpe, &kCreatorIntKeyParams));
-  // Generate Owner Int Key (Only one key).
-  TRY(keymgr_dpe_testutils_advance_state(&keymgr_dpe, &kOwnerIntKeyParams));
+  // Generate Creator Int Key and Owner Int Key in Slot 1.
+  TRY(keymgr_dpe_testutils_advance_creator_to_owner_int(&keymgr_dpe));
   // Generate Owner Key (Only one key).
   TRY(keymgr_dpe_testutils_advance_state(&keymgr_dpe, &kOwnerKeyParams));
   // Initialize entropy complex, which the key manager dpe uses to clear
