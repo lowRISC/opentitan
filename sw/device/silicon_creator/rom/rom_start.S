@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "hw/top/top_memory.h"
+#include "sw/device/lib/base/csr_registers.h"
 #include "sw/device/lib/base/hardened_asm.h"
 #include "sw/device/lib/base/multibits_asm.h"
 #include "sw/device/silicon_creator/lib/base/chip.h"
@@ -164,6 +165,17 @@ LABEL_FOR_TEST(kRomStartBootExecEn)
   li t0, TOP_RV_CORE_IBEX_CFG_BASE_ADDR
   li t1, (1 << RV_CORE_IBEX_NMI_ENABLE_WDOG_EN_BIT)
   sw t1, RV_CORE_IBEX_NMI_ENABLE_REG_OFFSET(t0)
+
+  // No interrupt is taken until `mnstatus.NMIE` is set. Check that it is set.
+  csrsi mnstatus, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
+  csrr  t0, mnstatus
+  andi  t0, t0, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
+  bnez  t0, .L_nmie_set
+  unimp
+  unimp
+  unimp
+  unimp
+.L_nmie_set:
 
   // Configure the power manager to enable resets.
   // Note: this enables all types of reset request for simplicity.
