@@ -596,7 +596,7 @@
     }
     { name: "KMAC_IF_DONE.CTRL.CONSISTENCY",
       desc: '''
-        Spurious kmac done check.
+        Spurious kmac done check, or a kmac response withdrawn before it is accepted.
       '''
     }
     { name: "RESEED.CTR.REDUN",
@@ -1452,7 +1452,7 @@
         { bits: "2",
           name: "KMAC_DONE",
           resval: "0x0"
-          desc: "The kmac transfer interface encountered an unexpected done, asynchronous fault.",
+          desc: "The kmac transfer interface encountered an unexpected done or a response withdrawn before it was accepted, asynchronous fault.",
         },
         { bits: "3",
           name: "KMAC_OP",
