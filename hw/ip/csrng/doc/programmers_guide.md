@@ -70,6 +70,8 @@ Providing this sequence as additional data to CSRNG requires software to write t
   </tr>
 </table>
 
+If fewer than twelve words are provided, CSRNG pads the additional data with zeros on the right (B<sub>1</sub>…B<sub>n</sub> ‖ 0…0) to the seed length.
+
 When reading the internal state of an instance from [`INT_STATE_VAL`](registers.md#int_state_val) (see [Internal-State Save and Restore](#internal-state-save-and-restore) below), CSRNG returns 26 words: the reseed counter, the bytes of V and Key, the additional data of a Generate command halted mid-sequence, and finally the status and Generate command state, in the following order:
 <table>
 <caption>Byte order when reading from or writing to [`INT_STATE_VAL`](registers.md#int_state_val)</caption>

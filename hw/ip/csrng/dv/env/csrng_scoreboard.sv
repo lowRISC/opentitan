@@ -684,6 +684,9 @@ class csrng_scoreboard extends cip_base_scoreboard #(
         cs_data[app] = (cs_item[app].cmd_data_q[i] << i * CmdBusWidth) +
                        cs_data[app];
       end
+      // Right-extend partial adata with zeros.
+      cs_data[app] = cs_data[app] << (CSRNG_BUS_WIDTH -
+                                      cs_item[app].cmd_data_q.size() * CmdBusWidth);
       cov_vif.cg_cmds_sample(app, cs_item[app], cmd_flag0_previous[app]);
 
       case (cs_item[app].acmd)

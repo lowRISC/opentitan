@@ -89,6 +89,7 @@ module csrng_core import csrng_pkg::*; #(
   acmd_e                       acmd_hold;
 
   logic [SeedLen-1:0]          packer_adata;
+  logic [SeedLen-1:0]          packer_adata_shifted;
   logic [ADataDepthClog-1:0]   packer_adata_depth;
   logic                        packer_adata_pop;
   logic                        packer_adata_clr;
@@ -1079,6 +1080,9 @@ module csrng_core import csrng_pkg::*; #(
   assign packer_adata_clr = cs_enable_fo[39] &&
          clr_adata_packer && (packer_adata_depth < ADataDepthClog'(CmdMaxClen));
 
+  // Right-extend partial adata with zeros.
+  assign packer_adata_shifted = packer_adata << (32 * (CmdMaxClen - packer_adata_depth));
+
   //-------------------------------------
   // csrng_state_db instantiation
   //-------------------------------------
@@ -1183,7 +1187,7 @@ module csrng_core import csrng_pkg::*; #(
     inst_id:       inst_id_q,
     cmd:           ctr_drbg_cmd_q,
     key_v:         state_db_rd_data.key_v,
-    pdata:         packer_adata,
+    pdata:         packer_adata_shifted,
     rs_ctr:        state_db_rd_data.rs_ctr,
     fips:          state_db_rd_data.fips,
     gen_ctr:       state_db_rd_data.gen_ctr,
