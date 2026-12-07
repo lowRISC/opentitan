@@ -35,7 +35,7 @@ typedef struct build_info {
    * The chip info struct is placed at the end of the ROM. Placing this field at
    * the end of the struct places the version word at the last addressable ROM
    * address, which gives later boot stages a fixed address to look for this
-   * field. See `sw/device/silicon_creator/rom/rom.ld` for details.
+   * field. See `sw/device/silicon_creator/rom/lib/rom.ld` for details.
    */
   uint32_t version;
 } build_info_t;
