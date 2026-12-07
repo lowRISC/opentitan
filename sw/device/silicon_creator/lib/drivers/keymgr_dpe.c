@@ -13,6 +13,7 @@
 #include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/runtime/hart.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
+#include "sw/device/silicon_creator/lib/drivers/kmac.h"
 
 #include "hw/top/keymgr_dpe_regs.h"  // Generated.
 
@@ -47,10 +48,35 @@ typedef enum sc_keymgr_dpe_operation {
 } sc_keymgr_dpe_operation_t;
 
 /**
+ * Last `KEYMGR_DPE_ERR_CODE` value observed before W1C-clearing.
+ */
+static uint32_t last_err_code_;
+
+/**
  * Base address of the keymgr dpe registers.
  */
 static inline uint32_t sc_keymgr_dpe_base(void) {
   return dt_keymgr_dpe_reg_block(kDtKeymgrDpe, kDtKeymgrDpeRegBlockCore);
+}
+
+/**
+ * Configures KMAC for keymgr_dpe operations when KMAC is the active KDF engine.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t ensure_kmac_configured(void) {
+  uint32_t kdf_engine = bitfield_field32_read(
+      abs_mmio_read32(sc_keymgr_dpe_base() +
+                      KEYMGR_DPE_KDF_ENGINE_SHADOWED_REG_OFFSET),
+      KEYMGR_DPE_KDF_ENGINE_SHADOWED_SEL_FIELD);
+  if (launder32(kdf_engine) == kScKeymgrDPEKdfEngineKmac) {
+    HARDENED_CHECK_EQ(kdf_engine, kScKeymgrDPEKdfEngineKmac);
+    return kmac_keymgr_configure();
+  }
+  if (launder32(kdf_engine) == kScKeymgrDPEKdfEngineOtbn) {
+    HARDENED_CHECK_EQ(kdf_engine, kScKeymgrDPEKdfEngineOtbn);
+    return kErrorOk;
+  }
+  return kErrorKeymgrInternal;
 }
 
 /**
@@ -130,11 +156,13 @@ rom_error_t sc_keymgr_dpe_wait_until_done(void) {
   switch (launder32(status)) {
     case KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS:
       HARDENED_CHECK_EQ(status, KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+      last_err_code_ = 0;
       return kErrorOk;
     case KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_ERROR: {
-      // Clear the ERR_CODE register before returning.
+      // Latch and clear the ERR_CODE register before returning.
       uint32_t err_code = abs_mmio_read32(sc_keymgr_dpe_base() +
                                           KEYMGR_DPE_ERR_CODE_REG_OFFSET);
+      last_err_code_ = err_code;
       abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_ERR_CODE_REG_OFFSET,
                        err_code);
       return kErrorKeymgrInternal;
@@ -170,9 +198,10 @@ static rom_error_t expected_state_check(uint32_t expected_state) {
   } while (op_status_field == KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP ||
            op_status_field == KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
 
-  // Read and clear the error register by writing back the read value.
+  // Read, latch, and clear the error register by writing back the read value.
   uint32_t error_code =
       abs_mmio_read32(sc_keymgr_dpe_base() + KEYMGR_DPE_ERR_CODE_REG_OFFSET);
+  last_err_code_ = error_code;
   abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_ERR_CODE_REG_OFFSET,
                    error_code);
 
@@ -217,19 +246,23 @@ static rom_error_t keymgr_dpe_is_idle(void) {
 /**
  * Advances a DPE context from `sel_src_slot` into `sel_dst_slot`.
  *
- * Sets the max key version, software binding, and policy for the new
- * context, then starts the advance operation. Used by every advance call
- * except the initial UDS advance out of reset, whose starting state and
- * register setup differ.
+ * Configures KMAC for keymgr mode when KMAC is the active KDF engine, sets the
+ * max key version, software binding, and policy for the new context, then
+ * starts the advance operation. Used by every advance call except the initial
+ * UDS advance out of reset, whose starting state and register setup differ.
  *
  * @param exl_sw_binding whether the software binding should be used
  * exclusively, or combined with the hardware binding.
  * @param adv_data source / destination slots and sw binding values /
  * policy / version data for the advance call.
+ * @return `kErrorOk` if the advance started, or a KMAC configuration error.
  */
-static void sc_keymgr_dpe_advance(
+OT_WARN_UNUSED_RESULT
+static rom_error_t sc_keymgr_dpe_advance(
     const sc_keymgr_dpe_sw_binding_t exl_sw_binding,
     sc_keymgr_dpe_advance_data_t adv_data) {
+  HARDENED_RETURN_IF_ERROR(ensure_kmac_configured());
+
   // Set the current key version
   sc_keymgr_dpe_max_ver_set(adv_data.version);
 
@@ -247,6 +280,47 @@ static void sc_keymgr_dpe_advance(
 
   // Start the advance operation
   sc_keymgr_dpe_start_operation();
+  return kErrorOk;
+}
+
+/**
+ * Validates `(sel_src_slot, sel_dst_slot)` for an attestation advance against
+ * the source slot's stored `retain_parent` policy.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t validate_advance_slots(uint32_t sel_src_slot,
+                                          uint32_t sel_dst_slot) {
+  sc_keymgr_dpe_metadata_t src_meta;
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_get_metadata(sel_src_slot, &src_meta));
+  if (launder32(src_meta.valid) != kHardenedBoolTrue) {
+    return kErrorKeymgrInternal;
+  }
+  HARDENED_CHECK_EQ(src_meta.valid, kHardenedBoolTrue);
+
+  if (launder32(src_meta.slot_policy.parent) ==
+      kScKeymgrDPESlotPolRetainParent) {
+    HARDENED_CHECK_EQ(src_meta.slot_policy.parent,
+                      kScKeymgrDPESlotPolRetainParent);
+    if (launder32(sel_src_slot) == sel_dst_slot) {
+      return kErrorKeymgrInternal;
+    }
+    HARDENED_CHECK_NE(sel_src_slot, sel_dst_slot);
+    sc_keymgr_dpe_metadata_t dst_meta;
+    HARDENED_RETURN_IF_ERROR(
+        sc_keymgr_dpe_get_metadata(sel_dst_slot, &dst_meta));
+    if (launder32(dst_meta.valid) != kHardenedBoolFalse) {
+      return kErrorKeymgrInternal;
+    }
+    HARDENED_CHECK_EQ(dst_meta.valid, kHardenedBoolFalse);
+  } else {
+    HARDENED_CHECK_EQ(src_meta.slot_policy.parent,
+                      kScKeymgrDPESlotPolEraseParent);
+    if (launder32(sel_src_slot) != sel_dst_slot) {
+      return kErrorKeymgrInternal;
+    }
+    HARDENED_CHECK_EQ(sel_src_slot, sel_dst_slot);
+  }
+  return kErrorOk;
 }
 
 /**
@@ -405,6 +479,15 @@ void sc_keymgr_dpe_policy_set(sc_keymgr_dpe_policies_t policy) {
       sc_keymgr_dpe_base() + KEYMGR_DPE_SLOT_POLICY_REGWEN_REG_OFFSET, 0);
 }
 
+sc_keymgr_dpe_state_t sc_keymgr_dpe_state_get(void) {
+  uint32_t reg_state = abs_mmio_read32(sc_keymgr_dpe_base() +
+                                       KEYMGR_DPE_WORKING_STATE_REG_OFFSET);
+  return (sc_keymgr_dpe_state_t)bitfield_field32_read(
+      reg_state, KEYMGR_DPE_WORKING_STATE_STATE_FIELD);
+}
+
+uint32_t sc_keymgr_dpe_err_code_get(void) { return last_err_code_; }
+
 /**
  * Checks the state of the key manager and compares against the provided
  * value.
@@ -419,9 +502,17 @@ rom_error_t sc_keymgr_dpe_state_check(sc_keymgr_dpe_state_t expected_state) {
 rom_error_t sc_keymgr_dpe_generate_key(
     const sc_keymgr_dpe_dest_t destination,
     sc_keymgr_dpe_diversification_t diversification) {
+  if (launder32(diversification.sel_src_slot) >=
+      KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT) {
+    return kErrorKeymgrInternal;
+  }
+  HARDENED_CHECK_LT(diversification.sel_src_slot,
+                    KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
+
   // Wait until the keymgr dpe has finished any previous operation
   // Keys can only be generated in the Available state
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+  HARDENED_RETURN_IF_ERROR(ensure_kmac_configured());
 
   // Determine if destination enforce either the HW or SW key
   const uint32_t ops =
@@ -509,8 +600,7 @@ rom_error_t sc_keymgr_dpe_clear_key(sc_keymgr_dpe_dest_t destination) {
 rom_error_t sc_keymgr_dpe_advance_dpe_context(
     sc_keymgr_dpe_advance_data_t adv_data) {
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseExclusiveSwBinding, adv_data);
-  return kErrorOk;
+  return sc_keymgr_dpe_advance(kScKeymgrDPEUseExclusiveSwBinding, adv_data);
 }
 
 /**
@@ -608,9 +698,11 @@ rom_error_t sc_keymgr_dpe_advance_initial(const uint32_t sel_dst_slot_uds) {
 rom_error_t sc_keymgr_dpe_advance_creator(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation) {
-  // Sanity checks
+  // Sanity checks: sealing must erase parent; attestation may erase or retain.
   if ((adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) ||
-      (adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
+      ((adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent) &&
+       (adv_data_attestation.policy.parent !=
+        kScKeymgrDPESlotPolRetainParent))) {
     return kErrorKeymgrInternal;
   }
 
@@ -618,7 +710,8 @@ rom_error_t sc_keymgr_dpe_advance_creator(
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
 
   // Advance the sealing key chain
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseAdditionalHwBinding, adv_data_sealing);
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_sealing));
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
 
   // Load the UDS into the attestation source slot
@@ -626,8 +719,8 @@ rom_error_t sc_keymgr_dpe_advance_creator(
       sc_keymgr_dpe_load_uds(adv_data_attestation.sel_src_slot));
 
   // Advance the attestation key chain
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseAdditionalHwBinding,
-                        adv_data_attestation);
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_attestation));
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
 
   // Verify both keys hold the expected metadata and boot stage CreatorInt (1).
@@ -658,23 +751,28 @@ static rom_error_t sc_keymgr_dpe_advance_int_keys(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation,
     sc_keymgr_dpe_boot_stage_t expected_boot_stage) {
-  // Sanity checks
+  // Sanity checks: sealing always advances in-place with EraseParent;
+  // attestation may set EraseParent or RetainParent and has its (src, dst)
+  // slots validated against the parent slot's stored policy below.
   if ((adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) ||
-      (adv_data_attestation.sel_src_slot !=
-       adv_data_attestation.sel_dst_slot) ||
       (adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) ||
-      (adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
+      ((adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent) &&
+       (adv_data_attestation.policy.parent !=
+        kScKeymgrDPESlotPolRetainParent))) {
     return kErrorKeymgrInternal;
   }
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+  HARDENED_RETURN_IF_ERROR(validate_advance_slots(
+      adv_data_attestation.sel_src_slot, adv_data_attestation.sel_dst_slot));
 
   // Advance the sealing key
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseAdditionalHwBinding, adv_data_sealing);
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_sealing));
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
 
   // Advance the attestation key
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseAdditionalHwBinding,
-                        adv_data_attestation);
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_attestation));
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
 
   // Verify keys hold the expected metadata and boot stage.
@@ -717,21 +815,23 @@ rom_error_t sc_keymgr_dpe_advance_owner_int(
 rom_error_t sc_keymgr_dpe_advance_owner(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation) {
-  // Sanity checks
-  if ((adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) ||
-      (adv_data_attestation.sel_src_slot !=
-       adv_data_attestation.sel_dst_slot)) {
+  // Sanity checks: sealing advances in-place; attestation (src, dst) slots are
+  // validated against the parent slot's stored policy below.
+  if (adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) {
     return kErrorKeymgrInternal;
   }
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+  HARDENED_RETURN_IF_ERROR(validate_advance_slots(
+      adv_data_attestation.sel_src_slot, adv_data_attestation.sel_dst_slot));
 
   // Advance the sealing key
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseAdditionalHwBinding, adv_data_sealing);
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_sealing));
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
 
   // Advance the attestation key
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseAdditionalHwBinding,
-                        adv_data_attestation);
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_attestation));
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
 
   // Verify both keys hold the expected metadata and boot stage Runtime (4).
@@ -831,6 +931,53 @@ rom_error_t sc_keymgr_dpe_check_metadata(
   HARDENED_CHECK_EQ(metadata.slot_policy.expo, expected_policy->expo);
   HARDENED_CHECK_EQ(metadata.slot_policy.parent, expected_policy->parent);
   HARDENED_CHECK_EQ(metadata.slot_policy.keygen, expected_policy->keygen);
+  return kErrorOk;
+}
+
+rom_error_t sc_keymgr_dpe_find_active_slot(sc_keymgr_dpe_boot_stage_t stage,
+                                           uint32_t *slot) {
+  if (slot == NULL) {
+    return kErrorDiceKeymgrSlotInvalid;
+  }
+  sc_keymgr_dpe_state_t state = sc_keymgr_dpe_state_get();
+  if (launder32(state) != kScKeymgrDPEStateAvailable) {
+    return kErrorDiceKeymgrSlotInvalid;
+  }
+  HARDENED_CHECK_EQ(state, kScKeymgrDPEStateAvailable);
+
+  uint32_t found_slot = 0;
+  size_t match_count = 0;
+  uint32_t i = 1;
+  // Scan all non-zero slots (Slot 0 is reserved for sealing). Uninstantiated
+  // slots are tied to `valid = 0` in RTL (`keymgr_dpe.sv`), so scanning up to
+  // `KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT` is multi-top safe.
+  for (; launder32(i) < KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT; ++i) {
+    uint32_t reg_high = abs_mmio_read32(sc_keymgr_dpe_base() +
+                                        KEYMGR_DPE_METADATA_HIGH_0_REG_OFFSET +
+                                        i * sizeof(uint32_t));
+    hardened_bool_t valid =
+        bitfield_bit32_read(reg_high, KEYMGR_DPE_METADATA_HIGH_0_VALID_0_BIT)
+            ? kHardenedBoolTrue
+            : kHardenedBoolFalse;
+    sc_keymgr_dpe_boot_stage_t slot_stage =
+        (sc_keymgr_dpe_boot_stage_t)bitfield_field32_read(
+            reg_high, KEYMGR_DPE_METADATA_HIGH_0_BOOT_STAGE_0_FIELD);
+    if (launder32(valid) == kHardenedBoolTrue &&
+        launder32(slot_stage) == stage) {
+      HARDENED_CHECK_EQ(valid, kHardenedBoolTrue);
+      HARDENED_CHECK_EQ(slot_stage, stage);
+      found_slot = i;
+      ++match_count;
+    }
+  }
+  HARDENED_CHECK_EQ(i, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
+  if (launder32(match_count) != 1) {
+    return kErrorDiceKeymgrSlotInvalid;
+  }
+  HARDENED_CHECK_EQ(match_count, 1);
+  HARDENED_CHECK_GT(found_slot, 0);
+  HARDENED_CHECK_LT(found_slot, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
+  *slot = found_slot;
   return kErrorOk;
 }
 
