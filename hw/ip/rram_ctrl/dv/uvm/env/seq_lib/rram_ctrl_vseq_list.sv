@@ -5,6 +5,10 @@
 `include "region_cfg_setting_base.svh"
 `include "region_cfg_setting.svh"
 `include "region_setting.svh"
+`include "resolved_region.svh"
+`include "resolved_regions.svh"
+
+`include "rram_ctrl_reg_read_vseq.svh"
 
 `include "rram_ctrl_randomize_vseq.svh"
 `include "rram_ctrl_fifo_read_vseq.svh"
