@@ -17,6 +17,6 @@ package keymgr_dpe_test_pkg;
   // functions
 
   // package sources
-  `include "keymgr_dpe_base_test.sv"
+  `include "keymgr_dpe_base_test.svh"
 
 endpackage

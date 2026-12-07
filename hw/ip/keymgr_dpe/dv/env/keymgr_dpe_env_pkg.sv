@@ -153,11 +153,11 @@ package keymgr_dpe_env_pkg;
   // forward declaration
   typedef class keymgr_dpe_scoreboard;
   // package sources
-  `include "keymgr_dpe_env_cfg.sv"
-  `include "keymgr_dpe_env_cov.sv"
-  `include "keymgr_dpe_virtual_sequencer.sv"
-  `include "keymgr_dpe_scoreboard.sv"
-  `include "keymgr_dpe_env.sv"
-  `include "keymgr_dpe_vseq_list.sv"
+  `include "keymgr_dpe_env_cfg.svh"
+  `include "keymgr_dpe_env_cov.svh"
+  `include "keymgr_dpe_virtual_sequencer.svh"
+  `include "keymgr_dpe_scoreboard.svh"
+  `include "keymgr_dpe_env.svh"
+  `include "keymgr_dpe_vseq_list.svh"
 
 endpackage
