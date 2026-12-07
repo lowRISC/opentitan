@@ -44,9 +44,9 @@ module tb;
   `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   keymgr_dpe #(
-    .NumInstHwSlot      (DvNumInstHwSlot),
-    .NumBootStages      (DvBootStages),
-    .NumRomDigestInputs (DvNumRomDigestInputs),
+    .NumInstHwSlot      (NUM_HW_SLOTS),
+    .NumBootStages      (NUM_BOOT_STAGES),
+    .NumRomDigestInputs (NUM_ROM_DIGESTS),
     .KdfEngineSel       (KdfEngineBoth)
   ) dut (
     .clk_i                (clk),

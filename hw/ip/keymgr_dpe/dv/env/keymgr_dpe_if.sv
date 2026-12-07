@@ -25,7 +25,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
   keymgr_dpe_pkg::keymgr_dpe_creator_seed_t             creator_seed;
   keymgr_dpe_pkg::keymgr_dpe_owner_seed_t               owner_seed;
   keymgr_dpe_pkg::keymgr_dpe_field_entropy_t            field_entropy;
-  rom_ctrl_pkg::keymgr_data_t[DvNumRomDigestInputs-1:0] rom_digests;
+  rom_ctrl_pkg::keymgr_data_t[NUM_ROM_DIGESTS-1:0] rom_digests;
 
   keymgr_dpe_pkg::hw_key_req_t kmac_key;
   keymgr_dpe_pkg::hw_key_req_t aes_key;
@@ -120,7 +120,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
 
   // assigned from the keymgr_dpe.keymgr_dpe_ctrl.key_slots_q signal, which should hold the
   // current value of the keyslots in the dut.
-  keymgr_dpe_pkg::keymgr_dpe_slot_t [DvNumInstHwSlot-1:0] internal_key_slots;
+  keymgr_dpe_pkg::keymgr_dpe_slot_t [NUM_HW_SLOTS-1:0] internal_key_slots;
 
   // KMAC app's req/rsp interface. The request carries the message used in the key derivation
   // function by KMAC. The response carries the derived child key.
@@ -151,7 +151,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
     keymgr_dpe_en = lc_ctrl_pkg::On;
     keymgr_dpe_div = 64'h5CFBD765CE33F34E;
     otp_device_id = 'hF0F0;
-    for (int i = 0; i < DvNumRomDigestInputs; ++i) begin
+    for (int i = 0; i < NUM_ROM_DIGESTS; ++i) begin
       rom_digests[i].data = 256'hA20A046CF42E6EAC560A3F82BFA76285B5C1D4AEA7C915E49A32D1C89BE0F507;
       rom_digests[i].valid = '1;
     end
@@ -262,14 +262,14 @@ interface keymgr_dpe_if(input clk, input rst_n);
     // as a set of flags / counters.
     bit bad_keymgr_dpe_div = 1'b0;
     bit bad_otp_device_id = 1'b0;
-    bit [DvNumRomDigestInputs-1:0] bad_rom_data = '0, bad_rom_valid = '0;
+    bit [NUM_ROM_DIGESTS-1:0] bad_rom_data = '0, bad_rom_valid = '0;
 
     repeat (num_invalid_input) begin
       randcase
         1: bad_keymgr_dpe_div = 1'b1;
         1: bad_otp_device_id = 1'b1;
-        1: bad_rom_data[$urandom % DvNumRomDigestInputs] = 1'b1;
-        1: bad_rom_valid[$urandom % DvNumRomDigestInputs] = 1'b1;
+        1: bad_rom_data[$urandom % NUM_ROM_DIGESTS] = 1'b1;
+        1: bad_rom_valid[$urandom % NUM_ROM_DIGESTS] = 1'b1;
       endcase
     end
 
@@ -290,7 +290,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
 
       // rom_digests
       begin
-        for (int i = 0; i < DvNumRomDigestInputs; i++)
+        for (int i = 0; i < NUM_ROM_DIGESTS; i++)
           fork
             automatic int local_i = i;
             #($urandom_range(1000, 0) * 1ns);
