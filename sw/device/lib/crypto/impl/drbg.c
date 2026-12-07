@@ -5,7 +5,6 @@
 #include "sw/device/lib/crypto/include/drbg.h"
 
 #include "sw/device/lib/base/hardened_memory.h"
-#include "sw/device/lib/base/math.h"
 #include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/crypto/drivers/entropy.h"
 #include "sw/device/lib/crypto/impl/cmvp.h"
@@ -22,7 +21,8 @@
  * Construct seed material for the CSRNG.
  *
  * Returns `OTCRYPTO_BAD_ARGS` if the provided value is longer than the entropy
- * complex can absorb. If the value is shorter, it will be padded with zeroes.
+ * complex can absorb. If the value is non-empty and shorter, it is right-padded
+ * with zeroes to 384 bits.
  *
  * This operation is not constant-time relative to `value.len`.
  *
@@ -46,33 +46,33 @@ static status_t seed_material_construct(
     return OTCRYPTO_BAD_ARGS;
   }
 
-  size_t nwords = ceil_div(value->len, sizeof(uint32_t));
-  seed_material->len = nwords;
+  // Right-pad with zeroes to a full 384-bit seed per NIST SP 800-90A.
+  seed_material->len = kEntropySeedWords;
+  size_t zero_bytes = kEntropySeedBytes - value->len;
+  memset(seed_material->data, 0, zero_bytes);
 
   // Copy seed data.
   if (misalignment32_of((uintptr_t)value->data) == 0 &&
       value->len % sizeof(uint32_t) == 0) {
+    size_t nwords = value->len / sizeof(uint32_t);
+    size_t zero_words = kEntropySeedWords - nwords;
     // The data buffer is word-aligned and the data length is a multiple of the
     // word size. We can use the SCA hardened memcpy.
-    HARDENED_TRY(hardened_memcpy(seed_material->data,
-                                 (const uint32_t *)value->data,
-                                 seed_material->len));
+    HARDENED_TRY(hardened_memcpy(seed_material->data + zero_words,
+                                 (const uint32_t *)value->data, nwords));
   } else {
-    // The data buffer is not word-aligned. We need to use randomized_bytecopy
-    // that also implements randomization to reduce SCA leakage.
-    HARDENED_TRY(
-        randomized_bytecopy(seed_material->data, value->data, value->len));
+    unsigned char *dest_bytes =
+        ((unsigned char *)seed_material->data) + zero_bytes;
+    // The data buffer is not word-aligned or not a multiple of the word size.
+    // Use randomized_bytecopy to reduce SCA leakage.
+    HARDENED_TRY(randomized_bytecopy(dest_bytes, value->data, value->len));
     // Check whether a FI tampered copying the bytes.
-    HARDENED_CHECK_EQ(
-        consttime_memeq_byte(value->data, seed_material->data, value->len),
-        kHardenedBoolTrue);
+    HARDENED_CHECK_EQ(consttime_memeq_byte(value->data, dest_bytes, value->len),
+                      kHardenedBoolTrue);
   }
 
-  // Set any unset bytes to zero.
-  size_t unset_bytes = nwords * sizeof(uint32_t) - value->len;
-  memset(((unsigned char *)seed_material->data) + value->len, 0, unset_bytes);
-
   HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(value));
+  HARDENED_CHECK_EQ(seed_material->len, kEntropySeedWords);
 
   return OTCRYPTO_OK;
 }
@@ -81,7 +81,7 @@ static status_t seed_material_construct(
  * XOR the entropy seed with another value.
  *
  * Returns `OTCRYPTO_BAD_ARGS` if the provided value is longer than the seed.
- * If the value is shorter, only the prefix will be XOR'ed.
+ * If the value is shorter, it is right-padded with zeroes before XORing.
  *
  * This operation is not constant-time relative to `value.len`.
  *
@@ -92,25 +92,27 @@ static status_t seed_material_construct(
 static otcrypto_status_t seed_material_xor(
     const otcrypto_const_byte_buf_t *value,
     entropy_seed_material_t *seed_material) {
-  if (value == NULL || value->len == 0) {
+  if (value == NULL) {
+    return OTCRYPTO_OK;
+  }
+  HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(value));
+  if (value->len == 0) {
     return OTCRYPTO_OK;
   }
   if (value->len > kEntropySeedBytes) {
     return OTCRYPTO_BAD_ARGS;
   }
 
-  // Copy into a word-aligned buffer. This allows us to use a XOR that is more
-  // resilient against SCA leakage.
-  size_t nwords = ceil_div(value->len, sizeof(uint32_t));
-  uint32_t value_words[kEntropySeedWords];
-  memset(value_words, 0, sizeof(value_words));
-  HARDENED_TRY(randomized_bytecopy(value_words, value->data, value->len));
-  // Check whether a FI tampered copying the bytes.
-  HARDENED_CHECK_EQ(consttime_memeq_byte(value->data, value_words, value->len),
-                    kHardenedBoolTrue);
+  // Construct right-padded seed material for SCA-hardened word XOR.
+  entropy_seed_material_t value_seed;
+  HARDENED_TRY(seed_material_construct(value, &value_seed));
+  HARDENED_CHECK_EQ(value_seed.len, kEntropySeedWords);
+  HARDENED_CHECK_EQ(seed_material->len, kEntropySeedWords);
 
   // XOR with seed value.
-  HARDENED_TRY(hardened_xor_in_place(seed_material->data, value_words, nwords));
+  HARDENED_TRY(hardened_xor_in_place(seed_material->data, value_seed.data,
+                                     kEntropySeedWords));
+  hardened_memshred(value_seed.data, ARRAYSIZE(value_seed.data));
 
   HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(value));
 

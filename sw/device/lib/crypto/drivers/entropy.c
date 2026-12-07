@@ -530,7 +530,8 @@ OT_USED static status_t csrng_send_app_cmd(
 
   uint32_t cmd_len = cmd.seed_material == NULL ? 0 : cmd.seed_material->len;
 
-  if (cmd_len > kEntropySeedWords) {
+  // Only empty or full-length seed material is supported.
+  if (cmd_len != 0 && cmd_len != kEntropySeedWords) {
     return OTCRYPTO_RECOV_ERR;
   }
 
