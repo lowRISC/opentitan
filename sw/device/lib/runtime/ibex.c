@@ -26,6 +26,24 @@ uint32_t ibex_mepc_read(void) {
 
 void ibex_mepc_write(uint32_t mepc) { CSR_WRITE(CSR_REG_MEPC, mepc); }
 
+uint32_t ibex_mncause_read(void) {
+  uint32_t mncause;
+  CSR_READ(CSR_REG_MNCAUSE, &mncause);
+  return mncause;
+}
+
+uint32_t ibex_mnepc_read(void) {
+  uint32_t mnepc;
+  CSR_READ(CSR_REG_MNEPC, &mnepc);
+  return mnepc;
+}
+
+uint32_t ibex_mnval_read(void) {
+  uint32_t mnval;
+  CSR_READ(CSR_REG_MNVAL, &mnval);
+  return mnval;
+}
+
 // `extern` declarations to give the inline functions in the
 // corresponding header a link location.
 

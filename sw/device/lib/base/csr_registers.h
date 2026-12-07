@@ -51,6 +51,10 @@
 #define CSR_REG_MCAUSE 0x342
 #define CSR_REG_MTVAL 0x343
 #define CSR_REG_MIP 0x344
+#define CSR_REG_MNSCRATCH 0x740
+#define CSR_REG_MNEPC 0x741
+#define CSR_REG_MNCAUSE 0x742
+#define CSR_REG_MNSTATUS 0x744
 #define CSR_REG_MSECCFG 0x747
 #define CSR_REG_MSECCFGH 0x757
 #define CSR_REG_PMPCFG0 0x3A0
@@ -148,5 +152,14 @@
 #define CSR_REG_MHPMCOUNTER30H 0xB9E
 #define CSR_REG_MHPMCOUNTER31H 0xB9F
 #define CSR_REG_MHARTID 0xF14
+// Ibex-specific: fault address of the internal NMI.
+#define CSR_REG_MNVAL 0xFC0
+
+#define CSR_REG_MNSTATUS_NMIE_BIT 3
+
+// MNRET for assembly sources, which needs the Smrnmi extension enabled.
+// clang-format off
+#define MNRET .option push; .option arch, +smrnmi; mnret; .option pop
+// clang-format on
 
 #endif  // OPENTITAN_SW_DEVICE_LIB_BASE_CSR_REGISTERS_H_
