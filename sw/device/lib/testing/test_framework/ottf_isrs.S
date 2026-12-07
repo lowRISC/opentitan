@@ -2,8 +2,51 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/lib/base/csr_registers.h"
 #include "sw/device/lib/testing/test_framework/ottf_macros.h"
 #include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
+
+// The NMI handler also saves `mepc`, `mcause`, `mtval` and the stack pointer
+// in the current TCB above the trapframe.
+#define OTTF_NMI_OFFSET_MEPC (OTTF_TRAPFRAME_SIZE + 0 * OTTF_WORD_SIZE)
+#define OTTF_NMI_OFFSET_MCAUSE (OTTF_TRAPFRAME_SIZE + 1 * OTTF_WORD_SIZE)
+#define OTTF_NMI_OFFSET_MTVAL (OTTF_TRAPFRAME_SIZE + 2 * OTTF_WORD_SIZE)
+#define OTTF_NMI_OFFSET_TCB_SP (OTTF_TRAPFRAME_SIZE + 3 * OTTF_WORD_SIZE)
+#define OTTF_NMI_CONTEXT_SIZE (OTTF_TRAPFRAME_SIZE + 4 * OTTF_WORD_SIZE)
+
+  /**
+   * Restores all registers from the trapframe on the stack.
+   */
+  .macro RESTORE_REGS
+  lw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
+  lw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
+  lw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
+  lw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
+  lw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
+  lw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
+  lw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
+  lw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
+  lw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
+  lw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
+  lw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
+  lw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
+  lw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
+  lw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
+  lw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
+  lw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
+  lw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
+  lw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
+  lw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
+  lw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
+  lw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
+  lw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
+  lw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
+  lw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
+  lw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
+  lw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
+  lw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
+  lw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
+  .endm
 
 // -----------------------------------------------------------------------------
 
@@ -315,14 +358,20 @@ handler_irq_external:
 // -----------------------------------------------------------------------------
 
   /**
-   * Internal IRQ handler.
+   * NMI handler.
+   *
+   * Ibex takes NMIs as Smrnmi resumable NMIs, so this handler can interrupt the
+   * other handlers in this file. It saves and restores the regular trap CSRs
+   * and the stack pointer in the current TCB, as an exception inside it
+   * overwrites them, and it returns to the code it interrupted without a task
+   * switch.
    */
   .balign 4
   .global handler_irq_internal
   .type handler_irq_internal, @function
 handler_irq_internal:
   // Save all registers to the stack.
-  addi sp, sp, -OTTF_TRAPFRAME_SIZE
+  addi sp, sp, -OTTF_NMI_CONTEXT_SIZE
   sw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
   sw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
   sw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
@@ -352,25 +401,62 @@ handler_irq_internal:
   sw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
   sw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
 
-  // Save MSTATUS for the MPIE bit.
+  // Save the regular trap CSRs.
   csrr t0, mstatus
   sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
-
-  // Save MEPC to the stack.
-  // NOTE: this IRQ is asynchronous, therefore, we do not need to modify MEPC.
   csrr t0, mepc
-  sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
+  sw t0, OTTF_NMI_OFFSET_MEPC(sp)
+  csrr t0, mcause
+  sw t0, OTTF_NMI_OFFSET_MCAUSE(sp)
+  csrr t0, mtval
+  sw t0, OTTF_NMI_OFFSET_MTVAL(sp)
 
-  // Store stack pointer to current TCB (only if concurrency is enabled, i.e.,
-  // the test that triggers this is running as a FreeRTOS task).
-  jal save_current_sp_to_tcb
+  // Save the stack pointer in the current TCB (only if concurrency is
+  // enabled).
+  la t0, kOttfTestConfig
+  lb t1, 0(t0)
+  beqz t1, .L_nmi_skip_tcb_save
+  lw t2, pxCurrentTCB
+  lw t0, 0(t2)
+  sw t0, OTTF_NMI_OFFSET_TCB_SP(sp)
+.L_nmi_skip_tcb_save:
+
+  // Save MNEPC to the trapframe, where the other handlers save MEPC.
+  csrr t0, mnepc
+  sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
 
   // Jump to the internal ISR.
   mv a0, sp
   jal ottf_internal_isr
 
-  // Return from ISR.
-  j ottf_isr_exit
+  // Load the MNEPC to return to.
+  lw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
+  csrw mnepc, t0
+
+  // Restore the regular trap CSRs.
+  lw t0, OTTF_NMI_OFFSET_MTVAL(sp)
+  csrw mtval, t0
+  lw t0, OTTF_NMI_OFFSET_MCAUSE(sp)
+  csrw mcause, t0
+  lw t0, OTTF_NMI_OFFSET_MEPC(sp)
+  csrw mepc, t0
+  lw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
+  csrw mstatus, t0
+
+  // Restore the stack pointer in the current TCB.
+  la t0, kOttfTestConfig
+  lb t1, 0(t0)
+  beqz t1, .L_nmi_skip_tcb_restore
+  lw t2, pxCurrentTCB
+  lw t0, OTTF_NMI_OFFSET_TCB_SP(sp)
+  sw t0, 0(t2)
+.L_nmi_skip_tcb_restore:
+
+  // Restore all registers from the stack.
+  RESTORE_REGS
+  addi sp, sp, OTTF_NMI_CONTEXT_SIZE
+
+  MNRET
   .size handler_irq_internal, .-handler_irq_internal
 
 // -----------------------------------------------------------------------------
@@ -403,34 +489,7 @@ ottf_isr_exit:
   csrw mstatus, t0
 
   // Restore all registers from the stack.
-  lw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
-  lw   t0, OTTF_TRAPFRAME_OFFSET_T0(sp)
-  lw   t1, OTTF_TRAPFRAME_OFFSET_T1(sp)
-  lw   t2, OTTF_TRAPFRAME_OFFSET_T2(sp)
-  lw   s0, OTTF_TRAPFRAME_OFFSET_S0(sp)
-  lw   s1, OTTF_TRAPFRAME_OFFSET_S1(sp)
-  lw   a0, OTTF_TRAPFRAME_OFFSET_A0(sp)
-  lw   a1, OTTF_TRAPFRAME_OFFSET_A1(sp)
-  lw   a2, OTTF_TRAPFRAME_OFFSET_A2(sp)
-  lw   a3, OTTF_TRAPFRAME_OFFSET_A3(sp)
-  lw   a4, OTTF_TRAPFRAME_OFFSET_A4(sp)
-  lw   a5, OTTF_TRAPFRAME_OFFSET_A5(sp)
-  lw   a6, OTTF_TRAPFRAME_OFFSET_A6(sp)
-  lw   a7, OTTF_TRAPFRAME_OFFSET_A7(sp)
-  lw   s2, OTTF_TRAPFRAME_OFFSET_S2(sp)
-  lw   s3, OTTF_TRAPFRAME_OFFSET_S3(sp)
-  lw   s4, OTTF_TRAPFRAME_OFFSET_S4(sp)
-  lw   s5, OTTF_TRAPFRAME_OFFSET_S5(sp)
-  lw   s6, OTTF_TRAPFRAME_OFFSET_S6(sp)
-  lw   s7, OTTF_TRAPFRAME_OFFSET_S7(sp)
-  lw   s8, OTTF_TRAPFRAME_OFFSET_S8(sp)
-  lw   s9, OTTF_TRAPFRAME_OFFSET_S9(sp)
-  lw  s10, OTTF_TRAPFRAME_OFFSET_S10(sp)
-  lw  s11, OTTF_TRAPFRAME_OFFSET_S11(sp)
-  lw   t3, OTTF_TRAPFRAME_OFFSET_T3(sp)
-  lw   t4, OTTF_TRAPFRAME_OFFSET_T4(sp)
-  lw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
-  lw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
+  RESTORE_REGS
   addi sp, sp, OTTF_TRAPFRAME_SIZE
 
   // This exits the ISR completely, and does not return control flow to the ISR
