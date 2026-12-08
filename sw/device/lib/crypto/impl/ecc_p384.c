@@ -308,8 +308,10 @@ otcrypto_status_t otcrypto_ecdsa_p384_verify(
   *verification_result = kHardenedBoolFalse;
   HARDENED_TRY(otcrypto_ecdsa_p384_verify_async_start(
       public_key, message_digest, signature));
-  return otcrypto_eval_exit(otcrypto_ecdsa_p384_verify_async_finalize(
-      signature, verification_result));
+  HARDENED_TRY(otcrypto_ecdsa_p384_verify_async_finalize(signature,
+                                                         verification_result));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecdsa_p384_hash_sign_verify_final(
@@ -322,9 +324,10 @@ otcrypto_status_t otcrypto_ecdsa_p384_hash_sign_verify_final(
   uint32_t digest_data[16];
   otcrypto_hash_digest_t digest;
   HARDENED_TRY(hash_context_final(ctx, digest_data, &digest));
-  status_t status = otcrypto_ecdsa_p384_sign_verify(private_key, public_key,
-                                                    digest, signature);
-  return otcrypto_eval_exit(status);
+  HARDENED_TRY(otcrypto_ecdsa_p384_sign_verify(private_key, public_key, digest,
+                                               signature));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecdsa_p384_hash_verify_final(
@@ -346,7 +349,9 @@ otcrypto_status_t otcrypto_ecdsa_p384_hash_verify_final(
   status_t status = otcrypto_ecdsa_p384_verify(public_key, digest, signature,
                                                verification_result);
   hardened_memshred(digest_data, ARRAYSIZE(digest_data));
-  return otcrypto_eval_exit(status);
+  HARDENED_TRY(status);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ecdsa_p384_sign_verify(
