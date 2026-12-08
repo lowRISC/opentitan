@@ -178,7 +178,7 @@ module padring_verilator
   // must have the same ordering as cio_gpio_d2p.
   // See gpiodpi.c to see how weak/strong inputs work.
 
-  // Pull enable for 14 generic GPIOs
+  // Pull enable for 22 generic GPIOs
   assign cio_gpio_pull_en[0] = mio_attr_i[MioPadIob6].pull_en;
   assign cio_gpio_pull_en[1] = mio_attr_i[MioPadIob7].pull_en;
   assign cio_gpio_pull_en[2] = mio_attr_i[MioPadIob8].pull_en;
@@ -193,7 +193,14 @@ module padring_verilator
   assign cio_gpio_pull_en[11] = mio_attr_i[MioPadIor11].pull_en;
   assign cio_gpio_pull_en[12] = mio_attr_i[MioPadIor12].pull_en;
   assign cio_gpio_pull_en[13] = mio_attr_i[MioPadIor13].pull_en;
-  assign cio_gpio_pull_en[21:14] = '0;
+  assign cio_gpio_pull_en[14] = mio_attr_i[MioPadIoa2].pull_en;
+  assign cio_gpio_pull_en[15] = mio_attr_i[MioPadIoa3].pull_en;
+  assign cio_gpio_pull_en[16] = mio_attr_i[MioPadIoc10].pull_en;
+  assign cio_gpio_pull_en[17] = mio_attr_i[MioPadIoc11].pull_en;
+  assign cio_gpio_pull_en[18] = mio_attr_i[MioPadIoc12].pull_en;
+  assign cio_gpio_pull_en[19] = mio_attr_i[MioPadIor0].pull_en;
+  assign cio_gpio_pull_en[20] = mio_attr_i[MioPadIor1].pull_en;
+  assign cio_gpio_pull_en[21] = mio_attr_i[MioPadIor2].pull_en;
 
   // Pull enable for SW STRAPs
   assign cio_gpio_pull_en[22] = mio_attr_i[MioPadIoc0].pull_en;
@@ -207,7 +214,7 @@ module padring_verilator
   assign cio_gpio_pull_en[30] = mio_attr_i[MioPadIoc8].pull_en;
   assign cio_gpio_pull_en[31] = '0;
 
-  // Pull select for 14 generic GPIOs
+  // Pull select for 22 generic GPIOs
   assign cio_gpio_pull_select[0] = mio_attr_i[MioPadIob6].pull_select;
   assign cio_gpio_pull_select[1] = mio_attr_i[MioPadIob7].pull_select;
   assign cio_gpio_pull_select[2] = mio_attr_i[MioPadIob8].pull_select;
@@ -222,7 +229,14 @@ module padring_verilator
   assign cio_gpio_pull_select[11] = mio_attr_i[MioPadIor11].pull_select;
   assign cio_gpio_pull_select[12] = mio_attr_i[MioPadIor12].pull_select;
   assign cio_gpio_pull_select[13] = mio_attr_i[MioPadIor13].pull_select;
-  assign cio_gpio_pull_select[21:14] = '0;
+  assign cio_gpio_pull_select[14] = mio_attr_i[MioPadIoa2].pull_select;
+  assign cio_gpio_pull_select[15] = mio_attr_i[MioPadIoa3].pull_select;
+  assign cio_gpio_pull_select[16] = mio_attr_i[MioPadIoc10].pull_select;
+  assign cio_gpio_pull_select[17] = mio_attr_i[MioPadIoc11].pull_select;
+  assign cio_gpio_pull_select[18] = mio_attr_i[MioPadIoc12].pull_select;
+  assign cio_gpio_pull_select[19] = mio_attr_i[MioPadIor0].pull_select;
+  assign cio_gpio_pull_select[20] = mio_attr_i[MioPadIor1].pull_select;
+  assign cio_gpio_pull_select[21] = mio_attr_i[MioPadIor2].pull_select;
 
   // Pull select for SW STRAPs
   assign cio_gpio_pull_select[22] = mio_attr_i[MioPadIoc0].pull_select;
