@@ -107,11 +107,14 @@ p384_sign:
   jal       x1, p384_isoncurve_check
 
   /* load domain parameter n (order of base point)
-     [w13, w12] <= n = dmem[p384_n] */
-  li        x2, 12
+     [w13, w12] <= n = dmem[p384_n]
+     Use x10 instead of x2 so x2 stays 31 (from p384_isoncurve_check): if
+     `li x2, 27` below is skipped, `bn.sid x2++` overflows past 31 and triggers
+     ILLEGAL_INSN instead of storing constant w14 into r. */
+  li        x10, 12
   la        x3, p384_n
-  bn.lid    x2++, 0(x3)
-  bn.lid    x2++, 32(x3)
+  bn.lid    x10++, 0(x3)
+  bn.lid    x10++, 32(x3)
 
   /* reduce r: [w28, w27] <= r = R_x mod n = [w26, w25] mod [w13, w12] */
   bn.sub    w10, w25, w12
@@ -166,6 +169,10 @@ p384_sign:
      The same pattern repeats below.
 
      [w11,w10] <= k1 = dmem[dptr_k1] */
+  /* Randomize w10, w11 (which still hold k0) before overwriting with k1. */
+  bn.wsrr   w10, URND
+  bn.wsrr   w11, URND
+
   bn.mov    w16, w4      /* prepare for next p384_mulmod488x128_n call below */
   li        x2, 10
   bn.lid    x2++, 0(x19)

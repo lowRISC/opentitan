@@ -251,22 +251,10 @@ ecdsa_sign:
  * @param[out]   dmem[s]: s component of signature
  */
 ecdsa_sign_sideloaded:
-  /* Load keymgr seeds from WSRs.
-       w20,w21 <= seed0
-       w10,w11 <= seed1 */
-  bn.wsrr   w20, KEY_S0_L
-  bn.wsrr   w21, KEY_S0_H
-
-  /* Dummy instruction to avoid consecutive share access. */
-  bn.xor    w31, w31, w31
-
-  bn.wsrr   w10, KEY_S1_L
-  bn.wsrr   w11, KEY_S1_H
-
-  /* Generate secret key d in shares.
+  /* Generate secret key d in shares from sideloaded seed.
        dmem[d0] <= d0
        dmem[d1] <= d1 */
-  jal       x1, p384_key_from_seed
+  jal       x1, secret_key_from_seed
 
   /* Tail-call signature-generation routine. */
   jal       x0, ecdsa_sign
@@ -389,22 +377,10 @@ shared_key:
  * clobbered flag groups: FG0
  */
 keypair_from_seed:
-  /* Load keymgr seeds from WSRs.
-       w20,w21 <= seed0
-       w10,w11 <= seed1 */
-  bn.wsrr   w20, KEY_S0_L
-  bn.wsrr   w21, KEY_S0_H
-
-  /* Dummy instruction to avoid consecutive share access. */
-  bn.xor    w31, w31, w31
-
-  bn.wsrr   w10, KEY_S1_L
-  bn.wsrr   w11, KEY_S1_H
-
-  /* Generate secret key d in shares.
+  /* Generate secret key d in shares from sideloaded seed.
        dmem[d0] <= d0
        dmem[d1] <= d1 */
-  jal       x1, p384_key_from_seed
+  jal       x1, secret_key_from_seed
 
   /* Generate public key d*G.
        dmem[x] <= (d*G).x
@@ -434,22 +410,10 @@ keypair_from_seed:
  * clobbered flag groups: FG0
  */
 shared_key_from_seed:
-  /* Load keymgr seeds from WSRs.
-       w20,w21 <= seed0
-       w10,w11 <= seed1 */
-  bn.wsrr   w20, KEY_S0_L
-  bn.wsrr   w21, KEY_S0_H
-
-  /* Dummy instruction to avoid consecutive share access. */
-  bn.xor    w31, w31, w31
-
-  bn.wsrr   w10, KEY_S1_L
-  bn.wsrr   w11, KEY_S1_H
-
-  /* Generate secret key d in shares.
+  /* Generate secret key d in shares from sideloaded seed.
        dmem[d0] <= d0
        dmem[d1] <= d1 */
-  jal       x1, p384_key_from_seed
+  jal       x1, secret_key_from_seed
 
   /* Jump to shared key computation. */
   jal       x0, shared_key
@@ -512,14 +476,7 @@ base_point_mult:
  * @param[out] dmem[d1]: d1, second arithmetic share of the secret key.
  */
 arith_share_secret_key:
-  la       x13, d0_io
-  la       x14, d0
-  jal      x1, copy_share
-  la       x13, d1_io
-  la       x14, d1
-  jal      x1, copy_share
-
-  /* Load the key shares:
+  /* Load the key shares (already copied into d0, d1 by start):
      w20, w21 <= d0
      w10, w11 <= d1. */
   li x2, 20
@@ -552,3 +509,26 @@ arith_share_secret_key:
   jal      x1, copy_share
 
   ecall
+
+/**
+ * Generate a secret key from a keymgr-derived seed.
+ *
+ * @param[out] dmem[d0]: First share of secret key.
+ * @param[out] dmem[d1]: Second share of secret key.
+ */
+secret_key_from_seed:
+  /* Load keymgr seeds from WSRs.
+       w20,w21 <= seed0
+       w10,w11 <= seed1 */
+  bn.wsrr   w20, KEY_S0_L
+  bn.wsrr   w21, KEY_S0_H
+
+  /* Dummy instruction to avoid consecutive share access and init w31 <= 0. */
+  bn.xor    w31, w31, w31
+
+  bn.wsrr   w10, KEY_S1_L
+  bn.wsrr   w11, KEY_S1_H
+
+  /* Tail-call secret key generation. */
+  jal       x0, p384_key_from_seed
+  unimp

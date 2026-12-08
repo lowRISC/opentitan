@@ -800,7 +800,7 @@ otbn_sim_test(
 otbn_consttime_test(
     name = "p384_base_mult_consttime",
     ignore = [
-        "mod_inv_p_p384",
+        "mod_inv_n_p384",
     ],
     subroutine = "p384_base_mult",
     deps = [
@@ -813,7 +813,7 @@ otbn_consttime_test(
     ignore = [
         "trigger_fault_if_fg0_z",
         "trigger_fault_if_fg0_not_z",
-        "mod_inv_p_p384",
+        "mod_inv_n_p384",
     ],
     subroutine = "p384_scalar_mult",
     deps = [

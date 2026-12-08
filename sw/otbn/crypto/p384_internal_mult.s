@@ -135,6 +135,9 @@ scalar_mult_int_p384:
   bn.lid    x2++, 0(x17)
   bn.lid    x2,   32(x17)
 
+  /* Dummy instruction to avoid consecutive share access. */
+  bn.xor    w31, w31, w31
+
   /* fetch 2nd share of scalar from dmem
      s1 = [w5, w4] <= dmem[dptr_k1] = k1 */
   li        x2, 4
@@ -391,7 +394,7 @@ scalar_mult_int_p384_internal:
   bn.sid    x2, 160(x26)
 
   /* double-and-add loop with decreasing index */
-  loop      x16, 157
+  loop      x16, 162
 
     /* double point Q
        Q = ([w30,w29], [w28,w27], [w26, w25]) <= Q + dmem[x27] */
@@ -489,6 +492,10 @@ scalar_mult_int_p384_internal:
     bn.sid    x2++, 128(x8)
     bn.sid    x2,   160(x8)
 
+    /* Wipe FG0 flags (which still reflect MSB(d0)) with randomness. */
+    bn.wsrr   w8, URND
+    bn.or     w8, w8, w31
+
     /* Load the MSB of d1.
        M <= MSB(d1) */
     li        x2, 1
@@ -519,6 +526,7 @@ scalar_mult_int_p384_internal:
     bn.lid    x2++, 192(x30)
     bn.lid    x2++, 224(x30)
     bn.lid    x2++, 256(x30)
+    bn.xor    w31, w31, w31 /* dummy to avoid consecutive share access */
     bn.lid    x2++, 480(x30)
     bn.lid    x2++, 512(x30)
     bn.lid    x2,   544(x30)
@@ -552,6 +560,9 @@ scalar_mult_int_p384_internal:
     bn.wsrr   w9, URND
     bn.wsrr   w10, URND
     bn.wsrr   w11, URND
+
+    /* Wipe FG0 flags (which still reflect s0[511]) with randomized w8. */
+    bn.or     w8, w8, w31
 
     /* M = s1[511] */
     bn.or     w8, w5, w31
@@ -591,6 +602,7 @@ scalar_mult_int_p384_internal:
     bn.sid    x2++, 192(x30)
     bn.sid    x2++, 224(x30)
     bn.sid    x2++, 256(x30)
+    bn.xor    w31, w31, w31 /* dummy to avoid consecutive share access */
     bn.sid    x2++, 480(x30)
     bn.sid    x2++, 512(x30)
     bn.sid    x2,   544(x30)

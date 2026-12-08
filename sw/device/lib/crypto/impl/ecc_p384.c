@@ -50,11 +50,8 @@ OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t internal_p384_keygen_start(
   } else if (launder32(private_key->config.hw_backed) == kHardenedBoolFalse) {
     HARDENED_CHECK_EQ(private_key->config.hw_backed, kHardenedBoolFalse);
     return p384_keygen_start();
-  } else {
-    return OTCRYPTO_BAD_ARGS;
   }
-  // COVERAGE (FI CM) Unreachable code, all branches return above.
-  return OTCRYPTO_OK;
+  return OTCRYPTO_BAD_ARGS;
 }
 
 OT_NOINLINE static status_t load_private_scalar(
