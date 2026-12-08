@@ -134,9 +134,6 @@ enum {
   kI2c1DeviceAddress1 = 0x44,
   kI2c2DeviceAddress0 = 0x55,
   kI2c2DeviceAddress1 = 0x66,
-  kI2c0TargetAddress = 0x01,
-  kI2c1TargetAddress = 0x02,
-  kI2c2TargetAddress = 0x03,
   /**
    * UART parameters.
    */
