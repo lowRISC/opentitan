@@ -102,7 +102,9 @@ otcrypto_status_t otcrypto_hkdf(const otcrypto_blinded_key_t *ikm,
 
   // Call extract and expand.
   HARDENED_TRY(otcrypto_hkdf_extract(ikm, salt, &prk));
-  return otcrypto_eval_exit(otcrypto_hkdf_expand(&prk, info, okm));
+  HARDENED_TRY(otcrypto_hkdf_expand(&prk, info, okm));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 /**
