@@ -835,7 +835,8 @@ otcrypto_status_t otcrypto_rsa_hash_sign_verify_final(
     return OTCRYPTO_FATAL_ERR;
   }
   HARDENED_CHECK_EQ(verification_result, kHardenedBoolTrue);
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_hash_verify_final(
@@ -870,7 +871,9 @@ otcrypto_status_t otcrypto_rsa_hash_verify_final(
   status_t status = otcrypto_rsa_verify(public_key, digest, padding_mode,
                                         signature, verification_result);
   hardened_memshred(digest_data, ARRAYSIZE(digest_data));
-  return otcrypto_eval_exit(status);
+  HARDENED_TRY(status);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_encrypt(
@@ -1456,7 +1459,9 @@ otcrypto_status_t otcrypto_rsa_sign_exp(
   HARDENED_TRY(public_exponent_check(exponent));
   HARDENED_TRY(rsa_sign_exp_async_start(private_key, exponent, message_digest,
                                         padding_mode));
-  return otcrypto_eval_exit(otcrypto_rsa_sign_async_finalize(signature));
+  HARDENED_TRY(otcrypto_rsa_sign_async_finalize(signature));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_verify_exp(
@@ -1475,8 +1480,10 @@ otcrypto_status_t otcrypto_rsa_verify_exp(
   HARDENED_TRY(public_exponent_check(exponent));
   HARDENED_TRY(key_mode_padding_check(public_key->key_mode, padding_mode));
   HARDENED_TRY(rsa_verify_exp_async_start(public_key, exponent, signature));
-  return otcrypto_eval_exit(otcrypto_rsa_verify_async_finalize(
-      message_digest, padding_mode, verification_result));
+  HARDENED_TRY(otcrypto_rsa_verify_async_finalize(message_digest, padding_mode,
+                                                  verification_result));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_encrypt_exp(
@@ -1488,7 +1495,9 @@ otcrypto_status_t otcrypto_rsa_encrypt_exp(
   HARDENED_TRY(public_exponent_check(exponent));
   HARDENED_TRY(rsa_encrypt_exp_async_start(public_key, exponent, hash_mode,
                                            message, label));
-  return otcrypto_eval_exit(otcrypto_rsa_encrypt_async_finalize(ciphertext));
+  HARDENED_TRY(otcrypto_rsa_encrypt_async_finalize(ciphertext));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_decrypt_exp(
