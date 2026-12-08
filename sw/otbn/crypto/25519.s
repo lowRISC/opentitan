@@ -126,9 +126,10 @@ ed25519_gen_public_key:
   jal x1, sc_reduce
   bn.mov w2, w18
 
-  /* Clear w16 and w17 with randomness before loading the second share s1. */
+  /* Clear w16-w18 with randomness before loading the second share s1. */
   bn.wsrr w16, URND
   bn.wsrr w17, URND
+  bn.wsrr w18, URND
   bn.sub  w31, w31, w31 /* Clear flags */
 
   /* [w17:w16] <= s1. */
@@ -604,7 +605,10 @@ ed25519_sign_stage1:
   jal x1, sc_reduce_768
   bn.mov w2, w18
 
-  /* Overwrite w20-w22 with randomness before loading the second share r1. */
+  /* Overwrite w16-w18 and w20-w22 with randomness before loading the second share r1. */
+  bn.wsrr w16, URND
+  bn.wsrr w17, URND
+  bn.wsrr w18, URND
   bn.wsrr w20, URND
   bn.wsrr w21, URND
   bn.wsrr w22, URND
@@ -742,7 +746,10 @@ ed25519_sign_stage2:
   jal x1, sc_reduce_768
   bn.mov w5, w18
 
-  /* Overwrite w20-w22 with randomness before loading the second share r1. */
+  /* Overwrite w16-w18 and w20-w22 with randomness before loading the second share r1. */
+  bn.wsrr w16, URND
+  bn.wsrr w17, URND
+  bn.wsrr w18, URND
   bn.wsrr w20, URND
   bn.wsrr w21, URND
   bn.wsrr w22, URND
@@ -787,9 +794,10 @@ ed25519_sign_stage2:
   jal x1, sc_reduce
   bn.mov w7, w18
 
-  /* Clear w16 and w17 with randomness before loading the second share s1. */
+  /* Clear w16-w18 with randomness before loading the second share s1. */
   bn.wsrr w16, URND
   bn.wsrr w17, URND
+  bn.wsrr w18, URND
   bn.sub  w31, w31, w31 /* Clear flags */
 
   /* [w17:w16] <= s1. */
@@ -802,6 +810,11 @@ ed25519_sign_stage2:
   jal x1, sc_reduce
   bn.mov w8, w18
 
+  /* Clear w16-w18 with randomness before computing k * s0 mod L. */
+  bn.wsrr w16, URND
+  bn.wsrr w17, URND
+  bn.wsrr w18, URND
+
   /* Compute the signature scalar S = (r0 + (k * s0)) - (r1 + (k * s1)) mod L. */
 
   /* w7 <= w4 * [w22:w21] mod L = k * s0 mod L. */
@@ -809,6 +822,12 @@ ed25519_sign_stage2:
   bn.mov w22, w7
   jal x1, sc_mul
   bn.mov w7, w18
+
+  /* Clear w16-w18 and w22 with randomness before computing k * s1 mod L. */
+  bn.wsrr w16, URND
+  bn.wsrr w17, URND
+  bn.wsrr w18, URND
+  bn.wsrr w22, URND
 
   /* w8 <= w4 * [w22:w21] mod L = k * s1 mod L. */
   bn.mov w21, w4
