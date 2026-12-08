@@ -56,6 +56,7 @@ impl ChildUart {
             command.arg(arg.as_ref());
         }
         let child = command
+            .current_dir(crate::util::tmpdir())
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::inherit())
