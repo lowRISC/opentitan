@@ -138,6 +138,9 @@ class dma_scoreboard extends cip_base_scoreboard #(
   // This method is common for both source and destination address.
   function void check_addr(bit [63:0]       addr,        // Observed address.
                            bit [63:0]       exp_addr,    // Expectation.
+                           // First and last byte of the data that this access moves.
+                           bit [63:0]       first_byte,
+                           bit [63:0]       last_byte,
                            bit              restricted,  // DMA-enabled range applies.
                            bit              fixed_addr,  // Fixed address.
                            // Expected address range for this accesses of this type.
@@ -153,7 +156,7 @@ class dma_scoreboard extends cip_base_scoreboard #(
     `uvm_info(`gfn, $sformatf("%s access to 0x%0x, exp 0x%0x, fixed_addr %d, restricted %d",
                               check_type, addr, exp_addr, fixed_addr, restricted), UVM_DEBUG)
     `uvm_info(`gfn,
-              $sformatf("  (%s range is [0x%0x,0x%0x) and DMA-enabled range is [0x%0x,0x%0x))",
+              $sformatf("  (%s range is [0x%0x,0x%0x) and DMA-enabled range is [0x%0x,0x%0x])",
                         check_type, range_start, range_end,
                         dma_config.mem_range_base, dma_config.mem_range_limit), UVM_DEBUG)
 
@@ -173,11 +176,14 @@ class dma_scoreboard extends cip_base_scoreboard #(
                           aligned_start_addr, range_end))
     end
 
-    // Check that this address lies within the DMA-enabled memory range, where applicable.
+    // Check that the data lies within the DMA-enabled memory range, where applicable. The range
+    // is in bytes and the bus address is word-aligned, so compare the bytes that the access moves;
+    // a read fetches the whole word but uses only those bytes.
     if (restricted) begin
-      `DV_CHECK(addr >= dma_config.mem_range_base && addr < dma_config.mem_range_limit,
-                $sformatf("%s addr 0x%0x does not lie within the DMA-enabled range [0x%0x,0x%0x)",
-                          check_type, addr, dma_config.mem_range_base,
+      `DV_CHECK(first_byte >= dma_config.mem_range_base &&
+                last_byte <= dma_config.mem_range_limit,
+                $sformatf("%s bytes [0x%0x,0x%0x] are outside the enabled range [0x%0x,0x%0x]",
+                          check_type, first_byte, last_byte, dma_config.mem_range_base,
                           dma_config.mem_range_limit))
     end
 
@@ -275,6 +281,8 @@ class dma_scoreboard extends cip_base_scoreboard #(
                                                       dma_config.dst_asid != OtInternalAddr);
       bit fixed_addr = dma_config.src_chunk_wrap & !dma_config.src_addr_inc;
       bit [31:0] memory_range;
+      bit [31:0] bytes_left = dma_config.total_data_size - num_bytes_read;
+      bit [31:0] num_bytes;
       // Check if the transaction has correct mask
       `DV_CHECK_EQ($countones(item.a_mask), 4) // Always 4B
       // Check source ASID for read transaction
@@ -301,9 +309,11 @@ class dma_scoreboard extends cip_base_scoreboard #(
         end
       end
 
-      // Validate the read address for this source access.
-      check_addr(a_addr, exp_src_addr, restricted, fixed_addr, dma_config.src_addr, memory_range,
-                 dma_config, "Source");
+      // Validate the read address for this source access. The data starts at the expected
+      // address, and only the final read of the transfer may use fewer bytes than the width.
+      num_bytes = (bytes_left < expected_per_txn_bytes) ? bytes_left : expected_per_txn_bytes;
+      check_addr(a_addr, exp_src_addr, exp_src_addr, exp_src_addr + num_bytes - 1, restricted,
+                 fixed_addr, dma_config.src_addr, memory_range, dma_config, "Source");
 
       // Push addr item to source queue
       src_queue.push_back(item);
@@ -352,10 +362,19 @@ class dma_scoreboard extends cip_base_scoreboard #(
         uint num_bytes_this_txn;
         uint transfer_bytes_left;
         uint remaining_bytes;
+        int first_lane = -1;
+        int last_lane = -1;
 
-        // Validate the write address for this destination access.
-        check_addr(a_addr, exp_dst_addr, restricted, fixed_addr, dma_config.dst_addr, memory_range,
-                   dma_config, "Destination");
+        // Validate the write address for this destination access, with the data in the bytes
+        // that the mask enables.
+        for (int i = 0; i < $bits(item.a_mask); i++) begin
+          if (item.a_mask[i]) begin
+            if (first_lane < 0) first_lane = i;
+            last_lane = i;
+          end
+        end
+        check_addr(a_addr, exp_dst_addr, a_addr + first_lane, a_addr + last_lane, restricted,
+                   fixed_addr, dma_config.dst_addr, memory_range, dma_config, "Destination");
 
         // Note: this will only work because we KNOW that we don't reprogram the `chunk_data_size`
         //       register, so we can rely upon all non-final chunks being of the same size

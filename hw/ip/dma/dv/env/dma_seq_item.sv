@@ -42,6 +42,8 @@ class dma_seq_item extends uvm_sequence_item;
   rand bit        mem_range_valid;
   rand bit [31:0] mem_range_base;
   rand bit [31:0] mem_range_limit;
+  // Bias a chunk that the DMA-enabled memory range restricts toward ending at its inclusive limit.
+  rand bit        ends_at_limit;
   rand bit [31:0] total_data_size;
   rand bit [31:0] chunk_data_size;
   rand mubi4_t range_regwen;
@@ -100,6 +102,7 @@ class dma_seq_item extends uvm_sequence_item;
     `uvm_field_int(mem_range_valid, UVM_DEFAULT)
     `uvm_field_int(mem_range_base, UVM_DEFAULT)
     `uvm_field_int(mem_range_limit, UVM_DEFAULT)
+    `uvm_field_int(ends_at_limit, UVM_DEFAULT)
     `uvm_field_enum(mubi4_t, range_regwen, UVM_DEFAULT)
     `uvm_field_int(total_data_size, UVM_DEFAULT)
     `uvm_field_int(chunk_data_size, UVM_DEFAULT)
@@ -173,23 +176,24 @@ class dma_seq_item extends uvm_sequence_item;
         if (src_addr_in_range) {
           src_addr >= mem_range_base;
           src_addr <= mem_range_limit;
-          mem_range_limit - src_addr >= chunk_data_size;
+          mem_range_limit - src_addr >= chunk_data_size - 1;
           // If wrapping is not used after chunk than the entire transfer must fit within the window
           if (!src_chunk_wrap) {
-            mem_range_limit - src_addr >= total_data_size;
+            mem_range_limit - src_addr >= total_data_size - 1;
           }
+          ends_at_limit -> mem_range_limit - src_addr == chunk_data_size - 1;
         } else {
           // Choose a source address range that lies partially outside the DMA-enabled memory range.
           if (!src_chunk_wrap) {
             // Choose start address to be too low or end address to be too high.
             src_addr < mem_range_base  ||
             src_addr > mem_range_limit ||
-            mem_range_limit - src_addr < total_data_size;
+            mem_range_limit - src_addr < total_data_size - 1;
           } else {
             // Choose start address to be too low or end address to be too high.
             src_addr < mem_range_base  ||
             src_addr > mem_range_limit ||
-            mem_range_limit - src_addr < chunk_data_size;
+            mem_range_limit - src_addr < chunk_data_size - 1;
           }
         }
       }
@@ -228,11 +232,12 @@ class dma_seq_item extends uvm_sequence_item;
         if (dst_addr_in_range) {
           dst_addr >= mem_range_base;
           dst_addr <= mem_range_limit;
-          mem_range_limit - dst_addr >= chunk_data_size;
+          mem_range_limit - dst_addr >= chunk_data_size - 1;
           // If wrapping is not used after chunk than the entire transfer must fit within the window
           if (!dst_chunk_wrap) {
-            mem_range_limit - dst_addr >= total_data_size;
+            mem_range_limit - dst_addr >= total_data_size - 1;
           }
+          ends_at_limit -> mem_range_limit - dst_addr == chunk_data_size - 1;
         } else {
           // Choose a destination address range that lies partially outside the DMA-enabled memory
           // range.
@@ -240,12 +245,12 @@ class dma_seq_item extends uvm_sequence_item;
             // Choose start address to be too low or end address to be too high.
             dst_addr < mem_range_base  ||
             dst_addr > mem_range_limit ||
-            mem_range_limit - dst_addr < total_data_size;
+            mem_range_limit - dst_addr < total_data_size - 1;
           } else {
             // Choose start address to be too low or end address to be too high.
             dst_addr < mem_range_base  ||
             dst_addr > mem_range_limit ||
-            mem_range_limit - dst_addr < chunk_data_size;
+            mem_range_limit - dst_addr < chunk_data_size - 1;
           }
         }
       }
@@ -298,7 +303,7 @@ class dma_seq_item extends uvm_sequence_item;
   constraint total_data_size_c {
     solve mem_range_limit before total_data_size;
     if (valid_dma_config) {
-      total_data_size <= mem_range_limit - mem_range_base;
+      total_data_size - 1 <= mem_range_limit - mem_range_base;
       total_data_size > 0;
     }
   }
@@ -306,7 +311,7 @@ class dma_seq_item extends uvm_sequence_item;
   constraint chunk_data_size_c {
     solve mem_range_limit before chunk_data_size;
     if (valid_dma_config) {
-      chunk_data_size <= mem_range_limit - mem_range_base;
+      chunk_data_size - 1 <= mem_range_limit - mem_range_base;
       chunk_data_size > 0;
     }
     if (handshake) {
@@ -368,7 +373,7 @@ class dma_seq_item extends uvm_sequence_item;
     // later be invalidated. We do this even if not waiving full testing because in that case they
     // shall simply be ignored.
     solve soc_system_src_base_addr, soc_system_dst_base_addr, mem_range_base before mem_range_limit;
-    // For valid DMA config, [mem_range_base, mem_range_limit) describes the addressable memory
+    // For valid DMA config, [mem_range_base, mem_range_limit] describes the addressable memory
     // window, but it need not always be enabled, and only applies to transfers crossing the divide
     // (importing to/exporting from OT)
     if (valid_dma_config && mem_range_valid) {
@@ -376,6 +381,11 @@ class dma_seq_item extends uvm_sequence_item;
       // before it will accept any operation.
       mem_range_limit >= mem_range_base;
     }
+  }
+
+  // The DMA-enabled memory range includes its limit address, so often let a chunk end there.
+  constraint ends_at_limit_c {
+    ends_at_limit dist {0 := 3, 1 := 1};
   }
 
   constraint range_regwen_c {
@@ -506,8 +516,9 @@ class dma_seq_item extends uvm_sequence_item;
   // Is a buffer of the given base address and size fully contained within the DMA-enabled memory
   // range?
   function bit is_buffer_in_dma_memory_region(bit [31:0] base, bit [31:0] size);
-    return (is_address_in_dma_memory_region(base) &&
-            is_address_in_dma_memory_region(base + size - 1'b1));
+    // One bit wider, so that a buffer running past the top of the address space does not wrap.
+    bit [32:0] last = {1'b0, base} + size - 1'b1;
+    return (is_address_in_dma_memory_region(base) && (last <= {1'b0, mem_range_limit}));
   endfunction
 
   // Function to check if the programmed DMA settings are valid.

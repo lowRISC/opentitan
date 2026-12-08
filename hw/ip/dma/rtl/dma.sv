@@ -898,7 +898,7 @@ module dma
                 (reg2hw.dst_addr_lo.q < control_q.enabled_memory_range_base) ||
                 ((SYS_ADDR_WIDTH'(reg2hw.dst_addr_lo.q) +
                   SYS_ADDR_WIDTH'(reg2hw.chunk_data_size.q)) >
-                  SYS_ADDR_WIDTH'(control_q.enabled_memory_range_limit)))) begin
+                  (SYS_ADDR_WIDTH'(control_q.enabled_memory_range_limit) + 1'b1)))) begin
             next_error[DmaDstAddrErr] = 1'b1;
           end
 
@@ -911,7 +911,7 @@ module dma
                 (reg2hw.src_addr_lo.q < control_q.enabled_memory_range_base)   ||
                 ((SYS_ADDR_WIDTH'(reg2hw.src_addr_lo.q) +
                   SYS_ADDR_WIDTH'(reg2hw.chunk_data_size.q)) >
-                  SYS_ADDR_WIDTH'(control_q.enabled_memory_range_limit)))) begin
+                  (SYS_ADDR_WIDTH'(control_q.enabled_memory_range_limit) + 1'b1)))) begin
             next_error[DmaSrcAddrErr] = 1'b1;
           end
 
