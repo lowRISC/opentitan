@@ -936,15 +936,7 @@ interface chip_if;
   // 3. The TL agent interface takes over the tl_d interface on the adapter.
   bit stub_cpu;
 
-  wire tlul_pkg::tl_h2d_t cpu_d_tl_h2d;
-  wire tlul_pkg::tl_d2h_t cpu_d_tl_d2h;
-
-  tl_if cpu_d_tl_if (
-    .clk  (cpu_clk),
-    .rst_n(cpu_rst_n),
-    .h2d  (cpu_d_tl_h2d),
-    .d2h  (cpu_d_tl_d2h)
-  );
+  `INSTANTIATE_TL_IF(cpu_d, cpu_clk, cpu_rst_n)
 
 `ifndef GATE_LEVEL
   initial begin

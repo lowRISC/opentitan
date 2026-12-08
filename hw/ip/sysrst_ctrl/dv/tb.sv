@@ -19,9 +19,6 @@ module tb;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
   wire intr_event_detected;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   // interfaces
   clk_rst_if clk_rst_if (
     .clk  (clk),
@@ -32,18 +29,13 @@ module tb;
     .rst_n(rst_aon_n)
   );
   pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
   sysrst_ctrl_if sysrst_ctrl_if (
     .clk_i (clk_aon),
     .rst_ni(rst_aon_n)
   );
 
   `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut
   sysrst_ctrl dut (

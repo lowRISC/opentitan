@@ -14,28 +14,15 @@ module tb;
   `include "dv_macros.svh"
 
   wire clk, rst_n, rst_shadowed_n;
-  wire tlul_pkg::tl_h2d_t csr_tl_h2d, jtag_tl_h2d;
-  wire tlul_pkg::tl_d2h_t csr_tl_d2h, jtag_tl_d2h;
 
   // Interfaces
   clk_rst_if              clk_rst_if    (.clk(clk), .rst_n(rst_n));
   rst_shadowed_if         rst_shad_if   (.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
   soc_dbg_ctrl_misc_io_if misc_if       ();
 
-  tl_if csr_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (csr_tl_h2d),
-    .d2h  (csr_tl_d2h)
-  );
-  tl_if jtag_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (jtag_tl_h2d),
-    .d2h  (jtag_tl_d2h)
-  );
-
   `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF(csr, clk, rst_n)
+  `INSTANTIATE_TL_IF(jtag, clk, rst_n)
 
   // DUT
   soc_dbg_ctrl dut (

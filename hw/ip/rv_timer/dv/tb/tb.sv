@@ -19,24 +19,15 @@ module tb;
   wire [NUM_HARTS-1:0][NUM_TIMERS-1:0] intr_timer_expired;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   racl_policy_vec_t racl_policies;
   assign racl_policies = 0; // Not currently used
-
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(.pins(interrupts));
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
 
  `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut
   rv_timer dut (

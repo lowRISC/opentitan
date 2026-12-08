@@ -7,6 +7,8 @@ name: "lowrisc:dv:xbar_macros:0.1"
 description: "XBAR Macros"
 filesets:
   files_dv:
+    depend:
+      - lowrisc:dv:tl_agent
     files:
       - xbar_macros.svh
     file_type: systemVerilogSource

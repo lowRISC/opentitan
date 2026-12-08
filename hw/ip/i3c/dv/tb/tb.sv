@@ -17,9 +17,6 @@ module tb;
   wire clk_aon, rst_aon_n;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   // I3C bus.
   wire scl, sda;
   wire cio_scl, cio_scl_en;
@@ -31,12 +28,6 @@ module tb;
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   clk_rst_if clk_aon_rst_if(.clk(clk_aon), .rst_n(rst_aon_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
 
   // Pull-up and high-keeper enables that the DUT drives, for observation.
   wire [NumBusCtrl-1:0] bus_ctrl;
@@ -71,6 +62,7 @@ module tb;
   );
 
   `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut
   i3c_part_primary #(

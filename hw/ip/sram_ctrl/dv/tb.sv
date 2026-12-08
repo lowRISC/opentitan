@@ -31,9 +31,6 @@ module tb;
   otp_ctrl_pkg::sram_otp_key_req_t key_req;
   otp_ctrl_pkg::sram_otp_key_rsp_t key_rsp;
 
-  wire tlul_pkg::tl_h2d_t csr_tl_h2d, sram_tl_h2d;
-  wire tlul_pkg::tl_d2h_t csr_tl_d2h, sram_tl_d2h;
-
   otp_ctrl_pkg::sram_key_t   key;
   otp_ctrl_pkg::sram_nonce_t nonce;
 
@@ -44,20 +41,10 @@ module tb;
   clk_rst_if otp_clk_rst_if(.clk(clk_otp), .rst_n(rst_otp_n));
 
   // TLUL interface to the CSR regfile
-  tl_if csr_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (csr_tl_h2d),
-    .d2h  (csr_tl_d2h)
-  );
+  `INSTANTIATE_TL_IF(csr, clk, rst_n)
 
   // TLUL interface to the SRAM memory itself
-  tl_if sram_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (sram_tl_h2d),
-    .d2h  (sram_tl_d2h)
-  );
+  `INSTANTIATE_TL_IF(sram, clk, rst_n)
 
   // KDI interface for the OTP<->SRAM connections
   push_pull_if #(.DeviceDataWidth(KDI_DATA_SIZE)) kdi_if(.clk(clk_otp), .rst_n(rst_otp_n));

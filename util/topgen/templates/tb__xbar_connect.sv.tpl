@@ -67,36 +67,14 @@ wire clk_${c};
 clk_rst_if clk_rst_if_${c}(.clk(clk_${c}), .rst_n(rst_n));
 % endfor
 
-// Wires for TL connections to hosts
+// Interfaces for TL connections to hosts
 % for i, clk in hosts.items():
-wire tlul_pkg::tl_h2d_t ${escape_if_name(i)}_tl_h2d;
-wire tlul_pkg::tl_d2h_t ${escape_if_name(i)}_tl_d2h;
+`INSTANTIATE_TL_IF(${escape_if_name(i)}, ${clk}, rst_n)
 % endfor
 
-// Interfaces tracking TL connections to hosts
-% for i, clk in hosts.items():
-tl_if ${escape_if_name(i)}_tl_if (
-  .clk  (${clk}),
-  .rst_n(rst_n),
-  .h2d  (${escape_if_name(i)}_tl_h2d),
-  .d2h  (${escape_if_name(i)}_tl_d2h)
-);
-% endfor
-
-// Wires for TL connections to devices
+// Interfaces for TL connections to devices
 % for i, clk in devices.items():
-wire tlul_pkg::tl_h2d_t ${escape_if_name(i)}_tl_h2d;
-wire tlul_pkg::tl_d2h_t ${escape_if_name(i)}_tl_d2h;
-% endfor
-
-// Interfaces tracking TL connections to devices
-% for i, clk in devices.items():
-tl_if ${escape_if_name(i)}_tl_if (
-  .clk  (${clk}),
-  .rst_n(rst_n),
-  .h2d  (${escape_if_name(i)}_tl_h2d),
-  .d2h  (${escape_if_name(i)}_tl_d2h)
-);
+`INSTANTIATE_TL_IF(${escape_if_name(i)}, ${clk}, rst_n)
 % endfor
 
 initial begin

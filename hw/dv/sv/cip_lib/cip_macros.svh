@@ -5,6 +5,9 @@
 `ifndef __CIP_MACROS_SVH__
 `define __CIP_MACROS_SVH__
 
+// Macros to instantiate a tl_if in a testbench
+`include "tl_macros.svh"
+
 // Declare array of alert interface, using parameter NUM_ALERTS and LIST_OF_ALERTS, and connect to
 // arrays of wires (alert_tx and alert_rx). User need to manually connect these wires to DUT.
 // Also set each alert_if to uvm_config_db to use in env.

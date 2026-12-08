@@ -18,29 +18,11 @@ module tb;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts_soc;
 
-  wire tlul_pkg::tl_h2d_t core_h2d, soc_h2d, sram_h2d;
-  wire tlul_pkg::tl_d2h_t core_d2h, soc_d2h, sram_d2h;
-
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
 
-  tl_if tl_core_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (core_h2d),
-    .d2h  (core_d2h)
-  );
-  tl_if tl_soc_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (soc_h2d),
-    .d2h  (soc_d2h)
-  );
-  tl_if tl_sram_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (sram_h2d),
-    .d2h  (sram_d2h)
-  );
+  `INSTANTIATE_TL_IF(core, clk, rst_n)
+  `INSTANTIATE_TL_IF(soc, clk, rst_n)
+  `INSTANTIATE_TL_IF(sram, clk, rst_n)
 
   pins_if #(NUM_MAX_INTERRUPTS) intr_core_if(interrupts);
   pins_if #(NUM_MAX_INTERRUPTS) intr_soc_if(interrupts_soc);
@@ -58,12 +40,12 @@ module tb;
     .doe_async_msg_support_o(),
     .racl_policies_i (top_racl_pkg::RACL_POLICY_VEC_DEFAULT),
     // various tlul interfaces
-    .core_tl_d_o(core_d2h),
-    .core_tl_d_i(core_h2d),
-    .soc_tl_d_o(soc_d2h),
-    .soc_tl_d_i(soc_h2d),
-    .sram_tl_h_o(sram_h2d),
-    .sram_tl_h_i(sram_d2h),
+    .core_tl_d_o(core_tl_d2h),
+    .core_tl_d_i(core_tl_h2d),
+    .soc_tl_d_o(soc_tl_d2h),
+    .soc_tl_d_i(soc_tl_h2d),
+    .sram_tl_h_o(sram_tl_h2d),
+    .sram_tl_h_i(sram_tl_d2h),
     // alerts and interrupts
     .intr_mbx_ready_o(interrupts[MbxCoreReady]),
     .intr_mbx_abort_o(interrupts[MbxCoreAbort]),
@@ -82,16 +64,16 @@ module tb;
     uvm_config_db#(virtual clk_rst_if)::set(
       null, "*.env", "clk_rst_vif_mbx_core_reg_block", clk_rst_if);
     uvm_config_db#(virtual tl_if)::set(
-      null, "*.env.m_tl_agent_mbx_core_reg_block*", "vif", tl_core_if);
+      null, "*.env.m_tl_agent_mbx_core_reg_block*", "vif", core_tl_if);
     // SoC-side configuration register interface.
     uvm_config_db#(virtual clk_rst_if)::set(
       null, "*.env", "clk_rst_vif_mbx_soc_reg_block", clk_rst_if);
     uvm_config_db#(virtual tl_if)::set(
-      null, "*.env.m_tl_agent_mbx_soc_reg_block*", "vif", tl_soc_if);
+      null, "*.env.m_tl_agent_mbx_soc_reg_block*", "vif", soc_tl_if);
 
     // RoT-side SRAM interface.
     uvm_config_db#(virtual tl_if)::set(
-      null, "*.env.m_tl_agent_sram*", "vif", tl_sram_if);
+      null, "*.env.m_tl_agent_sram*", "vif", sram_tl_if);
 
     // RoT-side interrupt interface.
     uvm_config_db#(intr_vif)::set(

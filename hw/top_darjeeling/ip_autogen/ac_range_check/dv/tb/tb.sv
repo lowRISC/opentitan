@@ -19,34 +19,16 @@ module tb;
   wire                          rst_shadowed_n;
   wire                          intr_deny_cnt_reached;
 
-  wire tlul_pkg::tl_h2d_t       csr_tl_h2d, unfilt_tl_h2d, filt_tl_h2d;
-  wire tlul_pkg::tl_d2h_t       csr_tl_d2h, unfilt_tl_d2h, filt_tl_d2h;
-
   // Interfaces
   pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
   clk_rst_if                clk_rst_if    (.clk(clk), .rst_n(rst_n));
   rst_shadowed_if           rst_shad_if   (.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
-  tl_if csr_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (csr_tl_h2d),
-    .d2h  (csr_tl_d2h)
-  );
-  tl_if unfilt_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (unfilt_tl_h2d),
-    .d2h  (unfilt_tl_d2h)
-  );
-  tl_if filt_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (filt_tl_h2d),
-    .d2h  (filt_tl_d2h)
-  );
   ac_range_check_misc_io_if misc_if       ();
 
   `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF(csr,    clk, rst_n)
+  `INSTANTIATE_TL_IF(unfilt, clk, rst_n)
+  `INSTANTIATE_TL_IF(filt,   clk, rst_n)
 
   // DUT
   ac_range_check dut (

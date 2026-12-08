@@ -50,9 +50,6 @@ module tb;
   wire otp_macro_pkg::otp_ast_req_t ast_req;
   wire [7:0] otp_obs_o;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d, prim_tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h, prim_tl_d2h;
-
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
@@ -66,22 +63,12 @@ module tb;
   push_pull_if #(.DeviceDataWidth(NVM_DATA_SIZE)) nvm_addr_if(.clk(clk), .rst_n(rst_n));
   push_pull_if #(.DeviceDataWidth(NVM_DATA_SIZE)) nvm_data_if(.clk(clk), .rst_n(rst_n));
 
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
-  tl_if prim_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (prim_tl_h2d),
-    .d2h  (prim_tl_d2h)
-  );
-
   otp_ctrl_if otp_ctrl_if(.clk_i(clk), .rst_ni(rst_n));
 
   `DV_ALERT_IF_CONNECT()
+
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
+  `INSTANTIATE_TL_IF(prim, clk, rst_n)
 
   // edn_clk, edn_rst_n and edn_if are defined and driven in below macro
   `DV_EDN_IF_CONNECT

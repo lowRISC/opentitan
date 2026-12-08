@@ -38,9 +38,6 @@ module tb;
   wire intr_tpm_rdfifo_cmd_end;
   wire intr_tpm_rdfifo_drop;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   // Memory configuration signals. These signals are currently driven in:
   // spi_device_ram_cfg_vseq. They are connected here to avoid a warning
   prim_ram_1r1w_pkg::ram_1r1w_cfg_req_t  ram_cfg_sys2spi;
@@ -54,12 +51,6 @@ module tb;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(.pins(interrupts));
 
   wire [3:0] sio, sio_pass;
@@ -67,6 +58,7 @@ module tb;
   spi_if  spi_if_pass(.rst_n(rst_n), .sio(sio_pass));
 
   `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut
   spi_device #(

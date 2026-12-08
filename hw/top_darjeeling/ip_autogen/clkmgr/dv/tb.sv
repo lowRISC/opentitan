@@ -47,15 +47,7 @@ module tb;
     .rst_n(rst_root_io_n)
   );
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // The clkmgr interface.
   clkmgr_if clkmgr_if (

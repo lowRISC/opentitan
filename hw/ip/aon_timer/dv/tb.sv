@@ -23,20 +23,13 @@ module tb;
   wire                          wkup_req, rst_req;
   wire                          sleep;
   racl_policy_vec_t             racl_policies;
-  wire tlul_pkg::tl_h2d_t       tl_h2d;
-  wire tlul_pkg::tl_d2h_t       tl_d2h;
 
   assign racl_policies = 0;
 
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
+
   clk_rst_if fast_clk_rst_if(.clk(clk),     .rst_n(rst_n));
   clk_rst_if aon_clk_rst_if (.clk(clk_aon), .rst_n(rst_aon_n));
-
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
 
   // An input to the DUT that shows whether the CPU is enabled. Rather than wire up an interface
   // with an lc_tx_t member, we expose lc_escalate_en as a single bit and translate it to the right

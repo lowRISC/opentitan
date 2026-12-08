@@ -22,9 +22,6 @@ module tb;
   kmac_pkg::app_req_t [NUM_APP_INTF-1:0] app_req;
   kmac_pkg::app_rsp_t [NUM_APP_INTF-1:0] app_rsp;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   default clocking @(posedge clk); endclocking
   default disable iff !rst_n;
@@ -34,12 +31,7 @@ module tb;
 
   pins_if #(NUM_MAX_INTERRUPTS)  intr_if(interrupts);
 
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   key_sideload_if sideload_if(
     .clk_i        (clk),

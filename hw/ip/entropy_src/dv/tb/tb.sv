@@ -26,19 +26,11 @@ module tb;
   wire csrng_rst_n;
 
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
-  wire tlul_pkg::tl_h2d_t       tl_h2d;
-  wire tlul_pkg::tl_d2h_t       tl_d2h;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   clk_rst_if csrng_rst_if(.clk(), .rst_n(csrng_rst_n));
   pins_if#(NUM_MAX_INTERRUPTS) intr_if(interrupts);
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
   push_pull_if#(.HostDataWidth(`RNG_BUS_WIDTH))
       rng_if(.clk(clk), .rst_n(csrng_rst_n));
   push_pull_if#(.HostDataWidth(entropy_src_pkg::FIPS_CSRNG_BUS_WIDTH))
@@ -46,6 +38,7 @@ module tb;
   entropy_src_xht_if xht_if(.clk(clk), .rst_n(rst_n));
 
   `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut
   entropy_src #(
