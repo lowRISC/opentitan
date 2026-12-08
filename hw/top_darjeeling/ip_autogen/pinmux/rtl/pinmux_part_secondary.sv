@@ -14,13 +14,15 @@ module pinmux_part_secondary
   input rst_ni,
 
   // Muxed Peripheral side
-  input        [NMioPeriphOut-1:0] periph_to_mio_i,
-  input        [NMioPeriphOut-1:0] periph_to_mio_oe_i,
+  input  logic [NMioPeriphOut-1:0] periph_to_mio_i,
+  input  logic [NMioPeriphOut-1:0] periph_to_mio_oe_i,
   output logic [NMioPeriphIn-1:0]  mio_to_periph_o,
+
   // Dedicated Peripheral side
-  input        [NDioPads-1:0]      periph_to_dio_i,
-  input        [NDioPads-1:0]      periph_to_dio_oe_i,
-  output logic [NDioPads-1:0]      dio_to_periph_o,
+  input  logic [NDioPads-1:0] periph_to_dio_i,
+  input  logic [NDioPads-1:0] periph_to_dio_oe_i,
+  output logic [NDioPads-1:0] dio_to_periph_o,
+
   // Intra-IP connections
   input  p2s_t p2s_i,
   output s2p_t s2p_o
