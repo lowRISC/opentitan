@@ -17,6 +17,10 @@ class kmac_common_vseq extends kmac_base_vseq;
     if (common_seq_type inside {"shadow_reg_errors", "shadow_reg_errors_with_csr_rw"}) begin
       csr_excl_item csr_excl = ral.get_excl_item();
 
+      // shadow_reg_wr() writes `entropy_seed` for the PRNG reseed, so keep it out of the parallel
+      // CSR accesses.
+      csr_excl.add_excl(ral.entropy_seed.get_full_name(), CsrExclAll, CsrRwTest);
+
       // When masking is enabled, shadow storage fatal error might cause req to drop without ack.
       if (cfg.disable_reqack_assertions_vif != null) cfg.disable_reqack_assertions_vif.drive(1);
       $assertoff(0, "tb.edn_if[0].ReqHighUntilAck_A");
@@ -53,6 +57,33 @@ class kmac_common_vseq extends kmac_base_vseq;
       ral.entropy_cfg_regwen.entropy_cfg_regwen.set_lockable_flds_access(.lock(1));
     end
   endfunction
+
+  // With masking, the first clear of Entropy Boot Mode after reset starts a PRNG reseed, during
+  // which `entropy_cfg_regwen` reads 0 and `entropy_cfg_shadowed` ignores writes. If this write
+  // commits that clear, provide the seed in software mode and wait for the reseed to finish.
+  virtual task shadow_reg_wr(dv_base_reg    csr,
+                             uvm_reg_data_t wdata,
+                             bit            en_shadow_wr = 1,
+                             bit            predict = 1);
+    bit boot_mode = `gmv(ral.entropy_cfg_shadowed.entropy_boot_mode);
+
+    super.shadow_reg_wr(csr, wdata, en_shadow_wr, predict);
+    if (cfg.enable_masking && boot_mode && !`gmv(ral.entropy_cfg_shadowed.entropy_boot_mode)) begin
+      string alert_name = csr.get_update_err_alert_name();
+
+      // The wait can outlast an alert handshake, so check now that a write without an update error
+      // raised no alert.
+      if (!csr.get_shadow_update_err()) begin
+        `DV_CHECK_EQ(cfg.m_alert_agent_cfgs[alert_name].vif.get_alert(), 0,
+                     $sformatf("Unexpected alert: %s fired", alert_name))
+      end
+      if (`gmv(ral.entropy_cfg_shadowed.entropy_mode) == EntropyModeSw) begin
+        csr_spinwait(.ptr(ral.status.entropy_reseeding), .exp_data(1));
+        provide_sw_entropy();
+      end
+      csr_spinwait(.ptr(ral.status.entropy_ready), .exp_data(1));
+    end
+  endtask
 
   virtual task check_tl_intg_error_response();
     // A TL integrity error is fatal, so `cfg_regwen` and `entropy_cfg_regwen` read 0. They are `RO`
