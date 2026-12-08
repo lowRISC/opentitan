@@ -1432,6 +1432,7 @@
 
       // LC function control signal broadcast
       'lc_ctrl.lc_dft_en'          : ['pinmux.lc_dft_en',
+                                      'pinmux.lc_boundary_scan_en',
                                       'ast.lc_dft_en',
                                       'pwrmgr.lc_dft_en',
                                       'rv_dm.lc_dft_en'
@@ -2025,6 +2026,8 @@
     enable_strap_sampling: true
     // RRAM TAP, enabled on the TAP strap value 0 by the RRAM_JTAG_SEL register
     enable_rram_tap: true
+    // Enable the boundary scan bypass so the relevant logic can reside in PD MAIN instead of PD AON.
+    enable_boundary_scan_bypass: true
   },
 
   // Implementation targets.

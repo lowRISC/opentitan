@@ -715,6 +715,12 @@ package pinmux_pkg;
   } p2s_t;
 
   typedef struct packed {
+    // Boundary scan bypass
+    logic      [NumIOs-1:0] bs_bypass_en;
+    logic      [NumIOs-1:0] bs_bypass_out;
+    logic      [NumIOs-1:0] bs_bypass_oe;
+    pad_attr_t [NumIOs-1:0] bs_bypass_attr;
+
     logic [NMioPeriphOut-1:0] periph_data;
     logic [NMioPeriphOut-1:0] periph_oe;
     logic [NMioPads-1:0] pad_data;

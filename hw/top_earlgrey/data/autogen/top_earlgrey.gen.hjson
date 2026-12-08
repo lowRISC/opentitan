@@ -5877,6 +5877,7 @@
           name: TargetCfg
           desc: Target specific pinmux configuration.
           type: pinmux_pkg::target_cfg_t
+          partition: both
           default: pinmux_pkg::DefaultTargetCfg
           local: "false"
           expose: "true"
@@ -6347,6 +6348,25 @@
           index: -1
           external: true
           conn_type: false
+        }
+        {
+          name: lc_boundary_scan_en
+          desc:
+            '''
+            Life cycle qualifier of the boundary scan bypass enables.
+            Should be connected to the life cycle DFT enable.
+            '''
+          struct: lc_tx
+          package: lc_ctrl_pkg
+          type: uni
+          act: rcv
+          width: 1
+          default: lc_ctrl_pkg::Off
+          partition: secondary
+          inst_name: pinmux
+          domain: Main
+          top_signame: lc_ctrl_lc_dft_en
+          index: -1
         }
         {
           name: p2s
@@ -13670,6 +13690,7 @@
       lc_ctrl.lc_dft_en:
       [
         pinmux.lc_dft_en
+        pinmux.lc_boundary_scan_en
         ast.lc_dft_en
         pwrmgr.lc_dft_en
         rv_dm.lc_dft_en
@@ -18701,6 +18722,7 @@
     enable_usb_wakeup: true
     enable_strap_sampling: true
     enable_rram_tap: true
+    enable_boundary_scan_bypass: true
     ios:
     [
       {
@@ -30274,6 +30296,25 @@
         index: -1
         external: true
         conn_type: false
+      }
+      {
+        name: lc_boundary_scan_en
+        desc:
+          '''
+          Life cycle qualifier of the boundary scan bypass enables.
+          Should be connected to the life cycle DFT enable.
+          '''
+        struct: lc_tx
+        package: lc_ctrl_pkg
+        type: uni
+        act: rcv
+        width: 1
+        default: lc_ctrl_pkg::Off
+        partition: secondary
+        inst_name: pinmux
+        domain: Main
+        top_signame: lc_ctrl_lc_dft_en
+        index: -1
       }
       {
         name: p2s

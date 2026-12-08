@@ -381,6 +381,7 @@ module top_earlgrey #(
   .UsbdevRcvrWakeTimeUs(UsbdevRcvrWakeTimeUs),
   .SecRstmgrCheck(SecRstmgrCheck),
   .SecRstmgrMaxSyncDelay(SecRstmgrMaxSyncDelay),
+  .PinmuxTargetCfg(PinmuxTargetCfg),
   .SecRramCtrlScrambleEn(SecRramCtrlScrambleEn),
   .RramCtrlWrFifoDepth(RramCtrlWrFifoDepth),
   .RramCtrlRdFifoDepth(RramCtrlRdFifoDepth),

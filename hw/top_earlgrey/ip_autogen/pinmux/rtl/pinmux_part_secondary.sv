@@ -8,8 +8,13 @@
 module pinmux_part_secondary
   import pinmux_pkg::*;
   import pinmux_reg_pkg::*;
+  import prim_pad_wrapper_pkg::*;
+#(
+  // Target-specific pinmux configuration passed down from the
+  // target-specific top-level.
+  parameter target_cfg_t TargetCfg = DefaultTargetCfg
+)
 (
-  // clk and rst are unused but topgen requires each partition to have a clock and reset.
   input clk_i,
   input rst_ni,
 
@@ -22,6 +27,10 @@ module pinmux_part_secondary
   input  logic [NDioPads-1:0] periph_to_dio_i,
   input  logic [NDioPads-1:0] periph_to_dio_oe_i,
   output logic [NDioPads-1:0] dio_to_periph_o,
+
+  // LC qualifier for boundary scan bypass
+  // SEC_CM: LC_BOUNDARY_SCAN_EN.INTERSIG.MUBI
+  input  lc_ctrl_pkg::lc_tx_t lc_boundary_scan_en_i,
 
   // Intra-IP connections
   input  p2s_t p2s_i,
@@ -111,6 +120,91 @@ module pinmux_part_secondary
   assign s2p_o.periph_to_dio    = periph_to_dio_i;
   assign s2p_o.periph_to_dio_oe = periph_to_dio_oe_i;
 
+  ///////////////////////////////
+  // DFT: Boundary scan bypass //
+  ///////////////////////////////
+  // Instantiate buffers so DFT can hook up the signals. In open-source we tie-off the signals and
+  // disable the bypass. The enables are additionally gated such that the bypass can only be
+  // enabled in life cycle states with DFT enabled.
+  // Integration note:
+  // The enable signals must be isolated to zero and the reset values driving the enable signals
+  // must also be zero. The pwrmgr releases the clamp before the MAIN resets are released. So the
+  // DFT-inserted drivers must be reset to 0 by the MAIN reset, or they can drive the pads at
+  // power-up or wakeup.
+  lc_ctrl_pkg::lc_tx_t [0:0] lc_boundary_scan_en;
+  prim_lc_sync #(
+    .NumCopies(1)
+  ) u_prim_lc_sync_boundary_scan_en (
+    .clk_i,
+    .rst_ni,
+    .lc_en_i(lc_boundary_scan_en_i),
+    .lc_en_o(lc_boundary_scan_en)
+  );
+
+  logic bs_bypass_en;
+  assign bs_bypass_en = lc_ctrl_pkg::lc_tx_test_true_strict(lc_boundary_scan_en[0]);
+
+  logic      [NumIOs-1:0] bs_bypass_en_gated;
+  logic      [NumIOs-1:0] bs_bypass_out_buf;
+  logic      [NumIOs-1:0] bs_bypass_oe_buf;
+  pad_attr_t [NumIOs-1:0] bs_bypass_attr_buf;
+
+  for (genvar io = 0; io < NumIOs; io++) begin : gen_bs_bypass_buf
+    pad_attr_t attr_raw;
+    pad_attr_t warl_mask;
+
+    prim_and2 #(
+      .Width(1)
+    ) u_prim_and2_bs_bypass_en (
+      .in0_i(1'b0), // DFT hook
+      .in1_i(bs_bypass_en),
+      .out_o(bs_bypass_en_gated[io])
+    );
+
+    prim_buf #(
+      .Width(1)
+    ) u_prim_buf_bs_bypass_out (
+      .in_i(1'b0), // DFT hook
+      .out_o(bs_bypass_out_buf[io])
+    );
+
+    prim_buf #(
+      .Width(1)
+    ) u_prim_buf_bs_bypass_oe (
+      .in_i(1'b0), // DFT hook
+      .out_o(bs_bypass_oe_buf[io])
+    );
+
+    prim_buf #(
+      .Width($bits(pad_attr_t))
+    ) u_prim_buf_bs_bypass_attr (
+      .in_i('0), // DFT hook
+      .out_o(attr_raw)
+    );
+
+    if (io < NMioPads) begin : gen_mio_warl
+      prim_pad_attr #(
+        .PadType(TargetCfg.mio_pad_type[io])
+      ) u_prim_pad_attr (
+        .attr_warl_o(warl_mask)
+      );
+    end else begin : gen_dio_warl
+      prim_pad_attr #(
+        .PadType(TargetCfg.dio_pad_type[io - NMioPads])
+      ) u_prim_pad_attr (
+        .attr_warl_o(warl_mask)
+      );
+    end
+
+    // Filter out unused pad attributes before the PD boundary.
+    assign bs_bypass_attr_buf[io] = attr_raw & warl_mask;
+  end
+
+  assign s2p_o.bs_bypass_en   = bs_bypass_en_gated;
+  assign s2p_o.bs_bypass_out  = bs_bypass_out_buf;
+  assign s2p_o.bs_bypass_oe   = bs_bypass_oe_buf;
+  assign s2p_o.bs_bypass_attr = bs_bypass_attr_buf;
+
   ///////////////////////////
   // Unused reg2hw signals //
   ///////////////////////////
@@ -132,10 +226,5 @@ module pinmux_part_secondary
     p2s_i.reg2hw.wkup_detector_padsel,
     p2s_i.reg2hw.wkup_cause
   };
-
-  logic unused_clk;
-  logic unused_rst_n;
-  assign unused_clk   = clk_i;
-  assign unused_rst_n = rst_ni;
 
 endmodule

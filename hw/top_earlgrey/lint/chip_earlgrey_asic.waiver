@@ -47,6 +47,14 @@ waive -rules {CLOCK_USE} -location {pinmux_part_primary.sv} \
       -regexp {'hw2reg.mio_pad_attr\[40\].pull_select.d' is connected to 'pinmux_reg_top' port 'hw2reg.mio_pad_attr\[40\].pull_select.d', and used as a clock} \
       -comment "MioPadIoc6 at index 40 may serve as an external clock input. The pull_select signal impacts the value of the pad simulation model."
 
+waive -rules {CLOCK_MUX} -location {pinmux_part_primary.sv} \
+      -regexp {Clock 'attr_from_bs_bypass\[40\].pull_select' is driven by a multiplexer here, used as a clock} \
+      -comment "MioPadIoc6 at index 40 may serve as an external clock input. The pull_select signal impacts the value of the pad simulation model. The boundary scan bypass mux only switches in DFT mode."
+
+waive -rules {CLOCK_DRIVER} -location {pinmux_part_secondary.sv} \
+      -regexp {'bs_bypass_attr_buf\[40\].pull_select' is driven here, and used as a clock} \
+      -comment "MioPadIoc6 at index 40 may serve as an external clock input. The pull_select signal impacts the value of the pad simulation model. The boundary scan bypass only drives it in DFT mode."
+
 # See https://github.com/lowRISC/opentitan/issues/15674
 waive -rules {LHS_TOO_SHORT} -location {aes_prng_masking.sv} \
       -regexp {Bitlength mismatch between 'unused_assert_static_lint_error' length 1 and 'AesSecAllowForcingMasksNonDefault'\(1'b1\)' length 2} \
