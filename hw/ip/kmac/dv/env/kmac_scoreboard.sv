@@ -1389,6 +1389,22 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     fifo_empty_status = ral.status.fifo_empty.get_reset();
     fifo_full_status  = ral.status.fifo_full.get_reset();
     intr_fifo_empty   = ral.intr_state.fifo_empty.get_reset();
+
+    // Since the reset, the message FIFO has not been full and SW has not written CmdProcess
+    fifo_full_detected    = 0;
+    cmd_process_triggered = 0;
+
+    // A manual squeeze stops at the reset, so check STATUS.sha3_squeeze again
+    status_mask[KmacStatusSha3Squeeze] = 0;
+
+    // CFG_SHADOWED and KEY_LEN are back at their reset values
+    kmac_en              = ral.cfg_shadowed.kmac_en.get_reset();
+    entropy_fast_process = ral.cfg_shadowed.entropy_fast_process.get_reset();
+    sideload_en          = ral.cfg_shadowed.sideload.get_reset();
+    hash_mode            = sha3_pkg::sha3_mode_e'(ral.cfg_shadowed.mode.get_reset());
+    strength_csr         = sha3_pkg::keccak_strength_e'(ral.cfg_shadowed.kstrength.get_reset());
+    strength             = strength_csr;
+    key_len              = key_len_e'(ral.key_len.get_reset());
   endfunction
 
   // This function should be called to reset internal state to prepare for a new hash operation
