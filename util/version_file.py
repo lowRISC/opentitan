@@ -12,7 +12,7 @@ class VersionInformation():
         """
         Parse a bazel version file and store a dictionary of the values.
         If `path` is None, an empty dictionary will be created.
-        If an error occurs during parsing, an exception is raised.
+        If the file cannot be read or parsed, the program exits with an error.
         """
         self.version_stamp = {}
         if path is None:
@@ -22,7 +22,7 @@ class VersionInformation():
                 for line in f:
                     k, v = line.strip().split(' ', 1)
                     self.version_stamp[k] = v
-        except ValueError:
+        except (OSError, ValueError):
             raise SystemExit(sys.exc_info()[1])
 
     def scm_version(self, default: Union[str, None] = None) -> Union[str, None]:
