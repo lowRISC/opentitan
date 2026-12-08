@@ -4,6 +4,7 @@
 
 #include "hw/ip/aes/model/aes_modes.h"
 #include "hw/top/dt/api.h"  // Generated
+#include "sw/device/lib/base/csr.h"
 #include "sw/device/lib/base/math.h"
 #include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/dif/dif_adc_ctrl.h"
@@ -22,6 +23,7 @@
 #include "sw/device/lib/dif/dif_spi_device.h"
 #include "sw/device/lib/dif/dif_spi_host.h"
 #include "sw/device/lib/dif/dif_uart.h"
+#include "sw/device/lib/runtime/hart.h"
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/testing/aes_testutils.h"
 #include "sw/device/lib/testing/alert_handler_testutils.h"
@@ -930,10 +932,12 @@ static void comms_data_load_task(void *task_parameters) {
   OTTF_TASK_DELETE_SELF_OR_DIE;
 }
 
-// Block until CSRNG is ready to accept the next command.
+// Block until CSRNG is ready to accept the next command. Flush the Ibex
+// instruction cache while waiting.
 static void csrng_wait_ready(void) {
   while (!mmio_region_get_bit32(csrng.base_addr, CSRNG_SW_CMD_STS_REG_OFFSET,
                                 CSRNG_SW_CMD_STS_CMD_RDY_BIT)) {
+    icache_invalidate();
   }
 }
 
@@ -1012,6 +1016,7 @@ static void max_power(void) {
   while (mmio_region_read32(adc_ctrl.base_addr,
                             ADC_CTRL_ADC_FSM_STATE_REG_OFFSET) ==
          ADC_CTRL_ADC_FSM_STATE_STATE_VALUE_PWRDN) {
+    icache_invalidate();
   }
 
   // Enable SPI host (1).
@@ -1051,10 +1056,11 @@ static void max_power(void) {
   // before GPIO pin IOB8 is toggled.
 
   // Wait for HMAC to complete, as this is the fastest block that does not run
-  // continuously.
+  // continuously. Keep flushing the Ibex instruction cache while waiting.
   while (!mmio_region_get_bit32(hmac.base_addr, HMAC_INTR_STATE_REG_OFFSET,
-                                HMAC_INTR_STATE_HMAC_DONE_BIT))
-    ;
+                                HMAC_INTR_STATE_HMAC_DONE_BIT)) {
+    icache_invalidate();
+  }
 
   // Toggle GPIO pin to indicate we are out of max power consumption epoch.
   mmio_region_write32(gpio.base_addr, GPIO_MASKED_OUT_UPPER_REG_OFFSET,
@@ -1190,6 +1196,8 @@ bool test_main(void) {
   // Enable the max power indicator pin.
   CHECK_DIF_OK(
       dif_gpio_output_set_enabled(&gpio, kMaxPowerGpioPin, kDifToggleEnabled));
+  // Enable the Ibex instruction cache (CPUCTRL.ICACHE_ENABLE).
+  CSR_SET_BITS(CSR_REG_CPUCTRL, 1);
   configure_adc_ctrl_to_continuously_sample();
   configure_entropy_complex();
   configure_otbn();
