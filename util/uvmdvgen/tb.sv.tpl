@@ -24,18 +24,9 @@ module tb;
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
 
 % if is_cip:
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
 % if has_interrupts:
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
 % endif
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
 % endif
 % for agent in env_agents:
   ${agent}_if ${agent}_if();
@@ -47,6 +38,9 @@ module tb;
 % if num_edn:
   // edn_clk, edn_rst_n and edn_if are defined and driven in below macro
   `DV_EDN_IF_CONNECT
+% endif
+% if is_cip:
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 % endif
 
   // dut

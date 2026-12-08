@@ -30,9 +30,6 @@ module tb;
   wire kmac_pkg::app_req_t otbn_req;
   wire kmac_pkg::app_rsp_t otbn_rsp;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   // Operation done interrupt from keymgr_dpe
   wire                          intr_op_done;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
@@ -50,12 +47,6 @@ module tb;
   // For now, instantiate KMAC interface as OTBN until we get a new HKDF agent. Tracked in #32188.
   kmac_app_if     otbn_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
   for (genvar k = 0; k < NumAlerts; k++) begin : gen_alert_if
     alert_if alert_if (
       .clk      (clk),
@@ -64,6 +55,8 @@ module tb;
       .alert_rx (alert_rx[k])
     );
   end
+
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   clk_rst_if      edn_clk_rst_if (.clk(edn_clk), .rst_n(edn_rst_n));
   push_pull_if #(.DeviceDataWidth(EDN_DATA_WIDTH)) edn_if (.clk(edn_clk), .rst_n(edn_rst_n));

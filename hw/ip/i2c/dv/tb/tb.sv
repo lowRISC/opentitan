@@ -32,9 +32,6 @@ module tb;
   wire intr_host_timeout;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   wire cio_scl;
   wire cio_sda;
   wire cio_scl_en;
@@ -46,13 +43,6 @@ module tb;
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
-
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
 
   wire scl, sda;
   i2c_if i2c_if(
@@ -82,6 +72,8 @@ module tb;
 
   // clk and rst_n is used for alert_if in `DV_ALERT_IF_CONNECT
   `DV_ALERT_IF_CONNECT()
+
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut
   i2c dut (

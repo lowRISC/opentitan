@@ -27,20 +27,12 @@ module tb;
   wire [PWM_NUM_CHANNELS-1:0] cio_pwm;
   wire [PWM_NUM_CHANNELS-1:0] cio_pwm_en;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   clk_rst_if clk_rst_core_if(.clk(clk_core), .rst_n(rst_core_n));
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
 
   `DV_ALERT_IF_CONNECT()
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut
   ${module_instance_name} dut (

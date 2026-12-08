@@ -279,16 +279,8 @@ interface chip_if;
   // The lc reset of rv_dm. The primary partition outputs it as a single variant.
   wire dmi_rst_n = `RSTMGR_HIER.resets_o.rst_lc_n;
 
-  wire tlul_pkg::tl_h2d_t dmi_tl_h2d;
-  wire tlul_pkg::tl_d2h_t dmi_tl_d2h;
-
   clk_rst_if dmi_clk_rst_if(.clk(dmi_clk), .rst_n(dmi_rst_n));
-  tl_if dmi_tl_if (
-    .clk  (dmi_clk),
-    .rst_n(dmi_rst_n),
-    .h2d  (dmi_tl_h2d),
-    .d2h  (dmi_tl_d2h)
-  );
+  `INSTANTIATE_TL_IF(dmi, dmi_clk, dmi_rst_n)
 
   function automatic void configure_jtag_dmi(bit use_jtag_dmi);
 `ifndef GATE_LEVEL
@@ -682,15 +674,7 @@ interface chip_if;
   // 3. The TL agent interface takes over the tl_d interface on the adapter.
   bit stub_cpu;
 
-  wire tlul_pkg::tl_h2d_t cpu_d_tl_h2d;
-  wire tlul_pkg::tl_d2h_t cpu_d_tl_d2h;
-
-  tl_if cpu_d_tl_if (
-    .clk  (cpu_clk),
-    .rst_n(cpu_rst_n),
-    .h2d  (cpu_d_tl_h2d),
-    .d2h  (cpu_d_tl_d2h)
-  );
+  `INSTANTIATE_TL_IF(cpu_d, cpu_clk, cpu_rst_n)
 
 `ifndef GATE_LEVEL
   initial begin

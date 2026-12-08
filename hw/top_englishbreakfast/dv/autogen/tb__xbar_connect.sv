@@ -38,205 +38,33 @@ clk_rst_if clk_rst_if_usb(.clk(clk_usb), .rst_n(rst_n));
 wire clk_io_div4;
 clk_rst_if clk_rst_if_io_div4(.clk(clk_io_div4), .rst_n(rst_n));
 
-// Wires for TL connections to hosts
-wire tlul_pkg::tl_h2d_t rv_core_ibex__corei_tl_h2d;
-wire tlul_pkg::tl_d2h_t rv_core_ibex__corei_tl_d2h;
-wire tlul_pkg::tl_h2d_t rv_core_ibex__cored_tl_h2d;
-wire tlul_pkg::tl_d2h_t rv_core_ibex__cored_tl_d2h;
+// Interfaces for TL connections to hosts
+`INSTANTIATE_TL_IF(rv_core_ibex__corei, clk_main, rst_n)
+`INSTANTIATE_TL_IF(rv_core_ibex__cored, clk_main, rst_n)
 
-// Interfaces tracking TL connections to hosts
-tl_if rv_core_ibex__corei_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (rv_core_ibex__corei_tl_h2d),
-  .d2h  (rv_core_ibex__corei_tl_d2h)
-);
-tl_if rv_core_ibex__cored_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (rv_core_ibex__cored_tl_h2d),
-  .d2h  (rv_core_ibex__cored_tl_d2h)
-);
-
-// Wires for TL connections to devices
-wire tlul_pkg::tl_h2d_t rom_ctrl__rom_tl_h2d;
-wire tlul_pkg::tl_d2h_t rom_ctrl__rom_tl_d2h;
-wire tlul_pkg::tl_h2d_t rom_ctrl__regs_tl_h2d;
-wire tlul_pkg::tl_d2h_t rom_ctrl__regs_tl_d2h;
-wire tlul_pkg::tl_h2d_t flash_ctrl__core_tl_h2d;
-wire tlul_pkg::tl_d2h_t flash_ctrl__core_tl_d2h;
-wire tlul_pkg::tl_h2d_t flash_ctrl__prim_tl_h2d;
-wire tlul_pkg::tl_d2h_t flash_ctrl__prim_tl_d2h;
-wire tlul_pkg::tl_h2d_t flash_ctrl__mem_tl_h2d;
-wire tlul_pkg::tl_d2h_t flash_ctrl__mem_tl_d2h;
-wire tlul_pkg::tl_h2d_t aes_tl_h2d;
-wire tlul_pkg::tl_d2h_t aes_tl_d2h;
-wire tlul_pkg::tl_h2d_t rv_plic_tl_h2d;
-wire tlul_pkg::tl_d2h_t rv_plic_tl_d2h;
-wire tlul_pkg::tl_h2d_t rv_core_ibex__cfg_tl_h2d;
-wire tlul_pkg::tl_d2h_t rv_core_ibex__cfg_tl_d2h;
-wire tlul_pkg::tl_h2d_t sram_ctrl_main__regs_tl_h2d;
-wire tlul_pkg::tl_d2h_t sram_ctrl_main__regs_tl_d2h;
-wire tlul_pkg::tl_h2d_t sram_ctrl_main__ram_tl_h2d;
-wire tlul_pkg::tl_d2h_t sram_ctrl_main__ram_tl_d2h;
-wire tlul_pkg::tl_h2d_t uart0_tl_h2d;
-wire tlul_pkg::tl_d2h_t uart0_tl_d2h;
-wire tlul_pkg::tl_h2d_t uart1_tl_h2d;
-wire tlul_pkg::tl_d2h_t uart1_tl_d2h;
-wire tlul_pkg::tl_h2d_t gpio0_tl_h2d;
-wire tlul_pkg::tl_d2h_t gpio0_tl_d2h;
-wire tlul_pkg::tl_h2d_t spi_device_tl_h2d;
-wire tlul_pkg::tl_d2h_t spi_device_tl_d2h;
-wire tlul_pkg::tl_h2d_t spi_host0_tl_h2d;
-wire tlul_pkg::tl_d2h_t spi_host0_tl_d2h;
-wire tlul_pkg::tl_h2d_t rv_timer_tl_h2d;
-wire tlul_pkg::tl_d2h_t rv_timer_tl_d2h;
-wire tlul_pkg::tl_h2d_t usbdev_tl_h2d;
-wire tlul_pkg::tl_d2h_t usbdev_tl_d2h;
-wire tlul_pkg::tl_h2d_t pwrmgr_tl_h2d;
-wire tlul_pkg::tl_d2h_t pwrmgr_tl_d2h;
-wire tlul_pkg::tl_h2d_t rstmgr_tl_h2d;
-wire tlul_pkg::tl_d2h_t rstmgr_tl_d2h;
-wire tlul_pkg::tl_h2d_t clkmgr_tl_h2d;
-wire tlul_pkg::tl_d2h_t clkmgr_tl_d2h;
-wire tlul_pkg::tl_h2d_t pinmux_tl_h2d;
-wire tlul_pkg::tl_d2h_t pinmux_tl_d2h;
-wire tlul_pkg::tl_h2d_t ast_tl_h2d;
-wire tlul_pkg::tl_d2h_t ast_tl_d2h;
-
-// Interfaces tracking TL connections to devices
-tl_if rom_ctrl__rom_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (rom_ctrl__rom_tl_h2d),
-  .d2h  (rom_ctrl__rom_tl_d2h)
-);
-tl_if rom_ctrl__regs_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (rom_ctrl__regs_tl_h2d),
-  .d2h  (rom_ctrl__regs_tl_d2h)
-);
-tl_if flash_ctrl__core_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (flash_ctrl__core_tl_h2d),
-  .d2h  (flash_ctrl__core_tl_d2h)
-);
-tl_if flash_ctrl__prim_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (flash_ctrl__prim_tl_h2d),
-  .d2h  (flash_ctrl__prim_tl_d2h)
-);
-tl_if flash_ctrl__mem_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (flash_ctrl__mem_tl_h2d),
-  .d2h  (flash_ctrl__mem_tl_d2h)
-);
-tl_if aes_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (aes_tl_h2d),
-  .d2h  (aes_tl_d2h)
-);
-tl_if rv_plic_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (rv_plic_tl_h2d),
-  .d2h  (rv_plic_tl_d2h)
-);
-tl_if rv_core_ibex__cfg_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (rv_core_ibex__cfg_tl_h2d),
-  .d2h  (rv_core_ibex__cfg_tl_d2h)
-);
-tl_if sram_ctrl_main__regs_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (sram_ctrl_main__regs_tl_h2d),
-  .d2h  (sram_ctrl_main__regs_tl_d2h)
-);
-tl_if sram_ctrl_main__ram_tl_if (
-  .clk  (clk_main),
-  .rst_n(rst_n),
-  .h2d  (sram_ctrl_main__ram_tl_h2d),
-  .d2h  (sram_ctrl_main__ram_tl_d2h)
-);
-tl_if uart0_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (uart0_tl_h2d),
-  .d2h  (uart0_tl_d2h)
-);
-tl_if uart1_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (uart1_tl_h2d),
-  .d2h  (uart1_tl_d2h)
-);
-tl_if gpio0_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (gpio0_tl_h2d),
-  .d2h  (gpio0_tl_d2h)
-);
-tl_if spi_device_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (spi_device_tl_h2d),
-  .d2h  (spi_device_tl_d2h)
-);
-tl_if spi_host0_tl_if (
-  .clk  (clk_io),
-  .rst_n(rst_n),
-  .h2d  (spi_host0_tl_h2d),
-  .d2h  (spi_host0_tl_d2h)
-);
-tl_if rv_timer_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (rv_timer_tl_h2d),
-  .d2h  (rv_timer_tl_d2h)
-);
-tl_if usbdev_tl_if (
-  .clk  (clk_usb),
-  .rst_n(rst_n),
-  .h2d  (usbdev_tl_h2d),
-  .d2h  (usbdev_tl_d2h)
-);
-tl_if pwrmgr_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (pwrmgr_tl_h2d),
-  .d2h  (pwrmgr_tl_d2h)
-);
-tl_if rstmgr_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (rstmgr_tl_h2d),
-  .d2h  (rstmgr_tl_d2h)
-);
-tl_if clkmgr_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (clkmgr_tl_h2d),
-  .d2h  (clkmgr_tl_d2h)
-);
-tl_if pinmux_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (pinmux_tl_h2d),
-  .d2h  (pinmux_tl_d2h)
-);
-tl_if ast_tl_if (
-  .clk  (clk_io_div4),
-  .rst_n(rst_n),
-  .h2d  (ast_tl_h2d),
-  .d2h  (ast_tl_d2h)
-);
+// Interfaces for TL connections to devices
+`INSTANTIATE_TL_IF(rom_ctrl__rom, clk_main, rst_n)
+`INSTANTIATE_TL_IF(rom_ctrl__regs, clk_main, rst_n)
+`INSTANTIATE_TL_IF(flash_ctrl__core, clk_main, rst_n)
+`INSTANTIATE_TL_IF(flash_ctrl__prim, clk_main, rst_n)
+`INSTANTIATE_TL_IF(flash_ctrl__mem, clk_main, rst_n)
+`INSTANTIATE_TL_IF(aes, clk_main, rst_n)
+`INSTANTIATE_TL_IF(rv_plic, clk_main, rst_n)
+`INSTANTIATE_TL_IF(rv_core_ibex__cfg, clk_main, rst_n)
+`INSTANTIATE_TL_IF(sram_ctrl_main__regs, clk_main, rst_n)
+`INSTANTIATE_TL_IF(sram_ctrl_main__ram, clk_main, rst_n)
+`INSTANTIATE_TL_IF(uart0, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(uart1, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(gpio0, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(spi_device, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(spi_host0, clk_io, rst_n)
+`INSTANTIATE_TL_IF(rv_timer, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(usbdev, clk_usb, rst_n)
+`INSTANTIATE_TL_IF(pwrmgr, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(rstmgr, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(clkmgr, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(pinmux, clk_io_div4, rst_n)
+`INSTANTIATE_TL_IF(ast, clk_io_div4, rst_n)
 
 initial begin
   wait (xbar_mode !== 1'bx);

@@ -42,9 +42,6 @@ module tb;
 
   ast_pkg::ast_obs_ctrl_t obs_ctrl;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d, eflash_tl_h2d, prim_tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h, eflash_tl_d2h, prim_tl_d2h;
-
   // interfaces
   clk_rst_if clk_rst_if (
     .clk  (clk),
@@ -55,24 +52,6 @@ module tb;
     .rst_shadowed_n(rst_shadowed_n)
   );
   pins_if #(NUM_MAX_INTERRUPTS) intr_if (interrupts);
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
-  tl_if eflash_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (eflash_tl_h2d),
-    .d2h  (eflash_tl_d2h)
-  );
-  tl_if prim_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (prim_tl_h2d),
-    .d2h  (prim_tl_d2h)
-  );
   flash_ctrl_if flash_ctrl_if (
     .clk  (clk),
     .rst_n(rst_n)
@@ -81,6 +60,10 @@ module tb;
     .clk  (clk),
     .rst_n(rst_n)
   );
+
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
+  `INSTANTIATE_TL_IF(eflash, clk, rst_n)
+  `INSTANTIATE_TL_IF(prim,   clk, rst_n)
 
   `define FLASH_DEVICE_HIER tb.dut.u_eflash.u_flash
   assign fpp_if.req = `FLASH_DEVICE_HIER.flash_req_i;

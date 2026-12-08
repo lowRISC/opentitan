@@ -19,23 +19,16 @@ module tb;
   wire [NUM_MAX_ESC_SEV-1:0]    esc_en;
   wire [NUM_CRASHDUMP-1:0]      crashdump;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   rst_shadowed_if rst_shadowed_if(.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
   pins_if #(NUM_CRASHDUMP) crashdump_if(crashdump);
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
   alert_handler_if alert_handler_if(.clk(clk), .rst_n(rst_n));
   esc_if       esc_device_if [NUM_ESCS](.clk(clk), .rst_n(rst_n));
   esc_probe_if probe_if[NUM_ESCS](.clk(clk), .rst_n(rst_n));
+
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // dut signals
   wire prim_alert_pkg::alert_rx_t [NUM_ALERTS-1:0] alert_rx;

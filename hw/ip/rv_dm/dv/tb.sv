@@ -17,33 +17,12 @@ module tb;
   wire clk, rst_n, clk_lc, rst_lc_n;
   wire jtag_tdo_oe;
 
-  wire tlul_pkg::tl_h2d_t regs_tl_h2d, mem_tl_h2d, sba_tl_h2d;
-  wire tlul_pkg::tl_d2h_t regs_tl_d2h, mem_tl_d2h, sba_tl_d2h;
-
   racl_policy_vec_t racl_policies;
   assign racl_policies = 0; // Not currently used
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   clk_rst_if clk_lc_rst_if (.clk(clk_lc), .rst_n(rst_lc_n));
-  tl_if regs_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (regs_tl_h2d),
-    .d2h  (regs_tl_d2h)
-  );
-  tl_if mem_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (mem_tl_h2d),
-    .d2h  (mem_tl_d2h)
-  );
-  tl_if sba_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (sba_tl_h2d),
-    .d2h  (sba_tl_d2h)
-  );
   jtag_if jtag_if();
   rv_dm_if rv_dm_if(.clk(clk), .rst_n(rst_n));
   rv_dm_mode_if mode_if(.clk(clk));
@@ -53,6 +32,10 @@ module tb;
   tlul_pkg::tl_d2h_t dbg_tl_d2h;
 
   `DV_ALERT_IF_CONNECT()
+
+  `INSTANTIATE_TL_IF(regs, clk, rst_n)
+  `INSTANTIATE_TL_IF(mem, clk, rst_n)
+  `INSTANTIATE_TL_IF(sba, clk, rst_n)
 
 `ifdef USE_DMI_INTERFACE
   // Helper module to translate JTAG -> TL-UL requests.

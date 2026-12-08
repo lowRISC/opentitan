@@ -83,20 +83,11 @@ module tb;
   wire usb_ref_val;
   wire usb_ref_pulse;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
   // interfaces
   clk_rst_if aon_clk_rst_if(.clk(aon_clk), .rst_n(aon_rst_n));
   clk_rst_if usbdev_clk_rst_if(.clk(usb_clk), .rst_n(usb_rst_n));
   clk_rst_if host_clk_rst_if(.clk(host_clk), .rst_n(host_rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
-  tl_if tl_if (
-    .clk  (usb_clk),
-    .rst_n(usb_rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
   // This interface models a physical USB connection to a host/USBDPI model.
   usb20_if usb20_if(.clk_i(host_clk), .rst_ni(host_rst_n), .usb_vbus(usb_vbus),
   .usb_p(usb_p), .usb_n(usb_n));
@@ -106,6 +97,7 @@ module tb;
   usb20_block_if usb20_block_if(.clk_i(host_clk), .rst_ni(host_rst_n),
                                 .usb_vbus(usb_vbus), .usb_p(usb_p), .usb_n(usb_n));
   `DV_ALERT_IF_CONNECT(usb_clk, usb_rst_n)
+  `INSTANTIATE_TL_IF_DEFAULT(usb_clk, usb_rst_n)
 
   // External differential receiver; USBDEV supports an external differential receiver
   // with USB protocol-compliant robustness against jitter and slew, to produce a clean

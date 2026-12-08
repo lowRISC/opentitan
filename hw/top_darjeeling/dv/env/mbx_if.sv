@@ -19,22 +19,12 @@ interface mbx_if (
 
   import chip_common_pkg::*;
 
-  wire tlul_pkg::tl_h2d_t mbx_tl_h2d;
-  wire tlul_pkg::tl_d2h_t mbx_tl_d2h;
-
   // from mbx_xbar
-  tl_if mbx_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (mbx_tl_h2d),
-    .d2h  (mbx_tl_d2h)
-  );
+  `INSTANTIATE_TL_IF(mbx, clk, rst_n)
 
   wire mbx_intr_signals_t[chip_common_pkg::NUM_MBXS-1:0] interrupts;
 
   // Internal Signals
-  // wire tlul_pkg::tl_h2d_t h2d; // req
-  // wire tlul_pkg::tl_d2h_t d2h; // rsp
   bit disconnected;
 
   // assign tl_if.d2h = disconnected ? 'z : d2h;

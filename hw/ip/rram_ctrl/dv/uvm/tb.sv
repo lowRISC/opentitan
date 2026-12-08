@@ -23,30 +23,9 @@ module tb;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
   wire                          rram_analog;
 
-  wire tlul_pkg::tl_h2d_t core_tl_h2d, host_tl_h2d, prim_tl_h2d;
-  wire tlul_pkg::tl_d2h_t core_tl_d2h, host_tl_d2h, prim_tl_d2h;
-
   // Interfaces
   clk_rst_if                    clk_rst_if    (.clk(clk),     .rst_n(rst_n));
   clk_rst_if                    otp_clk_rst_if(.clk(clk_otp), .rst_n(rst_otp_n));
-  tl_if core_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (core_tl_h2d),
-    .d2h  (core_tl_d2h)
-  );
-  tl_if host_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (host_tl_h2d),
-    .d2h  (host_tl_d2h)
-  );
-  tl_if prim_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (prim_tl_h2d),
-    .d2h  (prim_tl_d2h)
-  );
   nvm_otp_key_if                otp_key_if    (.clk_i(clk_otp), .rst_ni(rst_otp_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if       (interrupts);
 
@@ -60,6 +39,10 @@ module tb;
   assign otp_macro_req = '{valid: 1'b0, cmd: otp_ctrl_macro_pkg::Init, default: '0};
 
   `DV_ALERT_IF_CONNECT()
+
+  `INSTANTIATE_TL_IF(core, clk, rst_n)
+  `INSTANTIATE_TL_IF(host, clk, rst_n)
+  `INSTANTIATE_TL_IF(prim, clk, rst_n)
 
   // Write/read FIFO depths, mirroring rram_ctrl's WrFifoDepth/RdFifoDepth RTL parameters.
   // Passed to the environment below via uvm_config_db.

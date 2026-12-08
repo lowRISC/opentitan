@@ -24,25 +24,14 @@ module tb;
   rom_ctrl_pkg::pwrmgr_data_t pwrmgr_data;
   rom_ctrl_pkg::keymgr_data_t keymgr_data;
   logic                       after_kmac_handshake;
-  wire tlul_pkg::tl_h2d_t     rom_tl_h2d, regs_tl_h2d;
-  wire tlul_pkg::tl_d2h_t     rom_tl_d2h, regs_tl_d2h;
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   clk_rst_if rom_clk_rst_if(.clk(), .rst_n()); // dummy clk_rst_vif for second RAL
-  tl_if rom_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (rom_tl_h2d),
-    .d2h  (rom_tl_d2h)
-  );
-  tl_if regs_tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (regs_tl_h2d),
-    .d2h  (regs_tl_d2h)
-  );
   kmac_app_if kmac_app_if(.clk_i(clk), .rst_ni(rst_n), .req (kmac_data_out), .rsp (kmac_data_in));
+
+  `INSTANTIATE_TL_IF(rom, clk, rst_n)
+  `INSTANTIATE_TL_IF(regs, clk, rst_n)
 
   `DV_ALERT_IF_CONNECT()
 

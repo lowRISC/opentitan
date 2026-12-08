@@ -493,25 +493,14 @@ module tb;
 `endif
 
     wire clk, rst_n;
-    wire tlul_pkg::tl_h2d_t rom_tl_h2d, regs_tl_h2d;
-    wire tlul_pkg::tl_d2h_t rom_tl_d2h, regs_tl_d2h;
 
     assign clk = `ROM_CTRL_PATH.clk_i;
     assign rst_n = `ROM_CTRL_PATH.rst_ni;
 
     clk_rst_if  clk_rst_if (.clk(clk), .rst_n(rst_n));
-    tl_if rom_tl_if (
-      .clk  (clk),
-      .rst_n(rst_n),
-      .h2d  (rom_tl_h2d),
-      .d2h  (rom_tl_d2h)
-    );
-    tl_if regs_tl_if (
-      .clk  (clk),
-      .rst_n(rst_n),
-      .h2d  (regs_tl_h2d),
-      .d2h  (regs_tl_d2h)
-    );
+
+    `INSTANTIATE_TL_IF(rom,  clk, rst_n)
+    `INSTANTIATE_TL_IF(regs, clk, rst_n)
 
     assign rom_tl_if.if_mode = Monitor;
     assign rom_tl_h2d = `ROM_CTRL_PATH.rom_tl_i;

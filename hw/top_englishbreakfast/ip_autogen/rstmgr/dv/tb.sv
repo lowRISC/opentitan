@@ -50,15 +50,7 @@ module tb;
   );
 
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
-
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rstmgr_if.resets_o.rst_lc_io_div4_n[rstmgr_pkg::DomainMainSel]),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rstmgr_if.resets_o.rst_lc_io_div4_n[rstmgr_pkg::DomainMainSel])
 
   rstmgr_if rstmgr_if (
     .clk_aon,

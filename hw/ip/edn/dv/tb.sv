@@ -22,18 +22,11 @@ module tb;
   edn_pkg::edn_req_t [`NUM_END_POINTS - 1:0] endpoint_req;
   edn_pkg::edn_rsp_t [`NUM_END_POINTS - 1:0] endpoint_rsp;
 
-  wire tlul_pkg::tl_h2d_t tl_h2d;
-  wire tlul_pkg::tl_d2h_t tl_d2h;
+  `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
 
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(interrupts);
-  tl_if tl_if (
-    .clk  (clk),
-    .rst_n(rst_n),
-    .h2d  (tl_h2d),
-    .d2h  (tl_d2h)
-  );
   csrng_if csrng_if(.clk(clk), .rst_n(edn_disable_o === 1 ? ~edn_disable_o : rst_n));
   push_pull_if#(.HostDataWidth(edn_pkg::FIPS_ENDPOINT_BUS_WIDTH))
        endpoint_if[`NUM_END_POINTS](.clk(clk), .rst_n(rst_n));
