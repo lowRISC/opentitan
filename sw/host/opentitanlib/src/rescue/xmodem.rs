@@ -280,8 +280,9 @@ November 19, 1863
 
     #[test]
     fn test_xmodem_send() -> Result<()> {
-        let filename = tmpfilename("test_xmodem_send");
-        let child = ChildConsole::spawn(&["rx", "--with-crc", &filename])?;
+        let name = "test_xmodem_send";
+        let filename = tmpfilename(name);
+        let child = ChildConsole::spawn(&["rx", "--with-crc", name])?;
         let xmodem = Xmodem::new();
         let gettysburg = GETTYSBURG.as_bytes();
         xmodem.send(&child, gettysburg)?;
@@ -296,9 +297,8 @@ November 19, 1863
 
     #[test]
     fn test_xmodem_send_with_errors() -> Result<()> {
-        let filename = tmpfilename("test_xmodem_send_with_errors");
         let child = ChildConsole::spawn_corrupt(
-            &["rx", "--with-crc", &filename],
+            &["rx", "--with-crc", "test_xmodem_send_with_errors"],
             TransferState::default(),
             TransferState::new(&[3, 136]),
         )?;
@@ -316,8 +316,7 @@ November 19, 1863
 
     #[test]
     fn test_xmodem_checksum_mode() -> Result<()> {
-        let filename = tmpfilename("test_xmodem_checksum_mode");
-        let child = ChildConsole::spawn(&["rx", &filename])?;
+        let child = ChildConsole::spawn(&["rx", "test_xmodem_checksum_mode"])?;
         let xmodem = Xmodem::new();
         let gettysburg = GETTYSBURG.as_bytes();
         let result = xmodem.send(&child, gettysburg);

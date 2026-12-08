@@ -63,6 +63,7 @@ impl ChildConsole {
             command.arg(arg.as_ref());
         }
         let mut child = command
+            .current_dir(crate::util::tmpdir())
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::inherit())
