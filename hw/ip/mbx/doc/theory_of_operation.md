@@ -316,6 +316,57 @@ With `DoeAsyncMsgSupport` set to 0, `SOC_CONTROL.doe_async_msg_en` and `SOC_STAT
 
 The RoT firmware reads `SOC_STATUS.doe_intr_status` and `SOC_CONTROL.doe_intr_en` as `sys_intr_state` and `sys_intr_enable` in [`STATUS`](registers.md#status).
 
+## Design Details
+
+This section describes the blocks of the [block diagram](#block-diagram).
+
+### Inbox Handler
+
+The Inbox handler writes each DWORD of a request into the Inbox memory.
+The first DWORD goes to [`INBOUND_BASE_ADDRESS`](registers.md#inbound_base_address) and each next one to the following address, which [`INBOUND_WRITE_PTR`](registers.md#inbound_write_ptr) holds during the request.
+The handler stores no data.
+The DWORD of a `WDATA` write waits in the `WDATA` register until the arbiter has sent it to the SRAM, and the mailbox accepts the next `WDATA` write only then.
+A `WDATA` write while the next address is beyond [`INBOUND_LIMIT_ADDRESS`](registers.md#inbound_limit_address) writes nothing, sets the error bit and raises `mbx_error`.
+After a write of 1 to GO, the handler sets BUSY and waits until no SRAM access is outstanding, then raises `mbx_ready`.
+
+### Outbox Handler
+
+The Outbox handler reads the response from the Outbox memory, one DWORD ahead of the requester.
+A non-zero write to [`OUTBOUND_OBJECT_SIZE`](registers.md#outbound_object_size) while the handler is idle starts the read of the first DWORD at [`OUTBOUND_BASE_ADDRESS`](registers.md#outbound_base_address).
+When that DWORD returns, the handler holds it for `RDATA` and sets READY.
+Each `RDATA` write from the requester starts the read of the next DWORD, and the next access to `RDATA` waits until that DWORD returns.
+The `RDATA` write that acknowledges the final DWORD reads nothing and clears READY and BUSY.
+The handler stores only the DWORD that `RDATA` returns.
+During a response, [`OUTBOUND_READ_PTR`](registers.md#outbound_read_ptr) holds the address of the next SRAM read, one DWORD ahead of `RDATA`, and `OUTBOUND_OBJECT_SIZE` counts the DWORDs not read from the SRAM yet.
+
+### Arbiter
+
+The arbiter shares the SRAM host port between the two handlers.
+A read request of the Outbox handler wins over a write request of the Inbox handler.
+Each handler has at most one request waiting for the port.
+At most four requests can be outstanding on the port, and a new request waits while four are.
+An error response raises the `recov_fault` alert, as the [programmer's guide](programmers_guide.md#errors) describes.
+
+### Control FSM
+
+Each handler holds an instance of the control FSM, with these states:
+
+- Idle: no transfer is in progress.
+  The Inbox handler goes to Write on the first DWORD of a request, and the Outbox handler goes to Read when the first DWORD of a response returns from the SRAM.
+- Write, in the Inbox handler only: the request is being written.
+  A write of 1 to GO leads to Read if no SRAM access is outstanding, or to Wait Final Word otherwise.
+- Wait Final Word, in the Inbox handler only: the handler waits for the outstanding SRAM accesses, then goes to Read.
+- Read: the RoT firmware processes the request and the requester reads the response.
+  Entering it raises `mbx_ready` in the Inbox handler and sets READY in the Outbox handler.
+  Both handlers go back to Idle when the requester acknowledges the final DWORD of the response.
+- Error: entered from Idle, Write, Wait Final Word or Read when the error bit is set.
+  Only a SoC abort or a firmware-initiated reset leaves it.
+- Abort: entered from any other state on a SoC abort, which raises `mbx_abort`.
+  Only the acknowledgement of the abort leaves it.
+
+A firmware-initiated reset takes both instances to Idle from any state.
+An invalid state encoding also returns the FSM to Idle, and raises the `fatal_fault` alert.
+
 ## Glossary
 
 | Term  | Description                                             |
