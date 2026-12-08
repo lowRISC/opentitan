@@ -5999,7 +5999,6 @@ opentitan_test(
         "//hw/top:gpio_c_regs",
         "//hw/top:hmac_c_regs",
         "//hw/top:i2c_c_regs",
-        "//hw/top:kmac_c_regs",
         "//hw/top:spi_host_c_regs",
         "//hw/top:top_lib",
         "//hw/top:uart_c_regs",
@@ -6029,11 +6028,13 @@ opentitan_test(
         "//sw/device/lib/testing:hmac_testutils",
         "//sw/device/lib/testing:i2c_testutils",
         "//sw/device/lib/testing:nvm_testutils",
+        "//sw/device/lib/testing:otbn_testutils",
         "//sw/device/lib/testing:pinmux_testutils",
         "//sw/device/lib/testing:spi_device_testutils",
         "//sw/device/lib/testing:spi_host_testutils",
         "//sw/device/lib/testing/test_framework:check",
         "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/otbn/power_virus:otbn_power_virus",
     ],
 )
 

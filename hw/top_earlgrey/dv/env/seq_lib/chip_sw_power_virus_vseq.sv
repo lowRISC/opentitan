@@ -181,7 +181,7 @@ class chip_sw_power_virus_vseq extends chip_sw_base_vseq;
     `_DV_PROBE_AND_CHECK_IDLE(spi_host_1_fsm_state, 3'b000)
     `_DV_PROBE_AND_CHECK_IDLE(aes_ctrl_rnd_ctr, 4'b0000)
     `_DV_PROBE_AND_CHECK_IDLE(hmac_fsm_state, 3'b000)
-    `_DV_PROBE_AND_CHECK_IDLE(kmac_fsm_state, 6'b011000)
+    `_DV_PROBE_AND_CHECK_IDLE(kmac_fsm_state, sha3_pkg::StIdle_sparse)
     `_DV_PROBE_AND_CHECK_IDLE(otbn_fsm_state, otbn_pkg::OtbnStartStopStateInitial)
     `_DV_PROBE_AND_CHECK_IDLE(edn_0_fsm_state, edn_pkg::Idle)
     `_DV_PROBE_AND_CHECK_IDLE(edn_1_fsm_state, edn_pkg::Idle)

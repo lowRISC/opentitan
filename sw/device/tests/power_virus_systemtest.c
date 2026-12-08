@@ -29,6 +29,7 @@
 #include "sw/device/lib/testing/hmac_testutils.h"
 #include "sw/device/lib/testing/i2c_testutils.h"
 #include "sw/device/lib/testing/nvm_testutils.h"
+#include "sw/device/lib/testing/otbn_testutils.h"
 #include "sw/device/lib/testing/pinmux_testutils.h"
 #include "sw/device/lib/testing/spi_device_testutils.h"
 #include "sw/device/lib/testing/spi_host_testutils.h"
@@ -43,13 +44,18 @@
 #include "hw/top/gpio_regs.h"         // Generated.
 #include "hw/top/hmac_regs.h"         // Generated.
 #include "hw/top/i2c_regs.h"          // Generated.
-#include "hw/top/kmac_regs.h"         // Generated.
 #include "hw/top/spi_host_regs.h"     // Generated.
 #include "hw/top/uart_regs.h"         // Generated.
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 OTTF_DEFINE_TEST_CONFIG(.enable_concurrency = true,
                         .enable_uart_flow_control = true);
+
+/**
+ * OTBN power virus app (sw/otbn/power_virus/power_virus.s).
+ */
+OTBN_DECLARE_APP_SYMBOLS(otbn_power_virus);
+static const otbn_app_t kOtbnApp = OTBN_APP_T_INIT(otbn_power_virus);
 
 /**
  * Peripheral DIF Handles.
@@ -82,7 +88,6 @@ static dif_uart_t uart_3;
 
 static const dif_i2c_t *i2c_handles[] = {&i2c_0, &i2c_1, &i2c_2};
 static const dif_uart_t *uart_handles[] = {&uart_1, &uart_2, &uart_3};
-static dif_kmac_operation_state_t kmac_operation_state;
 
 /**
  * Test configuration parameters.
@@ -113,13 +118,6 @@ enum {
   kEdn1SeedMaterialNumWords = 12,
   kEdn0ReseedInterval = 64,
   kEdn1ReseedInterval = 16,
-  /**
-   * KMAC parameters.
-   */
-  kKmacEntropyReseedInterval = 1,
-  kKmacEntropyHashThreshold = 1,  // KMAC operations between entropy requests
-  kKmacMessageLength = 200,
-  kKmacDigestLength = 16,
   /**
    * I2C parameters.
    */
@@ -172,33 +170,6 @@ static const uint8_t kAesKeyShare1[] = {
     0xbf, 0xcf, 0xdf, 0xef, 0xff, 0x0a, 0x1a, 0x2a, 0x3a, 0x4a, 0x5a,
     0x6a, 0x7a, 0x8a, 0x9a, 0xaa, 0xba, 0xca, 0xda, 0xea, 0xfa,
 };
-
-static const dif_kmac_key_t kKmacKey = {
-    .share0 = {0x43424140, 0x47464544, 0x4B4A4948, 0x4F4E4D4C, 0x53525150,
-               0x57565554, 0x5B5A5958, 0x5F5E5D5C},
-    .share1 = {0},
-    .length = kDifKmacKeyLen256,
-};
-
-static const char *kKmacMessage =
-    "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f"
-    "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f"
-    "\x20\x21\x22\x23\x24\x25\x26\x27\x28\x29\x2a\x2b\x2c\x2d\x2e\x2f"
-    "\x30\x31\x32\x33\x34\x35\x36\x37\x38\x39\x3a\x3b\x3c\x3d\x3e\x3f"
-    "\x40\x41\x42\x43\x44\x45\x46\x47\x48\x49\x4a\x4b\x4c\x4d\x4e\x4f"
-    "\x50\x51\x52\x53\x54\x55\x56\x57\x58\x59\x5a\x5b\x5c\x5d\x5e\x5f"
-    "\x60\x61\x62\x63\x64\x65\x66\x67\x68\x69\x6a\x6b\x6c\x6d\x6e\x6f"
-    "\x70\x71\x72\x73\x74\x75\x76\x77\x78\x79\x7a\x7b\x7c\x7d\x7e\x7f"
-    "\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8a\x8b\x8c\x8d\x8e\x8f"
-    "\x90\x91\x92\x93\x94\x95\x96\x97\x98\x99\x9a\x9b\x9c\x9d\x9e\x9f"
-    "\xa0\xa1\xa2\xa3\xa4\xa5\xa6\xa7\xa8\xa9\xaa\xab\xac\xad\xae\xaf"
-    "\xb0\xb1\xb2\xb3\xb4\xb5\xb6\xb7\xb8\xb9\xba\xbb\xbc\xbd\xbe\xbf"
-    "\xc0\xc1\xc2\xc3\xc4\xc5\xc6\xc7";
-
-static const uint32_t kKmacDigest[] = {
-    0xF71886B5, 0xD5E1921F, 0x558C1B6C, 0x18CDD7DD, 0xCAB4978B, 0x1E83994D,
-    0x839A69B2, 0xD9E4A27D, 0xFDACFB70, 0xAE3300E5, 0xA2F185A5, 0xC3108570,
-    0x0888072D, 0x2818BD01, 0x6847FE98, 0x6589FC76};
 
 static const uint8_t kUartMessage[] = {
     0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa,
@@ -765,7 +736,6 @@ static void configure_kmac(void) {
   dif_kmac_entropy_config_t entropy_config = (dif_kmac_entropy_config_t){
       .entropy_mode = kDifKmacEntropyModeEdn,
       .ignore_cmd_entropy_req = false,
-      .edn_mode_refresh_threshold = kKmacEntropyHashThreshold,
   };
   CHECK_DIF_OK(dif_kmac_configure_entropy(&kmac, entropy_config));
 }
@@ -831,6 +801,10 @@ static void configure_spi_host(const dif_spi_host_t *spi_host, bool enable) {
       bitfield_bit32_write(0, SPI_HOST_CONTROL_SPIEN_BIT, enable));
 }
 
+static void configure_otbn(void) {
+  CHECK_STATUS_OK(otbn_testutils_load_app(&otbn, kOtbnApp));
+}
+
 static void check_crypto_blocks_idle(void) {
   // CSRNG
   CHECK(mmio_region_get_bit32(csrng.base_addr, CSRNG_SW_CMD_STS_REG_OFFSET,
@@ -838,33 +812,14 @@ static void check_crypto_blocks_idle(void) {
   // AES
   CHECK(aes_testutils_get_status(&aes, kDifAesStatusIdle));
   // HMAC - no status register to check.
-  // KMAC
+  // KMAC (the OTBN app opens its own session on the KMAC app interface).
   dif_kmac_status_t kmac_status;
   CHECK_DIF_OK(dif_kmac_get_status(&kmac, &kmac_status));
-  CHECK(kmac_status.sha3_state == kDifKmacSha3StateAbsorbing);
+  CHECK(kmac_status.sha3_state == kDifKmacSha3StateIdle);
   // OTBN
   dif_otbn_status_t otbn_status;
   CHECK_DIF_OK(dif_otbn_get_status(&otbn, &otbn_status));
   CHECK(otbn_status == kDifOtbnStatusIdle);
-}
-
-static void complete_kmac_operations(uint32_t *digest) {
-  // Poll the status register until in the 'squeeze' state.
-  CHECK_DIF_OK(dif_kmac_poll_status(&kmac, KMAC_STATUS_SHA3_SQUEEZE_BIT));
-
-  // Read both shares of digest from state register and combine using XOR.
-  ptrdiff_t digest_offset = KMAC_STATE_REG_OFFSET;
-  for (size_t i = 0; i < kKmacDigestLength; ++i) {
-    uint32_t share0 = mmio_region_read32(kmac.base_addr, digest_offset);
-    uint32_t share1 = mmio_region_read32(
-        kmac.base_addr, digest_offset + kDifKmacStateShareOffset);
-    digest[i] = share0 ^ share1;
-    digest_offset += sizeof(uint32_t);
-  }
-  kmac_operation_state.offset += kKmacDigestLength;
-
-  // Complete KMAC operations and reset operation state.
-  CHECK_DIF_OK(dif_kmac_end(&kmac, &kmac_operation_state));
 }
 
 /**
@@ -895,37 +850,6 @@ static void crypto_data_load(void) {
       hmac_testutils_push_message(&hmac, kHmacRefData, sizeof(kHmacRefData)));
   CHECK_STATUS_OK(
       hmac_testutils_check_message_length(&hmac, sizeof(kHmacRefData) * 8));
-
-  // Load data into KMAC block.
-  dif_kmac_customization_string_t kmac_customization_string;
-  CHECK_DIF_OK(dif_kmac_customization_string_init("My Tagged Application", 21,
-                                                  &kmac_customization_string));
-  CHECK_DIF_OK(dif_kmac_mode_kmac_start(
-      &kmac, &kmac_operation_state, kDifKmacModeKmacLen256, kKmacDigestLength,
-      &kKmacKey, &kmac_customization_string));
-  CHECK_DIF_OK(dif_kmac_absorb(&kmac, &kmac_operation_state, kKmacMessage,
-                               kKmacMessageLength, NULL));
-  // Prepare KMAC for squeeze command (to come later in max power epoch) by
-  // formatting message for KMAC operation. Note, below code is derived from
-  // the KMAC DIF: `dif_kmac_sqeeze()`.
-  CHECK(!kmac_operation_state.squeezing);
-  if (kmac_operation_state.append_d) {
-    // The KMAC operation requires that the output length (d) in bits be
-    // right encoded and appended to the end of the message.
-    uint32_t kmac_output_length_bits = kmac_operation_state.d * 32;
-    int len = 1 + (kmac_output_length_bits > 0xFF) +
-              (kmac_output_length_bits > 0xFFFF) +
-              (kmac_output_length_bits > 0xFFFFFF);
-    int shift = (len - 1) * 8;
-    while (shift >= 8) {
-      mmio_region_write8(kmac.base_addr, KMAC_MSG_FIFO_REG_OFFSET,
-                         (uint8_t)(kmac_output_length_bits >> shift));
-      shift -= 8;
-    }
-    mmio_region_write8(kmac.base_addr, KMAC_MSG_FIFO_REG_OFFSET,
-                       (uint8_t)kmac_output_length_bits);
-    mmio_region_write8(kmac.base_addr, KMAC_MSG_FIFO_REG_OFFSET, (uint8_t)len);
-  }
 }
 
 static void crypto_data_load_task(void *task_parameters) {
@@ -1010,14 +934,12 @@ static void max_power(void) {
   // operations.
   // ***************************************************************************
 
-  // Prepare AES, HMAC, and KMAC trigger / process commands.
+  // Prepare AES and HMAC trigger / process commands.
   uint32_t aes_trigger_reg = bitfield_bit32_write(0, kDifAesTriggerStart, true);
   uint32_t hmac_cmd_reg =
       mmio_region_read32(hmac.base_addr, HMAC_CMD_REG_OFFSET);
   hmac_cmd_reg =
       bitfield_bit32_write(hmac_cmd_reg, HMAC_CMD_HASH_PROCESS_BIT, true);
-  uint32_t kmac_cmd_reg =
-      bitfield_field32_write(0, KMAC_CMD_CMD_FIELD, KMAC_CMD_CMD_VALUE_PROCESS);
 
   // Prepare UART, I2C, SPI host enablement commands (note, all configurations
   // between each IP instance should be configured the same).
@@ -1065,6 +987,17 @@ static void max_power(void) {
   mmio_region_write32(i2c_1.base_addr, I2C_CTRL_REG_OFFSET, i2c_ctrl_reg);
   mmio_region_write32(i2c_2.base_addr, I2C_CTRL_REG_OFFSET, i2c_ctrl_reg);
 
+  // Start the OTBN power virus app (KMAC interface, MAI and vector
+  // instructions).
+  CHECK_STATUS_OK(otbn_testutils_execute(&otbn));
+
+  // adc_ctrl runs on the slow AON clock, so the enable takes a few AON cycles
+  // to take effect.
+  while (mmio_region_read32(adc_ctrl.base_addr,
+                            ADC_CTRL_ADC_FSM_STATE_REG_OFFSET) ==
+         ADC_CTRL_ADC_FSM_STATE_STATE_VALUE_PWRDN) {
+  }
+
   // Enable SPI host (1).
   mmio_region_write32(spi_host_1.base_addr, SPI_HOST_CONTROL_REG_OFFSET,
                       spi_host_1_ctrl_reg);
@@ -1092,10 +1025,6 @@ static void max_power(void) {
                                              kDifCsrngEntropySrcToggleEnable,
                                              /*cmd_len=*/0,
                                              /*generate_len=*/0));
-
-  // Issue HMAC process and KMAC squeeze commands.
-  kmac_operation_state.squeezing = true;
-  mmio_region_write32(kmac.base_addr, KMAC_CMD_REG_OFFSET, kmac_cmd_reg);
 
   // Issue AES trigger commands.
   mmio_region_write32(aes.base_addr, AES_TRIGGER_REG_OFFSET, aes_trigger_reg);
@@ -1133,12 +1062,8 @@ static void max_power(void) {
   CHECK_STATUS_OK(
       hmac_testutils_finish_and_check_polled(&hmac, &kHmacRefExpectedDigest));
 
-  // Check KMAC operations.
-  uint32_t kmac_digest[kKmacDigestLength];
-  complete_kmac_operations(kmac_digest);
-  CHECK(kKmacDigestLength == ARRAYSIZE(kKmacDigest));
-  CHECK_ARRAYS_EQ(kmac_digest, kKmacDigest, ARRAYSIZE(kKmacDigest));
-
+  // Wait for the OTBN power virus app (KMAC, MAI and vector instructions).
+  CHECK_STATUS_OK(otbn_testutils_wait_for_done(&otbn, kDifOtbnErrBitsNoError));
 
   // Check UART transactions.
   uint8_t received_uart_data[kUartFifoDepth];
@@ -1253,6 +1178,7 @@ bool test_main(void) {
       dif_gpio_output_set_enabled(&gpio, kMaxPowerGpioPin, kDifToggleEnabled));
   configure_adc_ctrl_to_continuously_sample();
   configure_entropy_complex();
+  configure_otbn();
   configure_uart(&uart_1);
   configure_uart(&uart_2);
   configure_uart(&uart_3);
