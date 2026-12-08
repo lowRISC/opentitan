@@ -394,22 +394,6 @@ static void configure_pinmux(void) {
   CHECK_DIF_OK(dif_pinmux_output_select(&pinmux, kTopEarlgreyPinmuxMioOutIor6,
                                         kTopEarlgreyPinmuxOutselUart1Tx));
 
-  // Apply this configuration only for the FPGA.
-  // For the simulation, apply the config in configure_pinmux_sim().
-  if (kDeviceType == kDeviceFpgaCw305 || kDeviceType == kDeviceFpgaCw310) {
-    // UART2:
-    //    RX on IOB4
-    //    TX on IOB5
-    CHECK_DIF_OK(dif_pinmux_input_select(&pinmux,
-                                         kTopEarlgreyPinmuxPeripheralInUart2Rx,
-                                         kTopEarlgreyPinmuxInselIob4));
-    CHECK_DIF_OK(
-        dif_pinmux_output_select(&pinmux, kTopEarlgreyPinmuxMioOutIob4,
-                                 kTopEarlgreyPinmuxOutselConstantHighZ));
-    CHECK_DIF_OK(dif_pinmux_output_select(&pinmux, kTopEarlgreyPinmuxMioOutIob5,
-                                          kTopEarlgreyPinmuxOutselUart2Tx));
-  }
-
   // UART3:
   //    RX on IOR3
   //    TX on IOR4
@@ -462,49 +446,6 @@ static void configure_pinmux(void) {
                                         kTopEarlgreyPinmuxOutselI2c2Scl));
   CHECK_DIF_OK(dif_pinmux_output_select(&pinmux, kTopEarlgreyPinmuxMioOutIob10,
                                         kTopEarlgreyPinmuxOutselI2c2Sda));
-
-  // Apply this configuration only for the FPGA.
-  // For the simulation, apply the config in configure_pinmux_sim().
-  if (kDeviceType == kDeviceFpgaCw305 || kDeviceType == kDeviceFpgaCw310) {
-    // TODO: The sparse pinmux only allows spi_host1 sd[0:3] on IOB1, IOB2, IOB4
-    // and IOB6, so the SD selections below are dropped, and IOB4 is the UART2
-    // RX pad above. No CW305/CW310 exec env runs this test on Earlgrey.
-    // SPI Host 1:
-    //    CSB on IOB0
-    //    SCK on IOB3
-    //    SD0 on IOA2
-    //    SD1 on IOR11
-    //    SD2 on IOR12
-    //    SD3 on IOR13
-    CHECK_DIF_OK(
-        dif_pinmux_output_select(&pinmux, kTopEarlgreyPinmuxMioOutIob0,
-                                 kTopEarlgreyPinmuxOutselSpiHost1Csb0));
-    CHECK_DIF_OK(dif_pinmux_output_select(&pinmux, kTopEarlgreyPinmuxMioOutIob3,
-                                          kTopEarlgreyPinmuxOutselSpiHost1Sck));
-    CHECK_DIF_OK(dif_pinmux_output_select(&pinmux, kTopEarlgreyPinmuxMioOutIoa2,
-                                          kTopEarlgreyPinmuxOutselSpiHost1Sd0));
-    CHECK_DIF_OK(dif_pinmux_output_select(&pinmux,
-                                          kTopEarlgreyPinmuxMioOutIor11,
-                                          kTopEarlgreyPinmuxOutselSpiHost1Sd1));
-    CHECK_DIF_OK(dif_pinmux_output_select(&pinmux,
-                                          kTopEarlgreyPinmuxMioOutIor12,
-                                          kTopEarlgreyPinmuxOutselSpiHost1Sd2));
-    CHECK_DIF_OK(dif_pinmux_output_select(&pinmux,
-                                          kTopEarlgreyPinmuxMioOutIor13,
-                                          kTopEarlgreyPinmuxOutselSpiHost1Sd3));
-    CHECK_DIF_OK(dif_pinmux_input_select(
-        &pinmux, kTopEarlgreyPinmuxPeripheralInSpiHost1Sd0,
-        kTopEarlgreyPinmuxInselIoa2));
-    CHECK_DIF_OK(dif_pinmux_input_select(
-        &pinmux, kTopEarlgreyPinmuxPeripheralInSpiHost1Sd1,
-        kTopEarlgreyPinmuxInselIor11));
-    CHECK_DIF_OK(dif_pinmux_input_select(
-        &pinmux, kTopEarlgreyPinmuxPeripheralInSpiHost1Sd2,
-        kTopEarlgreyPinmuxInselIor12));
-    CHECK_DIF_OK(dif_pinmux_input_select(
-        &pinmux, kTopEarlgreyPinmuxPeripheralInSpiHost1Sd3,
-        kTopEarlgreyPinmuxInselIor13));
-  }
 }
 
 /**
@@ -1361,8 +1302,7 @@ bool test_main(void) {
   // ***************************************************************************
   init_peripheral_handles();
 
-  if (kDeviceType == kDeviceSilicon || kDeviceType == kDeviceFpgaCw310 ||
-      kDeviceType == kDeviceFpgaCw340) {
+  if (kDeviceType == kDeviceSilicon || kDeviceType == kDeviceFpgaCw340) {
     CHECK_STATUS_OK(alert_handler_testutils_status_log(&alert_handler));
     CHECK_STATUS_OK(alert_handler_testutils_dump_log(&rstmgr));
     CHECK_STATUS_OK(
