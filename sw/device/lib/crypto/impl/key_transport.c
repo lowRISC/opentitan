@@ -78,7 +78,8 @@ otcrypto_status_t otcrypto_symmetric_keygen(
 
   // Populate the checksum and return.
   key->checksum = otcrypto_integrity_blinded_checksum(key);
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_hw_backed_key(uint32_t version,

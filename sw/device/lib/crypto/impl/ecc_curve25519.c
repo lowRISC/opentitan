@@ -528,7 +528,8 @@ otcrypto_status_t otcrypto_ed25519_public_key_from_private(
   HARDENED_TRY(ed25519_pct_verify(private_key, public_key));
 #endif
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ed25519_sign(
@@ -578,7 +579,8 @@ otcrypto_status_t otcrypto_ed25519_sign(
   HARDENED_TRY(otcrypto_ed25519_sign_async_finalize(signature));
   hardened_memshred(r0_data, ARRAYSIZE(r0_data));
   hardened_memshred(s0_data, ARRAYSIZE(s0_data));
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ed25519_verify(
@@ -610,7 +612,8 @@ otcrypto_status_t otcrypto_ed25519_verify(
       public_key, &input_message_ph, sign_mode, signature));
   // Finish the verification operation and get the result.
   HARDENED_TRY(otcrypto_ed25519_verify_async_finalize(verification_result));
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ed25519_point_on_curve(
@@ -662,7 +665,8 @@ otcrypto_status_t otcrypto_ed25519_keygen_async_start(
       curve25519_csrng_keyblob_generate(private_key, kOtcryptoKeyModeEd25519));
   HARDENED_TRY(
       otcrypto_ed25519_public_key_from_private_async_start(private_key));
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ed25519_keygen_async_finalize(
@@ -679,7 +683,8 @@ otcrypto_status_t otcrypto_ed25519_keygen_async_finalize(
   HARDENED_TRY(ed25519_pct_verify(private_key, public_key));
 #endif
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_ed25519_public_key_from_private_async_start(
@@ -1060,7 +1065,8 @@ otcrypto_status_t otcrypto_x25519_keygen_async_start(
 
   HARDENED_TRY(
       otcrypto_x25519_public_key_from_private_async_start(private_key));
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_x25519_keygen_async_finalize(
@@ -1077,7 +1083,8 @@ otcrypto_status_t otcrypto_x25519_keygen_async_finalize(
       curve25519_private_key_length_check(private_key, kOtcryptoKeyModeX25519));
   HARDENED_TRY(
       otcrypto_x25519_public_key_from_private_async_finalize(public_key));
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_x25519_public_key_from_private_async_start(
