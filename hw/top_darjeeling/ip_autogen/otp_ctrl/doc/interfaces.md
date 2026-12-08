@@ -80,7 +80,7 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 | OTP_CTRL.KDI_ENTROPY.CTR.REDUN       | The key derivation entropy counter employs a cross-counter implementation.                               |
 | OTP_CTRL.LCI.CTR.REDUN               | The life cycle interface address counter employs a cross-counter implementation.                         |
 | OTP_CTRL.PART.CTR.REDUN              | The address counter of buffered partitions employs a cross-counter implementation.                       |
-| OTP_CTRL.SCRMBL.CTR.REDUN            | The srambling datapath counter employs a cross-counter implementation.                                   |
+| OTP_CTRL.SCRMBL.CTR.REDUN            | The scrambling datapath counter employs a cross-counter implementation.                                  |
 | OTP_CTRL.TIMER_INTEG.CTR.REDUN       | The background integrity check timer employs a duplicated counter implementation.                        |
 | OTP_CTRL.TIMER_CNSTY.CTR.REDUN       | The background consistency check timer employs a duplicated counter implementation.                      |
 | OTP_CTRL.TIMER.LFSR.REDUN            | The background check LFSR is duplicated.                                                                 |
