@@ -10,9 +10,9 @@
  * Hardened boolean values.
  *
  * Should match the values in `hardened_asm.h`. The truthy value is XORed with
- * 384, i.e. the expected loop counter from verify's scalar mult.
+ * 390, i.e. the expected loop counter (384) plus final x2 (6) after storing x_r.
  */
-.equ HARDENED_BOOL_TRUE_XOR_COUNTER, 0x6b9
+.equ HARDENED_BOOL_TRUE_XOR_COUNTER, 0x6bf
 .equ HARDENED_BOOL_FALSE, 0x1d4
 
  .section .text
@@ -37,28 +37,30 @@
  *
  * Flags: Flags have no meaning beyond the scope of this subroutine.
  *
- * clobbered registers: x2, x12, w6 to w11
+ * clobbered registers: x2, x12, w26 to w30
  * clobbered flag groups: FG0
  */
 store_aff_proj:
 
-  /* load point */
-  li        x2, 6
+  /* Load point into w26..w31 (w31 is already 0). Using top registers ensures
+     that skipping `li x2, 26` below increments x2 past 31 and triggers an
+     ILLEGAL_INSN fault instead of storing unrelated registers. */
+  li        x2, 26
   bn.lid    x2++, 0(x10)
   bn.lid    x2++, 32(x10)
   bn.lid    x2++, 0(x11)
   bn.lid    x2++, 32(x11)
-  bn.addi   w10, w31, 1
-  bn.xor    w11, w11, w11
+  bn.addi   w30, w31, 1
 
   /* store point */
-  li        x2, 6
+  li        x2, 26
   loopi 6, 2
     bn.sid    x2, 0(x12++)
     addi      x2, x2, 1
   nop
 
   ret
+  unimp
 
 /**
  * Store curve point in projective coordinates (non randomized)
@@ -73,7 +75,7 @@ store_aff_proj:
  * @param[in]  [w26,w25]: x-coordinate of curve point
  * @param[in]  [w28,w27]: y-coordinate of curve point
  * @param[in]  [w30,w29]: z-coordinate of curve point
- * @param[out] x12: next dmem address after stored point (256-bit aligned)
+ * @param[out] x12: poisoned to -1 (invalid DMEM address) for FI hardening
  *
  * Flags: This routine doe not set any flags.
  *
@@ -85,8 +87,11 @@ store_proj:
   loopi 6, 2
     bn.sid    x2, 0(x12++)
     addi      x2, x2, 1
-  nop
+  /* Poison x12 to an invalid DMEM address so skipping `addi x12, x26, 0`
+     before the next store_proj call triggers a BAD_DATA_ADDR fault. */
+  addi      x12, x0, -1
   ret
+  unimp
 
 /**
  * P-384 ECDSA signature verification
@@ -259,21 +264,57 @@ p384_verify:
   bn.rshi   w10, w3, w2 >> 128
   bn.rshi   w11, w31, w3 >> 128
 
-  /* Load original s from dmem (ptr in x7) into [w17, w16] */
+  /* Load original s from dmem via a fresh pointer into [w17, w16] */
+  la        x4, s
   li        x2, 16
-  bn.lid    x2++, 0(x7)
-  bn.lid    x2++, 32(x7)
+  bn.lid    x2++, 0(x4)
+  bn.lid    x2++, 32(x4)
 
   /* Compute [w17, w16] = (u2 * s) mod n */
   jal       x1, p384_mulmod_n
 
-  /* Load original r from dmem (ptr in x6) into [w11, w10] */
+  /* Load original r from dmem via a fresh pointer into [w11, w10] */
+  la        x3, r
   li        x2, 10
-  bn.lid    x2++, 0(x6)
-  bn.lid    x2++, 32(x6)
+  bn.lid    x2++, 0(x3)
+  bn.lid    x2++, 32(x3)
 
   /* Compare calculated r ([w17, w16]) with original r ([w11, w10]) and abort
      if either limb does not match. */
+  bn.cmp    w16, w10
+  jal       x1, trigger_fault_if_fg0_z
+  bn.cmp    w17, w11
+  jal       x1, trigger_fault_if_fg0_z
+
+  /* Reverse check: We verify that (u1 * s) mod n == msg mod n */
+
+  /* Reload u1 from scratchpad and undo the 128-bit left shift. */
+  li        x2, 0
+  bn.lid    x2++, 768(x26)
+  bn.lid    x2, 800(x26)
+  bn.rshi   w10, w1, w0 >> 128
+  bn.rshi   w11, w31, w1 >> 128
+
+  /* Load original s from dmem via fresh pointer in x4 into [w17, w16] */
+  li        x2, 16
+  bn.lid    x2++, 0(x4)
+  bn.lid    x2, 32(x4)
+
+  /* Compute [w17, w16] = (u1 * s) mod n */
+  jal       x1, p384_mulmod_n
+
+  /* Load original msg from dmem via a fresh pointer into [w11, w10] and reduce mod n */
+  la        x3, msg
+  li        x2, 10
+  bn.lid    x2++, 0(x3)
+  bn.lid    x2, 32(x3)
+  bn.sub    w0, w10, w12
+  bn.subb   w1, w11, w13
+  bn.sel    w10, w10, w0, C
+  bn.sel    w11, w11, w1, C
+
+  /* Compare calculated msg ([w17, w16]) with reduced msg ([w11, w10]) and
+     abort if either limb does not match. */
   bn.cmp    w16, w10
   jal       x1, trigger_fault_if_fg0_z
   bn.cmp    w17, w11
@@ -297,11 +338,13 @@ p384_verify:
   bn.xor    w28, w28, w28
   bn.xor    w29, w29, w29
   bn.xor    w30, w30, w30
-  la        x12, scratchpad
+  la        x26, scratchpad
+  addi      x12, x26, 0
   jal       x1, store_proj
 
   /* load base point G and use in projective form (set z to 1)
-     G = (x,y,z) = scratchpad[192] <= (dmem[p384_gy], dmem[p384_gy], 1) */
+     G = (x,y,z) = scratchpad[192] <= (dmem[p384_gx], dmem[p384_gy], 1) */
+  addi      x12, x26, 192
   la        x10, p384_gx
   la        x11, p384_gy
   jal       x1, store_aff_proj
@@ -320,47 +363,48 @@ p384_verify:
   /* Compute G+Q and store in dmem
      GQ = (x,y,z) = dmem[dptr_sp+576]
         <= sp[dptr_sp+192] (+) dmem[dptr_sp+384] */
-  la        x26, scratchpad
   addi      x27, x26, 384
   addi      x26, x26, 192
   jal       x1, proj_add_p384
   jal       x1, store_proj
 
-  la        x26, scratchpad
+  addi      x26, x26, -192
 
-  /* Initialize loop counter to 0. */
+  /* Initialize loop counter to 0 and branch-integrity guard x11 to 1. */
   addi      x15, x0, 0
+  addi      x11, x0, 1
 
   /* main loop with decreasing index i (i=383 downto 0) */
-  loopi     384, 35
+  loopi     384, 43
 
     /* probe MSBs of u1 and u2 and u1|u2 to determine which point has to be
        added. */
 
-    /* load u1 and u2 from scratchpad
-       [w1,w0] <= u1; [w3, w2] = u2 */
-    li        x2, 0
+    /* load u1 and u2 from scratchpad into top WDRs w27..w30 so that skipping
+       either `li x2, 27` overflows x2 past 31 and triggers ILLEGAL_INSN.
+       [w28,w27] <= u1; [w30,w29] <= u2 */
+    li        x2, 27
     bn.lid    x2++, 768(x26)
     bn.lid    x2++, 800(x26)
     bn.lid    x2++, 832(x26)
     bn.lid    x2++, 864(x26)
 
-    /* left shift u1 = [w1,w0] <= [w1,w0] << 1 */
-    bn.add    w0, w0, w0
-    bn.addc   w1, w1, w1
+    /* left shift u1 = [w28,w27] <= [w28,w27] << 1 */
+    bn.add    w27, w27, w27
+    bn.addc   w28, w28, w28
 
     /* keep MSB/carry bit in x3: x3 <= u1[i] */
     csrrs     x3, FG0, x0
     andi      x3, x3, 1
 
-    /* left shift u2 = [w3,w2] <= [w3,w2] << 1 */
-    bn.add    w2, w2, w2
-    bn.addc   w3, w3, w3
+    /* left shift u2 = [w30,w29] <= [w30,w29] << 1 */
+    bn.add    w29, w29, w29
+    bn.addc   w30, w30, w30
 
-    /* keep MSB/carry bit in x3: x4 <= u2[i] */
+    /* keep MSB/carry bit in x4: x4 <= u2[i] */
     csrrs     x4, FG0, x0
     andi      x4, x4, 1
-    li        x2, 0
+    li        x2, 27
 
     /* write back u1 and u2 to scratchpad */
     bn.sid    x2++, 768(x26)
@@ -378,6 +422,9 @@ p384_verify:
     /* no addition if x5 = u1[i] | u2[i] == 0 */
     beq       x5, x0, ver_end_loop
 
+    /* Hardening: this block should only be reachable if x5=1. */
+    and       x11, x11, x5
+
     /* perform point doubling C <= 2 (*) C */
     jal       x1, proj_add_p384
     addi      x12, x26, 0
@@ -386,21 +433,35 @@ p384_verify:
     /* check if u1[i] is set */
     bne       x3, x0, u1_set
 
+    /* Hardening: this block should only be reachable if x3=0 and x4=1. */
+    srl       x11, x11, x3
+    and       x11, x11, x4
+
     /* only u2[i] is set: do C <= C + Q */
     addi      x27, x26, 384
     jal       x0, ver_end_loop
+    unimp
 
     u1_set:
-    /* chek if u2[i] is set as well */
+    /* Hardening: this block should only be reachable if x3=1. */
+    and       x11, x11, x3
+
+    /* check if u2[i] is set as well */
     bne       x4, x0, both
+
+    /* Hardening: this block should only be reachable if x4=0. */
+    srl       x11, x11, x4
 
     /* only u1[i] is set: do C <= C + G */
     add       x27, x26, 192
     jal       x0, ver_end_loop
+    unimp
 
     /* both bits at current index (u1[i] and u2[i]) are set:
        do: C <= C + (G + Q) */
     both:
+    /* Hardening: this block should only be reachable if x4=1. */
+    and       x11, x11, x4
     addi      x27, x26, 576
 
     ver_end_loop:
@@ -411,7 +472,7 @@ p384_verify:
     jal       x1, store_proj
 
     /* increment counter */
-    addi     x15, x15, 1
+    add       x15, x15, x11
 
   /* load domain parameter p (order of finite field)
      [w13, w12] <= p = dmem[p384_p] */
@@ -451,15 +512,19 @@ p384_verify:
   bn.cmp w31, w30
   jal x1, trigger_fault_if_fg0_z
 
+  /* store affine x-coordinate in dmem: dmem[x_r] <= x1 = [w5,w4]
+     Fold final x2 (= 6) into x15 before writing `ok` so skipping either
+     `bn.sid` produces a wrong `ok` value (and skipping `li x2, 4` overflows
+     x2 from 31 past 31 into ILLEGAL_INSN). */
+  li        x2, 4
+  bn.sid    x2++, 0(x8)
+  bn.sid    x2++, 32(x8)
+  add       x15, x15, x2
+
   /* If we got here the basic validity checks passed, so set `ok` to true. */
   la       x2, ok
   addi     x3, x0, HARDENED_BOOL_TRUE_XOR_COUNTER
   xor      x3, x3, x15
   sw       x3, 0(x2)
-
-  /* store affine x-coordinate in dmem: dmem[x_r] <= x1 = [w5,w4] */
-  li        x2, 4
-  bn.sid    x2++, 0(x8)
-  bn.sid    x2++, 32(x8)
 
   ret

@@ -939,8 +939,12 @@ proj_add_p384:
  */
  .globl proj_to_affine_p384
 proj_to_affine_p384:
+  /* Compute Solinas constant k for modulus p (129 bits < 191 bits):
+     w14 <= 2^256 - p[255:0] = 2^384 - p */
+  bn.sub    w14, w31, w12
+
   /* [w17, w16] <= z_inv = z^-1 mod p. */
-  jal x1, mod_inv_p_p384
+  jal       x1, mod_inv_n_p384
 
   /* store inverse [w1,w0] <= [w17,w16] = z_inv*/
   bn.mov w0, w16
