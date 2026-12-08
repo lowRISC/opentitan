@@ -307,20 +307,9 @@ module mbx_ombx #(
   `ASSERT_NEVER(NeverRunOutOfLimit_A, |{first_req_q, mbx_read} &
                 (sram_read_ptr_q > sram_read_ptr_limit_q))
 
-`ifdef INC_ASSERT
-  logic[CfgSramAddrWidth-1:0] sram_read_ptr_assert_q;
-  prim_flop #(
-    .Width(CfgSramAddrWidth)
-  ) u_sram_ptr_assert (
-    .clk_i ( clk_i                  ),
-    .rst_ni( rst_ni                 ),
-    .d_i   ( sram_read_ptr_d        ),
-    .q_o   ( sram_read_ptr_assert_q )
-  );
-
-  // A granted read by the host adapter must advance the read pointer
-  `ASSERT_IF(GntMustAdvanceReadPtr_A, advance_read_ptr &
-             (sram_read_ptr_d == sram_read_ptr_assert_q + LCFG_SRM_ADDRINC),
+  // A granted read by the host adapter must advance the read pointer, unless it's being reloaded
+  // because an abort request has been processed.
+  `ASSERT_IF(GntMustAdvanceReadPtr_A, (advance_read_ptr &
+             (sram_read_ptr_d == sram_read_ptr_q + LCFG_SRM_ADDRINC)) | host_clear_abort,
              ombx_sram_read_gnt_i)
-`endif
 endmodule
