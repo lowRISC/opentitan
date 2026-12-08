@@ -129,7 +129,7 @@ Each **segment** is defined by writing the following fields in the [`COMMAND`](r
 | [DIRECTION](registers.md#command--direction) | 2    | {Bidir, Tx_Only, Rx_Only, None/Dummy} |
 | [SPEED](registers.md#command--speed)         | 2    | {Std, Dual, Quad}                     |
 | [CSAAT](registers.md#command--csaat)         | 1    | {1, 0}                                |
-| [LEN](registers.md#command--len)             | 8    | [0:255]                               |
+| [LEN](registers.md#command--len)             | 20   | [0:1048575]                           |
 
 The 'Direction' field allows each segment to configure how data should be transmitted/received from the RX and TX Data FIFOs.
 This allows software to automatically discard data that is irrelevant or invalid before it is captured.
