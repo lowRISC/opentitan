@@ -303,11 +303,11 @@
               - Configure DMA with total transfer width and transaction size
               - Enable 'hardware handshake' mode and direction randomly
               - Start DMA operation
-              - Wait for interrupt assertion if INTR_ENABLE.int_enable is set else poll for STATUS.abort bit
+              - Wait for interrupt assertion if INTR_ENABLE.int_enable is set else poll for STATUS.error bit
 
               Checking:
-              - Check if STATUS.aborted bit is set (This indicates DMA operation is aborted)
-              - Check if DMA generates an alert
+              - Check if STATUS.error bit is set and ERROR_CODE reports the source or destination address error
+              - Check that the DMA operation moves no data
               '''
         stage: V2S
         tests: ["dma_generic_stress", "dma_handshake_stress", "dma_mem_enabled"]

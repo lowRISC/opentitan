@@ -14,10 +14,10 @@ class dma_mem_enabled_vseq extends dma_generic_vseq;
   constraint iters_c {num_iters inside {[2:4]};}
   constraint transactions_c {num_txns == 16;}
 
-  // Cannot constrain this sequence to valid configurations because we're specifically trying to
-  // exercise out-of-range transfers.
+  // The constraints that place a buffer inside or partly outside the DMA-enabled memory range apply
+  // only to valid configurations, so ask for one; `randomize_item` decides where the buffer goes.
   virtual function bit pick_if_config_valid();
-    return 1'b0;
+    return 1'b1;
   endfunction
 
   // Randomization of DMA configuration and transfer properties; constraints are set to ensure that
@@ -57,6 +57,30 @@ class dma_mem_enabled_vseq extends dma_generic_vseq;
     `uvm_info(`gfn, $sformatf("DMA: Randomized a new transaction:%s",
                               dma_config.convert2string()), UVM_MEDIUM)
   endfunction
+
+  // A buffer partly outside the DMA-enabled memory range raises the address error of its end in
+  // OtInternalAddr and nothing else. The range applies only when exactly one end is OtInternalAddr.
+  virtual task ending_txn(int unsigned txn, int unsigned num_txns, ref dma_seq_item dma_config,
+                          status_t status);
+    uvm_reg_data_t error;
+    uvm_reg_data_t error_code;
+    uvm_reg_data_t exp_error_code = '0;
+    super.ending_txn(txn, num_txns, dma_config, status);
+    if (dma_config.src_asid == OtInternalAddr && dma_config.dst_asid != OtInternalAddr &&
+        !dma_config.src_addr_in_range) begin
+      exp_error_code[ral.error_code.src_addr_error.get_lsb_pos()] = 1'b1;
+    end
+    if (dma_config.dst_asid == OtInternalAddr && dma_config.src_asid != OtInternalAddr &&
+        !dma_config.dst_addr_in_range) begin
+      exp_error_code[ral.error_code.dst_addr_error.get_lsb_pos()] = 1'b1;
+    end
+    csr_rd(ral.status.error, error);
+    `DV_CHECK_EQ(error, exp_error_code != 0, "Unexpected STATUS.error")
+    if (exp_error_code != 0) begin
+      csr_rd(ral.error_code, error_code);
+      `DV_CHECK_EQ(error_code, exp_error_code, "Unexpected ERROR_CODE")
+    end
+  endtask
 
   // The functionality of this vseq is implemented in `dma_generic_vseq`
   virtual task body();
