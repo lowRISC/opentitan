@@ -475,6 +475,18 @@
     { name: "KEY.SIDELOAD"
       desc: "Keys can be sideloaded without exposing them to the CPU"
     }
+    { name: "SENSITIVE_KEY.INTERSIG.MUBI"
+      desc: '''
+        The sensitive key indicator from the keymgr is multi-bit encoded.
+        An invalid encoding raises a fatal error.
+      '''
+    }
+    { name: "SENSITIVE_KEY.CTRL.CONSISTENCY"
+      desc: '''
+        A sensitive key indicated during an execution that was started without one raises a
+        fatal error.
+      '''
+    }
     { name: "TLUL_FIFO.CTR.REDUN",
       desc: "The TL-UL response FIFO pointers are implemented with duplicate counters."
     }

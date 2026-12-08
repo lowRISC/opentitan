@@ -102,12 +102,12 @@ module otbn
 
   // TODO(#915): Connect keymgr_dpe and otbn - sensitive key indicator
   localparam int NumInBufBitsSensKey = $bits(prim_mubi_pkg::mubi4_t);
-  logic [NumInBufBitsSensKey-1:0] unused_key;
+  logic [NumInBufBitsSensKey-1:0] keymgr_sensitive_key;
   prim_buf #(
     .Width  (NumInBufBitsSensKey)
   ) u_anchor_buf_sens_key (
     .in_i   (NumInBufBitsSensKey'(keymgr_sensitive_key_i)),
-    .out_o  (unused_key)
+    .out_o  (keymgr_sensitive_key)
   );
 
   import prim_mubi_pkg::*;
@@ -147,6 +147,7 @@ module otbn
   logic missed_gnt_error_d, missed_gnt_error_q;
   logic dmem_sec_wipe;
   logic imem_sec_wipe;
+  logic sensitive_key_dmem_sec_wipe;
   logic core_fatal_err;
   logic locking;
   logic secure_wipe_done;
@@ -831,6 +832,7 @@ module otbn
     .sec_wipe_running_i  (busy_secure_wipe),
     .sec_wipe_done_i     (secure_wipe_done),
     .wfi_pending_i       (wfi_pending),
+    .sens_key_dmem_wipe_i(sensitive_key_dmem_sec_wipe),
     .dmem_key_req_busy_i (otbn_dmem_scramble_key_req_busy),
     .imem_key_req_busy_i (otbn_imem_scramble_key_req_busy),
 
@@ -1098,6 +1100,54 @@ module otbn
     .data_o    ({edn_urnd_rsp.edn_fips, edn_urnd_rsp.edn_bus})
   );
 
+  // Keymgr sensitive key ======================================================
+
+  // Sample the keymgr sensitive key indicator when an execution starts.
+  mubi4_t sensitive_key_start_d, sensitive_key_start_q;
+  logic   sensitive_key_chk_en_d, sensitive_key_chk_en_q;
+  logic   sensitive_key_err_d, sensitive_key_err_q;
+  logic   sensitive_key_mubi_err_d, sensitive_key_mubi_err_q;
+
+  assign sensitive_key_start_d = start ? mubi4_t'(keymgr_sensitive_key) : sensitive_key_start_q;
+
+  prim_mubi4_sender #(
+    .AsyncOn   (1'b1),
+    .ResetValue(MuBi4False)
+  ) u_sensitive_key_start_flop (
+    .clk_i,
+    .rst_ni(rst_n),
+    .mubi_i(sensitive_key_start_d),
+    .mubi_o(sensitive_key_start_q)
+  );
+
+  // DMEM is wiped at the end of an execution that was started with a sensitive key.
+  assign sensitive_key_dmem_sec_wipe = mubi4_test_true_loose(sensitive_key_start_q);
+
+  // SEC_CM: SENSITIVE_KEY.CTRL.CONSISTENCY
+  // A sensitive key that appears while an execution started without one runs is a fatal error.
+  assign sensitive_key_chk_en_d = start                       ? 1'b1 :
+                                  busy_secure_wipe || locking ? 1'b0 : sensitive_key_chk_en_q;
+
+  assign sensitive_key_err_d = sensitive_key_chk_en_q &&
+                               mubi4_test_false_strict(sensitive_key_start_q) &&
+                               mubi4_test_true_loose(mubi4_t'(keymgr_sensitive_key));
+
+  // SEC_CM: SENSITIVE_KEY.INTERSIG.MUBI
+  assign sensitive_key_mubi_err_d = mubi4_test_invalid(mubi4_t'(keymgr_sensitive_key)) ||
+                                    mubi4_test_invalid(sensitive_key_start_q);
+
+  always_ff @(posedge clk_i or negedge rst_n) begin
+    if (!rst_n) begin
+      sensitive_key_chk_en_q   <= 1'b0;
+      sensitive_key_err_q      <= 1'b0;
+      sensitive_key_mubi_err_q <= 1'b0;
+    end else begin
+      sensitive_key_chk_en_q   <= sensitive_key_chk_en_d;
+      sensitive_key_err_q      <= sensitive_key_err_d;
+      sensitive_key_mubi_err_q <= sensitive_key_mubi_err_d;
+    end
+  end
+
   // OTBN Core =================================================================
 
   otbn_core #(
@@ -1181,7 +1231,8 @@ module otbn
   assign non_core_err_bits = '{
     lifecycle_escalation: lc_ctrl_pkg::lc_tx_test_true_loose(lc_escalate_en[0]),
     illegal_bus_access:   illegal_bus_access_q,
-    bad_internal_state:   otbn_scramble_state_error | op_ctrl_state_error | missed_gnt_error_q,
+    bad_internal_state:   otbn_scramble_state_error | op_ctrl_state_error | missed_gnt_error_q |
+                          sensitive_key_err_q | sensitive_key_mubi_err_q,
     bus_intg_violation:   bus_intg_violation
   };
 

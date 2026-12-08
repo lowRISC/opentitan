@@ -389,6 +389,18 @@
       tests: ["otbn_single"]
     }
     {
+      name: sec_cm_sensitive_key_intersig_mubi
+      desc: "Verify the countermeasure(s) SENSITIVE_KEY.INTERSIG.MUBI."
+      stage: V2S
+      tests: []
+    }
+    {
+      name: sec_cm_sensitive_key_ctrl_consistency
+      desc: "Verify the countermeasure(s) SENSITIVE_KEY.CTRL.CONSISTENCY."
+      stage: V2S
+      tests: []
+    }
+    {
       name: sec_cm_tlul_fifo_ctr_redun
       desc: "Verify the countermeasure(s) TLUL_FIFO.CTR.REDUN."
       stage: V2S
