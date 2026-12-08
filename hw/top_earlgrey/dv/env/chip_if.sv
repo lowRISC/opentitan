@@ -82,6 +82,7 @@ interface chip_if;
 `define SPI_HOST_HIER(i)    `PD_MAIN_HIER.u_spi_host``i
 `define SRAM_CTRL_MAIN_HIER `PD_MAIN_HIER.u_sram_ctrl_main
 `define SRAM_CTRL_RET_HIER  `PD_AON_HIER.u_sram_ctrl_ret
+`define SRAM_CTRL_SEC_HIER  `PD_MAIN_HIER.u_sram_ctrl_sec
 `define SYSRST_CTRL_HIER    `PD_AON_HIER.u_sysrst_ctrl
 `define UART_HIER(i)        `PD_MAIN_HIER.u_uart``i
 `define USBDEV_HIER         `PD_MAIN_HIER.u_usbdev
@@ -1298,6 +1299,12 @@ assign spi_host_1_state = {tb.dut.top_earlgrey.earlgrey_pd_main.u_spi_host1.u_sp
   `DV_CREATE_SIGNAL_PROBE_FUNCTION(signal_probe_otbn_fsm_state,
       otbn_fsm_state, 7)
 
+  // Signal probe function for the pending memory initialization (`init_q`) of SRAM_CTRL_SEC
+  wire sram_ctrl_sec_init;
+  assign sram_ctrl_sec_init = `SRAM_CTRL_SEC_HIER.init_q;
+  `DV_CREATE_SIGNAL_PROBE_FUNCTION(signal_probe_sram_ctrl_sec_init,
+      sram_ctrl_sec_init, 1)
+
   // Signal probe function for `state_q` of EDN_0_MAIN_SM
   wire [8:0] edn_0_fsm_state;
 `ifdef GATE_LEVEL
@@ -1366,6 +1373,7 @@ assign spi_host_1_state = {tb.dut.top_earlgrey.earlgrey_pd_main.u_spi_host1.u_sp
 `undef SPI_HOST_HIER
 `undef SRAM_CTRL_MAIN_HIER
 `undef SRAM_CTRL_RET_HIER
+`undef SRAM_CTRL_SEC_HIER
 `undef SYSRST_CTRL_HIER
 `undef UART_HIER
 `undef USBDEV_HIER
