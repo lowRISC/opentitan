@@ -54,14 +54,21 @@ pub fn testdata(test: &str) -> std::path::PathBuf {
     path
 }
 
+/// Return the directory to use for temporary files.
+///
+/// When running under bazel, this is the test's undeclared outputs directory.
+pub fn tmpdir() -> std::path::PathBuf {
+    match std::env::var("TEST_UNDECLARED_OUTPUTS_DIR") {
+        Ok(name) => std::path::PathBuf::from(name),
+        Err(_) => std::env::temp_dir(),
+    }
+}
+
 /// Create a filename in a temporary directory.
 ///
 /// When running under bazel, the filename will exist in the test's undeclared outputs directory.
 pub fn tmpfilename(name: &str) -> String {
-    let mut dir = match std::env::var("TEST_UNDECLARED_OUTPUTS_DIR") {
-        Ok(name) => std::path::PathBuf::from(name),
-        Err(_) => std::env::temp_dir(),
-    };
+    let mut dir = tmpdir();
     dir.push(name);
     dir.to_str().unwrap().into()
 }
