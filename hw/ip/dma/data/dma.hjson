@@ -689,7 +689,7 @@
         { bits: "3"
           name: "size_error"
           resval: 0x0
-          desc: "TRANSFER_WIDTH encodes an invalid value, TOTAL_DATA_SIZE or CHUNK_SIZE are zero, or inline hashing is not using 32-bit transfer width"
+          desc: "TRANSFER_WIDTH encodes an invalid value, CHUNK_DATA_SIZE is zero, TOTAL_DATA_SIZE is zero or already transferred, or inline hashing is not using 32-bit transfer width"
         }
         { bits: "4"
           name: "bus_error"

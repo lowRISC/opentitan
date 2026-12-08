@@ -33,7 +33,10 @@ class dma_generic_vseq extends dma_base_vseq;
       // Allow only valid DMA configurations
       `uvm_info(`gfn, " ***** Choosing a valid DMA configuration *****", UVM_MEDIUM)
       randomize_item(dma_config);
-      `DV_CHECK(dma_config.is_valid_config);
+      // A sequence may place a buffer partly outside the DMA-enabled memory range on purpose.
+      if (dma_config.src_addr_in_range && dma_config.dst_addr_in_range) begin
+        `DV_CHECK(dma_config.is_valid_config);
+      end
     end else begin
       `uvm_info(`gfn, "***** Choosing a possibly invalid DMA configuration *****", UVM_MEDIUM)
       randomize_item(dma_config);

@@ -94,6 +94,25 @@ covergroup dma_config_cg with function sample(dma_seq_item dma_config,
     `DMA_ENV_COV_32B_ADDR_BINS
   }
 
+  // The DMA-enabled memory range restricts the source of a transfer from OT internal memory to the
+  // SoC, and the destination of one from the SoC. A buffer that ends at the inclusive limit fits,
+  // and one that ends a byte later does not.
+  cp_src_end_past_limit: coverpoint dma_config.end_past_limit(dma_config.src_addr,
+                                                              dma_config.src_chunk_wrap)
+      iff (dma_config.mem_range_valid && dma_config.src_asid == OtInternalAddr &&
+           dma_config.dst_asid != OtInternalAddr) {
+    bins at_limit = {0};
+    bins one_byte_past = {1};
+  }
+
+  cp_dst_end_past_limit: coverpoint dma_config.end_past_limit(dma_config.dst_addr,
+                                                              dma_config.dst_chunk_wrap)
+      iff (dma_config.mem_range_valid && dma_config.dst_asid == OtInternalAddr &&
+           dma_config.src_asid != OtInternalAddr) {
+    bins at_limit = {0};
+    bins one_byte_past = {1};
+  }
+
   cp_handshake: coverpoint dma_config.handshake;
 
   cp_dst_chunk_wrap: coverpoint dma_config.dst_chunk_wrap;
@@ -109,6 +128,15 @@ covergroup dma_config_cg with function sample(dma_seq_item dma_config,
   cp_initial_transfer: coverpoint initial_transfer;
 
   cp_opcode: coverpoint dma_config.opcode;
+
+  // Wrapping chunks must fit the range, otherwise the whole transfer must.
+  cr_src_end_past_limit_X_src_chunk_wrap: cross
+      cp_src_end_past_limit,
+      cp_src_chunk_wrap;
+
+  cr_dst_end_past_limit_X_dst_chunk_wrap: cross
+      cp_dst_end_past_limit,
+      cp_dst_chunk_wrap;
 
   cr_src_addr_X_src_asid: cross
       cp_src_addr,

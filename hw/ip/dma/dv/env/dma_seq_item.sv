@@ -42,7 +42,8 @@ class dma_seq_item extends uvm_sequence_item;
   rand bit        mem_range_valid;
   rand bit [31:0] mem_range_base;
   rand bit [31:0] mem_range_limit;
-  // Bias a chunk that the DMA-enabled memory range restricts toward ending at its inclusive limit.
+  // Bias the buffer that the DMA-enabled memory range restricts toward ending at its inclusive
+  // limit, or a byte after it when the buffer is to lie partly outside.
   rand bit        ends_at_limit;
   rand bit [31:0] total_data_size;
   rand bit [31:0] chunk_data_size;
@@ -181,7 +182,8 @@ class dma_seq_item extends uvm_sequence_item;
           if (!src_chunk_wrap) {
             mem_range_limit - src_addr >= total_data_size - 1;
           }
-          ends_at_limit -> mem_range_limit - src_addr == chunk_data_size - 1;
+          ends_at_limit -> mem_range_limit - src_addr ==
+                           (src_chunk_wrap ? chunk_data_size : total_data_size) - 1;
         } else {
           // Choose a source address range that lies partially outside the DMA-enabled memory range.
           if (!src_chunk_wrap) {
@@ -195,6 +197,8 @@ class dma_seq_item extends uvm_sequence_item;
             src_addr > mem_range_limit ||
             mem_range_limit - src_addr < chunk_data_size - 1;
           }
+          ends_at_limit -> mem_range_limit - src_addr ==
+                           (src_chunk_wrap ? chunk_data_size : total_data_size) - 2;
         }
       }
     }
@@ -237,7 +241,8 @@ class dma_seq_item extends uvm_sequence_item;
           if (!dst_chunk_wrap) {
             mem_range_limit - dst_addr >= total_data_size - 1;
           }
-          ends_at_limit -> mem_range_limit - dst_addr == chunk_data_size - 1;
+          ends_at_limit -> mem_range_limit - dst_addr ==
+                           (dst_chunk_wrap ? chunk_data_size : total_data_size) - 1;
         } else {
           // Choose a destination address range that lies partially outside the DMA-enabled memory
           // range.
@@ -252,6 +257,8 @@ class dma_seq_item extends uvm_sequence_item;
             dst_addr > mem_range_limit ||
             mem_range_limit - dst_addr < chunk_data_size - 1;
           }
+          ends_at_limit -> mem_range_limit - dst_addr ==
+                           (dst_chunk_wrap ? chunk_data_size : total_data_size) - 2;
         }
       }
     }
@@ -383,7 +390,7 @@ class dma_seq_item extends uvm_sequence_item;
     }
   }
 
-  // The DMA-enabled memory range includes its limit address, so often let a chunk end there.
+  // The DMA-enabled memory range includes its limit address, so often let a buffer end there.
   constraint ends_at_limit_c {
     ends_at_limit dist {0 := 3, 1 := 1};
   }
@@ -521,6 +528,19 @@ class dma_seq_item extends uvm_sequence_item;
     return (is_address_in_dma_memory_region(base) && (last <= {1'b0, mem_range_limit}));
   endfunction
 
+  // Bytes from the start address that the DMA-enabled memory range must hold: a whole chunk when
+  // chunks wrap, even at a fixed address, because the controller checks that much, and the whole
+  // transfer otherwise.
+  function bit [31:0] range_size(bit chunk_wrap);
+    return chunk_wrap ? chunk_data_size : total_data_size;
+  endfunction
+
+  // How many bytes past the inclusive limit of the DMA-enabled memory range the buffer at `addr`
+  // ends; 0 when its last byte is the limit.
+  function longint end_past_limit(bit [63:0] addr, bit chunk_wrap);
+    return longint'(addr[31:0]) + longint'(range_size(chunk_wrap)) - 1 - longint'(mem_range_limit);
+  endfunction
+
   // Function to check if the programmed DMA settings are valid.
   //   if settings are valid (returns 1), expected request queue must be populated
   //   else (returns 0) queue will not be updated
@@ -612,7 +632,7 @@ class dma_seq_item extends uvm_sequence_item;
     // are within the OT internal address space.
     if (src_asid == OtInternalAddr && dst_asid != OtInternalAddr) begin
       if (mem_range_valid && !is_buffer_in_dma_memory_region(src_addr[31:0],
-                                                             src_memory_range)) begin
+                                                             range_size(src_chunk_wrap))) begin
         // If source address space ID points to OT internal address space,
         // it must be within DMA enabled address range.
         `uvm_info(`gfn,
@@ -626,7 +646,7 @@ class dma_seq_item extends uvm_sequence_item;
       // If destination address space ID points to OT internal address space
       // it must be within DMA enabled address range.
       if (mem_range_valid && !is_buffer_in_dma_memory_region(dst_addr[31:0],
-                                                             dst_memory_range)) begin
+                                                             range_size(dst_chunk_wrap))) begin
         `uvm_info(`gfn,
                   $sformatf(
                     " - Invalid dst addr range found lo: %08x hi: %08x with base: %08x limit: %0x",

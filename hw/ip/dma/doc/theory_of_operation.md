@@ -296,11 +296,16 @@ hold:
 -   DMA enabled memory range registers are configured & locked prior to
     starting any DMA operation.
 -   If the configured source address space ID is SOC (CTN or System) and
-    destination address space ID is OT internal, then destination
-    address pointer must lie within the DMA enabled memory range.
+    destination address space ID is OT internal, then the destination
+    buffer must lie within the DMA enabled memory range. The buffer is
+    the first [`CHUNK_DATA_SIZE`](registers.md#chunk_data_size) bytes
+    from the destination address if the destination wraps, and
+    [`TOTAL_DATA_SIZE`](registers.md#total_data_size) bytes from it
+    otherwise.
 -   If the configured destination address space ID is SOC (CTN or
-    System) and source address space ID is OT internal, then source
-    address pointer must lie within the DMA enabled memory range.
+    System) and source address space ID is OT internal, then the source
+    buffer must lie within the DMA enabled memory range, with the buffer
+    defined in the same way.
 -   If source (or destination) address space ID is set to CTN, then read
     (or write transactions) are sent to CTN port only. If CTN port is
     configured to be 32 bits, then make sure that the upper 32 bits of
