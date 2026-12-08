@@ -248,10 +248,17 @@ An example DOE mapping for integrated OpenTitan can be found [here](DOE.md)
 Note: The DOE mailbox is accessible in two different forms:
 
 1. PCIe compatible DOE mailbox - exposed as part of the PCIe configuration space.\
-The [DOE Extended Capability Header](#doe-extended-capability-header) and the [DOE Capability Header](#doe-capability-header) registers are supported for such a DOE mailbox instance only.
+The [DOE Extended Capability Header](#doe-extended-capability-header) and the [DOE Capability Header](#doe-capability-header) registers are required for such a DOE mailbox instance only.
 2. Firmware to Firmware communication mailboxes - uses the same underlying mechanism to transferring data objects between a firmware requester and a firmware responder.\
-However such mailboxes do not require the DOE capability registers.\
-For such mailbox instances, these address offsets are utilized to specify / configure the address of the register where a doorbell interrupt shall be sent as well as the corresponding data to be sent.
+However such mailboxes do not require the DOE capability registers.
+
+The mailbox does not implement the two capability header registers.
+Nothing decodes offsets 0x00 and 0x04 of the SoC interface, so an access there gets an error response.
+A PCIe compatible integration implements both headers outside the mailbox, with the support bits taken from the [DOE signals](#doe-signals).
+
+A firmware to firmware mailbox can use [`SOC_DOE_INTR_MSG_ADDR`](registers.md#soc_doe_intr_msg_addr) and [`SOC_DOE_INTR_MSG_DATA`](registers.md#soc_doe_intr_msg_data), at offsets 0x18 and 0x1C of every instance, to configure the address where a doorbell interrupt shall be sent and the data to send.
+The mailbox only stores them.
+The RoT firmware reads them through [`DOE_INTR_MSG_ADDR`](registers.md#doe_intr_msg_addr) and [`DOE_INTR_MSG_DATA`](registers.md#doe_intr_msg_data), and sends the doorbell write itself.
 
 ### DOE Extended Capability Header
 
@@ -291,6 +298,23 @@ The following DOE-related registers are present in all mailbox instances:
 - [`RDATA`](registers.md#rdata) - DOE Read Data Mailbox Register
 - [`SOC_DOE_INTR_MSG_ADDR`](registers.md#soc_doe_intr_msg_addr) - DOE Interrupt Message Address Register
 - [`SOC_DOE_INTR_MSG_DATA`](registers.md#soc_doe_intr_msg_data) - DOE Interrupt Message Data Register
+
+### DOE Signals
+
+The mailbox drives four signals for the integration of its SoC interface.
+
+- `doe_intr_o` is the DOE interrupt to the requester.
+  It is a level, high while [`SOC_STATUS.doe_intr_status`](registers.md#soc_status) is set.
+- `doe_intr_en_o` is the value of [`SOC_CONTROL.doe_intr_en`](registers.md#soc_control).
+  The mailbox does not gate `doe_intr_o` with it.
+  An integration that lets the requester enable the interrupt gates `doe_intr_o` with `doe_intr_en_o`, for example before it converts each rising edge into an MSI.
+- `doe_intr_support_o` and `doe_async_msg_support_o` are constants, set by the `DoeIrqSupport` and `DoeAsyncMsgSupport` parameters of the mailbox, both 1 by default.
+  A PCIe compatible integration uses them as the DOE Interrupt Support and DOE Async Message Support bits of its capability registers.
+
+With `DoeIrqSupport` set to 0, `SOC_CONTROL.doe_intr_en` and `SOC_STATUS.doe_intr_status` stay clear, and so does `doe_intr_o`.
+With `DoeAsyncMsgSupport` set to 0, `SOC_CONTROL.doe_async_msg_en` and `SOC_STATUS.doe_async_msg_status` stay clear.
+
+The RoT firmware reads `SOC_STATUS.doe_intr_status` and `SOC_CONTROL.doe_intr_en` as `sys_intr_state` and `sys_intr_enable` in [`STATUS`](registers.md#status).
 
 ## Glossary
 
