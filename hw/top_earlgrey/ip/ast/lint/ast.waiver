@@ -9,7 +9,7 @@ waive -rules CONST_FF -location {ast_clks_byp_primary.sv} \
       -comment {This flip flop is supposed to change to 1 on the first clock cycle and remain there afterwards.}
 
 waive -rules IFDEF_CODE -location {ast_part_secondary.sv} \
-      -msg {Assignment to 'ast2pad_t0_ao' contained within `else block at} \
+      -regexp {Assignment to '(unused_pad2ast_t0|ast2pad_t1_a_o)' contained within `else block at} \
       -comment {This ifdef statement is used for analog simulations and is OK.}
 
 waive -rules IFDEF_CODE -location {ast.sv} \

@@ -10,7 +10,7 @@
 #################################
 # Pad connections to/from AST
 #################################
-CONNECTION, AST_PAD0,   top_earlgrey.earlgrey_pd_aon.u_ast_part_secondary, ast2pad_t0_a_o, ,                                           IOA2,
+CONNECTION, AST_PAD0,   ,                                                  IOA2,           top_earlgrey.earlgrey_pd_aon.u_ast_part_secondary, pad2ast_t0_a_i,
 CONNECTION, AST_PAD1,   top_earlgrey.earlgrey_pd_aon.u_ast_part_secondary, ast2pad_t1_a_o, ,                                           IOA3,
 CONNECTION, AST_PINMUX, top_earlgrey.earlgrey_pd_aon.u_ast_part_secondary, ast2padmux_o,   top_earlgrey.earlgrey_pd_aon.u_sensor_ctrl, ast2pinmux_i,
 
