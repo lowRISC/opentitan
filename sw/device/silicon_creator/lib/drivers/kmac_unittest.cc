@@ -395,5 +395,58 @@ TEST_F(SqueezeTest, LongOutput) {
   EXPECT_THAT(out, ElementsAreArray(test_data));
 }
 
+class AbortTest : public KmacTest {};
+
+TEST_F(AbortTest, KmacErrSetSkipsCommands) {
+  EXPECT_ABS_READ32(base_ + KMAC_INTR_STATE_REG_OFFSET,
+                    1u << KMAC_INTR_STATE_KMAC_ERR_BIT);
+  kmac_shake256_abort();
+}
+
+TEST_F(AbortTest, IdleIsNoop) {
+  EXPECT_ABS_READ32(base_ + KMAC_INTR_STATE_REG_OFFSET, 0);
+  EXPECT_ABS_READ32(base_ + KMAC_STATUS_REG_OFFSET,
+                    1u << KMAC_STATUS_SHA3_IDLE_BIT);
+  kmac_shake256_abort();
+}
+
+TEST_F(AbortTest, DrainFromAbsorb) {
+  EXPECT_ABS_READ32(base_ + KMAC_INTR_STATE_REG_OFFSET, 0);
+  EXPECT_ABS_READ32(base_ + KMAC_STATUS_REG_OFFSET,
+                    1u << KMAC_STATUS_SHA3_ABSORB_BIT);
+  ExpectCmdWrite(KMAC_CMD_CMD_VALUE_PROCESS);
+  ExpectPollState(KMAC_STATUS_SHA3_SQUEEZE_BIT, /*err=*/false);
+  ExpectCmdWrite(KMAC_CMD_CMD_VALUE_DONE);
+  ExpectPollState(KMAC_STATUS_SHA3_IDLE_BIT, /*err=*/false);
+  kmac_shake256_abort();
+}
+
+TEST_F(AbortTest, AbsorbSqueezePollFailureSkipsDone) {
+  EXPECT_ABS_READ32(base_ + KMAC_INTR_STATE_REG_OFFSET, 0);
+  EXPECT_ABS_READ32(base_ + KMAC_STATUS_REG_OFFSET,
+                    1u << KMAC_STATUS_SHA3_ABSORB_BIT);
+  ExpectCmdWrite(KMAC_CMD_CMD_VALUE_PROCESS);
+  ExpectPollState(KMAC_STATUS_SHA3_SQUEEZE_BIT, /*err=*/true);
+  kmac_shake256_abort();
+}
+
+TEST_F(AbortTest, DrainFromSqueeze) {
+  EXPECT_ABS_READ32(base_ + KMAC_INTR_STATE_REG_OFFSET, 0);
+  EXPECT_ABS_READ32(base_ + KMAC_STATUS_REG_OFFSET,
+                    1u << KMAC_STATUS_SHA3_SQUEEZE_BIT);
+  ExpectCmdWrite(KMAC_CMD_CMD_VALUE_DONE);
+  ExpectPollState(KMAC_STATUS_SHA3_IDLE_BIT, /*err=*/false);
+  kmac_shake256_abort();
+}
+
+TEST_F(AbortTest, DrainFromStopped) {
+  EXPECT_ABS_READ32(base_ + KMAC_INTR_STATE_REG_OFFSET, 0);
+  EXPECT_ABS_READ32(base_ + KMAC_STATUS_REG_OFFSET,
+                    1u << KMAC_STATUS_SHA3_STOPPED_BIT);
+  ExpectCmdWrite(KMAC_CMD_CMD_VALUE_DONE);
+  ExpectPollState(KMAC_STATUS_SHA3_IDLE_BIT, /*err=*/false);
+  kmac_shake256_abort();
+}
+
 }  // namespace
 }  // namespace kmac_unittest

@@ -330,6 +330,7 @@ dual_cc_library(
             ":epmp_state",
             ":error",
             ":keymgr_dpe_binding",
+            "//sw/device/lib/base:hardened",
             "//sw/device/lib/base:macros",
             "//sw/device/silicon_creator/lib/drivers:lifecycle",
             "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
