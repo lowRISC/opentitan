@@ -488,11 +488,25 @@ module keymgr_dpe_ctrl
     end
   end
 
+  // The child digest is held from the end of `AdvWaitOnKdf` until `AdvVerify`, while
+  // during an in-place advance the parent key stays in the slot until `AdvEraseSlot`
+  // has finished. Blank the slot operand such that the comparator never combines the
+  // parent key with the child digest (SCA).
+  // SEC_CM: SLOT.KEY.SCA
+  keymgr_dpe_slot_t blank_dst_slot;
+  prim_blanker #(
+    .Width($bits(keymgr_dpe_slot_t))
+  ) u_dst_slot_blanker (
+    .in_i (key_slots_q[slot_dst_sel_i]),
+    .en_i (slot_written_q),
+    .out_o(blank_dst_slot)
+  );
+
   // Verify the written data only if the slot was written in the previous cycle. An invalid op or
   // an invalid KMAC input blocks the write.
   logic err_verify_slot_failed;
   assign err_verify_slot_failed = verify_kmac_digest & slot_written_q &
-                                  (wr_context_from_kmac != key_slots_q[slot_dst_sel_i]);
+                                  (wr_context_from_kmac != blank_dst_slot);
 
   // SEC_CM: SLOT_UPDATE.CTRL.CONSISTENCY
   logic slot_update_err;
@@ -1046,6 +1060,8 @@ module keymgr_dpe_ctrl
                                  gen_req            ||
                                  !op_req            ||
                                  op_fsm_err)
+
+  `ASSERT(DstSlotBlanked_A, !slot_written_q |-> blank_dst_slot == '0)
 
   // Check that the FSM is linear and does not contain any loops
   `ASSERT_FPV_LINEAR_FSM(SecCmCFILinear_A, state_q, keymgr_dpe_working_state_e)
