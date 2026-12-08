@@ -293,8 +293,9 @@ hold:
 
 ### DMAC HW Enforced Security Checks
 
--   DMA enabled memory range registers are configured & locked prior to
-    starting any DMA operation.
+-   DMA enabled memory range registers are configured and marked
+    [valid](registers.md#range_valid) prior to starting any DMA
+    operation. [Locking](registers.md#range_regwen) them is optional.
 -   If the configured source address space ID is SOC (CTN or System) and
     destination address space ID is OT internal, then the destination
     buffer must lie within the DMA enabled memory range. The buffer is
