@@ -655,8 +655,8 @@ The first EDN instance, `u_edn0` is intended to be configured to deliver entropy
 |:-----|:--------------|:-------|:-------------|:------------------|:---------------------------|
 | 0    | POR_N         | VCC    | InputStd     | manual            | System reset based on VCC  |
 | 1    | PORA_N        | VIOA   | InputStd     | manual            | System reset based on VIOA |
-| 2    | USB_P         | VCC    | DualBidirTol | manual            | USB P signal               |
-| 3    | USB_N         | VCC    | DualBidirTol | manual            | USB N signal               |
+| 2    | USB_P         | AVCC   | DualBidirTol | manual            | USB P signal               |
+| 3    | USB_N         | AVCC   | DualBidirTol | manual            | USB N signal               |
 | 4    | CC1           | AVCC   | BidirTol     | manual            | ADC input 1                |
 | 5    | CC2           | AVCC   | BidirTol     | manual            | ADC input 2                |
 | 6    | RRAM_ANALOG   | VCC    | AnalogIn0    | manual            | RRAM analog test signal    |

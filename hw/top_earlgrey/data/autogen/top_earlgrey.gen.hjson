@@ -16478,7 +16478,7 @@
       {
         name: USB_P
         type: DualBidirTol
-        bank: VCC
+        bank: AVCC
         connection: manual
         desc: USB P signal
         idx: 2
@@ -16487,7 +16487,7 @@
       {
         name: USB_N
         type: DualBidirTol
-        bank: VCC
+        bank: AVCC
         connection: manual
         desc: USB N signal
         idx: 3
