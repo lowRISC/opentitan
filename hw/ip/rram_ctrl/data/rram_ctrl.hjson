@@ -1420,6 +1420,9 @@
             desc: '''
                   An RRAM write had an error.
                   This could be a write integrity error, see !!STD_FAULT_STATUS.
+                  It could also be a failed store buffer or array write reported by the RRAM.
+                  Such an error is only reported once the RRAM has written the store buffer to the array.
+                  !!ERR_ADDR then points to the last word written to the store buffer.
                   This and !!OP_STATUS.ERR are set when the software operation causing the error completes.
                   '''
           },
@@ -1561,6 +1564,7 @@
             desc: '''
                   The RRAM life cycle management interface encountered a write error.
                   This could be a write integrity error, see !!STD_FAULT_STATUS for more details.
+                  It could also be a failed store buffer or array write reported by the RRAM.
                   '''
           },
           { bits: "4",
@@ -1592,6 +1596,7 @@
             desc: '''
                   The RRAM OTP interface encountered a write error.
                   This could be a write integrity error, see !!STD_FAULT_STATUS for more details.
+                  It could also be a failed store buffer or array write reported by the RRAM.
                   '''
           },
           { bits: "8",

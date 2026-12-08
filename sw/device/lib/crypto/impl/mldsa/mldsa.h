@@ -30,6 +30,20 @@ typedef enum mldsa_sign_redundancy {
 } mldsa_sign_redundancy_t;
 
 /**
+ * Redundancy modes for ML-DSA verify.
+ */
+typedef enum mldsa_verify_redundancy {
+  /**
+   * Compute a single verification.
+   */
+  kMldsa87SingleVerify = 0xfa9ecbe5,
+  /**
+   * Compute two verifications and compare that they are equal.
+   */
+  kMldsa87DoubleVerify = 0x37ff741b,
+} mldsa_verify_redundancy_t;
+
+/**
  * Start an async ML-DSA-87 keygen generation on the OTBN.
  *
  * Returns an `OTCRYPTO_ASYNC_INCOMPLETE` error if OTBN is busy.
@@ -112,12 +126,14 @@ status_t mldsa87_verify_internal_start(
  * status will be OK but `result` will be `kHardenedBoolFalse`.
  *
  * @param signature Signature to be verified (4628 bytes).
+ * @param redundancy Single or double verification.
  * @param[out] result (true if signature is valid, false otherwise).
  * @return Result of the operation (OK or error).
  */
 OT_WARN_UNUSED_RESULT
 status_t mldsa87_verify_internal_finalize(
-    const otcrypto_const_word32_buf_t *signature, hardened_bool_t *result);
+    const otcrypto_const_word32_buf_t *signature,
+    mldsa_verify_redundancy_t redundancy, hardened_bool_t *result);
 
 #ifdef __cplusplus
 }  // extern "C"

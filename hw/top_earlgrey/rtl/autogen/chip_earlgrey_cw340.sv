@@ -335,7 +335,7 @@ module chip_earlgrey_cw340 #(
   /////////////////////////
 
   // Only signals going to non-custom pads need to be tied off.
-  logic [67:0] unused_sig;
+  logic [68:0] unused_sig;
   //////////////////////
   // Padring Instance //
   //////////////////////
@@ -890,7 +890,8 @@ module chip_earlgrey_cw340 #(
     .dft_hold_tap_sel_i           ('0              ),
     .usb_dp_pullup_en_o           (usb_dp_pullup_en),
     .usb_dn_pullup_en_o           (                ),
-    .rram_test_analog_io          ('0              ),
+    .rram_analog_io               ('0              ),
+    .rram_analog_pd_en_o          (                ),
     .sensor_ctrl_manual_pad_attr_o(                ),
     .usbdev_usb_rx_d_i            (usb_rx_d        ),
     .usbdev_usb_tx_d_o            (                ),

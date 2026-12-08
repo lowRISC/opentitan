@@ -40,11 +40,11 @@ enum {
 
 static_assert(sizeof(sigverify_otp_keys_t) == kAuthCodesignPartitionSize,
               "Size of sigverify_otp_keys_t must match the size of the OTP "
-              "partition");
+              "partition.");
 static_assert(
     sizeof(sigverify_otp_key_states_t) == kAuthStatePartitionSize,
     "Size of sigverify_otp_key_states_t must match the size of the OTP "
-    "partition");
+    "partition.");
 
 /**
  * Determines whether a key is valid in the RMA life cycle state.

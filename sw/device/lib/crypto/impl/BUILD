@@ -236,6 +236,7 @@ cc_library(
         ":keyblob",
         ":sha2",
         ":sha3",
+        ":state",
         "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/crypto/impl/mldsa",
         "//sw/device/lib/crypto/include:datatypes",
@@ -523,7 +524,10 @@ cc_library(
 cc_library(
     name = "config",
     srcs = ["config.c"],
-    hdrs = ["//sw/device/lib/crypto/include:config.h"],
+    hdrs = [
+        "config_internal.h",
+        "//sw/device/lib/crypto/include:config.h",
+    ],
     defines = select({
         "//sw/device/lib/crypto/configs:hashed": ["FIPS_MODE"],
         "//conditions:default": [],

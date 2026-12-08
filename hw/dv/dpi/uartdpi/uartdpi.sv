@@ -13,7 +13,8 @@ module uartdpi #(
   input  bit   active,
 
   output logic tx_o,
-  input  logic rx_i
+  input  logic rx_i,
+  input  logic rx_en_i
 );
   // Path to a log file. Used if none is specified through the `UARTDPI_LOG_<name>` plusarg.
   localparam string DEFAULT_LOG_FILE = {NAME, ".log"};
@@ -99,6 +100,9 @@ module uartdpi #(
   end
 
   // RX
+  logic rx;
+  assign rx = rx_en_i ? rx_i : 1'b1;
+
   reg rxactive;
   int rxcount;
   int rxcyccount;
@@ -112,7 +116,7 @@ module uartdpi #(
       seen_reset <= 1;
     end else begin
       if (!rxactive) begin
-        if (!rx_i && seen_reset) begin
+        if (!rx && seen_reset) begin
           rxactive <= 1;
           rxcount <= 0;
           rxcyccount <= 0;
@@ -120,7 +124,7 @@ module uartdpi #(
       end else begin
         if (rxcount == 0) begin
           if (rxcyccount == CYCLES_PER_SYMBOL/2 - 1) begin
-            if (rx_i) begin
+            if (rx) begin
               rxactive <= 0;
             end else begin
               rxcount <= rxcount + 1;
@@ -129,14 +133,14 @@ module uartdpi #(
           end
         end else if (rxcount <= 8) begin
           if (rxcyccount == CYCLES_PER_SYMBOL - 1) begin
-            rxsymbol[rxcount-1] <= rx_i;
+            rxsymbol[rxcount-1] <= rx;
             rxcount <= rxcount + 1;
             rxcyccount <= 0;
           end
         end else begin
           if (rxcyccount == CYCLES_PER_SYMBOL - 1) begin
             rxactive <= 0;
-            if (rx_i) begin
+            if (rx) begin
               // Write a message through the uart (using the uartdpi DPI library). By default, this
               // always returns 0 but it can be configured to return 1 if it sees a particular
               // string (the "EXIT_STRING"). If that happens, stop the simulation.

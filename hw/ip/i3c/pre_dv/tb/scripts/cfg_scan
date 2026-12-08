@@ -1,0 +1,80 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Addressing non-existent devices; basic test of the following:
+// - All entries of the Device Address Table and associated DAT cache.
+// - NACK detection and handling.
+// - reporting of response code to the host driver.
+
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Note: Wilfully omitting Target configuration so that there is no response.
+// Enable controller and target.
+W:HC_CONTROL:f:80000000
+// Leave the individual Virtual Targets disabled otherwise they will ACK the I3C Broadcast Address.
+w:TARG_ENABLE:f:00000000
+w:TARG_CONTROL:f:00000001
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:3000:TARG_STATUS:40000000:40000000
+// Load message for controller to transmit
+LF:XFER_DATA_PORT:data_in/shortmsg.dat
+// TODO: Skip any addresses that are invalid?
+// - we have not configured any blocked addresses, but we should not really be trying to perform
+//   traffic to invalid addresses.
+=dev_addr,0
+.block_loop
+=dat_addr,DAT
+=dat_idx,0
+// Populate the entire DAT; it supports a maximum of 32 Targets.
+// - exercise all of DAT entries; this is an important test of the mirror of the DAT cache because
+//   we also update the entries multiple time.
+// - program zero retries because `cfg_nein` exercises command retrying and this test would take
+//   a long time.
+=targ_addr:dev_addr
+.dat_loop
+W:dat_addr:f:<<dev_addr,0x10
+W:+dat_addr,4:f:00000000
+=dat_addr,+dat_addr,8
+=dat_idx,+dat_idx,1
+=dev_addr,+dev_addr,1
+b:<dat_idx,32:dat_loop
+//
+// ----- Private Write to Target -----
+//
+// Write a Regular Transfer Command; note that the data length doesn't matter, since we're expecting
+// the transfer to be rejected, so we use just a single copy of `shortmsg.dat` and 1-byte transfers.
+// SDR transfer:
+=dat_idx,0
+.cmd_loop
+W:COMMAND_QUEUE_PORT:f:|c0000020,<<dat_idx,0x10
+W:COMMAND_QUEUE_PORT:f:00010000
+// Determine the expected response from this address; some addresses are invalid.
+=invalid:==targ_addr,0x7f
+=invalid:|invalid,==targ_addr,0x7c
+=invalid:|invalid,==targ_addr,0x7a
+=invalid:|invalid,==targ_addr,0x76
+=invalid:|invalid,==targ_addr,0x6e
+=invalid:|invalid,==targ_addr,0x5e
+=invalid:|invalid,==targ_addr,0x3e
+=invalid:|invalid,==targ_addr,0x02
+=invalid:|invalid,==targ_addr,0x00
+//$display(targ_addr)
+//$display(invalid)
+// Expect NACK (5) normally, but NOT_SUPPORTED (10) iff invalid.
+=exp_rsp:<<5,invalid
+// Check the Response Queue level.
+UF:70us:QUEUE_STATUS_LEVEL:ffffffff:110
+// Check the Transfer Response; this should indicate NACK, the TID and the remaining data length.
+C:RESPONSE_QUEUE_PORT:|4000001,<<exp_rsp,0x1c
+=targ_addr,+targ_addr,1
+=dat_idx,+dat_idx,1
+b:<dat_idx,32:cmd_loop
+
+// Have we covered all Target addresses yet?
+b:<dev_addr,128:block_loop
+
+// Terminate simulation
+X:fff:0:0

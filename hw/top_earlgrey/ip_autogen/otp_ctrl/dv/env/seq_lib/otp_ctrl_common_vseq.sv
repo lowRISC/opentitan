@@ -41,8 +41,8 @@ class otp_ctrl_common_vseq extends otp_ctrl_base_vseq;
     // once turn on lc_dft_en register, will need some time to update the state register
     // two clock cycles for lc_async mode, one clock cycle for driving dft_en, one more clock cycle
     // so there is no racing condition.
-    if (cfg.en_dv_cdc) cfg.clk_rst_vif.wait_clks(5);
-    else               cfg.clk_rst_vif.wait_clks(3);
+    if (cfg.en_dv_cdc) cfg.clk_rst_vif.wait_clks_or_rst(5);
+    else               cfg.clk_rst_vif.wait_clks_or_rst(3);
   endtask
 
   virtual task body();
@@ -56,16 +56,16 @@ class otp_ctrl_common_vseq extends otp_ctrl_base_vseq;
   endtask : body
 
   virtual task apply_resets_concurrently(int reset_duration_ps = 0);
-    // For stress_all_with_rand_reset test only - backdoor clear OTP memory,
-    // and re-initialize OTP_ctrl after reset.
+    // For stress_all_with_rand_reset test only. The LC inputs are driven before the reset, so that
+    // they are stable when it is released. The OTP is cleared after the reset, once nothing can
+    // program it. read_and_check_all_csrs_after_reset() then initializes OTP_ctrl.
     if (common_seq_type == "stress_all_with_rand_reset") begin
       cfg.otp_ctrl_vif.release_part_access_mubi();
       cfg.otp_ctrl_vif.drive_lc_escalate_en(lc_ctrl_pkg::Off);
       // Set dft_en to On to allow the csr_test to check all registers' default value after reset.
       cfg.otp_ctrl_vif.drive_lc_dft_en(lc_ctrl_pkg::On);
-      otp_ctrl_init();
-      otp_pwr_init();
       super.apply_resets_concurrently(reset_duration_ps);
+      otp_ctrl_init();
       cfg.en_scb = 1;
     end else begin
       super.apply_resets_concurrently(reset_duration_ps);

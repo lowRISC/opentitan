@@ -1,0 +1,15 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// System on Chip-related configuration.
+
+// OpenTitan Earl Grey 2 includes two instances of the I3C IP block with the restriction that an
+// instance is connected to a single I3C bus and may be either the Primary Controller _or_ a Target,
+// but never both simultaneously.
+//
+// Set OpenTitan I3C1 as the Cotroller by default.
+=tctrl:to1
+//=tctrl:to0
+// Set OpenTitan I3C0 as the Target by default.
+=ttarg:to0

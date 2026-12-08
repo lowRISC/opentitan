@@ -11,6 +11,7 @@
 #include "sw/device/lib/crypto/drivers/cryptolib_build_info.h"
 #include "sw/device/lib/crypto/impl/aes_kwp/aes_kwp.h"
 #include "sw/device/lib/crypto/impl/cmvp.h"
+#include "sw/device/lib/crypto/impl/config_internal.h"
 #include "sw/device/lib/crypto/impl/keyblob.h"
 #include "sw/device/lib/crypto/impl/state.h"
 #include "sw/device/lib/crypto/impl/status.h"
@@ -114,7 +115,7 @@ otcrypto_status_t otcrypto_hw_backed_key(uint32_t version,
   // Set the checksum.
   key->checksum = otcrypto_integrity_blinded_checksum(key);
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_hw_backed_keygen(hardened_bool_t attestation,
@@ -526,7 +527,7 @@ otcrypto_status_t otcrypto_import_blinded_key(
   HARDENED_TRY(keyblob_from_shares(key_share0->data, key_share1->data,
                                    blinded_key->config, blinded_key->keyblob));
   blinded_key->checksum = otcrypto_integrity_blinded_checksum(blinded_key);
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_export_blinded_key(
@@ -591,7 +592,7 @@ otcrypto_status_t otcrypto_export_blinded_key(
       hardened_memcpy(key_share0->data, keyblob_share0, key_share0->len));
   HARDENED_TRY(
       hardened_memcpy(key_share1->data, keyblob_share1, key_share1->len));
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
 
 otcrypto_status_t otcrypto_blinded_key_migrate(
@@ -615,5 +616,5 @@ otcrypto_status_t otcrypto_blinded_key_migrate(
   }
   HARDENED_CHECK_EQ(old_key->config.hw_backed, kHardenedBoolFalse);
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return eval_exit_non_service(OTCRYPTO_OK);
 }

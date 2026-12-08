@@ -1,0 +1,69 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of direct pin driving in the Controller, and sampling using the Target.
+// Enable direct driving mode with high-keepers enabled.
+w:HC_CONTROL:f:80000000
+w:PHY_CONFIG:f:89700003
+#16
+// Waggle the SCL and SDA lines in anti-phase to each other, in open drain mode initially.
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+w:PHY_CONFIG:f:88700003
+w:PHY_CONFIG:f:89600003
+#8
+// Waggle the SCL and SDA lines in anti-phase to each other, in push-pull mode.
+w:PHY_CONFIG:f:89900003
+#8
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+w:PHY_CONFIG:f:88900003
+w:PHY_CONFIG:f:89800003
+#8
+// Send a known test pattern through the SCL and SDA lines to the Target.
+// - first with SDA open drain signalling and then with push-pull driving.
+=init:'h88600003
+=drv_type:0
+.driver
+w:PHY_CONFIG:f:init
+=patt:'hfedcba98
+.check
+=cfg:|init,<<&patt,1,24
+=cfg:|cfg,<<&patt,2,19
+=exp:&patt,3
+w:PHY_CONFIG:f:cfg
+#8
+c:TARG_STATE_DEBUG:exp
+=patt:>>patt,2
+b:!=patt,0:check
+// Next driver type.
+=drv_type:+drv_type,1
+=init:'h88800003
+b:!=drv_type,2:driver
+// Terminate simulation.
+x

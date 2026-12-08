@@ -71,6 +71,9 @@ jobs:
 
       - name: Build base bitstream with Vivado
         if: steps.strategy.outputs.bitstreamStrategy != 'cached'
+        # A timed-out step fails, unlike a timed-out job, so the upload of failed builds keeps the logs.
+        # This leaves time for the upload before the job's own timeout of 240 minutes.
+        timeout-minutes: 220
         run: |
           bazel_package=//hw/bitstream/vivado
           bitstream_target=${bazel_package}:fpga_${{ inputs.design_suffix }}
@@ -89,7 +92,9 @@ jobs:
 
           . util/build_consts.sh
           module load "xilinx/vivado/${{inputs.vivado_version }}"
-          ./bazelisk.sh build ${archive_target}
+          # Bazel prints nothing of Vivado until it has finished, so the script prints its progress meanwhile.
+          ci/scripts/vivado-progress.sh "$OBJ_DIR/vivado-progress" \
+            ./bazelisk.sh build --show_progress_rate_limit=300 ${archive_target}
 
       - name: Display synthesis & implementation logs
         if: steps.strategy.outputs.bitstreamStrategy != 'cached'

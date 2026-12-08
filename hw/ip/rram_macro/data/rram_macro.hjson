@@ -94,30 +94,23 @@
       package: "jtag_pkg",
       desc:    "JTAG signals for the RRAM TAP."
     },
-    // AST observability control
-    { struct:  "ast_obs_ctrl",
-      type:    "uni",
-      name:    "obs_ctrl",
-      act:     "rcv",
-      package: "ast_pkg"
-      desc:    "AST observability control signals."
-    },
-    // rram macro observe bus
-    { struct:  "logic",
-      type:    "uni",
-      name:    "rram_obs",
-      act:     "req",
-      width:   "8",
-      package: ""
-      desc:    "AST observability bus."
-    }
     // RRAM analog port - directly wired to top pad
     { struct:  ""
       type:    "io"
-      name:    "rram_test_analog"
+      name:    "rram_analog"
       act:     "none"
       default: "'0"
       package: "",
+    }
+    { struct:  "logic",
+      type:    "uni",
+      name:    "rram_analog_pd_en",
+      act:     "req",
+      package: ""
+      desc:    '''
+               Pull-down enable for the RRAM_ANALOG pad.
+               It is set unless lc_nvm_debug_en is On.
+               '''
     }
   ]
 

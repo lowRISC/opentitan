@@ -313,8 +313,8 @@ impl CommandDispatch for ManifestUpdateCommand {
         // Remove any unused extensions in the table that do not reference extension data.
         image.drop_null_extensions()?;
 
-        // This private_keys_sign gaurd is intended to sign the image
-        // There are cases in which we need to not always sign the image
+        // This private_keys_sign guard is intended to sign the image.
+        // There are cases in which we need to not always sign the image.
         if self.private_keys_sign {
             // Online signing takes place if private keys are provided.
             // Sign with ECDSA.

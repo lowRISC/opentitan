@@ -88,6 +88,12 @@ const bool kCryptoFunctionApproved[OTCRYPTO_FUNCTION_MAX] = {
         (OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA2_UPDATE != 0),
     [OTCRYPTO_FUNCTION_SHA2_FINAL] =
         (OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA2_FINAL != 0),
+    [OTCRYPTO_FUNCTION_HASH_INIT] =
+        (OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_HASH_INIT != 0),
+    [OTCRYPTO_FUNCTION_HASH_UPDATE] =
+        (OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_HASH_UPDATE != 0),
+    [OTCRYPTO_FUNCTION_HASH_FINAL] =
+        (OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_HASH_FINAL != 0),
     [OTCRYPTO_FUNCTION_SHA3_224] =
         (OTCRYPTO_IS_APPROVED_OTCRYPTO_FUNCTION_SHA3_224 != 0),
     [OTCRYPTO_FUNCTION_SHA3_256] =
@@ -527,6 +533,109 @@ TEST_F(CmvpTest, EarlyReturnCleanupSetsNotApprovedAndResetsDepth) {
   EXPECT_EQ(indicator, kOtcryptoCmvpApprovedService);
 }
 
+TEST_F(CmvpTest, NestedOverridePreservedAcrossSubsequentInnerApprovedCall) {
+  // Mirrors sync wrappers (e.g. otcrypto_ecdh_p256 with a sideloaded key):
+  // outer approved wrapper calls inner1 (overrides NotApproved) then inner2
+  // (statically Approved). Because call depth stays > 0, inner2 must not
+  // overwrite NotApproved back to Approved.
+  {
+    OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDH_P256);
+    {
+      OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDH_P256_ASYNC_START);
+      OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+      otcrypto_cmvp_end_service();
+    }
+    {
+      OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDH_P256_ASYNC_FINALIZE);
+      otcrypto_cmvp_end_service();
+    }
+    otcrypto_cmvp_end_service();
+  }
+
+  otcrypto_cmvp_service_indicator_t indicator = kOtcryptoCmvpApprovedService;
+  EXPECT_OK(otcrypto_cmvp_service_indicator(&indicator));
+  EXPECT_EQ(indicator, kOtcryptoCmvpNotApprovedService);
+
+  // Verify depth unwound cleanly to 0 for the next top-level service.
+  {
+    OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_AES);
+    otcrypto_cmvp_end_service();
+  }
+  EXPECT_OK(otcrypto_cmvp_service_indicator(&indicator));
+  EXPECT_EQ(indicator, kOtcryptoCmvpApprovedService);
+}
+
+TEST_F(CmvpTest, NestedEarlyReturnSetsNotApprovedAndRestoresOuterDepth) {
+  {
+    OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_AES);
+    {
+      OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_SHA2_256);
+      // Inner returns early without calling otcrypto_cmvp_end_service().
+    }
+    // Outer exits normally; inner cleanup must have marked NotApproved and
+    // restored depth to 1 so outer cleanly unwinds to 0.
+    otcrypto_cmvp_end_service();
+  }
+
+  otcrypto_cmvp_service_indicator_t indicator = kOtcryptoCmvpApprovedService;
+  EXPECT_OK(otcrypto_cmvp_service_indicator(&indicator));
+  EXPECT_EQ(indicator, kOtcryptoCmvpNotApprovedService);
+
+  // Subsequent top-level Approved call should observe depth == 0.
+  {
+    OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_AES);
+    otcrypto_cmvp_end_service();
+  }
+  EXPECT_OK(otcrypto_cmvp_service_indicator(&indicator));
+  EXPECT_EQ(indicator, kOtcryptoCmvpApprovedService);
+}
+
+TEST_F(CmvpTest,
+       ExcessEndServiceInNestedScopeMarksNotApprovedAndRestoresDepth) {
+  {
+    OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_AES);
+    {
+      OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_SHA2_256);
+      // Simulate a double exit inside a nested call that decrements depth
+      // below expected_depth - 1.
+      otcrypto_cmvp_end_service();
+      otcrypto_cmvp_end_service();
+    }
+    // Inner cleanup should have detected the mismatch, marked NotApproved, and
+    // restored depth to 1 so outer end_service unwinds cleanly to 0.
+    otcrypto_cmvp_end_service();
+  }
+
+  otcrypto_cmvp_service_indicator_t indicator = kOtcryptoCmvpApprovedService;
+  EXPECT_OK(otcrypto_cmvp_service_indicator(&indicator));
+  EXPECT_EQ(indicator, kOtcryptoCmvpNotApprovedService);
+
+  // Depth must be 0 so the next top-level Approved call succeeds cleanly.
+  {
+    OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_AES);
+    otcrypto_cmvp_end_service();
+  }
+  EXPECT_OK(otcrypto_cmvp_service_indicator(&indicator));
+  EXPECT_EQ(indicator, kOtcryptoCmvpApprovedService);
+}
+
+TEST_F(CmvpTest, CallDepthOverflowFailsClosedWithoutWrapping) {
+  for (int i = 0; i < 255; ++i) {
+    EXPECT_EQ(otcrypto_cmvp_enter(kOtcryptoCmvpApprovedService), i + 1);
+  }
+  // 256th enter must not wrap uint8_t depth to 0 and must fail closed.
+  EXPECT_EQ(otcrypto_cmvp_enter(kOtcryptoCmvpApprovedService), 0);
+
+  // Unwind all 255 valid frames.
+  for (int i = 0; i < 255; ++i) {
+    otcrypto_cmvp_end_service();
+  }
+
+  otcrypto_cmvp_service_indicator_t indicator = kOtcryptoCmvpApprovedService;
+  EXPECT_OK(otcrypto_cmvp_service_indicator(&indicator));
+  EXPECT_EQ(indicator, kOtcryptoCmvpNotApprovedService);
+}
+
 TEST_F(CmvpTest, QueryResetsCallDepth) {
   // Suppose an error occurred and end_service was missed (call depth > 0)
   otcrypto_cmvp_set_indicator(OTCRYPTO_FUNCTION_AES);
@@ -669,6 +778,11 @@ TEST_F(CmvpTest, SpecificationKeyRequirements) {
   EXPECT_FALSE(kCryptoFunctionApproved[OTCRYPTO_FUNCTION_X25519_KEYGEN]);
   EXPECT_FALSE(kCryptoFunctionApproved
                    [OTCRYPTO_FUNCTION_X25519_PUBLIC_KEY_FROM_PRIVATE]);
+
+  // Generic streaming hash dispatchers are approved (overridden for SHA-1)
+  EXPECT_TRUE(kCryptoFunctionApproved[OTCRYPTO_FUNCTION_HASH_INIT]);
+  EXPECT_TRUE(kCryptoFunctionApproved[OTCRYPTO_FUNCTION_HASH_UPDATE]);
+  EXPECT_TRUE(kCryptoFunctionApproved[OTCRYPTO_FUNCTION_HASH_FINAL]);
 
   // Self-integrity check is approved
   EXPECT_TRUE(kCryptoFunctionApproved[OTCRYPTO_FUNCTION_INTEGRITY_CHECK]);

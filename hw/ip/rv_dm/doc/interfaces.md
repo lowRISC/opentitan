@@ -1,6 +1,7 @@
 # Hardware Interfaces
 
-All hardware interfaces of the debug system are documented in the [PULP RISC-V Debug System Documentation](https://github.com/lowRISC/opentitan/blob/master/hw/vendor/pulp_riscv_dbg/doc/debug-system.md), with the exception of the bus interfaces, which are converted to TL-UL by this wrapper.
+This page lists the interfaces of `rv_dm.sv`.
+The [PULP RISC-V Debug System Documentation](https://github.com/lowRISC/opentitan/blob/master/hw/vendor/pulp_riscv_dbg/doc/debug-system.md) describes the vendored debug module inside it.
 
 ## Signals
 
@@ -56,6 +57,7 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 | RV_DM.LC_HW_DEBUG_EN.INTERSIG.MUBI           | The life cycle hardware debug enable signal is multibit encoded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | RV_DM.LC_DFT_EN.INTERSIG.MUBI                | The life cycle hardware DFT enable signal is multibit encoded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | RV_DM.OTP_DIS_RV_DM_LATE_DEBUG.INTERSIG.MUBI | The OTP chicken switch to disable late debug enablement is multibit encoded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| RV_DM.CHERIOT_ENA.INTERSIG.MUBI              | The CHERIoT mode enable is multibit encoded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | RV_DM.DM_EN.CTRL.LC_GATED                    | The debug module is enabled via a combination of the multibit encoded LC_DFT_EN, LC_HW_DEBUG_EN and OTP_DIS_RV_DM_LATE_DEBUG signals, as well as the LATE_DEBUG_ENABLE CSR. This enablement is implemented by gating / enabling critical blocks with separately buffered copies of the life cycle signal. This comprises the debug module interface (DMI) attached to the TAP, the reset request line, the system bus access module (SBA), the debug request output, the TL-UL adapter for the debug ROM, and the ifetch indicator being fed into the TL-UL adapter for the debug ROM. In terms of gating conditions, the debug module implements a mechanism that allows for a 'late' debug enable in the DEV life cycle state: - Debug is always enabled unconditionally in DFT-enabled life cycle states (TEST_UNLOCKED* and RMA). - Debug is always enabled unconditionally in the DEV life cycle state iff OTP_DIS_RV_DM_LATE_DEBUG is set to kMuBi8True. - Debug is conditionally enabled based on the value of the LATE_DEBUG_ENABLE CSR in the DEV life cycle state iff OTP_DIS_RV_DM_LATE_DEBUG is set to kMuBi8False (or any invalid MuBi value). - Debug is always disabled in all other life cycle states. |
 | RV_DM.SBA_TL_LC_GATE.FSM.SPARSE              | The control FSM inside the TL-UL gating primitive is sparsely encoded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | RV_DM.MEM_TL_LC_GATE.FSM.SPARSE              | The control FSM inside the TL-UL gating primitive is sparsely encoded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -66,8 +68,8 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 ## Life Cycle Control
 
-Debug system functionality is controlled by the [HW_DEBUG_EN](../../lc_ctrl/README.md#hw_debug_en) function of the life cycle controller.
-Note that in order to support the non-debug module (NDM) reset functionality, the debug module needs to use a latched version of debug enable signal during the NDM reset.
+Debug system functionality is controlled by the [HW_DEBUG_EN](../../lc_ctrl/doc/theory_of_operation.md#hw_debug_en) function of the life cycle controller.
+Note that in order to support the non-debug module (NDM) reset functionality, the debug module needs to use a latched version of the debug enable signal during the NDM reset.
 There are two HW_DEBUG_EN signal inputs in the `rv_dm` module:
 
 ```verilog
@@ -76,9 +78,11 @@ There are two HW_DEBUG_EN signal inputs in the `rv_dm` module:
 ```
 
 The first one comes directly from the life cycle controller and is a "live" value, decoded from the current life cycle state.
-When using a dedicated JTAG TAP in the debug module, e.g., in Earlgrey, the second signal is a latched version coming from the [strap sampling and TAP selection logic inside the pinmux](../../../top_earlgrey/ip_autogen/pinmux/doc/theory_of_operation.md#strap-sampling-and-tap-isolation).
-When using the debug module with the DMI interface, e.g., in Darjeeling, the debug module itself latches the debug enable signal while the NDM reset is taking place.
-When NDM reset is triggered the life cycle controller is reset, but the debug module is not, so the latched variant of the signal keeps the JTAG side and its gating of the debug module operational.
+It gates the bus side of the debug module (SBA, the debug memory, `debug_req_o` and `ndmreset_req_o`) if the OTP fuse DIS_RV_DM_LATE_DEBUG is `kMuBi8True` or the LATE_DEBUG_ENABLE register is `kMuBi32True` (see [Late Debug Enable Mechanism](theory_of_operation.md#late-debug-enable-mechanism)).
+Otherwise, the bus side is gated by `lc_dft_en_i`, which is only On in TEST_UNLOCKED* and RMA.
+The second one is a latched version coming from the [strap sampling and TAP selection logic inside the pinmux](../../../top_earlgrey/ip_autogen/pinmux/doc/theory_of_operation.md#strap-sampling-and-tap-isolation), and gates the JTAG TAP.
+It is only used with the JTAG TAP in the debug module (`UseDmiInterface = 0`), as in Earl Grey.
+See [Non-debug Module Reset Support](theory_of_operation.md#non-debug-module-reset-support) for the NDM reset in both configurations.
 
 ## JTAG
 
@@ -87,25 +91,23 @@ All JTAG logic is clocked with an externally supplied test clock (`tck`).
 The protocol used for this JTAG port is specified in the RISC-V Debug Specification as JTAG Debug Transport Module (DTM).
 
 ```verilog
-input  logic               tck_i,           // JTAG test clock pad
-input  logic               tms_i,           // JTAG test mode select pad
-input  logic               trst_ni,         // JTAG test reset pad
-input  logic               td_i,            // JTAG test data input pad
-output logic               td_o,            // JTAG test data output pad
-output logic               tdo_oe_o         // Data out output enable
+input  jtag_pkg::jtag_req_t jtag_i,
+output jtag_pkg::jtag_rsp_t jtag_o,
 ```
+
+`jtag_req_t` carries `tck`, `tms`, `trst_n` and `tdi`, and `jtag_rsp_t` carries `tdo` and its output enable `tdo_oe`.
 
 ## System interface
 
-The debug system is able to reset the system through its JTAG connection; the non-debug module reset (`ndmreset_req_o`) signals this intent.
+The debugger can reset the system through the debug module; the non-debug module reset (`ndmreset_req_o`) signals this intent.
 It is up to the larger system design to specify which parts of the system are actually reset by this signal.
 
 The `dmactive_o` signals that some kind of debugging is ongoing.
 Use this signal to prevent the power down of the core and bus-attached peripherals, which might be accessed by the debug system.
 
 ```verilog
-output logic                  ndmreset_o,  // non-debug module reset
-output logic                  dmactive_o,  // debug module is active
+output logic                  ndmreset_req_o, // non-debug module reset
+output logic                  dmactive_o,     // debug module is active
 ```
 
 ## Core interface
@@ -113,11 +115,13 @@ output logic                  dmactive_o,  // debug module is active
 Most communication between the core and the debug system is performed through the debug memory.
 To enter debug mode due to an external debug request, the debug system provides a `debug_req_o` interrupt.
 If the core is unavailable to the debug system, e.g. because it is powered down or in a locked-down state, the `unavailable_i` signal can signal this condition to the debug system.
+If `CheriotSupport` is set, `cheriot_ena_i` selects whether the hart is debugged in RV32I or in [CHERIoT mode](theory_of_operation.md#cheriot-mode).
 
 ```verilog
 output logic [NrHarts-1:0]    debug_req_o, // async debug request
 input  logic [NrHarts-1:0]    unavailable_i, // communicate whether the hart is unavailable
                                              // (e.g.: power down)
+input  prim_mubi_pkg::mubi4_t cheriot_ena_i, // select CHERIoT mode
 ```
 
 ## TL-UL device for debug memory
@@ -125,11 +129,11 @@ input  logic [NrHarts-1:0]    unavailable_i, // communicate whether the hart is 
 The debug system implements execution-based debug according to the RISC-V Debug Specification.
 Most interactions between the core and the debug system are performed through the debug memory, a bus-exposed memory.
 The memory needs to be accessible from the core instruction *and* data interfaces.
-A full memory map is part of the [PULP RISC-V Debug System Documentation](https://github.com/lowRISC/opentitan/blob/master/hw/vendor/pulp_riscv_dbg/doc/debug-system.md).
+The memory map is listed in [Registers](registers.md) and described in the [Theory of Operation](theory_of_operation.md#tl-ul-device) and in the [Debug Memory](https://github.com/lowRISC/opentitan/blob/master/hw/vendor/pulp_riscv_dbg/doc/debug-system.md#debug-memory) section of the PULP RISC-V Debug System Documentation.
 
 ```verilog
-input  tlul_pkg::tl_h2d_t tl_d_i,
-output tlul_pkg::tl_d2h_t tl_d_o,
+input  tlul_pkg::tl_h2d_t mem_tl_d_i,
+output tlul_pkg::tl_d2h_t mem_tl_d_o,
 ```
 
 ## TL-UL host for System Bus Access (SBA)
@@ -144,6 +148,14 @@ Instead the error status is fed into the PULP RISC-V Debug System for status ind
 
 ```verilog
 // bus host, for system bus accesses
-output tlul_pkg::tl_h2d_t  tl_h_o,
-input  tlul_pkg::tl_d2h_t  tl_h_i,
+output tlul_pkg::tl_h2d_t  sba_tl_h_o,
+input  tlul_pkg::tl_d2h_t  sba_tl_h_i,
 ```
+
+## Clocks and Resets
+
+`clk_i` is the only clock the debug module uses.
+`clk_lc_i` is unused and only declared so that topgen connects the correct clock and reset domains.
+`rst_ni` must be a reset that an NDM reset does not assert, such as `rst_sys_n` in Earl Grey.
+`rst_lc_ni` is only observed, through a `prim_flop_2sync`, to track the NDM reset, so it must be a reset that an NDM reset asserts.
+The JTAG TAP runs on TCK with its own reset `trst_n`, and DMI requests and responses cross into the `clk_i` domain through `dmi_cdc.sv`, which uses `prim_fifo_async_simple`.

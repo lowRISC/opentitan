@@ -45,6 +45,7 @@ module chip_sim_tb (
   // UART
   assign u_dut.u_padring.cio_uart_rx_p2d = cio_uart_rx_p2d;
   assign cio_uart_tx_d2p = u_dut.u_padring.cio_uart_tx_d2p;
+  assign cio_uart_tx_en_d2p = u_dut.u_padring.cio_uart_tx_en_d2p;
 
   // SPI device
   assign u_dut.u_padring.cio_spi_device_sck_p2d = cio_spi_device_sck_p2d;
@@ -95,7 +96,8 @@ module chip_sim_tb (
     .rst_ni (rst_ni),
     .active (1'b1),
     .tx_o   (cio_uart_rx_p2d),
-    .rx_i   (cio_uart_tx_d2p)
+    .rx_i   (cio_uart_tx_d2p),
+    .rx_en_i(cio_uart_tx_en_d2p)
   );
 
 `ifdef DMIDirectTAP

@@ -22,7 +22,7 @@ module tb;
   wire                          clk_otp;
   wire                          rst_otp_n;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
-  wire                          rram_test_analog;
+  wire                          rram_analog;
 
   // Interfaces
   clk_rst_if                    clk_rst_if    (.clk(clk),     .rst_n(rst_n));
@@ -125,15 +125,13 @@ module tb;
     .scanmode_i         (prim_mubi_pkg::MuBi4False),
     .scan_en_i          (1'b0),
     .scan_rst_ni        (1'b0),
-    .rram_test_analog_io(rram_test_analog),
+    .rram_analog_io     (rram_analog),
     .prim_tl_i          (tl_prim_if.h2d),
-    .prim_tl_o          (tl_prim_if.d2h),
-    .obs_ctrl_i         ('0),
-    .rram_obs_o         ()
+    .prim_tl_o          (tl_prim_if.d2h)
   );
 
   // TODO(#31287): connect to something meaningful
-  assign (pull1, pull0) rram_test_analog = 1'b0;
+  assign (pull1, pull0) rram_analog = 1'b0;
 
   initial begin
     import rram_ctrl_bkdr_util_pkg::rram_ctrl_bkdr_util;

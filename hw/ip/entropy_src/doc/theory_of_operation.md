@@ -16,11 +16,29 @@ This assumes that proper defaults are chosen for the health test thresholds and 
 Once the ENTROPY_SRC block is enabled, also the PTRNG noise source starts up.
 The ENTROPY_SRC block will then start to collect entropy bits indefinitely until disabled.
 
+### Modes of Operation
+
+The mode of operation is defined by the `FIPS_ENABLE` field in the [`CONF`](registers.md#conf) register and the `FW_OV_MODE` and `FW_OV_ENTROPY_INSERT` fields in the [`FW_OV_CONTROL`](registers.md#fw_ov_control) register.
+The table below lists all modes.
+
+| Mode                                                              | FIPS_ENABLE | FW_OV_MODE | FW_OV_ENTROPY_INSERT | Conditioning                     | Health test window | Seeds                         |
+|:------------------------------------------------------------------|:------------|:-----------|:---------------------|:---------------------------------|:-------------------|:------------------------------|
+| Boot-time / bypass mode                                           | False       | False      | [False|True]         | None                             | BYPASS_WINDOW      | 1                             |
+| Boot-time / bypass mode, with Firmware Override: Observe          | False       | True       | False                | None                             | BYPASS_WINDOW      | 1                             |
+| FIPS/CC compliant mode                                            | True        | False      | [False|True]         | Hardware (SHA3)                  | FIPS_WINDOW        | Unlimited                     |
+| FIPS/CC compliant mode, with Firmware Override: Observe           | True        | True       | False                | Hardware (SHA3)                  | FIPS_WINDOW        | Unlimited                     |
+| Firmware Override: Extract & Insert mode, without HW conditioning | False       | True       | True                 | Up to firmware                   | BYPASS_WINDOW      | Unlimited (firmware inserted) |
+| Firmware Override: Extract & Insert mode, with HW conditioning    | True        | True       | True                 | Hardware (SHA3) on inserted bits | FIPS_WINDOW        | Unlimited (firmware inserted) |
+
+In all modes, seeds are passed to the block hardware interface by default.
+Firmware can request the next seed to be routed to the [`ENTROPY_DATA`](registers.md#entropy_data) register instead (see [Routing Entropy to Firmware](#routing-entropy-to-firmware)).
+`FW_OV_ENTROPY_INSERT` has no effect unless `FW_OV_MODE` is True.
+
 ### Boot-Time / Bypass Mode
 
 After a reset, the ENTROPY_SRC block will start up in boot-time / bypass mode by default.
 This feature is designed to provide an initial seed's worth of entropy with lower latency than the normal FIPS/CC compliant health check process.
-Health testing will still be performed on boot-time mode entropy, but the window of checking is, by default, 384 bits instead of 2048 bits.
+Health testing will still be performed on boot-time mode entropy, but the window of checking is, by default, 384 bits instead of 512 symbols (2048 bits for a symbol size of 4 bits).
 
 ### FIPS/CC Compliant Mode
 
@@ -46,30 +64,34 @@ If a health test fails, the startup health testing starts over and the condition
 If the health tests don't pass for two subsequent windows, the ENTROPY_SRC block stops operating and signals a recoverable alert.
 Firmware then needs to disable/re-enable the block to restart operation including the startup health testing.
 
-### Firmware Override Mode
+### Firmware Override Modes
 
-The hardware conditioning can also be bypassed and replaced in normal operation with a firmware-defined conditioning algorithm.
-This firmware conditioning algorithm can be disabled on boot for security purposes.
+The ENTROPY_SRC block provides a data path such that post-health test entropy bits (including entropy bits used for startup health testing) can be captured in the Observe FIFO to be forwarded to firmware.
+This feature can be used, e.g., for validation testing or to perform additional firmware-based health tests and conditioning.
+It is enabled by setting the [`FW_OV_MODE`](registers.md#fw_ov_control--fw_ov_mode) field in the [`FW_OV_CONTROL`](registers.md#fw_ov_control) register to `kMultiBitBool4True`.
+Once the threshold of entropy defined in the [`OBSERVE_FIFO_THRESH`](registers.md#observe_fifo_thresh) register has been reached in the Observe FIFO, an interrupt is signaled.
+Firmware can then read the entropy bits out of this FIFO via the the [`FW_OV_RD_DATA`](registers.md#fw_ov_rd_data) register.
+Firmware can use the [`OBSERVE_FIFO_DEPTH`](registers.md#observe_fifo_depth) register to determine the state of the Observe FIFO.
 
-The firmware override function has the capability to completely override the hardware health tests and the conditioner paths.
-In the case of health tests, firmware can turn off one or all of the health tests and perform the tests in firmware.
-A data path is provided in the hardware such that the inbound entropy can be trapped in the observe FIFO.
-Once a pre-determined threshold of entropy has been reached in this FIFO, and interrupt is raised to let firmware read the entropy bits out of the FIFO.
-The exact mechanism for this functionality starts with setting the [`FW_OV_MODE`](registers.md#fw_ov_control--fw_ov_mode) field in the [`FW_OV_CONTROL`](registers.md#fw_ov_control) register.
-This will enable firmware to monitor post-health test entropy bits (including entropy bits used for startup health testing) by reading from the [`FW_OV_RD_DATA`](registers.md#fw_ov_rd_data) register.
-Firmware can use the [`OBSERVE_FIFO_THRESH`](registers.md#observe_fifo_thresh) and [`OBSERVE_FIFO_DEPTH`](registers.md#observe_fifo_depth) to determine the state of the OBSERVE FIFO.
-At this point, firmware can do additional health checks on the entropy.
-Optionally, firmware can do the conditioning function, assuming the hardware is configured to bypass the conditioner block.
-Once firmware has processed the entropy, it can then write the results back into the [`FW_OV_WR_DATA`](registers.md#fw_ov_wr_data) register (pre-conditioner FIFO).
-The [`FW_OV_ENTROPY_INSERT`](registers.md#fw_ov_control--fw_ov_entropy_insert) in the [`FW_OV_CONTROL`](registers.md#fw_ov_control) register will enable inserting entropy bits back into the entropy flow.
-If enabled, any startup health testing has to be performed by the firmware.
+When enabling this feature, the behavior of the hardware pipeline following the Observe FIFO depends on the [`FW_OV_ENTROPY_INSERT`](registers.md#fw_ov_control--fw_ov_entropy_insert) field in the [`FW_OV_CONTROL`](registers.md#fw_ov_control) register.
+If this field is set to `kMultiBitBool4False`, the ENTROPY_SRC block operates in Firmware Override: Observe mode which allows observing post-health test entropy bits primarily suitable for validation testing.
+In this mode, entropy bits continue to flow through the hardware pipeline and eventually reach the block hardware interface just like for the regular boot-time / bypass or FIPS/CC compliant modes.
 
-An additional feature of the firmware override function is to insert entropy bits into the flow and still use the conditioning function in the hardware.
-Setting the [`FW_OV_INSERT_START`](registers.md#fw_ov_sha3_start--fw_ov_insert_start) field in the [`FW_OV_SHA3_START`](registers.md#fw_ov_sha3_start) register will prepare the hardware for this flow.
-Once this field is set true, the [`FW_OV_WR_DATA`](registers.md#fw_ov_wr_data) register can be written with entropy bits.
+Setting the [`FW_OV_ENTROPY_INSERT`](registers.md#fw_ov_control--fw_ov_entropy_insert) field in the [`FW_OV_CONTROL`](registers.md#fw_ov_control) register to `kMultiBitBool4True` enables the Firmware Override: Extract & Insert mode.
+This mode offers the capability to partially or completely override the hardware health tests and the hardware conditioning with firmware-defined implementations.
+To this end, this mode alters the behavior of the hardware pipeline as follows.
+No dedicated startup health testing is done by the hardware.
+The hardware continues to do health testing, but it does not trigger a recoverable alert and does not stop operating if [`ALERT_THRESHOLD`](registers.md#alert_threshold) number of subsequent health test windows fail one or more health tests (see [Health Test Failure Alert](#health-test-failure-alert)).
+Post-health test entropy bits do NOT continue to flow through the hardware pipeline and there is no limit for the number of seeds that can be produced in boot-time / bypass mode.
+This means firmware becomes responsible 1) for any startup health testing, 2) for observing the health test failures (see [Health Tests](#health-tests)), and 3) for inserting entropy bits into the hardware pipeline which are then forwarded to the block hardware interface.
+
+The method for inserting the entropy bits back into the hardware pipeline depends on whether the hardware conditioning is used or not as determined by the `FIPS_ENABLE` field in the [`CONF`](registers.md#conf) register.
+If this field is set to `kMultiBitBool4False`, firmware can do the conditioning and then write the conditioned entropy into the bypass packer FIFO via the [`FW_OV_WR_DATA`](registers.md#fw_ov_wr_data) register.
+If the `FIPS_ENABLE` field is set to `kMultiBitBool4True`, firmware can insert the entropy bits back into the hardware pipeline and still use the hardware conditioning.
+Setting the [`FW_OV_INSERT_START`](registers.md#fw_ov_sha3_start--fw_ov_insert_start) field in the [`FW_OV_SHA3_START`](registers.md#fw_ov_sha3_start) register to `kMultiBitBool4True` prepares the hardware conditioning for producing a new seed.
+Once this field is set true, the [`FW_OV_WR_DATA`](registers.md#fw_ov_wr_data) register can be written with entropy bits which are then forwarded to the `precon` FIFO.
 The [`FW_OV_WR_FIFO_FULL`](registers.md#fw_ov_wr_fifo_full) register should be monitored after each write to ensure data is not dropped.
-Once all of the data has been written, the [`FW_OV_INSERT_START`](registers.md#fw_ov_sha3_start--fw_ov_insert_start) field should be set to false.
-The normal SHA3 processing will continue and finally push the conditioned entropy through the module.
+Once all of the data has been written, the [`FW_OV_INSERT_START`](registers.md#fw_ov_sha3_start--fw_ov_insert_start) field should be set to `kMultiBitBool4False` which triggers the SHA3 processing and will finally push the conditioned entropy into the esfinal FIFO.
 
 For more details, refer to the [programmer's guide](programmers_guide.md/#firmware-override--bypass-modes).
 
@@ -109,11 +131,14 @@ The same holds for [`EXTHT_FAIL_COUNTS`](registers.md#extht_fail_counts) which r
 ### Routing Entropy to Firmware
 
 Firmware has a path to read entropy from the ENTROPY_SRC block.
-The [`ES_ROUTE`](registers.md#entropy_control--es_route) field in the [`ENTROPY_CONTROL`](registers.md#entropy_control) register allows firmware to set the internal multiplexers to steer entropy data to the [`ENTROPY_DATA`](registers.md#entropy_data) register.
-When enabled, no entropy is being passed to the block hardware interface.
-The control field [`ES_TYPE`](registers.md#entropy_control--es_type) sets whether the entropy will come from the conditioning block or be sourced through the bypass path.
-A status bit will be set that can either be polled or generate an interrupt when the entropy bits are available to be read from the [`ENTROPY_DATA`](registers.md#entropy_data) register.
-The firmware needs to read the [`ENTROPY_DATA`](registers.md#entropy_data) register twelve times in order to cleanly evacuate the 384-bit seed from the hardware path (12 * 32 bits = 384 bits in total).
+The [`ENTROPY_CONTROL.entropy_data_reg_enable`](registers.md#entropy_control--entropy_data_reg_enable) setting allows firmware to request the routing of individual seeds from the esfinal FIFO to the [`ENTROPY_DATA`](registers.md#entropy_data) register.
+To place such a request, firmware can write the [`ENTROPY_DATA_REQUEST`](registers.md#entropy_data_request) register.
+The request moves the next seed from the esfinal FIFO into the swread unpacker FIFO.
+If the previous seed has not been read entirely, it is discarded.
+While the request is pending and before [`ENTROPY_DATA_VALID`](registers.md#entropy_data_valid) reads `kMultiBitBool4True`, no seed is passed to the block hardware interface.
+When the requested seed can be read from the [`ENTROPY_DATA`](registers.md#entropy_data) register, this is indicated in the [`ENTROPY_DATA_VALID`](registers.md#entropy_data_valid) register and with an interrupt.
+Firmware then needs to read the [`ENTROPY_DATA`](registers.md#entropy_data) register twelve times to retrieve the entire 384-bit seed (12 * 32 bits = 384 bits in total).
+Meanwhile, subsequent seeds can again be passed to the block hardware interface.
 
 ### Disabling
 

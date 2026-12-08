@@ -265,6 +265,7 @@ static status_t run_dice_negative_tests(void) {
   otcrypto_hash_digest_t valid_digest = {
       .data = digest_data,
       .len = 8,
+      .mode = kOtcryptoHashModeSha256,
   };
 
   uint32_t attestation_data[10] = {0};
@@ -299,6 +300,25 @@ static status_t run_dice_negative_tests(void) {
   CHECK(otcrypto_ecdsa_p256_dice_sign_async_start(&valid_priv, bad_len_digest,
                                                   &attestation_seed)
             .value != OTCRYPTO_OK.value);
+
+  // Hardware-backed handle with a bad checksum
+  otcrypto_key_config_t hw_cfg = dice_cfg;
+  hw_cfg.keymgr_dpe_slot_idx = kKeymgrDpeSrcSlot;
+  hw_cfg.exportable = kHardenedBoolFalse;
+  uint32_t hw_keyblob[9];
+  otcrypto_blinded_key_t bad_checksum_priv = {
+      .config = hw_cfg,
+      .keyblob_length = sizeof(hw_keyblob),
+      .keyblob = hw_keyblob,
+  };
+  uint32_t salt[8] = {0};
+  TRY(otcrypto_hw_backed_key(0, salt, &bad_checksum_priv));
+  bad_checksum_priv.checksum ^= 1;
+  CHECK(status_err(otcrypto_ecdsa_p256_dice_keygen_async_start(
+            &bad_checksum_priv, &attestation_seed)) == kInvalidArgument);
+  CHECK(status_err(otcrypto_ecdsa_p256_dice_sign_async_start(
+            &bad_checksum_priv, valid_digest, &attestation_seed)) ==
+        kInvalidArgument);
 
   return OTCRYPTO_OK;
 }

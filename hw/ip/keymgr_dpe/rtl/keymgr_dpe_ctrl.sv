@@ -126,7 +126,8 @@ module keymgr_dpe_ctrl
     endcase
   end
 
-  logic [EntropyRndWidth-1:0] cnt;
+  logic [EntropyRndWidth-1:0] cnt_field_sel;
+  logic [NumInstHwSlotWidth-1:0] cnt_slot_sel;
 
   keymgr_dpe_slot_t [NumInstHwSlot-1:0] key_slots_q;
   keymgr_dpe_slot_t [NumInstHwSlot-1:0] key_slots_d;
@@ -134,7 +135,7 @@ module keymgr_dpe_ctrl
   // error conditions
   logic invalid_kmac_out;
   logic invalid_op;
-  logic cnt_err;
+  logic [1:0] cnt_err;
   // states fall out of sparsely encoded range
   logic state_intg_err_q, state_intg_err_d;
 
@@ -216,10 +217,11 @@ module keymgr_dpe_ctrl
   logic wipe_req;
   logic random_req;
   logic random_ack;
+  logic erase_ongoing;
 
   // wipe and initialize take precedence
   assign update_sel = wipe_req                         ? SlotWipeAll        :
-                      (state_q == StCtrlDpeRandom)     ? SlotDestRandomize  :
+                      (state_q == StCtrlDpeRandom)     ? SlotRandomizeAll   :
                       init_o & en_i & root_key_i.valid ? SlotLoadRoot       : op_update_sel;
 
   // operations fsm update precedence
@@ -232,7 +234,7 @@ module keymgr_dpe_ctrl
                          op_update & adv_req                    ? SlotLoadFromKmac      :
                          op_update & load_req                   ? SlotLoadRoot          :
                          op_update & load_secondary_req         ? SlotLoadSecondaryRoot :
-                         op_update & erase_req                  ? SlotErase             :
+                         op_update & erase_ongoing              ? SlotErase             :
                          SlotUpdateIdle;
 
   ///////////////////////////
@@ -256,7 +258,7 @@ module keymgr_dpe_ctrl
     end
   end
 
-  assign prng_en_o = random_req | wipe_req | prng_en_dis_inv_q[0];
+  assign prng_en_o = random_req | wipe_req | erase_ongoing | prng_en_dis_inv_q[0];
 
   //////////////////////////
   // Main Control FSM
@@ -326,19 +328,20 @@ module keymgr_dpe_ctrl
   // Keymgr slots MUX
   /////////////////////////
 
+  logic last_field_sel, last_slot_sel;
+
   always_comb begin
     key_slots_d = key_slots_q;
 
     unique case (update_sel)
 
-      // `SlotDestRandomize` exists as a SCA counter-measure. It loads initial random bits into
+      // `SlotRandomizeAll` exists as a SCA counter-measure. It loads initial random bits into all
       // keymgr slots, so that the sensitive secret values that loaded later are protected against
       // simple Hamming weight leakages.
-      SlotDestRandomize: begin
-        key_slots_d[slot_dst_sel_i] = '0;
+      SlotRandomizeAll: begin
         for (int j = 0; j < Shares; j++) begin
-          // Initialize pre-UDS value with equal randomness for SCA resistance
-          key_slots_d[slot_dst_sel_i].key[j][cnt*EntropyWidth +: EntropyWidth] = entropy_i[0];
+          key_slots_d[cnt_slot_sel].key[j][cnt_field_sel*EntropyWidth +: EntropyWidth] =
+              entropy_i[0];
         end
       end
 
@@ -385,10 +388,17 @@ module keymgr_dpe_ctrl
       // This is different than `SlotWipeAll`, which removes all secrets inside keymgr_DPE when
       // a fault is observed.
       SlotErase: begin
-        key_slots_d[slot_dst_sel_i] = '0;
         for (int j = 0; j < Shares; j++) begin
           // Clear all shares with equal randomness for SCA resistance
-          key_slots_d[slot_dst_sel_i].key[j][cnt*EntropyWidth +: EntropyWidth] = entropy_i[0];
+          key_slots_d[slot_dst_sel_i].key[j][cnt_field_sel*EntropyWidth +: EntropyWidth] =
+              entropy_i[0];
+        end
+        // Wipe the metadata only after the full key is overwritten.
+        if (last_field_sel) begin
+          key_slots_d[slot_dst_sel_i].valid = '0;
+          key_slots_d[slot_dst_sel_i].max_key_version = '0;
+          key_slots_d[slot_dst_sel_i].boot_stage = BootStageCreator;
+          key_slots_d[slot_dst_sel_i].key_policy = '0;
         end
       end
 
@@ -411,22 +421,43 @@ module keymgr_dpe_ctrl
     endcase // unique case (update_sel)
   end
 
+  assign last_field_sel = (unsigned'(cnt_field_sel) == EntropyRounds - 1);
+  assign last_slot_sel = (unsigned'(cnt_slot_sel) == NumInstHwSlot - 1);
+
   // SEC_CM: CTRL.CTR.REDUN
   prim_count #(
     .Width(EntropyRndWidth)
-  ) u_cnt (
+  ) u_field_cnt (
     .clk_i,
     .rst_ni,
-    .clr_i(op_ack | random_ack),
+    .clr_i(random_ack | last_field_sel),
     .set_i('0),
     .set_cnt_i('0),
-    .incr_en_i(op_update | random_req),
+    .incr_en_i(random_req | erase_ongoing),
     .decr_en_i(1'b0),
     .step_i(EntropyRndWidth'(1'b1)),
     .commit_i(1'b1),
-    .cnt_o(cnt),
+    .cnt_o(cnt_field_sel),
     .cnt_after_commit_o(),
-    .err_o(cnt_err)
+    .err_o(cnt_err[0])
+  );
+
+  // SEC_CM: CTRL.CTR.REDUN
+  prim_count #(
+    .Width(NumInstHwSlotWidth)
+  ) u_slot_cnt (
+    .clk_i,
+    .rst_ni,
+    .clr_i(random_ack),
+    .set_i('0),
+    .set_cnt_i('0),
+    .incr_en_i(random_req & last_field_sel),
+    .decr_en_i(1'b0),
+    .step_i(NumInstHwSlotWidth'(1'b1)),
+    .commit_i(1'b1),
+    .cnt_o(cnt_slot_sel),
+    .cnt_after_commit_o(),
+    .err_o(cnt_err[1])
   );
 
 
@@ -537,7 +568,7 @@ module keymgr_dpe_ctrl
       end
 
       // `StCtrlDpeRandom` uses already seeded LFSRs to generate sufficient number of bits to fill
-      // keymgr slots as SCA counter-measure (see `SlotDestRandomize` in slot MUX). When keymgr
+      // keymgr slots as SCA counter-measure (see `SlotRandomizeAll` in slot MUX). When keymgr
       // slots are randomized, FSM moves the next state. Therefore, this state does not accept any
       // commands.
       StCtrlDpeRandom: begin
@@ -549,7 +580,7 @@ module keymgr_dpe_ctrl
         if (!en_i) begin
           state_d = StCtrlDpeInvalid;
           prng_en_dis_inv_set = 1'b1;
-        end else if (int'(cnt) == EntropyRounds - 1) begin
+        end else if (last_field_sel && last_slot_sel) begin
           random_ack = 1'b1;
           state_d = StCtrlDpeRootKey;
         end
@@ -683,8 +714,10 @@ module keymgr_dpe_ctrl
     .op_busy_o(op_busy),
     .op_update_o(op_update),
     .kmac_done_i,
+    .erase_done_i(last_field_sel),
     .adv_en_o,
     .gen_en_o,
+    .erase_en_o(erase_ongoing),
     .op_fsm_err_o(op_fsm_err)
   );
 
@@ -815,7 +848,7 @@ module keymgr_dpe_ctrl
     .state_change_err_i(1'b0),
     // TODO(#384): Implement redundant check for (state, operation) pair
     .op_state_cmd_err_i(1'b0),
-    .cnt_err_i(cnt_err),
+    .cnt_err_i(|cnt_err),
     .reseed_cnt_err_i,
     .sideload_fsm_err_i,
 
@@ -837,8 +870,7 @@ module keymgr_dpe_ctrl
   // Ensure no slot update (either read or write) occurs when the corresponding out-of-bound
   // signal is asserted.
   `ASSERT(DstOobNoSlotWrite_A,
-      update_sel inside {SlotDestRandomize, SlotLoadRoot, SlotLoadSecondaryRoot,
-                         SlotLoadFromKmac, SlotErase}
+      update_sel inside {SlotLoadRoot, SlotLoadSecondaryRoot, SlotLoadFromKmac, SlotErase}
       |-> !slot_dst_sel_oob_i)
   `ASSERT(SrcOobNoKeyRelease_A, release_real_key || data_valid_o |-> !slot_src_sel_oob_i)
 
@@ -890,14 +922,21 @@ module keymgr_dpe_ctrl
   // load_key should not be high if there is no ongoing operation
   `ASSERT(LoadKey_A, key_o.valid |-> op_start_i)
 
-  // The count value should always be 0 when a transaction start
-  `ASSERT(CntZero_A, $rose(op_start_i) |-> cnt == '0)
+  // The count values should always be 0 when a transaction start
+  `ASSERT(CntFieldZero_A, $rose(op_start_i) |-> cnt_field_sel == '0)
+  `ASSERT(CntSlotZero_A, $rose(op_start_i) |-> cnt_slot_sel == '0)
 
   // The internal key must be an integer multiple of the entropy width
   `ASSERT_INIT(InternalKeyWidthMultipleOfEntropyWidth_A, InternalKeyWidth % EntropyWidth == 0)
 
-  // The counter indexes the key chunks and must never exceed the number of chunks.
-  `ASSERT(CntInRange_A, int'(cnt) < EntropyRounds)
+  // The counters must never exceed the number of chunks and the number of slots.
+  `ASSERT(CntFieldInRange_A, int'(cnt_field_sel) < EntropyRounds)
+  `ASSERT(CntSlotInRange_A, int'(cnt_slot_sel) < NumInstHwSlot)
+
+  // The randomization must start at the first chunk of the first slot. Together with `random_ack`
+  // only being raised at the last chunk of the last slot, this ensures every chunk is randomized.
+  `ASSERT(CntZeroAtRandomStart_A,
+      $rose(state_q == StCtrlDpeRandom) |-> cnt_field_sel == '0 && cnt_slot_sel == '0)
 
   // Whenever a transaction completes, data_en must return to 0 on the next cycle
   `ASSERT(DataEnDis_A, op_start_i & op_done_o |=> ~data_hw_en_o && ~data_sw_en_o)

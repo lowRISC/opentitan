@@ -32,7 +32,7 @@
       {
           version:            "3.0.0",
           life_stage:         "L1",
-          design_stage:       "D1",
+          design_stage:       "D2",
           verification_stage: "V0",
           dif_stage:          "S0",
           notes:              ""
@@ -851,9 +851,10 @@
     }
     { name: "CHERIOT_SWITCH.CONFIG.REDUN",
       desc: '''
-        The mode selection is held twice, in CHERIOT_ENA and its complement CHERIOT_ENA_BAR. The
-        switch checks both when CHERIOT_LOCK is written and again in every staging cycle, and
-        enters its terminal error state otherwise.
+        The mode selection is held twice, in CHERIOT_ENA and its complement CHERIOT_ENA_BAR. Both
+        reset to an invalid value, so a valid selection needs a write to each. The switch checks
+        both when CHERIOT_LOCK is written and again in every staging cycle, and enters its terminal
+        error state otherwise.
       '''
     }
     { name: "CHERIOT_ENABLE.CTRL.REDUN",
@@ -1322,6 +1323,7 @@
       { name: "CHERIOT_ENA",
         desc: '''
           Whether to enable (MuBi4True) CHERIoT mode or remain in ePMP mode (MuBi4False).
+          It resets to an invalid value, so software must write it before !!CHERIOT_LOCK is written.
           This field is sampled when !!CHERIOT_LOCK is written and checked again in each cycle of
           the staged transition that follows; a change in these cycles moves the switch into its
           terminal error state.
@@ -1333,8 +1335,7 @@
         fields: [
           { bits: "3:0",
             name: "VAL",
-            mubi: true,
-            resval: false,
+            resval: "0x0",
             desc: '''
               Mode selector value, MuBi4 encoded.
             '''
@@ -1346,6 +1347,7 @@
         desc: '''
           Complement of !!CHERIOT_ENA, a redundant copy of the mode selection.
           Write MuBi4False to enable CHERIoT mode or MuBi4True to remain in ePMP mode.
+          It resets to an invalid value, so software must write it before !!CHERIOT_LOCK is written.
           This field is sampled when !!CHERIOT_LOCK is written and checked again in each cycle of
           the staged transition that follows; a change in these cycles moves the switch into its
           terminal error state.
@@ -1357,8 +1359,7 @@
         fields: [
           { bits: "3:0",
             name: "VAL",
-            mubi: true,
-            resval: false,
+            resval: "0x0",
             desc: '''
               Complement of !!CHERIOT_ENA.VAL, MuBi4 encoded.
               If it is not the bitwise inverse of !!CHERIOT_ENA.VAL when !!CHERIOT_LOCK is written

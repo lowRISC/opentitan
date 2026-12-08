@@ -654,9 +654,8 @@
             thresholds (see lc_ctrl_state_pkg.sv for the statistics).
             All manufacturing state encodings (except for the RAW state) have been constructed so that all OTP
             words belonging to the manufacturing state vector have a non-zero value.
-            The individual OTP words are unique and have been engineered so that each word can be incrementally
-            overwritten with another engineered value without causing the ECC bits added by the OTP macro to become
-            inconsistent.
+            The OTP words have been engineered so that each word can be incrementally overwritten with another
+            engineered value without causing the ECC bits added by the OTP macro to become inconsistent.
             '''
     }
     { name: "TRANSITION.CTR.SPARSE",
@@ -970,7 +969,7 @@
             swaccess: "rw1s",
             desc: '''
             When set to 1, the OTP clock will be switched to an externally supplied clock right away when the
-            device is in a non-PROD life cycle state. The clock mux will remain switched until the next system reset.
+            device is in a RAW, TEST* or RMA life cycle state. The clock mux will remain switched until the next system reset.
             '''
           }
           { bits: "1",

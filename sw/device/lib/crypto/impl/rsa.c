@@ -580,10 +580,7 @@ otcrypto_status_t otcrypto_rsa_keygen_async_start(otcrypto_rsa_size_t size) {
 otcrypto_status_t otcrypto_rsa_keygen(otcrypto_rsa_size_t size,
                                       otcrypto_unblinded_key_t *public_key,
                                       otcrypto_blinded_key_t *private_key) {
-  // Default to not-approved in case of an early return; this service is
-  // approved (for 3072/4096-bit keys) and `otcrypto_rsa_keygen_async_start`
-  // sets the indicator accordingly once reached.
-  OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_KEYGEN);
   OTCRYPTO_LOCKED_STATE_CHECK();
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (public_key == NULL || private_key == NULL) {
@@ -598,7 +595,9 @@ otcrypto_status_t otcrypto_rsa_keygen(otcrypto_rsa_size_t size,
   }
 
   HARDENED_TRY(otcrypto_rsa_keygen_async_start(size));
-  return otcrypto_rsa_keygen_async_finalize(public_key, private_key);
+  HARDENED_TRY(otcrypto_rsa_keygen_async_finalize(public_key, private_key));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_prime_check(
@@ -728,7 +727,7 @@ otcrypto_status_t otcrypto_rsa_keypair_from_cofactor(
     const otcrypto_const_word32_buf_t *cofactor_share0,
     const otcrypto_const_word32_buf_t *cofactor_share1,
     otcrypto_unblinded_key_t *public_key, otcrypto_blinded_key_t *private_key) {
-  OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_KEYPAIR_FROM_COFACTOR);
   OTCRYPTO_LOCKED_STATE_CHECK();
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (public_key == NULL || private_key == NULL) {
@@ -744,17 +743,22 @@ otcrypto_status_t otcrypto_rsa_keypair_from_cofactor(
 
   HARDENED_TRY(otcrypto_rsa_keypair_from_cofactor_async_start(
       size, modulus, cofactor_share0, cofactor_share1));
-  return otcrypto_rsa_keypair_from_cofactor_async_finalize(public_key,
-                                                           private_key);
+  HARDENED_TRY(otcrypto_rsa_keypair_from_cofactor_async_finalize(public_key,
+                                                                 private_key));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_sign(const otcrypto_blinded_key_t *private_key,
                                     const otcrypto_hash_digest_t message_digest,
                                     otcrypto_rsa_padding_t padding_mode,
                                     otcrypto_word32_buf_t *signature) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_SIGN);
   HARDENED_TRY(
       otcrypto_rsa_sign_async_start(private_key, message_digest, padding_mode));
-  return otcrypto_rsa_sign_async_finalize(signature);
+  HARDENED_TRY(otcrypto_rsa_sign_async_finalize(signature));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 /**
@@ -782,17 +786,19 @@ otcrypto_status_t otcrypto_rsa_verify(
     otcrypto_rsa_padding_t padding_mode,
     const otcrypto_const_word32_buf_t *signature,
     hardened_bool_t *verification_result) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_VERIFY);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (public_key == NULL || verification_result == NULL) {
-    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
     return OTCRYPTO_BAD_ARGS;
   }
 #endif
   *verification_result = kHardenedBoolFalse;
   HARDENED_TRY(key_mode_padding_check(public_key->key_mode, padding_mode));
   HARDENED_TRY(otcrypto_rsa_verify_async_start(public_key, signature));
-  return otcrypto_rsa_verify_async_finalize(message_digest, padding_mode,
-                                            verification_result);
+  HARDENED_TRY(otcrypto_rsa_verify_async_finalize(message_digest, padding_mode,
+                                                  verification_result));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_hash_sign_verify_final(
@@ -872,9 +878,12 @@ otcrypto_status_t otcrypto_rsa_encrypt(
     const otcrypto_hash_mode_t hash_mode,
     const otcrypto_const_byte_buf_t *message,
     const otcrypto_const_byte_buf_t *label, otcrypto_word32_buf_t *ciphertext) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_ENCRYPT);
   HARDENED_TRY(
       otcrypto_rsa_encrypt_async_start(public_key, hash_mode, message, label));
-  return otcrypto_rsa_encrypt_async_finalize(ciphertext);
+  HARDENED_TRY(otcrypto_rsa_encrypt_async_finalize(ciphertext));
+  otcrypto_cmvp_end_service();
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_decrypt(
@@ -883,10 +892,12 @@ otcrypto_status_t otcrypto_rsa_decrypt(
     const otcrypto_const_word32_buf_t *ciphertext,
     const otcrypto_const_byte_buf_t *label, otcrypto_byte_buf_t *plaintext,
     size_t *plaintext_bytelen) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_DECRYPT);
   HARDENED_TRY(otcrypto_rsa_decrypt_async_start(private_key, ciphertext));
-  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_DECRYPT_ASYNC_FINALIZE);
-  return rsa_decrypt_finalize_with_mode(private_key->config.key_mode, hash_mode,
-                                        label, plaintext, plaintext_bytelen);
+  HARDENED_TRY(rsa_decrypt_finalize_with_mode(private_key->config.key_mode,
+                                              hash_mode, label, plaintext,
+                                              plaintext_bytelen));
+  return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 
 #ifdef FIPS_MODE
@@ -1415,7 +1426,7 @@ static otcrypto_status_t rsa_decrypt_finalize_with_mode(
   }
   HARDENED_CHECK_LE(*plaintext_bytelen, plaintext->len);
 
-  return otcrypto_eval_exit(OTCRYPTO_OK);
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_rsa_decrypt_async_finalize(
@@ -1423,8 +1434,9 @@ otcrypto_status_t otcrypto_rsa_decrypt_async_finalize(
     const otcrypto_const_byte_buf_t *label, otcrypto_byte_buf_t *plaintext,
     size_t *plaintext_bytelen) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_DECRYPT_ASYNC_FINALIZE);
-  return rsa_decrypt_finalize_with_mode((otcrypto_key_mode_t)0, hash_mode,
-                                        label, plaintext, plaintext_bytelen);
+  HARDENED_TRY(rsa_decrypt_finalize_with_mode(
+      (otcrypto_key_mode_t)0, hash_mode, label, plaintext, plaintext_bytelen));
+  return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 
 static status_t public_exponent_check(uint32_t exponent) {
@@ -1488,7 +1500,8 @@ otcrypto_status_t otcrypto_rsa_decrypt_exp(
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_DECRYPT_EXP);
   HARDENED_TRY(public_exponent_check(exponent));
   HARDENED_TRY(rsa_decrypt_exp_async_start(private_key, exponent, ciphertext));
-  return otcrypto_eval_exit(
-      rsa_decrypt_finalize_with_mode(private_key->config.key_mode, hash_mode,
-                                     label, plaintext, plaintext_bytelen));
+  HARDENED_TRY(rsa_decrypt_finalize_with_mode(private_key->config.key_mode,
+                                              hash_mode, label, plaintext,
+                                              plaintext_bytelen));
+  return otcrypto_eval_exit(OTCRYPTO_OK);
 }

@@ -76,6 +76,9 @@ module i3c_target_fsm
   output                    vend_test_mode_o,
   output                    protocol_error_o,
 
+  // Heart beat signal.
+  output                    heart_beat_o,
+
   // Bus signals, already synchronized to the IP clock domain.
   input                     scl_i,
   input                     sda_i,
@@ -113,9 +116,7 @@ module i3c_target_fsm
   input                     tx_desc_rvalid_i[NumTargets],
   input     [DataWidth-1:0] tx_desc_rdata_i[NumTargets],
   input                     tx_desc_rempty_i[NumTargets],
-  // TODO: rused/ravail below currently unused.
   input      [FIFODepthW:0] tx_desc_rused_i[NumTargets],
-  input      [FIFODepthW:0] tx_desc_ravail_i[NumTargets],
 
   // Reception Descriptor access.
   output                    rx_desc_wvalid_o,
@@ -131,12 +132,12 @@ module i3c_target_fsm
   input     [DataWidth-1:0] ibi_desc_rdata_i,
   input                     ibi_desc_rempty_i,
 
-  // Buffer reading.
-  output                    buf_rready_o[NumTargets],
-  input                     buf_rvalid_i[NumTargets],
-  input     [DataWidth-1:0] buf_rdata_i[NumTargets],
-  input                     buf_rempty_i[NumTargets],
-  input      [FIFODepthW:0] buf_rused_i[NumTargets],
+  // Reading from Tx Data Buffers.
+  output                    txbuf_rready_o[NumTargets],
+  input                     txbuf_rvalid_i[NumTargets],
+  input     [DataWidth-1:0] txbuf_rdata_i[NumTargets],
+  input                     txbuf_rempty_i[NumTargets],
+  input      [FIFODepthW:0] txbuf_rused_i[NumTargets],
 
   // In-Band Interrupt reading.
   output                    ibi_rready_o,
@@ -145,6 +146,10 @@ module i3c_target_fsm
   input                     ibi_rempty_i,
   // TODO: rused currently unused
   input      [FIFODepthW:0] ibi_rused_i,
+
+  // Retrying of NACKed IBIs.
+  output                    ibi_nacked_o,
+  input                     ibi_retry_i,
 
   // Transmit data for Private Read transfers.
   output logic              txd_toggle_o[NumTargets],
@@ -166,11 +171,11 @@ module i3c_target_fsm
   input  i3c_targ_trx_rxd_t trx_rxd_i,
   output logic              trx_rready_o,
 
-  // Buffer writing.
-  output                    buf_wvalid_o,
-  output    [DataWidth-1:0] buf_wdata_o,
-  input                     buf_wready_i,
-  input      [FIFODepthW:0] buf_wavail_i, // TODO: Currently unused.
+  // Writing to Rx Data Buffer.
+  output                    rxbuf_wvalid_o,
+  output    [DataWidth-1:0] rxbuf_wdata_o,
+  input                     rxbuf_wready_i,
+  input      [FIFODepthW:0] rxbuf_wavail_i, // TODO: Currently unused.
 
   // Asynchronous Event Queue.
   output                    async_wvalid_o,
@@ -224,7 +229,7 @@ module i3c_target_fsm
   i3c_targ_info_t targ_info[NumTargets];
   always_comb begin : drv_targ_info
     for (int unsigned t = 0; t < NumTargets; t++) begin
-      targ_info[t] = '0;
+      targ_info[t] = 'b0;
       targ_info[t].dcr =  reg2hw_i.targ_char[t].dcr.q;
       targ_info[t].bcr =  reg2hw_i.targ_char[t].bcr.q;
       targ_info[t].pid = {reg2hw_i.targ_char[t].pid_hi.q, reg2hw_i.targ_pid_lo[t].q};
@@ -237,8 +242,19 @@ module i3c_target_fsm
     end
   end
 
+  // Which Virtual Targets have been configured to provide an IBI payload (including MDB)?
+  // - if an IBI payload is not supported, Pending Read Notifications also cannot be sent.
+  logic [NumTargets-1:0] targ_payload_cfg;
+  for (genvar t = 0; t < NumTargets; t++) begin : gen_payload_cfg
+    assign targ_payload_cfg[t] = reg2hw_i.targ_char[t].bcr.q[2];
+  end
+
   // Format the supplied unit data ready for HDR-DDR transmission; this is used to populate
   // both `i3c_targ_trx_txd_t` (Private Read transfers) and `i3c_targ_trx_txc_t` (Direct Read CCCs).
+  //
+  // TODO: This should perhaps be a function instead; some tools are unhappy with tasks.
+  // If re-expressed, handle `rdata_first` externally, since it is not required for CCC/IBI traffic.
+  // function automatic logic [19:0] fmt_data_out();
   task automatic fmt_data_out(output logic [8:0] data_nq, output logic [8:0] data_pq,
                               output logic [1:0] rlast, input logic [15:0] unit_data,
                               input logic rdata_first, input logic [1:0] unit_rlast);
@@ -249,6 +265,7 @@ module i3c_target_fsm
       data_pq[b] = unit_data[2*b-8];
     end
     // Ensure that the LS byte of a 16-bit HDR-DDR word is zero if the MS byte is the last byte.
+    // - if `unit_rlast[0]` is set, the last valid byte is in `unit_data[7:0]`.
     for (int unsigned b = 0; b < 4; b++) begin
       data_nq[b] = unit_data[2*b+9] & ~unit_rlast[0];
       data_pq[b] = unit_data[2*b+8] & ~unit_rlast[0];
@@ -316,33 +333,43 @@ module i3c_target_fsm
   localparam int unsigned SinkBuffers = (MaxTargets + 1) * 2;  // One extra pair for IBI; offset 0.
   logic [SinkBuffers-1:0] sink_rready;
 
+  // Virtual Targets may transmit IBIs only when they are enabled and a Dynamic Address has been
+  // assigned.
+  logic [NumTargets-1:0] ibi_targ_en;
+
   // Are there any Pending Read Notifications?
-  // - special descriptors are introduced into the Tx Desc queue before the Transfers themselves.
-  logic [NumTargets-1:0] prn_rvalid;
+  // - special descriptors are introduced into the Tx Desc queue before the Transfers themselves,
+  //   but there must be an ensuing descriptor (assumed to be a Tx Descriptor) before they can be
+  //   processed.
+  logic [NumTargets-1:0] prn_dispatch;
   // Tx Descriptors and their validity indicators.
   logic [NumTargets-1:0] tx_desc_valid;
   i3c_tti_tx_desc_t tx_desc[NumTargets];
 
-  // Was the arbitration request (toggle-style signalling) processed by the transceiver?
-  logic prev_arb_toggle, arb_toggle_edge;
-  assign arb_toggle_edge = arb_toggle_i ^ prev_arb_toggle;
+  // Is an I3C bus arbitration request still pending?
+  // - an arbitration datum is accepted when it is _no longer required_ by the transceiver, so in
+  //   the case of an arbitration request that carries the MDB, acceptance occurs once the MDB has
+  //   been captured and is ready to be transmitted; this guves us time to prepare the next datum.
+  logic prev_arb_toggle, arb_accepted;
+  assign arb_accepted = arb_toggle_i ^ prev_arb_toggle;
 
-  // Latched version of the IBI arbiter gnt
-  logic [NumTargets+1:0] arb_gnt_q;
+  // Completion signals to IBI sources.
+  logic [NumTargets+1:0] ibi_tx_complete;
 
   // The single physical Target and FSM implement a number of Virtual Targets.
   // - each Virtual Target has its own Transmit Data Buffer and Tx Descriptor Queue in order to
   //   be ready to respond promptly to a Private Read transfer from the Active Controller.
   // - Tx Descriptor and Tx Data word are prefetched from shared storage and handled here.
-  for (genvar t = 0; t < NumTargets; t++) begin : gen_splitters
+  for (genvar t = 0; t < NumTargets; t++) begin : gen_txd
+    logic        prn_desc_avail;
     logic        tx_desc_consumed;
+    logic        tx_desc_avail;
     logic  [3:0] tx_start_thld;
     logic        tx_thld_reached;
     logic        tx_desc_len_reached;
     logic        tx_suspended;
     logic [15:0] tx_data_len;
     logic        tx_active;
-    logic        tx_rvalid;
     logic        tx_start;
     logic        unit_valid;
     logic        unit_ready;
@@ -350,26 +377,38 @@ module i3c_target_fsm
 
     // Reinterpret as a descriptor.
     assign tx_desc[t] = i3c_tti_tx_desc_t'(tx_desc_rdata_i[t]);
-    // Descriptor is valid if it is a pending read notification with valid length, or contains data.
-    assign tx_desc_valid[t] = tx_desc[t].prn.notify ? ~&tx_desc[t].prn.len :
-                                                       |tx_desc[t].tx.data_length;
+    // Descriptor is valid if it is a Pending Read Notification or it's a regular transmission
+    // having a valid length. Respect the MRL value specified by the Active Controller for Private
+    // Read Transfers.
+    // Note that if a Virtual Target has been configured for no IBI payload, PRNs cannot be sent.
+    assign tx_desc_valid[t] = tx_desc[t].prn.notify ? (targ_payload_cfg[t] &
+                                                       ~&tx_desc[t].prn.len) :  // 0-2 bytes only.
+                            (|tx_desc[t].tx.data_length &&
+                              tx_desc[t].tx.data_length <= reg2hw_i.targ_rw_len[t].mrl.q);
     // TODO(#31337): Aborting is not yet implemented.
     assign tx_suspended = reg2hw_i.targ_pio_control.tx_suspended.q[t];
-    // TODO(#31337): Post response and/or raise error interrupt if not valid.
 
     // Have we enough data available to commence transmission? Fire on either
     // - At least as many DWORDs in buffer as dictated in descriptor, or
     // - At least as many DWORDs in buffer as dictated by tx threshold (threshold is power-of-two)
     assign tx_start_thld       = reg2hw_i.targ_tx_thld_ctrl[t].tx_start_thld.q;
-    assign tx_desc_len_reached = 32'({buf_rused_i[t], 2'b00}) >= 32'(tx_desc[t].tx.data_length);
-    assign tx_thld_reached     = |(buf_rused_i[t][FIFODepthW:1] >> tx_start_thld);
+    assign tx_desc_len_reached = 16'({txbuf_rused_i[t], 2'b00}) >= tx_desc[t].tx.data_length;
+    assign tx_thld_reached     = |(txbuf_rused_i[t][FIFODepthW:1] >> tx_start_thld);
 
     assign tx_start = (tx_desc_len_reached || tx_thld_reached) && !tx_suspended;
 
     // Is this Tx Descriptor describing a Read Transfer?
-    assign tx_rvalid = tx_desc_rvalid_i[t] & !tx_desc[t].tx.notify;
+    // - Note: this does not mean that it's been validated.
+    assign tx_desc_avail = tx_desc_rvalid_i[t] & !tx_desc[t].tx.notify;
     // Maybe it's a Pending Read Notification?
-    assign prn_rvalid[t] = tx_desc_rvalid_i[t] & tx_desc[t].tx.notify;
+    assign prn_desc_avail = tx_desc_rvalid_i[t] & tx_desc[t].tx.notify;
+
+    // PRNs are not considered eligible for dispatch until there is at least another queued
+    // descriptor available; this avoids a race in which the Active Controller could be notified
+    // of Private Read data that is not yet available.
+    // - PRNs use the IBI mechanism so may only be dispatched when that is usable.
+    assign prn_dispatch[t] = prn_desc_avail & ibi_targ_en[t] & tx_desc_valid[t] &
+                            |(tx_desc_rused_i[t] >> 1);
 
     // Decompose the message buffer data into individual data units for transmission.
     // - note that we don't know whether the Private Read data will be collected in SDR or
@@ -379,13 +418,14 @@ module i3c_target_fsm
       .clk_i     (clk_i),
       .rst_ni    (rst_ni),
 
-      .clr_i     (tx_desc_consumed),
+      .clr_i     (sw_reset_i | tx_desc_consumed),
+      .enable_i  (enable_i),
 
       // Input DWORDs.
       // - full DWORDs are supplied and `clr_i` is then asserted at the end of the transfer;
       //   this also supports easier recovery.
-      .valid_i   (buf_rvalid_i[t] & buf_rready_o[t]),
-      .data_i    (buf_rdata_i[t]),
+      .valid_i   (txbuf_rvalid_i[t] & txbuf_rready_o[t]),
+      .data_i    (txbuf_rdata_i[t]),
 
       // Output data units.
       .valid_o   (unit_valid),
@@ -395,8 +435,8 @@ module i3c_target_fsm
     );
 
     // Collect DWORD from buffer.
-    assign buf_rready_o[t] = &{enable_i, tx_rvalid, !unit_valid, tx_start | tx_active} |
-                              (enable_i & sink_rready[2 * (t + 1)]);  // Data Sink.
+    assign txbuf_rready_o[t] = &{enable_i, tx_desc_avail, !unit_valid, tx_start | tx_active} |
+                                (enable_i & sink_rready[2 * (t + 1)]);  // Data Sink.
 
     // Since we are driving data into an irregularly-clocked domain, new data is supplied by
     // inverting a toggle signal and waiting for it to be echoed back to us.
@@ -414,7 +454,7 @@ module i3c_target_fsm
       end else if (unit_valid & unit_ready) begin
         prev_txd_toggle <= !prev_txd_toggle;
         rdata_first <= 1'b0;
-      end else if (&{tx_rvalid, tx_desc_valid[t], tx_start, !tx_active}) begin
+      end else if (&{tx_desc_avail, tx_desc_valid[t], tx_start, !tx_active}) begin
         rdata_first <= 1'b1;
       end
     end
@@ -424,16 +464,16 @@ module i3c_target_fsm
     // indications and leave the transceiver logic to decide whether this concludes the transfer.
     wire  [1:0] unit_rlast = {tx_data_len <= 16'h2, tx_data_len < 16'h2};
     wire [15:0] unit_bytes = {14'b0, ddr_mode_i, !ddr_mode_i};
-    wire rlast = unit_rlast[0] | (ddr_mode_i & unit_rlast[1]);   //(tx_data_len <= unit_bytes);
+    wire rlast = unit_rlast[0] | (ddr_mode_i & unit_rlast[1]);   // tx_data_len <= unit_bytes
     always_ff @(posedge clk_i or negedge rst_ni) begin
       if (!rst_ni) begin
         tx_active   <= 1'b0;
-        tx_data_len <= '0;
+        tx_data_len <= 'b0;
       end else if (sw_reset_i) begin
         tx_active   <= 1'b0;
         // Tx data length will be collected when we have something to transmit.
       end else if (enable_i) begin
-        if (&{tx_rvalid, tx_desc_valid[t], tx_start, !tx_active}) begin
+        if (&{tx_desc_avail, tx_desc_valid[t], tx_start, !tx_active}) begin
           tx_active   <= 1'b1;
           tx_data_len <= tx_desc[t].tx.data_length;
         end else if (tx_active & unit_ready) begin
@@ -450,7 +490,7 @@ module i3c_target_fsm
     // Data for Read Transfers is supplied in anticipation of HDR-DDR collection, and the
     // transceiver reformats it for SDR collection if required.
     always_comb begin : drv_txd_data
-      txd_data_o[t] = '0;
+      txd_data_o[t] = 'b0;
       fmt_data_out(txd_data_o[t].rdata_nq, txd_data_o[t].rdata_pq, txd_data_o[t].rlast,
                    unit_data, rdata_first, unit_rlast);
     end
@@ -459,14 +499,16 @@ module i3c_target_fsm
     // longer required, or if it's invalid.
     // TODO(#31337): We must receive some kind of verdict from the transceiver, not just wait until
     // accepted
-    assign tx_desc_consumed = tx_rvalid & (tx_suspended | &{tx_active, rlast, unit_ready});
+    assign tx_desc_consumed = tx_desc_avail & (tx_suspended | &{tx_active, rlast, unit_ready});
     assign tx_desc_rready_o[t] = enable_i &
-                               |{tx_desc_consumed,                  // Private Read transfer.
-                                 arb_toggle_edge & arb_gnt_q[t+2],  // Pending Read Notification.
-                                 sink_rready[2 * (t + 1) + 1]};     // Data Sink.
+                               |{tx_desc_consumed,               // Private Read transfer.
+                                 ibi_tx_complete[t + 2],         // Pending Read Notification.
+                                 sink_rready[2 * (t + 1) + 1]};  // Data Sink.
 
     // Suspend transmissions from this Virtual Target in the event of an error.
-    assign suspend_tx_o[t] = tx_rvalid & !tx_desc_valid[t];
+    // TODO(#31337): This covers only invalid descriptors at present; transmission failures shall
+    // also lead to suspension.
+    assign suspend_tx_o[t] = tx_desc_rvalid_i[t] & !tx_desc_valid[t];
     // Clear the 'Abort' status when resuming.
     assign abort_clr_o[t]  = reg2hw_i.targ_pio_control.tx_suspended.qe &
                              reg2hw_i.targ_pio_control.tx_suspended.q[t];
@@ -485,12 +527,28 @@ module i3c_target_fsm
     else if (enable_i & ccc_rsp.req_cvalid & ccc_unit_ready) prev_txc_toggle <= !prev_txc_toggle;
   end
 
+  // Steer the DAA properties of the Virtual Target that won internal arbitration onto the first
+  // lane of the CCC read data to the transceiver; the transceiver will always use that lane for
+  // ENTDAA responses. This avoids introducing MUXing on all lanes.
+  logic [Log2NT-1:0] daa_targ_id;
+  logic daa_targ_valid;
+  wire ccc_daa_steer = (reg_state[TargCR_CCC] == ENTDAA) & daa_targ_valid;
+
   // Direct Read CCC data for all Targets.
   always_comb begin : drv_txc_data
     // Slices belonging to Virtual Targets that are not present keep this default of zero.
     // Note: we do not support CCC handling in HDR-DDR mode, just SDR modes.
-    txc_data_o = '0;
-    for (int unsigned t = 0; t < NumTargets; t++) begin
+    txc_data_o = 'b0;
+
+    // The first channel carries DAA information too.
+    // - CCC logic returns the DAA information for all of the target because it is known at this
+    //   point which will win.
+    fmt_data_out(txc_data_o.rdata_nq[0], txc_data_o.rdata_pq[0], txc_data_o.rlast[0],
+                 {8'b0, ccc_rsp.req_cdata[ccc_daa_steer ? daa_targ_id : 'b0]},
+                  1'b0, {1'b0, ccc_rsp.req_clast});
+
+    // Other channels just carry the regular CCC read data.
+    for (int unsigned t = 1; t < NumTargets; t++) begin
       fmt_data_out(txc_data_o.rdata_nq[t], txc_data_o.rdata_pq[t], txc_data_o.rlast[t],
                    {8'b0, ccc_rsp.req_cdata[t]}, 1'b0, {1'b0, ccc_rsp.req_clast});
     end
@@ -507,11 +565,13 @@ module i3c_target_fsm
     // PrivWrite,
 
     // --- IBI delivery ---
+    IBI,
 
     // --- CCC handling ---
     CCC,
     CCC_Tx,
-    CCC_P  // stoP
+    CCC_Sr,  // repeated start (Sr)
+    CCC_P    // stoP
   } state_e;
 
   // Current and next states.
@@ -520,7 +580,7 @@ module i3c_target_fsm
   // logic does that for us.
   logic [3:0] ccc_txd_idx;
 
-  wire ccc_active  = state_q inside {CCC, CCC_Tx, CCC_P};
+  wire ccc_active  = state_q inside {CCC, CCC_Tx, CCC_Sr, CCC_P};
   wire ccc_enabled = enable_i & ccc_active;
 
 
@@ -560,8 +620,8 @@ module i3c_target_fsm
                                        //  Important e.g., for the legal combination of
                                        //  S | Addr+W | RegAddr | Sr | Addr+R | ReadData | P
       // TODO(#31333): Shall likely want error-handling.
-      CCC:      proceed = ccc_tx_start | stop_det_i;
-      CCC_Tx:   proceed = ccc_unit_ready | stop_det_i;
+      CCC:      proceed = ccc_tx_start | stop_det_i | rep_start_det_i;
+      CCC_Tx:   proceed = ccc_unit_ready | stop_det_i | rep_start_det_i;
       // All other states are immediately responsive.
       default:  proceed = 1'b1;
     endcase
@@ -577,9 +637,12 @@ module i3c_target_fsm
           endcase
         end
       PrivXfer: state_d = Inactive;
-      CCC:      state_d = stop_det_i ? CCC_P : CCC_Tx;
+      CCC:      state_d = stop_det_i ? CCC_P  :
+                     rep_start_det_i ? CCC_Sr : CCC_Tx;
       // TODO(#31333): ENTDAA perhaps requires a transmission back to CCC?
-      CCC_Tx:   state_d = stop_det_i ? CCC_P : (ccc_rsp.req_clast ? CCC : CCC_Tx);
+      CCC_Tx:   state_d = stop_det_i ? CCC_P  :
+                     rep_start_det_i ? CCC_Sr : (ccc_rsp.req_clast ? CCC : CCC_Tx);
+      CCC_Sr:   state_d = CCC;
       CCC_P:    state_d = Inactive;
       default:  state_d = Inactive;
     endcase
@@ -611,7 +674,7 @@ module i3c_target_fsm
 
   // Construction of request to the CCC handling.
   always_comb begin : drv_ccc_req
-    ccc_req = '0;
+    ccc_req = 'b0;
     // TODO(#31337): We could action the P a cycle earlier and drop the additional states?
     // Is there potential for the P to leapfrog the final byte, in which case we
     // perhaps use _P to retain that information and treat `trx_rvalid_i` the same in
@@ -620,6 +683,7 @@ module i3c_target_fsm
       Inactive: ccc_req.en = trx_rvalid_i & (trx_rxd_i.ccc_state == CCC_Setup);
       CCC:      ccc_req.en = trx_rvalid_i;
       CCC_Tx:   ccc_req.en = ccc_unit_ready;
+      CCC_Sr,
       CCC_P:    ccc_req.en = 1'b1;
       default:  ccc_req.en = 1'b0;
     endcase
@@ -642,7 +706,8 @@ module i3c_target_fsm
         ccc_req.rsn = TargCRsn_TxD;
         ccc_req.idx = ccc_txd_idx;
       end
-      CCC_P: ccc_req.rsn = TargCRsn_P;
+      CCC_Sr: ccc_req.rsn = TargCRsn_Sr;
+      CCC_P:  ccc_req.rsn = TargCRsn_P;
       default: begin end
     endcase
     ccc_req.sr    = (trx_rxd_i.ccc_state != CCC_Setup);
@@ -662,7 +727,7 @@ module i3c_target_fsm
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       // Register state is zero-initialized but nothing shall depend upon it; no sw reset required.
-      for (int unsigned r = 0; r < TargCR_Count; r++) reg_state[r] <= '0;
+      for (int unsigned r = 0; r < TargCR_Count; r++) reg_state[r] <= 'b0;
     end else if (enable_i & ccc_rsp.reg_we) begin
       // Update the selected register.
       reg_state[ccc_rsp.reg_widx] <= ccc_rsp.reg_wdata;
@@ -674,7 +739,7 @@ module i3c_target_fsm
           // - note that a Broadcast CCC affects only the responsive targets, and the transceiver
           //   has already determined this for us.
           reg_state[TargCR_Targets] <= broadcast_ccc(ccc_rsp.reg_wdata) ?
-                                       TargCRWidth'(trx_rxd_i.targ_set) : '0;
+                                       TargCRWidth'(trx_rxd_i.targ_set) : 'b0;
           // Declare 'no DEFB' until it is received.
           reg_state[TargCR_Status][TargStat_HasDEFB] <= 1'b0;
         end
@@ -698,19 +763,23 @@ module i3c_target_fsm
     .NumTargets(NumTargets)
   ) u_target_ccc (
     // CCC handling enabled and active?
-    .enable_i(ccc_enabled),
+    .enable_i           (ccc_enabled),
+    // Whether one or more Virtual Targets wishes to participate in Dynamic Address Assignment.
+    // - CCC handling need not know how many or which; read data is always supplied for all targets
+    //   because ENTDAA is a read operation with no addressed target.
+    .daa_valid_i        (daa_targ_valid),
 
     // Configuration.
-    .reg2hw_i(reg2hw_i),
+    .reg2hw_i           (reg2hw_i),
 
     // Register state, including the CCC itself.
-    .r_i(reg_state),
+    .r_i                (reg_state),
 
     // Requests from the Target FSM.
-    .ccc_req_i(ccc_req),
+    .ccc_req_i          (ccc_req),
 
     // Responses to the Target FSM.
-    .ccc_rsp_o(ccc_rsp),
+    .ccc_rsp_o          (ccc_rsp),
 
     // Writes to register state.
     .dynaddr_de_o       (dynaddr_de_o),
@@ -747,13 +816,10 @@ module i3c_target_fsm
   assign tx_targ_id = 'b0;  // TODO(#31337): FSM Tracks target.
   i3c_tti_tx_desc_t tx_desc_curr;
   assign tx_desc_curr = i3c_tti_tx_desc_t'(tx_desc_rdata_i[Log2NT'(tx_targ_id)]);
-  i3c_tti_ibi_status_t ibi_desc;
-  assign ibi_desc = i3c_tti_ibi_status_t'(ibi_desc_rdata_i);
 
   // TODO(#31337): Status outcomes.
-  i3c_err_status_e txd_status, ibi_status;
+  i3c_err_status_e txd_status;
   assign txd_status = ErrStatus_SUCCESS;
-  assign ibi_status = ErrStatus_SUCCESS;
 
   // TODO(#31337): Remaining byte count; this is multiplexed from the various transmission paths.
   logic [15:0] tx_bytes_left;
@@ -765,13 +831,15 @@ module i3c_target_fsm
     assign daa_contenders[t] = reg2hw_i.targ_enable[t].q &&
                               !reg2hw_i.targ_addr[t].dynamic_addr_valid.q;
   end
-  logic              daa_targ_valid; // TODO: Currently unused.
-  logic [Log2NT-1:0] daa_targ_id;    // TODO: Currently unused.
 
   // Some tools reject assignment patterns in port connections.
-  logic daa_arb_data [NumTargets];
+  logic daa_arb_data[NumTargets];
   assign daa_arb_data = '{default: '0};
 
+  // Note that the priority of the Virtual Targets here doesn't really matter; it just happens
+  // `prim_arbiter_fix` awards higher priority to lower-numbered VTs. This will typically mean that
+  // lower-numbered VTs receive lower dynamic addresses, but - because IBIs are serialized as a
+  // single stream - they are never competing with each other using I3C bus arbitration.
   prim_arbiter_fixed #(.N(NumTargets), .DW(1), .EnDataPort(0)) u_daa_arb (
     .clk_i  (clk_i),
     .rst_ni (rst_ni),
@@ -787,38 +855,38 @@ module i3c_target_fsm
   // Widen the write mask to bit level, so that unused bytes will be written as zeros.
   // - this may be helpful to software, although it shouldn't be using those bytes, but it's mainly
   //   useful in modeling the hardware for verification purposes.
-  logic [DataWidth/8-1:0] buf_wmask;
-  logic   [DataWidth-1:0] buf_wmask_full;
+  logic [DataWidth/8-1:0] rxbuf_wmask;
+  logic   [DataWidth-1:0] rxbuf_wmask_full;
   for (genvar b = 0; b < DataWidth/8; b++) begin : gen_wmask_full
-    assign buf_wmask_full[8*b +: 8] = {8{buf_wmask[b]}};
+    assign rxbuf_wmask_full[8*b +: 8] = {8{rxbuf_wmask[b]}};
   end
 
   // Note also that i3c_dword_collector does not store the DWORD presently, so we do that here.
   // TODO(#31337): Adjust the i3c_dword_collector for a better fit.
-  logic                 buf_wvalid;
-  logic                 buf_wvalid_q;
-  logic [DataWidth-1:0] buf_wdata;
-  logic [DataWidth-1:0] buf_wdata_q;
+  logic                 rxbuf_wvalid;
+  logic                 rxbuf_wvalid_q;
+  logic [DataWidth-1:0] rxbuf_wdata;
+  logic [DataWidth-1:0] rxbuf_wdata_q;
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      buf_wvalid_q <= 1'b0;
-      buf_wdata_q  <= '0;
+      rxbuf_wvalid_q <= 1'b0;
+      rxbuf_wdata_q  <= '0;
     end else if (sw_reset_i) begin
-      buf_wvalid_q <= 1'b0;
+      rxbuf_wvalid_q <= 1'b0;
       // No need to initialize the write data.
     end else if (enable_i) begin
-      if (buf_wvalid | buf_wready_i) buf_wvalid_q <= buf_wvalid;
-      if (buf_wvalid) buf_wdata_q <= buf_wmask_full & buf_wdata;
+      if (rxbuf_wvalid | rxbuf_wready_i) rxbuf_wvalid_q <= rxbuf_wvalid;
+      if (rxbuf_wvalid) rxbuf_wdata_q <= rxbuf_wmask_full & rxbuf_wdata;
     end
   end
 
-  assign buf_wvalid_o = buf_wvalid_q;
-  assign buf_wdata_o  = buf_wdata_q;
+  assign rxbuf_wvalid_o = rxbuf_wvalid_q;
+  assign rxbuf_wdata_o  = rxbuf_wdata_q;
 
   // Broadcast CCCs received in Standby Controller Mode.
   // - these must be posted into HCI IBI Queue (HCI 8.6.7)
-  assign stby_bcst_wvalid_o = buf_wvalid_q; // TODO(#31308): This must be further qualified.
-  assign stby_bcst_wdata_o  = buf_wdata_q;
+  assign stby_bcst_wvalid_o = rxbuf_wvalid_q; // TODO(#31308): This must be further qualified.
+  assign stby_bcst_wdata_o  = rxbuf_wdata_q;
 
   // Excess Private Write Data from the Active Controller must just be dropped; there is no
   // accept/reject signaling mechanism on I3C SDR.
@@ -866,15 +934,15 @@ module i3c_target_fsm
   // The descriptor queue cannot presently accept the descriptor that is already awaiting writing.
   assign rx_desc_stall = rx_desc_wvalid & !rx_desc_wready_i;
 
+  // In DDR mode we receive a pair of bytes per data unit.
+  wire rx_max_len = &{rx_data_len[13:1], rx_data_len[0] | ddr_mode_i};
+
   // Will we have to drop any more read data at this point?
   // - note that `rx_flood_q` makes any drop persistent for the remainder of the transfer,
   //   whatever its cause, so that a transfer is never captured only in part.
-  // TODO(#31337): rx_data_len will always have even values if `trx_rxd_i.dtype` is an HDR-DDR type,
-  //       so &rx_data_len will never fire in the DDR case: We therefore need to check for
-  //       &rx_data_len[13:1] in DDR mode instead.
-  assign rx_drop = |{buf_wvalid_q & !buf_wready_i, // Transient: Data path full.
-                     rx_desc_stall,                // Transient: Descriptor path full.
-                     rx_flood_q, &rx_data_len};    // Persistent until end of the transfer.
+  assign rx_drop = |{rxbuf_wvalid_q & !rxbuf_wready_i,  // Transient: Data path full.
+                     rx_desc_stall,                     // Transient: Descriptor path full.
+                     rx_flood_q, rx_max_len};           // Persistent until the end of the transfer.
 
   // TODO(#31337): For SDR, flush is currently only triggered on a per-frame basis on a P. This
   //       means that frames which contain segments to multiple targets (separated via Sr), all
@@ -955,9 +1023,9 @@ module i3c_target_fsm
     .data_i    (trx_rxd_i.wdata),
 
     // Output DWORDs.
-    .valid_o   (buf_wvalid),
-    .mask_o    (buf_wmask),
-    .data_o    (buf_wdata)
+    .valid_o   (rxbuf_wvalid),
+    .mask_o    (rxbuf_wmask),
+    .data_o    (rxbuf_wdata)
   );
 
   /* In-Band Interrupts.
@@ -967,107 +1035,172 @@ module i3c_target_fsm
      - Pending Read Data notifications.
   */
 
-  // Remove the IBI Status Descriptor from the FIFO once we've been granted the bus.
-  assign ibi_desc_rready_o = enable_i & ((arb_toggle_edge & arb_gnt_q[0]) | sink_rready[1]);
-  // TODO(#31337): Drop the IBI data immediately for now...
-  assign ibi_rready_o = enable_i & ((ibi_desc_rvalid_i & ibi_rvalid_i) | sink_rready[0]);
+  // Current IBI source.
+  localparam int unsigned IBIArbW = $clog2(NumTargets + 2);
+  logic [IBIArbW-1:0] ibi_src;
+  logic ibi_src_valid;
+  logic ibi_dispatch;
+  logic ibi_reject;
 
-  wire         ibi_desc_consumed = 1'b0;
-  logic [15:0] ibi_unit_data; // TODO: Currently unused.
+  // Remove the IBI Status Descriptor from the FIFO only once the IBI transmission has completed;
+  // we may need its content in order to post an outcome into the Async Event Queue.
+  // TODO(#31337): must handle IBI Data Buffer underrun here.
+  wire ibi_txbuf_valid = &{ibi_src_valid, ~|ibi_src, ibi_rvalid_i};
+  logic ibi_txbuf_consume;
+  assign ibi_desc_rready_o = enable_i & |{ibi_tx_complete[0], sink_rready[1], ibi_reject};
+  assign ibi_rready_o = enable_i & (ibi_txbuf_consume | sink_rready[0]);
+
+  // Decompose the DWORDs from the IBI Data Buffer into bytes (IBIs are SDR only), and similarly
+  // for the partial DWORD in a PRN Tx Descriptor from a Virtual Target.
+  logic [15:0] ibi_unit_data;
   logic        ibi_unit_valid;
-  logic        ibi_unit_ready;
+  // Data consumption and IBI completion signals.
+  logic        ibi_consume_data;
+  logic        ibi_completion;
+  logic        ibi_tx_last;
 
-  // Decompose the DWORDs from the IBI Data Buffer into bytes (IBIs are SDR only).
+  // Collect a DWORD of IBI payload data from the current IBI source.
+  logic [DataWidth-1:0] ibi_tx_data;
+  logic ibi_tx_valid;
+  always_comb begin
+    // Most IBI payload data comes from the IBI Data Buffer.
+    ibi_tx_valid = ibi_txbuf_valid & ibi_txbuf_consume;
+    ibi_tx_data  = ibi_rdata_i;
+    for (int unsigned t = 0; t < NumTargets; t++) begin
+      // If it's a Pending Read Notification (PRN), there may be up to 2 bytes in the descriptor.
+      if (ibi_src == (t + 2)) begin
+        ibi_tx_valid = ibi_src_valid & !ibi_unit_valid;
+        ibi_tx_data = DataWidth'(tx_desc[t].prn.data);
+      end
+    end
+  end
+
   i3c_dword_splitter u_ibi_split (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
 
-    .clr_i     (ibi_desc_consumed),
+    .clr_i     (sw_reset_i | ibi_completion),
+    .enable_i  (enable_i),
 
     // Input DWORDs.
     // - full DWORDs are supplied and `clr_i` is then asserted at the end of the transfer;
     //   this also supports easier recovery.
-    .valid_i   (ibi_rvalid_i & ibi_rready_o),
-    .data_i    (ibi_rdata_i),
+    .valid_i   (ibi_tx_valid),
+    .data_i    (ibi_tx_data),
 
     // Output data units.
     .valid_o   (ibi_unit_valid),
-    .ready_i   (ibi_unit_ready),
+    .ready_i   (ibi_consume_data),
     .ddr_mode_i(1'b0),  // IBIs are always sent in SDR mode.
     .data_o    (ibi_unit_data)
   );
 
-  // TODO(#31337): Splitter is not used because IBI transmission is incomplete.
-  assign ibi_unit_ready = ibi_unit_valid;
+  // Only the IBI Data Buffer source requires a data consumption signal.
+  // - since the message buffer is shared, this must also be sustained until we receive data or it's
+  //   deemed too late arriving.
+  assign ibi_txbuf_consume = &{ibi_txbuf_valid, !ibi_tx_last, !ibi_unit_valid};
 
   // Is the first Target operating as a Standby Controller that requires attention?
-  // TODO: We at least need an interface for specifying that the first VT (not StbyCr) wants HJ.
   wire hotjoin_stby_ctrl = (stby_cr_enable_init_i == StbyCrEn_SCMHotJoin);
   wire cr_req_stby_ctrl  = stby_cr_cr_req_send_i;
   // We need to support Hot-Join when not in Standby Controller mode, but not CRR.
   wire ibi_stby_ctrl = (stby_cr_enabled_i & cr_req_stby_ctrl) | hotjoin_stby_ctrl;
 
+  // Collect per-Virtual Target configuration relating to In-Band Interrupts, including Hot-Join.
+  logic [NumTargets-1:0] hotjoin_targ_en;
+  for (genvar t = 0; t < NumTargets; t++) begin : gen_targ_en
+    assign hotjoin_targ_en[t] = (reg2hw_i.targ_event_enable[t].enhj.q & daa_contenders[t]) &&
+                                (t > 0 || !stby_cr_enabled_i);
+    // A Virtual Target must have been assigned a Dynamic Address to send an IBI.
+    assign ibi_targ_en[t] = reg2hw_i.targ_enable[t].q & reg2hw_i.targ_addr[t].dynamic_addr_valid.q &
+                            reg2hw_i.targ_event_enable[t].enint.q;
+  end
+  // Target Hot-Join request for use when the Standby Controller is _not_ enabled.
+  // - enable sending if _any_ Virtual Target is permitted to send, and lacks a dynamic address.
+  wire hotjoin_targ_ctrl = reg2hw_i.targ_control.hj_request.q & |hotjoin_targ_en;
+
   // Reinterpret IBI Status Queue data as a descriptor.
   i3c_tti_ibi_status_t ibi_stat_desc;
-  logic ibi_dispatch, ibi_got_mdb, ibi_stat_desc_valid;
   assign ibi_stat_desc = i3c_tti_ibi_status_t'(ibi_desc_rdata_i);
-  assign ibi_stat_desc_valid = (ibi_stat_desc.targ_id < NumTargets) &
-                               |ibi_stat_desc.data_length;  // Enforce the presence of the MDB.
 
-  assign ibi_got_mdb  = ibi_rvalid_i;
-  assign ibi_dispatch = ibi_desc_rvalid_i & ibi_stat_desc_valid & ibi_got_mdb;
+  // Section 4.3.6.2.1 indicates that the MDB is part of the payload.
+  // - when sending the MDB, data length be less than a non-zero `IBI_LEN`.
+  // - if configured not to send the MDB, there must be no payload at all.
+  wire ibi_targ_valid = (ibi_stat_desc.targ_id < NumTargets);
+  wire [Log2NT-1:0] ibi_targ_id = ibi_stat_desc.targ_id[Log2NT-1:0];
+  wire ibi_len_ok = targ_payload_cfg[ibi_targ_id] ? (ibi_stat_desc.data_length <
+                                                     reg2hw_i.targ_ibi_len[ibi_targ_id].q)
+                                                  : ~|ibi_stat_desc.data_length;
+
+  // Auto-suspend IBI transmission in the event of a failed request?
+  //
+  // TODO(#31337): Presently the rejection of an IBI transfer occurs in place of arbitration; this
+  // is appropriate for auto-suspend behavior, but if instead we wish to provide a notification of
+  // the failure and then continue with IBI processing, perhaps we should arbitrate and pass through
+  // a 'transmit/drop' indication. Then the regular IBI payload fetching mechanism may retrieve and
+  // discard the payload data.
+  wire ibi_suspend_auto = reg2hw_i.targ_pio_control.ibi_suspend_auto.q;
+  // Currently suspended?
+  wire ibi_suspended = reg2hw_i.targ_pio_control.ibi_suspended.q;
+  wire ibi_stat_desc_valid = &{ibi_targ_valid, ibi_targ_en[ibi_targ_id], ibi_len_ok};
+  // An IBI must be neither dispatched nor rejected whilst IBI transmission is suspended.
+  assign ibi_dispatch = &{ibi_desc_rvalid_i,  ibi_stat_desc_valid, !ibi_suspended};
+  assign ibi_reject   = &{ibi_desc_rvalid_i, !ibi_stat_desc_valid, !ibi_suspended};
 
   // IBI Transmission suspended.
-  // TODO(#31337): We may want to make the IBI suspension configurable.
-  assign ibi_suspend_tx_o = ibi_desc_rvalid_i & !ibi_stat_desc_valid;
+  // - this is configurable, since suspending IBI transmission impacts _all_ Virtual Targets.
+  assign ibi_suspend_tx_o = &{ibi_desc_rvalid_i, ibi_suspend_auto, !ibi_stat_desc_valid};
   // Clear the 'Abort' status when resuming.
   assign ibi_abort_clr_o  = reg2hw_i.targ_pio_control.ibi_suspended.qe &
                             reg2hw_i.targ_pio_control.ibi_suspended.q;
 
-  // Return the 9 SDR bits to be transmitted for the Mandatory Data byte of an In-Band Interrupt
-  // request; the final bit indicates whether there is more data to follow.
-  function automatic logic [8:0] mand_data_nq(logic [7:0] rdata, logic [7:0] len);
-    return {rdata[7:0], |len};
-  endfunction
-
   // Arbitrate amongst IBI, HJ/CRR and any Pending Read Notifications.
-  localparam int unsigned IBIArbDataW = $bits(i3c_targ_trx_arb_t);
-  i3c_targ_trx_arb_t ibi_arb_in[NumTargets + 2];
-  logic  [NumTargets+1:0] ibi_arb_req, ibi_arb_gnt;
-  logic      [Log2NT-1:0] ibi_targ_id_clamp;
-  always_comb begin
+  typedef struct packed {
+    logic [6:0] addr;      // Address to be used in the IBI transmission.
+    logic       ibi;       // IBI indicator (this forms the 'RnW' bit of the address header).
+    logic       payload;   // Any IBI payload bytes at all, including the MDB?
+    logic [8:0] rdata_nq;  // MDB, if any, followed by the 'more data' indication.
+    logic [7:0] data_len;  // The number of additional data bytes, iff `payload` is true.
+  } ibi_arb_data_t;
+
+  localparam int unsigned IBIArbDataW = $bits(ibi_arb_data_t);
+  ibi_arb_data_t ibi_arb_in[NumTargets + 2];
+
+  logic [NumTargets+1:0] ibi_arb_req;
+  always_comb begin : gen_ibi_arb
     for (int unsigned c = 0; c < NumTargets + 2; c++) ibi_arb_in[c] = '0;
-    ibi_targ_id_clamp = ibi_stat_desc.targ_id < NumTargets ? Log2NT'(ibi_stat_desc.targ_id) : '0;
     // The highest-priority contender is any In-Band Interrupt from the queue.
-    ibi_arb_req[0] = ibi_dispatch;
-    ibi_arb_in[0].targ_id  = TargIDW'(ibi_stat_desc.targ_id);
-    ibi_arb_in[0].addr     = targ_dev_i[ibi_targ_id_clamp].addr;
+    ibi_arb_req[0]         = ibi_dispatch;
+    // `ibi_arb_req` determines the validity of `ibi_stat_desc.targ_id` and `ibi_arb_in`; otherwise
+    // they will not be used, and the arbiter will not propagate them.
+    ibi_arb_in[0].addr     = targ_dev_i[Log2NT'(ibi_stat_desc.targ_id)].addr;
     ibi_arb_in[0].ibi      = 1'b1;
-    ibi_arb_in[0].rdata_nq = mand_data_nq(ibi_stat_desc.mdb, ibi_stat_desc.data_length);
-    // Hot-Join Request/Controller Role Request; single contender.
-    ibi_arb_req[1] = ibi_stby_ctrl;
-    ibi_arb_in[1].addr = hotjoin_stby_ctrl ? 7'h02 : targ_dev_i[0].addr;
+    ibi_arb_in[0].payload  = targ_payload_cfg[Log2NT'(ibi_stat_desc.targ_id)];
+    ibi_arb_in[0].rdata_nq = {ibi_stat_desc.mdb, |ibi_stat_desc.data_length};
+    ibi_arb_in[0].data_len = ibi_stat_desc.data_length;
+    // Hot-Join Request/Controller Role Request; single contender. No associated payload.
+    ibi_arb_req[1] = ibi_stby_ctrl | hotjoin_targ_ctrl;
+    ibi_arb_in[1].addr = (hotjoin_stby_ctrl | hotjoin_targ_ctrl) ? 7'h02 : targ_dev_i[0].addr;
     // This is followed by any Pending Read Notifications from the Virtual Targets.
     for (int unsigned t = 0; t < NumTargets; t++) begin
-      ibi_arb_req[t + 2] = prn_rvalid[t] & tx_desc_valid[t];
-      ibi_arb_in[t + 2].targ_id  = TargIDW'(t);
+      ibi_arb_req[t + 2]         = prn_dispatch[t];
       ibi_arb_in[t + 2].addr     = targ_dev_i[t].addr;
       ibi_arb_in[t + 2].ibi      = 1'b1;
-      ibi_arb_in[t + 2].rdata_nq = mand_data_nq({3'b101, tx_desc[t].prn.lsbs},  // MDB.
-                                                {6'b0,   tx_desc[t].prn.len});  // More bytes?
+      ibi_arb_in[t + 2].payload  = 1'b1;
+      ibi_arb_in[t + 2].rdata_nq = {3'b101, tx_desc[t].prn.lsbs,  // MDB.
+                                           |tx_desc[t].prn.len};  // More bytes?
+      ibi_arb_in[t + 2].data_len = 8'(tx_desc[t].prn.len);
     end
   end
-
-  // IBI, CRR/HJ and PRN (one per target) arbitration results.
-  localparam int unsigned IBIArbW = $clog2(NumTargets + 2);
-  logic [IBIArbW-1:0] ibi_arb_winner; // TODO: Currently unused.
-  i3c_targ_trx_arb_t ibi_arb_data;
-  logic ibi_arb_valid;
 
   // Arbitrate amongst the Virtual Targets that currently want the attention of the Controller.
   // - Pending Read Notifications (1 per target).
   // - Hot-Join/Controller Role Request come from Standby Controller/Virtual Target 0.
   // - All In-Band Interrupts come from the associated queue.
+  logic [IBIArbW-1:0] ibi_arb_winner;
+  ibi_arb_data_t ibi_arb_data;
+  logic ibi_arb_valid;
+
   prim_arbiter_fixed #(
     .N(NumTargets + 2),
     .DW(IBIArbDataW),
@@ -1078,7 +1211,7 @@ module i3c_target_fsm
 
     .req_i  (ibi_arb_req),
     .data_i (ibi_arb_in),
-    .gnt_o  (ibi_arb_gnt),
+    .gnt_o  (),
     .idx_o  (ibi_arb_winner),
 
     .valid_o(ibi_arb_valid),
@@ -1086,26 +1219,90 @@ module i3c_target_fsm
     .ready_i(1'b1)
   );
 
+  // The Target ID is returned to us by the transceiver logic to indicate the outcome of the IBI
+  // transmission attempt; we may map the arbitration winner to a Target ID by co-opting the NoMatch
+  // and Broadcast values to represent IBI and Hot-Join, respectively.
+  logic [TargIDW-1:0] ibi_arb_targ_id;
+  always_comb begin : gen_ibi_arb_targ_id
+    // This reshuffle is necessitated by the IBI priority order used during arbitration, see above.
+    unique case (ibi_arb_winner)
+      0:       ibi_arb_targ_id = TargIDNoMatch;
+      1:       ibi_arb_targ_id = TargIDBroadcast;
+      default: ibi_arb_targ_id = ibi_arb_winner - IBIArbW'('h2);
+    endcase
+  end
+
+  // IBI transmission state, augmenting the information in `arb_data_o`.
+  logic [7:0] ibi_tx_len;
+  assign ibi_tx_last = ~|ibi_tx_len;
+  // The number of payload bytes remaining after the current byte.
+  wire  [7:0] ibi_next_len = ibi_tx_len - 8'h01;
+  assign ibi_consume_data = &{ibi_src_valid, arb_accepted, !ibi_tx_last};
+
+  // Completion of an IBI transmission attempt, whether successful or not; completion shall be
+  // signaled only when a final verdict - after any retrying - is reached.
+  assign ibi_completion = &{ibi_src_valid, arb_accepted, ibi_tx_last};
+  // TODO(#31337): We must accept transceiver responses too to catch all completion events.
+  // If the transceiver indicates a NACK then we start the retry timer, to be used in the event that
+  // a Controller does not disable the IBI. If it does get disabled, post the outcome immediately.
+  assign ibi_nacked_o   = 1'b0;
+
+  // Post the outcome of IBI transmission?
+  i3c_err_status_e ibi_status;
+  assign ibi_status = ErrStatus_SUCCESS;
+  wire ibi_result = ibi_completion & ((ibi_status != ErrStatus_SUCCESS) | ibi_stat_desc.wroc);
+
   // Present the arbitration request of the winning target to the transceiver.
-  // TODO(#31337): Consider whether we shall ever need to retract an arbitration request or
-  // re-prioritize.
-  // The Bus Available Condition is 1us.
+  // TODO(#31337): Consider whether we shall ever need/want to re-prioritize IBIs. Retraction is
+  // certainly required, to handle abort/software reset etc.
   always_ff @(posedge clk_i or negedge trx_rst_ni) begin
     if (!trx_rst_ni) begin
-      arb_toggle_o      <= 1'b0;
-      arb_data_o        <= '0;
-      arb_gnt_q         <= '0;
-      prev_arb_toggle   <= 1'b0;
+      arb_toggle_o    <= 1'b0;
+      arb_data_o      <= 'b0;
+      prev_arb_toggle <= 1'b0;
+      ibi_src_valid   <= 1'b0;
+      ibi_src         <= 'b0;
+      ibi_tx_len      <= 'b0;
+    end else if (sw_reset_i) begin
+      // Reset the arbitration state within the FSM without affecting the transceiver.
+      arb_toggle_o    <= arb_toggle_i;
+      prev_arb_toggle <= arb_toggle_i;
+      // No in-progress IBI.
+      ibi_src_valid   <= 1'b0;
     end else if (enable_i) begin
-      if (ibi_arb_valid & (arb_toggle_o == prev_arb_toggle)) begin
-        arb_toggle_o      <= !arb_toggle_o;
-        arb_data_o        <= ibi_arb_data;
-        arb_gnt_q         <= ibi_arb_gnt;
-      end else if (arb_toggle_edge) begin
-        prev_arb_toggle   <= arb_toggle_o;
+      if (ibi_completion) begin
+        ibi_src_valid       <= 1'b0;
+      end else if (ibi_consume_data) begin
+        // Track the remaining payload bytes.
+        ibi_tx_len          <= ibi_next_len;
+        // Continue supplying data from this IBI source.
+        arb_toggle_o        <= !arb_toggle_o;
+        arb_data_o.is_mdb   <= 1'b0;
+        arb_data_o.rdata_nq <= {ibi_unit_data[7:0], |ibi_next_len};
+      end else if (ibi_arb_valid & (arb_toggle_o == prev_arb_toggle)) begin
+        // Capture the source of the IBI request.
+        ibi_src_valid       <= 1'b1;
+        ibi_src             <= ibi_arb_winner;
+        arb_toggle_o        <= !arb_toggle_o;
+        // Capture the number of additional payload data bytes, if any.
+        ibi_tx_len          <= ibi_arb_data.data_len;
+        // Complete the arbitration request to the transceiver.
+        arb_data_o.targ_id  <= ibi_arb_targ_id;
+        arb_data_o.addr     <= ibi_arb_data.addr;
+        arb_data_o.ibi      <= ibi_arb_data.ibi;
+        arb_data_o.is_mdb   <= ibi_arb_data.payload;
+        arb_data_o.rdata_nq <= ibi_arb_data.rdata_nq;
       end
+      // Update toggle state when the transceiver accepts an item.
+      if (arb_accepted) prev_arb_toggle <= arb_toggle_o;
     end
   end
+
+  // IBI, CRR/HJ and PRN (one per target) arbitration results.
+  wire [NumTargets+1:0] ibi_sel = (NumTargets + 2)'(1'b1) << ibi_src;
+  // - signals to the individual IBI sources; note that they must still be qualified with `enable_i`
+  //   before they are safe to use as `rready` signals to the external message buffer, for example.
+  assign ibi_tx_complete = ibi_sel & {(NumTargets + 2){ibi_completion}};
 
   // Start request to the transceiver.
   // - this is needed to raise IBI and CRR requests when there is no activity on the I3C bus.
@@ -1115,7 +1312,7 @@ module i3c_target_fsm
 
     // Control inputs.
     .enable_i        (enable_i),
-    .start_i         (ibi_dispatch),
+    .start_i         (1'b0),  // TODO(#31333) This was ibi_dispatch just for initial testing.
     .reset_i         (|{sw_reset_i, stop_det_i, rep_start_det_i}),
 
     // IBI/CRR target address.
@@ -1143,12 +1340,7 @@ module i3c_target_fsm
   // transmission. We then have a question what we should do if the transfer did not complete
   // successfully; leave software to purge the Tx and Tx Desc FIFOs? Does it even have the means to
   // do that yet?
-  logic ibi_result;
-  logic txd_result;
-  always_comb begin
-    ibi_result = 1'b0;
-    txd_result = 1'b0;
-  end
+  wire txd_result = 1'b0;
 
   logic [TTIBusEv_Count-1:0] bus_events;
   logic target_rst_detected;
@@ -1195,9 +1387,9 @@ module i3c_target_fsm
 
     .ibi_result_i    (ibi_result),
     .ibi_status_i    (ibi_status),
-    .ibi_targ_id_i   (Log2NT'(ibi_desc.targ_id)),
-    .ibi_tid_i       (ibi_desc.tid),
-    .ibi_data_left_i (tx_bytes_left),
+    .ibi_targ_id_i   (Log2NT'(ibi_stat_desc.targ_id)),
+    .ibi_tid_i       (ibi_stat_desc.tid),
+    .ibi_data_left_i (ibi_tx_len),
 
     // Suspending transmission.
     .suspend_tx_i    (suspend_tx_o),
@@ -1285,7 +1477,7 @@ module i3c_target_fsm
   // Supply the 'data available' indications to the data sink.
   logic [SinkBuffers-1:0] sink_rvalid;
   for (genvar t = 0; t < NumTargets; t++) begin : gen_sink_rvalid
-    assign sink_rvalid[2*t + 2] = buf_rvalid_i[t];
+    assign sink_rvalid[2*t + 2] = txbuf_rvalid_i[t];
     assign sink_rvalid[2*t + 3] = tx_desc_rvalid_i[t];
   end
   assign sink_rvalid[0] = ibi_rvalid_i;
@@ -1293,7 +1485,7 @@ module i3c_target_fsm
   // Supply the 'buffer empty' indications to the data sink.
   logic [SinkBuffers-1:0] sink_empty;
   for (genvar t = 0; t < NumTargets; t++) begin : gen_sink_empty
-    assign sink_empty[2*t + 2] = buf_rempty_i[t];
+    assign sink_empty[2*t + 2] = txbuf_rempty_i[t];
     assign sink_empty[2*t + 3] = tx_desc_rempty_i[t];
   end
   assign sink_empty[0] = ibi_rempty_i;
@@ -1377,6 +1569,9 @@ module i3c_target_fsm
   // TODO(#31333): Dummy drivers for now.
   assign transfer_err_o = 1'b0;
   assign transfer_aborted_o = 1'b0;
+  // - the heart beat signal must be pulsed sufficiently often to present a timeout expiring; it
+  //   shall be held only in a steady state when the Target-side logic is not enabled.
+  assign heart_beat_o = ~enable_i;  // TODO(#31333) So this is obviously temporary.
 
   // Signals that the logic does not use (yet).
   // - Target device configuration, information and Tx Descriptor queue levels that the
@@ -1387,8 +1582,7 @@ module i3c_target_fsm
     unused_targ_dev = 1'b0;
     for (int unsigned t = 0; t < NumTargets; t++) begin
       unused_targ_dev ^= ^{targ_info[t], tx_desc[t].prn.reserved, tx_desc[t].prn.tid,
-                           tx_desc[t].prn.wroc, tx_desc_rused_i[t], tx_desc_ravail_i[t],
-                           targ_dev_i[t]};
+                           tx_desc[t].prn.wroc, tx_desc_rused_i[t][0], targ_dev_i[t]};
     end
     // - the Direct Read CCC data of the Virtual Targets that are not implemented.
     for (int unsigned t = NumTargets; t < MaxTargets; t++) begin
@@ -1405,18 +1599,19 @@ module i3c_target_fsm
       end
     end
   end
+  // - IBI-related unused signals:
+  logic unused_ibi_signals;
+  assign unused_ibi_signals = ^{ibi_tx_complete[1]};
   // - inputs that are not used yet (see the TODOs at their declarations).
   logic unused_fsm_inputs;
   assign unused_fsm_inputs = ^{rstact_i, bus_avail_i, rx_desc_wused_i, rx_desc_wfull_i,
-                               ibi_rused_i, buf_wavail_i, stby_bcst_wready_i};
+                               ibi_rused_i, rxbuf_wavail_i, stby_bcst_wready_i};
   // - descriptor fields, grants, DAA state and the Virtual Target Detect bit that are not used yet.
   logic unused_fsm_signals;
-  assign unused_fsm_signals = ^{ccc_rsp.inc_idx, ccc_rsp.rst_idx, arb_gnt_q[1],
+  assign unused_fsm_signals = ^{ccc_rsp.inc_idx, ccc_rsp.rst_idx,
                                 tx_desc_curr.tx.data_length, tx_desc_curr.tx.notify,
-                                tx_desc_curr.tx.reserved, tx_desc_curr.tx.wroc,
-                                ibi_desc.data_length, ibi_desc.mdb, ibi_desc.reserved,
-                                ibi_desc.wroc, daa_targ_valid, daa_targ_id, ibi_unit_data,
-                                ibi_stat_desc.reserved, ibi_stat_desc.tid, ibi_stat_desc.wroc,
-                                ibi_arb_winner, virt_targ_det};
+                                tx_desc_curr.tx.reserved, tx_desc_curr.tx.wroc, ibi_unit_data[15:8],
+                                ibi_stat_desc.reserved, ibi_stat_desc.wroc,
+                                ibi_retry_i};
 
 endmodule

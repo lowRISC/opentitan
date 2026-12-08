@@ -27,27 +27,27 @@ module tb;
   tl_if tl_if(.clk(clk), .rst_n(rst_n));
   ${module_instance_name}_if ${module_instance_name}_if(.clk(clk), .rst_n(rst_n));
   esc_if       esc_device_if [NUM_ESCS](.clk(clk), .rst_n(rst_n));
-  alert_if     alert_host_if [NUM_ALERTS](.clk(clk), .rst_n(rst_n));
   esc_probe_if probe_if[NUM_ESCS](.clk(clk), .rst_n(rst_n));
 
   // dut signals
-  prim_alert_pkg::alert_rx_t [NUM_ALERTS-1:0] alert_rx;
-  prim_alert_pkg::alert_tx_t [NUM_ALERTS-1:0] alert_tx;
+  wire prim_alert_pkg::alert_rx_t [NUM_ALERTS-1:0] alert_rx;
+  wire prim_alert_pkg::alert_tx_t [NUM_ALERTS-1:0] alert_tx;
 
   prim_esc_pkg::esc_rx_t [NUM_ESCS-1:0] esc_rx;
   prim_esc_pkg::esc_tx_t [NUM_ESCS-1:0] esc_tx;
 
   for (genvar k = 0; k < NUM_ALERTS; k++) begin : gen_alert_if
-    assign alert_tx[k].alert_p = alert_host_if[k].alert_tx.alert_p;
-    assign alert_tx[k].alert_n = alert_host_if[k].alert_tx.alert_n;
-    assign alert_host_if[k].alert_rx.ack_p  = alert_rx[k].ack_p;
-    assign alert_host_if[k].alert_rx.ack_n  = alert_rx[k].ack_n;
-    assign alert_host_if[k].alert_rx.ping_p = alert_rx[k].ping_p;
-    assign alert_host_if[k].alert_rx.ping_n = alert_rx[k].ping_n;
+    alert_if alert_host_if (
+      .clk      (clk),
+      .rst_n    (rst_n),
+      .alert_tx (alert_tx[k]),
+      .alert_rx (alert_rx[k])
+    );
+
     assign ${module_instance_name}_if.alert_ping_reqs[k] = dut.gen_alerts[k].u_alert_receiver.ping_req_i;
     initial begin
       uvm_config_db#(virtual alert_if)::set(null, $sformatf("*.env.alert_host_agent[%0d]", k),
-                                            "vif", alert_host_if[k]);
+                                            "vif", alert_host_if);
     end
   end
 

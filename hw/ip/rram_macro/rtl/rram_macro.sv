@@ -32,10 +32,8 @@ module rram_macro #(
   input prim_mubi_pkg::mubi4_t scanmode_i,
   input logic                  scan_en_i,
   input logic                  scan_rst_ni,
-  inout wire                   rram_test_analog_io,
-  // Observability
-  input ast_pkg::ast_obs_ctrl_t obs_ctrl_i,
-  output logic [7:0]            rram_obs_o
+  inout wire                   rram_analog_io,
+  output logic                 rram_analog_pd_en_o
 );
 
   import rram_macro_reg_pkg::*;
@@ -47,13 +45,13 @@ module rram_macro #(
   logic unused_scanmode;
   logic unused_scan_en;
   logic unused_scan_rst_n;
-  logic unused_rram_test_analog;
+  logic unused_rram_analog;
 
   assign unused_scanmode   = ^scanmode_i;
   assign unused_scan_en    = scan_en_i;
   assign unused_scan_rst_n = scan_rst_ni;
 
-  assign unused_rram_test_analog = rram_test_analog_io;
+  assign unused_rram_analog = rram_analog_io;
 
   //////////////
   // RRAM TAP //
@@ -70,10 +68,11 @@ module rram_macro #(
   logic unused_tap_tck, unused_tap_dmi_clear, unused_tap_update, unused_tap_capture;
   logic unused_tap_shift, unused_tap_tdi, unused_tap_dtmcs_select, unused_tap_dmi_select;
 
-  // Like the closed-source macro, the TAP is gated with the synchronized lc_nvm_debug_en.
-  lc_ctrl_pkg::lc_tx_t [3:0] lc_nvm_debug_en;
+  // Like the closed-source macro, the TAP and the RRAM_ANALOG pull-down are controlled with the
+  // synchronized lc_nvm_debug_en.
+  lc_ctrl_pkg::lc_tx_t [4:0] lc_nvm_debug_en;
   prim_lc_sync #(
-    .NumCopies(4)
+    .NumCopies(5)
   ) u_lc_nvm_debug_en_sync (
     .clk_i,
     .rst_ni,
@@ -126,6 +125,10 @@ module rram_macro #(
   assign jtag_o.tdo    = tap_tdo;
   assign jtag_o.tdo_oe = tap_tdo_oe & lc_ctrl_pkg::lc_tx_test_true_strict(lc_nvm_debug_en[3]);
 
+  // RRAM_ANALOG is only used for RRAM testing while lc_nvm_debug_en is On.
+  // In all other cases, the pad is pulled down so that it does not float.
+  assign rram_analog_pd_en_o = ~lc_ctrl_pkg::lc_tx_test_true_strict(lc_nvm_debug_en[4]);
+
   ////////////////////////////////////
   // TL-UL Test Interface Emulation //
   ////////////////////////////////////
@@ -149,9 +152,6 @@ module rram_macro #(
 
   assign rram_macro_o.fatal_err = intg_err | fsm_err;
   assign rram_macro_o.recov_err = 1'b0;
-
-  logic unused_obs;
-  assign unused_obs = |obs_ctrl_i;
 
   /////////////////////////////////////
   // open-source RRAM implementation //
@@ -331,8 +331,6 @@ module rram_macro #(
   logic [7:0]  rand_val_write;
   logic        rand_ack;
   logic        lfsr_en_d, lfsr_en_q;
-
-  assign rram_obs_o = '0;
 
   // counters
   always_ff @(posedge clk_i or negedge rst_ni) begin

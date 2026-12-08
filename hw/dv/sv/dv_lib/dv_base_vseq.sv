@@ -166,6 +166,14 @@ class dv_base_vseq #(type RAL_T               = dv_base_reg_block,
     `uvm_info(`gfn, "wait_for_reset done", UVM_HIGH)
   endtask
 
+  // Return 1 while the reset of cfg.clk_rst_vif is asserted
+  //
+  // This reads rst_n, since cfg.under_reset is set by the scoreboard from another process, which a
+  // sequence that polls it in a zero-time loop can starve.
+  protected function bit is_in_reset();
+    return !cfg.clk_rst_vif.rst_n;
+  endfunction
+
   // dut shutdown - this is called in post_start if do_dut_shutdown bit is set
   virtual task dut_shutdown();
     csr_utils_pkg::wait_no_outstanding_access();

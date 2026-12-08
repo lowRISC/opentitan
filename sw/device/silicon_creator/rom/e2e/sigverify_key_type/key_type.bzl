@@ -13,7 +13,7 @@ load(
 )
 load("//rules/opentitan:keyutils.bzl", "key_allowed_in_lc_state")
 
-# SPHINCS+ is disabled uncoditionally in these lifecycle states.
+# SPHINCS+ is disabled unconditionally in these lifecycle states.
 SPX_DISABLED_LC_STATES = [
     CONST.LCV.TEST_UNLOCKED0,
     CONST.LCV.TEST_UNLOCKED1,

@@ -171,9 +171,9 @@ package top_earlgrey_rnd_cnst_pkg;
       512'h0,
       32'h0
     }),
-    5376'({
+    5440'({
       64'hD854345D43D7963A,
-      32'h0, // unallocated space
+      96'h0, // unallocated space
       672'h0,
       32'h0,
       32'h0,
@@ -203,14 +203,10 @@ package top_earlgrey_rnd_cnst_pkg;
       32'h0,
       32'h0
     }),
-    3328'({
+    3264'({
       64'h364B7D4E6F07F89A,
-      32'h0, // unallocated space
+      96'h0, // unallocated space
       384'h0,
-      32'h0,
-      32'h0,
-      32'h0,
-      32'h0,
       32'h0,
       32'h0,
       32'h0,

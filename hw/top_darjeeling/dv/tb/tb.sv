@@ -84,10 +84,16 @@ module tb;
   );
 
   // TODO: Absorb this functionality into chip_if.
-  alert_if alert_if[NUM_ALERTS](.clk  (`ALERT_HANDLER_HIER.clk_i),
-                                .rst_n(`ALERT_HANDLER_HIER.rst_ni));
-  for (genvar i = 0; i < NUM_ALERTS; i++) begin : gen_connect_alert_rx
-    assign alert_if[i].alert_rx = `ALERT_HANDLER_HIER.alert_rx_o[i];
+  for (genvar i = 0; i < NUM_ALERTS; i++) begin : gen_alert_if
+    wire prim_alert_pkg::alert_rx_t alert_rx;
+    assign alert_rx = `ALERT_HANDLER_HIER.alert_rx_o[i];
+
+    alert_if alert_if(
+      .clk     (`ALERT_HANDLER_HIER.clk_i),
+      .rst_n   (`ALERT_HANDLER_HIER.rst_ni),
+      .alert_rx(alert_rx),
+      .alert_tx()
+    );
   end
 
   bind chip_darjeeling_asic chip_if chip_if();
@@ -301,7 +307,7 @@ module tb;
   for (genvar i = 0; i < NUM_ALERTS; i++) begin : gen_alert_vif
     initial begin
       automatic string alert_path = $sformatf("*.env.m_alert_agent_%0s", LIST_OF_ALERTS[i]);
-      uvm_config_db#(virtual alert_if)::set(null, alert_path, "vif", alert_if[i]);
+      uvm_config_db#(virtual alert_if)::set(null, alert_path, "vif", gen_alert_if[i].alert_if);
     end
   end
 

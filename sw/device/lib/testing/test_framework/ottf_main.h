@@ -116,13 +116,13 @@ char *ottf_task_get_self_name(void);
     status_t local_status = INTO_STATUS(test_function_(__VA_ARGS__));    \
     uint64_t cycles_ = ibex_mcycle_read() - t_start_;                    \
     CHECK(kClockFreqCpuHz <= UINT32_MAX, "");                            \
-    uint32_t clock_mhz = (uint32_t)kClockFreqCpuHz / 1000000;            \
+    uint32_t clock_khz = (uint32_t)kClockFreqCpuHz / 1000;               \
     if (status_ok(local_status)) {                                       \
-      if (cycles_ <= UINT32_MAX) {                                       \
-        uint32_t micros = (uint32_t)cycles_ / clock_mhz;                 \
+      uint64_t micros = udiv64_slow(cycles_ * 1000, clock_khz, NULL);    \
+      if (cycles_ <= UINT32_MAX && micros <= UINT32_MAX) {               \
         LOG_INFO("Successfully finished test " #test_function_           \
-                 " in %u cycles or %u us @ %u MHz.",                     \
-                 (uint32_t)cycles_, micros, clock_mhz);                  \
+                 " in %u cycles or %u us @ %u kHz.",                     \
+                 (uint32_t)cycles_, (uint32_t)micros, clock_khz);        \
       } else {                                                           \
         uint32_t cycles_lower_ = (uint32_t)(cycles_ & UINT32_MAX);       \
         uint32_t cycles_upper_ = (uint32_t)(cycles_ >> 32);              \

@@ -440,8 +440,8 @@
               name: "INVALID_CMD_SEQ",
               desc: '''
                     This error indicates that the last command was issued out of sequence.
-                    This happens when a command other than Instantiate was issued without sending an Instantiate command first.
-                    This can also happen when an Uninstantiate command is sent without instantiating first.
+                    This happens when a Reseed, Generate or Update command is issued without sending an Instantiate command first, or when an Instantiate command is issued for an instance that is already instantiated.
+                    An Uninstantiate command is always accepted.
                     '''
             },
             { value: "4",
@@ -455,7 +455,7 @@
               name: "GEN_ABORTED",
               desc: '''
                     This bit indicates that a Generate command for this instance was aborted via !!GEN_ABORT before returning all requested genbits.
-                    The instance has been uninstantiated as a result and must be instantiated again before further commands will succeed.
+                    The instance has been uninstantiated as a result and must be instantiated again before further Reseed, Generate or Update commands will succeed.
                     This happens only for Generate commands.
                     '''
             },
@@ -703,7 +703,7 @@
       name: "HW_EXC_STS",
       desc: "Hardware instance exception status register",
       swaccess: "rw0c",
-      hwaccess: "hwo",
+      hwaccess: "hrw",
       fields: [
         { bits: "15:0",
           name: "HW_EXC_STS",
@@ -842,8 +842,9 @@
           desc: '''
                 This bit is set when an out of order command is received by the main state machine.
                 This happens when an instantiate command is sent for a state that was already
-                instantiated or when any command other than instantiate is sent for a state that
+                instantiated or when a reseed, generate or update command is sent for a state that
                 wasn't instantiated yet.
+                An uninstantiate command is always accepted.
                 The invalid command is ignored and CSRNG continues to operate.
                 Writing a zero resets this status bit.
                 '''

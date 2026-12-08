@@ -37,6 +37,7 @@ module rram_phy
   input  logic [BusFullWidth-1:0] ctrl_wr_data_i,
   input  logic                    ctrl_wr_last_i,
   output logic                    ctrl_wr_done_o,
+  output logic                    ctrl_wr_err_o,
   output logic                    ctrl_rd_done_o,
   output logic [BusFullWidth-1:0] ctrl_rd_data_o,
   output logic                    ctrl_rd_err_o,
@@ -96,6 +97,7 @@ module rram_phy
   logic wr_req;
   logic wr_ack;
   logic wr_done;
+  logic wr_err;
   logic wr_busy;
 
   // interface with rram macro
@@ -361,6 +363,7 @@ module rram_phy
     .data_i        (ctrl_wr_data_i),
     .last_i        (ctrl_wr_last_i),
     .done_o        (wr_done),
+    .err_o         (wr_err),
     .busy_o        (wr_busy),
     .scramble_req_o(scramble_req[1]),
     .scramble_rsp_i(scramble_rsp[1]),
@@ -372,11 +375,13 @@ module rram_phy
     .ecc_en_o      (wr_ecc_en),
     .ack_i         (macro_wr_req & rram_macro_rsp_i.ack),
     .done_i        (rram_macro_rsp_i.done),
+    .err_i         (rram_macro_rsp_i.err),
     .fsm_err_o     (wr_fsm_err),
     .cnt_err_o     (wr_cnt_err),
     .intg_err_o    (wr_intg_err)
   );
   assign ctrl_wr_done_o = (ctrl_wr_pending | (wr_req & wr_ack)) & wr_done;
+  assign ctrl_wr_err_o  = ctrl_wr_done_o & wr_err;
   assign phy_wr_busy_o  = wr_busy;
 
   always_comb begin

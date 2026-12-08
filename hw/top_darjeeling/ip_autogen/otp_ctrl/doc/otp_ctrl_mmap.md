@@ -7,7 +7,7 @@ It has been generated with ./util/topgen.py -t hw/top_darjeeling/data/top_darjee
 |:-------:|:---------------------:|:----------:|:------------:|:----------------:|:-------------------------------------------------------------------:|:--------------:|:----------:|
 |    0    |      VENDOR_TEST      |     64     |      no      |      32bit       |                               SCRATCH                               |     0x000      |     56     |
 |         |                       |            |              |      64bit       |           [VENDOR_TEST_DIGEST](#Reg_vendor_test_digest_0)           |     0x038      |     8      |
-|    1    |    CREATOR_SW_CFG     |    312     |      no      |      32bit       |                       CREATOR_SW_CFG_AST_CFG                        |     0x040      |    124     |
+|    1    |    CREATOR_SW_CFG     |    296     |      no      |      32bit       |                       CREATOR_SW_CFG_AST_CFG                        |     0x040      |    124     |
 |         |                       |            |              |      32bit       |                     CREATOR_SW_CFG_AST_INIT_EN                      |     0x0BC      |     4      |
 |         |                       |            |              |      32bit       |                      CREATOR_SW_CFG_OVERRIDES                       |     0x0C0      |     32     |
 |         |                       |            |              |      32bit       |                     CREATOR_SW_CFG_ROM_EXT_SKU                      |     0x0E0      |     4      |
@@ -29,76 +29,72 @@ It has been generated with ./util/topgen.py -t hw/top_darjeeling/data/top_darjee
 |         |                       |            |              |      32bit       |             CREATOR_SW_CFG_DEFAULT_BOOT_DATA_IN_PROD_EN             |     0x128      |     4      |
 |         |                       |            |              |      32bit       |                     CREATOR_SW_CFG_RMA_SPIN_EN                      |     0x12C      |     4      |
 |         |                       |            |              |      32bit       |                   CREATOR_SW_CFG_RMA_SPIN_CYCLES                    |     0x130      |     4      |
-|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_REPCNT_THRESHOLDS                 |     0x134      |     4      |
-|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_REPCNTS_THRESHOLDS                |     0x138      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_ADAPTP_HI_THRESHOLDS               |     0x13C      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_ADAPTP_LO_THRESHOLDS               |     0x140      |     4      |
-|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_ADAPTPS_THRESHOLDS                |     0x144      |     4      |
-|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_BUCKET_THRESHOLDS                 |     0x148      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_MARKOV_HI_THRESHOLDS               |     0x14C      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_MARKOV_LO_THRESHOLDS               |     0x150      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_EXTHT_HI_THRESHOLDS                |     0x154      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_EXTHT_LO_THRESHOLDS                |     0x158      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_BOOT_ALERT_THRESHOLD               |     0x15C      |     4      |
-|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_FIPS_ALERT_THRESHOLD               |     0x160      |     4      |
-|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST                |     0x164      |     4      |
-|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_FIPS_CONFIG_DIGEST                |     0x168      |     4      |
-|         |                       |            |              |      32bit       |              CREATOR_SW_CFG_SRAM_KEY_RENEW_AND_INIT_EN              |     0x16C      |     4      |
-|         |                       |            |              |      64bit       |        [CREATOR_SW_CFG_DIGEST](#Reg_creator_sw_cfg_digest_0)        |     0x170      |     8      |
-|    2    |     OWNER_SW_CFG      |    600     |      no      |      32bit       |                  OWNER_SW_CFG_ROM_ERROR_REPORTING                   |     0x178      |     4      |
-|         |                       |            |              |      32bit       |                   OWNER_SW_CFG_ROM_BOOTSTRAP_DIS                    |     0x17C      |     4      |
-|         |                       |            |              |      32bit       |                   OWNER_SW_CFG_ROM_ALERT_CLASS_EN                   |     0x180      |     4      |
-|         |                       |            |              |      32bit       |                  OWNER_SW_CFG_ROM_ALERT_ESCALATION                  |     0x184      |     4      |
-|         |                       |            |              |      32bit       |                OWNER_SW_CFG_ROM_ALERT_CLASSIFICATION                |     0x188      |    420     |
-|         |                       |            |              |      32bit       |             OWNER_SW_CFG_ROM_LOCAL_ALERT_CLASSIFICATION             |     0x32C      |     28     |
-|         |                       |            |              |      32bit       |                 OWNER_SW_CFG_ROM_ALERT_ACCUM_THRESH                 |     0x348      |     16     |
-|         |                       |            |              |      32bit       |                OWNER_SW_CFG_ROM_ALERT_TIMEOUT_CYCLES                |     0x358      |     16     |
-|         |                       |            |              |      32bit       |                 OWNER_SW_CFG_ROM_ALERT_PHASE_CYCLES                 |     0x368      |     64     |
-|         |                       |            |              |      32bit       |                 OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD                  |     0x3A8      |     4      |
-|         |                       |            |              |      32bit       |               OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD_END                |     0x3AC      |     4      |
-|         |                       |            |              |      32bit       |                  OWNER_SW_CFG_ROM_ALERT_DIGEST_DEV                  |     0x3B0      |     4      |
-|         |                       |            |              |      32bit       |                  OWNER_SW_CFG_ROM_ALERT_DIGEST_RMA                  |     0x3B4      |     4      |
-|         |                       |            |              |      32bit       |           OWNER_SW_CFG_ROM_WATCHDOG_BITE_THRESHOLD_CYCLES           |     0x3B8      |     4      |
-|         |                       |            |              |      32bit       |               OWNER_SW_CFG_ROM_KEYMGR_ROM_EXT_MEAS_EN               |     0x3BC      |     4      |
-|         |                       |            |              |      32bit       |                      OWNER_SW_CFG_MANUF_STATE                       |     0x3C0      |     4      |
-|         |                       |            |              |      32bit       |                   OWNER_SW_CFG_ROM_RSTMGR_INFO_EN                   |     0x3C4      |     4      |
-|         |                       |            |              |      64bit       |          [OWNER_SW_CFG_DIGEST](#Reg_owner_sw_cfg_digest_0)          |     0x3C8      |     8      |
-|    3    | OWNERSHIP_SLOT_STATE  |     48     |      no      |      32bit       |                 OWNERSHIP_SLOT_STATE_ROT_OWNER_AUTH                 |     0x3D0      |     16     |
-|         |                       |            |              |      32bit       |                OWNERSHIP_SLOT_STATE_PLAT_INTEG_AUTH                 |     0x3E0      |     16     |
-|         |                       |            |              |      32bit       |                OWNERSHIP_SLOT_STATE_PLAT_OWNER_AUTH                 |     0x3F0      |     16     |
-|    4    |   ROT_CREATOR_AUTH    |    1424    |      no      |      32bit       |              ROT_CREATOR_AUTH_NON_RAW_MFW_CODESIGN_KEY              |     0x400      |    160     |
-|         |                       |            |              |      32bit       |                  ROT_CREATOR_AUTH_OWNERSHIP_STATE                   |     0x4A0      |     4      |
-|         |                       |            |              |      32bit       |              ROT_CREATOR_AUTH_ROM2_PATCH_SIGVERIFY_KEY              |     0x4A4      |    160     |
-|         |                       |            |              |      32bit       |                  ROT_CREATOR_AUTH_KEYMANIFEST_KEY                   |     0x544      |    160     |
-|         |                       |            |              |      32bit       |                  ROT_CREATOR_AUTH_UNLOCK4XFER_KEY                   |     0x5E4      |    160     |
-|         |                       |            |              |      32bit       |                   ROT_CREATOR_AUTH_IDENTITY_CERT                    |     0x684      |    768     |
-|         |                       |            |              |      64bit       |      [ROT_CREATOR_AUTH_DIGEST](#Reg_rot_creator_auth_digest_0)      |     0x988      |     8      |
-|    5    | ROT_OWNER_AUTH_SLOT0  |    328     |      no      |      32bit       |                ROT_OWNER_AUTH_SLOT0_KEYMANIFEST_KEY                 |     0x990      |    160     |
-|         |                       |            |              |      32bit       |                ROT_OWNER_AUTH_SLOT0_UNLOCK4XFER_KEY                 |     0xA30      |    160     |
-|         |                       |            |              |      64bit       |  [ROT_OWNER_AUTH_SLOT0_DIGEST](#Reg_rot_owner_auth_slot0_digest_0)  |     0xAD0      |     8      |
-|    6    | ROT_OWNER_AUTH_SLOT1  |    328     |      no      |      32bit       |                ROT_OWNER_AUTH_SLOT1_KEYMANIFEST_KEY                 |     0xAD8      |    160     |
-|         |                       |            |              |      32bit       |                ROT_OWNER_AUTH_SLOT1_UNLOCK4XFER_KEY                 |     0xB78      |    160     |
-|         |                       |            |              |      64bit       |  [ROT_OWNER_AUTH_SLOT1_DIGEST](#Reg_rot_owner_auth_slot1_digest_0)  |     0xC18      |     8      |
-|    7    | PLAT_INTEG_AUTH_SLOT0 |    328     |      no      |      32bit       |                PLAT_INTEG_AUTH_SLOT0_KEYMANIFEST_KEY                |     0xC20      |    160     |
-|         |                       |            |              |      32bit       |                PLAT_INTEG_AUTH_SLOT0_UNLOCK4XFER_KEY                |     0xCC0      |    160     |
-|         |                       |            |              |      64bit       | [PLAT_INTEG_AUTH_SLOT0_DIGEST](#Reg_plat_integ_auth_slot0_digest_0) |     0xD60      |     8      |
-|    8    | PLAT_INTEG_AUTH_SLOT1 |    328     |      no      |      32bit       |                PLAT_INTEG_AUTH_SLOT1_KEYMANIFEST_KEY                |     0xD68      |    160     |
-|         |                       |            |              |      32bit       |                PLAT_INTEG_AUTH_SLOT1_UNLOCK4XFER_KEY                |     0xE08      |    160     |
-|         |                       |            |              |      64bit       | [PLAT_INTEG_AUTH_SLOT1_DIGEST](#Reg_plat_integ_auth_slot1_digest_0) |     0xEA8      |     8      |
-|    9    | PLAT_OWNER_AUTH_SLOT0 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT0_KEYMANIFEST_KEY                |     0xEB0      |    160     |
-|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT0_UNLOCK4XFER_KEY                |     0xF50      |    160     |
-|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT0_DIGEST](#Reg_plat_owner_auth_slot0_digest_0) |     0xFF0      |     8      |
-|   10    | PLAT_OWNER_AUTH_SLOT1 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT1_KEYMANIFEST_KEY                |     0xFF8      |    160     |
-|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT1_UNLOCK4XFER_KEY                |     0x1098     |    160     |
-|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT1_DIGEST](#Reg_plat_owner_auth_slot1_digest_0) |     0x1138     |     8      |
-|   11    | PLAT_OWNER_AUTH_SLOT2 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT2_KEYMANIFEST_KEY                |     0x1140     |    160     |
-|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT2_UNLOCK4XFER_KEY                |     0x11E0     |    160     |
-|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT2_DIGEST](#Reg_plat_owner_auth_slot2_digest_0) |     0x1280     |     8      |
-|   12    | PLAT_OWNER_AUTH_SLOT3 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT3_KEYMANIFEST_KEY                |     0x1288     |    160     |
-|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT3_UNLOCK4XFER_KEY                |     0x1328     |    160     |
-|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT3_DIGEST](#Reg_plat_owner_auth_slot3_digest_0) |     0x13C8     |     8      |
-|   13    |        EXT_NVM        |    1024    |      no      |      32bit       |                  EXT_NVM_ANTIREPLAY_FRESHNESS_CNT                   |     0x13D0     |    1024    |
-|   14    |       ROM_PATCH       |    9824    |      no      |      32bit       |                           ROM_PATCH_DATA                            |     0x17D0     |    9192    |
+|         |                       |            |              |      32bit       |                       CREATOR_SW_CFG_RNG_CONF                       |     0x134      |     4      |
+|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_HEALTH_TEST_WINDOWS                |     0x138      |     4      |
+|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_REPCNT_THRESHOLDS                 |     0x13C      |     4      |
+|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_REPCNTS_THRESHOLDS                |     0x140      |     4      |
+|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_ADAPTP_HI_THRESHOLDS               |     0x144      |     4      |
+|         |                       |            |              |      32bit       |               CREATOR_SW_CFG_RNG_ADAPTP_LO_THRESHOLDS               |     0x148      |     4      |
+|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_ADAPTPS_THRESHOLDS                |     0x14C      |     4      |
+|         |                       |            |              |      32bit       |                 CREATOR_SW_CFG_RNG_ALERT_THRESHOLD                  |     0x150      |     4      |
+|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST                |     0x154      |     4      |
+|         |                       |            |              |      32bit       |                CREATOR_SW_CFG_RNG_FIPS_CONFIG_DIGEST                |     0x158      |     4      |
+|         |                       |            |              |      32bit       |              CREATOR_SW_CFG_SRAM_KEY_RENEW_AND_INIT_EN              |     0x15C      |     4      |
+|         |                       |            |              |      64bit       |        [CREATOR_SW_CFG_DIGEST](#Reg_creator_sw_cfg_digest_0)        |     0x160      |     8      |
+|    2    |     OWNER_SW_CFG      |    600     |      no      |      32bit       |                  OWNER_SW_CFG_ROM_ERROR_REPORTING                   |     0x168      |     4      |
+|         |                       |            |              |      32bit       |                   OWNER_SW_CFG_ROM_BOOTSTRAP_DIS                    |     0x16C      |     4      |
+|         |                       |            |              |      32bit       |                   OWNER_SW_CFG_ROM_ALERT_CLASS_EN                   |     0x170      |     4      |
+|         |                       |            |              |      32bit       |                  OWNER_SW_CFG_ROM_ALERT_ESCALATION                  |     0x174      |     4      |
+|         |                       |            |              |      32bit       |                OWNER_SW_CFG_ROM_ALERT_CLASSIFICATION                |     0x178      |    420     |
+|         |                       |            |              |      32bit       |             OWNER_SW_CFG_ROM_LOCAL_ALERT_CLASSIFICATION             |     0x31C      |     28     |
+|         |                       |            |              |      32bit       |                 OWNER_SW_CFG_ROM_ALERT_ACCUM_THRESH                 |     0x338      |     16     |
+|         |                       |            |              |      32bit       |                OWNER_SW_CFG_ROM_ALERT_TIMEOUT_CYCLES                |     0x348      |     16     |
+|         |                       |            |              |      32bit       |                 OWNER_SW_CFG_ROM_ALERT_PHASE_CYCLES                 |     0x358      |     64     |
+|         |                       |            |              |      32bit       |                 OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD                  |     0x398      |     4      |
+|         |                       |            |              |      32bit       |               OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD_END                |     0x39C      |     4      |
+|         |                       |            |              |      32bit       |                  OWNER_SW_CFG_ROM_ALERT_DIGEST_DEV                  |     0x3A0      |     4      |
+|         |                       |            |              |      32bit       |                  OWNER_SW_CFG_ROM_ALERT_DIGEST_RMA                  |     0x3A4      |     4      |
+|         |                       |            |              |      32bit       |           OWNER_SW_CFG_ROM_WATCHDOG_BITE_THRESHOLD_CYCLES           |     0x3A8      |     4      |
+|         |                       |            |              |      32bit       |               OWNER_SW_CFG_ROM_KEYMGR_ROM_EXT_MEAS_EN               |     0x3AC      |     4      |
+|         |                       |            |              |      32bit       |                      OWNER_SW_CFG_MANUF_STATE                       |     0x3B0      |     4      |
+|         |                       |            |              |      32bit       |                   OWNER_SW_CFG_ROM_RSTMGR_INFO_EN                   |     0x3B4      |     4      |
+|         |                       |            |              |      64bit       |          [OWNER_SW_CFG_DIGEST](#Reg_owner_sw_cfg_digest_0)          |     0x3B8      |     8      |
+|    3    | OWNERSHIP_SLOT_STATE  |     48     |      no      |      32bit       |                 OWNERSHIP_SLOT_STATE_ROT_OWNER_AUTH                 |     0x3C0      |     16     |
+|         |                       |            |              |      32bit       |                OWNERSHIP_SLOT_STATE_PLAT_INTEG_AUTH                 |     0x3D0      |     16     |
+|         |                       |            |              |      32bit       |                OWNERSHIP_SLOT_STATE_PLAT_OWNER_AUTH                 |     0x3E0      |     16     |
+|    4    |   ROT_CREATOR_AUTH    |    1424    |      no      |      32bit       |              ROT_CREATOR_AUTH_NON_RAW_MFW_CODESIGN_KEY              |     0x3F0      |    160     |
+|         |                       |            |              |      32bit       |                  ROT_CREATOR_AUTH_OWNERSHIP_STATE                   |     0x490      |     4      |
+|         |                       |            |              |      32bit       |              ROT_CREATOR_AUTH_ROM2_PATCH_SIGVERIFY_KEY              |     0x494      |    160     |
+|         |                       |            |              |      32bit       |                  ROT_CREATOR_AUTH_KEYMANIFEST_KEY                   |     0x534      |    160     |
+|         |                       |            |              |      32bit       |                  ROT_CREATOR_AUTH_UNLOCK4XFER_KEY                   |     0x5D4      |    160     |
+|         |                       |            |              |      32bit       |                   ROT_CREATOR_AUTH_IDENTITY_CERT                    |     0x674      |    768     |
+|         |                       |            |              |      64bit       |      [ROT_CREATOR_AUTH_DIGEST](#Reg_rot_creator_auth_digest_0)      |     0x978      |     8      |
+|    5    | ROT_OWNER_AUTH_SLOT0  |    328     |      no      |      32bit       |                ROT_OWNER_AUTH_SLOT0_KEYMANIFEST_KEY                 |     0x980      |    160     |
+|         |                       |            |              |      32bit       |                ROT_OWNER_AUTH_SLOT0_UNLOCK4XFER_KEY                 |     0xA20      |    160     |
+|         |                       |            |              |      64bit       |  [ROT_OWNER_AUTH_SLOT0_DIGEST](#Reg_rot_owner_auth_slot0_digest_0)  |     0xAC0      |     8      |
+|    6    | ROT_OWNER_AUTH_SLOT1  |    328     |      no      |      32bit       |                ROT_OWNER_AUTH_SLOT1_KEYMANIFEST_KEY                 |     0xAC8      |    160     |
+|         |                       |            |              |      32bit       |                ROT_OWNER_AUTH_SLOT1_UNLOCK4XFER_KEY                 |     0xB68      |    160     |
+|         |                       |            |              |      64bit       |  [ROT_OWNER_AUTH_SLOT1_DIGEST](#Reg_rot_owner_auth_slot1_digest_0)  |     0xC08      |     8      |
+|    7    | PLAT_INTEG_AUTH_SLOT0 |    328     |      no      |      32bit       |                PLAT_INTEG_AUTH_SLOT0_KEYMANIFEST_KEY                |     0xC10      |    160     |
+|         |                       |            |              |      32bit       |                PLAT_INTEG_AUTH_SLOT0_UNLOCK4XFER_KEY                |     0xCB0      |    160     |
+|         |                       |            |              |      64bit       | [PLAT_INTEG_AUTH_SLOT0_DIGEST](#Reg_plat_integ_auth_slot0_digest_0) |     0xD50      |     8      |
+|    8    | PLAT_INTEG_AUTH_SLOT1 |    328     |      no      |      32bit       |                PLAT_INTEG_AUTH_SLOT1_KEYMANIFEST_KEY                |     0xD58      |    160     |
+|         |                       |            |              |      32bit       |                PLAT_INTEG_AUTH_SLOT1_UNLOCK4XFER_KEY                |     0xDF8      |    160     |
+|         |                       |            |              |      64bit       | [PLAT_INTEG_AUTH_SLOT1_DIGEST](#Reg_plat_integ_auth_slot1_digest_0) |     0xE98      |     8      |
+|    9    | PLAT_OWNER_AUTH_SLOT0 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT0_KEYMANIFEST_KEY                |     0xEA0      |    160     |
+|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT0_UNLOCK4XFER_KEY                |     0xF40      |    160     |
+|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT0_DIGEST](#Reg_plat_owner_auth_slot0_digest_0) |     0xFE0      |     8      |
+|   10    | PLAT_OWNER_AUTH_SLOT1 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT1_KEYMANIFEST_KEY                |     0xFE8      |    160     |
+|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT1_UNLOCK4XFER_KEY                |     0x1088     |    160     |
+|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT1_DIGEST](#Reg_plat_owner_auth_slot1_digest_0) |     0x1128     |     8      |
+|   11    | PLAT_OWNER_AUTH_SLOT2 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT2_KEYMANIFEST_KEY                |     0x1130     |    160     |
+|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT2_UNLOCK4XFER_KEY                |     0x11D0     |    160     |
+|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT2_DIGEST](#Reg_plat_owner_auth_slot2_digest_0) |     0x1270     |     8      |
+|   12    | PLAT_OWNER_AUTH_SLOT3 |    328     |      no      |      32bit       |                PLAT_OWNER_AUTH_SLOT3_KEYMANIFEST_KEY                |     0x1278     |    160     |
+|         |                       |            |              |      32bit       |                PLAT_OWNER_AUTH_SLOT3_UNLOCK4XFER_KEY                |     0x1318     |    160     |
+|         |                       |            |              |      64bit       | [PLAT_OWNER_AUTH_SLOT3_DIGEST](#Reg_plat_owner_auth_slot3_digest_0) |     0x13B8     |     8      |
+|   13    |        EXT_NVM        |    1024    |      no      |      32bit       |                  EXT_NVM_ANTIREPLAY_FRESHNESS_CNT                   |     0x13C0     |    1024    |
+|   14    |       ROM_PATCH       |    9840    |      no      |      32bit       |                           ROM_PATCH_DATA                            |     0x17C0     |    9192    |
 |         |                       |            |              |      64bit       |             [ROM_PATCH_DIGEST](#Reg_rom_patch_digest_0)             |     0x3E28     |     8      |
 |   15    |        HW_CFG0        |     72     |      no      |      32bit       |                              DEVICE_ID                              |     0x3E30     |     32     |
 |         |                       |            |              |      32bit       |                             MANUF_STATE                             |     0x3E50     |     32     |

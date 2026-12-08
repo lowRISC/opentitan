@@ -1,0 +1,16 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// TODO: We could consider skipping the Queues/Buffers because reading can trigger an error,
+// producing a change in `BUFFER_STATUS`.
+i:!=ref_capture,0
+// Dump the registers
+// s:0:+4,TERM_EXTCAP_HEADER:out/rst_regs
+d:0:+4,TERM_EXTCAP_HEADER:out/rst_regs
+e
+// Compare against the expected post-reset registers
+//v:0:+4,TERM_EXTCAP_HEADER:ref_out/rst_regs
+// s:0:+4,TERM_EXTCAP_HEADER:out/rst_regs
+d:0:+4,TERM_EXTCAP_HEADER:out/rst_regs
+f

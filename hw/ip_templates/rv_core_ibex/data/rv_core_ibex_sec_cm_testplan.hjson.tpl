@@ -152,6 +152,10 @@
 
             Force the same values once the switch has reached its final state, and check that the
             enables stay unchanged and no alert is raised.
+
+            Both registers reset to an invalid value. Write CHERIOT_LOCK with one or both of them
+            left at reset, the other one holding either valid value, and check the same error
+            response.
             '''
       stage: V2S
       tests: []

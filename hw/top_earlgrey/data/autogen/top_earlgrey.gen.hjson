@@ -7359,13 +7359,7 @@
           width: 1
           partition: secondary
           inst_name: ast
-          default: ""
-          end_idx: -1
-          top_type: broadcast
-          top_signame: ast_obs_ctrl
           index: -1
-          external: true
-          conn_type: false
         }
         {
           name: flash_bist_en
@@ -8491,33 +8485,7 @@
           conn_type: false
         }
         {
-          name: obs_ctrl
-          desc: AST observability control signals.
-          struct: ast_obs_ctrl
-          package: ast_pkg
-          type: uni
-          act: rcv
-          width: 1
-          inst_name: rram_macro
-          default: ""
-          domain: Main
-          top_signame: ast_obs_ctrl
-          index: -1
-          external: true
-          conn_type: false
-        }
-        {
-          name: rram_obs
-          desc: AST observability bus.
-          struct: logic
-          type: uni
-          act: req
-          width: 8
-          inst_name: rram_macro
-          index: -1
-        }
-        {
-          name: rram_test_analog
+          name: rram_analog
           struct: ""
           type: io
           act: none
@@ -8528,7 +8496,26 @@
           external: true
           conn_type: false
           index: -1
-          top_signame: rram_test_analog
+          top_signame: rram_analog
+        }
+        {
+          name: rram_analog_pd_en
+          desc:
+            '''
+            Pull-down enable for the RRAM_ANALOG pad.
+            It is set unless lc_nvm_debug_en is On.
+            '''
+          struct: logic
+          type: uni
+          act: req
+          width: 1
+          inst_name: rram_macro
+          default: ""
+          package: ""
+          external: true
+          conn_type: false
+          index: -1
+          top_signame: rram_analog_pd_en
         }
         {
           name: prim_tl
@@ -10599,7 +10586,7 @@
           name: EsFifoDepth
           desc: Number of 384-bit entries in the esfinal FIFO
           type: int
-          default: "3"
+          default: "2"
           local: "true"
           expose: "true"
           name_top: EntropySrcEsFifoDepth
@@ -13264,10 +13251,6 @@
   {
     connect:
     {
-      ast.obs_ctrl:
-      [
-        rram_macro.obs_ctrl
-      ]
       ast.adc:
       [
         adc_ctrl.adc
@@ -14154,7 +14137,8 @@
       pinmux.dft_hold_tap_sel: dft_hold_tap_sel
       pinmux.usb_dppullup_en: usb_dp_pullup_en
       pinmux.usb_dnpullup_en: usb_dn_pullup_en
-      rram_macro.rram_test_analog: rram_test_analog
+      rram_macro.rram_analog: rram_analog
+      rram_macro.rram_analog_pd_en: rram_analog_pd_en
       sensor_ctrl.manual_pad_attr: sensor_ctrl_manual_pad_attr
       usbdev.usb_rx_d: ""
       usbdev.usb_tx_d: ""
@@ -16534,6 +16518,15 @@
         connection: manual
         desc: RRAM analog test signal
         idx: 6
+        port_type: inout
+      }
+      {
+        name: AST_MISC
+        type: InputStd
+        bank: VCC
+        connection: manual
+        desc: AST related test signal
+        idx: 7
         port_type: inout
       }
       {
@@ -20776,7 +20769,7 @@
         inouts: 2
         inputs: 0
         outputs: 0
-        pads: 7
+        pads: 8
       }
       muxed:
       {
@@ -20795,7 +20788,7 @@
       {
         port_overrides:
         {
-          rram_macro.rram_test_analog:
+          rram_macro.rram_analog:
           {
             signal: RRAM_ANALOG
           }
@@ -20914,10 +20907,14 @@
       {
         port_overrides:
         {
-          rram_macro.rram_test_analog:
+          rram_macro.rram_analog:
           {
             unused: true
             tie_value: ""
+          }
+          rram_macro.rram_analog_pd_en:
+          {
+            unused: true
           }
           sensor_ctrl.manual_pad_attr:
           {
@@ -21086,7 +21083,12 @@
           {
             unused: true
           }
-          rram_macro.rram_test_analog:
+          rram_macro.rram_analog:
+          {
+            unused: true
+            tie_value: "'0"
+          }
+          rram_macro.rram_analog_pd_en:
           {
             unused: true
           }
@@ -21121,6 +21123,7 @@
           CC1
           CC2
           RRAM_ANALOG
+          AST_MISC
           USB_P
           USB_N
         ]
@@ -24234,18 +24237,6 @@
         act: req
         suffix: ""
         default: "'0"
-      }
-      {
-        package: ast_pkg
-        struct: ast_obs_ctrl
-        domain: chip
-        signame: ast_obs_ctrl
-        width: 1
-        type: uni
-        end_idx: -1
-        act: req
-        suffix: ""
-        default: ast_pkg::AST_OBS_CTRL_DEFAULT
       }
       {
         package: prim_mubi_pkg
@@ -32064,13 +32055,7 @@
         width: 1
         partition: secondary
         inst_name: ast
-        default: ""
-        end_idx: -1
-        top_type: broadcast
-        top_signame: ast_obs_ctrl
         index: -1
-        external: true
-        conn_type: false
       }
       {
         name: flash_bist_en
@@ -32814,33 +32799,7 @@
         conn_type: false
       }
       {
-        name: obs_ctrl
-        desc: AST observability control signals.
-        struct: ast_obs_ctrl
-        package: ast_pkg
-        type: uni
-        act: rcv
-        width: 1
-        inst_name: rram_macro
-        default: ""
-        domain: Main
-        top_signame: ast_obs_ctrl
-        index: -1
-        external: true
-        conn_type: false
-      }
-      {
-        name: rram_obs
-        desc: AST observability bus.
-        struct: logic
-        type: uni
-        act: req
-        width: 8
-        inst_name: rram_macro
-        index: -1
-      }
-      {
-        name: rram_test_analog
+        name: rram_analog
         struct: ""
         type: io
         act: none
@@ -32851,7 +32810,26 @@
         external: true
         conn_type: false
         index: -1
-        top_signame: rram_test_analog
+        top_signame: rram_analog
+      }
+      {
+        name: rram_analog_pd_en
+        desc:
+          '''
+          Pull-down enable for the RRAM_ANALOG pad.
+          It is set unless lc_nvm_debug_en is On.
+          '''
+        struct: logic
+        type: uni
+        act: req
+        width: 1
+        inst_name: rram_macro
+        default: ""
+        package: ""
+        external: true
+        conn_type: false
+        index: -1
+        top_signame: rram_analog_pd_en
       }
       {
         name: prim_tl
@@ -36308,46 +36286,6 @@
     external:
     [
       {
-        package: ast_pkg
-        struct: ast_obs_ctrl
-        domain: Aon
-        inter_pd: true
-        signame: ast_obs_ctrl_o
-        signame_chip:
-        {
-          asic: ast_obs_ctrl
-          verilator: ast_obs_ctrl
-          cw340: ast_obs_ctrl
-        }
-        width: 1
-        type: uni
-        default: ""
-        direction: out
-        conn_type: false
-        index: -1
-        netname: ast_obs_ctrl
-      }
-      {
-        package: ast_pkg
-        struct: ast_obs_ctrl
-        domain: Main
-        inter_pd: true
-        signame: ast_obs_ctrl_i
-        signame_chip:
-        {
-          asic: ast_obs_ctrl
-          verilator: ast_obs_ctrl
-          cw340: ast_obs_ctrl
-        }
-        width: 1
-        type: uni
-        default: ""
-        direction: in
-        conn_type: false
-        index: -1
-        netname: ast_obs_ctrl
-      }
-      {
         package: prim_mubi_pkg
         struct: mubi4
         domain: Main
@@ -39254,7 +39192,7 @@
         struct: ""
         domain: Main
         inter_pd: false
-        signame: rram_test_analog_io
+        signame: rram_analog_io
         signame_chip:
         {
           asic: RRAM_ANALOG
@@ -39267,7 +39205,27 @@
         direction: inout
         conn_type: false
         index: -1
-        netname: rram_test_analog
+        netname: rram_analog
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Main
+        inter_pd: false
+        signame: rram_analog_pd_en_o
+        signame_chip:
+        {
+          asic: rram_analog_pd_en
+          verilator: ""
+          cw340: ""
+        }
+        width: 1
+        type: uni
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: rram_analog_pd_en
       }
       {
         package: prim_pad_wrapper_pkg

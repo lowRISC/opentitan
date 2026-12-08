@@ -195,7 +195,6 @@ module earlgrey_pd_main #(
   // Raw system clock of the AST as scan clock for the padring
   output logic padring_scan_clk_o,
   // Inter-module Signal External type
-  input  ast_pkg::ast_obs_ctrl_t       ast_obs_ctrl_i,
   output prim_mubi_pkg::mubi4_t       ast_init_done_o,
   input  prim_esc_pkg::esc_rx_t       alert_handler_esc_rx_i,
   output prim_esc_pkg::esc_tx_t       alert_handler_esc_tx_o,
@@ -260,7 +259,8 @@ module earlgrey_pd_main #(
   output tlul_pkg::tl_h2d_t       adc_ctrl_tl_req_o,
   input  tlul_pkg::tl_d2h_t       adc_ctrl_tl_rsp_i,
   input  ast_pkg::clks_osc_byp_t       clks_osc_byp_i,
-  inout         rram_test_analog_io,
+  inout         rram_analog_io,
+  output logic       rram_analog_pd_en_o,
   input  logic       usbdev_usb_rx_d_i,
   output logic       usbdev_usb_tx_d_o,
   output logic       usbdev_usb_tx_se0_o,
@@ -393,7 +393,7 @@ module earlgrey_pd_main #(
   localparam keymgr_dpe_pkg::kdf_engine_sel_e KeymgrDpeKdfEngineSel =
       keymgr_dpe_pkg::KdfEngineBoth;
   // local parameters for entropy_src
-  localparam int EntropySrcEsFifoDepth = 3;
+  localparam int EntropySrcEsFifoDepth = 2;
   localparam int unsigned EntropySrcDistrFifoDepth = 3;
   // local parameters for edn0
   localparam int unsigned Edn0NumEndPoints = 8;
@@ -2190,9 +2190,8 @@ module earlgrey_pd_main #(
     .lc_nvm_debug_en_i(lc_ctrl_lc_nvm_debug_en),
     .jtag_i(pinmux_rram_jtag_req_i),
     .jtag_o(pinmux_rram_jtag_rsp_o),
-    .obs_ctrl_i(ast_obs_ctrl_i),
-    .rram_obs_o(),
-    .rram_test_analog_io(rram_test_analog_io),
+    .rram_analog_io(rram_analog_io),
+    .rram_analog_pd_en_o(rram_analog_pd_en_o),
     .prim_tl_i(rram_macro_prim_tl_req),
     .prim_tl_o(rram_macro_prim_tl_rsp)
   );

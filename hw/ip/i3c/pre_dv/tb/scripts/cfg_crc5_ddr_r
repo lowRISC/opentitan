@@ -1,0 +1,48 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Basic test of CRC-5 on HDR-DDR Reads from OT I3C Target.
+// Note: the CRC-5 is not presented via the register API; it must be inspected manually, although
+// the test will check the transfer status.
+`i:scripts/ports
+// Enable the PIO handling.
+W:PIO_CONTROL:f:3
+// Supply target address configuration.
+W:TARG_ADDR_0:f:80780000
+// Enable controller and target.
+W:TARG_CONTROL:f:1
+W:TARG_ENABLE:f:3
+C:TARG_CONTROL:1
+W:HC_CONTROL:f:80000000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:6us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to read from 0x78 which is the
+// OT I3C Target.
+W:DAT:f:00f80000
+W:+DAT,4:f:00000000
+// Enable the Response Ready Status interrupt, and signal to the CPU/Int Ctrl.
+// - this is a level-sensitive interrupt that just reflects the Queue contents.
+W:PIO_INTR_STATUS_ENABLE:f:10
+W:PIO_INTR_SIGNAL_ENABLE:f:10
+// Enable the Host Controller Interrupt at the OpenTitan layer.
+W:INTR_ENABLE:f:1
+// Load data into the Target for collection.
+// - we will send a known ascending byte sequence, the CRC-5 generated and checked should be 0x1a.
+// - CRC-5 should be 0x05
+W:TX0_DATA_PORT:f:03020100
+W:TX0_DATA_PORT:f:face0504
+W:TX0_DATA_DESC:f:6
+
+// Read Transfer command (CMD 0xad) to HDR-DDR target.
+W:COMMAND_QUEUE_PORT:f:f800d6a8
+W:COMMAND_QUEUE_PORT:f:00060000
+// Wait until we see the Response Ready Status interrupt.
+UF:2048:PIO_INTR_STATUS:10:10
+// Now read and check the Response Descriptor.
+C:RESPONSE_QUEUE_PORT:05000006
+C:PIO_INTR_STATUS:0
+
+// Terminate simulation.
+x

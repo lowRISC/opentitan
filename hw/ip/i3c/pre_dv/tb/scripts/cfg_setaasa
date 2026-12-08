@@ -1,0 +1,110 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Initial test of very simple CCC handling by Controller and Target.
+// Set a static address in the I3C Target.
+`i:scripts/flow
+`i:scripts/ports
+`i:scripts/soc
+// Enable the PIO handling.
+t:tctrl:w:PIO_CONTROL:f:3
+// Supply target address configuration; static address of 6a.
+t:ttarg:w:TARG_ADDR_1:f:0000806a
+// Set the Standby Controller to respond to a static address of 6b.
+w:STBY_CR_DEVICE_ADDR:f:0000806b
+// Enable Controller and Target.
+t:tctrl:w:HC_CONTROL:f:80000000
+t:ttarg
+w:TARG_CONTROL:f:1
+w:TARG_ENABLE:f:3
+// First Virtual Target is operating as Standby Controller.
+w:STBY_CR_CONTROL:f:8000_0000
+// Wait for transceiver logic to become enabled; neither
+// the Controller nor the Target Core will wait presently.
+UF:6us:TARG_STATUS:20000000:20000000
+// Populate the first DAT entry; we want to write to 6a which is the
+// OT I3C Target.
+t:tctrl
+w:DAT:f:00ea0000
+w:+DAT,4:f:00000000
+// Populate the second DAT entry; we want to write to 6b which is the
+// Standby Controller.
+w:+DAT,8:f:006b0000
+w:+DAT,c:f:00000000
+// Construct a Command Descriptor to Broadcast SETAASA (0x29).
+w:COMMAND_QUEUE_PORT:f:c0009481
+w:COMMAND_QUEUE_PORT:f:00000000
+// Construct a Command Descriptor to perform a Private Write.
+// Note: at this point there is no data available, and the Controller FSM
+// shall wait until enough data has been presented to initiate transmission.
+w:COMMAND_QUEUE_PORT:f:c000_0000
+w:COMMAND_QUEUE_PORT:f:0040_0000
+// Load Controller Tx Buffer with a message to be sent.
+// Note: loading occurs fast enough that transmission shall not be interrupted.
+lf:XFER_DATA_PORT:data_in/targrxdata.dat
+// Construct a second Command Descriptor to send to the Standby Controller logic.
+w:COMMAND_QUEUE_PORT:f:c001_0000
+w:COMMAND_QUEUE_PORT:f:0040_0000
+// Messages shall be transmitted to the Targets.
+#100us
+// Save/check the messages received by the Targets.
+t:ttarg
+// TODO: Check the Rx Descriptors.
+i:!=ref_capture,0
+sf:RX_DATA_PORT:40:out/ot0rxdata.dat
+sf:RX_DATA_PORT:40:out/ot1rxdata.dat
+e
+vf:RX_DATA_PORT:40:ref_out/ot0rxdata.dat
+vf:RX_DATA_PORT:40:ref_out/ot1rxdata.dat
+f
+// Construct a sequence of Command Descriptors to Broadcast SETNEWDA (0x88).
+// - change both target dynamic addresses to the bitwise complements
+t:tctrl
+// TODO: There is something wrong with the Controller FSM here; transition via
+// Sr looks broken and then the DA sent to the 2nd Target is bogus.
+w:COMMAND_QUEUE_PORT:f:4080c401
+w:COMMAND_QUEUE_PORT:f:0000002a
+w:COMMAND_QUEUE_PORT:f:c081c401
+w:COMMAND_QUEUE_PORT:f:00000028
+// This is the alternative expression; logic can now cope with either.
+// TODO: Check and tidy logic.
+//w:COMMAND_QUEUE_PORT:f:c080c401
+//w:COMMAND_QUEUE_PORT:f:0000002a
+//w:COMMAND_QUEUE_PORT:f:c081c401
+//w:COMMAND_QUEUE_PORT:f:00000028
+
+#10us
+// TODO: Check the Target addresses have been updated.
+// Modify the DAT entries; 0x15 for the first entry.
+w:DAT:f:00150000
+w:+DAT,4:f:00000000
+// Populate the second DAT entry; we want to write to 0x14 which is the
+// Standby Controller.
+w:+DAT,8:f:00940000
+w:+DAT,c:f:00000000
+// Empty the Tx Buffer of any residual data.
+w:RESET_CONTROL:f:8
+// TODO: Transmit and save again.
+w:COMMAND_QUEUE_PORT:f:c000_0000
+w:COMMAND_QUEUE_PORT:f:0040_0000
+// Load Controller Tx Buffer with a message to be sent.
+// Note: loading occurs fast enough that transmission shall not be interrupted.
+lf:XFER_DATA_PORT:data_in/targrxdata.dat
+// Construct a second Command Descriptor to send to the Standby Controller logic.
+w:COMMAND_QUEUE_PORT:f:c001_0000
+w:COMMAND_QUEUE_PORT:f:0040_0000
+// Messages shall be transmitted to the Targets.
+#100us
+// Save/check the messages received by the Targets.
+t:ttarg
+// TODO: Check the Rx Descriptors.
+i:!=ref_capture,0
+sf:RX_DATA_PORT:40:out/ot0rxdata.dat
+sf:RX_DATA_PORT:40:out/ot1rxdata.dat
+e
+vf:RX_DATA_PORT:40:ref_out/ot0rxdata.dat
+vf:RX_DATA_PORT:40:ref_out/ot1rxdata.dat
+f
+// Terminate simulation.
+x

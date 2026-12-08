@@ -1253,6 +1253,7 @@ package top_earlgrey_pkg;
     DioPadCc1 = 4,
     DioPadCc2 = 5,
     DioPadRramAnalog = 6,
+    DioPadAstMisc = 7,
     DioPadCount
   } dio_pad_e;
 

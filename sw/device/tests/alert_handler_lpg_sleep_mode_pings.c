@@ -100,9 +100,12 @@ void wait_enough_for_alert_ping(void) {
       busy_spin_micros(1000 * 22);
       break;
     case kDeviceSimDV:
-      // NUM_ALERTS*2*margin_of_safety*(2**DW)*(1/kClockFreqPeripheralHz)
-      // 2*4*(2**16)*(42ns) = 22ms
-      busy_spin_micros(1000 * 22);
+      // The DV sequence forces the ping wait mask to 7, so the timer loads a
+      // wait count of 4 to 7. Budgeting about 30 cycles per round of alert and
+      // escalation pings, and treating the alert draws as independent, 1200
+      // rounds reach every alert with probability above 99.9%.
+      // 1200*30*(42ns) = 1.51ms
+      busy_spin_micros(1600);
       break;
     case kDeviceSimVerilator:
       // Verilator

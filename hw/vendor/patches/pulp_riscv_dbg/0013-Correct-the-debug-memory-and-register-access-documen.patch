@@ -1,0 +1,61 @@
+From 8b51a2e8d5e25e2ac73082cce6c53966b734aec8 Mon Sep 17 00:00:00 2001
+From: Samuel Riedel <sriedel@lowrisc.org>
+Date: Mon, 30 Nov 2026 10:19:03 +0000
+Subject: [PATCH 13/13] Correct the debug memory and register access
+ documentation
+
+The Debug Memory is a 4 KiB window, DataAddr ends at 0x387, the Debug
+ROM ends at 0xfff and unavailable_i is active high. These lines match
+upstream commit 21a5fbe, which also documents RTL not vendored here.
+Registers can also be accessed with Access Register, and the debug
+module does not restrict the Debug Memory to debug mode.
+
+Signed-off-by: Samuel Riedel <sriedel@lowrisc.org>
+
+diff --git a/doc/debug-system.md b/doc/debug-system.md
+index 5fbfbe1..6b51e27 100644
+--- a/doc/debug-system.md
++++ b/doc/debug-system.md
+@@ -29,7 +29,7 @@ Halt groups (Section 3.6)              | Not supported at this time.
+ Hardware triggers                      | Not supported at this time. Triggers read 0 according to the specification.
+ System Bus Access (SBA) (Section 3.10) | Supported with generic 32 or 64 bit wide interface.
+ Authentication                         | Not supported at this time.
+-Non-intrusive access to core registers | Not supported at this time. All registers must be accessed through the program buffer.
++Non-intrusive access to core registers | Not supported at this time. Registers can only be accessed while the hart is halted, using the Access Register abstract command or the program buffer.
+ 
+ # Theory of Operations
+ 
+@@ -202,7 +202,7 @@ In consequence, the core is expected to
+ 
+ **Signal**               | **Direction** | **Description**
+ ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-unavailable_i[NrHarts-1] | input         | Set to 0 to mark the hart has unavailable (e.g.: power down). This information is made available to the debugger through the dmstatus.allunavail and dmstatus.anyavail fields.
++unavailable_i[NrHarts-1:0] | input       | Set a bit to 1 when the corresponding hart is unavailable, for example while it is powered down. This state is reported through the dmstatus.allunavail and dmstatus.anyunavail fields.
+ 
+ #### Debug Control and Status Register (CSRs)
+ 
+@@ -426,10 +426,11 @@ The implementation conforms to the [RISC-V Debug Specification v0.13](https://gi
+ 
+ ## Debug Memory
+ 
+-The Debug Module exposes a 16 kB memory over its device bus interface.
++The Debug Module exposes a 4 KiB memory window over its device bus interface.
+ This memory is called the Debug Memory.
+ It consists of a ROM portion, containing the Debug ROM, multiple memory-mapped control and status registers, and a RAM portion, the Program Buffer.
+ The Debug Memory should only be accessible from the CPU if it is in debug mode.
++The Debug Module does not enforce this, so restricting access is the responsibility of the system.
+ 
+ ### Debug Memory Map
+ 
+@@ -445,9 +446,9 @@ Address         | Description
+ 0x300           | WhereTo
+ 0x338 to 0x35f  | AbstractCmd
+ 0x360 to 0x37f  | Program Buffer (8 words)
+-0x380 to 0x388  | DataAddr
++0x380 to 0x387  | DataAddr
+ 0x400 to 0x7ff  | Flags
+-0x800 to 0x1000 | Debug ROM
++0x800 to 0xfff  | Debug ROM
+ 0x800           | HaltAddress. Entry point into the Debug Module. The core must jump to this address when it was requested to halt.
+ 0x808           | ResumeAddress. Entry point into the Debug Module. Jumping to this address instructs the debug module to bring the core out of debug mode and back into normal operation mode.
+ 0x810           | ExceptionAddress. Entry point into the Debug Module. The core must jump to this address when it receives an exception while being in debug mode.

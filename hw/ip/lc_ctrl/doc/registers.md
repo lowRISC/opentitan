@@ -274,7 +274,7 @@ the register value. If the register reads back as 1 the mechanism is available, 
 
 ### TRANSITION_CTRL . EXT_CLOCK_EN
 When set to 1, the OTP clock will be switched to an externally supplied clock right away when the
-device is in a non-PROD life cycle state. The clock mux will remain switched until the next system reset.
+device is in a RAW, TEST* or RMA life cycle state. The clock mux will remain switched until the next system reset.
 
 ## TRANSITION_TOKEN
 128bit token for conditional transitions.

@@ -143,8 +143,10 @@ otcrypto_status_t otcrypto_mldsa87_keygen(otcrypto_unblinded_key_t *public_key,
  *   - z: 4480 bytes
  *   - hint: 83 + 1 bytes
  *
- * For protection against FI attacks, the ML-DSA sign OTBN app is executed
- * twice and the two resulting signatures are checked for equality.
+ * If the cryptolib was initialized with a security level other than
+ * `kOtcryptoKeySecurityLevelLow` (see `otcrypto_init`), the ML-DSA sign OTBN
+ * app is executed twice for protection against FI attacks and the two
+ * resulting signatures are checked for equality.
  *
  * Do not use the deterministic signing mode for anything other than testing.
  *
@@ -299,8 +301,7 @@ otcrypto_status_t otcrypto_mldsa87_sign_async_start(
  * message hash mu.
  *
  * See `otcrypto_mldsa87_sign_external_mu` for requirements on the input
- * values. Finalize with `otcrypto_mldsa87_sign_async_finalize` or
- * `otcrypto_mldsa87_double_sign_async_finalize`.
+ * values. Finalize with `otcrypto_mldsa87_sign_async_finalize`.
  *
  * @param private_key Pointer to the partially shared private key struct.
  * @param mu The message hash (64 bytes).
@@ -317,6 +318,11 @@ otcrypto_status_t otcrypto_mldsa87_sign_external_mu_async_start(
  *
  * See `otcrypto_mldsa87_sign` for requirements on the input values.
  *
+ * If the cryptolib was initialized with a security level other than
+ * `kOtcryptoKeySecurityLevelLow` (see `otcrypto_init`), a second redundant
+ * sign is executed following the completion of the first one for FI
+ * protection, and the operation only succeeds if both signatures match.
+ *
  * May block until the operation is complete.
  *
  * @param[out] signature Pointer to the ML-DSA-87 signature.
@@ -324,22 +330,6 @@ otcrypto_status_t otcrypto_mldsa87_sign_external_mu_async_start(
  */
 OT_WARN_UNUSED_RESULT
 otcrypto_status_t otcrypto_mldsa87_sign_async_finalize(
-    otcrypto_word32_buf_t *signature);
-
-/**
- * Finalizes asynchronous signature generation for ML-DSA-87.
- *
- * A second redundant sign is executed following the completion of the first
- * one for FI protection. See `otcrypto_mldsa87_sign` for requirements on the
- * input values.
- *
- * May block until the operation is complete.
- *
- * @param[out] signature Pointer to the ML-DSA-87 signature.
- * @return Result of the ML-DSA-87 signature generation finalize operation.
- */
-OT_WARN_UNUSED_RESULT
-otcrypto_status_t otcrypto_mldsa87_double_sign_async_finalize(
     otcrypto_word32_buf_t *signature);
 
 /**
@@ -385,6 +375,11 @@ otcrypto_status_t otcrypto_mldsa87_verify_external_mu_async_start(
  * Finalizes asynchronous signature verification for ML-DSA-87.
  *
  * See `otcrypto_mldsa87_verify` for requirements on input values.
+ *
+ * If the cryptolib was initialized with a security level other than
+ * `kOtcryptoKeySecurityLevelLow` (see `otcrypto_init`), a second redundant
+ * verify is executed following the completion of the first one for FI
+ * protection, and the operation only succeeds if both results match.
  *
  * May block until the operation is complete.
  *

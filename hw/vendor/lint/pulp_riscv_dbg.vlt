@@ -74,3 +74,8 @@ lint_off -rule WIDTH -file "*/src/dm_mem.sv" -match "Operator VAR 'Rom*Addr' exp
 // than "ABC >> 1". Verilator doesn't infer that the widths will fit in the way
 // the author expects.
 lint_off -rule WIDTH -file "*/src/dm_mem.sv" -match "Operator DIV expects 32 bits*ProgBufSize*5 bits."
+
+// dm_mem.sv reads clear_resumeack_i in its p_rw_logic block, and dm_csrs.sv computes it in a block
+// that reads outputs of p_rw_logic (data_valid_o, exception). Only resuming_d_aligned depends on
+// clear_resumeack_i, so scheduling it separately removes this false loop (UNOPTFLAT).
+isolate_assignments -module "dm_mem" -var "resuming_d_aligned"

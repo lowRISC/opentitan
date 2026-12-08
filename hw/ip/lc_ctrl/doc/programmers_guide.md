@@ -5,7 +5,9 @@ Hence the following programming sequences apply to both SW running on the device
 
 ## Regular Life Cycle Transitions
 
-1. In order to perform a life cycle transition, SW should first check whether the life cycle controller has successfully initialized and is ready to accept a transition command by making sure that the [`STATUS.READY`](registers.md#status) bit is set to 1, and that all other status and error bits in [`STATUS`](registers.md#status) are set to 0.
+1. In order to perform a life cycle transition, SW should first check whether the life cycle controller has successfully initialized and is ready to accept a transition command by making sure that the [`STATUS.INITIALIZED`](registers.md#status) and [`STATUS.READY`](registers.md#status) bits are set to 1, and that all error bits in [`STATUS`](registers.md#status) are set to 0.
+   [`STATUS.EXT_CLOCK_SWITCHED`](registers.md#status) may already be 1 if [`TRANSITION_CTRL.EXT_CLOCK_EN`](registers.md#transition_ctrl--ext_clock_en) was set earlier, and does not prevent a transition.
+   [`STATUS.TRANSITION_SUCCESSFUL`](registers.md#status) may already be 1 after a successful volatile `RAW` unlock, and does not prevent a further transition.
 
 2. Read the [`LC_STATE`](registers.md#lc_state) and [`LC_TRANSITION_CNT`](registers.md#lc_transition_cnt) registers to determine which life cycle state the device currently is in, and how many transition attempts are still available.
 
@@ -14,6 +16,7 @@ Note that all transition interface registers are protected by the hardware-gover
 
 4. If required, software can switch to the external clock via the [`TRANSITION_CTRL.EXT_CLK_EN`](registers.md#transition_ctrl--ext_clock_en) register in `RAW`, `TEST*` and `RMA` life cycle states.
    This setting is ignored in the `PROD*` and `DEV` states.
+   After a volatile `RAW` unlock, SW has to clear [`TRANSITION_CTRL.VOLATILE_RAW_UNLOCK`](registers.md#transition_ctrl--volatile_raw_unlock) before a regular transition.
 
 5. Write the desired target state to [`TRANSITION_TARGET`](registers.md#transition_target). For conditional transitions, the corresponding token has to be written to [`TRANSITION_TOKEN`](registers.md#transition_token). For all unconditional transitions, the token registers have to be set to zero.
 
@@ -37,7 +40,8 @@ It is expected that the JTAG TAP interface is used to access the life cycle tran
 Note that this functionality is only available on test chips where the design is compiled with SecVolatileRawUnlockEn = 1.
 On production silicon this option will be disabled.
 
-1. In order to perform a volatile `RAW` -> `TEST_UNLOCKED0` life cycle transition, SW should first check whether the life cycle controller has successfully initialized and is ready to accept a transition command by making sure that the [`STATUS.READY`](registers.md#status) bit is set to 1, and that all other status and error bits in [`STATUS`](registers.md#status) are set to 0.
+1. In order to perform a volatile `RAW` -> `TEST_UNLOCKED0` life cycle transition, SW should first check whether the life cycle controller has successfully initialized and is ready to accept a transition command by making sure that the [`STATUS.INITIALIZED`](registers.md#status) and [`STATUS.READY`](registers.md#status) bits are set to 1, and that all error bits in [`STATUS`](registers.md#status) are set to 0.
+   [`STATUS.EXT_CLOCK_SWITCHED`](registers.md#status) may already be 1 if [`TRANSITION_CTRL.EXT_CLOCK_EN`](registers.md#transition_ctrl--ext_clock_en) was set earlier, and does not prevent a transition.
 
 2. Read the [`LC_STATE`](registers.md#lc_state) and [`LC_TRANSITION_CNT`](registers.md#lc_transition_cnt) registers and make sure that the device is in the `RAW` life cycle state.
 
@@ -45,7 +49,7 @@ On production silicon this option will be disabled.
    If the value read back equals to `kMuBi8True`, the hardware mutex has successfully been claimed and SW can proceed to step 4. If the value read back equals to 0, the mutex has already been claimed by the other interface (either CSR or TAP), and SW should try claiming the mutex again.
    Note that all transition interface registers are protected by the hardware-governed [`TRANSITION_REGWEN`](registers.md#transition_regwen) register, which will only be set to 1 if the mutex has been claimed successfully.
 
-4. To request a volatile `RAW` -> `TEST_UNLOCKED0` transition SW should set the [`TRANSITION_CTRL.VOLATILE_RAW_UNLOCK`](#transition_ctrl--volatile_raw_unlock) to 1.
+4. To request a volatile `RAW` -> `TEST_UNLOCKED0` transition SW should set the [`TRANSITION_CTRL.VOLATILE_RAW_UNLOCK`](registers.md#transition_ctrl--volatile_raw_unlock) to 1.
    Software can check whether volatile unlock is supported by reading the register after writing 1 to it.
    If the mechanism is available, the register reads back as 1, otherwise it reads back 0.
 

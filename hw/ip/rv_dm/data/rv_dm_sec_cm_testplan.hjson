@@ -101,6 +101,19 @@
       tests: ["rv_dm_smoke"]
     }
     {
+      name: sec_cm_cheriot_ena_intersig_mubi
+      desc: '''
+        Verify the countermeasure(s) CHERIOT_ENA.INTERSIG.MUBI.
+
+        The cheriot_ena_i signal is multibit encoded. Invalid values are interpreted as "False", so
+        rv_dm falls back to the RV32I debug ROM and abstract commands. rv_dm currently raises no
+        alert for invalid values. With CheriotSupport = 0, rv_dm ignores cheriot_ena_i, so a test
+        for this needs a CheriotSupport = 1 build.
+        '''
+      stage: V2S
+      tests: [] # TODO(#31876)
+    }
+    {
       name: sec_cm_dm_en_ctrl_lc_gated
       desc: '''
         Verify the countermeasure(s) DM_EN.CTRL.LC_GATED.

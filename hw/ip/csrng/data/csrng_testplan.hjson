@@ -30,14 +30,31 @@
     {
       name: interrupts
       desc: '''
-            This test verifies the behavior of the Interrupt State Register.
-            Verify cs_cmd_req_done interrupt asserts when glen number of genbit words have been generated.
-            Verify cs_entropy_req interrupt asserts once when an instantiate or reseed called with
-            flag0 set to false is blocked because no seed is available, and not when a seed is
-            requested only.
-            Verify cs_hw_inst_exc interrupt asserts when any of the application interfaces responds with a CSRNG_ERROR response status signal.
-            Verify cs_fatal_err interrupt asserts when any bit of err_code register is set.
-            Verify that each interrupt clears back to 0 after writing the corresponding interrupt state bit.
+            Verify the interrupts and HW_EXC_STS.
+
+            **Stimulus**:
+            - Send commands to each instance that complete, including Generate commands (CS_CMD_REQ_DONE for the SW instance).
+            - Send Instantiate and Reseed commands with flag0 cleared to each instance, both while CSRNG holds a seed and while it is waiting for one, with random delays on the entropy source interface (CS_ENTROPY_REQ).
+              CSRNG waits for a seed after it is enabled, after a command has consumed the seed, and after SEED_CLEAR is written.
+            - Send commands to each instance that are refused with an error status (CS_CMD_REQ_DONE for the SW instance, CS_HW_INST_EXC for HW instances).
+            - Abort a Generate command on each instance via GEN_ABORT (CS_CMD_REQ_DONE for the SW instance, CS_HW_INST_EXC for HW instances).
+            - Halt an instance via INT_STATE_HALT (CS_CMD_REQ_DONE).
+            - Cause each kind of fatal error: a FIFO error, an illegal state machine state, a mismatch in a hardened counter and an AES fatal alert (CS_FATAL_ERR).
+            - Write each ERR_CODE bit number to ERR_CODE_TEST (CS_FATAL_ERR).
+            - Read HW_EXC_STS after a HW instance acknowledges a command with an error status, then write zero to it.
+            - Clear each interrupt by writing one to its INTR_STATE bit.
+            - Disable the module after a fatal error, then write one to INTR_STATE.CS_FATAL_ERR.
+
+            **Checks**:
+            - For each command the SW instance acknowledges, with any status, INTR_STATE.CS_CMD_REQ_DONE is set when SW_CMD_STS.CMD_ACK is set.
+            - When a halted instance has quiesced, INTR_STATE.CS_CMD_REQ_DONE is set.
+            - INTR_STATE.CS_ENTROPY_REQ is set when an Instantiate or Reseed command with flag0 cleared has to wait for a seed from ENTROPY_SRC, once at the start of each period in which commands wait.
+              It is not set when CSRNG already holds a seed for the command, or when CSRNG only prefetches a seed.
+            - For each command a HW instance acknowledges with an error status, INTR_STATE.CS_HW_INST_EXC is set and the instance's HW_EXC_STS bit is set until software writes zero to it.
+              For the SW instance, neither is set.
+            - For each fatal error, including those forced via ERR_CODE_TEST, INTR_STATE.CS_FATAL_ERR is set and the corresponding ERR_CODE bit is set.
+            - When one is written to an INTR_STATE bit whose source is inactive, the bit clears to 0.
+            - When one is written to INTR_STATE.CS_FATAL_ERR with the module disabled, the bit is set again for a state machine or hardened counter error, and clears to 0 for a FIFO error.
             '''
       stage: V2
       tests: ["csrng_intr"]
@@ -45,19 +62,34 @@
     {
       name: alerts
       desc: '''
-            Verify recov_alert asserts when recov_alert_sts becomes non-zero.
-            Verify each respective bit of recov_alert_sts asserts when:
-            - Either of the 3 values in the control register are not valid kMultiBitBool values.
-            - When an initiate or reseed command is sent where flag0 is not a valid kMultiBitBool value.
-            - The genbits bus value is equal to the prior valid value.
-            - When an illegal command is used (0x0,0x6-0xf).
-            - When INT_STATE_NUM is written with a reserved instance index, which must be ignored.
-            Verify that INT_STATE_NUM cannot be written while INT_STATE_HALT is set.
-            Verify that writing zeros to the recoverable alert status register resets all the status bits.
-            Verify fatal_alert asserts when:
-            - An illegal state is reached.
-            - The AES block raises a fatal alert.
-            - There is an integrity failure on the bus (this is covered by an automated test).
+            Verify the recoverable alerts.
+            Fatal alerts are verified in the err testpoint, and bus integrity errors in the tl_intg_err testpoint.
+
+            **Stimulus**:
+            - Use values other than kMultiBitBool4True and kMultiBitBool4False in each multi-bit field of CTRL, in INT_STATE_HALT, in GEN_ABORT and in the flag0 field of Instantiate and Reseed commands.
+            - Send commands that are refused, to each instance and with and without additional data:
+              - with an illegal acmd (0x0, 0x6-0xf),
+              - Generate commands with glen = 0,
+              - out of sequence: an Instantiate command to an instantiated instance, and Reseed, Generate or Update commands to an uninstantiated instance,
+              - more Generate commands than RESEED_INTERVAL allows, after an Instantiate command and again after a Reseed command.
+            - Send an Uninstantiate command to an uninstantiated instance.
+            - Write GEN_ABORT for an instance with no Generate command in progress.
+            - Write INT_STATE_NUM with a reserved instance index, and with a valid instance index while INT_STATE_HALT is set.
+            - Make the genbits bus of the SW instance repeat its prior valid value.
+            - Let an instance update its state while its internal state is being read via INT_STATE_VAL.
+            - Write zero to RECOV_ALERT_STS.
+
+            **Checks**:
+            - For each cause of a recoverable alert above, the corresponding RECOV_ALERT_STS bit is set and recov_alert is sent.
+            - For refused commands, the command is acknowledged with the corresponding error status and otherwise ignored: no genbits are returned and the internal state is unchanged.
+              When the words of a refused command are sent back-to-back, its additional data is also discarded.
+              CSRNG continues to operate.
+              After a Reseed command, RESEED_COUNTER restarts from zero and Generate commands are accepted again.
+            - An Uninstantiate command to an uninstantiated instance is not refused: it is acknowledged with SUCCESS status and raises no alert.
+            - A GEN_ABORT write for an instance with no Generate command in progress is ignored and sets GEN_ABORT_INVALID_ALERT.
+            - An INT_STATE_NUM write with a reserved instance index is ignored and sets INT_STATE_NUM_INVALID_ALERT.
+            - An INT_STATE_NUM write while INT_STATE_HALT is set is blocked by INT_STATE_NUM_REGWEN: it is ignored and raises no alert.
+            - When zero is written to RECOV_ALERT_STS, all its bits are cleared.
             '''
       stage: V2
       tests: ["csrng_alert"]
@@ -90,19 +122,39 @@
     {
       name: cmds
       desc: '''
-            Verify all csrng commands req/status behave as predicted on all applications: HW0, HW1 and SW.
-            Verify above for all valid values of acmd, clen, flags, glen.
-            Verify for multiple hw app interfaces running in parallel.
-            Verify sw/hw app interfaces running in parallel.
-            Verify main_sm_state for sw/hw apps.
-            Verify that genbits generates the amount specified by glen.
-            Verify fips bit is set to the inverse of flag0 that was used on the last initialize or reseed.
-            Verify that if CTRL.SW_APP_ENABLE and CTRL.READ_INT_STATE are set, genbits and int_state_value registers are readable, respectively, and unreadable otherwise.
-            Verify commands with continuous/non-continuous valid.
-            Verify that if FIPS bit drops at input from entropy source that the generated block also has FIPS low.
-            Verify that CSRNG prefetches a seed when it gets enabled and whenever the held seed has been consumed by an instantiate or reseed with flag0 false, and that every seed is used by exactly one such command.
-            Verify that disabling CSRNG discards the held seed and any seed arriving while CSRNG is disabled.
-            Verify that the seed is arbitrated between apps issuing instantiate or reseed commands that require entropy, and that commands not requiring entropy are not blocked while waiting for the seed.
+            Verify that each command is processed as predicted on the HW and SW instances.
+
+            **Stimulus**:
+            - Send each command to each instance with random valid values of clen, flag0 and glen.
+              - For Instantiate and Reseed, use every combination of flag0 and clen.
+              - For Generate, include additional data that is all-zero.
+            - Send commands to several instances in parallel, mixing HW and SW instances, so that several Instantiate or Reseed commands with flag0 cleared wait for a seed at the same time.
+            - Send command words both back-to-back and with gaps in between, apply back-pressure on the genbits bus, and delay the seeds on the entropy source interface.
+            - Vary the FIPS flag of the entropy input, CTRL.FIPS_FORCE_ENABLE, FIPS_FORCE and CTRL.SW_APP_ENABLE.
+            - Disable and re-enable CSRNG at random times, including while commands are in progress and while a seed is requested from ENTROPY_SRC, following the enable order in the programmer's guide.
+
+            **Checks**:
+            - For each command, the response status, generated bits, internal state and RESEED_COUNTER match the model of that instance, also when instances run in parallel.
+              For the SW instance, SW_CMD_STS and GENBITS_VLD also match the model.
+            - For each instance, a new command is accepted only after the previous one has been acknowledged.
+            - For Instantiate and Reseed:
+              - The seed follows the flag0 and clen table in the theory of operation.
+              - With flag0 cleared, the command uses the seed CSRNG holds, or waits for the next one from ENTROPY_SRC.
+            - For the seeds from ENTROPY_SRC:
+              - CSRNG requests a seed when it is enabled and after each seed is consumed, without waiting for a command.
+              - Each seed is used by exactly one Instantiate or Reseed command with flag0 cleared.
+              - While commands wait for a seed, commands on other instances that need no seed are not blocked.
+            - For Generate:
+              - The number of blocks returned matches glen.
+              - With additional data, even if all-zero, the internal state is updated with it before generating.
+                Without additional data, this update is skipped.
+              - For a HW instance, the command is acknowledged only after the application has accepted its final block.
+                For the SW instance, the command is acknowledged once its final block is available in GENBITS, without waiting for software to read it.
+            - For Update, RESEED_COUNTER is left unchanged.
+            - For the generated bits, the FIPS flag is set only if the last Instantiate or Reseed command used FIPS-compliant entropy, or if it is forced via FIPS_FORCE.
+            - With CTRL.SW_APP_ENABLE cleared, GENBITS reads as 0 and the generated bits are not consumed.
+            - When CSRNG is disabled, the held seed and any seed arriving while it is disabled are discarded.
+              When it is re-enabled, the responses, generated bits and internal state of each instance afterwards match the model.
             '''
       stage: V2
       tests: ["csrng_cmds"]
@@ -116,6 +168,23 @@
             '''
       stage: V2
       tests: ["csrng_intr"]
+    }
+    {
+      name: nist_test_vectors
+      desc: '''
+            Verify that CSRNG matches the NIST SP 800-90A known-answer vectors for CTR_DRBG with AES-256 and no derivation function.
+
+            **Stimulus**:
+            - For each vector, Instantiate an instance, optionally Reseed it, and then Generate twice, using the entropy input, personalization string and additional input of the vector.
+            - Drive the entropy input of the vector on the entropy source interface with flag0 cleared, and send the personalization string or additional input as additional data.
+            - Also run each vector with flag0 set, sending the entropy input xor'ed with the personalization string or additional input as additional data.
+            - Use both the HW and SW instances.
+
+            **Checks**:
+            - The bits returned by the second Generate match the expected output of the vector, with the additional data and GENBITS words in the order given in the programmer's guide.
+            '''
+      stage: V2
+      tests: []
     }
     {
       name: life cycle
@@ -133,6 +202,77 @@
       tests: ["csrng_cmds"]
     }
     {
+      name: halt_save_restore
+      desc: '''
+            Verify halting an instance and saving and restoring its internal state via INT_STATE_VAL.
+
+            **Stimulus**:
+            - Halt a random instance via INT_STATE_HALT while it is idle, while it processes a command, and during a Generate command, including while its final block is waiting to be read.
+            - Send further commands to the halted instance and to the other instances, then resume the halted instance.
+            - Save the state of an instance both while it is halted and while it is not.
+              Include the SW instance, which does not need to be halted to be saved.
+            - While an instance is halted, write a saved or modified state back and resume it.
+              Restore states with:
+              - a Generate command in progress, including one with no remaining blocks,
+              - the Generate flag cleared but the other Generate fields set,
+              - a reseed counter at or beyond RESEED_INTERVAL,
+              - the counter in the low bits of V a few blocks from wrapping around, followed by a Generate command that crosses the wrap.
+            - Stop a restore part-way through, so that the instance resumes with a mix of the restored and previous state.
+            - Access INT_STATE_VAL with the CTRL and per-instance read and write enables set and cleared, and after writing INT_STATE_NUM part-way through a sequence.
+            - While an instance is halted, mix reads and writes of INT_STATE_VAL within one sequence, and continue past the 26th access so that the word pointer wraps around.
+            - Write INT_STATE_VAL while the instance is not halted.
+            - Halt an instance with its INT_STATE_HALT_ENABLE bit cleared.
+            - Write the read, write and halt enables with their REGWENs cleared.
+
+            **Checks**:
+            - Based on what the instance was doing, predict when it halts and check INT_STATE_STS, cs_cmd_req_done, SW_CMD_STS.CMD_RDY and the EDN request handshake against it.
+            - While an instance is halted, it accepts no commands: EDN requests are back-pressured and SW_CMD_STS.CMD_RDY stays low.
+              Commands sent meanwhile are processed against the restored state once the instance is resumed.
+            - The state read matches the model.
+            - Within an access sequence, reads and writes advance one shared word pointer, and the 27th access returns to the first word.
+            - After a restore, the generated bits, command statuses and internal state match the model, which continues from the restored state.
+              The counter in V wraps around to zero, leaving the upper bits unchanged, without raising an error or alert.
+            - When the last word of a restore is written, unread genbits and a pending GEN_ABORT are discarded.
+            - Accesses and halts that are not allowed have no effect: reads return 0, writes are dropped and the word pointer doesn't advance.
+            - When the state changes while it is being read without a halt, INT_STATE_OVERWRITE_ALERT is raised.
+            - Commands on the other instances complete as normal.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: gen_abort
+      desc: '''
+            Verify that a Generate command in progress can be aborted via GEN_ABORT.
+
+            **Stimulus**:
+            - Start a Generate command on an instance and write GEN_ABORT at a random point of it, including just before and just after the command completes.
+              - For any instance, including the SW instance, halt it via INT_STATE_HALT before the abort and resume it afterwards.
+                Include halting it while its final block is waiting to be read.
+                Include restoring its internal state via INT_STATE_VAL while the abort is pending.
+              - For a HW instance, also abort at a random time without halting it.
+              - For the SW instance, also abort without halting it, after it stops reading GENBITS.
+            - After an abort, clear GEN_ABORT_STATUS and send further commands to the instance.
+              Then instantiate it again and send further commands.
+            - Write GEN_ABORT with GEN_ABORT_REGWEN cleared.
+
+            **Checks**:
+            - Based on when GEN_ABORT was written, predict whether the Generate command is aborted or completes, and check the genbits delivered, GEN_ABORT, GEN_ABORT_STATUS, INT_STATE_STS and the interrupts against it.
+            - For an aborted Generate command:
+              - The instance is zeroed and its unread blocks are discarded.
+              - The command is acknowledged with GEN_ABORTED, reported in HW_EXC_STS for a HW instance and in SW_CMD_STS for the SW instance.
+            - For a halted instance, the abort only takes effect once the instance is resumed.
+              If its final block was waiting to be read, the command is acknowledged only after the instance is resumed.
+              Restoring its internal state while it is halted clears a pending abort.
+            - After an abort, Reseed, Update and Generate commands are rejected until the instance is instantiated again.
+              Once it is instantiated again, further commands succeed.
+            - With GEN_ABORT_REGWEN cleared, GEN_ABORT writes are ignored.
+            - Commands on the other instances complete as normal.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
       name: stress_all
       desc: '''
             Run randomly chosen smoke, cmds and intr_test sequences back-to-back, with or without a reset between them.
@@ -148,9 +288,10 @@
       desc: '''
             Covers that all csrng configuration options have been tested.
             Individual config settings that will be covered include:
-            - sw_app_enable
-            - read_int_state
-            - enable
+            - CTRL.ENABLE, CTRL.SW_APP_ENABLE, CTRL.READ_INT_STATE, CTRL.WRITE_INT_STATE and CTRL.FIPS_FORCE_ENABLE, each true and false.
+              Invalid values of these fields are covered by csrng_recov_alert_sts_cg.
+            - FIPS_FORCE set and cleared for each instance.
+            - lc_hw_debug_en_i On, Off and invalid.
             - regwen has been true and false
             - intr_state has had each bit set and unset at least once (handled in comportable ip coverage)
             Cross:
@@ -163,18 +304,24 @@
             Covers that all csrng commands and variations have been tested for all apps.
             Individual commands and command options that will be covered include:
             - app
-            - acmd, clen, flags, glen
+            - acmd, clen, flags, glen, including flag0 values other than kMultiBitBool4True and kMultiBitBool4False
             - continuous/non-continuous valid
             Crosses of
             - app/acmd
             - acmd/clen
             - acmd/flag0
             - acmd/glen
+            - For the Generate command, clen 0 and >0 against glen 1 and >1
+            - For the Reseed command, the transition of flag0 from the previous Instantiate or Reseed command of the same instance, crossed with app
             - For the instantiate and reseed command:
               - flag0 false and clen 0
               - flag0 false and clen >0
               - flag0 true and clen 0
               - flag0 true and clen >0
+            - For the Generate command:
+              - clen 0
+              - clen >0 with random additional data
+              - clen >0 with all-zero additional data
             '''
     }
     {
@@ -187,7 +334,10 @@
     {
       name: csrng_err_code_cg
       desc: '''
-            Covers all possible fatal errors and possible AES FSM errors inside CSRNG.
+            Covers all possible fatal errors and possible AES FSM errors inside CSRNG:
+            - each error bit of ERR_CODE,
+            - for the command and genbits FIFO errors, crossed with the error type: write, read and state,
+            - an error in each of the redundant state machines of the AES cipher core control.
             '''
     }
     {
@@ -221,22 +371,22 @@
     {
       name: csrng_app_sfifo_cg
       desc: '''
-            Covers the stage FIFO statuses of a single app. One instance of this covergroup exists per app.
-            - cp_cmd_depth : Covers current number of commands in FIFO
-            - cp_genbits_depth : Covers current number of genbit responses in FIFO
+            Covers statuses of command and genbits FIFOs of a single app. One instance of this covergroup exists per app.
+            - cp_cmd_depth : Covers current number of command words in command FIFO
+            - cp_genbits_depth : Covers current number of blocks in genbits FIFO
             - cmd_push_cross : command FIFO fill status x command FIFO write valid x command FIFO write ready
-            - cmd_pop_cross : command FIFO fill status x command FIFO read ready
+            - cmd_pop_cross : command FIFO fill status x command FIFO pop
             - genbits_pop_cross : genbits FIFO fill status x genbits FIFO read valid x genbits FIFO read ready
             '''
     }
     {
       name: csrng_sfifo_depth_cross_cg
       desc: '''
-            Covers the stage FIFO statuses of the apps against each other. A cross has a fixed
-            number of items, so this covergroup names individual apps and is only instantiated for
-            a design with two HW apps and one SW app.
-            - cmd_depth_cross : Cross for checking each command FIFO status in different apps
-            - genbits_depth_cross : Cross for checking genbits FIFO status in different apps
+            Covers statuses of command and genbits FIFOs of the apps against each other. A cross has
+            a fixed number of items, so this covergroup names individual apps and is only
+            instantiated for a design with two HW apps and one SW app.
+            - cmd_depth_cross : command FIFO fill status of HW app 0 x HW app 1 x SW app
+            - genbits_depth_cross : genbits FIFO fill status of HW app 0 x HW app 1 x SW app
             '''
     }
     {
@@ -250,10 +400,52 @@
             '''
     }
     {
+      name: csrng_es_sample_cg
+      desc: '''
+            Covers the FIPS/CC flag of the entropy received from ENTROPY_SRC, for HW and SW instances:
+            - the flag set and cleared,
+            - each transition of the flag from the previous entropy received by the same instance, crossed with HW and SW instances.
+            '''
+    }
+    {
+      name: csrng_state_db_cg
+      desc: '''
+            Covers the FIPS/CC flag stored in the internal state of each instance after each Instantiate and Reseed command, for HW and SW instances:
+            - the flag set and cleared,
+            - each transition of the flag from the previous Instantiate or Reseed command of the same instance, crossed with HW and SW instances.
+            '''
+    }
+    {
       name: csrng_genbits_cg
       desc: '''
-            Covers FIPS/CC bit in genbits_vld register
-            genbits_fips_cp: Covers GENBITS_FIPS in GENBITS_VLD register
+            Covers the FIPS/CC flag returned with each generated block, for HW and SW instances:
+            - the flag set and cleared,
+            - each transition of the flag from the previous block returned to the same instance, crossed with HW and SW instances.
+            '''
+    }
+    {
+      name: csrng_halt_save_restore_cg
+      desc: '''
+            Covers halting and internal state access per instance.
+            - What the instance was doing when it was halted.
+            - Reads and writes of INT_STATE_VAL against the enables and whether the instance is halted.
+            - Access sequences that mix reads and writes, and sequences that wrap the word pointer past the 26th word.
+            - For the state before and after a restore:
+              - the instantiated and FIPS bits,
+              - the reseed counter at zero, mid-range, and at or near RESEED_INTERVAL,
+              - the Generate flag and the remaining Generate blocks,
+              - the counter in the low bits of V near wrapping around,
+              - whether the state was written back unchanged or modified, and whether the restore was complete or partial.
+            - Crosses of these fields.
+            '''
+    }
+    {
+      name: csrng_gen_abort_cg
+      desc: '''
+            Covers Generate command aborts per instance:
+            - whether a Generate command was in progress,
+            - whether the instance was halted,
+            - how many blocks were left when the abort was accepted: all, more than one, one, or none.
             '''
     }
   ]

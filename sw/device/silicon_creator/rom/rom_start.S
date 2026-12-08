@@ -351,47 +351,85 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
 .L_rma_spin_skip:
   // Label to jump to after the spin cycles
   LABEL_FOR_TEST(kRomStartRmaSpinSkip)
-  // Skip the `entropy_src` health checks configuration if the
-  // `RNG_HEALTH_CONFIG_DIGEST` is not programmed. The default digest value is
-  // 0 given that it is stored in a software OTP partition.
+
+  // Configure a safe default configuration for the ENTROPY_SRC block in
+  // boot-time / bypass mode. Some of these values may get overwritten if
+  // `RNG_BOOT_CONFIG_DIGEST` is programmed.
+  li a0, TOP_ENTROPY_SRC_BASE_ADDR
+  li t0, (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_ENABLE_OFFSET) | \
+         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_FLAG_OFFSET) | \
+         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_THRESHOLD_SCOPE_OFFSET) | \
+         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_RNG_FIPS_OFFSET) | \
+         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_RNG_BIT_ENABLE_OFFSET) | \
+         (0 << ENTROPY_SRC_CONF_RNG_BIT_SEL_OFFSET)
+  sw t0, ENTROPY_SRC_CONF_REG_OFFSET(a0)
+
+  // Skip the configuration of the ENTROPY_SRC health tests and the overwriting
+  // of the safe default boot-time / bypass mode configuration values if
+  // `RNG_BOOT_CONFIG_DIGEST` is not programmed. The default digest value is 0
+  // given that it is stored in a software OTP partition.
   li   a0, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
-  lw t0, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST_OFFSET(a0)
+  lw   t0, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_CONFIG_DIGEST_OFFSET(a0)
   beqz t0, .L_entropy_enable
 
+  // Assemble the boot-time / bypass mode configuration value for the CONF
+  // register of the ENTROPY_SRC block. This allows overwriting the
+  // THRESHOLD_SCOPE, the RNG_BIT_ENABLE and the RNG_BIT_SEL values e.g. to
+  // adapt to defect RNG channels. The other values are all set to false as
+  // in the safe default configuration above.
+  li  a0, TOP_ENTROPY_SRC_BASE_ADDR
+  li  a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
+             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
+  lw  t0, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_CONF_OFFSET(a1)
+  li  t1, (0xf << ENTROPY_SRC_CONF_THRESHOLD_SCOPE_OFFSET) | \
+          (0xf << ENTROPY_SRC_CONF_RNG_BIT_ENABLE_OFFSET) | \
+          (0xff << ENTROPY_SRC_CONF_RNG_BIT_SEL_OFFSET)
+  and t0, t0, t1
+  li  t1, (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_ENABLE_OFFSET) | \
+          (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_FLAG_OFFSET) | \
+          (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_RNG_FIPS_OFFSET)
+  or  t0, t0, t1
+  sw  t0, ENTROPY_SRC_CONF_REG_OFFSET(a0)
+
+  // Copy the entropy source health test windows configuration from OTP.
+  li a0, TOP_ENTROPY_SRC_BASE_ADDR
+  li a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
+            OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
+  lw t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_HEALTH_TEST_WINDOWS_OFFSET(a1)
+  sw t1, ENTROPY_SRC_HEALTH_TEST_WINDOWS_REG_OFFSET(a0)
+
   // Copy the entropy source health checks configuration thresholds from OTP.
-  // In BOOT_ROM, we use the bypass thresholds stored in the lower bits of each threshold value in
-  // OTP.
+  // In this phase of ROM, we use the boot-time / bypass mode thresholds stored
+  // in the lower bits of each threshold value in OTP.
   li   a0, (TOP_ENTROPY_SRC_BASE_ADDR + \
             ENTROPY_SRC_REPCNT_THRESHOLD_REG_OFFSET)
   li   a1, (TOP_ENTROPY_SRC_BASE_ADDR + \
-            ENTROPY_SRC_EXTHT_LO_THRESHOLD_REG_OFFSET + 4)
+            ENTROPY_SRC_ADAPTPS_THRESHOLD_REG_OFFSET + 4)
   li   a2, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET + \
             OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_REPCNT_THRESHOLDS_OFFSET)
   call crt_section_copy
 
-  // Configure the entropy source health alert threshold.
-  li a0, TOP_ENTROPY_SRC_BASE_ADDR
-  li a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
+  // Configure the entropy source alert threshold. `RNG_ALERT_THRESHOLD`
+  // contains the boot-time / bypass mode alert threshold in the lower bits.
+  // The upper bits written to the ENTROPY_SRC need to be the inverse of these
+  // lower bits.
+  li   a0, TOP_ENTROPY_SRC_BASE_ADDR
+  li   a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
-  lw t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_BOOT_ALERT_THRESHOLD_OFFSET(a1)
-  sw t1, ENTROPY_SRC_ALERT_THRESHOLD_REG_OFFSET(a0)
+  lw   t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_ALERT_THRESHOLD_OFFSET(a1)
+  slli t1, t1, 16
+  srli t1, t1, 16
+  not  t2, t1
+  slli t2, t2, 16
+  or   t1, t1, t2
+  sw   t1, ENTROPY_SRC_ALERT_THRESHOLD_REG_OFFSET(a0)
 
 .L_entropy_enable:
   // The following sequence enables the minimum level of entropy required to
   // initialize memory scrambling, as well as the entropy distribution network.
   li a0, TOP_ENTROPY_SRC_BASE_ADDR
-
-  // Note for BOOT_ROM initialization the FIPS_ENABLE bit is set to kMultiBitBool4False
-  // to prevent the release of FIPS entropy until all the thresholds are set
-  li t0, (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_ENABLE_OFFSET) | \
-         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_ENTROPY_DATA_REG_ENABLE_OFFSET) | \
-         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_FLAG_OFFSET) | \
-         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_RNG_FIPS_OFFSET) | \
-         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_THRESHOLD_SCOPE_OFFSET) | \
-         (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_RNG_BIT_ENABLE_OFFSET)
-  sw t0, ENTROPY_SRC_CONF_REG_OFFSET(a0)
 
   li t0, (MULTIBIT_ASM_BOOL4_TRUE << ENTROPY_SRC_MODULE_ENABLE_MODULE_ENABLE_OFFSET)
   sw t0, ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET(a0)

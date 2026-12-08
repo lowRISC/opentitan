@@ -35,24 +35,24 @@ Security      | [SEC_CM_SCOPED][]              | Done        | [Security counter
 
 Type          | Item                      | Resolution  | Note/Collaterals
 --------------|---------------------------|-------------|------------------
-Documentation | [NEW_FEATURES][]          | Not Started |
-Documentation | [BLOCK_DIAGRAM][]         | Not Started |
-Documentation | [DOC_INTERFACE][]         | Not Started |
-Documentation | [DOC_INTEGRATION_D2][]    | Not Started |
-Documentation | [MISSING_FUNC][]          | Not Started |
-Documentation | [FEATURE_FROZEN][]        | Not Started |
-RTL           | [FEATURE_COMPLETE][]      | Not Started |
-RTL           | [PORT_FROZEN][]           | Not Started |
-RTL           | [ARCHITECTURE_FROZEN][]   | Not Started |
-RTL           | [REVIEW_TODO][]           | Not Started |
-RTL           | [STYLE_X][]               | Not Started |
-RTL           | [CDC_SYNCMACRO][]         | Not Started |
-Code Quality  | [LINT_PASS][]             | Not Started |
-Code Quality  | [CDC_SETUP][]             | Not Started |
-Code Quality  | [RDC_SETUP][]             | Not Started |
-Code Quality  | [AREA_CHECK][]            | Not Started |
-Code Quality  | [TIMING_CHECK][]          | Not Started |
-Security      | [SEC_CM_DOCUMENTED][]     | Not Started |
+Documentation | [NEW_FEATURES][]          | Done        | Writable `NMI_ENABLE` (#32672), hardened CHERIoT mode switch (#32433).
+Documentation | [BLOCK_DIAGRAM][]         | Done        | [Ibex block diagram](https://ibex-core.readthedocs.io/en/latest/03_reference/pipeline_details.html)
+Documentation | [DOC_INTERFACE][]         | Done        | [Hardware Interfaces](interfaces.md)
+Documentation | [DOC_INTEGRATION_D2][]    | Done        | [Supported Parameter Sets](../README.md#supported-parameter-sets), CHERIoT mode switch sequence (#32192).
+Documentation | [MISSING_FUNC][]          | Done        | None.
+Documentation | [FEATURE_FROZEN][]        | Done        |
+RTL           | [FEATURE_COMPLETE][]      | Done        |
+RTL           | [PORT_FROZEN][]           | Done        | `fpga_info` removed, countermeasure ports added.
+RTL           | [ARCHITECTURE_FROZEN][]   | Done        | `FPGA_INFO` removed, REGWENs for `NMI_ENABLE` and the CHERIoT mode switch.
+RTL           | [REVIEW_TODO][]           | Done        | TODO(#10071) follow-up in #32810.
+RTL           | [STYLE_X][]               | Done        | X only in assertions.
+RTL           | [CDC_SYNCMACRO][]         | Done        |
+Code Quality  | [LINT_PASS][]             | Done        | Obsolete waivers removed (#32184).
+Code Quality  | [CDC_SETUP][]             | Waived      | No block-level flow, covered by the Earl Grey chip-level run.
+Code Quality  | [RDC_SETUP][]             | Waived      | No block-level flow, covered by the Earl Grey chip-level run.
+Code Quality  | [AREA_CHECK][]            | Done        |
+Code Quality  | [TIMING_CHECK][]          | Done        |
+Security      | [SEC_CM_DOCUMENTED][]     | Done        | [Security countermeasures](interfaces.md#security-countermeasures)
 
 [NEW_FEATURES]:          ../../../../../doc/project_governance/checklist/README.md#new_features
 [BLOCK_DIAGRAM]:         ../../../../../doc/project_governance/checklist/README.md#block_diagram

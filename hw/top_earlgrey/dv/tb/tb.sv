@@ -98,10 +98,16 @@ module tb;
   bind dut ast_ext_clk_if ast_ext_clk_if ();
 
   // TODO: Absorb this functionality into chip_if.
-  alert_if alert_if[NUM_ALERTS](.clk  (`ALERT_HANDLER_HIER.clk_i),
-                                .rst_n(`ALERT_HANDLER_HIER.rst_ni));
-  for (genvar i = 0; i < NUM_ALERTS; i++) begin : gen_connect_alert_rx
-    assign alert_if[i].alert_rx = `ALERT_HANDLER_HIER.alert_rx_o[i];
+  for (genvar i = 0; i < NUM_ALERTS; i++) begin : gen_alert_if
+    wire prim_alert_pkg::alert_rx_t alert_rx;
+    assign alert_rx = `ALERT_HANDLER_HIER.alert_rx_o[i];
+
+    alert_if alert_if(
+      .clk     (`ALERT_HANDLER_HIER.clk_i),
+      .rst_n   (`ALERT_HANDLER_HIER.rst_ni),
+      .alert_rx(alert_rx),
+      .alert_tx()
+    );
   end
 
   bind chip_earlgrey_asic chip_if chip_if();
@@ -130,6 +136,7 @@ module tb;
     .CC2(dut.chip_if.dios[top_earlgrey_pkg::DioPadCc2]),
 `endif
     .RRAM_ANALOG(dut.chip_if.dios[top_earlgrey_pkg::DioPadRramAnalog]),
+    .AST_MISC(dut.chip_if.dios[top_earlgrey_pkg::DioPadAstMisc]),
 
     // Muxed Pads
     .SPI_HOST_D0(dut.chip_if.mios[top_earlgrey_pkg::MioPadSpiHostD0]),
@@ -363,7 +370,8 @@ module tb;
 `endif
     .active(u_tb_dpi_if.enable_uartdpi),
     .tx_o(uartdpi_tx),
-    .rx_i(uartdpi_rx)
+    .rx_i(uartdpi_rx),
+    .rx_en_i(1'b1)
   );
 
   assign dut.IOC3 = u_tb_dpi_if.enable_uartdpi ? uartdpi_tx : 1'bz;
@@ -461,7 +469,7 @@ module tb;
   for (genvar i = 0; i < NUM_ALERTS; i++) begin : gen_alert_vif
     initial begin
       automatic string agent_path = $sformatf("*.env.m_alert_agent_%0s", LIST_OF_ALERTS[i]);
-      uvm_config_db#(virtual alert_if)::set(null, agent_path, "vif", alert_if[i]);
+      uvm_config_db#(virtual alert_if)::set(null, agent_path, "vif", gen_alert_if[i].alert_if);
     end
   end
 
@@ -562,8 +570,8 @@ module tb;
 
       // Connect rom_ctrl's alert interface to the passive environment (which will instantiate an
       // extra alert agent and run it in passive mode).
-      uvm_config_db#(virtual alert_if)::set(null, {EnvPath, ".m_alert_agent_fatal"},
-                                            "vif", alert_if[TopEarlgreyAlertIdRomCtrlFatal]);
+      uvm_config_db#(virtual alert_if)::set(null, {EnvPath, ".m_alert_agent_fatal"}, "vif",
+                                            gen_alert_if[TopEarlgreyAlertIdRomCtrlFatal].alert_if);
 
       // Pass a flag that tells the environment whether to expect rom_ctrl_fsm_vif.
       uvm_config_db#(bit)::set(null, EnvPath,
