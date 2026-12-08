@@ -1697,8 +1697,8 @@
       // Special manually connected pads
       { name: 'POR_N'           , type: 'InputStd',     bank: 'VCC' , connection: 'manual', desc: 'System reset based on VCC'},
       { name: 'PORA_N'          , type: 'InputStd',     bank: 'VIOA', connection: 'manual', desc: 'System reset based on VIOA'},
-      { name: 'USB_P'           , type: 'DualBidirTol', bank: 'VCC' , connection: 'manual', desc: 'USB P signal'},
-      { name: 'USB_N'           , type: 'DualBidirTol', bank: 'VCC' , connection: 'manual', desc: 'USB N signal'},
+      { name: 'USB_P'           , type: 'DualBidirTol', bank: 'AVCC', connection: 'manual', desc: 'USB P signal'},
+      { name: 'USB_N'           , type: 'DualBidirTol', bank: 'AVCC', connection: 'manual', desc: 'USB N signal'},
       { name: 'CC1'             , type: 'BidirTol',     bank: 'AVCC', connection: 'manual', desc: 'ADC input 1', port_type: '`INOUT_AI'},
       { name: 'CC2'             , type: 'BidirTol',     bank: 'AVCC', connection: 'manual', desc: 'ADC input 2', port_type: '`INOUT_AI'},
       { name: 'RRAM_ANALOG'     , type: 'AnalogIn0',    bank: 'VCC' , connection: 'manual', desc: 'RRAM analog test signal'},

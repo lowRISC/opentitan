@@ -476,8 +476,8 @@ module chip_earlgrey_asic #(
       IoBankVcc, // RRAM_ANALOG
       IoBankAvcc, // CC2
       IoBankAvcc, // CC1
-      IoBankVcc, // USB_N
-      IoBankVcc, // USB_P
+      IoBankAvcc, // USB_N
+      IoBankAvcc, // USB_P
       IoBankVioa, // PORA_N
       IoBankVcc  // POR_N
     }),
