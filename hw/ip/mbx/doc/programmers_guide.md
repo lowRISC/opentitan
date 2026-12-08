@@ -62,3 +62,6 @@ The RoT firmware should then clear the `abort` indicator via its [`control`](reg
 In addition to the SoC-side Abort mechanism specified for DOE mailboxes, the RoT firmware has the ability to perform a complete reset of the mailbox logic to recover from any error condition or synchronization issue that may have been detected.
 
 This is achieved by writing 1 to the `abort` bit of the [`control`](registers.md#control) register. In addition to clearing any pending Abort condition from the SoC side this action has the effect of resetting all of the internal mailbox logic as a fallback recovery mechanism.
+
+The reset does not stop accesses to the mailbox memory that are already under way on the RoT-side fabric, so a write of an interrupted request may still reach the Inbox memory.
+The mailbox starts the memory accesses of a new transfer only once all of them have completed.
