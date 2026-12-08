@@ -22,6 +22,10 @@ endclass
 
 function keymgr_dpe_env_cfg::new (string name="");
   super.new(name);
+
+  // Create the config objects
+  m_kmac_agent_cfg = new("m_kmac_agent_cfg");
+  m_otbn_agent_cfg = new("m_otbn_agent_cfg");
 endfunction
 
 function void keymgr_dpe_env_cfg::initialize(bit inherit_ral_models = 1'b0);
@@ -33,10 +37,6 @@ function void keymgr_dpe_env_cfg::initialize(bit inherit_ral_models = 1'b0);
   tl_intg_alert_fields[ral.fault_status.regfile_intg] = 1;
   shadow_update_err_status_fields[ral.err_code.invalid_shadow_update] = 1;
   shadow_storage_err_status_fields[ral.fault_status.shadow] = 1;
-
-  // Create the agent config objects.
-  m_kmac_agent_cfg = kmac_app_agent_cfg::type_id::create("m_kmac_agent_cfg");
-  m_otbn_agent_cfg = kmac_app_agent_cfg::type_id::create("m_otbn_agent_cfg");
 
   // The KMAC and OTBN agents are device for keymgr_dpe.
   m_kmac_agent_cfg.if_mode = dv_utils_pkg::Device;
