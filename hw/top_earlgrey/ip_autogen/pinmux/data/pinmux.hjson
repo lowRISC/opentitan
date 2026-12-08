@@ -366,6 +366,18 @@
       width:   1,
       default: "1'b0"
     },
+    { struct:    "lc_tx"
+      type:      "uni"
+      name:      "lc_boundary_scan_en"
+      act:       "rcv"
+      default:   "lc_ctrl_pkg::Off"
+      package:   "lc_ctrl_pkg"
+      partition: "secondary"
+      desc:      '''
+                 Life cycle qualifier of the boundary scan bypass enables.
+                 Should be connected to the life cycle DFT enable.
+                 '''
+    }
     // Intra-IP connections between the partitions.
     { struct:    "p2s",
       type:      "uni",
@@ -463,6 +475,8 @@
       default: "pinmux_pkg::DefaultTargetCfg",
       local:   "false",
       expose:  "true"
+      // The secondary partition WARL-masks the boundary scan bypass attributes per pad type.
+      partition: "both",
     },
   ],
   countermeasures: [
@@ -501,6 +515,9 @@
                the DFT TAP can only be selected when LC_DFT_EN is asserted.
                The RRAM TAP can only be selected when LC_NVM_DEBUG_EN is asserted.
             '''
+    }
+    { name: "LC_BOUNDARY_SCAN_EN.INTERSIG.MUBI",
+      desc: "The life cycle boundary scan enable signal is multibit encoded."
     }
   ]
 

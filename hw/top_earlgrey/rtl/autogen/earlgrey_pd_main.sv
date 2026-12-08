@@ -68,6 +68,8 @@ module earlgrey_pd_main #(
   // parameters for rstmgr
   parameter bit SecRstmgrCheck = 1'b1,
   parameter int SecRstmgrMaxSyncDelay = 2,
+  // parameters for pinmux
+  parameter pinmux_pkg::target_cfg_t PinmuxTargetCfg = pinmux_pkg::DefaultTargetCfg,
   // parameters for rram_ctrl
   parameter bit SecRramCtrlScrambleEn = 1,
   parameter int RramCtrlWrFifoDepth = 4,
@@ -2095,13 +2097,16 @@ module earlgrey_pd_main #(
     .tl_o(clkmgr_tl_rsp)
   );
 
-  pinmux_part_secondary u_pinmux_part_secondary (
+  pinmux_part_secondary #(
+    .TargetCfg(PinmuxTargetCfg)
+  ) u_pinmux_part_secondary (
     // Clock and reset connections
     .clk_i(clkmgr_clocks.clk_io_div4_powerup),
     .rst_ni(rstmgr_resets.rst_lc_io_div4_n),
 
 
     // Inter-module signals
+    .lc_boundary_scan_en_i(lc_ctrl_lc_dft_en),
     .p2s_i(pinmux_p2s_i),
     .s2p_o(pinmux_s2p_o),
 
