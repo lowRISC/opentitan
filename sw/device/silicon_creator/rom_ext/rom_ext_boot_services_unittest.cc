@@ -34,6 +34,8 @@ using ::testing::_;
 using ::testing::AnyNumber;
 using ::testing::DoAll;
 using ::testing::Each;
+using ::testing::ElementsAreArray;
+using ::testing::Invoke;
 using ::testing::Return;
 using ::testing::SetArgPointee;
 
@@ -638,6 +640,147 @@ TEST_F(RomExtBootServicesTest, BootSvcOwnershipActivate) {
             kBootSvcOwnershipActivateResType);
 
   EXPECT_EQ(boot_svc_msg.ownership_activate_res.status, kErrorOk);
+}
+
+TEST_F(RomExtBootServicesTest, BootSvcNextBl0SlotWriteErrorSpoilsHeader) {
+  const hmac_digest_t kOrigDigest = {{0x12345678, 0x9abcdef0, 0x11223344,
+                                      0x55667788, 0xdeadbeef, 0xcafebabe,
+                                      0x00000000, 0xffffffff}};
+
+  boot_svc_msg.header.identifier = kBootSvcIdentifier;
+  boot_svc_msg.header.type = kBootSvcNextBl0SlotReqType;
+  boot_svc_msg.header.length = sizeof(boot_svc_next_boot_bl0_slot_req_t);
+  boot_svc_msg.header.digest = kOrigDigest;
+  boot_svc_msg.next_boot_bl0_slot_req.primary_bl0_slot = kBootSlotA;
+  boot_svc_msg.next_boot_bl0_slot_req.next_bl0_slot = kBootSlotB;
+  boot_data.primary_bl0_slot = kBootSlotB;
+
+  EXPECT_CALL(mock_hmac_, sha256).WillOnce(SetArgPointee<2>(kOrigDigest));
+  EXPECT_CALL(mock_boot_data_, Write)
+      .WillOnce(Return(kErrorFlashCtrlDataWrite));
+
+  EXPECT_EQ(
+      boot_svc_handler(&boot_svc_msg, &boot_data, &boot_log, lc_state, &keyring,
+                       &verify_key, &owner_config, &isfb_check_count),
+      kErrorFlashCtrlDataWrite);
+
+  EXPECT_EQ(boot_svc_msg.header.identifier, ~(uint32_t)kBootSvcIdentifier);
+  EXPECT_THAT(boot_svc_msg.header.digest.digest,
+              ElementsAreArray(kOrigDigest.digest));
+
+  // Re-invoking boot_svc_handler() after a reset must ignore the spoiled
+  // request without touching HMAC or boot_data (strict mocks enforce zero
+  // calls).
+  EXPECT_EQ(
+      boot_svc_handler(&boot_svc_msg, &boot_data, &boot_log, lc_state, &keyring,
+                       &verify_key, &owner_config, &isfb_check_count),
+      kErrorOk);
+
+  // Even a direct boot_svc_header_check() must reject the spoiled header.
+  EXPECT_CALL(mock_hmac_, sha256).WillOnce(SetArgPointee<2>(kOrigDigest));
+  EXPECT_EQ(boot_svc_header_check(&boot_svc_msg.header),
+            kErrorBootSvcBadHeader);
+}
+
+TEST_F(RomExtBootServicesTest,
+       BootSvcOwnershipUnlockSpoilsHeaderBeforeHandler) {
+  const hmac_digest_t kOrigDigest = {{0x1234}};
+
+  boot_svc_msg.header.identifier = kBootSvcIdentifier;
+  boot_svc_msg.header.type = kBootSvcOwnershipUnlockReqType;
+  boot_svc_msg.header.digest = kOrigDigest;
+  boot_svc_msg.header.length = sizeof(boot_svc_ownership_unlock_req_t);
+
+  boot_svc_msg.ownership_unlock_req.din[0] = 0xdead;
+  boot_svc_msg.ownership_unlock_req.din[1] = 0xbeef;
+  boot_svc_msg.ownership_unlock_req.unlock_mode = kBootSvcUnlockAbort;
+
+  boot_data.ownership_state = kOwnershipStateUnlockedAny;
+  boot_data.nonce = {0x55555555, 0xAAAAAAAA};
+  boot_svc_msg.ownership_unlock_req.nonce = boot_data.nonce;
+  boot_svc_msg.ownership_unlock_req.signature = {{100, 101, 102, 103, 104, 105,
+                                                  106, 107, 108, 109, 110, 111,
+                                                  112, 113, 114, 115}};
+
+  EXPECT_CALL(mock_hmac_, sha256).WillOnce(SetArgPointee<2>(kOrigDigest));
+
+  // Verify the header is already invalidated before ownership_key_validate()
+  // runs, while header.type remains intact for detached signature matching.
+  EXPECT_CALL(mock_ownership_key_,
+              validate(0, static_cast<ownership_key_t>(kOwnershipKeyUnlock),
+                       kUnlock, _, _, _, _, _))
+      .WillOnce(Invoke([&](size_t, ownership_key_t, uint32_t command,
+                           const nonce_t *, const owner_signature_t *,
+                           const void *, size_t, uint32_t *flash_exec) {
+        EXPECT_EQ(boot_svc_msg.header.identifier,
+                  ~(uint32_t)kBootSvcIdentifier);
+        EXPECT_THAT(boot_svc_msg.header.digest.digest,
+                    ElementsAreArray(kOrigDigest.digest));
+        EXPECT_EQ(boot_svc_msg.header.type, kBootSvcOwnershipUnlockReqType);
+        EXPECT_EQ(command, kBootSvcOwnershipUnlockReqType);
+        *flash_exec = kSigverifyFlashExec;
+        return kErrorOk;
+      }));
+  EXPECT_CALL(mock_lifecycle_, DeviceId(_))
+      .WillOnce(SetArgPointee<0>((lifecycle_device_id_t){
+          0,
+          boot_svc_msg.ownership_unlock_req.din[0],
+          boot_svc_msg.ownership_unlock_req.din[1],
+      }));
+  EXPECT_CALL(mock_rnd_, Uint32()).WillRepeatedly(Return(5));
+  EXPECT_CALL(mock_hmac_, sha256).WillOnce(SetArgPointee<2>(kOrigDigest));
+
+  EXPECT_EQ(
+      boot_svc_handler(&boot_svc_msg, &boot_data, &boot_log, lc_state, &keyring,
+                       &verify_key, &owner_config, &isfb_check_count),
+      kErrorWriteBootdataThenReboot);
+
+  EXPECT_EQ(boot_svc_msg.ownership_unlock_res.header.identifier,
+            kBootSvcIdentifier);
+  EXPECT_EQ(boot_svc_msg.ownership_unlock_res.header.type,
+            kBootSvcOwnershipUnlockResType);
+  EXPECT_EQ(boot_svc_msg.ownership_unlock_res.status, kErrorOk);
+}
+
+TEST_F(RomExtBootServicesTest, BootSvcResponsePreserved) {
+  const hmac_digest_t kOrigDigest = {{0x1234, 0x5678}};
+  boot_svc_msg.header.identifier = kBootSvcIdentifier;
+  boot_svc_msg.header.type = kBootSvcNextBl0SlotResType;
+  boot_svc_msg.header.length = sizeof(boot_svc_next_boot_bl0_slot_res_t);
+  boot_svc_msg.header.digest = kOrigDigest;
+
+  EXPECT_CALL(mock_hmac_, sha256).WillOnce(SetArgPointee<2>(kOrigDigest));
+
+  EXPECT_EQ(
+      boot_svc_handler(&boot_svc_msg, &boot_data, &boot_log, lc_state, &keyring,
+                       &verify_key, &owner_config, &isfb_check_count),
+      kErrorOk);
+
+  EXPECT_EQ(boot_svc_msg.header.identifier, kBootSvcIdentifier);
+  EXPECT_EQ(boot_svc_msg.header.type, kBootSvcNextBl0SlotResType);
+  EXPECT_THAT(boot_svc_msg.header.digest.digest,
+              ElementsAreArray(kOrigDigest.digest));
+}
+
+TEST_F(RomExtBootServicesTest, BootSvcUnknownTypePreserved) {
+  const hmac_digest_t kOrigDigest = {{0xabcd, 0xef01}};
+  constexpr uint32_t kUnknownType = 0x12345678;
+  boot_svc_msg.header.identifier = kBootSvcIdentifier;
+  boot_svc_msg.header.type = kUnknownType;
+  boot_svc_msg.header.length = sizeof(boot_svc_header_t);
+  boot_svc_msg.header.digest = kOrigDigest;
+
+  EXPECT_CALL(mock_hmac_, sha256).WillOnce(SetArgPointee<2>(kOrigDigest));
+
+  EXPECT_EQ(
+      boot_svc_handler(&boot_svc_msg, &boot_data, &boot_log, lc_state, &keyring,
+                       &verify_key, &owner_config, &isfb_check_count),
+      kErrorOk);
+
+  EXPECT_EQ(boot_svc_msg.header.identifier, kBootSvcIdentifier);
+  EXPECT_EQ(boot_svc_msg.header.type, kUnknownType);
+  EXPECT_THAT(boot_svc_msg.header.digest.digest,
+              ElementsAreArray(kOrigDigest.digest));
 }
 
 }  // namespace
