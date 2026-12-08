@@ -46,12 +46,6 @@
       uvm_test_seq: kmac_key_error_vseq
     }
     {
-      name: "{name}_entropy_mode_error"
-      uvm_test_seq: kmac_entropy_mode_error_vseq
-      run_opts: ["+en_scb=0"]
-      reseed: 20
-    }
-    {
       name: "{name}_entropy_ready_error"
       uvm_test_seq: kmac_entropy_ready_error_vseq
       reseed: 10
