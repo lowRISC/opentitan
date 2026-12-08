@@ -7,13 +7,6 @@ load("//rules:cross_platform.bzl", "dual_cc_library", "dual_inputs")
 
 package(default_visibility = ["//visibility:public"])
 
-cc_library(
-    name = "epmp",
-    srcs = ["epmp.c"],
-    hdrs = ["epmp.h"],
-    target_compatible_with = [OPENTITAN_CPU],
-)
-
 dual_cc_library(
     name = "hart",
     srcs = dual_inputs(
