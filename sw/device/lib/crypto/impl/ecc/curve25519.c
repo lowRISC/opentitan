@@ -68,12 +68,12 @@ enum {
   kModeX25519KeygenInsCnt = 359304,
   kModeX25519KeygenSideloadInsCnt = 355669,
 #endif
-  kModeSignStage1InsCnt = 685169,
-  kModeSignStage2InsCnt = 662,
+  kModeSignStage1InsCnt = 685203,
+  kModeSignStage2InsCnt = 718,
   kModeX25519InsCnt = 366575,
   kModeX25519SideloadInsCnt = 362940,
-  kModeKeygenInsCnt = 342100,
-  kModeEd25519VerifyInsCnt = 333861,
+  kModeKeygenInsCnt = 342111,
+  kModeEd25519VerifyInsCnt = 333866,
   kModePointOnCurveCheckInsCnt = 6957,
 };
 
