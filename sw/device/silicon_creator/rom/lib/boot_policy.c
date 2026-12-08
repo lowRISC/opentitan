@@ -63,9 +63,27 @@ static nvm_data_id_t get_data_id_of_boot_slot(boot_slot_t boot_slot) {
   return kNvmDataIdInvalid;
 }
 
+static const manifest_t *get_manifest_from_slot(boot_slot_t boot_slot) {
+  switch (launder32(boot_slot)) {
+    case kBootSlotA:
+      HARDENED_CHECK_EQ(boot_slot, kBootSlotA);
+      return boot_policy_manifest_a_load();
+    case kBootSlotB:
+      HARDENED_CHECK_EQ(boot_slot, kBootSlotB);
+      return boot_policy_manifest_b_load();
+    default:
+      break;
+  }
+  return NULL;
+}
+
 const void *boot_policy_load_image(boot_slot_t boot_slot) {
   nvm_data_id_t data_id = get_data_id_of_boot_slot(boot_slot);
-  if (nvm_data_load(data_id) != kErrorOk) {
+  const manifest_t *manifest = get_manifest_from_slot(boot_slot);
+  if (manifest == NULL) {
+    return NULL;
+  }
+  if (nvm_data_load(data_id, manifest->length) != kErrorOk) {
     return NULL;
   }
   void *data_ptr = NULL;

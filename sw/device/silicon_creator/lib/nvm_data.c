@@ -6,8 +6,9 @@
 #include "sw/device/silicon_creator/lib/base/chip.h"
 #include "sw/device/silicon_creator/lib/nvm_ctrl.h"
 
-rom_error_t nvm_data_load(nvm_data_id_t data_id) {
+rom_error_t nvm_data_load(nvm_data_id_t data_id, size_t size) {
   (void)data_id;
+  (void)size;
   return kErrorOk;
 }
 

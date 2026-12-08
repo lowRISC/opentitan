@@ -446,10 +446,16 @@ typedef enum nvm_data_id {
  * This function blocks until the data is accessible from its final location.
  *
  * @param data_id Identifier for the data to load.
+ * @param size Number of bytes to load, starting at the beginning of the
+ *   block identified by @p data_id. If 0, or if greater than the block's
+ *   natural skize, the block's full natural size is loaded instead. Callers
+ *   that know the actual size of the data (e.g. the length of an image
+ *   taken from its manifest) should pass it here to avoid loading more than
+ *   necessary.
  * @return The success/error state of the operation.
  */
 OT_WARN_UNUSED_RESULT
-rom_error_t nvm_data_load(nvm_data_id_t data_id);
+rom_error_t nvm_data_load(nvm_data_id_t data_id, size_t size);
 
 /**
  * Undo a NVM data acquisition done via nvm_data_load().

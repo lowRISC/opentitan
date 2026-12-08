@@ -24,7 +24,7 @@ extern "C" {
 OT_WARN_UNUSED_RESULT
 inline const manifest_t *boot_policy_manifest_a_load(void) {
   void *ptr = NULL;
-  if (nvm_data_load(kNvmDataIdRomExtManifestSlotA) != kErrorOk)
+  if (nvm_data_load(kNvmDataIdRomExtManifestSlotA, 0) != kErrorOk)
     return NULL;
   if (nvm_data_get(kNvmDataIdRomExtManifestSlotA, &ptr, NULL) != kErrorOk)
     return NULL;
@@ -40,7 +40,7 @@ inline const manifest_t *boot_policy_manifest_a_load(void) {
 OT_WARN_UNUSED_RESULT
 inline const manifest_t *boot_policy_manifest_b_load(void) {
   void *ptr = NULL;
-  if (nvm_data_load(kNvmDataIdRomExtManifestSlotB) != kErrorOk)
+  if (nvm_data_load(kNvmDataIdRomExtManifestSlotB, 0) != kErrorOk)
     return NULL;
   if (nvm_data_get(kNvmDataIdRomExtManifestSlotB, &ptr, NULL) != kErrorOk)
     return NULL;
