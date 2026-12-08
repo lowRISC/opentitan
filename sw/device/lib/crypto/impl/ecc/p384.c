@@ -85,20 +85,20 @@ enum {
   /*
    * The expected instruction counts for constant time functions.
    */
-  kModeKeygenInsCnt = 1961345,
-  kModeKeygenSideloadInsCnt = 1961249,
-  kModeEcdhInsCnt = 1985516,
-  kModeEcdhSideloadInsCnt = 1985669,
-  kModeEcdsaSignConfigKInsCnt = 1600494,
-  kModeEcdsaSignInsCnt = 1600721,
-  kModeEcdsaSignSideloadInsCnt = 1600874,
+  kModeKeygenInsCnt = 1975470,
+  kModeKeygenSideloadInsCnt = 1975373,
+  kModeEcdhInsCnt = 1999639,
+  kModeEcdhSideloadInsCnt = 1999793,
+  kModeEcdsaSignConfigKInsCnt = 1613970,
+  kModeEcdsaSignInsCnt = 1614199,
+  kModeEcdsaSignSideloadInsCnt = 1614353,
   kModePointOnCurveCheckInsCnt = 357,
   kModePointOnCurveCheckInvld1InsCnt = 348,
   kModePointOnCurveCheckInvld2InsCnt = 355,
   kModePointOnCurveCheckInvldXRangeInsCnt = 40,
   kModePointOnCurveCheckInvldYRangeInsCnt = 48,
-  kModeBasePointMultInsCnt = 1961103,
-  kModeArithShareSecretKeyInsCnt = 299,
+  kModeBasePointMultInsCnt = 1975226,
+  kModeArithShareSecretKeyInsCnt = 275,
 };
 
 OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t p384_init_otbn(

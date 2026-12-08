@@ -165,6 +165,41 @@ otbn_fi_sim_test(
     },
 )
 
+# Look for collisions of the output x_r between two separate messages while needing the ok status
+otbn_fi_sim_test(
+    name = "p384_ecdsa_verify_msg_fi_test",
+    timeout = "eternal",
+    attack_mode = "collision",
+    col_threshold = "0.75",
+    collision_size = 48,
+    collision_symbol = "x_r",
+    fixed_instruction_count = False,
+    ignore_outputs = ["0x0"],
+    ok_size = 4,
+    ok_symbol = "ok",
+    ok_value = "0x739",
+    tags = ["manual"],
+    target = "//sw/otbn/crypto:run_p384",
+    # Correct signature and message A
+    target_a_secrets = {
+        "mode": "unmasked:4:0x0BD",
+        "msg": "unmasked:64:0x00000000000000000000000000000000555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
+        "r": "unmasked:64:0x00000000000000000000000000000000b2fcf95c7c0d8125b45990dbd3c4305349d29eef0235d77ec16c09de12d35b3856e186cf9a1a30fc2b23ce3ab68c28d8",
+        "s": "unmasked:64:0x000000000000000000000000000000001a72ebdde34d88c1fa9554e0f19a653d80eb391d3e7f68950016f9c3a78101eb77e415a198144c27752042f524bc1bf9",
+        "x": "unmasked:64:0x00000000000000000000000000000000ca230836b439d7011a9ea916cf60d89e394d8b7047e806616c30f2d8ee0e2beb5869de54b1cac6097b8294604877f3d1",
+        "y": "unmasked:64:0x00000000000000000000000000000000aaafcad203afe2c268eef2d1d65e905d82b63bf3928c3e92cea028a9ec18818cc7e55880bf3aff6ec31ef079c181f90f",
+    },
+    # Same pubkey, r, s, but different message B
+    target_b_secrets = {
+        "mode": "unmasked:4:0x0BD",
+        "msg": "unmasked:64:0x00000000000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "r": "unmasked:64:0x00000000000000000000000000000000b2fcf95c7c0d8125b45990dbd3c4305349d29eef0235d77ec16c09de12d35b3856e186cf9a1a30fc2b23ce3ab68c28d8",
+        "s": "unmasked:64:0x000000000000000000000000000000001a72ebdde34d88c1fa9554e0f19a653d80eb391d3e7f68950016f9c3a78101eb77e415a198144c27752042f524bc1bf9",
+        "x": "unmasked:64:0x00000000000000000000000000000000ca230836b439d7011a9ea916cf60d89e394d8b7047e806616c30f2d8ee0e2beb5869de54b1cac6097b8294604877f3d1",
+        "y": "unmasked:64:0x00000000000000000000000000000000aaafcad203afe2c268eef2d1d65e905d82b63bf3928c3e92cea028a9ec18818cc7e55880bf3aff6ec31ef079c181f90f",
+    },
+)
+
 # Look for collisions of the output x_r between two separate public keys while needing the ok status
 otbn_fi_sim_test(
     name = "p384_ecdsa_verify_pubkey_fi_test",
