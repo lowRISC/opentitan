@@ -49,9 +49,9 @@ module mbx_sramrwarb
   assign arb_write_winner = imbx_sram_write_req_i & ~arb_read_winner;
 
   // Granting logic. Mux it to the request
-  logic sram_gnt, sram_valid, sram_err, max_outstanding_reqs_reached;
-  assign ombx_sram_read_gnt_o  = arb_read_winner  & (~max_outstanding_reqs_reached & sram_gnt);
-  assign imbx_sram_write_gnt_o = arb_write_winner & (~max_outstanding_reqs_reached & sram_gnt);
+  logic sram_gnt, sram_valid, sram_err, block_reqs;
+  assign ombx_sram_read_gnt_o  = arb_read_winner  & (~block_reqs & sram_gnt);
+  assign imbx_sram_write_gnt_o = arb_write_winner & (~block_reqs & sram_gnt);
 
   // Mux the arbitration winner address
   logic [CfgSramAddrWidth-1:0] sram_address;
@@ -73,14 +73,13 @@ module mbx_sramrwarb
 
   // Increment the count of outstanding requests when a new request is accepted onto the bus,
   // being sure not to drive out more requests than we can track.
-  assign inc_cnt = sram_req & ~max_outstanding_reqs_reached & sram_gnt;
-  // Decrement the count when a reply is received, being sure not to underflow if we have had to
-  // process an Abort operation whilst one or more requests was still outstanding.
+  assign inc_cnt = sram_req & ~block_reqs & sram_gnt;
+  // Decrement the count when a reply is received. A reply that matches no request must not wrap
+  // the count, which would keep the arbiter draining for good after the next Abort operation.
   assign dec_cnt = sram_valid & any_outstanding_reqs;
-  assign outstanding_req_count_d = hostif_control_abort_clear_i ? '0 :
-                                  (outstanding_req_count_q + inc_cnt - dec_cnt);
+  assign outstanding_req_count_d = outstanding_req_count_q + inc_cnt - dec_cnt;
   // Update the count of outstanding requests.
-  assign update_cnt = inc_cnt | dec_cnt | hostif_control_abort_clear_i;
+  assign update_cnt = inc_cnt | dec_cnt;
 
   prim_flop_en #(
     .Width(LCFG_MAX_REQS_LOG2)
@@ -91,8 +90,28 @@ module mbx_sramrwarb
     .d_i    ( outstanding_req_count_d ),
     .q_o    ( outstanding_req_count_q )
   );
-  // Block SRAM requests if we reached the maximum outstanding number
+
+  // The replies to requests accepted up to an Abort operation belong to the aborted transfer.
+  // Hold off new requests until they have all arrived, so that every reply received in the
+  // meantime can be dropped.
+  logic draining_d, draining_q;
+  assign draining_d = (hostif_control_abort_clear_i | draining_q) &
+                      (outstanding_req_count_d != '0);
+
+  prim_flop #(
+    .Width(1)
+  ) u_draining (
+    .clk_i ( clk_i      ),
+    .rst_ni( rst_ni     ),
+    .d_i   ( draining_d ),
+    .q_o   ( draining_q )
+  );
+
+  // Block SRAM requests if we reached the maximum outstanding number or are still draining the
+  // replies of an aborted transfer
+  logic max_outstanding_reqs_reached;
   assign max_outstanding_reqs_reached = (outstanding_req_count_q == LCFG_MAX_REQS);
+  assign block_reqs = max_outstanding_reqs_reached | draining_q;
   // All outstanding requests responded, thus all transfers are written or read
   assign imbx_sram_all_vld_rcvd_o = (outstanding_req_count_q == '0) & ~sram_req;
 
@@ -104,7 +123,7 @@ module mbx_sramrwarb
     .clk_i             ( clk_i                                    ),
     .rst_ni            ( rst_ni                                   ),
     // Request channel
-    .req_i             ( sram_req & ~max_outstanding_reqs_reached ),
+    .req_i             ( sram_req & ~block_reqs                   ),
     .gnt_o             ( sram_gnt                                 ),
     .addr_i            ( sram_address                             ),
     .we_i              ( arb_write_winner                         ),
@@ -132,10 +151,12 @@ module mbx_sramrwarb
   // to look if the response was a response with data or not. It it's with data, it was a read
   // request and we serve ombx_sram_read_resp_vld_o. If it was a response without data
   // it was a write request.
-  // We also ensure that any responses are not propagated after an Abort operation.
-  assign ombx_sram_read_resp_vld_o = sram_valid & any_outstanding_reqs &
-                                    (tl_host_i.d_opcode == tlul_pkg::AccessAckData);
+  // We also ensure that the read data of an aborted transfer is not passed to the Outbox.
+  assign ombx_sram_read_resp_vld_o = dec_cnt & ~(draining_q | hostif_control_abort_clear_i) &
+                                     (tl_host_i.d_opcode == tlul_pkg::AccessAckData);
 
   // Functional Coverage
   `COVER(MaxOutstandingRequestsReached_C, sram_req & max_outstanding_reqs_reached)
+  `COVER(AbortedTransferReadDataDropped_C, dec_cnt & (draining_q | hostif_control_abort_clear_i) &
+         (tl_host_i.d_opcode == tlul_pkg::AccessAckData))
 endmodule
