@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load(
+    "@bazel_skylib//lib:dicts.bzl",
+    "dicts",
+)
+load("//hw/top:defs.bzl", "opentitan_require_ip")
+load(
     "//rules:cross_platform.bzl",
     "dual_cc_device_library_of",
     "dual_cc_library",
@@ -11,16 +16,12 @@ load(
 load(
     "//rules/opentitan:defs.bzl",
     "EARLGREY_TEST_ENVS",
+    "OPENTITAN_CPU",
     "fpga_params",
     "opentitan_test",
     "qemu_params",
     "verilator_params",
 )
-load(
-    "@bazel_skylib//lib:dicts.bzl",
-    "dicts",
-)
-load("//hw/top:defs.bzl", "opentitan_require_ip")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -140,11 +141,22 @@ opentitan_test(
 )
 
 cc_library(
-    name = "ecdsa_p256_verify",
-    srcs = ["ecdsa_p256_verify.c"],
+    name = "ecdsa_p256_verify_headers",
     hdrs = ["ecdsa_p256_verify.h"],
     deps = [
         ":ecdsa_p256_key",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+    ],
+)
+
+cc_library(
+    name = "ecdsa_p256_verify",
+    srcs = ["ecdsa_p256_verify.c"],
+    deps = [
+        ":ecdsa_p256_key",
+        ":ecdsa_p256_verify_headers",
         "//sw/device/lib/base:hardened",
         "//sw/device/silicon_creator/lib:otbn_boot_services",
         "//sw/device/silicon_creator/lib/drivers:hmac",
@@ -331,3 +343,62 @@ opentitan_test(
         "//sw/device/silicon_creator/lib/sigverify/sigverify_tests:sigverify_testvectors_wycheproof",
     ],
 )
+
+cc_library(
+    name = "mldsa_mu",
+    srcs = ["mldsa_mu.c"],
+    hdrs = ["mldsa_mu.h"],
+    deps = [
+        ":mldsa87_key",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:kmac",
+    ],
+)
+
+dual_cc_library(
+    name = "mldsa_verify_otbn_app",
+    srcs = dual_inputs(
+        device = ["mldsa_verify_otbn_app.c"],
+        host = ["mock_mldsa_verify_otbn_app.cc"],
+    ),
+    hdrs = ["mldsa_verify_otbn_app.h"],
+    target_compatible_with = dual_inputs(device = [OPENTITAN_CPU]),
+    deps = dual_inputs(
+        device = [
+            "//sw/otbn/crypto/mldsa87:run_mldsa87",
+        ],
+        shared = [
+            "//sw/device/silicon_creator/lib/drivers:otbn",
+        ],
+    ),
+)
+
+cc_library(
+    name = "mldsa_verify_headers",
+    hdrs = ["mldsa_verify.h"],
+    deps = [
+        ":mldsa87_key",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+    ],
+)
+
+cc_library(
+    name = "mldsa_verify",
+    srcs = ["mldsa_verify.c"],
+    deps = [
+        ":ecdsa_p256_verify_headers",
+        ":flash_exec",
+        ":mldsa87_key",
+        ":mldsa_verify_headers",
+        ":mldsa_verify_otbn_app",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+    ],
+)
+
