@@ -271,12 +271,12 @@ errors.
 Instruction Count Register
 
 Returns the number of instructions executed in the current or last
-operation. The counter saturates at 2^32-1 and is reset to 0 at the
-start of a new operation.
+EXECUTE operation. The counter saturates at 2^32-1 and is reset to 0 at
+the start of an EXECUTE operation.
 
-Only the EXECUTE operation counts instructions; for all other operations
-this register remains at 0. Instructions triggering an error do not
-count towards the total.
+Only the EXECUTE operation counts instructions. The SEC_WIPE_DMEM and
+SEC_WIPE_IMEM operations leave this register unchanged. Instructions
+triggering an error do not count towards the total.
 
 Always reads as 0 if OTBN is locked.
 
@@ -431,9 +431,9 @@ Instruction Memory Access
 The instruction memory may only be accessed through this window
 while OTBN is idle.
 
-If OTBN is busy or locked, read accesses return 0 and write accesses
-are ignored.
-If OTBN is busy, any access additionally triggers an
+If OTBN is busy, paused or locked, read accesses return 0 and write
+accesses are ignored.
+If OTBN is busy or paused, any access additionally triggers an
 ILLEGAL_BUS_ACCESS fatal error.
 
 - Word Aligned Offset Range: `0x4000`to`0x7ffc`
@@ -445,7 +445,7 @@ ILLEGAL_BUS_ACCESS fatal error.
 Data Memory Access
 
 The data memory may only be accessed through this window while OTBN
-is idle.
+is idle or paused.
 
 If OTBN is busy or locked, read accesses return 0 and write accesses
 are ignored.
