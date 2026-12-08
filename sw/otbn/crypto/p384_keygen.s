@@ -110,6 +110,10 @@ p384_random_scalar:
   bn.mov    w25, w16
   bn.mov    w26, w17
 
+  /* Randomize w10, w11 (which still hold seed0) before overwriting with seed1. */
+  bn.wsrr   w10, URND
+  bn.wsrr   w11, URND
+
   /* [w28,w27] <= ([w9,w8] * w4) mod n = (seed1 * x) mod n */
   bn.mov    w16, w4
   bn.mov    w10, w8
@@ -146,7 +150,7 @@ p384_random_scalar:
 
   /* Check if both registers w16 and w17 are equal to 0.
      x2 AND x3 == 0 <=> [w17,w16] != 0, x2 AND x3 != 0 <=> [w17,w16] == 0 */
-  or        x2, x2, x3
+  and       x2, x2, x3
 
   /* Retry if x2 != 0. */
   bne       x2, x0, random_scalar_retry
