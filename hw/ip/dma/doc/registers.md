@@ -393,7 +393,8 @@ Total size (in bytes) of the data to be transferred. The complete transfer opera
 may consist of multiple chunks of data as specified by the CHUNK_DATA_SIZE register.
 
 Minimum: 1 byte.
-Maximum: May be restricted to a maximum pre-defined size based on OT DMA enabled memory space allocation.
+Maximum: 2^32 minus the number of bytes per transaction, e.g. 0xFFFF_FFFC for 4-byte transactions; a larger size raises ERROR_CODE.size_error.
+May be further restricted to a maximum pre-defined size based on OT DMA enabled memory space allocation.
 Works in conjunction with the TRANSFER_WIDTH register.
 
 ## CHUNK_DATA_SIZE
@@ -597,17 +598,17 @@ The error is cleared by writing the RW1C STATUS.error register.
 {"reg": [{"name": "src_addr_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "dst_addr_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "opcode_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "size_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "bus_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "base_limit_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "range_valid_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "asid_error", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 24}], "config": {"lanes": 1, "fontsize": 10, "vspace": 190}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name              | Description                                                                                                                                                            |
-|:------:|:------:|:-------:|:------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:8  |        |         |                   | Reserved                                                                                                                                                               |
-|   7    |   ro   |   0x0   | asid_error        | The source or destination ASID contains an invalid value.                                                                                                              |
-|   6    |   ro   |   0x0   | range_valid_error | The DMA enabled memory range is not configured.                                                                                                                        |
-|   5    |   ro   |   0x0   | base_limit_error  | The base and limit addresses contain an invalid value.                                                                                                                 |
-|   4    |   ro   |   0x0   | bus_error         | The bus transfer returned an error.                                                                                                                                    |
-|   3    |   ro   |   0x0   | size_error        | TRANSFER_WIDTH encodes an invalid value, CHUNK_DATA_SIZE is zero, TOTAL_DATA_SIZE is zero or already transferred, or inline hashing is not using 32-bit transfer width |
-|   2    |   ro   |   0x0   | opcode_error      | Opcode is invalid.                                                                                                                                                     |
-|   1    |   ro   |   0x0   | dst_addr_error    | Destination address is invalid.                                                                                                                                        |
-|   0    |   ro   |   0x0   | src_addr_error    | Source address is invalid.                                                                                                                                             |
+|  Bits  |  Type  |  Reset  | Name              | Description                                                                                                                                                                                                         |
+|:------:|:------:|:-------:|:------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:8  |        |         |                   | Reserved                                                                                                                                                                                                            |
+|   7    |   ro   |   0x0   | asid_error        | The source or destination ASID contains an invalid value.                                                                                                                                                           |
+|   6    |   ro   |   0x0   | range_valid_error | The DMA enabled memory range is not configured.                                                                                                                                                                     |
+|   5    |   ro   |   0x0   | base_limit_error  | The base and limit addresses contain an invalid value.                                                                                                                                                              |
+|   4    |   ro   |   0x0   | bus_error         | The bus transfer returned an error.                                                                                                                                                                                 |
+|   3    |   ro   |   0x0   | size_error        | TRANSFER_WIDTH encodes an invalid value; CHUNK_DATA_SIZE is zero; TOTAL_DATA_SIZE is zero, already transferred, or above 2^32 minus the bytes per transaction; or inline hashing is not using 32-bit transfer width |
+|   2    |   ro   |   0x0   | opcode_error      | Opcode is invalid.                                                                                                                                                                                                  |
+|   1    |   ro   |   0x0   | dst_addr_error    | Destination address is invalid.                                                                                                                                                                                     |
+|   0    |   ro   |   0x0   | src_addr_error    | Source address is invalid.                                                                                                                                                                                          |
 
 ## SHA2_DIGEST
 Digest register for the inline hashing operation.

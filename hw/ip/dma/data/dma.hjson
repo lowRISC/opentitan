@@ -387,7 +387,8 @@
                 may consist of multiple chunks of data as specified by the CHUNK_DATA_SIZE register.
 
                 Minimum: 1 byte.
-                Maximum: May be restricted to a maximum pre-defined size based on OT DMA enabled memory space allocation.
+                Maximum: 2^32 minus the number of bytes per transaction, e.g. 0xFFFF_FFFC for 4-byte transactions; a larger size raises ERROR_CODE.size_error.
+                May be further restricted to a maximum pre-defined size based on OT DMA enabled memory space allocation.
                 Works in conjunction with the TRANSFER_WIDTH register.
                 '''
         }
@@ -689,7 +690,7 @@
         { bits: "3"
           name: "size_error"
           resval: 0x0
-          desc: "TRANSFER_WIDTH encodes an invalid value, CHUNK_DATA_SIZE is zero, TOTAL_DATA_SIZE is zero or already transferred, or inline hashing is not using 32-bit transfer width"
+          desc: "TRANSFER_WIDTH encodes an invalid value; CHUNK_DATA_SIZE is zero; TOTAL_DATA_SIZE is zero, already transferred, or above 2^32 minus the bytes per transaction; or inline hashing is not using 32-bit transfer width"
         }
         { bits: "4"
           name: "bus_error"

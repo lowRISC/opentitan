@@ -19,5 +19,6 @@
 `include "dma_stress_all_vseq.sv"
 `include "dma_short_transfer_vseq.sv"
 `include "dma_longer_transfer_vseq.sv"
+`include "dma_oversize_transfer_vseq.sv"
 `include "dma_config_lock_vseq.sv"
 `include "dma_mem_enabled_vseq.sv"

@@ -868,7 +868,11 @@ module dma
           if ((reg2hw.chunk_data_size.q == '0) ||         // No empty transactions
               // No bytes left: the total is zero, or software continues a transfer that has
               // already moved all of them, and a transaction would still enable byte lanes.
-              (transfer_byte_q >= reg2hw.total_data_size.q)) begin
+              (transfer_byte_q >= reg2hw.total_data_size.q) ||
+              // Rounded up to whole transactions, the total size must fit the byte counters, or
+              // they wrap and the transfer does not stop.
+              (reg2hw.total_data_size.q > {TRANSFER_BYTES_WIDTH{1'b1}} -
+                                          TRANSFER_BYTES_WIDTH'(transfer_width_d - 3'd1))) begin
             next_error[DmaSizeErr] = 1'b1;
           end
 
