@@ -15,8 +15,8 @@ class kmac_app_host_seq extends dv_base_seq #(.REQ         (kmac_app_req_item),
   int unsigned msg_size_bytes = 1;
 
   // Configure whether this sequence is being run on a masked interface. If this is false, all
-  // items are constrained to have m_data_s1 == '0. If this is true, items before the last cannot
-  // have m_num_bytes < MsgWidth/8.
+  // items are constrained to have m_data_s1 == '0. Items before the last data item always carry
+  // MsgWidth/8 bytes.
   bit          m_using_masked_interface = 1'b1;
 
   // If true, the last bytes in the sequence will be in an item with m_last == 0, which will be
@@ -44,9 +44,12 @@ task kmac_app_host_seq::body();
 
     start_item(req);
 
-    // If not using masking, we can drive partial data even when this isn't the last item.
-    if (cfg.inject_zero_in_host_strb && !m_using_masked_interface) begin
+    // On an unmasked interface, optionally cut the message short in its last data item, which
+    // then has a partial or zero strobe. No data item may follow a partial one.
+    if (cfg.inject_zero_in_host_strb && !m_using_masked_interface &&
+        bytes_remaining <= max_bytes_per_word) begin
       num_bytes = $urandom_range(0, num_bytes);
+      bytes_remaining = num_bytes;
     end
 
     if (!req.randomize() with {

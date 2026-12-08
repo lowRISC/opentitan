@@ -76,6 +76,10 @@ package kmac_env_pkg;
     '{kmac_pkg::AppCfgKeyMgr, kmac_pkg::AppCfgLcCtrl,
       kmac_pkg::AppCfgRomCtrl, kmac_pkg::AppCfgOtbn};
 
+  // Whether each app interface (KeyMgr, LC_CTRL, ROM_CTRL, OTBN) takes its message in two shares.
+  // The app ignores data_s1 when it does not.
+  parameter bit APP_MASKED[NUM_APP_INTF] = '{1'b0, 1'b0, 1'b0, 1'b1};
+
   /////////////////////////////
   // Timing Model Parameters //
   /////////////////////////////
@@ -141,7 +145,8 @@ package kmac_env_pkg;
   typedef enum int {
     KmacCmdIdx = 5,
     KmacEntropyReqIdx = 8,
-    KmacHashCntClrIdx = 9
+    KmacHashCntClrIdx = 9,
+    KmacCmdErrProcessedIdx = 10
   } kmac_cmd_idx_e;
 
   typedef enum int {
@@ -151,7 +156,8 @@ package kmac_env_pkg;
     AppOtbn
   } kmac_app_e;
 
-  // state values of the App FSM
+  // States of the scoreboard's App FSM model. The StError* states follow the error states of the
+  // app interface FSM in the theory of operation.
   typedef enum bit [9:0] {
     StIdle                  = 10'b1011011010,
     StAppCfg                = 10'b0001010000,
@@ -161,6 +167,11 @@ package kmac_env_pkg;
     StAppWait               = 10'b0010010110,
     StAppPushDigest         = 10'b0000000001,
     StAppFinish             = 10'b0000000010,
+    StErrorAwaitMsg         = 10'b0000000011,
+    StErrorNotify           = 10'b0000000100,
+    StErrorFinish           = 10'b0000000101,
+    StErrorAwaitSw          = 10'b0000000110,
+    StErrorAwaitAbsorbed    = 10'b0000000111,
     StSw                    = 10'b0111111111,
     StErrorKeyNotValid      = 10'b1001110100,
     StError                 = 10'b1101011101

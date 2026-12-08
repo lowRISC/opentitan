@@ -12,6 +12,9 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
   // inject_error task.
   bit kmac_done;
 
+  // Set by inject_error once it has acknowledged the key error with CMD.err_processed
+  bit err_processed_sent;
+
   constraint num_trans_c {
     num_trans inside {[1:20]};
   }
@@ -90,11 +93,20 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
       // Wait for some cycles after writing message to let internal state settle.
       cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));
 
-      // Issue Process cmd.
-      issue_cmd(CmdProcess);
+      if (cfg.key_invalidated) begin
+        // A key error ends the operation once the flush that err_processed starts is absorbed,
+        // so SW sends no process command, which the DUT reports as ErrSwCmdSequence once idle.
+        // The flush raises kmac_done, which the check_state() of write_msg may already have
+        // cleared, so wait for the engine to be idle again.
+        wait (err_processed_sent);
+        csr_spinwait(.ptr(ral.status.sha3_idle), .exp_data(1'b1), .backdoor(1));
+      end else begin
+        // Issue Process cmd.
+        issue_cmd(CmdProcess);
 
-      // Wait until we are done.
-      csr_spinwait(.ptr(ral.intr_state.kmac_done), .exp_data(1'b1));
+        // Wait until we are done.
+        csr_spinwait(.ptr(ral.intr_state.kmac_done), .exp_data(1'b1));
+      end
       // When we are done, there is no point to invalidate the key.
       kmac_done = 1;
 
@@ -144,6 +156,7 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
       cfg.skip_read_check = 0;
       `DV_CHECK(uvm_hdl_release(key_valid_path))
       csr_wr(.ptr(ral.cmd.err_processed), .value(1));
+      err_processed_sent = 1;
     end else begin
       // Normal operation, wait until KMAC operation has finished.
       wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid);
@@ -174,6 +187,7 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
       bit [7:0] share1[];
 
       kmac_done = 0;
+      err_processed_sent = 0;
 
       cfg.key_invalidated = 0;
 
@@ -209,30 +223,34 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
         provide_sw_entropy();
       end
 
+      // Without entropy the request would be rejected before the key is checked
+      wait_entropy_ready();
+
       // Wait a few cycles to let the internal state settle in.
       cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));
 
 
-      // Disable the scoreboard for the error injection test.
-      cfg.en_scb = 0;
       // Trigger KMAC operation and invalidate the sideloading key in a parallel
       // thread.
       fork
           send_kmac_req();
           inject_error(app_fsm_path, key_valid_path, exp_kmac_err);
       join
-      cfg.en_scb = 1;
 
       // Read out the digest and wait until sha3_idle is asserted.
       read_digest_chunk(KMAC_STATE_SHARE0_BASE, keccak_block_size, share0);
       read_digest_chunk(KMAC_STATE_SHARE1_BASE, keccak_block_size, share1);
 
-      if(!en_app) begin
+      // A key error during a SW operation ends it once the flush is absorbed, so there is no
+      // operation left to finish
+      if (!en_app && !cfg.key_invalidated) begin
         issue_cmd(CmdDone);
       end
 
       csr_spinwait(.ptr(ral.status.sha3_idle), .exp_data(1'b1), .backdoor(1));
-      csr_rd_check(.ptr(ral.status), .compare_value(ral.status.get_reset()));
+      // The reset value, except for `entropy_ready`, which still reads 1
+      csr_rd_check(.ptr(ral.status),
+                   .compare_value(ral.status.get_reset() | (1 << KmacStatusEntropyReady)));
 
       // Disable the sideload key.
       cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));
