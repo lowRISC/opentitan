@@ -6,8 +6,10 @@
 #define OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_MANIFEST_H_
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stddef.h>
 
+#include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/silicon_creator/lib/base/chip.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
@@ -674,6 +676,9 @@ inline rom_error_t manifest_check(const manifest_t *manifest) {
   }
 
   // Manifest extension offset must be word aligned and within the image.
+  // Known signed extensions' fixed structs must lie inside `signed_region_end`
+  // (variable-length payloads such as `manifest_ext_isfb_t.product_expr[]` are
+  // bounded in `manifest_ext_get_*()` when dereferenced).
   for (size_t i = 0; i < CHIP_MANIFEST_EXT_TABLE_ENTRY_COUNT; ++i) {
     uint32_t offset = manifest->extensions.entries[i].offset;
     if (offset != 0) {
@@ -681,6 +686,30 @@ inline rom_error_t manifest_check(const manifest_t *manifest) {
           manifest->length < sizeof(manifest_ext_header_t) ||
           offset > manifest->length - sizeof(manifest_ext_header_t)) {
         return kErrorManifestBadExtension;
+      }
+      uint32_t min_size = sizeof(manifest_ext_header_t);
+      hardened_bool_t is_signed = kHardenedBoolFalse;
+      uint32_t id = manifest->extensions.entries[i].identifier;
+      switch (i) {
+#define CHECK_SIGNED_EXT_(index_, type_, name_, id_, signed_) \
+  case (index_):                                              \
+    if ((signed_) && launder32(id) == (id_)) {                \
+      HARDENED_CHECK_EQ(id, (id_));                           \
+      is_signed = kHardenedBoolTrue;                          \
+      min_size = sizeof(type_);                               \
+    }                                                         \
+    break;
+        MANIFEST_EXTENSIONS(CHECK_SIGNED_EXT_)
+#undef CHECK_SIGNED_EXT_
+        default:
+          break;
+      }
+      if (launder32(is_signed) == kHardenedBoolTrue) {
+        HARDENED_CHECK_EQ(is_signed, kHardenedBoolTrue);
+        if (manifest->signed_region_end < min_size ||
+            offset > manifest->signed_region_end - min_size) {
+          return kErrorManifestBadExtension;
+        }
       }
     }
   }
@@ -742,7 +771,7 @@ inline uintptr_t manifest_entry_point_get(const manifest_t *manifest) {
   return (uintptr_t)manifest + manifest->entry_point;
 }
 
-#define DEFINE_GETTER(index_, type_, name_, id_, _)                            \
+#define DEFINE_GETTER(index_, type_, name_, id_, signed_)                      \
   OT_WARN_UNUSED_RESULT                                                        \
                                                                                \
   inline rom_error_t manifest_ext_get_##name_(const manifest_t *manifest,      \
@@ -755,19 +784,35 @@ inline uintptr_t manifest_entry_point_get(const manifest_t *manifest) {
         &manifest->extensions.entries[index_];                                 \
     uint32_t table_id = entry->identifier;                                     \
     uint32_t offset = entry->offset;                                           \
+    const uint32_t length = manifest->length;                                  \
+    const uint32_t bound = (signed_) ? manifest->signed_region_end : length;   \
     if (launder32(table_id) == id_) {                                          \
       HARDENED_CHECK_EQ(table_id, id_);                                        \
       if (launder32(offset) >= kMinSize && launder32(offset) < kMaxSize &&     \
-          launder32(manifest->length) >= sizeof(type_) &&                      \
-          launder32(offset) <= launder32(manifest->length) - sizeof(type_)) {  \
+          launder32(bound) <= launder32(length) &&                             \
+          launder32(bound) >= sizeof(type_) &&                                 \
+          launder32(offset) <= launder32(bound) - sizeof(type_)) {             \
         HARDENED_CHECK_GE(offset, kMinSize);                                   \
         HARDENED_CHECK_LT(offset, kMaxSize);                                   \
-        HARDENED_CHECK_LE(offset, manifest->length - sizeof(type_));           \
+        HARDENED_CHECK_LE(bound, length);                                      \
+        HARDENED_CHECK_GE(bound, sizeof(type_));                               \
+        HARDENED_CHECK_LE(offset, bound - sizeof(type_));                      \
         uintptr_t ext_address = (uintptr_t)((char *)manifest + entry->offset); \
         uint32_t header_id =                                                   \
             ((manifest_ext_header_t *)ext_address)->identifier;                \
         if (launder32(header_id) == id_) {                                     \
           HARDENED_CHECK_EQ(header_id, id_);                                   \
+          if ((id_) == kManifestExtIdIsfb) {                                   \
+            const manifest_ext_isfb_t *isfb_ext =                              \
+                (const manifest_ext_isfb_t *)ext_address;                      \
+            uint32_t max_expr =                                                \
+                (bound - offset - sizeof(manifest_ext_isfb_t)) /               \
+                sizeof(manifest_ext_product_expr_t);                           \
+            if (launder32(isfb_ext->product_expr_count) > max_expr) {          \
+              return kErrorManifestBadExtension;                               \
+            }                                                                  \
+            HARDENED_CHECK_LE(isfb_ext->product_expr_count, max_expr);         \
+          }                                                                    \
           *name_ = (const type_ *)ext_address;                                 \
           return kErrorOk;                                                     \
         }                                                                      \

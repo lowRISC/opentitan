@@ -157,6 +157,26 @@ OT_WARN_UNUSED_RESULT
 rom_error_t kmac_shake256_squeeze_end(uint32_t *out, size_t outlen);
 
 /**
+ * Best-effort recovery of a caller-owned software SHAKE-256 session back to
+ * Idle.
+ *
+ * If `KMAC_ERR` is already set or KMAC is idle, this function returns
+ * immediately. If KMAC is in `SHA3_ABSORB`, it issues `CMD.PROCESS`, polls for
+ * `SHA3_SQUEEZE`, issues `CMD.DONE`, and blocks until `SHA3_IDLE`. If KMAC is
+ * in `SHA3_SQUEEZE` or `SHA3_STOPPED`, it issues `CMD.DONE` and blocks until
+ * `SHA3_IDLE`. Poll errors during teardown are discarded.
+ *
+ * Preconditions:
+ * - No hardware application interface (such as OTBN XOF or `keymgr_dpe`) may
+ *   be active on KMAC, because `STATUS.SHA3_*` reflects the shared `sha3_fsm`.
+ * - Must not be called after `kmac_shake256_squeeze_start()` while
+ * `CMD.PROCESS` is still absorbing, because `STATUS.SHA3_ABSORB` remains
+ * asserted until absorption completes and a second `CMD.PROCESS` raises
+ * `ErrSwCmdSequence`.
+ */
+void kmac_shake256_abort(void);
+
+/**
  * Load an unmasked software key into KMAC.
  *
  * @param key The key material.
