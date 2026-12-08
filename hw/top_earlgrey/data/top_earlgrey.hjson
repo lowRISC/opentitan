@@ -1610,7 +1610,7 @@
         'ast.obs'                            : '',
         'ast.adc_a0_a'                       : '',
         'ast.adc_a1_a'                       : '',
-        'ast.ast2pad_t0_a'                   : 'ast2pad_t0_a',
+        'ast.pad2ast_t0_a'                   : 'pad2ast_t0_a',
         'ast.ast2pad_t1_a'                   : 'ast2pad_t1_a',
         'ast.clk_osc_byp.primary'            : 'clks_osc_byp',
         'ast.ast_pwst_h'                     : 'ast_pwst_h',
@@ -1719,7 +1719,7 @@
       // IOA
       { name: 'IOA0'            , type: 'BidirStd', bank: 'VIOA', connection: 'muxed' , desc: 'Muxed IO pad'},
       { name: 'IOA1'            , type: 'BidirStd', bank: 'VIOA', connection: 'muxed' , desc: 'Muxed IO pad'},
-      { name: 'IOA2'            , type: 'BidirStd', bank: 'VIOA', connection: 'muxed' , desc: 'Muxed IO pad', port_type: '`INOUT_AO'},
+      { name: 'IOA2'            , type: 'BidirStd', bank: 'VIOA', connection: 'muxed' , desc: 'Muxed IO pad', port_type: '`INOUT_AI'},
       { name: 'IOA3'            , type: 'BidirStd', bank: 'VIOA', connection: 'muxed' , desc: 'Muxed IO pad', port_type: '`INOUT_AO'},
       { name: 'IOA4'            , type: 'BidirStd', bank: 'VIOA', connection: 'muxed' , desc: 'Muxed IO pad'},
       { name: 'IOA5'            , type: 'BidirStd', bank: 'VIOA', connection: 'muxed' , desc: 'Muxed IO pad'},

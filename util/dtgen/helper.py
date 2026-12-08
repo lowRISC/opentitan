@@ -380,7 +380,7 @@ class TopHelper:
     DT_PAD_MIO_OUT_DIO_FIELD_NAME = Name.from_snake_case("mio_out_or_direct_pad")
     DT_PAD_INSEL_FIELD_NAME = Name(["insel"])
 
-    KNOWN_PORT_TYPES = ["input", "output", "inout", "`INOUT_AO"]
+    KNOWN_PORT_TYPES = ["input", "output", "inout", "`INOUT_AI", "`INOUT_AO"]
 
     def __init__(self, topcfg):
         self.top = topcfg
@@ -593,10 +593,10 @@ registers to connect a peripheral to this pad.""",  # noqa:E501
                 pad_insel = "0"
                 assert pad["port_type"] in self.KNOWN_PORT_TYPES, \
                     "unexpected pad port type '{}'".format(pad["port_type"])
-                if pad["port_type"] in ["input", "inout", "`INOUT_AO"]:
+                if pad["port_type"] in ["input", "inout", "`INOUT_AI", "`INOUT_AO"]:
                     pad_mio_out_or_direct_pad = \
                         Name.from_snake_case(f"top_{topname}_pinmux_mio_out_{padname}").as_c_enum()
-                if pad["port_type"] in ["output", "inout", "`INOUT_AO"]:
+                if pad["port_type"] in ["output", "inout", "`INOUT_AI", "`INOUT_AO"]:
                     pad_insel = \
                         Name.from_snake_case(f"top_{topname}_pinmux_insel_{padname}").as_c_enum()
             # Follow the same logic as in toplevel_pkg.sv.tpl and topgen/lib.py: the pads

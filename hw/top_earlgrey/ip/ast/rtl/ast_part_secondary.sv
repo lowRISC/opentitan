@@ -77,7 +77,7 @@ module ast_part_secondary #(
   input [Pad2AstInWidth-1:0] padmux2ast_i,    // IO_2_DFT Input Signals
   output logic [Ast2PadOutWidth-1:0] ast2padmux_o,  // DFT_2_IO Output Signals
 
-  output ast_pkg::awire_t ast2pad_t0_a_o,     // AST_2_PAD Analog T0 Output Signal
+  input ast_pkg::awire_t pad2ast_t0_a_i,      // PAD_2_AST Analog T0 Input Signal
   output ast_pkg::awire_t ast2pad_t1_a_o,     // AST_2_PAD Analog T1 Output Signal
 
   // flash (clock bypass requests and acks moved to ast_part_primary)
@@ -664,10 +664,11 @@ assign unused_mem_rsps = ^{
 // DFT Misc Logic
 ////////////////////////////////////////
 `ifdef ANALOGSIM
-assign ast2pad_t0_a_o = 0.0;
 assign ast2pad_t1_a_o = 0.1;
 `else
-assign ast2pad_t0_a_o = 1'bz;
+// The analog test input is unused in open-source AST
+logic unused_pad2ast_t0;
+assign unused_pad2ast_t0 = pad2ast_t0_a_i;
 assign ast2pad_t1_a_o = 1'bz;
 `endif
 

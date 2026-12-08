@@ -205,14 +205,15 @@ module chip_earlgrey_verilator (
   // Power state from AST to USB
   ast_pkg::ast_pwst_t ast_pwst_h;
 
-  // AST ADC analog inputs and direct analog pad-short outputs.
+  // AST ADC analog inputs and direct analog pad-short test input and output.
   ast_pkg::awire_t ast_adc_a0_a, ast_adc_a1_a;
-  ast_pkg::awire_t ast2pad_t0_a, ast2pad_t1_a;
-  // Tie-off ADC inputs. Leave the direct pad-short outputs unused.
+  ast_pkg::awire_t pad2ast_t0_a, ast2pad_t1_a;
+  // Tie-off ADC and analog test inputs. Leave the direct pad-short output unused.
   assign ast_adc_a0_a = '0;
   assign ast_adc_a1_a = '0;
+  assign pad2ast_t0_a = '0;
   logic unused_ast_analog;
-  assign unused_ast_analog = ^{ast2pad_t0_a, ast2pad_t1_a};
+  assign unused_ast_analog = ast2pad_t1_a;
 
   //////////////////////
   // Padring Instance //
@@ -387,7 +388,7 @@ module chip_earlgrey_verilator (
     .ast_obs_i                    (ast_obs         ),
     .ast_adc_a0_a_i               (ast_adc_a0_a    ),
     .ast_adc_a1_a_i               (ast_adc_a1_a    ),
-    .ast2pad_t0_a_o               (ast2pad_t0_a    ),
+    .pad2ast_t0_a_i               (pad2ast_t0_a    ),
     .ast2pad_t1_a_o               (ast2pad_t1_a    ),
     .clks_osc_byp_i               (clks_osc_byp    ),
     .ast_pwst_h_o                 (ast_pwst_h      ),

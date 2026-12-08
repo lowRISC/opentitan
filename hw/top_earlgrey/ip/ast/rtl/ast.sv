@@ -124,8 +124,8 @@ module ast (
   input [ast_pkg::Pad2AstInWidth-1:0] padmux2ast_i,    // IO_2_DFT Input Signals
   output logic [ast_pkg::Ast2PadOutWidth-1:0] ast2padmux_o,  // DFT_2_IO Output Signals
 
-  // analog test outputs
-  output ast_pkg::awire_t ast2pad_t0_ao,                  // AST_2_PAD Analog T0 Output Signal
+  // analog test input and output
+  input ast_pkg::awire_t pad2ast_t0_ai,                   // PAD_2_AST Analog T0 Input Signal
   output ast_pkg::awire_t ast2pad_t1_ao,                  // AST_2_PAD Analog T1 Output Signal
 
   // flash and external clocks
@@ -314,7 +314,7 @@ ast_part_secondary #(
   .obs_ctrl_o              ( obs_ctrl_o ),
   .padmux2ast_i            ( padmux2ast_i ),
   .ast2padmux_o            ( ast2padmux_o ),
-  .ast2pad_t0_a_o          ( ast2pad_t0_ao ),
+  .pad2ast_t0_a_i          ( pad2ast_t0_ai ),
   .ast2pad_t1_a_o          ( ast2pad_t1_ao ),
   .flash_bist_en_o         ( flash_bist_en_o ),
   .mem_cfg_o               ( mem_cfg_secondary_req ),

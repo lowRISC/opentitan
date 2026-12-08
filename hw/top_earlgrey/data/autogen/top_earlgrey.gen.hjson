@@ -6943,12 +6943,12 @@
           top_signame: ast_adc_a1_a
         }
         {
-          name: ast2pad_t0_a
-          desc: AST_2_PAD Analog T0 Output Signal
+          name: pad2ast_t0_a
+          desc: PAD_2_AST Analog T0 Input Signal
           struct: awire
           package: ast_pkg
           type: uni
-          act: req
+          act: rcv
           width: 1
           partition: secondary
           inst_name: ast
@@ -6956,7 +6956,7 @@
           external: true
           conn_type: false
           index: -1
-          top_signame: ast2pad_t0_a
+          top_signame: pad2ast_t0_a
         }
         {
           name: ast2pad_t1_a
@@ -14130,7 +14130,7 @@
       ast.obs: ""
       ast.adc_a0_a: ""
       ast.adc_a1_a: ""
-      ast.ast2pad_t0_a: ast2pad_t0_a
+      ast.pad2ast_t0_a: pad2ast_t0_a
       ast.ast2pad_t1_a: ast2pad_t1_a
       ast.clk_osc_byp.primary: clks_osc_byp
       ast.ast_pwst_h: ast_pwst_h
@@ -16661,7 +16661,7 @@
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
-        port_type: `INOUT_AO
+        port_type: `INOUT_AI
         idx: 14
       }
       {
@@ -31639,12 +31639,12 @@
         top_signame: ast_adc_a1_a
       }
       {
-        name: ast2pad_t0_a
-        desc: AST_2_PAD Analog T0 Output Signal
+        name: pad2ast_t0_a
+        desc: PAD_2_AST Analog T0 Input Signal
         struct: awire
         package: ast_pkg
         type: uni
-        act: req
+        act: rcv
         width: 1
         partition: secondary
         inst_name: ast
@@ -31652,7 +31652,7 @@
         external: true
         conn_type: false
         index: -1
-        top_signame: ast2pad_t0_a
+        top_signame: pad2ast_t0_a
       }
       {
         name: ast2pad_t1_a
@@ -39052,20 +39052,20 @@
         struct: awire
         domain: Aon
         inter_pd: false
-        signame: ast2pad_t0_a_o
+        signame: pad2ast_t0_a_i
         signame_chip:
         {
-          asic: ast2pad_t0_a
-          verilator: ast2pad_t0_a
-          cw340: ast2pad_t0_a
+          asic: pad2ast_t0_a
+          verilator: pad2ast_t0_a
+          cw340: pad2ast_t0_a
         }
         width: 1
         type: uni
         default: ""
-        direction: out
+        direction: in
         conn_type: false
         index: -1
-        netname: ast2pad_t0_a
+        netname: pad2ast_t0_a
       }
       {
         package: ast_pkg

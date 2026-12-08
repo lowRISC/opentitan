@@ -260,20 +260,21 @@ module chip_${top["name"]}_${target["name"]} #(
   // Power state from AST to USB
   ast_pkg::ast_pwst_t ast_pwst_h;
 
-  // AST ADC analog inputs and direct analog pad-short outputs.
+  // AST ADC analog inputs and direct analog pad-short test input and output.
   ast_pkg::awire_t ast_adc_a0_a, ast_adc_a1_a;
-  ast_pkg::awire_t ast2pad_t0_a, ast2pad_t1_a;
+  ast_pkg::awire_t pad2ast_t0_a, ast2pad_t1_a;
 % if target["name"] == "asic":
   assign ast_adc_a0_a = CC1;
   assign ast_adc_a1_a = CC2;
-  assign IOA2 = ast2pad_t0_a;
+  assign pad2ast_t0_a = IOA2;
   assign IOA3 = ast2pad_t1_a;
 % else:
-  // Tie-off ADC inputs. Leave the direct pad-short outputs unused.
+  // Tie-off ADC and analog test inputs. Leave the direct pad-short output unused.
   assign ast_adc_a0_a = '0;
   assign ast_adc_a1_a = '0;
+  assign pad2ast_t0_a = '0;
   logic unused_ast_analog;
-  assign unused_ast_analog = ^{ast2pad_t0_a, ast2pad_t1_a};
+  assign unused_ast_analog = ast2pad_t1_a;
 % endif
 
 % if target["pinout"]["remove_pads"]:
