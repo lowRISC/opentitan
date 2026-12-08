@@ -23,7 +23,8 @@
 `ifdef DMA_ENV_COV_SIZE_BINS \
   `dv_fatal("Did not expect DMA_ENV_COV_SIZE_BINS to be defined already!")
 `else
-  // The sequences never draw a size of 1 GiB or more, which would take too long to simulate.
+  // Transfers of 1 GiB or more would take too long to simulate. Only dma_oversize_transfer draws
+  // such total sizes, to check that they are rejected.
   `define DMA_ENV_COV_SIZE_BINS \
     bins one_byte = {1}; \
     bins two_byte = {2}; \
@@ -159,7 +160,7 @@ covergroup dma_config_cg with function sample(dma_seq_item dma_config,
   cr_total_data_size_X_transfer_width: cross
       cp_total_data_size,
       cp_transfer_width {
-    // The sequences draw sizes of 1 MiB or more with 4-byte beats only, to bound the run time.
+    // Sizes from 1 MiB to below 1 GiB are drawn with 4-byte beats only, to bound the run time.
     ignore_bins narrow_mebi_byte = binsof(cp_total_data_size.mebi_byte) &&
                                    binsof(cp_transfer_width) intersect {DmaXfer1BperTxn,
                                                                         DmaXfer2BperTxn};

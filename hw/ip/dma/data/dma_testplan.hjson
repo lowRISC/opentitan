@@ -313,6 +313,23 @@
         tests: ["dma_generic_stress", "dma_handshake_stress", "dma_mem_enabled"]
       }
       {
+        name: dma_oversize_transfer
+        desc: '''
+              Test that the DMA controller rejects each total size that its byte counters would wrap before reaching
+
+              Stimulus:
+              - Configure a valid memory-to-memory transfer with 2 or 4 bytes per transaction
+              - Raise TOTAL_DATA_SIZE above 2^32 minus the number of bytes per transaction, to each such size in turn
+              - Start DMA operation
+
+              Checking:
+              - Check that the DMA controller requests no data
+              - Check that STATUS.error is set and ERROR_CODE reports only size_error
+              '''
+        stage: V2
+        tests: ["dma_oversize_transfer"]
+      }
+      {
         name: dma_config_lock
         desc: '''
               Attempt to change the configuration registers whilst the DMA controller is active.

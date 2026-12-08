@@ -685,6 +685,12 @@ class dma_seq_item extends uvm_sequence_item;
       end
     endcase
 
+    // The byte counters advance by whole transactions and would wrap before reaching a larger size.
+    if (total_data_size > 32'hFFFF_FFFF - align_mask) begin
+      `uvm_info(`gfn, " - Total data size too large for the transfer width", UVM_MEDIUM)
+      valid_config = 0;
+    end
+
     if (|(src_addr & align_mask)) begin
       `uvm_info(`gfn, " - Source address does not meet alignment requirements", UVM_MEDIUM)
       valid_config = 0;
