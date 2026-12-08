@@ -271,7 +271,9 @@ cc_test(
     srcs = ["flash_exec_unittest.cc"],
     target_compatible_with = opentitan_require_ip("flash_ctrl"),
     deps = [
+        ":ecdsa_p256_verify_headers",
         ":flash_exec",
+        ":mldsa_verify_headers",
         ":rsa_verify",
         ":spx_verify",
         "//hw/top:flash_ctrl_c_regs",
@@ -402,3 +404,42 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "mldsa_verify_unittest",
+    srcs = ["mldsa_verify_unittest.cc"],
+    deps = [
+        ":ecdsa_p256_verify_headers",
+        ":flash_exec",
+        ":mldsa_mu",
+        ":mldsa_verify",
+        ":mldsa_verify_otbn_app",
+        "//hw/top:kmac_c_regs",
+        "//hw/top:otbn_c_regs",
+        "//hw/top/dt",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
+opentitan_test(
+    name = "mldsa_verify_functest",
+    srcs = ["mldsa_verify_functest.c"],
+    exec_env = dicts.add(
+        EARLGREY_TEST_ENVS,
+        {
+            "//hw/top_earlgrey:fpga_cw340_test_rom": None,
+        },
+    ),
+    verilator = verilator_params(
+        timeout = "long",
+    ),
+    deps = [
+        ":ecdsa_p256_verify_headers",
+        ":flash_exec",
+        ":mldsa_mu",
+        ":mldsa_verify",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+    ],
+)
