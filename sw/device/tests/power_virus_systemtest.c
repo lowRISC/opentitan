@@ -677,21 +677,21 @@ static status_t configure_aes(void) {
   memcpy(aes_key.share0, aes_key_share0, sizeof(aes_key.share0));
   memcpy(aes_key.share1, kAesKeyShare1, sizeof(aes_key.share1));
 
-  // Prepare and load AES IV.
-  dif_aes_iv_t aes_iv;
-  memcpy(aes_iv.iv, kAesModesIvCbc, sizeof(aes_iv.iv));
-
-  // Setup AES in automatic, 256-bit SW provided key, CBC encryption mode.
-  // Additionally, we want to keep the entropy complex busing by constantly
-  // reseeding PRNGs.
+  // Setup AES in manual, 256-bit SW provided key, ECB encryption mode.
+  // Additionally, we want to keep the entropy complex busy by constantly
+  // reseeding PRNGs. With the start trigger kept high, AES encrypts the same
+  // input block over and over until the bit is cleared again. In ECB mode, the
+  // output is independent of how many times the cipher ran, so it can be
+  // checked against a known answer.
   dif_aes_transaction_t aes_transaction_cfg = {
       .operation = kDifAesOperationEncrypt,
-      .mode = kDifAesModeCbc,
+      .mode = kDifAesModeEcb,
       .key_len = kDifAesKey256,
       .key_provider = kDifAesKeySoftwareProvided,
       .mask_reseeding = kDifAesReseedPerBlock,
       .manual_operation = kDifAesManualOperationManual,
       .reseed_on_key_change = false,
+      .keep_start_trigger_high = true,
       .ctrl_aux_lock = false,
   };
 
@@ -700,7 +700,20 @@ static status_t configure_aes(void) {
   // the encryption operation is triggered.
   AES_TESTUTILS_WAIT_FOR_STATUS(&aes, kDifAesStatusIdle, true,
                                 kTestTimeoutMicros);
-  CHECK_DIF_OK(dif_aes_start(&aes, &aes_transaction_cfg, &aes_key, &aes_iv));
+  CHECK_DIF_OK(dif_aes_start(&aes, &aes_transaction_cfg, &aes_key, NULL));
+  return OK_STATUS();
+}
+
+// Stop the continuous AES operation.
+static status_t aes_stop(void) {
+  uint32_t ctrl_aux_reg =
+      mmio_region_read32(aes.base_addr, AES_CTRL_AUX_SHADOWED_REG_OFFSET);
+  ctrl_aux_reg = bitfield_bit32_write(
+      ctrl_aux_reg, AES_CTRL_AUX_SHADOWED_KEEP_START_TRIGGER_HIGH_BIT, false);
+  mmio_region_write32_shadowed(aes.base_addr, AES_CTRL_AUX_SHADOWED_REG_OFFSET,
+                               ctrl_aux_reg);
+  AES_TESTUTILS_WAIT_FOR_STATUS(&aes, kDifAesStatusIdle, true,
+                                kTestTimeoutMicros);
   return OK_STATUS();
 }
 
@@ -931,11 +944,11 @@ static void max_power(void) {
   //
   // Note: We trigger the activations of each operation manually, rather than
   // use the DIFs, so that we can maximize the time overlap between all
-  // operations.
+  // operations. AES is the exception: it runs continuously, so its start time
+  // does not matter.
   // ***************************************************************************
 
-  // Prepare AES and HMAC trigger / process commands.
-  uint32_t aes_trigger_reg = bitfield_bit32_write(0, kDifAesTriggerStart, true);
+  // Prepare HMAC process command.
   uint32_t hmac_cmd_reg =
       mmio_region_read32(hmac.base_addr, HMAC_CMD_REG_OFFSET);
   hmac_cmd_reg =
@@ -987,6 +1000,9 @@ static void max_power(void) {
   mmio_region_write32(i2c_1.base_addr, I2C_CTRL_REG_OFFSET, i2c_ctrl_reg);
   mmio_region_write32(i2c_2.base_addr, I2C_CTRL_REG_OFFSET, i2c_ctrl_reg);
 
+  // Start AES. It keeps encrypting until `aes_stop()` after the epoch.
+  CHECK_DIF_OK(dif_aes_trigger(&aes, kDifAesTriggerStart));
+
   // Start the OTBN power virus app (KMAC interface, MAI and vector
   // instructions).
   CHECK_STATUS_OK(otbn_testutils_execute(&otbn));
@@ -1002,8 +1018,7 @@ static void max_power(void) {
   mmio_region_write32(spi_host_1.base_addr, SPI_HOST_CONTROL_REG_OFFSET,
                       spi_host_1_ctrl_reg);
 
-  // Request entropy during max power epoch. Since AES is so fast, realistically
-  // we will only be able to request a single block of entropy.
+  // Request entropy during max power epoch.
   csrng_wait_ready();
   mmio_region_write32(csrng.base_addr, CSRNG_CMD_REQ_REG_OFFSET,
                       csrng_instantiate_cmd_header);
@@ -1026,9 +1041,6 @@ static void max_power(void) {
                                              /*cmd_len=*/0,
                                              /*generate_len=*/0));
 
-  // Issue AES trigger commands.
-  mmio_region_write32(aes.base_addr, AES_TRIGGER_REG_OFFSET, aes_trigger_reg);
-
   // Toggle GPIO pin to indicate we are in max power consumption epoch.
   mmio_region_write32(gpio.base_addr, GPIO_MASKED_OUT_UPPER_REG_OFFSET,
                       gpio_on_reg_val);
@@ -1038,9 +1050,10 @@ static void max_power(void) {
   // moved HMAC activation here because it is too fast and returns to idle
   // before GPIO pin IOB8 is toggled.
 
-  // Wait for AES to complete encryption, as this is the fastest block.
-  while (!(mmio_region_read32(aes.base_addr, AES_STATUS_REG_OFFSET) &
-           (1u << AES_STATUS_OUTPUT_VALID_BIT)))
+  // Wait for HMAC to complete, as this is the fastest block that does not run
+  // continuously.
+  while (!mmio_region_get_bit32(hmac.base_addr, HMAC_INTR_STATE_REG_OFFSET,
+                                HMAC_INTR_STATE_HMAC_DONE_BIT))
     ;
 
   // Toggle GPIO pin to indicate we are out of max power consumption epoch.
@@ -1052,11 +1065,12 @@ static void max_power(void) {
   // ***************************************************************************
   // Check operation results.
   // ***************************************************************************
-  // Check AES operation.
+  // Stop and check AES operation.
+  CHECK_STATUS_OK(aes_stop());
   dif_aes_data_t aes_cipher_text;
   CHECK_DIF_OK(dif_aes_read_output(&aes, &aes_cipher_text));
-  CHECK_ARRAYS_EQ((uint8_t *)aes_cipher_text.data, kAesModesCipherTextCbc256,
-                  ARRAYSIZE(aes_cipher_text.data));
+  CHECK_ARRAYS_EQ((uint8_t *)aes_cipher_text.data, kAesModesCipherTextEcb256,
+                  sizeof(aes_cipher_text.data));
 
   // Check HMAC operations.
   CHECK_STATUS_OK(
