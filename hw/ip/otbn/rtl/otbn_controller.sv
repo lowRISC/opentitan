@@ -22,14 +22,13 @@ module otbn_controller
   input logic rst_ni,
 
   input  logic start_i,   // start the processing at address zero
-  output logic locking_o, // Controller is in or is entering the locked state
   input  logic err_bit_clear_i,
 
   input prim_mubi_pkg::mubi4_t fatal_escalate_en_i,
   input prim_mubi_pkg::mubi4_t recov_escalate_en_i,
-  input prim_mubi_pkg::mubi4_t rma_req_i,
   output controller_err_bits_t err_bits_o,
   output logic                 recoverable_err_o,
+  output logic                 fatal_err_o,
 
   // Next instruction selection (to instruction fetch)
   output logic                     insn_fetch_req_valid_o,
@@ -144,8 +143,6 @@ module otbn_controller
   output logic rnd_prefetch_req_o,
   input  logic rnd_valid_i,
 
-  input  logic urnd_reseed_err_i,
-
   // WFI
   output logic wfi_pending_o,
   input  logic wfi_resume_i,
@@ -161,7 +158,6 @@ module otbn_controller
   output logic [31:0] insn_cnt_o,
   input  logic        insn_cnt_clear_ext_i,
   input  logic        insn_cnt_clear_int_i,
-  output logic        mems_sec_wipe_o,
 
   input  logic        software_errs_fatal_i,
 
@@ -196,7 +192,6 @@ module otbn_controller
   logic recoverable_err;
   logic software_err;
   logic non_insn_addr_software_err;
-  logic fatal_err;
   logic internal_fatal_err;
   logic done_complete;
   logic executing;
@@ -423,15 +418,6 @@ module otbn_controller
   assign executing = (state_q == OtbnStateRun) ||
                      (state_q == OtbnStateStall);
 
-  // Set the *locking* output when the next state is the *locked* state and no secure wipe is
-  // running or there is a URND reseed error.  `locking_o` is thus set only after the secure wipe
-  // has completed or if it cannot complete due to an URND reseed error (in which case
-  // `secure_wipe_req_o` and `urnd_reseed_err_i` will remain high).  The condition for secure wipe
-  // running involves `secure_wipe_running_i`, which is high for the initial secure wipe, and
-  // `secure_wipe_req_o`, which is high for post-execution secure wipes.
-  assign locking_o = (state_d == OtbnStateLocked) & (~(secure_wipe_running_i | secure_wipe_req_o) |
-                                                     urnd_reseed_err_i | mubi_err_d);
-
   assign start_secure_wipe = executing & (done_complete | err);
 
   assign jump_or_branch = (insn_valid_i &
@@ -542,7 +528,7 @@ module otbn_controller
     if (err) begin
       insn_fetch_resp_clear_o = 1'b1;
 
-      if (fatal_err) begin
+      if (fatal_err_o) begin
         // SEC_CM: CONTROLLER.FSM.GLOBAL_ESC
         state_d = OtbnStateLocked;
       end else begin
@@ -676,7 +662,7 @@ module otbn_controller
     if (!rst_ni) begin
       err_bits_q <= '0;
     end else begin
-      if (err_bit_clear_i && !locking_o) begin
+      if (err_bit_clear_i && (state_d != OtbnStateLocked)) begin
         err_bits_q <= '0;
       end else begin
         err_bits_q <= err_bits_q | err_bits_d;
@@ -693,18 +679,11 @@ module otbn_controller
                                 bad_internal_state_err,
                                 reg_intg_violation_err};
 
-  // In case of an RMA request, just lock up the controller. This triggers the rotation of the
-  // scrambling keys. The start/stop controller takes care of initiating the internal secure wipe
-  // and eventually acknowledging the RMA request.
-  assign fatal_err = |{internal_fatal_err,
-                       mubi4_test_true_loose(fatal_escalate_en_i),
-                       mubi4_test_true_strict(rma_req_i)};
-
   assign recoverable_err_o = recoverable_err | (software_err & ~software_errs_fatal_i);
-  assign mems_sec_wipe_o   = (state_d == OtbnStateLocked) & (state_q != OtbnStateLocked);
+  assign fatal_err_o       = |{internal_fatal_err, mubi4_test_true_loose(fatal_escalate_en_i)};
 
   assign internal_err = software_err | internal_fatal_err;
-  assign err          = software_err | recoverable_err | fatal_err;
+  assign err          = software_err | recoverable_err | fatal_err_o;
 
   assign prefetch_ignore_errs_o = internal_err;
 
@@ -713,10 +692,9 @@ module otbn_controller
 
   `ASSERT(ErrBitSetOnErr,
       err & (mubi4_test_false_strict(fatal_escalate_en_i) &
-             mubi4_test_false_strict(recov_escalate_en_i) &
-             mubi4_test_false_loose(rma_req_i)) |=>
+             mubi4_test_false_strict(recov_escalate_en_i)) |=>
           err_bits_o)
-  `ASSERT(ErrSetOnFatalErr, fatal_err |-> err)
+  `ASSERT(ErrSetOnFatalErr, fatal_err_o |-> err)
   `ASSERT(SoftwareErrIfNonInsnAddrSoftwareErr, non_insn_addr_software_err |-> software_err)
 
   `ASSERT(ControllerStateValid,
@@ -1695,7 +1673,7 @@ module otbn_controller
 
   assign rnd_req_raw = insn_valid_i & ispr_rd_insn & (ispr_addr_o == IsprRnd);
   // Don't factor rnd_rep/fips_err_i into rnd_req_o. This would lead to a combo loop.
-  assign rnd_req_o = rnd_req_raw & insn_valid_i & ~(software_err | fatal_err);
+  assign rnd_req_o = rnd_req_raw & insn_valid_i & ~(software_err | fatal_err_o);
 
   assign rnd_prefetch_req_o = insn_executing & ispr_wr_insn &
       (insn_dec_shared_i.subset == InsnSubsetBase) & (csr_addr == CsrRndPrefetch);

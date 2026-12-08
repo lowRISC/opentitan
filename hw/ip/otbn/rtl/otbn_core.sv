@@ -49,13 +49,13 @@ module otbn_core
   input logic clk_i,
   input logic rst_ni,
 
-  input  logic start_i,   // start the operation
-  output logic done_o,    // operation done
-  output logic locking_o, // The core is in or is entering the locked state
+  input  logic start_i,               // start the operation
   output logic secure_wipe_running_o, // the core is securely wiping its internal state
+  output logic secure_wipe_done_o,    // pulse in the last cycle of a secure wipe
 
-  output core_err_bits_t err_bits_o,  // valid when done_o is asserted
+  output core_err_bits_t err_bits_o,  // valid when secure_wipe_done_o is asserted
   output logic           recoverable_err_o,
+  output logic           fatal_err_o, // the core has seen a fatal error and is locking
 
   // Instruction memory (IMEM)
   output logic                     imem_req_o,
@@ -96,7 +96,6 @@ module otbn_core
   output logic [31:0] insn_cnt_o,
   input  logic        insn_cnt_clear_i,
 
-  output logic         mems_sec_wipe_o,          // Request secure wipe for imem and dmem
   input  logic         req_sec_wipe_urnd_keys_i, // Request URND bits for temporary scramble keys.
                                                  // Keys below are valid cycle after request.
   output logic [127:0] dmem_sec_wipe_urnd_key_o, // URND bits to give temporary dmem scramble key
@@ -106,10 +105,10 @@ module otbn_core
   // halt and then enter a locked state.
   input prim_mubi_pkg::mubi4_t escalate_en_i,
 
-  // Indicates an incoming RMA request. The core needs to halt, trigger a secure wipe immediately
-  // and then enter a locked state.
-  input  prim_mubi_pkg::mubi4_t rma_req_i,
-  output prim_mubi_pkg::mubi4_t rma_ack_o,
+  // Lock command from the operation control.
+  // The core halts and enters a locked state. Unless it is idle, it first does a single round of
+  // secure wipe.
+  input  prim_mubi_pkg::mubi4_t lock_i,
 
   // When set software errors become fatal errors.
   input logic software_errs_fatal_i,
@@ -332,7 +331,6 @@ module otbn_core
 
   logic               urnd_reseed_req;
   logic               urnd_reseed_ack;
-  logic               urnd_reseed_err;
   logic               urnd_advance;
   logic               urnd_must_advance;
   logic               urnd_advance_start_stop_control;
@@ -422,21 +420,17 @@ module otbn_core
 
     .start_i,
     .escalate_en_i(start_stop_escalate_en),
-    .rma_req_i,
-    .rma_ack_o,
 
     .controller_start_o(controller_start),
 
     .urnd_reseed_req_o  (urnd_reseed_req),
     .urnd_reseed_ack_i  (urnd_reseed_ack),
-    .urnd_reseed_err_o  (urnd_reseed_err),
     .urnd_advance_o     (urnd_advance_start_stop_control),
     .urnd_must_advance_o(urnd_must_advance_start_stop_control),
 
     .secure_wipe_req_i (secure_wipe_req),
     .secure_wipe_ack_o (secure_wipe_ack),
     .secure_wipe_running_o,
-    .done_o,
 
     .sec_wipe_wdr_o      (sec_wipe_wdr_d),
     .sec_wipe_wdr_urnd_o (sec_wipe_wdr_urnd_d),
@@ -468,6 +462,8 @@ module otbn_core
     .insn_cnt_clear_int_o(insn_cnt_clear_int),
     .fatal_error_o       (start_stop_fatal_error)
   );
+
+  assign secure_wipe_done_o = secure_wipe_ack;
 
   // Depending on its usage, the instruction address (program counter) is qualified by two valid
   // signals: insn_fetch_resp_valid (together with the undecoded instruction data), and insn_valid
@@ -590,14 +586,13 @@ module otbn_core
     .rst_ni,
 
     .start_i         (controller_start),
-    .locking_o,
     .err_bit_clear_i (start_i),
 
     .fatal_escalate_en_i(controller_fatal_escalate_en),
     .recov_escalate_en_i(controller_recov_escalate_en),
-    .rma_req_i,
     .err_bits_o         (controller_err_bits),
     .recoverable_err_o,
+    .fatal_err_o,
 
     // Next instruction selection (to instruction fetch)
     .insn_fetch_req_addr_o     (insn_fetch_req_addr),
@@ -705,8 +700,6 @@ module otbn_core
     .rnd_prefetch_req_o(rnd_prefetch_req),
     .rnd_valid_i       (rnd_valid),
 
-    .urnd_reseed_err_i(urnd_reseed_err),
-
     // Wait for Interrupt
     .wfi_pending_o,
     .wfi_resume_i,
@@ -722,7 +715,6 @@ module otbn_core
     .insn_cnt_o          (insn_cnt),
     .insn_cnt_clear_int_i(insn_cnt_clear_int),
     .insn_cnt_clear_ext_i(insn_cnt_clear_i),
-    .mems_sec_wipe_o,
 
     .software_errs_fatal_i,
 
@@ -841,7 +833,7 @@ module otbn_core
     if (!rst_ni) begin
       err_bits_q <= '0;
     end else begin
-      if (start_i && !locking_o) begin
+      if (start_i && !fatal_err_o) begin
         err_bits_q <= '0;
       end else begin
         err_bits_q <= err_bits_q | err_bits_d;
@@ -850,12 +842,16 @@ module otbn_core
   end
   assign err_bits_o = err_bits_q | err_bits_d;
 
+  // Escalations and lock commands from above are handled the same way.
+  mubi4_t escalate_or_lock;
+  assign escalate_or_lock = mubi4_or_hi(escalate_en_i, lock_i);
+
   // Pass an "escalation" signal down to the controller by ORing in error signals from the other
-  // modules in otbn_core. Note that each error signal except escalate_en_i that appears here also
-  // appears somewhere in err_bits_o above (checked in ErrBitsIfControllerEscalate_A).
+  // modules in otbn_core. Note that each error signal except escalate_or_lock that appears here
+  // also appears somewhere in err_bits_o above (checked in ErrBitsIfControllerEscalate_A).
   // The error rf_base_intg_err is already factored into non_controller_reg_intg_violation.
   assign controller_fatal_escalate_en =
-      mubi4_or_hi(escalate_en_i,
+      mubi4_or_hi(escalate_or_lock,
                   mubi4_bool_to_mubi(|{start_stop_fatal_error, urnd_all_zero, predec_error,
                                        rf_base_spurious_we_err, lsu_rdata_err,
                                        insn_fetch_err, non_controller_reg_intg_violation,
@@ -867,7 +863,7 @@ module otbn_core
 
   // Similarly for the start/stop controller
   assign start_stop_escalate_en =
-      mubi4_or_hi(escalate_en_i,
+      mubi4_or_hi(escalate_or_lock,
                   mubi4_bool_to_mubi(|{urnd_all_zero, rf_base_intg_err, rf_base_spurious_we_err,
                                        predec_error, lsu_rdata_err, insn_fetch_err,
                                        mac_bignum_state_error,
@@ -877,7 +873,7 @@ module otbn_core
   // Signal error if MuBi input signals take on invalid values as this means something bad is
   // happening. The explicit error detection is required as the mubi4_or_hi operations above
   // might mask invalid values depending on other input operands.
-  assign mubi_err = mubi4_test_invalid(escalate_en_i);
+  assign mubi_err = mubi4_test_invalid(escalate_en_i) | mubi4_test_invalid(lock_i);
 
   assign insn_cnt_o = insn_cnt;
 
@@ -1426,7 +1422,7 @@ module otbn_core
   // Asserts =======================================================================================
 
   // All outputs should be known.
-  `ASSERT_KNOWN(DoneOKnown_A, done_o)
+  `ASSERT_KNOWN(SecureWipeDoneOKnown_A, secure_wipe_done_o)
   `ASSERT_KNOWN(ImemReqOKnown_A, imem_req_o)
   `ASSERT_KNOWN_IF(ImemAddrOKnown_A, imem_addr_o, imem_req_o)
   `ASSERT_KNOWN(DmemReqOKnown_A, dmem_req_o)
@@ -1454,13 +1450,14 @@ module otbn_core
   `ASSERT(ErrBitsIfControllerEscalate_A,
           (mubi4_test_true_loose(controller_fatal_escalate_en) ||
            mubi4_test_true_loose(controller_recov_escalate_en)) &&
-          mubi4_test_false_strict(escalate_en_i)
+          mubi4_test_false_strict(escalate_or_lock)
           |=> err_bits_q)
 
   // Similarly, if we pass an escalation signal down to the start/stop controller then we should
   // also be setting an error flag, unless the signal came from above.
   `ASSERT(ErrBitsIfStartStopEscalate_A,
-          mubi4_test_true_loose(start_stop_escalate_en) && mubi4_test_false_strict(escalate_en_i)
+          mubi4_test_true_loose(start_stop_escalate_en) &&
+          mubi4_test_false_strict(escalate_or_lock)
           |=> err_bits_q)
 
   // The following assertions allow up to 4000 cycles from escalation until the start/stop FSM
