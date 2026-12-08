@@ -25,6 +25,7 @@ module otbn_op_ctrl
   input  logic                  sec_wipe_running_i,
   input  logic                  sec_wipe_done_i,
   input  logic                  wfi_pending_i,
+  input  logic                  sens_key_dmem_wipe_i,
   input  logic                  dmem_key_req_busy_i,
   input  logic                  imem_key_req_busy_i,
 
@@ -130,7 +131,10 @@ module otbn_op_ctrl
       end
       OpCtrlBusyExecute: begin
         if (sec_wipe_running_i) begin
-          state_d = OpCtrlBusySecWipeInt;
+          // SEC_CM: DATA.MEM.SEC_WIPE
+          // Wipe DMEM at the end of an execution that was started with a sensitive key.
+          dmem_sec_wipe_o = sens_key_dmem_wipe_i;
+          state_d         = OpCtrlBusySecWipeInt;
         // The core still signals wfi_pending in the cycle after a resume.
         end else if (wfi_pending_i && !wfi_resume_q) begin
           state_d = OpCtrlPaused;
@@ -158,7 +162,8 @@ module otbn_op_ctrl
         if (!sec_wipe_running_i) begin
           if (lock_d) begin
             state_d = OpCtrlLocked;
-          end else begin
+          // After an execution, also wait for a DMEM wipe to get its new key.
+          end else if (!(op_running_q && dmem_key_req_busy_i)) begin
             op_running_d = 1'b0;
             state_d      = OpCtrlIdle;
           end
