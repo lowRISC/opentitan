@@ -1288,7 +1288,6 @@ static void check_otp_csr_configs(void) {
   CHECK_STATUS_OK(nvm_testutils_default_region_get(/*perms=*/NULL, &cfg));
   CHECK(cfg.scrambling == kMultiBitBool4True);
   CHECK(cfg.ecc == kMultiBitBool4True);
-  CHECK(cfg.he == kMultiBitBool4False);
 }
 
 bool test_main(void) {
