@@ -97,12 +97,17 @@ class kmac_test_vectors_base_vseq extends kmac_smoke_vseq;
 
         read_digest_shares(output_len, cfg.enable_masking, share0, share1);
 
+        // A reset clears the state, so the shares read since then are not a digest
+        if (is_in_reset()) return;
+
         `uvm_info(`gfn, $sformatf("share0: %0p", share0), UVM_HIGH)
         `uvm_info(`gfn, $sformatf("share1: %0p", share1), UVM_HIGH)
 
-        issue_cmd(CmdDone);
-
+        // Check the digest first: a reset that stops the CmdDone write also stops the scoreboard
+        // check
         compare_digest(exp_digest, share0, share1, cfg.enable_masking);
+
+        issue_cmd(CmdDone);
       end
     end
   endtask
