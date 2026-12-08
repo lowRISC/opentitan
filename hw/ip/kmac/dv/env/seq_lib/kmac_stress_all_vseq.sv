@@ -24,11 +24,6 @@ class kmac_stress_all_vseq extends kmac_base_vseq;
   virtual task pre_start();
     `DV_CHECK_FATAL(cfg.enable_full_kmac, "This sequence requires EnFullKmac == 1")
     do_kmac_init = 0;
-    // If a random reset is expected, limit the maximum message size to avoid timeouts.
-    // The reset waits until all message writes complete.
-    if (common_seq_type == "stress_all_with_rand_reset") begin
-      cfg.max_msg_size = 5_000;
-    end
     super.pre_start();
   endtask
 
@@ -50,6 +45,7 @@ class kmac_stress_all_vseq extends kmac_base_vseq;
       `DV_CHECK_RANDOMIZE_WITH_FATAL(kmac_vseq, kmac_vseq.num_trans inside {[0 : 50]};)
       `uvm_info(`gfn, $sformatf("iteration[%0d]: starting %0s", i, cur_vseq_name), UVM_LOW)
       kmac_vseq.start(p_sequencer);
+      if (is_in_reset()) return;
     end
   endtask
 

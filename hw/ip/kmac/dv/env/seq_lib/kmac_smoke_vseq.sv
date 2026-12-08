@@ -116,6 +116,8 @@ class kmac_smoke_vseq extends kmac_base_vseq;
       bit [7:0] share0[];
       bit [7:0] share1[];
 
+      if (is_in_reset()) return;
+
       `uvm_info(`gfn, $sformatf("iteration: %0d", i), UVM_LOW)
 
       `DV_CHECK_RANDOMIZE_FATAL(this)
@@ -230,7 +232,11 @@ class kmac_smoke_vseq extends kmac_base_vseq;
         end else begin
           // Wait until the KMAC engine has completely finished
           `uvm_info(`gfn, "waiting for kmac_app operation to finish", UVM_HIGH)
-          wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid);
+          wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid || !cfg.clk_rst_vif.rst_n);
+          if (is_in_reset()) begin
+            drop_sideload_key(sideload_seq);
+            return;
+          end
           `uvm_info(`gfn, "finished waiting for kmac_app operation", UVM_HIGH)
 
           if (kmac_err_type inside
@@ -246,7 +252,11 @@ class kmac_smoke_vseq extends kmac_base_vseq;
           end
 
           // If no error, wait a few cycles until Idle status is reflected to the status register.
-          cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));
+          cfg.clk_rst_vif.wait_clks_or_rst($urandom_range(5, 10));
+          if (is_in_reset()) begin
+            drop_sideload_key(sideload_seq);
+            return;
+          end
         end
       end else begin
         // normal hashing operation
@@ -280,7 +290,11 @@ class kmac_smoke_vseq extends kmac_base_vseq;
         end
 
         // wait for some cycles after writing message to let internal state settle
-        cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));
+        cfg.clk_rst_vif.wait_clks_or_rst($urandom_range(5, 10));
+        if (is_in_reset()) begin
+          drop_sideload_key(sideload_seq);
+          return;
+        end
 
         // issue an incorrect SW command, this will be dropped internally,
         // so need to send the correct command afterwards.
@@ -339,16 +353,11 @@ class kmac_smoke_vseq extends kmac_base_vseq;
         // TODO: This delay must be at least the rsp_delay_max from the app agent config. Otherwise
         // the key can get invalidated before the response arrives which results in an error. We
         // should change this that we wait until the response actually has arrived.
-        cfg.clk_rst_vif.wait_clks(10);
+        cfg.clk_rst_vif.wait_clks_or_rst(10);
       end
 
       // Drop the sideloaded key if it was provided to the DUT.
-      if (require_sideload_key()) begin
-        `uvm_info(`gfn, "dropping sideload key", UVM_HIGH)
-        `DV_CHECK_RANDOMIZE_WITH_FATAL(sideload_seq,
-                                       sideload_key.valid == 0;)
-        sideload_seq.start(p_sequencer.key_sideload_sequencer_h);
-      end
+      drop_sideload_key(sideload_seq);
 
     end
 
@@ -357,6 +366,15 @@ class kmac_smoke_vseq extends kmac_base_vseq;
   virtual function bit require_sideload_key();
     return kmac_en && (reg_en_sideload || provide_sideload_key || is_keymgr_app());
   endfunction
+
+  // The sideload agent keeps driving its key through a reset, so the body also calls this before
+  // returning on one.
+  virtual task drop_sideload_key(key_sideload_set_seq sideload_seq);
+    if (!require_sideload_key()) return;
+    `uvm_info(`gfn, "dropping sideload key", UVM_HIGH)
+    `DV_CHECK_RANDOMIZE_WITH_FATAL(sideload_seq, sideload_key.valid == 0;)
+    sideload_seq.start(p_sequencer.key_sideload_sequencer_h);
+  endtask
 
   // If application interface is enabled and selected to AppKeymgr, then it is a keymgr app
   // interface request.

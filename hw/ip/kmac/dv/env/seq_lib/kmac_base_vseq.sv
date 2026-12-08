@@ -291,7 +291,8 @@ class kmac_base_vseq extends cip_base_vseq #(
 
     // Wait for KMAC to reach idle state
     if (wait_init) begin
-      wait (cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True);
+      wait (cfg.kmac_vif.idle_o == prim_mubi_pkg::MuBi4True || !cfg.clk_rst_vif.rst_n);
+      if (is_in_reset()) return;
       `uvm_info(`gfn, "reached idle state", UVM_HIGH)
     end
 
@@ -338,6 +339,7 @@ class kmac_base_vseq extends cip_base_vseq #(
     // Write the entropy configuration lock.
     csr_wr(.ptr(ral.entropy_cfg_lock), .value(lock_entropy_cfg), .blocking(1));
     csr_rd(.ptr(ral.entropy_cfg_lock), .value(lock_post));
+    if (is_in_reset()) return;
     if (lock_pre) begin
       `DV_CHECK(lock_pre == lock_post, "Was able to unlock the entropy configuration lock")
     end
@@ -635,6 +637,7 @@ class kmac_base_vseq extends cip_base_vseq #(
 
     // iterate through the message queue and pop off bytes to write to msgfifo
     while (msg_q.size() > 0) begin
+      if (is_in_reset()) return;
 
       // Check that there is actually room in the fifo before we start writing anything.
       // Will skip this check if it is used in error case, where the fifo full is forced to high.
@@ -704,6 +707,7 @@ class kmac_base_vseq extends cip_base_vseq #(
     `uvm_info(`gfn, $sformatf("initial msg: %0p", msg_q), UVM_HIGH)
 
     while (msg_q.size() > 0) begin
+      if (is_in_reset()) return;
       `uvm_info(`gfn, $sformatf("msg size: %0d", msg_q.size()), UVM_HIGH)
 
       if (msg_q.size() >= KMAC_FIFO_NUM_BYTES) begin
@@ -764,9 +768,10 @@ class kmac_base_vseq extends cip_base_vseq #(
   virtual task wait_for_kmac_done();
     bit [TL_DW-1:0] intr_state;
     if (enable_intr[KmacDone]) begin
-      wait(cfg.intr_vif.pins[KmacDone] == 1'b1);
+      wait (cfg.intr_vif.pins[KmacDone] == 1'b1 || !cfg.clk_rst_vif.rst_n);
       // wait a few cycles to slightly loosen timing requirements on scoreboard
-      cfg.clk_rst_vif.wait_clks(5);
+      cfg.clk_rst_vif.wait_clks_or_rst(5);
+      if (is_in_reset()) return;
       check_interrupts(.interrupts(1 << KmacDone),
                        .check_set(1'b1));
     end else begin
@@ -781,12 +786,13 @@ class kmac_base_vseq extends cip_base_vseq #(
       if (cfg.enable_masking) begin
         // If masked, wait for some time past the max latency of the EDN agent in case
         // an EDN request is sent right as CmdProcess is seen by the KMAC.
-        cfg.edn_clk_rst_vif.wait_clks(2 * cfg.m_edn_pull_agent_cfgs[0].device_delay_max);
-        cfg.clk_rst_vif.wait_clks(1000);
+        cfg.edn_clk_rst_vif.wait_clks_or_rst(2 * cfg.m_edn_pull_agent_cfgs[0].device_delay_max);
+        cfg.clk_rst_vif.wait_clks_or_rst(1000);
       end else begin
-        cfg.clk_rst_vif.wait_clks(150);
+        cfg.clk_rst_vif.wait_clks_or_rst(150);
       end
 
+      if (is_in_reset()) return;
       csr_rd_check(.ptr(ral.intr_state.kmac_done), .compare_value(1'b1));
     end
     // read and clear intr_state
@@ -973,9 +979,4 @@ class kmac_base_vseq extends cip_base_vseq #(
     // Wait to make sure no valid data comes back.
     cfg.clk_rst_vif.wait_clks($urandom_range(100, 2000));
   endtask
-
-  // overriding timeout on outstanding accesses for the kmac_stress_test_all_with_rand_reset test
-  virtual function int wait_cycles_with_no_outstanding_accesses();
-    return 100_000;
-  endfunction
 endclass : kmac_base_vseq
