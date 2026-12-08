@@ -2219,16 +2219,13 @@ opentitan_test(
     exec_env = dicts.add(
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
         DARJEELING_TEST_ENVS,
-        # Not compatible with the verilated top level.
-        dicts.omit(
-            EARLGREY_TEST_ENVS,
-            ["//hw/top_earlgrey:sim_verilator"],
-        ),
         {
             "//hw/top_earlgrey:silicon_creator": None,
+            "//hw/top_earlgrey:sim_verilator": None,
         },
     ),
     silicon = silicon_params(tags = ["broken"]),
+    verilator = verilator_params(),
     deps = [
         "//sw/device/lib/dif:gpio",
         "//sw/device/lib/dif:pinmux",
