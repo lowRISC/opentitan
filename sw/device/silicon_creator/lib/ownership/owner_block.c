@@ -561,17 +561,28 @@ rom_error_t owner_block_rescue_apply(const owner_rescue_config_t *rescue) {
   return kErrorOk;
 }
 
+/**
+ * Computes the key ID for an owner application key.
+ */
+static uint32_t owner_key_id_get(const owner_application_key_t *key) {
+  uint32_t id = key->data.id;
+  if ((key->key_alg & kOwnershipKeyAlgCategoryMask) ==
+      kOwnershipKeyAlgCategoryHybrid) {
+    // The ID of a hybrid key is the xor of the IDs of each key.
+    id ^= key->data.hybrid.spx.data[0];
+  }
+  return id;
+}
+
 rom_error_t owner_keyring_find_key(const owner_application_keyring_t *keyring,
                                    uint32_t key_id, size_t *index) {
   for (size_t i = 0; i < keyring->length && i < ARRAYSIZE(keyring->key); ++i) {
-    uint32_t id = keyring->key[i]->data.id;
-    if ((keyring->key[i]->key_alg & kOwnershipKeyAlgCategoryMask) ==
-        kOwnershipKeyAlgCategoryHybrid) {
-      // The ID of a hybrid key is the xor of the IDs of each key.
-      id ^= keyring->key[i]->data.hybrid.spx.data[0];
-    }
-    if (id == key_id) {
-      *index = i;
+    if (owner_key_id_get(keyring->key[i]) == key_id) {
+      // Reload `i` and re-check the key ID.
+      size_t found = launder32(i);
+      uint32_t found_id = owner_key_id_get(keyring->key[found]);
+      HARDENED_CHECK_EQ(found_id, key_id);
+      *index = found;
       return kErrorOk;
     }
   }

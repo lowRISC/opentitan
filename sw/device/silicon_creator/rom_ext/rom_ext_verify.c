@@ -6,6 +6,7 @@
 
 #include <string.h>
 
+#include "sw/device/lib/base/hardened.h"
 #include "sw/device/silicon_creator/lib/base/boot_measurements.h"
 #include "sw/device/silicon_creator/lib/boot_data.h"
 #include "sw/device/silicon_creator/lib/dbg_print.h"
@@ -32,8 +33,8 @@ rom_error_t rom_ext_verify(const manifest_t *manifest, char slot_id,
   uint32_t key_id =
       sigverify_ecdsa_p256_key_id_get(&manifest->ecdsa_public_key);
   // Check if there is an SPX+ key.
-  const manifest_ext_spx_key_t *ext_spx_key;
-  const manifest_ext_spx_signature_t *ext_spx_signature;
+  const manifest_ext_spx_key_t *ext_spx_key = NULL;
+  const manifest_ext_spx_signature_t *ext_spx_signature = NULL;
   rom_error_t spx_err = manifest_ext_get_spx_key(manifest, &ext_spx_key);
   spx_err += manifest_ext_get_spx_signature(manifest, &ext_spx_signature);
   switch ((uint32_t)spx_err) {
@@ -49,7 +50,9 @@ rom_error_t rom_ext_verify(const manifest_t *manifest, char slot_id,
       return kErrorManifestBadExtension;
   }
 
-  RETURN_IF_ERROR(owner_keyring_find_key(keyring, key_id, verify_key));
+  *verify_key = SIZE_MAX;
+  HARDENED_RETURN_IF_ERROR(owner_keyring_find_key(keyring, key_id, verify_key));
+  HARDENED_CHECK_LT(*verify_key, keyring->length);
   uint32_t key_alg = keyring->key[*verify_key]->key_alg;
 
   if (slot_id) {
@@ -94,6 +97,25 @@ rom_error_t rom_ext_verify(const manifest_t *manifest, char slot_id,
   static_assert(sizeof(boot_measurements.bl0) == sizeof(act_digest),
                 "Unexpected BL0 digest size.");
   memcpy(&boot_measurements.bl0, &act_digest, sizeof(boot_measurements.bl0));
+
+  // Verify the selected key category matches the manifest SPX+ extensions.
+  key_alg = keyring->key[*verify_key]->key_alg;
+  uint32_t category = key_alg & kOwnershipKeyAlgCategoryMask;
+  if (launder32(category) == kOwnershipKeyAlgCategoryEcdsa) {
+    HARDENED_CHECK_EQ(category, kOwnershipKeyAlgCategoryEcdsa);
+    if (launder32((uint32_t)spx_err) != kErrorManifestBadExtension * 2) {
+      return kErrorManifestBadExtension;
+    }
+    HARDENED_CHECK_EQ((uint32_t)spx_err, kErrorManifestBadExtension * 2);
+    rom_error_t spx_key_recheck =
+        manifest_ext_get_spx_key(manifest, &ext_spx_key);
+    HARDENED_CHECK_EQ(spx_key_recheck, kErrorManifestBadExtension);
+  } else {
+    HARDENED_CHECK_NE(category, kOwnershipKeyAlgCategoryEcdsa);
+    if (launder32((uint32_t)spx_err) != kErrorOk * 2) {
+      return kErrorManifestBadExtension;
+    }
+  }
 
   RETURN_IF_ERROR(owner_verify(
       key_alg, &keyring->key[*verify_key]->data, &manifest->ecdsa_signature,

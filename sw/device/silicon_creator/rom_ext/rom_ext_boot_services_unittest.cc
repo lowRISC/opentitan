@@ -293,6 +293,8 @@ TEST_F(RomExtBootServicesTest, BootSvcMinBl0SecVerValid) {
   EXPECT_CALL(mock_hmac_, sha256_update);
   EXPECT_CALL(mock_hmac_, sha256_process);
   EXPECT_CALL(mock_hmac_, sha256_final);
+  EXPECT_CALL(mock_manifest_, SpxKey)
+      .WillOnce(Return(kErrorManifestBadExtension));
 
   EXPECT_CALL(mock_owner_verify_, verify).WillOnce(Return(kErrorOk));
 
@@ -315,6 +317,8 @@ TEST_F(RomExtBootServicesTest, BootSvcMinBl0SecVerValid) {
   EXPECT_CALL(mock_hmac_, sha256_update);
   EXPECT_CALL(mock_hmac_, sha256_process);
   EXPECT_CALL(mock_hmac_, sha256_final);
+  EXPECT_CALL(mock_manifest_, SpxKey)
+      .WillOnce(Return(kErrorManifestBadExtension));
 
   EXPECT_CALL(mock_owner_verify_, verify).WillOnce(Return(kErrorOk));
 
@@ -453,6 +457,8 @@ TEST_F(RomExtBootServicesTest, BootSvcMinBl0SecVerInvalidHigh) {
   EXPECT_CALL(mock_hmac_, sha256_update);
   EXPECT_CALL(mock_hmac_, sha256_process);
   EXPECT_CALL(mock_hmac_, sha256_final);
+  EXPECT_CALL(mock_manifest_, SpxKey)
+      .WillOnce(Return(kErrorManifestBadExtension));
 
   EXPECT_CALL(mock_owner_verify_, verify).WillOnce(Return(kErrorOk));
 
@@ -475,6 +481,8 @@ TEST_F(RomExtBootServicesTest, BootSvcMinBl0SecVerInvalidHigh) {
   EXPECT_CALL(mock_hmac_, sha256_update);
   EXPECT_CALL(mock_hmac_, sha256_process);
   EXPECT_CALL(mock_hmac_, sha256_final);
+  EXPECT_CALL(mock_manifest_, SpxKey)
+      .WillOnce(Return(kErrorManifestBadExtension));
 
   EXPECT_CALL(mock_owner_verify_, verify).WillOnce(Return(kErrorOk));
 
