@@ -537,7 +537,7 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
       desc: "The address counter of buffered partitions employs a cross-counter implementation."
     }
     { name: "SCRMBL.CTR.REDUN",
-      desc: "The srambling datapath counter employs a cross-counter implementation."
+      desc: "The scrambling datapath counter employs a cross-counter implementation."
     }
     { name: "TIMER_INTEG.CTR.REDUN",
       desc: "The background integrity check timer employs a duplicated counter implementation."
