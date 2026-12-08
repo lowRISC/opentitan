@@ -156,6 +156,8 @@ module keymgr_dpe_op_state_ctrl
         end
       end
 
+      // Erase the parent with randomness before the child is stored into the same slot.
+      // SEC_CM: SLOT.KEY.SCA
       StAdvEraseSlot: begin
         adv_en_o = 1'b1;
         op_busy_o = 1'b1;

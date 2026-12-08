@@ -222,6 +222,12 @@
       tests: []
     }
     {
+      name: sec_cm_slot_key_sca
+      desc: "Verify the countermeasure(s) SLOT.KEY.SCA."
+      stage: V2S
+      tests: []
+    }
+    {
       name: sec_cm_ctrl_key_integrity
       desc: "Verify the countermeasure(s) CTRL.KEY.INTEGRITY."
       stage: V2S

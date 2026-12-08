@@ -624,6 +624,14 @@
         Writing into an occupied slot or a mismatch raises a fault.
       '''
     }
+    { name: "SLOT.KEY.SCA",
+      desc: '''
+        During an in-place advance, the parent key is overwritten with randomness before the
+        child is stored in the same slot.
+        The slot operand used in StAdvVerify is blanked outside of the verify
+        cycle, so the parent and the child never meet in the comparator.
+      '''
+    }
     { name: "CTRL.KEY.INTEGRITY",
       desc: '''
         Internal secret key is protected with ECC.
