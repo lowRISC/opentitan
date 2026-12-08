@@ -22,6 +22,7 @@
 #include "sw/device/lib/dif/dif_rv_plic.h"
 #include "sw/device/lib/dif/dif_spi_device.h"
 #include "sw/device/lib/dif/dif_spi_host.h"
+#include "sw/device/lib/dif/dif_sram_ctrl.h"
 #include "sw/device/lib/dif/dif_uart.h"
 #include "sw/device/lib/runtime/hart.h"
 #include "sw/device/lib/runtime/log.h"
@@ -84,6 +85,7 @@ static dif_rv_plic_t rv_plic;
 static dif_spi_device_handle_t spi_device;
 static dif_spi_host_t spi_host_0;
 static dif_spi_host_t spi_host_1;
+static dif_sram_ctrl_t sram_ctrl_sec;
 static dif_uart_t uart_1;
 static dif_uart_t uart_2;
 static dif_uart_t uart_3;
@@ -290,6 +292,9 @@ static void init_peripheral_handles(void) {
       mmio_region_from_addr(TOP_EARLGREY_SPI_HOST0_BASE_ADDR), &spi_host_0));
   CHECK_DIF_OK(dif_spi_host_init(
       mmio_region_from_addr(TOP_EARLGREY_SPI_HOST1_BASE_ADDR), &spi_host_1));
+  CHECK_DIF_OK(dif_sram_ctrl_init(
+      mmio_region_from_addr(TOP_EARLGREY_SRAM_CTRL_SEC_REGS_BASE_ADDR),
+      &sram_ctrl_sec));
   CHECK_DIF_OK(
       dif_otbn_init(mmio_region_from_addr(TOP_EARLGREY_OTBN_BASE_ADDR), &otbn));
   CHECK_DIF_OK(dif_rstmgr_init(
@@ -1007,6 +1012,10 @@ static void max_power(void) {
   // Start AES. It keeps encrypting until `aes_stop()` after the epoch.
   CHECK_DIF_OK(dif_aes_trigger(&aes, kDifAesTriggerStart));
 
+  // Start initializing the Secondary SRAM with pseudo-random data. This takes
+  // one cycle per word (~16k cycles for 64 KiB).
+  CHECK_DIF_OK(dif_sram_ctrl_wipe(&sram_ctrl_sec));
+
   // Start the OTBN power virus app (KMAC interface, MAI and vector
   // instructions).
   CHECK_STATUS_OK(otbn_testutils_execute(&otbn));
@@ -1056,10 +1065,12 @@ static void max_power(void) {
   // before GPIO pin IOB8 is toggled.
 
   // Wait for HMAC to complete, as this is the fastest block that does not run
-  // continuously. Keep flushing the Ibex instruction cache while waiting.
+  // continuously. Keep flushing the Ibex instruction cache and re-triggering
+  // the Secondary SRAM initialization while waiting.
   while (!mmio_region_get_bit32(hmac.base_addr, HMAC_INTR_STATE_REG_OFFSET,
                                 HMAC_INTR_STATE_HMAC_DONE_BIT)) {
     icache_invalidate();
+    CHECK_DIF_OK(dif_sram_ctrl_wipe(&sram_ctrl_sec));
   }
 
   // Toggle GPIO pin to indicate we are out of max power consumption epoch.
@@ -1071,6 +1082,13 @@ static void max_power(void) {
   // ***************************************************************************
   // Check operation results.
   // ***************************************************************************
+  // Wait for the Secondary SRAM initialization to complete.
+  dif_sram_ctrl_status_bitfield_t sram_ctrl_sec_status;
+  do {
+    CHECK_DIF_OK(
+        dif_sram_ctrl_get_status(&sram_ctrl_sec, &sram_ctrl_sec_status));
+  } while (!(sram_ctrl_sec_status & kDifSramCtrlStatusInitDone));
+
   // Stop and check AES operation.
   CHECK_STATUS_OK(aes_stop());
   dif_aes_data_t aes_cipher_text;

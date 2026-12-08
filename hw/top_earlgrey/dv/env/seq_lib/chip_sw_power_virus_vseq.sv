@@ -166,6 +166,7 @@ class chip_sw_power_virus_vseq extends chip_sw_base_vseq;
     logic [2:0] hmac_fsm_state;
     logic [5:0] kmac_fsm_state;
     logic [6:0] otbn_fsm_state;
+    logic sram_ctrl_sec_init;
     logic [8:0] edn_0_fsm_state;
     logic [8:0] edn_1_fsm_state;
     logic [8:0] entropy_src_fsm_state;
@@ -183,6 +184,7 @@ class chip_sw_power_virus_vseq extends chip_sw_base_vseq;
     `_DV_PROBE_AND_CHECK_IDLE(hmac_fsm_state, 3'b000)
     `_DV_PROBE_AND_CHECK_IDLE(kmac_fsm_state, sha3_pkg::StIdle_sparse)
     `_DV_PROBE_AND_CHECK_IDLE(otbn_fsm_state, otbn_pkg::OtbnStartStopStateInitial)
+    `_DV_PROBE_AND_CHECK_IDLE(sram_ctrl_sec_init, 1'b0)
     `_DV_PROBE_AND_CHECK_IDLE(edn_0_fsm_state, edn_pkg::Idle)
     `_DV_PROBE_AND_CHECK_IDLE(edn_1_fsm_state, edn_pkg::Idle)
     `_DV_PROBE_AND_CHECK_IDLE(entropy_src_fsm_state, entropy_src_main_sm_pkg::Idle)
