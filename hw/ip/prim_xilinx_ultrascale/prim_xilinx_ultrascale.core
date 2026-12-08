@@ -25,6 +25,7 @@ filesets:
       - lowrisc:prim_generic:flop_2sync
       - lowrisc:prim_generic:rst_sync
       - lowrisc:prim_xilinx:flop_en
+      - lowrisc:prim_xilinx:mux2
       - lowrisc:prim_xilinx:pad_attr
       - lowrisc:prim_xilinx_ultrascale:pad_wrapper
       - lowrisc:prim_xilinx:ram_1p
@@ -57,6 +58,7 @@ mapping:
   "lowrisc:prim:flop_2sync"       : lowrisc:prim_generic:flop_2sync
   "lowrisc:prim:rst_sync"         : lowrisc:prim_generic:rst_sync
   "lowrisc:prim:flop_en"          : lowrisc:prim_xilinx:flop_en
+  "lowrisc:prim:mux2"             : lowrisc:prim_xilinx:mux2
   "lowrisc:prim:pad_attr"         : lowrisc:prim_xilinx:pad_attr
   "lowrisc:prim:pad_wrapper"      : lowrisc:prim_xilinx_ultrascale:pad_wrapper
   "lowrisc:prim:ram_1p"           : lowrisc:prim_xilinx:ram_1p
