@@ -20,33 +20,11 @@
 .equ HARDENED_BOOL_FALSE, 0x1d4
 
 /**
- * Perform the Fermat primality test.
+ * Store candidate `p - 1` (from `rsa_n`) Boolean-masked in `rsa_d0`, `rsa_d1`.
  *
- * This function calculates w^(p-1) mod p for some random witness w and a prime
- * candidate. If w is not divisble by p and p is prime, then w^(p-1) mod p = 1.
- * The only composite numbers that pass this test are pseudoprimes which need
- * be sieved out by an additional primality test (see miller_rabin_test).
- *
- * The test consists of a single exponentiation (i.e., one invocation of
- * `modexp`).
- *
- * @param[in] DMEM[rsa_n]: candidate prime p to check, with p = 3 mod 4.
- * @param[in]     x30: N, number of limbs of the prime
- * @param[in]     w31: all-zero
- * @param[out]     x2: result, 1 if w^(p-1) mod p else 0.
- *
- * This routine is constant-time.
- *
- * Clobbered registers: x2 to x26, x31
- *                      w2, w3, w4 to w[4+N-1], w24 to w30
- * Clobbered flag groups: FG0, FG1
+ * Returns with x8 = 2 and x9 = 3.
  */
-fermat_test:
-  # Load the Montgomery constants.
-  la  x16, rsa_n
-  la  x17, RR
-  jal x1, modload
-
+prepare_masked_pminus1:
   # Constant wide register pointers.
   li x8, 2
   li x9, 3
@@ -72,6 +50,35 @@ fermat_test:
   bn.lid  x8, 0(x12)
   bn.xor  w2, w2, w3
   bn.sid  x8, 0(x12)
+  ret
+
+/**
+ * Perform the Fermat primality test.
+ *
+ * This function calculates w^(p-1) mod p for some random witness w and a prime
+ * candidate. If w is not divisble by p and p is prime, then w^(p-1) mod p = 1.
+ * The only composite numbers that pass this test are pseudoprimes which need
+ * be sieved out by an additional primality test (see miller_rabin_test).
+ *
+ * The test consists of a single exponentiation (i.e., one invocation of
+ * `modexp`).
+ *
+ * @param[in] DMEM[rsa_n]: candidate prime p to check, with p = 3 mod 4.
+ * @param[in]     x30: N, number of limbs of the prime
+ * @param[in]     w31: all-zero
+ * @param[out]     x2: result, 1 if w^(p-1) mod p else 0.
+ *
+ * This routine is constant-time.
+ *
+ * Clobbered registers: x2 to x26, x31
+ *                      w2, w3, w4 to w[4+N-1], w24 to w30
+ * Clobbered flag groups: FG0, FG1
+ */
+fermat_test:
+  la  x16, rsa_n
+  la  x17, RR
+  jal x1, modload
+  jal x1, prepare_masked_pminus1
 
   # Generate a witness w as the exponentation base point.
   # dmem[r0] <= w
@@ -125,38 +132,10 @@ miller_rabin_test:
   # Reset the Miller-Rabin round counter.
   addi x28, x0, 0
 
-  # Load the Montgomery constants.
   la  x16, rsa_n
   la  x17, RR
   jal x1, modload
-
-  # Constant wide register pointers.
-  li x8, 2
-  li x9, 3
-
-  # Mask the prime candidate and move it to DMEM[d0], DMEM[d1].
-  # dmem[rsa_d0] <= p ^ m
-  # dmem[rsa_d1] <= m
-  la x12, rsa_n
-  la x13, rsa_d0
-  la x14, rsa_d1
-  loop x30, 6
-    bn.lid  x8, 0(x12++)
-    bn.wsrr w3, URND
-    bn.xor w2, w2, w3
-    bn.sid x8, 0(x13++)
-    bn.xor w31, w31, w31 # dummy instruction
-    bn.sid x9, 0(x14++)
-
-  # Since p is odd p-1 must be even, hence to have d0 XOR d1 = p-1, the first
-  # bit of the share d0 must be flipped.
-  # dmem[rsa_d0] <= (p-1) ^ m
-  # dmem[rsa_d1] <= m
-  la      x12, rsa_d0
-  bn.addi w3, w31, 1
-  bn.lid  x8, 0(x12)
-  bn.xor  w2, w2, w3
-  bn.sid  x8, 0(x12)
+  jal x1, prepare_masked_pminus1
 
   # Calculate (p-1)/2 by shifting the shares one position to the right.
   # dmem[rsa_d0] <= ((p-1) ^ m) >> 1
@@ -391,8 +370,7 @@ is_1:
 
   # w24 <= 2^256-1
   # w25 <= 2^256-1
-  bn.sub   w24, w24, w24
-  bn.not   w24, w24
+  bn.not   w24, w31
   bn.mov   w25, w24
 
   bn.addi w4, w31, 1
@@ -410,6 +388,7 @@ is_1:
     bn.cmp w2, w3, FG0
     bn.sel w24, w24, w31, FG0.Z
 
+_is_eq_epilogue:
   # Compare the result of the check to the "check passed" all-1s value.
   # FG0.Z <= (w24 == 2^256-1)
   bn.not w25, w31
@@ -446,8 +425,7 @@ is_pminus1:
 
   # w24 <= 2^256-1
   # w25 <= 2^256-1
-  bn.sub   w24, w24, w24
-  bn.not   w24, w24
+  bn.not   w24, w31
   bn.mov   w25, w24
 
   # Subtract 1 from the lowest word of p, which is results in p-1 since p is an
@@ -469,18 +447,7 @@ is_pminus1:
     bn.cmp w2, w3, FG0
     bn.sel w24, w24, w31, FG0.Z
 
-  # Compare the result of the check to the "check passed" all-1s value.
-  # FG0.Z <= (w24 == 2^256-1)
-  bn.not w25, w31
-  bn.cmp w25, w24
-
-  # Get the FG0.Z flag into a register.
-  # x2 <= CSRs[FG0] & 8 = FG0.Z << 3
-  csrrs x2, FG0, x0
-  andi  x2, x2, 8
-  srli  x2, x2, 3
-
-  ret
+  jal x0, _is_eq_epilogue
 
 /**
  * Check that an RSA modulus is composite and not a power of a prime.
