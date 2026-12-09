@@ -218,9 +218,9 @@ static const uint32_t kTestableGpiosMask[][kDtGpioCount] = {
     // would switch the selected TAP. Thus we have to ignore the GPIOs of
     // these pads. These GPIOs are on gpio1 pin 7 and 10.
     [kDeviceSimDV] = {0xffffffff, 0x1ffffb7f},
-    // gpio0: IOA0-8, IOB6-10
-    // gpio1: IOB11-12, IOC9-12, IOR0-7, IOR10-13.
-    [kDeviceSimVerilator] = {0xf81ff000, 0x1e7ff803},
+    // gpio0: IOA2-3, IOB6-10
+    // gpio1: IOB11-12, IOC10-12, IOR0-2, IOR5-7, IOR10-13
+    [kDeviceSimVerilator] = {0xf800c000, 0x1e73f003},
     // Only IOR6, IOR7, and IOR10 to IOR13 are available for use as GPIOs.
     // On the CW340 IOR6 faces the HyperDebug UART4 RX input.
     [kDeviceFpgaCw310] = {0, 0x1e600000},
