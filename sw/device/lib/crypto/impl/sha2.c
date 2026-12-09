@@ -195,6 +195,9 @@ otcrypto_status_t otcrypto_sha2_update(
 
   hmac_ctx_t *hmac_ctx = (hmac_ctx_t *)ctx->data;
   HARDENED_TRY(check_lengths(hmac_ctx));
+  OTCRYPTO_HEALTH_CHECK(hmac_ctx->digest_wordlen == kHmacSha256DigestWords
+                            ? kTestHashSha256Bit
+                            : kTestHashSha512Bit);
   return otcrypto_eval_exit(hmac_update(hmac_ctx, message));
 }
 
@@ -210,6 +213,9 @@ otcrypto_status_t otcrypto_sha2_final(otcrypto_sha2_context_t *ctx,
 
   hmac_ctx_t *hmac_ctx = (hmac_ctx_t *)ctx->data;
   HARDENED_TRY(check_lengths(hmac_ctx));
+  OTCRYPTO_HEALTH_CHECK(hmac_ctx->digest_wordlen == kHmacSha256DigestWords
+                            ? kTestHashSha256Bit
+                            : kTestHashSha512Bit);
 
   if (launderw(digest->len) != launderw(hmac_ctx->digest_wordlen)) {
     return OTCRYPTO_BAD_ARGS;

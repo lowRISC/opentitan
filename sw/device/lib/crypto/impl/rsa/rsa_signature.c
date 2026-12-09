@@ -282,7 +282,7 @@ status_t rsa_signature_verify_start(rsa_size_t size,
 
 status_t rsa_signature_verify_finalize(
     const otcrypto_hash_digest_t message_digest,
-    const rsa_signature_padding_t padding_mode,
+    const rsa_signature_padding_t padding_mode, size_t *num_words_out,
     hardened_bool_t *verification_result) {
   // Wait for OTBN to complete and get the size and key_mode for this verify.
   size_t num_words;
@@ -295,6 +295,9 @@ status_t rsa_signature_verify_finalize(
   uint32_t recovered_message[kRsa4096NumWords];
   HARDENED_TRY(
       rsa_modexp_finalize(kRsaModexpOpVerify, num_words, recovered_message));
+  if (num_words_out != NULL) {
+    *num_words_out = num_words;
+  }
   return encoded_message_verify(message_digest, padding_mode, recovered_message,
                                 num_words, verification_result);
 }
