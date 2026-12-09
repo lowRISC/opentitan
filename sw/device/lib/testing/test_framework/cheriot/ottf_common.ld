@@ -122,8 +122,30 @@ SECTIONS {
     *(.text)
     *(.text.*)
 
-    /* Ensure section end is word-aligned. */
-    . = ALIGN(4);
+    /**
+     * In CHERIoT, read-only data must live in this executable output
+     * section rather than in its own `.rodata` section.
+     *
+     * lld seems to relax accesses to be `pcc`-relative if the target's output
+     * section is executable, and otherwise `cgp`-relative from the midpoint of
+     * the target's output section.
+     *
+     * This means that if `.rodata` were placed in its own section
+     * that was not executable, lld would emit `cgp`-relative accesses from the
+     * middle of the `.rodata` section, but `cgp` points to the middle of the
+     * mutable globals and bss.
+     *
+     * If it were in the same section as mutable data, it could be mutated from
+     * `cgp`, need to be unnecessarily copied into SRAM.
+     */
+    . = ALIGN(8);
+    *(.srodata)
+    *(.srodata.*)
+    *(.rodata)
+    *(.rodata.*)
+
+    /* Ensure section end is capability-aligned. */
+    . = ALIGN(8);
   } > ottf_nvm
 
   /**
@@ -140,21 +162,7 @@ SECTIONS {
     _text_end = .;
   } > ottf_nvm
 
-  /**
-   * Read-only data section, containing all large compile-time constants, like
-   * strings.
-   */
-  .rodata : ALIGN(8) {
-    /**
-     * Small read-only data comes before regular read-only data for the same
-     * reasons as in the data section.
-     */
-    *(.srodata)
-    *(.srodata.*)
-    *(.rodata)
-    *(.rodata.*)
-
-  } > ottf_nvm
+  /* Read-only data is part of the `.text` output section, see above. */
 
   /**
    * Bounds and permissions for each static capability, to be materialised by
@@ -172,18 +180,9 @@ SECTIONS {
    * Standard mutable data section, at the bottom of RAM. This will be
    * initialized from the .idata section at runtime by the CRT.
    */
-  .data : ALIGN(8) {
+  .data : CAPALIGN {
     _data_start = .;
     _data_init_start = LOADADDR(.data);
-
-    /**
-     * This will get loaded into `gp`, and the linker will use that register for
-     * accessing data within [-2048,2047] of `__global_pointer$`.
-     *
-     * This is much cheaper (for small data) than materializing the
-     * address and loading from that (which will take one extra instruction).
-     */
-    __global_pointer$ = . + 2048;
 
     /* SRAM programs embedded in functional tests must come first. */
     *(.data.sram_program)
@@ -203,10 +202,34 @@ SECTIONS {
     *(.data)
     *(.data.*)
 
-    /* Ensure section end is word-aligned. */
-    . = ALIGN(4);
+    /* Ensure section end is capability-aligned. */
+    . = ALIGN(8);
     _data_end = .;
-    _data_init_end = LOADADDR(.data) + SIZEOF(.data);
+    _data_init_end = LOADADDR(.data) + (_data_end - _data_start);
+
+    /**
+     * The BSS is stored in the same output section as `.data`, as
+     * all globals are accessed through `cgp` which points to this section.
+     */
+    /**
+     * Standard BSS, zeroed at runtime by the CRT. It is in the SAME output
+     * section as `.data` because CHERIoT `cgp` is the midpoint of the output
+     * section holding the accessed symbol: all globals must share one. As a
+     * consequence the zeros of `.bss` also occupy NVM after the `.data` image.
+     */
+    _bss_start = .;
+
+    /**
+     * Small BSS comes before regular BSS for the same reasons as data.
+     */
+    *(.sbss)
+    *(.sbss.*)
+    *(.bss)
+    *(.bss.*)
+
+    /* Ensure section end is capability-aligned. */
+    . = ALIGN(8);
+    _bss_end = .;
 
     /**
      * This puts it in ram_main at runtime (for the VMA), but puts the section
@@ -218,25 +241,16 @@ SECTIONS {
      */
   } > ram_main AT> ottf_nvm :data_segment
 
+  _globals_size = SIZEOF(.data);
+
   /**
-   * Standard BSS section. This will be zeroed at runtime by the CRT.
+   * TODO: Document, requires LLVM Toolchain update.
    */
-  .bss : ALIGN(8) {
-    _bss_start = .;
-
-    /**
-     * Small BSS comes before regular BSS for the same reasons as in the data
-     * section.
-     */
-    *(.sbss)
-    *(.sbss.*)
-    *(.bss)
-    *(.bss.*)
-
-    /* Ensure section end is word-aligned. */
-    . = ALIGN(4);
-    _bss_end = .;
-  } > ram_main
+  .got (NOLOAD) : ALIGN(8) {
+    _got_start = .;
+    *(.got)
+    _got_end = .;
+  } > ram_main :freertos_segment
 
   /**
    * FreeRTOS heap (for OTTF).
