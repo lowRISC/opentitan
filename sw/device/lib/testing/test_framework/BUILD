@@ -226,14 +226,21 @@ cc_library(
         "//sw/device/lib/base:macros",
         "//sw/device/lib/coverage:api_asm",
         "//sw/device/lib/coverage:ottf_runtime",
-        "//sw/device/lib/crt",
         "//sw/device/lib/dif:rstmgr",
         "//sw/device/lib/dif:rv_plic",
         "//sw/device/lib/runtime:hart",
         "//sw/device/lib/runtime:ibex",
         "//sw/device/lib/runtime:log",
         "//sw/device/silicon_creator/lib/base:static_critical",
-    ],
+    ] + select({
+        "//toolchain:isa_cheriot": [
+            "//hw/top:rv_core_ibex_c_regs",
+            "//hw/top:sram_ctrl_c_regs",
+            "//sw/device/lib/base:multibits",
+            "//sw/device/lib/crt_cheriot:crt",
+        ],
+        "//conditions:default": ["//sw/device/lib/crt"],
+    }),
 )
 
 cc_library(
