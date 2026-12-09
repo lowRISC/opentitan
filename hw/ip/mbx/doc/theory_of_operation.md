@@ -326,13 +326,14 @@ The Inbox handler writes each DWORD of a request into the Inbox memory.
 The first DWORD goes to [`INBOUND_BASE_ADDRESS`](registers.md#inbound_base_address) and each next one to the following address, which [`INBOUND_WRITE_PTR`](registers.md#inbound_write_ptr) holds during the request.
 The handler stores no data.
 The DWORD of a `WDATA` write waits in the `WDATA` register until the arbiter has sent it to the SRAM, and the mailbox accepts the next `WDATA` write only then.
+A DWORD that waits in the `WDATA` register when an error or a SoC abort happens is still sent to the SRAM.
 A `WDATA` write while the next address is beyond [`INBOUND_LIMIT_ADDRESS`](registers.md#inbound_limit_address) writes nothing, sets the error bit and raises `mbx_error`.
 After a write of 1 to GO, the handler sets BUSY and waits until no SRAM access is outstanding, then raises `mbx_ready`.
 
 ### Outbox Handler
 
 The Outbox handler reads the response from the Outbox memory, one DWORD ahead of the requester.
-A non-zero write to [`OUTBOUND_OBJECT_SIZE`](registers.md#outbound_object_size) while the handler is idle starts the read of the first DWORD at [`OUTBOUND_BASE_ADDRESS`](registers.md#outbound_base_address).
+A non-zero write to [`OUTBOUND_OBJECT_SIZE`](registers.md#outbound_object_size) while the handler is idle and the address ranges are valid starts the read of the first DWORD at [`OUTBOUND_BASE_ADDRESS`](registers.md#outbound_base_address).
 When that DWORD returns, the handler holds it for `RDATA` and sets READY.
 Each `RDATA` write from the requester starts the read of the next DWORD, and the next access to `RDATA` waits until that DWORD returns.
 The `RDATA` write that acknowledges the final DWORD reads nothing and clears READY and BUSY.

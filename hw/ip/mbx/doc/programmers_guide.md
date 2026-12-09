@@ -57,6 +57,8 @@ When the RoT firmware has performed the requested operation it is required to pr
 The firmware shall write the response message into the Outbox memory starting at the address specified in [`outbound_base_address`](registers.md#outbound_base_address), and shall then specify the number of DWORDs of message data by writing a non-zero value to the [`outbound_object_size`](registers.md#outbound_object_size) register.
 This register permits the sending of responses that are up to 1024 DWORDs in length for a maximum size of 4 KiB.
 A write of 0 starts no transfer.
+A write while the address ranges are not valid, while the `error` bit of [`soc_status`](registers.md#soc_status) is set or while a SoC abort waits for its acknowledgement starts no transfer either.
+Once a write has started a response, the firmware must not write [`outbound_object_size`](registers.md#outbound_object_size) again during that response.
 
 The firmware must not write a size above 1024, nor one that makes the response reach beyond [`outbound_limit_address`](registers.md#outbound_limit_address).
 The mailbox checks neither.
@@ -68,8 +70,16 @@ A SoC abort and its acknowledgement, or a firmware-initiated reset, end such a t
 The RoT firmware signals an error to the SoC side, for example when it cannot respond to a request, by writing 1 to the `error` bit of the [`control`](registers.md#control) register.
 This sets the `error` bit of [`soc_status`](registers.md#soc_status), but does not raise the `mbx_error` interrupt.
 The mailbox sets the same bit and raises `mbx_error` when the SoC side writes `WDATA` with the Inbox full.
-An error clears READY.
+An error clears READY and leaves BUSY as it was.
 Until a SoC abort or a firmware-initiated reset clears the `error` bit, the mailbox ignores `WDATA` writes and GO, also while BUSY is clear.
+
+On the clock edge of an error:
+
+- GO is ignored.
+- A `WDATA` write accepted on that edge is ignored, also when the Inbox is full.
+- A first DWORD of a response that returns from the SRAM does not set READY.
+- A request whose last SRAM write completes on that edge does not raise `mbx_ready`.
+- The `RDATA` write that acknowledges the final DWORD still clears BUSY.
 
 An error response from the SRAM to a read or a write of the mailbox raises the `recov_fault` alert, and has no other effect.
 The transfer goes on, the data of a read error response is returned through `RDATA` like any other DWORD, and the `error` bit stays clear.
@@ -82,6 +92,12 @@ Setting the `abort` bit of the [`soc_control`](registers.md#soc_control) registe
 The SoC abort also sets BUSY and clears READY, the `error` bit and `doe_async_msg_status`, and BUSY stays set until the RoT firmware acknowledges the abort.
 
 The RoT firmware should then clear the `abort` indicator via its [`control`](registers.md#control) register on the RoT side and initiate any recovery procedures.
+
+On the clock edge of a SoC abort:
+
+- A [`control`](registers.md#control) write of 1 to `error` or to `sys_async_msg` has no effect.
+- A first DWORD of a response that returns from the SRAM sets neither READY nor `doe_intr_status`.
+- A request whose last SRAM write completes on that edge does not raise `mbx_ready`.
 
 ## Firmware-initiated reset
 
@@ -104,3 +120,4 @@ The SoC side receives no interrupt for it.
 
 The clear of [`intr_state`](registers.md#intr_state) wins over a set on the same clock edge, so an Inbox overflow error on that edge is lost.
 A SoC abort on that edge is lost too: the `abort` bit stays clear and `mbx_abort` is not raised.
+A `WDATA` write accepted on that edge is taken after the reset, and starts a new request if the address ranges are valid.

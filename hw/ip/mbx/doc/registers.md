@@ -122,6 +122,7 @@ DOE mailbox control register visible to OpenTitan
 ### CONTROL . sys_async_msg
 Write 1 to signal an asynchronous message to the requester, which sets SOC_STATUS.doe_async_msg_status.
 The write has no effect while the requester has not set SOC_CONTROL.doe_async_msg_en.
+A SOC_CONTROL write on the same clock edge changes the enable only after this write.
 Write 0 to withdraw the message, which clears SOC_STATUS.doe_async_msg_status.
 Every write to this register writes this bit, so a write that sets error also withdraws a pending message unless it writes 1 here.
 
@@ -292,9 +293,8 @@ DWORD location. The lower 2 bits are ignored.
 
 ## OUTBOUND_READ_PTR
 Read pointer for the next outbound DWORD read.
-Pointer is initialized to the Outbox memory base address before the start of an outgoing
-object transfer. Outbox handler maintains the updated pointer as data DWORDs are read
-from the DOE instance by the requester.
+A non-zero write to OUTBOUND_OBJECT_SIZE that starts a response loads it with the Outbox memory base address.
+During the response it holds the address of the next DWORD read from the Outbox memory, one DWORD ahead of the DWORD that RDATA returns.
 Between transfers its value is undefined, and firmware must not use it.
 This pointer is 4-byte aligned; the lower 2 bits are always zero.
 - Offset: `0x34`
@@ -318,6 +318,8 @@ Note that this size specifies the number of DWORDs (32 bits).
 Maximum size supported by any OT DOE instance is 1024 DWORDs.
 Firmware must not write a larger size, and a write of 0 starts no transfer.
 The hardware decrements it for each DWORD it reads from the outbound memory, and a firmware-initiated reset clears it.
+A write while ADDRESS_RANGE_VALID is clear, while SOC_STATUS.error is set or while a SoC abort waits for its acknowledgement starts no transfer.
+Firmware must not write it again during a response.
 - Offset: `0x38`
 - Reset default: `0x0`
 - Reset mask: `0x7ff`
@@ -402,7 +404,7 @@ DOE mailbox control register.
 ### SOC_CONTROL . go
 A write of 1 to this bit indicates to the DOE instance that it can start consuming the data object transferred through the DOE Write Data Mailbox register.
 Zero-length requests are not supported: a write of 1 before any DWORD has been written is ignored, busy stays clear and the RoT firmware is not notified.
-A write of 1 while busy is Set is ignored.
+A write of 1 while busy is Set is ignored, and so is a write of 1 together with abort or on the clock edge of an error.
 
 ### SOC_CONTROL . doe_async_msg_en
 If DOE Async Message Support is Set, this bit, when Set, enables the use of the DOE Async Message mechanism.
@@ -417,6 +419,7 @@ It reads 0 and cannot be set while the DoeIrqSupport parameter is 0.
 ### SOC_CONTROL . abort
 A write of 1 to this bit causes all data object transfer operations associated with this DOE instance to be aborted.
 It sets busy, clears ready, error and doe_async_msg_status, and raises the mbx_abort interrupt to the RoT firmware unless an abort already waits for its acknowledgement.
+A write of 1 to CONTROL.error or CONTROL.sys_async_msg on the same clock edge has no effect.
 
 ## SOC_STATUS
 DOE mailbox status register
@@ -469,6 +472,7 @@ When Set, this bit indicates the DOE instance is temporarily unable to receive a
 This bit is also set by the DOE instance when processing an abort command and remains set until abort handling is complete.
 It reads 1 until the RoT firmware declares the address ranges valid.
 It is set when the requester writes Go, and clears, together with ready, when the requester writes RDATA to acknowledge the final DWORD of the response.
+An error leaves it as it was.
 A firmware-initiated reset clears it while the address ranges are valid.
 
 ## WDATA
