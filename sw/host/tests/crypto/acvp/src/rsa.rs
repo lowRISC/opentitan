@@ -240,8 +240,9 @@ fn hash_digest_bytes(hashing: usize) -> usize {
 /// Returns the (hashing, padding) IDs for a test group, or `None` (after
 /// logging a warning) if the firmware/cryptolib cannot run the group.
 ///
-/// The cryptolib only supports PSS with SHA-2, MGF1, and a salt length equal to
-/// the digest length, so SHA-3 or other PSS parameters cannot be tested.
+/// The approved `otcrypto_rsa_hash_*_final` APIs only accept SHA-2 via
+/// `otcrypto_hash_init` (and PSS additionally requires MGF1 with a salt length
+/// equal to the digest length), so SHA-3 or other PSS parameters are skipped.
 fn group_params(
     tg_id: usize,
     hash_alg: &str,
@@ -253,15 +254,17 @@ fn group_params(
         log::warn!("Skipping tg_id {tg_id}: unsupported hashAlg {hash_alg}");
         return None;
     };
+    if matches!(
+        hashing,
+        HASH_SHA3_224 | HASH_SHA3_256 | HASH_SHA3_384 | HASH_SHA3_512
+    ) {
+        log::warn!(
+            "Skipping tg_id {tg_id}: RSA with {hash_alg} is not supported by approved hash_*_final APIs"
+        );
+        return None;
+    }
     let padding = map_padding(sig_type);
     if padding == PADDING_PSS {
-        if matches!(
-            hashing,
-            HASH_SHA3_224 | HASH_SHA3_256 | HASH_SHA3_384 | HASH_SHA3_512
-        ) {
-            log::warn!("Skipping tg_id {tg_id}: RSA-PSS with {hash_alg} is not supported");
-            return None;
-        }
         if let Some(mgf) = mask_function
             && !mgf.eq_ignore_ascii_case("mgf1")
         {
@@ -338,7 +341,7 @@ fn run_rsa_verify_case(
     sig_array.try_extend_from_slice(&sig)?;
 
     CryptotestCommand::Rsa.send(spi_console)?;
-    RsaSubcommand::RsaVerify.send(spi_console)?;
+    RsaSubcommand::RsaHashVerify.send(spi_console)?;
 
     CryptotestRsaVerify {
         padding,
@@ -515,7 +518,7 @@ fn run_rsa_sign_case(
     let label_array = arrayvec::ArrayVec::<u8, RSA_MAX_MSG_BYTES>::new();
 
     CryptotestCommand::Rsa.send(spi_console)?;
-    RsaSubcommand::RsaSign.send(spi_console)?;
+    RsaSubcommand::RsaHashSignVerify.send(spi_console)?;
 
     CryptotestRsaSign {
         msg: msg_array.clone(),
@@ -541,7 +544,7 @@ fn run_rsa_sign_case(
     sig_array.try_extend_from_slice(&sig_le)?;
 
     CryptotestCommand::Rsa.send(spi_console)?;
-    RsaSubcommand::RsaVerify.send(spi_console)?;
+    RsaSubcommand::RsaHashVerify.send(spi_console)?;
 
     CryptotestRsaVerify {
         msg: msg_array,

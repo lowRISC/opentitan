@@ -398,7 +398,7 @@ status_t handle_rsa_decrypt(ujson_t *uj) {
   return OK_STATUS();
 }
 
-status_t handle_rsa_sign(ujson_t *uj) {
+static status_t rsa_sign_common(ujson_t *uj, bool use_hash_sign_verify) {
   cryptotest_rsa_sign_t uj_input;
   TRY(ujson_deserialize_cryptotest_rsa_sign_t(uj, &uj_input));
 
@@ -466,27 +466,40 @@ status_t handle_rsa_sign(ujson_t *uj) {
   TRY(otcrypto_rsa_private_key_from_exponents(rsa_size, &modulus, &d_share0,
                                               &d_share1, &private_key));
 
-  // Copy the message into the buffer.
-  uint8_t msg[uj_input.msg_len];
-  memcpy(msg, uj_input.msg, uj_input.msg_len);
   otcrypto_const_byte_buf_t msg_buf =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, msg, uj_input.msg_len);
-
-  // Buffer to store the digest.
-  uint32_t msg_digest_data[hash_digest_words];
-  otcrypto_hash_digest_t msg_digest = {
-      .data = msg_digest_data,
-      .len = ARRAYSIZE(msg_digest_data),
-      .mode = hash_mode,
-  };
-
-  TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
+      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t,
+                        (const uint8_t *)uj_input.msg, uj_input.msg_len);
 
   uint32_t sig_buf[rsa_num_words];
   otcrypto_word32_buf_t sig =
       OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, sig_buf, rsa_num_words);
 
-  TRY(otcrypto_rsa_sign(&private_key, msg_digest, padding_mode, &sig));
+  if (use_hash_sign_verify) {
+    uint32_t public_key_data[rsa_num_words];
+    otcrypto_unblinded_key_t public_key = {
+        .key_mode = key_mode,
+        .key_length = n_bytes,
+        .key = public_key_data,
+    };
+    TRY(otcrypto_rsa_public_key_construct(rsa_size, &modulus, &public_key));
+
+    otcrypto_hash_context_t ctx;
+    TRY(otcrypto_hash_init(&ctx, hash_mode));
+    TRY(otcrypto_hash_update(&ctx, &msg_buf));
+    TRY(otcrypto_rsa_hash_sign_verify_final(&private_key, &public_key, &ctx,
+                                            padding_mode, &sig));
+  } else {
+    // Buffer to store the digest.
+    uint32_t msg_digest_data[hash_digest_words];
+    otcrypto_hash_digest_t msg_digest = {
+        .data = msg_digest_data,
+        .len = ARRAYSIZE(msg_digest_data),
+        .mode = hash_mode,
+    };
+
+    TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
+    TRY(otcrypto_rsa_sign(&private_key, msg_digest, padding_mode, &sig));
+  }
 
   // Return signature back to the host.
   cryptotest_rsa_sign_resp_t uj_output;
@@ -498,7 +511,7 @@ status_t handle_rsa_sign(ujson_t *uj) {
   return OK_STATUS();
 }
 
-status_t handle_rsa_verify(ujson_t *uj) {
+static status_t rsa_verify_common(ujson_t *uj, bool use_hash_verify) {
   cryptotest_rsa_verify_t uj_input;
   TRY(ujson_deserialize_cryptotest_rsa_verify_t(uj, &uj_input));
 
@@ -547,25 +560,35 @@ status_t handle_rsa_verify(ujson_t *uj) {
   otcrypto_const_word32_buf_t sig =
       OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, sig_buf, sig_num_words);
 
-  // Copy the message into the buffer.
-  uint8_t msg[uj_input.msg_len];
-  memcpy(msg, uj_input.msg, uj_input.msg_len);
   otcrypto_const_byte_buf_t msg_buf =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, msg, uj_input.msg_len);
+      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t,
+                        (const uint8_t *)uj_input.msg, uj_input.msg_len);
 
-  // Buffer to store the digest.
-  uint32_t msg_digest_data[hash_digest_words];
-  otcrypto_hash_digest_t msg_digest = {
-      .data = msg_digest_data,
-      .len = ARRAYSIZE(msg_digest_data),
-      .mode = hash_mode,
-  };
+  hardened_bool_t verification_result = kHardenedBoolFalse;
+  otcrypto_status_t status;
+  if (use_hash_verify) {
+    otcrypto_hash_context_t ctx;
+    status = otcrypto_hash_init(&ctx, hash_mode);
+    if (status.value == kOtcryptoStatusValueOk) {
+      status = otcrypto_hash_update(&ctx, &msg_buf);
+    }
+    if (status.value == kOtcryptoStatusValueOk) {
+      status = otcrypto_rsa_hash_verify_final(&public_key, &ctx, padding_mode,
+                                              &sig, &verification_result);
+    }
+  } else {
+    // Buffer to store the digest.
+    uint32_t msg_digest_data[hash_digest_words];
+    otcrypto_hash_digest_t msg_digest = {
+        .data = msg_digest_data,
+        .len = ARRAYSIZE(msg_digest_data),
+        .mode = hash_mode,
+    };
 
-  TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
-
-  hardened_bool_t verification_result;
-  otcrypto_status_t status = otcrypto_rsa_verify(
-      &public_key, msg_digest, padding_mode, &sig, &verification_result);
+    TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
+    status = otcrypto_rsa_verify(&public_key, msg_digest, padding_mode, &sig,
+                                 &verification_result);
+  }
 
   // Return verification result back to host.
   cryptotest_rsa_verify_resp_t uj_output;
@@ -578,6 +601,18 @@ status_t handle_rsa_verify(ujson_t *uj) {
 
   RESP_OK(ujson_serialize_cryptotest_rsa_verify_resp_t, uj, &uj_output);
   return OK_STATUS();
+}
+
+status_t handle_rsa_sign(ujson_t *uj) { return rsa_sign_common(uj, false); }
+
+status_t handle_rsa_verify(ujson_t *uj) { return rsa_verify_common(uj, false); }
+
+status_t handle_rsa_hash_sign_verify(ujson_t *uj) {
+  return rsa_sign_common(uj, true);
+}
+
+status_t handle_rsa_hash_verify(ujson_t *uj) {
+  return rsa_verify_common(uj, true);
 }
 
 status_t handle_rsa_keygen_check(ujson_t *uj) {
@@ -838,6 +873,10 @@ status_t handle_rsa(ujson_t *uj) {
       return handle_rsa_sign(uj);
     case kRsaSubcommandRsaVerify:
       return handle_rsa_verify(uj);
+    case kRsaSubcommandRsaHashSignVerify:
+      return handle_rsa_hash_sign_verify(uj);
+    case kRsaSubcommandRsaHashVerify:
+      return handle_rsa_hash_verify(uj);
     case kRsaSubcommandRsaKeygenCheck:
       return handle_rsa_keygen_check(uj);
     case kRsaSubcommandRsaKeygen:

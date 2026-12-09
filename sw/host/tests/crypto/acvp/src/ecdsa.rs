@@ -12,9 +12,8 @@ use std::time::Duration;
 use cryptotest_commands::commands::CryptotestCommand;
 use cryptotest_commands::ecdsa_commands::{
     CryptotestEcdsaCoordinate, CryptotestEcdsaCurve, CryptotestEcdsaHashAlg,
-    CryptotestEcdsaHashDigest, CryptotestEcdsaKeygenResp, CryptotestEcdsaMessage,
-    CryptotestEcdsaOperation, CryptotestEcdsaPrivateKey, CryptotestEcdsaSignature,
-    CryptotestEcdsaVerifyOutput,
+    CryptotestEcdsaKeygenResp, CryptotestEcdsaMessage, CryptotestEcdsaOperation,
+    CryptotestEcdsaPrivateKey, CryptotestEcdsaSignature, CryptotestEcdsaVerifyOutput,
 };
 
 use opentitanlib::console::spi::SpiConsoleDevice;
@@ -104,6 +103,28 @@ fn map_curve(curve: &str) -> Result<CryptotestEcdsaCurve> {
     }
 }
 
+/// Returns the `(curve, hash_alg)` pair if supported by the approved
+/// `otcrypto_ecdsa_p{256,384}_hash_{sign_,}verify_final` APIs, or `None`
+/// (after logging a warning) when a SHA-3 or mismatched digest size is used.
+fn group_params(
+    tg_id: usize,
+    curve: &str,
+    hash_alg: &str,
+) -> Result<Option<(CryptotestEcdsaCurve, CryptotestEcdsaHashAlg)>> {
+    let c = map_curve(curve)?;
+    let h = map_hash_alg(hash_alg)?;
+    match (&c, &h) {
+        (CryptotestEcdsaCurve::P256, CryptotestEcdsaHashAlg::Sha256)
+        | (CryptotestEcdsaCurve::P384, CryptotestEcdsaHashAlg::Sha384) => Ok(Some((c, h))),
+        _ => {
+            log::warn!(
+                "Skipping tg_id {tg_id}: {curve} with {hash_alg} is not supported by approved hash_*_final APIs"
+            );
+            Ok(None)
+        }
+    }
+}
+
 fn run_ecdsa_verify_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
@@ -113,21 +134,6 @@ fn run_ecdsa_verify_case(
 ) -> Result<EcdsaResultCase> {
     let msg = Vec::<u8>::from_hex(&tc.message)?;
 
-    // Step 1: hash the raw message on device.
-    CryptotestCommand::Ecdsa.send(spi_console)?;
-    CryptotestEcdsaOperation::Hash.send(spi_console)?;
-    map_hash_alg(hash_alg)?.send(spi_console)?;
-    CryptotestEcdsaMessage {
-        input: ArrayVec::try_from(msg.as_slice())
-            .map_err(|_| std::io::Error::other("ECDSA message too large"))?,
-        input_len: msg.len(),
-    }
-    .send(spi_console)?;
-
-    let hash_resp = CryptotestEcdsaHashDigest::recv(spi_console, timeout, false, false)?;
-    let digest = &hash_resp.digest.as_slice()[..hash_resp.digest_len];
-
-    // Step 2: verify the signature against the digest.
     // ACVP vectors encode qx, qy, r, s as big-endian zero-padded hex;
     // the device expects little-endian byte arrays.
     let mut qx = Vec::<u8>::from_hex(&tc.qx)?;
@@ -140,14 +146,14 @@ fn run_ecdsa_verify_case(
     s.reverse();
 
     CryptotestCommand::Ecdsa.send(spi_console)?;
-    CryptotestEcdsaOperation::Verify.send(spi_console)?;
+    CryptotestEcdsaOperation::HashVerify.send(spi_console)?;
     map_hash_alg(hash_alg)?.send(spi_console)?;
     map_curve(curve)?.send(spi_console)?;
 
     CryptotestEcdsaMessage {
-        input: ArrayVec::try_from(digest)
-            .map_err(|_| std::io::Error::other("ECDSA digest too large for message buffer"))?,
-        input_len: digest.len(),
+        input: ArrayVec::try_from(msg.as_slice())
+            .map_err(|_| std::io::Error::other("ECDSA message too large"))?,
+        input_len: msg.len(),
     }
     .send(spi_console)?;
 
@@ -210,12 +216,13 @@ fn run_ecdsa_group(
     tg: &EcdsaTestGroup,
     skip_stride: usize,
     start_offset: usize,
-) -> Result<EcdsaResultGroup> {
+) -> Result<Option<EcdsaResultGroup>> {
     log::info!("tg_id: {}", tg.tg_id);
 
-    // Validate algorithm and curve up front so we fail fast on unsupported configs.
-    map_hash_alg(&tg.hash_alg)?;
-    map_curve(&tg.curve)?;
+    // Validate algorithm and curve up front; skip SHA-3 or mismatched sizes.
+    if group_params(tg.tg_id, &tg.curve, &tg.hash_alg)?.is_none() {
+        return Ok(None);
+    }
 
     let stride = min(skip_stride, tg.tests.len());
     let offset = if stride > 0 { start_offset % stride } else { 0 };
@@ -236,10 +243,10 @@ fn run_ecdsa_group(
         )?);
     }
 
-    Ok(EcdsaResultGroup {
+    Ok(Some(EcdsaResultGroup {
         tg_id: tg.tg_id,
         tests: result_cases,
-    })
+    }))
 }
 
 pub fn run_ecdsa_vector_set(
@@ -263,7 +270,7 @@ pub fn run_ecdsa_vector_set(
 
     let mut result_groups = Vec::with_capacity(vs.test_groups.len());
     for tg in &vs.test_groups {
-        result_groups.push(run_ecdsa_group(
+        result_groups.extend(run_ecdsa_group(
             timeout,
             spi_console,
             tg,
@@ -374,7 +381,9 @@ fn run_ecdsa_keygen(
     Ok((qx, qy, d0, d1, d))
 }
 
-// Runs Hash then Sign for one sigGen test case. Returns (r_be_hex, s_be_hex).
+// Runs HashSign for one sigGen test case using the approved
+// `otcrypto_ecdsa_p{256,384}_hash_sign_verify_final` APIs.
+// Returns (r_be_hex, s_be_hex).
 #[allow(clippy::too_many_arguments)]
 fn run_ecdsa_sign_case(
     timeout: Duration,
@@ -389,30 +398,15 @@ fn run_ecdsa_sign_case(
 ) -> Result<EcdsaSignGenResultCase> {
     let msg = Vec::<u8>::from_hex(&tc.message)?;
 
-    // Step 1: hash the message on device.
     CryptotestCommand::Ecdsa.send(spi_console)?;
-    CryptotestEcdsaOperation::Hash.send(spi_console)?;
-    map_hash_alg(hash_alg)?.send(spi_console)?;
-    CryptotestEcdsaMessage {
-        input: arrayvec::ArrayVec::try_from(msg.as_slice())
-            .map_err(|_| std::io::Error::other("ECDSA message too large"))?,
-        input_len: msg.len(),
-    }
-    .send(spi_console)?;
-
-    let hash_resp = CryptotestEcdsaHashDigest::recv(spi_console, timeout, false, false)?;
-    let digest = &hash_resp.digest.as_slice()[..hash_resp.digest_len];
-
-    // Step 2: sign the digest with the key from keygen.
-    CryptotestCommand::Ecdsa.send(spi_console)?;
-    CryptotestEcdsaOperation::Sign.send(spi_console)?;
+    CryptotestEcdsaOperation::HashSign.send(spi_console)?;
     map_hash_alg(hash_alg)?.send(spi_console)?;
     map_curve(curve)?.send(spi_console)?;
 
     CryptotestEcdsaMessage {
-        input: arrayvec::ArrayVec::try_from(digest)
-            .map_err(|_| std::io::Error::other("ECDSA digest too large for message buffer"))?,
-        input_len: digest.len(),
+        input: arrayvec::ArrayVec::try_from(msg.as_slice())
+            .map_err(|_| std::io::Error::other("ECDSA message too large"))?,
+        input_len: msg.len(),
     }
     .send(spi_console)?;
 
@@ -470,11 +464,12 @@ fn run_ecdsa_siggen_group(
     tg: &EcdsaSignGenTestGroup,
     skip_stride: usize,
     start_offset: usize,
-) -> Result<EcdsaSignGenResultGroup> {
+) -> Result<Option<EcdsaSignGenResultGroup>> {
     log::info!("tg_id: {}", tg.tg_id);
 
-    map_hash_alg(&tg.hash_alg)?;
-    map_curve(&tg.curve)?;
+    if group_params(tg.tg_id, &tg.curve, &tg.hash_alg)?.is_none() {
+        return Ok(None);
+    }
 
     // One key per group; all test cases share it.
     let (qx_le, qy_le, d0_le, d1_le, _d_le) = run_ecdsa_keygen(timeout, spi_console, &tg.curve)?;
@@ -509,12 +504,12 @@ fn run_ecdsa_siggen_group(
         )?);
     }
 
-    Ok(EcdsaSignGenResultGroup {
+    Ok(Some(EcdsaSignGenResultGroup {
         tg_id: tg.tg_id,
         qx: qx_hex,
         qy: qy_hex,
         tests: result_cases,
-    })
+    }))
 }
 
 pub fn run_ecdsa_siggen_vector_set(
@@ -538,7 +533,7 @@ pub fn run_ecdsa_siggen_vector_set(
 
     let mut result_groups = Vec::with_capacity(vs.test_groups.len());
     for tg in &vs.test_groups {
-        result_groups.push(run_ecdsa_siggen_group(
+        result_groups.extend(run_ecdsa_siggen_group(
             timeout,
             spi_console,
             tg,

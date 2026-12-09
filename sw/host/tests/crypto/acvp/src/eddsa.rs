@@ -23,6 +23,7 @@ use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
 const ED25519_PRIVATE_KEY_BYTES: usize = 32;
+const ED25519_PUBLIC_KEY_BYTES: usize = 32;
 
 // sigVer test case - all three payload fields are required.
 // Making them non-optional lets serde distinguish sigVer vectors (which have
@@ -438,26 +439,34 @@ pub fn run_eddsa_keygen_vector_set(
 
 // Signature Generation
 
-// Signs `tc.message` using the provided 32-byte seed (sent as d0; d1 = zeros).
-// Returns the result case and the derived public key bytes (in ACVP byte order).
+// Signs `tc.message` using the provided 32-byte seed (sent as d0; d1 = zeros)
+// and public key via `SignVerify` (`otcrypto_ed25519_sign_verify`).
 fn run_eddsa_sign_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
     seed: &[u8; ED25519_PRIVATE_KEY_BYTES],
+    pubkey: &[u8; ED25519_PUBLIC_KEY_BYTES],
     pre_hash: bool,
     tc: &EddsaSignGenTestCase,
-) -> Result<(EddsaSignGenResultCase, Vec<u8>)> {
+) -> Result<EddsaSignGenResultCase> {
     let sign_mode = eddsa_sign_mode(pre_hash, tc.tc_id, &tc.context)?;
     let msg = Vec::<u8>::from_hex(&tc.message)?;
 
     CryptotestCommand::Ed25519.send(spi_console)?;
-    CryptotestEd25519Operation::Sign.send(spi_console)?;
+    CryptotestEd25519Operation::SignVerify.send(spi_console)?;
     sign_mode.send(spi_console)?;
 
     CryptotestEd25519Message {
         input: ArrayVec::try_from(msg.as_slice())
             .map_err(|_| std::io::Error::other("Ed25519 message too large"))?,
         input_len: msg.len(),
+    }
+    .send(spi_console)?;
+
+    CryptotestEd25519PublicKey {
+        public_key: ArrayVec::try_from(pubkey.as_slice())
+            .map_err(|_| std::io::Error::other("Ed25519 public key too large"))?,
+        public_key_len: pubkey.len(),
     }
     .send(spi_console)?;
 
@@ -476,30 +485,31 @@ fn run_eddsa_sign_case(
     let sig_len = resp.signature_len;
     let sig_bytes = resp.signature.as_slice()[..sig_len].to_vec();
 
-    let pk_len = resp.public_key_len;
-    let pk_bytes = resp.public_key.as_slice()[..pk_len].to_vec();
-
-    Ok((
-        EddsaSignGenResultCase {
-            tc_id: tc.tc_id,
-            signature: hex::encode_upper(&sig_bytes),
-        },
-        pk_bytes,
-    ))
+    Ok(EddsaSignGenResultCase {
+        tc_id: tc.tc_id,
+        signature: hex::encode_upper(&sig_bytes),
+    })
 }
 
 // Generates an Ed25519 key pair on the device (otcrypto_ed25519_keygen, seed
-// drawn from the device DRBG) and returns the seed.
-fn device_ed25519_seed(
+// drawn from the device DRBG) and returns `(seed, pubkey)`.
+fn device_ed25519_keypair(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
-) -> Result<[u8; ED25519_PRIVATE_KEY_BYTES]> {
+) -> Result<(
+    [u8; ED25519_PRIVATE_KEY_BYTES],
+    [u8; ED25519_PUBLIC_KEY_BYTES],
+)> {
     CryptotestCommand::Ed25519.send(spi_console)?;
     CryptotestEd25519Operation::KeyGen.send(spi_console)?;
     let resp = CryptotestEd25519KeygenResp::recv(spi_console, timeout, false, false)?;
-    resp.d.as_slice()[..resp.d_len]
+    let seed: [u8; ED25519_PRIVATE_KEY_BYTES] = resp.d.as_slice()[..resp.d_len]
         .try_into()
-        .map_err(|_| std::io::Error::other("Ed25519 keygen returned unexpected seed length").into())
+        .map_err(|_| std::io::Error::other("Ed25519 keygen returned unexpected seed length"))?;
+    let pubkey: [u8; ED25519_PUBLIC_KEY_BYTES] = resp.q.as_slice()[..resp.q_len]
+        .try_into()
+        .map_err(|_| std::io::Error::other("Ed25519 keygen returned unexpected key length"))?;
+    Ok((seed, pubkey))
 }
 
 fn run_eddsa_siggen_group(
@@ -513,13 +523,13 @@ fn run_eddsa_siggen_group(
 
     // Generate this group's key pair on the device.
     // All test cases within the group share the same key.
-    let seed = device_ed25519_seed(timeout, spi_console)?;
+    let (seed, pubkey) = device_ed25519_keypair(timeout, spi_console)?;
+    let q_hex = hex::encode_upper(&pubkey);
 
     let stride = min(skip_stride, tg.tests.len());
     let offset = if stride > 0 { start_offset % stride } else { 0 };
     log::info!("Tests options: skip_stride: {}, offset: {}", stride, offset);
 
-    let mut q_hex: Option<String> = None;
     let mut result_cases = Vec::new();
 
     for tc in &tg.tests {
@@ -528,16 +538,13 @@ fn run_eddsa_siggen_group(
         }
         log::info!("tc_id: {}", tc.tc_id);
 
-        let (case, pk_bytes) = run_eddsa_sign_case(timeout, spi_console, &seed, tg.pre_hash, tc)?;
-        if q_hex.is_none() {
-            q_hex = Some(hex::encode_upper(&pk_bytes));
-        }
+        let case = run_eddsa_sign_case(timeout, spi_console, &seed, &pubkey, tg.pre_hash, tc)?;
         result_cases.push(case);
     }
 
     Ok(EddsaSignGenResultGroup {
         tg_id: tg.tg_id,
-        q: q_hex.unwrap_or_default(),
+        q: q_hex,
         tests: result_cases,
     })
 }

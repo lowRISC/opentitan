@@ -201,8 +201,8 @@ fn run_ed25519_testcase(
                 verify_ed25519_signature_on_host(&test_case.public_key, &test_case.message, &sig)?;
             pk_matches && sig_matches && host_verified
         }
-        CryptotestEd25519Operation::KeyGen => {
-            unreachable!("KeyGen is not used in KAT tests")
+        CryptotestEd25519Operation::KeyGen | CryptotestEd25519Operation::SignVerify => {
+            unreachable!("KeyGen/SignVerify are not used in KAT tests")
         }
         CryptotestEd25519Operation::IntValue(_) => {
             unreachable!("Should be caught above")
