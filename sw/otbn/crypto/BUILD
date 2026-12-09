@@ -34,9 +34,17 @@ otbn_library(
 )
 
 otbn_library(
+    name = "div_word",
+    srcs = [
+        "div_word.s",
+    ],
+)
+
+otbn_library(
     name = "div",
     srcs = [
         "div.s",
+        "div_word.s",
     ],
 )
 
@@ -276,6 +284,13 @@ otbn_library(
 )
 
 otbn_library(
+    name = "rsa_sieve",
+    srcs = [
+        "rsa_sieve.s",
+    ],
+)
+
+otbn_library(
     name = "run_rsa_mem",
     srcs = [
         "run_rsa_mem.s",
@@ -299,7 +314,7 @@ otbn_library(
 otbn_binary(
     name = "run_rsa",
     srcs = [
-        "div.s",
+        "div_word.s",
         "gcd.s",
         "modexp.s",
         "montmul.s",
@@ -307,6 +322,7 @@ otbn_binary(
         "rsa_keygen.s",
         "rsa_modinv_f4.s",
         "rsa_primality.s",
+        "rsa_sieve.s",
         "run_rsa.s",
         "run_rsa_mem.s",
     ],
