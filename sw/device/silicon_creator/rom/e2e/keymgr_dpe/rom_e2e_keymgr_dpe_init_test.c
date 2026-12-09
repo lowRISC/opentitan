@@ -4,7 +4,9 @@
 
 #include <stdbool.h>
 
+#include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/mmio.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/dif/dif_keymgr_dpe.h"
 #include "sw/device/lib/dif/dif_otp_ctrl.h"
 #include "sw/device/lib/dif/dif_rstmgr.h"
@@ -46,10 +48,19 @@ enum {
    */
   kKeymgrDPEAttestSlot = 1,
   /**
+   * Keymgr DPE alternate slot for attestation context (2-slot ping-pong)
+   */
+  kKeymgrDPEAttestAltSlot = 2,
+  /**
    * Boot stage reached once the ROM has derived the CreatorRootKey.
    * Mirrors `keymgr_dpe_boot_stage_e` in keymgr_dpe_pkg.sv.
    */
   kKeymgrDPEBootStageCreatorInt = 1,
+  /**
+   * Boot stage reached after advancing the CreatorRootKey into CreatorIntKey.
+   * Mirrors `keymgr_dpe_boot_stage_e` in keymgr_dpe_pkg.sv.
+   */
+  kKeymgrDPEBootStageOwnerInt = 2,
 };
 
 static void print_otp_sw_cfg_digests(void) {
@@ -111,19 +122,35 @@ bool test_main(void) {
 
   const manifest_t *manifest = manifest_def_get();
 
-  // Verify the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold keys with boot
-  // stage set to BootStageCreatorInt (1), the MaxKeyVersion matches with the
-  // manifest and its default policy (allow_child=1, exportable=0,
-  // retain_parent=0, allow_keygen=1).
-  const uint32_t kRomDefaultPolicy =
-      (1 << KEYMGR_DPE_SLOT_POLICY_ALLOW_CHILD_BIT) +
+  // Verify Slot 0 (sealing) holds CreatorRootKey with EraseParent (allow_child,
+  // allow_keygen) and Slot 1 (attestation) holds CreatorRootKey with
+  // RetainParent (allow_child, retain_parent, allow_keygen), both with boot
+  // stage BootStageCreatorInt (1) and MaxKeyVersion matching the manifest.
+  const uint32_t kRomSealPolicy =
+      (1 << KEYMGR_DPE_SLOT_POLICY_ALLOW_CHILD_BIT) |
       (1 << KEYMGR_DPE_SLOT_POLICY_ALLOW_KEYGEN_BIT);
+  const uint32_t kRomAttestPolicy =
+      kRomSealPolicy | (1 << KEYMGR_DPE_SLOT_POLICY_RETAIN_PARENT_BIT);
   CHECK_STATUS_OK(keymgr_dpe_testutils_check_metadata(
       &keymgr_dpe, kKeymgrDPESealSlot, manifest->max_key_version,
-      kKeymgrDPEBootStageCreatorInt, kRomDefaultPolicy));
+      kKeymgrDPEBootStageCreatorInt, kRomSealPolicy));
   CHECK_STATUS_OK(keymgr_dpe_testutils_check_metadata(
       &keymgr_dpe, kKeymgrDPEAttestSlot, manifest->max_key_version,
-      kKeymgrDPEBootStageCreatorInt, kRomDefaultPolicy));
+      kKeymgrDPEBootStageCreatorInt, kRomAttestPolicy));
+
+  // Verify Mask ROM's LOAD_ROOT_KEY_LOCK state matches the OTP configuration.
+  uint32_t load_root_key_lock = bitfield_field32_read(
+      mmio_region_read32(keymgr_dpe.base_addr,
+                         KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_REG_OFFSET),
+      KEYMGR_DPE_LOAD_ROOT_KEY_LOCK_LOCK_FIELD);
+  uint32_t expected_lock =
+      otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN_OFFSET) !=
+              kHardenedBoolFalse
+          ? kMultiBitBool4True
+          : kMultiBitBool4False;
+  CHECK(load_root_key_lock == expected_lock,
+        "Expected LOAD_ROOT_KEY_LOCK == 0x%x, got 0x%x", expected_lock,
+        load_root_key_lock);
 
   if (otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_OTP_MEAS_EN_OFFSET) ==
       kHardenedBoolTrue) {
@@ -177,6 +204,22 @@ bool test_main(void) {
           "Sealing and attestation CreatorRootKeys should produce matching "
           "keys.");
   }
+
+  // Verify Slot 1's RetainParent policy enables cross-slot advance into empty
+  // Slot 2 while keeping the Slot 1 CreatorRootKey context intact.
+  dif_keymgr_dpe_advance_params_t cross_slot_params = kCreatorIntKeyParams;
+  cross_slot_params.max_key_version = manifest->max_key_version;
+  cross_slot_params.slot_src_sel = kKeymgrDPEAttestSlot;
+  cross_slot_params.slot_dst_sel = kKeymgrDPEAttestAltSlot;
+  cross_slot_params.slot_policy = kRomSealPolicy;
+  CHECK_STATUS_OK(
+      keymgr_dpe_testutils_advance_state(&keymgr_dpe, &cross_slot_params));
+  CHECK_STATUS_OK(keymgr_dpe_testutils_check_metadata(
+      &keymgr_dpe, kKeymgrDPEAttestSlot, manifest->max_key_version,
+      kKeymgrDPEBootStageCreatorInt, kRomAttestPolicy));
+  CHECK_STATUS_OK(keymgr_dpe_testutils_check_metadata(
+      &keymgr_dpe, kKeymgrDPEAttestAltSlot, manifest->max_key_version,
+      kKeymgrDPEBootStageOwnerInt, kRomSealPolicy));
 
   // TODO(#30878): Improve this test
 

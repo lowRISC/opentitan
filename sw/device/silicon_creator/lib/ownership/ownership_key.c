@@ -125,6 +125,11 @@ rom_error_t ownership_key_validate(size_t page, ownership_key_t key,
   return kErrorOwnershipInvalidSignature;
 }
 
+// Tracks whether `ownership_seal_clear()` has invalidated the KMAC sideload
+// key in the current boot stage. Initialized to false because `IMM_ROM_EXT`
+// sideloads the sealing key before transferring control to mutable `ROM_EXT`.
+static hardened_bool_t seal_cleared = kHardenedBoolFalse;
+
 rom_error_t ownership_seal_init(void) {
   // Note: The sealing key src slot has to match the value in the
   // dice_chain.c file, otherwise the key is derived from the wrong context.
@@ -135,17 +140,30 @@ rom_error_t ownership_seal_init(void) {
   };
   HARDENED_RETURN_IF_ERROR(
       sc_keymgr_dpe_generate_key(kScKeymgrDPEDestKmac, diversifier));
-  HARDENED_RETURN_IF_ERROR(kmac_kmac256_hw_configure());
-  kmac_kmac256_set_prefix("Ownership", 9);
+  seal_cleared = kHardenedBoolFalse;
   return kErrorOk;
 }
 
 rom_error_t ownership_seal_clear(void) {
+  seal_cleared = kHardenedBoolTrue;
   return sc_keymgr_dpe_clear_key(kScKeymgrDPEDestKmac);
 }
 
 static rom_error_t seal_generate(const owner_block_t *page, uint32_t *seal) {
+  // Do not start a sideloaded KMAC operation unless keymgr_dpe is Available
+  // and the KMAC sealing key has not been cleared in this stage; issuing
+  // CMD.START with keymgr_key_i.valid == 0 wedges KMAC in StErrorAwaitSw
+  // (ErrKeyNotValid) and breaks subsequent SHAKE256/ML-DSA operations.
+  if (launder32(seal_cleared) != kHardenedBoolFalse ||
+      launder32(sc_keymgr_dpe_state_get()) != kScKeymgrDPEStateAvailable) {
+    return kErrorKeymgrInternal;
+  }
+  HARDENED_CHECK_EQ(seal_cleared, kHardenedBoolFalse);
+  HARDENED_CHECK_EQ(sc_keymgr_dpe_state_get(), kScKeymgrDPEStateAvailable);
+
   size_t sealed_len = offsetof(owner_block_t, seal);
+  HARDENED_RETURN_IF_ERROR(kmac_kmac256_hw_configure());
+  kmac_kmac256_set_prefix("Ownership", 9);
   HARDENED_RETURN_IF_ERROR(kmac_kmac256_start());
   kmac_kmac256_absorb(page, sealed_len);
   return kmac_kmac256_final(seal, ARRAYSIZE(page->seal));

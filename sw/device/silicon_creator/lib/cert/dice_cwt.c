@@ -16,6 +16,7 @@
 #include "sw/device/silicon_creator/lib/cert/dice.h"
 #include "sw/device/silicon_creator/lib/cert/dice_keys.h"
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
+#include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/error.h"
@@ -321,8 +322,12 @@ rom_error_t dice_cdi_0_cert_build(hmac_digest_t *rom_ext_measurement,
       &cwt_dice_chain_entry_params, cert, cert_size));
 
   // Save the CDI_0 private key to OTBN DMEM so it can endorse the next stage.
+  uint32_t cdi0_slot;
+  HARDENED_RETURN_IF_ERROR(
+      sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &cdi0_slot));
   HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
-      kDiceKeyCdi0.keygen_seed_idx, *kDiceKeyCdi0.keymgr_dpe_diversifier));
+      kDiceKeyCdi0.keygen_seed_idx,
+      dice_key_diversifier_for_slot(&kDiceKeyCdi0, cdi0_slot)));
   return kErrorOk;
 }
 
@@ -426,8 +431,12 @@ rom_error_t dice_cdi_1_cert_build(
       &cwt_dice_chain_entry_params, cert, cert_size));
 
   // Save the CDI_1 private key to OTBN DMEM so it can endorse the next stage.
+  uint32_t cdi1_slot;
+  HARDENED_RETURN_IF_ERROR(
+      sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageRuntime, &cdi1_slot));
   HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
-      kDiceKeyCdi1.keygen_seed_idx, *kDiceKeyCdi1.keymgr_dpe_diversifier));
+      kDiceKeyCdi1.keygen_seed_idx,
+      dice_key_diversifier_for_slot(&kDiceKeyCdi1, cdi1_slot)));
 
   return kErrorOk;
 }

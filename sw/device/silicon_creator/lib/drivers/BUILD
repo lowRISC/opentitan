@@ -337,6 +337,7 @@ cc_library(
     srcs = ["keymgr_dpe.c"],
     hdrs = ["keymgr_dpe.h"],
     deps = [
+        ":kmac",
         "//hw/top:keymgr_dpe_c_regs",
         "//hw/top/dt",
         "//sw/device/lib/base:abs_mmio",
@@ -356,6 +357,7 @@ cc_test(
     srcs = ["keymgr_dpe_unittest.cc"],
     deps = [
         ":keymgr_dpe",
+        "//hw/top:kmac_c_regs",
         "//hw/top/dt",
         "//sw/device/lib/base:multibits",
         "//sw/device/silicon_creator/testing:rom_test",

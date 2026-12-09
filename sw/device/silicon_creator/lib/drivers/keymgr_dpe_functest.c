@@ -81,11 +81,21 @@ static const keymgr_dpe_binding_value_t kBindingValueBl0Sealing = {
 };
 
 /**
- * Default DPE context policy
+ * Default DPE context policy (EraseParent).
  */
 static const sc_keymgr_dpe_policies_t kDefaultPolicy = {
     .child = kScKeymgrDPESlotPolAllowChild,
     .parent = kScKeymgrDPESlotPolEraseParent,
+    .expo = kScKeymgrDPESlotPolNoExport,
+    .keygen = kScKeymgrDPESlotPolAllowKeygen,
+};
+
+/**
+ * RetainParent DPE context policy used for UDS and CDI_0 attestation slots.
+ */
+static const sc_keymgr_dpe_policies_t kRetainParentPolicy = {
+    .child = kScKeymgrDPESlotPolAllowChild,
+    .parent = kScKeymgrDPESlotPolRetainParent,
     .expo = kScKeymgrDPESlotPolNoExport,
     .keygen = kScKeymgrDPESlotPolAllowKeygen,
 };
@@ -103,6 +113,7 @@ enum {
   /** Pre defined slots for each secret. */
   kSealingSlot = 0,
   kAttestationSlot = 1,
+  kAttestationAltSlot = 2,
 };
 
 OTTF_DEFINE_TEST_CONFIG();
@@ -130,7 +141,7 @@ static void check_lock_otp_partition(const dif_otp_ctrl_t *otp) {
 rom_error_t keymgr_dpe_rom_test(void) {
   sc_keymgr_dpe_advance_data_t attestation_key = {
       .binding_value = &kBindingValueRom,
-      .policy = kDefaultPolicy,
+      .policy = kRetainParentPolicy,
       .sel_src_slot = kAttestationSlot,
       .sel_dst_slot = kAttestationSlot,
       .version = kMaxVerRom};
@@ -180,16 +191,25 @@ rom_error_t keymgr_dpe_rom_test(void) {
     sec_mmio_check_values(/*rnd_offset=*/0);
   }
 
+  CHECK(sc_keymgr_dpe_state_get() == kScKeymgrDPEStateAvailable);
   CHECK(sc_keymgr_dpe_check_metadata(kSealingSlot, creator_max_key_version,
                                      kScKeymgrDPEBootStageCreatorInt,
                                      &kDefaultPolicy) == kErrorOk);
   CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, creator_max_key_version,
                                      kScKeymgrDPEBootStageCreatorInt,
-                                     &kDefaultPolicy) == kErrorOk);
+                                     &kRetainParentPolicy) == kErrorOk);
+  uint32_t active_slot = 0;
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageCreatorInt,
+                                       &active_slot) == kErrorOk);
+  CHECK(active_slot == kAttestationSlot);
 
   // ------ CreatorIntKey Stage ------------------------
-  // Derive both the attestation and sealing CreatorIntKey.
+  // Derive sealing in-place (0 -> 0) and attestation cross-slot (1 -> 2) with
+  // EraseParent=0 while retaining UDS in Slot 1.
   attestation_key.binding_value = &kBindingValueCreatorIntAttestation;
+  attestation_key.policy = kDefaultPolicy;
+  attestation_key.sel_src_slot = kAttestationSlot;
+  attestation_key.sel_dst_slot = kAttestationAltSlot;
   attestation_key.version = kMaxVerRomExt;
   sealing_key.binding_value = &kBindingValueCreatorIntSealing;
   sealing_key.version = kMaxVerRomExt;
@@ -206,13 +226,26 @@ rom_error_t keymgr_dpe_rom_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(kSealingSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwnerInt,
                                      &kDefaultPolicy) == kErrorOk);
-  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, kMaxVerRomExt,
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, creator_max_key_version,
+                                     kScKeymgrDPEBootStageCreatorInt,
+                                     &kRetainParentPolicy) == kErrorOk);
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationAltSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwnerInt,
                                      &kDefaultPolicy) == kErrorOk);
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageCreatorInt,
+                                       &active_slot) == kErrorOk);
+  CHECK(active_slot == kAttestationSlot);
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwnerInt,
+                                       &active_slot) == kErrorOk);
+  CHECK(active_slot == kAttestationAltSlot);
 
   // ------ OwnerIntKey Stage ------------------------
-  // Derive both the attestation and sealing OwnerIntKey
+  // Derive sealing in-place (0 -> 0) and attestation CDI_0 in-place (2 -> 2)
+  // with RetainParent=1, then erase the retained UDS parent in Slot 1.
   attestation_key.binding_value = &kBindingValueRomExt;
+  attestation_key.policy = kRetainParentPolicy;
+  attestation_key.sel_src_slot = kAttestationAltSlot;
+  attestation_key.sel_dst_slot = kAttestationAltSlot;
   attestation_key.version = kMaxVerRomExt;
   sealing_key.binding_value = &kBindingValueRomExt;
   sealing_key.version = kMaxVerRomExt;
@@ -231,21 +264,42 @@ rom_error_t keymgr_dpe_rom_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(kSealingSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwner,
                                      &kDefaultPolicy) == kErrorOk);
-  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, kMaxVerRomExt,
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationAltSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwner,
-                                     &kDefaultPolicy) == kErrorOk);
+                                     &kRetainParentPolicy) == kErrorOk);
+  RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(kAttestationSlot));
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageCreatorInt,
+                                       &active_slot) ==
+        kErrorDiceKeymgrSlotInvalid);
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner,
+                                       &active_slot) == kErrorOk);
+  CHECK(active_slot == kAttestationAltSlot);
+  CHECK(sc_keymgr_dpe_err_code_get() == 0u);
   return kErrorOk;
 }
 
 /** Key manager configuration steps performed in ROM_EXT. */
 rom_error_t keymgr_dpe_rom_ext_test(void) {
+  // Switch KMAC away from keymgr mode to verify consumer-side KMAC restore in
+  // `sc_keymgr_dpe_advance_owner()`.
+  RETURN_IF_ERROR(kmac_shake256_configure());
+
+  // Discover the active CDI_0 attestation slot and advance into the alternate
+  // non-zero slot (2 -> 1).
+  uint32_t cdi0_slot = 0;
+  RETURN_IF_ERROR(
+      sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner, &cdi0_slot));
+  CHECK(cdi0_slot == kAttestationAltSlot);
+  uint32_t cdi1_slot =
+      (cdi0_slot == kAttestationSlot) ? kAttestationAltSlot : kAttestationSlot;
+
   // ------ OwnerKey Stage ------------------------
   // Derive both the attestation and sealing OwnerKey
   sc_keymgr_dpe_advance_data_t attestation_key = {
       .binding_value = &kBindingValueBl0Attestation,
       .policy = kDefaultPolicy,
-      .sel_src_slot = kAttestationSlot,
-      .sel_dst_slot = kAttestationSlot,
+      .sel_src_slot = cdi0_slot,
+      .sel_dst_slot = cdi1_slot,
       .version = kMaxVerBl0};
   sc_keymgr_dpe_advance_data_t sealing_key = {
       .binding_value = &kBindingValueBl0Sealing,
@@ -267,13 +321,34 @@ rom_error_t keymgr_dpe_rom_ext_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(kSealingSlot, kMaxVerBl0,
                                      kScKeymgrDPEBootStageRuntime,
                                      &kDefaultPolicy) == kErrorOk);
-  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, kMaxVerBl0,
+  CHECK(sc_keymgr_dpe_check_metadata(cdi1_slot, kMaxVerBl0,
                                      kScKeymgrDPEBootStageRuntime,
                                      &kDefaultPolicy) == kErrorOk);
+  // CDI_0 parent slot remains valid until explicitly erased.
+  CHECK(sc_keymgr_dpe_check_metadata(cdi0_slot, kMaxVerRomExt,
+                                     kScKeymgrDPEBootStageOwner,
+                                     &kRetainParentPolicy) == kErrorOk);
+  RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(cdi0_slot));
+  uint32_t active_slot = 0;
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageOwner,
+                                       &active_slot) ==
+        kErrorDiceKeymgrSlotInvalid);
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageRuntime,
+                                       &active_slot) == kErrorOk);
+  CHECK(active_slot == cdi1_slot);
+  CHECK(sc_keymgr_dpe_err_code_get() == 0u);
   return kErrorOk;
 }
 
 rom_error_t keymgr_dpe_generate_sw_keys(void) {
+  // Switch KMAC away from keymgr mode to verify consumer-side KMAC restore in
+  // `sc_keymgr_dpe_generate_key()`.
+  RETURN_IF_ERROR(kmac_shake256_configure());
+
+  uint32_t attest_slot = 0;
+  RETURN_IF_ERROR(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageRuntime,
+                                                 &attest_slot));
+
   // Generate a key from each the sealing and attestation DPE context
   // Compare the keys, the must be different as different binding values
   // are used.
@@ -292,7 +367,7 @@ rom_error_t keymgr_dpe_generate_sw_keys(void) {
       sc_keymgr_dpe_read_key(sealing_derived_key[0], sealing_derived_key[1]));
 
   // Generate the key from the attestation context
-  key_data.sel_src_slot = kAttestationSlot;
+  key_data.sel_src_slot = attest_slot;
   RETURN_IF_ERROR(sc_keymgr_dpe_generate_key(kScKeymgrDPEDestNone, key_data));
   RETURN_IF_ERROR(sc_keymgr_dpe_read_key(attestation_derived_key[0],
                                          attestation_derived_key[1]));
@@ -309,14 +384,19 @@ rom_error_t keymgr_dpe_generate_sw_keys(void) {
   CHECK(!matching_key,
         "KeymgrDpe generated two matching key for the attestation and sealing "
         "DPE context");
+  CHECK(sc_keymgr_dpe_err_code_get() == 0u);
 
   return kErrorOk;
 }
 
 rom_error_t keymgr_dpe_disable_test(void) {
   RETURN_IF_ERROR(sc_keymgr_dpe_disable());
+  CHECK(sc_keymgr_dpe_state_get() == kScKeymgrDPEStateDisabled);
   CHECK(sc_keymgr_dpe_state_check(kScKeymgrDPEStateDisabled) == kErrorOk,
         "Keymgr should be in the disabled state.");
+  uint32_t slot = 0;
+  CHECK(sc_keymgr_dpe_find_active_slot(kScKeymgrDPEBootStageRuntime, &slot) ==
+        kErrorDiceKeymgrSlotInvalid);
   return kErrorOk;
 }
 
@@ -356,7 +436,8 @@ bool test_main(void) {
 
     check_lock_otp_partition(&otp);
     sec_mmio_init();
-    kmac_keymgr_configure();
+    // Leave KMAC in SHAKE256 mode so `keymgr_dpe` must configure KMAC itself.
+    CHECK(kmac_shake256_configure() == kErrorOk);
 
     EXECUTE_TEST(result, keymgr_dpe_rom_test);
     EXECUTE_TEST(result, keymgr_dpe_rom_ext_test);

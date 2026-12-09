@@ -2,8 +2,15 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/silicon_creator/lib/cert/dice_keys.h"
+
+#include <stddef.h>
+
+#include "sw/device/lib/base/hardened.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/manuf/lib/nvm_info_field.h"
+
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
 
 /**
  * Keymgr dpe constant
@@ -96,3 +103,14 @@ const sc_keymgr_dpe_ecc_key_t kDiceKeyCdi1 = {
     .keymgr_dpe_diversifier = &kCdi1KeymgrDiversifier,
     .required_keymgr_dpe_state = kScKeymgrDPEStateAvailable,
 };
+
+sc_keymgr_dpe_diversification_t dice_key_diversifier_for_slot(
+    const sc_keymgr_dpe_ecc_key_t *key, uint32_t slot) {
+  HARDENED_CHECK_NE(key, NULL);
+  HARDENED_CHECK_NE(key->keymgr_dpe_diversifier, NULL);
+  HARDENED_CHECK_GT(slot, 0);
+  HARDENED_CHECK_LT(slot, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
+  sc_keymgr_dpe_diversification_t div = *key->keymgr_dpe_diversifier;
+  div.sel_src_slot = slot;
+  return div;
+}
