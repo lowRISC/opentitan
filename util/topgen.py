@@ -673,6 +673,7 @@ def _get_pinmux_params(top: ConfigT) -> ParamsT:
         "enable_usb_wakeup": pinmux['enable_usb_wakeup'],
         "enable_strap_sampling": pinmux['enable_strap_sampling'],
         "enable_rram_tap": pinmux.get('enable_rram_tap', False),
+        "enable_boundary_scan_bypass": pinmux.get('enable_boundary_scan_bypass', False),
     })
     return ipgen_params
 

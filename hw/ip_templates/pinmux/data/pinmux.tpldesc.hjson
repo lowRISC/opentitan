@@ -192,6 +192,15 @@
       default: "0"
     }
     {
+      name: "enable_boundary_scan_bypass"
+      desc: '''
+            Set to true to add a boundary scan bypass to the pad output, output enable and
+            attribute signals.
+            '''
+      type: "bool"
+      default: "0"
+    }
+    {
       name: "module_instance_name"
       desc: "instance name in case there are multiple pinmux instances. Not yet implemented."
       type: "string"

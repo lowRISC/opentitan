@@ -321,6 +321,13 @@ module pinmux_part_primary
   // Local versions of the input signals
   logic [NMioPads-1:0] mio_out, mio_oe, mio_in;
   logic [NDioPads-1:0] dio_out, dio_oe, dio_in;
+% if enable_boundary_scan_bypass:
+
+  // Local signals for boundary scan bypass
+  logic      [NumIOs-1:0] out_to_bs_bypass;
+  logic      [NumIOs-1:0] oe_to_bs_bypass;
+  pad_attr_t [NumIOs-1:0] attr_to_bs_bypass;
+% endif
 
 % if enable_strap_sampling:
 
@@ -379,10 +386,17 @@ module pinmux_part_primary
     .rst_ni (rst_sys_ni),
     .scanmode_i,
     // To padring side
+  % if enable_boundary_scan_bypass:
+    .out_padring_o  ( out_to_bs_bypass        ),
+    .oe_padring_o   ( oe_to_bs_bypass         ),
+    .in_padring_i   ( {dio_in_i ,  mio_in_i } ),
+    .attr_padring_o ( attr_to_bs_bypass       ),
+  % else:
     .out_padring_o  ( {dio_out_o,  mio_out_o}  ),
     .oe_padring_o   ( {dio_oe_o ,  mio_oe_o }  ),
     .in_padring_i   ( {dio_in_i ,  mio_in_i }  ),
     .attr_padring_o ( {dio_attr_o, mio_attr_o} ),
+  % endif
     // To core side
     .out_core_i     ( {dio_out,  mio_out}  ),
     .oe_core_i      ( {dio_oe,   mio_oe}   ),
@@ -419,10 +433,49 @@ module pinmux_part_primary
   );
 % else:
   // Just pass through these signals.
-  assign { dio_out_o,  mio_out_o  }  = { dio_out,  mio_out  };
-  assign { dio_oe_o ,  mio_oe_o   }  = { dio_oe,   mio_oe   };
-  assign { dio_in,     mio_in     }  = { dio_in_i, mio_in_i };
-  assign { dio_attr_o, mio_attr_o }  = { dio_attr, mio_attr };
+  % if enable_boundary_scan_bypass:
+  assign out_to_bs_bypass   = { dio_out,  mio_out  };
+  assign oe_to_bs_bypass    = { dio_oe,   mio_oe   };
+  assign { dio_in, mio_in } = { dio_in_i, mio_in_i };
+  assign attr_to_bs_bypass  = { dio_attr, mio_attr };
+  % else:
+  assign { dio_out_o,  mio_out_o  } = { dio_out,  mio_out  };
+  assign { dio_oe_o ,  mio_oe_o   } = { dio_oe,   mio_oe   };
+  assign { dio_in,     mio_in     } = { dio_in_i, mio_in_i };
+  assign { dio_attr_o, mio_attr_o } = { dio_attr, mio_attr };
+  % endif
+% endif
+% if enable_boundary_scan_bypass:
+
+  ///////////////////////////////
+  // DFT: Boundary scan bypass //
+  ///////////////////////////////
+  // Explicit bypass for pad outputs so boundary scan logic can reside in the power domain of the
+  // secondary partition.
+  logic      [NumIOs-1:0] out_from_bs_bypass;
+  logic      [NumIOs-1:0] oe_from_bs_bypass;
+  pad_attr_t [NumIOs-1:0] attr_from_bs_bypass;
+
+  for (genvar io = 0; io < NumIOs; io++) begin : gen_bs_bypass
+    // We use prim_mux2 to ensure this mux exists and it can be ensured it is implemented with a
+    // glitch free mux cell.
+    prim_mux2 #(
+      .Width(2)
+    ) u_bs_bypass_mux (
+      .in0_i({out_to_bs_bypass[io],    oe_to_bs_bypass[io]}),
+      .in1_i({s2p_i.bs_bypass_out[io], s2p_i.bs_bypass_oe[io]}),
+      .sel_i(s2p_i.bs_bypass_en[io]),
+      .out_o({out_from_bs_bypass[io],  oe_from_bs_bypass[io]})
+    );
+    // Use a regular mux so unused attributes can be optimized away. Both attr sources have a warl
+    // mask already applied.
+    assign attr_from_bs_bypass[io] = s2p_i.bs_bypass_en[io] ? s2p_i.bs_bypass_attr[io] :
+                                                              attr_to_bs_bypass[io];
+  end
+
+  assign { dio_out_o,  mio_out_o  } = out_from_bs_bypass;
+  assign { dio_oe_o ,  mio_oe_o   } = oe_from_bs_bypass;
+  assign { dio_attr_o, mio_attr_o } = attr_from_bs_bypass;
 % endif
 % if enable_usb_wakeup:
 

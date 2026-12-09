@@ -13,6 +13,9 @@ filesets:
       - lowrisc:prim:clock_buf
       - lowrisc:prim:buf
       - lowrisc:prim:and2
+    % if enable_boundary_scan_bypass:
+      - lowrisc:prim:mux2
+    % endif
       - lowrisc:prim:lc_dec
       - lowrisc:prim:lc_sync
       - lowrisc:prim:lc_sender

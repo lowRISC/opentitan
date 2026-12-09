@@ -97,6 +97,17 @@ The sleep behavior of all outputs is activated in parallel via a trigger signal 
 Once activated, it is the task of SW to disable the sleep behavior for each individual pin when waking up from sleep.
 This ensures that the output values remain stable until the system and its peripherals have been re-initialized.
 
+% if enable_boundary_scan_bypass:
+${"##"} Boundary Scan Bypass
+
+After the retention logic and the JTAG muxing, the output, output enable and attributes of each MIO and DIO pad pass through a boundary scan bypass mux.
+The bypass values and one enable per pad come from the secondary partition, where DFT hooks up the tie-off cells.
+The per-pad enables allow keeping individual pads out of the boundary scan.
+In particular, the bypass must stay disabled on the JTAG IOs while the TAP controlling the boundary scan uses them, otherwise this TAP loses its own pins.
+Each enable is gated with `lc_boundary_scan_en`, which should be connected to the life cycle DFT enable, so the bypass can only be enabled in life cycle states with DFT enabled.
+While the secondary partition is powered down, the bypass enables must be isolated to 0 so the pad retention works as intended.
+
+% endif
 ${"##"} Wakeup Detectors
 
 The `pinmux` contains ${n_wkup_detect} programmable wakeup detector modules that can listen on the MIO or DIO signals which are defined to be wakeup capable by the IP-template parameters `mio_pad_wakeup` / `dio_pad_wakeup`.

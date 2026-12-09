@@ -799,6 +799,7 @@
     enable_usb_wakeup: false
     enable_strap_sampling: false
     enable_rram_tap: false
+    enable_boundary_scan_bypass: false
     topname: darjeeling
     uniquified_modules: {}
     module_instance_name: pinmux
