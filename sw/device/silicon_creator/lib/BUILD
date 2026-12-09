@@ -543,10 +543,40 @@ cc_library(
 
 dual_cc_library(
     name = "nvm_ctrl",
-    srcs = dual_inputs(shared = [
-        "nvm_ctrl.c",
-        "nvm_data.c",
-    ]),
+    # One backend file per top, mirroring `defines` below exactly so the file
+    # that compiles and the macro that is defined can never disagree.
+    srcs = dual_inputs(
+        device = opentitan_select_top(
+            {
+                "earlgrey": [
+                    "nvm_ctrl_rram.c",
+                    "nvm_data_mapped.c",
+                ],
+                "englishbreakfast": [
+                    "nvm_ctrl_flash.c",
+                    "nvm_data_mapped.c",
+                ],
+            },
+            [],
+        ),
+        host = opentitan_select_top(
+            {
+                "earlgrey": [
+                    "nvm_ctrl_rram.c",
+                    "nvm_data_mapped.c",
+                ],
+            },
+            [
+                "nvm_ctrl_flash.c",
+                "nvm_data_mapped.c",
+            ],
+        ),
+        shared = [
+            "nvm_ctrl.c",
+            "nvm_ctrl_internal.h",
+            "nvm_data.c",
+        ],
+    ),
     hdrs = dual_inputs(shared = ["nvm_ctrl.h"]),
     # Selects which NVM backend nvm_ctrl.h/.c compile against.
     defines = dual_inputs(
