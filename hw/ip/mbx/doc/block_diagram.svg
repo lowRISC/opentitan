@@ -316,13 +316,6 @@
        y="83.150818"
        style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.0972987;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" />
     <rect
-       id="rect379-8-4-8"
-       width="61.974388"
-       height="8.7484055"
-       x="112.85017"
-       y="97.237511"
-       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:0.0563233;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" />
-    <rect
        id="rect379-8-4-1"
        width="14.960792"
        height="24.591005"
@@ -508,17 +501,6 @@
          style="stroke-width:0.264583"
          x="114.18985"
          y="91.217316">Inbox handler</tspan></text>
-    <text
-       xml:space="preserve"
-       style="font-size:3.52777px;line-height:1.25;font-family:sans-serif;stroke-width:0.264583"
-       x="129.69872"
-       y="102.58495"
-       id="text62578"><tspan
-         sodipodi:role="line"
-         style="stroke-width:0.264583"
-         x="129.69872"
-         y="102.58495"
-         id="tspan62580">Internal storage</tspan></text>
     <rect
        id="rect379-8-4-3"
        width="65.938232"
