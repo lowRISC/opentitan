@@ -570,6 +570,9 @@ otcrypto_status_t otcrypto_hmac_update(
                                (const uint32_t *)&ctx->data[kCtxPrimaryOffset],
                                sizeof(hmac_ctx_t) / sizeof(uint32_t)));
   HARDENED_TRY(check_lengths(&primary_ctx));
+  OTCRYPTO_HEALTH_CHECK(primary_ctx.digest_wordlen == kHmacSha256DigestWords
+                            ? kTestHmacSha256Bit
+                            : kTestHmacSha512Bit);
   HARDENED_TRY(hmac_update(&primary_ctx, input_message));
   randomized_bytecopy(&ctx->data[kCtxPrimaryOffset], &primary_ctx,
                       sizeof(hmac_ctx_t));
@@ -627,6 +630,9 @@ otcrypto_status_t otcrypto_hmac_final(otcrypto_hmac_context_t *const ctx,
                                sizeof(hmac_ctx_t) / sizeof(uint32_t)));
 
   HARDENED_TRY(check_lengths(&primary_ctx));
+  OTCRYPTO_HEALTH_CHECK(primary_ctx.digest_wordlen == kHmacSha256DigestWords
+                            ? kTestHmacSha256Bit
+                            : kTestHmacSha512Bit);
 
   // Check the digest length.
   if (launderw(tag->len) != launderw(primary_ctx.digest_wordlen)) {
