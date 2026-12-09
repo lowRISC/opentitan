@@ -927,7 +927,7 @@ static otcrypto_status_t rsa_pct_verify(
 otcrypto_status_t otcrypto_rsa_keygen_async_finalize(
     otcrypto_unblinded_key_t *public_key, otcrypto_blinded_key_t *private_key) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_KEYGEN_ASYNC_FINALIZE);
-  OTCRYPTO_LOCKED_STATE_CHECK();
+  OTCRYPTO_HEALTH_CHECK(kTestRsa4096SignBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   // Check for NULL pointers.
   if (public_key == NULL || public_key->key == NULL || private_key == NULL ||
@@ -939,6 +939,8 @@ otcrypto_status_t otcrypto_rsa_keygen_async_finalize(
   // Infer the RSA size from the public key modulus.
   otcrypto_rsa_size_t size;
   HARDENED_TRY(rsa_size_from_public_key(public_key, &size));
+  OTCRYPTO_HEALTH_CHECK(size == kOtcryptoRsaSize2048 ? kTestRsa2048VerifyBit
+                                                     : kTestRsa4096VerifyBit);
   if (size == kOtcryptoRsaSize2048) {
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
   }
@@ -1027,7 +1029,7 @@ otcrypto_status_t otcrypto_rsa_keypair_from_cofactor_async_finalize(
     otcrypto_unblinded_key_t *public_key, otcrypto_blinded_key_t *private_key) {
   OTCRYPTO_SET_CMVP_INDICATOR(
       OTCRYPTO_FUNCTION_RSA_KEYPAIR_FROM_COFACTOR_ASYNC_FINALIZE);
-  OTCRYPTO_LOCKED_STATE_CHECK();
+  OTCRYPTO_HEALTH_CHECK(kTestRsa4096SignBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   // Check for NULL pointers.
   if (public_key == NULL || public_key->key == NULL || private_key == NULL ||
@@ -1039,6 +1041,8 @@ otcrypto_status_t otcrypto_rsa_keypair_from_cofactor_async_finalize(
   // Infer the RSA size from the public key modulus.
   otcrypto_rsa_size_t size;
   HARDENED_TRY(rsa_size_from_public_key(public_key, &size));
+  OTCRYPTO_HEALTH_CHECK(size == kOtcryptoRsaSize2048 ? kTestRsa2048VerifyBit
+                                                     : kTestRsa4096VerifyBit);
 
   // Check the caller-provided public key buffer.
   HARDENED_TRY(public_key_structural_check(public_key));
@@ -1131,7 +1135,7 @@ otcrypto_status_t otcrypto_rsa_sign_async_start(
 otcrypto_status_t otcrypto_rsa_sign_async_finalize(
     otcrypto_word32_buf_t *signature) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_SIGN_ASYNC_FINALIZE);
-  OTCRYPTO_LOCKED_STATE_CHECK();
+  OTCRYPTO_HEALTH_CHECK(kTestRsa4096SignBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   // Check for NULL pointers.
   if (signature == NULL || signature->data == NULL) {
@@ -1230,9 +1234,14 @@ otcrypto_status_t otcrypto_rsa_verify_async_finalize(
 
   // Call the unified `finalize` operation, which will determine the RSA size
   // based on the mode stored in OTBN.
+  size_t num_words = 0;
+  hardened_bool_t result = kHardenedBoolFalse;
   HARDENED_TRY_WIPE_DMEM(rsa_signature_verify_finalize(
-      message_digest, (rsa_signature_padding_t)padding_mode,
-      verification_result));
+      message_digest, (rsa_signature_padding_t)padding_mode, &num_words,
+      &result));
+  OTCRYPTO_HEALTH_CHECK(num_words == kRsa2048NumWords ? kTestRsa2048VerifyBit
+                                                      : kTestRsa4096VerifyBit);
+  *verification_result = result;
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 
@@ -1318,6 +1327,8 @@ otcrypto_status_t otcrypto_rsa_encrypt_async_finalize(
 
   rsa_size_t rsa_size = (rsa_size_t)0;
   HARDENED_TRY(rsa_size_from_num_words(ciphertext->len, &rsa_size));
+  OTCRYPTO_HEALTH_CHECK(rsa_size == kRsaSize2048 ? kTestRsa2048VerifyBit
+                                                 : kTestRsa4096VerifyBit);
   HARDENED_TRY_WIPE_DMEM(rsa_encrypt_finalize(rsa_size, ciphertext->data));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
@@ -1393,7 +1404,7 @@ static otcrypto_status_t rsa_decrypt_finalize_with_mode(
     otcrypto_key_mode_t key_mode, const otcrypto_hash_mode_t hash_mode,
     const otcrypto_const_byte_buf_t *label, otcrypto_byte_buf_t *plaintext,
     size_t *plaintext_bytelen) {
-  OTCRYPTO_LOCKED_STATE_CHECK();
+  OTCRYPTO_HEALTH_CHECK(kTestRsa4096SignBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (plaintext == NULL || plaintext->data == NULL || label == NULL ||
       (label->data == NULL && label->len != 0) || plaintext_bytelen == NULL) {
