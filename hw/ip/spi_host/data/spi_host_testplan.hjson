@@ -36,7 +36,7 @@
 
             Stimulus:
               - Program the content of timing fields of CONFIGOPTS to the min values
-              - Programming TX1_CNT and TXN_CNT to issue read/write back-to-back transactions
+              - Program COMMAND for Quad speed and issue read/write transactions back-to-back
               - Read/write rx_fifo/tx_fifo as soon as possible (avoid stalling transactions)
 
             Checking:
@@ -60,20 +60,20 @@
               - Ensure transactions are transmitted/received correctly
               - Ensure the matching between the bit-field values of ERROR_STATUS
                 and ERROR_ENABLE respectively once the error interrupt pin is asserted
-              - Ensure the matching between the bit-field values of ERROR_ENABLE
-                once the event interrupt pin is asserted
+              - Ensure the matching between the bit-field values of STATUS
+                and EVENT_ENABLE once the event interrupt pin is asserted
             '''
       stage: V2
       tests: ["spi_host_overflow_underflow", "spi_host_error_cmd", "spi_host_event"]
     }
     {
-      name: clock_rate
+      name: chip_select_timing
       desc: '''
             Stimulus:
               - select different settings for:
-              * CONFIGOPTS_0.CSNIDLE_0
-              * CONFIGOPTS_0.CSNLEAD_0
-              * CONFIGOPTS_0.CSNTRAIL_0
+              * CONFIGOPTS.CSNIDLE
+              * CONFIGOPTS.CSNLEAD
+              * CONFIGOPTS.CSNTRAIL
 
             Checking:
               - verify that merging of commands work correctly
@@ -86,16 +86,16 @@
       name: speed
       desc: '''
             Stimulus:
-              - randomly select the DUT to run single/dual/quad mode
+              - Randomly select Standard, Dual or Quad speed via COMMAND.SPEED
 
             Checking:
-              - verify that all speeds are supported
+              - Ensure transactions are transmitted/received correctly at each speed
             '''
       stage: V2
       tests: ["spi_host_speed"]
     }
     {
-      name: chip_select_timing
+      name: clock_rate
       desc: '''
             Stimulus:
               - Randomly select a setting for the 16bit clock divider
@@ -129,13 +129,11 @@
             verify software reset behavior
 
             Stimulus:
-              - Reset the spi_host randomly
-                after a random number of data shows up on FIFOs
+              - Set CONTROL.SW_RST at a random point during a transaction
 
             Checking:
-              - Ensure that reads to RXDATA register yield 0s after the rx_fifo is reset
-              - Ensure that transactions are dropped in both the scoreboard and spi_agent monitor
-                after the tx_fifo or spi_fsm is reset
+              - Ensure STATUS.RXEMPTY and STATUS.TXEMPTY are set after the reset
+              - Ensure the scoreboard drops the transactions that were in progress
             '''
       stage: V2
       tests: ["spi_host_sw_reset"]
@@ -166,10 +164,10 @@
       name: cpol_cpha
       desc: '''
             Stimulus:
-              - Randomly chip select for different polarity / phase
+              - Randomly select CONFIGOPTS.CPOL and CONFIGOPTS.CPHA
 
             Checking:
-              - Check that the DUT operates correctly under different cs_n settings
+              - Check that the DUT operates correctly under different sck polarity / phase settings
             '''
       stage: V2
       tests: ["spi_host_speed"]
