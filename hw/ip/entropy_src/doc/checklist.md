@@ -221,7 +221,7 @@ Review        | [V3_CHECKLIST_SCOPED][]                 | Done        |
 --------------|-----------------------------------------|-------------|------------------
 Documentation | [SEC_CM_TESTPLAN_COMPLETED][]           | Done        |
 Tests         | [FPV_SEC_CM_VERIFIED][]                 | Done        |
-Tests         | [SIM_SEC_CM_VERIFIED][]                 | Done        |
+Tests         | [SIM_SEC_CM_VERIFIED][]                 | Done        | Pipeline depth counter (CTR.REDUN, CTR.LOCAL_ESC) verified via FPV only
 Coverage      | [SIM_COVERAGE_REVIEWED][]               | Done        |
 Review        | [SEC_CM_DV_REVIEWED][]                  | Done        |
 
