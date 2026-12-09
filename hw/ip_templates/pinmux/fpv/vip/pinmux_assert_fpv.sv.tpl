@@ -110,6 +110,11 @@ module pinmux_assert_fpv
 
   `ASSUME(WkupSelRange_M, wkup_sel_i < pinmux_reg_pkg::NWkupDetect)
   `ASSUME(WkupSelStable_M, ${"##"}1 $stable(wkup_sel_i))
+% if enable_boundary_scan_bypass:
+
+  // The boundary scan bypass is not verified here, keep it disabled.
+  `ASSUME(BsBypassOff_M, pinmux_part_primary.s2p_i.bs_bypass_en == '0)
+% endif
 
   // ------ Input mux assertions ------
   pinmux_reg_pkg::pinmux_reg2hw_mio_periph_insel_mreg_t periph_insel;

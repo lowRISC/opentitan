@@ -75,5 +75,13 @@
       tests: []
     }
   % endif
+  % if enable_boundary_scan_bypass:
+    {
+      name: sec_cm_lc_boundary_scan_en_intersig_mubi
+      desc: "Verify the countermeasure(s) LC_BOUNDARY_SCAN_EN.INTERSIG.MUBI."
+      stage: V2S
+      tests: []
+    }
+  % endif
   ]
 }
