@@ -761,9 +761,85 @@
               offset: 404
             }
             {
+              name: CREATOR_SW_CFG_ROM_FEATURE_A_EN
+              size: 4
+              desc:
+                '''
+                Generic ROM feature configuration flag (hardened_bool_t) to
+                de-risk bring-up and provisioning tests. Polarity (e.g.,
+                kHardenedBoolTrue to enable opt-in bring-up features vs.
+                kHardenedBoolFalse to disable fail-closed countermeasures)
+                is defined when the flag is assigned.
+                '''
+              isdigest: false
+              iszer: false
+              ismubi: false
+              iskeymgr_creator: false
+              iskeymgr_owner: false
+              inv_default: 0
+              offset: 452
+            }
+            {
+              name: CREATOR_SW_CFG_ROM_FEATURE_B_EN
+              size: 4
+              desc:
+                '''
+                Generic ROM feature configuration flag (hardened_bool_t) to
+                de-risk bring-up and provisioning tests. Polarity (e.g.,
+                kHardenedBoolTrue to enable opt-in bring-up features vs.
+                kHardenedBoolFalse to disable fail-closed countermeasures)
+                is defined when the flag is assigned.
+                '''
+              isdigest: false
+              iszer: false
+              ismubi: false
+              iskeymgr_creator: false
+              iskeymgr_owner: false
+              inv_default: 0
+              offset: 456
+            }
+            {
+              name: CREATOR_SW_CFG_ROM_FEATURE_C_EN
+              size: 4
+              desc:
+                '''
+                Generic ROM feature configuration flag (hardened_bool_t) to
+                de-risk bring-up and provisioning tests. Polarity (e.g.,
+                kHardenedBoolTrue to enable opt-in bring-up features vs.
+                kHardenedBoolFalse to disable fail-closed countermeasures)
+                is defined when the flag is assigned.
+                '''
+              isdigest: false
+              iszer: false
+              ismubi: false
+              iskeymgr_creator: false
+              iskeymgr_owner: false
+              inv_default: 0
+              offset: 460
+            }
+            {
+              name: CREATOR_SW_CFG_ROM_FEATURE_D_EN
+              size: 4
+              desc:
+                '''
+                Generic ROM feature configuration flag (hardened_bool_t) to
+                de-risk bring-up and provisioning tests. Polarity (e.g.,
+                kHardenedBoolTrue to enable opt-in bring-up features vs.
+                kHardenedBoolFalse to disable fail-closed countermeasures)
+                is defined when the flag is assigned.
+                '''
+              isdigest: false
+              iszer: false
+              ismubi: false
+              iskeymgr_creator: false
+              iskeymgr_owner: false
+              inv_default: 0
+              offset: 464
+            }
+            {
               name: CREATOR_SW_CFG_DIGEST
               size: 8
-              offset: 464
+              offset: 472
               ismubi: false
               isdigest: true
               iszer: false
@@ -781,7 +857,7 @@
           iskeymgr_creator: false
           iskeymgr_owner: false
           ignore_read_lock_in_rma: false
-          size: 408
+          size: 416
           offset: 64
         }
         {
@@ -815,7 +891,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 472
+              offset: 480
             }
             {
               name: OWNER_SW_CFG_ROM_BOOTSTRAP_DIS
@@ -836,7 +912,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 476
+              offset: 484
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_CLASS_EN
@@ -856,7 +932,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 480
+              offset: 488
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_ESCALATION
@@ -876,7 +952,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 484
+              offset: 492
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_CLASSIFICATION
@@ -900,7 +976,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 488
+              offset: 496
             }
             {
               name: OWNER_SW_CFG_ROM_LOCAL_ALERT_CLASSIFICATION
@@ -918,7 +994,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 808
+              offset: 816
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_ACCUM_THRESH
@@ -938,7 +1014,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 872
+              offset: 880
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_TIMEOUT_CYCLES
@@ -955,7 +1031,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 888
+              offset: 896
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_PHASE_CYCLES
@@ -983,7 +1059,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 904
+              offset: 912
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD
@@ -1006,7 +1082,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 968
+              offset: 976
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD_END
@@ -1023,7 +1099,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 972
+              offset: 980
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_DIGEST_DEV
@@ -1040,7 +1116,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 976
+              offset: 984
             }
             {
               name: OWNER_SW_CFG_ROM_ALERT_DIGEST_RMA
@@ -1057,7 +1133,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 980
+              offset: 988
             }
             {
               name: OWNER_SW_CFG_ROM_WATCHDOG_BITE_THRESHOLD_CYCLES
@@ -1069,7 +1145,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 984
+              offset: 992
             }
             {
               name: OWNER_SW_CFG_ROM_KEYMGR_OTP_MEAS_EN
@@ -1090,7 +1166,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 988
+              offset: 996
             }
             {
               name: OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION
@@ -1109,7 +1185,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 992
+              offset: 1000
             }
             {
               name: OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN
@@ -1126,7 +1202,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 996
+              offset: 1004
             }
             {
               name: OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN
@@ -1144,7 +1220,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1000
+              offset: 1008
             }
             {
               name: OWNER_SW_CFG_MANUF_STATE
@@ -1161,7 +1237,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1004
+              offset: 1012
             }
             {
               name: OWNER_SW_CFG_ROM_RSTMGR_INFO_EN
@@ -1186,7 +1262,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1008
+              offset: 1016
             }
             {
               name: OWNER_SW_CFG_ROM_EXT_BOOTSTRAP_EN
@@ -1198,7 +1274,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1012
+              offset: 1020
             }
             {
               name: OWNER_SW_CFG_ROM_SENSOR_CTRL_ALERT_CFG
@@ -1223,7 +1299,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1016
+              offset: 1024
             }
             {
               name: OWNER_SW_CFG_ROM_SRAM_READBACK_EN
@@ -1244,7 +1320,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1028
+              offset: 1036
             }
             {
               name: OWNER_SW_CFG_ROM_PRESERVE_RESET_REASON_EN
@@ -1263,7 +1339,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1032
+              offset: 1040
             }
             {
               name: OWNER_SW_CFG_ROM_RESET_REASON_CHECK_VALUE
@@ -1285,7 +1361,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1036
+              offset: 1044
             }
             {
               name: OWNER_SW_CFG_ROM_BANNER_EN
@@ -1303,7 +1379,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1040
+              offset: 1048
             }
             {
               name: OWNER_SW_CFG_ROM_NVM_ECC_EXC_HANDLER_EN
@@ -1327,7 +1403,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1044
+              offset: 1052
             }
             {
               name: OWNER_SW_CFG_RESERVED
@@ -1343,7 +1419,7 @@
               iskeymgr_creator: false
               iskeymgr_owner: false
               inv_default: 0
-              offset: 1048
+              offset: 1056
             }
             {
               name: OWNER_SW_CFG_DIGEST
@@ -1367,8 +1443,8 @@
           iskeymgr_creator: false
           iskeymgr_owner: false
           ignore_read_lock_in_rma: false
-          size: 680
-          offset: 472
+          size: 672
+          offset: 480
         }
         {
           name: ROT_CREATOR_AUTH_CODESIGN
