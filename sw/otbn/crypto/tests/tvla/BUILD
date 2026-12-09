@@ -230,12 +230,9 @@ otbn_sim_test(
     name = "run_rsa_short",
     srcs = [
         ":modexp_short_s",
-        "//sw/otbn/crypto:div.s",
         "//sw/otbn/crypto:gcd.s",
         "//sw/otbn/crypto:montmul.s",
-        "//sw/otbn/crypto:mul.s",
-        "//sw/otbn/crypto:rsa_keygen.s",
-        "//sw/otbn/crypto:rsa_modinv_f4.s",
+        "//sw/otbn/crypto:rsa_check_modulus.s",
         "//sw/otbn/crypto:rsa_primality.s",
         "//sw/otbn/crypto:run_rsa.s",
         "//sw/otbn/crypto:run_rsa_mem.s",
