@@ -131,7 +131,7 @@ otbn_sim_testgen(
     testgen = ":div_word_testgen",
     type = "testcase",
     deps = [
-        "//sw/otbn/crypto:div",
+        "//sw/otbn/crypto:div_word",
     ],
 )
 

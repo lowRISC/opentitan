@@ -8,11 +8,15 @@
 
 .bss
 
-/* RSA modulus (n), up to 4096 bits. */
-.globl rsa_n
+/* RSA modulus (n), up to 4096 bits.
+ * During prime generation (<= 2048-bit primes), the upper 256B holds the
+ * small-prime sieve products `sieve_m` (8 x 256-bit words). */
+.globl rsa_n, sieve_m
 .balign 32
 rsa_n:
-.zero 512
+.zero 256
+sieve_m:
+.zero 256
 
 # Enc/Sign: First and second private exponent shares (d0, d1) up to 4096 bits.
 # Keygen: Temp storage for rsa_g and rsa_h during primality tests, and a
@@ -47,7 +51,7 @@ rsa_d1:
 rsa_h:
 .zero 256
 
-# r0, r1, r2 are the primary three 4096-bit computation regision for `modexp`.
+# r0, r1, r2 are the primary three 4096-bit computation regions for `modexp`.
 .balign 32
 .globl r0
 .globl inout
@@ -101,11 +105,15 @@ rsa_q:
 
 .section .scratchpad
 
-/* Montgomery constant RR. Filled by `modload`. */
+/* Montgomery constant RR. Filled by `modload`.
+ * During prime generation (<= 2048-bit primes), the upper 256B holds the
+ * Montgomery constants `sieve_m0inv` (-M_j^-1 mod 2^256) for `sieve_m`. */
 .balign 32
-.globl RR
+.globl RR, sieve_m0inv
 RR:
-.zero 512
+.zero 256
+sieve_m0inv:
+.zero 256
 
 /* Scratchpad working buffer (512B).
  * During 4096-bit modexp, all 512B of `work_buf` are used while the keygen

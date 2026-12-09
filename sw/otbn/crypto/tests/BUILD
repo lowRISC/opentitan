@@ -976,6 +976,45 @@ otbn_sim_test(
 )
 
 otbn_sim_test(
+    name = "rsa_sieve_test",
+    srcs = [
+        "rsa_sieve_test.s",
+    ],
+    testcase = "rsa_sieve_test.hjson",
+    deps = [
+        "//sw/otbn/crypto:div_word",
+        "//sw/otbn/crypto:rsa_sieve",
+    ],
+)
+
+otbn_consttime_test(
+    name = "rsa_sieve_gcd_256_consttime",
+    initial_constants = [
+        "x3:510",
+    ],
+    secrets = [
+        "w24",
+        "w25",
+    ],
+    subroutine = "gcd_256",
+    deps = [
+        ":rsa_sieve_test",
+    ],
+)
+
+otbn_consttime_test(
+    name = "rsa_sieve_mont_red_256_consttime",
+    secrets = [
+        "w26",
+        "w27",
+    ],
+    subroutine = "mont_red_256",
+    deps = [
+        ":rsa_sieve_test",
+    ],
+)
+
+otbn_sim_test(
     name = "rsa_distance_negative_test",
     srcs = [
         "rsa_distance_negative_test.s",
@@ -991,6 +1030,7 @@ otbn_sim_test(
         "//sw/otbn/crypto:rsa_keygen",
         "//sw/otbn/crypto:rsa_modinv_f4",
         "//sw/otbn/crypto:rsa_primality",
+        "//sw/otbn/crypto:rsa_sieve",
         "//sw/otbn/crypto:run_rsa_mem",
     ],
 )
@@ -1271,6 +1311,9 @@ test_suite(
         ":rsa_2048_check_modulus_negative_test",
         ":rsa_primality_test",
         ":rsa_primality_negative_test",
+        ":rsa_sieve_test",
+        ":rsa_sieve_gcd_256_consttime",
+        ":rsa_sieve_mont_red_256_consttime",
         ":rsa_distance_negative_test",
         ":rsa_512_dec_test",
         ":rsa_1024_dec_test",
