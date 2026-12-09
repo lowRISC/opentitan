@@ -1409,8 +1409,8 @@ function bit [DataWidth-1:0] rram_ctrl_scoreboard::encode_word(rram_part_e      
   infected = addr_xor(word_idx, wdata);
 
   if (is_word_scrambled(part, word_idx)) begin
-    rram_ctrl_bkdr_util bkdr_util = ((part == RramPartData) ? m_data_bkdr_util : m_info_bkdr_util);
-    return bkdr_util.rram_scramble_data(infected, word_idx, m_otp_addr_key, m_otp_data_key);
+    return rram_ctrl_scramble_pkg::rram_scramble_data(infected, word_idx,
+                                                      m_otp_addr_key, m_otp_data_key);
   end else begin
     return infected;
   end
@@ -1419,7 +1419,6 @@ endfunction
 function bit [DataWidth-1:0] rram_ctrl_scoreboard::get_rram_value(rram_part_e  part,
                                                                   int unsigned word_idx);
   rram_partition_model part_model;
-  rram_ctrl_bkdr_util  bkdr_util;
   bit [DataWidth-1:0]  encoded, infected;
 
   // This function should only be called when we have both OTP keys (because it's only called in
@@ -1431,11 +1430,9 @@ function bit [DataWidth-1:0] rram_ctrl_scoreboard::get_rram_value(rram_part_e  p
   case (part)
     RramPartData: begin
       part_model = m_data_partition;
-      bkdr_util  = m_data_bkdr_util;
     end
     RramPartInfo: begin
       part_model = m_info_partition;
-      bkdr_util  = m_info_bkdr_util;
     end
   endcase
 
@@ -1447,7 +1444,8 @@ function bit [DataWidth-1:0] rram_ctrl_scoreboard::get_rram_value(rram_part_e  p
   // If the word is scrambled, remove the scrambling, to result in a word that just has address
   // infection.
   if (is_word_scrambled(part, word_idx)) begin
-    infected = bkdr_util.rram_descramble_data(encoded, word_idx, m_otp_addr_key, m_otp_data_key);
+    infected = rram_ctrl_scramble_pkg::rram_descramble_data(encoded, word_idx,
+                                                            m_otp_addr_key, m_otp_data_key);
   end else begin
     infected = encoded;
   end

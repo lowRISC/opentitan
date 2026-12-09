@@ -14,6 +14,7 @@ filesets:
       - lowrisc:dv:rram_macro_env
       - lowrisc:dv:nvm_otp_key_agent
       - lowrisc:virtual_dv:rram_ctrl_bkdr_util
+      - lowrisc:dv:rram_ctrl_scramble
     files:
       - rram_ctrl_host_ral_pkg.sv
       - rram_ctrl_env_pkg.sv
