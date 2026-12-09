@@ -12,6 +12,26 @@
    * saved state to it, except for `mepc(c)`.
    */
 .macro save_trapframe_except_mepc
+#if defined(__CHERIOT__)
+  // Save all registers to the trapframe.
+  cincoffsetimm csp, csp, -OTTF_TRAPFRAME_SIZE
+  csc cra, OTTF_TRAPFRAME_OFFSET_RA(csp)
+  csc ct0, OTTF_TRAPFRAME_OFFSET_T0(csp)
+  csc ct1, OTTF_TRAPFRAME_OFFSET_T1(csp)
+  csc ct2, OTTF_TRAPFRAME_OFFSET_T2(csp)
+  csc cs0, OTTF_TRAPFRAME_OFFSET_S0(csp)
+  csc cs1, OTTF_TRAPFRAME_OFFSET_S1(csp)
+  csc ca0, OTTF_TRAPFRAME_OFFSET_A0(csp)
+  csc ca1, OTTF_TRAPFRAME_OFFSET_A1(csp)
+  csc ca2, OTTF_TRAPFRAME_OFFSET_A2(csp)
+  csc ca3, OTTF_TRAPFRAME_OFFSET_A3(csp)
+  csc ca4, OTTF_TRAPFRAME_OFFSET_A4(csp)
+  csc ca5, OTTF_TRAPFRAME_OFFSET_A5(csp)
+
+  // Save MSTATUS.
+  csrr t0, mstatus
+  sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(csp)
+#else
   // Save all registers to the trapframe.
   addi sp, sp, -OTTF_TRAPFRAME_SIZE
   sw   ra, OTTF_TRAPFRAME_OFFSET_RA(sp)
@@ -46,6 +66,7 @@
   // Save MSTATUS for the MPIE bit.
   csrr t0, mstatus
   sw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(sp)
+#endif  // defined(__CHERIOT__)
 .endm
 
   /**
@@ -53,6 +74,30 @@
    * on the stack, before deallocating it.
    */
 .macro restore_trapframe
+#if defined(__CHERIOT__)
+  // Load the correct MEPC for the next instruction in the current task.
+  clc ct0, OTTF_TRAPFRAME_OFFSET_MEPC(csp)
+  cspecialw mepcc, ct0
+
+  // Load MSTATUS.
+  lw t0, OTTF_TRAPFRAME_OFFSET_MSTATUS(csp)
+  csrw mstatus, t0
+
+  // Restore all registers from the stack.
+  clc cra, OTTF_TRAPFRAME_OFFSET_RA(csp)
+  clc ct0, OTTF_TRAPFRAME_OFFSET_T0(csp)
+  clc ct1, OTTF_TRAPFRAME_OFFSET_T1(csp)
+  clc ct2, OTTF_TRAPFRAME_OFFSET_T2(csp)
+  clc cs0, OTTF_TRAPFRAME_OFFSET_S0(csp)
+  clc cs1, OTTF_TRAPFRAME_OFFSET_S1(csp)
+  clc ca0, OTTF_TRAPFRAME_OFFSET_A0(csp)
+  clc ca1, OTTF_TRAPFRAME_OFFSET_A1(csp)
+  clc ca2, OTTF_TRAPFRAME_OFFSET_A2(csp)
+  clc ca3, OTTF_TRAPFRAME_OFFSET_A3(csp)
+  clc ca4, OTTF_TRAPFRAME_OFFSET_A4(csp)
+  clc ca5, OTTF_TRAPFRAME_OFFSET_A5(csp)
+  cincoffsetimm csp, csp, OTTF_TRAPFRAME_SIZE
+#else
   // Load the correct MEPC for the next instruction in the current task.
   lw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
   csrw mepc, t0
@@ -91,14 +136,20 @@
   lw   t5, OTTF_TRAPFRAME_OFFSET_T5(sp)
   lw   t6, OTTF_TRAPFRAME_OFFSET_T6(sp)
   addi sp, sp, OTTF_TRAPFRAME_SIZE
+#endif  // defined(__CHERIOT__)
 .endm
 
   /**
    * For asynchronous IRQs, save `mepc(c)` to the `ottf_trapframe_t`.
    */
 .macro asynchronous_save_mepc
+#if defined(__CHERIOT__)
+  cspecialr ct0, mepcc
+  csc ct0, OTTF_TRAPFRAME_OFFSET_MEPC(csp)
+#else
   csrr t0, mepc
   sw t0, OTTF_TRAPFRAME_OFFSET_MEPC(sp)
+#endif  // defined(__CHERIOT__)
 .endm
 
 // -----------------------------------------------------------------------------
@@ -208,27 +259,46 @@ _ottf_interrupt_vector:
    * Before loading the instruction pointed to by the `mepc` we should check
    * whether the `mepc` address is invalid by checking the `mcause` register for
    * the `Instruction access fault` code (1u). If it is invalid, return the
-   * unmodified `mpec`, as attempting to load an instruction at an invalid
+   * unmodified `mepc`, as attempting to load an instruction at an invalid
    * address below will cause another exception.
    */
   .balign 4
   .type compute_mepc_on_synchronous_irq, @function
 compute_mepc_on_synchronous_irq:
+#if defined(__CHERIOT__)
+  cspecialr ct0, mepcc
+#else
   csrr t0, mepc
+#endif  // defined(__CHERIOT__)
   csrr t1, mcause
   li t2, 0x01
   bne t1, t2, .L_load_mepc
+#if defined(__CHERIOT__)
+  cret
+#else
   ret
+#endif  // defined(__CHERIOT__)
 .L_load_mepc:
   lh t2, 0(t0)
   li t1, 0x3
-  and t3, t2, t1
-  beq t3, t1, .L_32bit_trap_instr
+  and a0, t2, t1
+  beq a0, t1, .L_32bit_trap_instr
+#if defined(__CHERIOT__)
+  cincoffsetimm ct0, ct0, OTTF_HALF_WORD_SIZE
+  cret
+#else
   addi t0, t0, OTTF_HALF_WORD_SIZE
   ret
+#endif  // defined(__CHERIOT__)
 .L_32bit_trap_instr:
+#if defined(__CHERIOT__)
+  cspecialr ct0, mepcc
+  cincoffsetimm ct0, ct0, OTTF_WORD_SIZE
+  cret
+#else
   addi t0, t0, OTTF_WORD_SIZE
   ret
+#endif  // defined(__CHERIOT__)
   .size compute_mepc_on_synchronous_irq, .-compute_mepc_on_synchronous_irq
 
 // -----------------------------------------------------------------------------
