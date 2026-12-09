@@ -884,13 +884,15 @@ function void mbx_predictor::process_tl_mbx_core_access(tl_seq_item item, tl_cha
   end
 
   if (csr && addr_phase_write) begin
+    // `ADDRESS_RANGE_REGWEN` locks the address-related registers on the RoT side,
+    // ADDRESS_RANGE_VALID included, and a write to a locked register has no effect
+    bit locked = prim_mubi_pkg::MuBi4True != `gmv(ral.address_range_regwen) &&
+                 ral.address_range_regwen.locks_reg_or_fld(csr);
+
     `uvm_info(`gfn, $sformatf("Core register '%s' write 0x%x", csr.get_name(), item.a_data),
               UVM_MEDIUM)
 
-    // `ADDRESS_RANGE_REGWEN` controls writing to the address-related registers on the RoT side,
-    // but if the register write is not gated by that, then perform the update immediately.
-    if (prim_mubi_pkg::MuBi4True == `gmv(ral.address_range_regwen) ||
-        !ral.address_range_regwen.locks_reg_or_fld(csr)) begin
+    if (!locked) begin
       void'(csr.predict(.value(item.a_data), .kind(UVM_PREDICT_WRITE), .be(item.a_mask)));
     end
 
@@ -940,15 +942,17 @@ function void mbx_predictor::process_tl_mbx_core_access(tl_seq_item item, tl_cha
         // write reaches the mailbox through a registered qe, so BUSY follows one clock edge later.
         // A write during a transfer is undefined (programmer's guide), and the model follows the
         // RTL, which sets or clears BUSY in any state and leaves the transfer going.
-        fork
-          begin : range_valid_busy
-            cfg.clk_rst_vif.wait_clks(1);
-            if (cfg.clk_rst_vif.rst_n) begin
-              field_write(m_busy, !valid);
-            end
-          end : range_valid_busy
-        join_none
-        m_range_valid = valid;
+        if (!locked) begin
+          fork
+            begin : range_valid_busy
+              cfg.clk_rst_vif.wait_clks(1);
+              if (cfg.clk_rst_vif.rst_n) begin
+                field_write(m_busy, !valid);
+              end
+            end : range_valid_busy
+          join_none
+          m_range_valid = valid;
+        end
       end
 
       "control": begin
