@@ -19,11 +19,12 @@
   dv_doc:             "../doc/dv",
   hw_checklist:       "../doc/checklist",
   sw_checklist:       "/sw/device/lib/dif/dif_entropy_src",
-  version:            "2.0.0",
+  version:            "2.0.1",
   life_stage:         "L1",
   design_stage:       "D2S",
   verification_stage: "V2S",
   dif_stage:          "S2",
+  commit_id:          "0b1ea874549e616f11d9a60f6ad5899c491d1fa9",
   clocking: [{clock: "clk_i", reset: "rst_ni"}],
   bus_interfaces: [
     { protocol: "tlul", direction: "device" }
