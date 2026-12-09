@@ -145,11 +145,12 @@ module mbx_imbx #(
    sysif_control_abort_set_i | ~hostif_range_valid_i;
 
   // Clear the busy signal if
-  // - the private SRAM range becomes valid
+  // - the private SRAM range becomes valid, except while a SoC abort waits for its
+  //   acknowledgement: busy tells the requester that the abort is still being handled
   // - all data has been been read from the outbound mailbox
   // - the host acknowledges an abort request from the sys
-  assign imbx_clear_busy = (hostif_range_valid_write_i & hostif_range_valid_i) |
-                           sys_read_all_i                                      |
+  assign imbx_clear_busy = (hostif_range_valid_write_i & hostif_range_valid_i & ~mbx_sys_abort) |
+                           sys_read_all_i                                                       |
                            hostif_control_abort_clear_i;
 
   // External busy update interface. A firmware-initiated reset overrules a set on the same
@@ -213,5 +214,8 @@ module mbx_imbx #(
   // clock edge, it takes the inbox to the abort state.
   `ASSERT(SocAbortReachesFw_A, sysif_control_abort_set_i & ~hostif_control_abort_clear_i |=>
           mbx_sys_abort)
+
+  // A SoC abort keeps busy set until the firmware acknowledges it.
+  `ASSERT(SysAbortKeepsBusy_A, mbx_sys_abort |-> sysif_status_busy_i)
 
 endmodule
