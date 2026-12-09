@@ -228,7 +228,11 @@ fn parse_vector_set(raw: serde_json::Value) -> Result<AcvpVectors> {
     })
 }
 
-fn validate_subset(actual: &[AcvpResults], expected_json: &serde_json::Value) -> Result<()> {
+fn validate_expected(
+    actual: &[AcvpResults],
+    expected_json: &serde_json::Value,
+    strict_parity: bool,
+) -> Result<()> {
     let exp_array = expected_json
         .as_array()
         .ok_or_else(|| std::io::Error::other("Expected JSON is not an array"))?;
@@ -252,6 +256,14 @@ fn validate_subset(actual: &[AcvpResults], expected_json: &serde_json::Value) ->
         let exp_tgs = exp_val.get("testGroups").and_then(|t| t.as_array());
 
         if let (Some(act_tgs), Some(exp_tgs)) = (act_tgs, exp_tgs) {
+            if strict_parity && !exp_tgs.is_empty() && act_tgs.is_empty() {
+                return Err(std::io::Error::other(format!(
+                    "ACVP vector set {} skipped all test groups",
+                    a_idx
+                ))
+                .into());
+            }
+
             for act_tg in act_tgs {
                 let tg_id = act_tg.get("tgId").unwrap();
                 let exp_tg = exp_tgs
@@ -263,6 +275,17 @@ fn validate_subset(actual: &[AcvpResults], expected_json: &serde_json::Value) ->
                             tg_id
                         ))
                     })?;
+
+                if strict_parity {
+                    if act_tg != exp_tg {
+                        return Err(std::io::Error::other(format!(
+                            "ACVP result mismatch in Test Group {} (strict parity check failed)",
+                            tg_id
+                        ))
+                        .into());
+                    }
+                    continue;
+                }
 
                 let act_tests = act_tg.get("tests").unwrap().as_array().unwrap();
                 let exp_tests = exp_tg.get("tests").unwrap().as_array().unwrap();
@@ -608,16 +631,7 @@ fn run<R: std::io::Read, W: std::io::Write>(
     }
     if let Some(r) = expected {
         let expected_results_json: serde_json::Value = deser_hjson::from_reader(r)?;
-        validate_subset(&acvp_results, &expected_results_json)?;
-        if opts.skip_stride == 0 {
-            let acvp_results_json = serde_json::to_value(&acvp_results)?;
-            if acvp_results_json != expected_results_json {
-                return Err(std::io::Error::other(
-                    "ACVP result mismatch (strict parity check failed)",
-                )
-                .into());
-            }
-        }
+        validate_expected(&acvp_results, &expected_results_json, opts.skip_stride == 0)?;
     }
     CryptotestCommand::Quit.send(&spi_console_device)?;
     let _ = UartConsole::wait_for(&spi_console_device, r"PASS!|FAIL!", opts.timeout * 10)?;
