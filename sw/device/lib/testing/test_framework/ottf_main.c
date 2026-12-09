@@ -7,9 +7,12 @@
 #include <assert.h>
 #include <stddef.h>
 
+// CHERIoT OTTF does not support FreeRTOS tasks.
+#if !defined(__CHERIOT__)
 #include "external/freertos/include/FreeRTOS.h"
 #include "external/freertos/include/queue.h"
 #include "external/freertos/include/task.h"
+#endif  // !defined(__CHERIOT__)
 #include "hw/top/dt/rstmgr.h"
 #include "hw/top/dt/rv_core_ibex.h"
 #include "sw/device/lib/arch/device.h"
@@ -49,6 +52,30 @@ extern void *pxCurrentTCB;
 // A global random number generator testutil handle.
 rand_testutils_rng_t rand_testutils_rng_ctx;
 
+#if defined(__CHERIOT__)
+
+void ottf_machine_ecall_handler(ottf_trapframe_t *exc_info) {
+  LOG_ERROR("CHERIoT OTTF does not support FreeRTOS tasks.");
+}
+
+bool ottf_task_create(ottf_task_t task_function, const char *task_name,
+                      configSTACK_DEPTH_TYPE task_stack_depth,
+                      uint32_t task_priority) {
+  LOG_ERROR("CHERIoT OTTF does not support FreeRTOS tasks.");
+  return false;
+}
+
+void ottf_task_yield(void) {}
+
+void ottf_task_delete_self(void) {
+  LOG_ERROR("CHERIoT OTTF does not support FreeRTOS tasks.");
+  CHECK(false);
+}
+
+char *ottf_task_get_self_name(void) { return "test_main"; }
+
+#else
+
 // The OTTF overrides the default machine ecall exception handler to implement
 // FreeRTOS context switching, required for supporting cooperative scheduling.
 void ottf_machine_ecall_handler(ottf_trapframe_t *exc_info) {
@@ -82,6 +109,7 @@ void ottf_task_delete_self(void) { vTaskDelete(/*xTask=*/NULL); }
 char *ottf_task_get_self_name(void) {
   return pcTaskGetName(/*xTaskToQuery=*/NULL);
 }
+#endif  // defined(__CHERIOT__)
 
 /* Array holding the report statuses.
  *
@@ -192,6 +220,11 @@ void _ottf_main(void) {
   rand_testutils_rng_ctx = rand_testutils_init(&rv_core_ibex);
 
   // Run the test.
+#if defined(__CHERIOT__)
+  CHECK(!kOttfTestConfig.enable_concurrency,
+        "CHERIoT OTTF does not support concurrency.");
+  test_wrapper(NULL);
+#else
   if (kOttfTestConfig.enable_concurrency) {
     // Run `test_main()` in a FreeRTOS task, allowing other FreeRTOS tasks to
     // be spawned, if requested in the main test task. Note, we spawn the main
@@ -202,6 +235,7 @@ void _ottf_main(void) {
     // Otherwise, launch `test_main()` on bare-metal.
     test_wrapper(NULL);
   }
+#endif  // defined(__CHERIOT__)
 
   // Unreachable.
   CHECK(false);

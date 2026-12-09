@@ -300,7 +300,6 @@ cc_library(
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":check",
-        ":freertos_port",
         ":ottf_console",
         ":ottf_start",
         ":ottf_trapframe",
@@ -314,9 +313,16 @@ cc_library(
         "//sw/device/lib/dif:rv_core_ibex",
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/testing:rand_testutils",
-        "//third_party/freertos",
         "@manufacturer_test_hooks//:test_hooks",
-    ] + opentitan_select_top(
+    ] + select({
+        # CHERIoT OTTF does not support FreeRTOS tasks yet.
+        # See `ottf_main.c`.
+        "//toolchain:isa_cheriot": [":freertos_config"],
+        "//conditions:default": [
+            ":freertos_port",
+            "//third_party/freertos",
+        ],
+    }) + opentitan_select_top(
         {
             "englishbreakfast": [],
         },
