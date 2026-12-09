@@ -77,7 +77,7 @@
             Same as smoke test.
             '''
 
-      stage: V1
+      stage: V2
       tests: []
     }
     {
@@ -94,7 +94,7 @@
             Same as smoke test.
             '''
 
-      stage: V1
+      stage: V2
       tests: []
     }
     {
