@@ -12,7 +12,6 @@ filesets:
     depend:
       - lowrisc:opentitan:bus_params_pkg
       - lowrisc:dv:dv_utils
-      - lowrisc:dv:crypto_dpi_prince:0.1
       - lowrisc:dv:crypto_dpi_present:0.1
       - lowrisc:prim:secded:0.1
       - lowrisc:ip:rram_ctrl_pkg
