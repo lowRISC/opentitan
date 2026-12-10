@@ -374,7 +374,6 @@ import rram_ctrl_reg_pkg::rram_ctrl_reg2hw_control_reg_t;
         sw_err_o    = ctrl_err;
         sw_rvalid_o = rd_ctrl_rvalid_i;
         sw_rdata_o  = rd_ctrl_rdata_i;
-        sw_wready_o = wr_fifo_wready_i;
 
         // The software operation only reaches the rd/wr handlers once the arbiter has committed
         // to it (StSw).
@@ -383,10 +382,15 @@ import rram_ctrl_reg_pkg::rram_ctrl_reg2hw_control_reg_t;
           muxed_addr  = sw_addr_i;
 
           // fifo related muxing
+          sw_wready_o      = wr_fifo_wready_i;
           wr_fifo_wvalid_o = sw_wvalid_i;
           wr_fifo_wdata_o  = sw_wdata_i;
 
           rd_ctrl_rready_o = sw_rready_i;
+        end else begin
+          // Stall pushes of a pending operation until StSw, otherwise they are lost.
+          // Without a pending operation, drop them so the bus does not hang.
+          sw_wready_o = ~sw_req;
         end
       end
 
@@ -463,5 +467,8 @@ import rram_ctrl_reg_pkg::rram_ctrl_reg2hw_control_reg_t;
 
   // If software access is disabled, no new software or Rewrite operation is started
   `ASSERT(SwDisNoNewSwOp_A, sw_dis && state_q == StIdle |=> !(state_q inside {StSw, StRewriteRd}))
+
+  // A software push that is granted while a software operation is pending reaches the wr_fifo
+  `ASSERT(SwWrNotDropped_A, sw_wvalid_i && sw_wready_o && sw_req |-> wr_fifo_wvalid_o)
 
 endmodule // rram_ctrl_arb
