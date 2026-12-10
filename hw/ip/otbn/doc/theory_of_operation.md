@@ -488,11 +488,6 @@ OTBN exposes a single-bit `idle_o` signal, intended to be used by the clock mana
 This signal is in the same clock domain as `clk_i`.
 The `idle_o` signal is high when OTBN [is idle](#operational-states), and low otherwise.
 
-OTBN also exposes another version of the idle signal as `idle_otp_o`.
-This works analogously, but is in the same clock domain as `clk_otp_i`.
-
-TODO: Specify interactions between `idle_o`, `idle_otp_o` and the clock manager fully.
-
 ### Data Integrity Protection
 
 OTBN stores and operates on data (state) in its dedicated memories, register files, and internal registers.

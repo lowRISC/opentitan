@@ -47,7 +47,7 @@ OTBN has the following interfaces:
 - A [TileLink interface](../../../dv/sv/tl_agent/README.md).
   OTBN is a TL-UL device, which expects to communicate with a TL-UL host.
   In the OpenTitan SoC, this will be the Ibex core.
-- Idle signals in each clock domain, `idle_o`, and `idle_otp_o`
+- An idle signal, `idle_o`
 - One interrupt
 - An [alert interface](../../../dv/sv/alert_agent/README.md)
 - A life cycle escalation interface
