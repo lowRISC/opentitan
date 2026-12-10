@@ -13,7 +13,9 @@ The RRAM controller has two clock domains.
 
 All crossings between the two domains use synchronization primitives.
 `rram_ctrl_otp` crosses the OTP macro interface with a `prim_fifo_async` in each direction.
-`rram_ctrl_lcmgr` crosses the OTP key requests with a `prim_sync_reqack` for the address key and another one for the data key.
+`rram_ctrl_lcmgr` crosses the OTP key requests with a `prim_sync_reqack_data` for the address key and another one for the data key.
+The key data has no register stage in the `clk_otp_i` domain.
+`otp_ctrl` holds it stable after the acknowledge until `rram_ctrl` has captured it with `clk_i`, and the primitive asserts that.
 The life cycle inputs are asynchronous to `clk_i` and are synchronized with `prim_lc_sync`.
 
 <!-- BEGIN CMDGEN util/regtool.py --interfaces ./hw/ip/rram_ctrl/data/rram_ctrl.hjson -->

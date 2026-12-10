@@ -370,8 +370,16 @@ module rram_ctrl_lcmgr
   logic data_key_req_d;
   logic data_key_ack_q;
 
+  // The key data is captured with clk_i without a register stage in the otp clock domain.
+  // otp_ctrl_kdi holds it stable after the ack, and prim_sync_reqack_data asserts that.
+  localparam int unsigned OtpKeyDataWidth = 2 * otp_ctrl_pkg::NvmKeyWidth;
+  logic [OtpKeyDataWidth-1:0] addr_key_data, data_key_data;
+
   // req/ack to otp
-  prim_sync_reqack u_addr_sync_reqack (
+  prim_sync_reqack_data #(
+    .Width      (OtpKeyDataWidth),
+    .DataSrc2Dst(1'b0)
+  ) u_addr_sync_reqack (
     .clk_src_i (clk_i),
     .rst_src_ni(rst_ni),
     .clk_dst_i (clk_otp_i),
@@ -380,11 +388,16 @@ module rram_ctrl_lcmgr
     .src_req_i (addr_key_req_d),
     .src_ack_o (addr_key_ack_q),
     .dst_req_o (otp_key_req_o.addr_req),
-    .dst_ack_i (otp_key_rsp_i.addr_ack)
+    .dst_ack_i (otp_key_rsp_i.addr_ack),
+    .data_i    ({otp_key_rsp_i.key, otp_key_rsp_i.rand_key}),
+    .data_o    (addr_key_data)
   );
 
   // req/ack to otp
-  prim_sync_reqack u_data_sync_reqack (
+  prim_sync_reqack_data #(
+    .Width      (OtpKeyDataWidth),
+    .DataSrc2Dst(1'b0)
+  ) u_data_sync_reqack (
     .clk_src_i (clk_i),
     .rst_src_ni(rst_ni),
     .clk_dst_i (clk_otp_i),
@@ -393,7 +406,9 @@ module rram_ctrl_lcmgr
     .src_req_i (data_key_req_d),
     .src_ack_o (data_key_ack_q),
     .dst_req_o (otp_key_req_o.data_req),
-    .dst_ack_i (otp_key_rsp_i.data_ack)
+    .dst_ack_i (otp_key_rsp_i.data_ack),
+    .data_i    ({otp_key_rsp_i.key, otp_key_rsp_i.rand_key}),
+    .data_o    (data_key_data)
   );
 
   // capture addr/data keys when valid is synchronized from otp_clk to clk
@@ -403,13 +418,13 @@ module rram_ctrl_lcmgr
       data_key_o <= RndCnstDataKey;
     end else begin
       if (addr_key_req_d && addr_key_ack_q) begin
-        addr_key_o      <= rram_key_t'(otp_key_rsp_i.key);
-        rand_addr_key_o <= rram_key_t'(otp_key_rsp_i.rand_key);
+        addr_key_o      <= rram_key_t'(addr_key_data[OtpKeyDataWidth/2 +: OtpKeyDataWidth/2]);
+        rand_addr_key_o <= rram_key_t'(addr_key_data[0 +: OtpKeyDataWidth/2]);
       end
 
       if (data_key_req_d && data_key_ack_q) begin
-        data_key_o      <= rram_key_t'(otp_key_rsp_i.key);
-        rand_data_key_o <= rram_key_t'(otp_key_rsp_i.rand_key);
+        data_key_o      <= rram_key_t'(data_key_data[OtpKeyDataWidth/2 +: OtpKeyDataWidth/2]);
+        rand_data_key_o <= rram_key_t'(data_key_data[0 +: OtpKeyDataWidth/2]);
       end
     end
   end
