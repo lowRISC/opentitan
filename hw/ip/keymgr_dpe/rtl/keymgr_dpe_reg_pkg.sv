@@ -139,7 +139,7 @@ package keymgr_dpe_reg_pkg;
     } slot_update;
     struct packed {
       logic        q;
-    } key_ecc;
+    } slot_ecc;
     struct packed {
       logic        q;
     } side_ctrl_sel;
@@ -291,7 +291,7 @@ package keymgr_dpe_reg_pkg;
     struct packed {
       logic        d;
       logic        de;
-    } key_ecc;
+    } slot_ecc;
     struct packed {
       logic        d;
       logic        de;

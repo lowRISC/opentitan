@@ -1520,9 +1520,9 @@
           desc: "Sideload control key select error, synchronous fault",
         },
         { bits: "13",
-          name: "KEY_ECC",
+          name: "SLOT_ECC",
           resval: "0x0"
-          desc: "Secret key ecc error, asynchronous fault",
+          desc: "Key slot metadata ECC error, asynchronous fault",
         },
         { bits: "14",
           name: "SLOT_UPDATE",

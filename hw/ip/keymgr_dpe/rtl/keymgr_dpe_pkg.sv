@@ -436,7 +436,7 @@ package keymgr_dpe_pkg;
     AsyncFaultCntErr,
     AsyncFaultRCntErr,
     AsyncFaultSideErr,
-    AsyncFaultKeyEcc,
+    AsyncFaultSlotEcc,
     AsyncFaultSlotUpdate,
     AsyncFaultLastIdx
   } keymgr_dpe_async_fault_e;
@@ -456,7 +456,7 @@ package keymgr_dpe_pkg;
     FaultReseedCnt,
     FaultSideFsm,
     FaultSideSel,
-    FaultKeyEcc,
+    FaultSlotEcc,
     FaultSlotUpdate,
     FaultLastPos
   } keymgr_dpe_fault_pos_e;

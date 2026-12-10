@@ -432,7 +432,7 @@ module keymgr_dpe_reg_top (
   logic fault_status_reseed_cnt_qs;
   logic fault_status_side_ctrl_fsm_qs;
   logic fault_status_side_ctrl_sel_qs;
-  logic fault_status_key_ecc_qs;
+  logic fault_status_slot_ecc_qs;
   logic fault_status_slot_update_qs;
   logic debug_we;
   logic debug_invalid_creator_seed_qs;
@@ -3907,13 +3907,13 @@ module keymgr_dpe_reg_top (
     .qs     (fault_status_side_ctrl_sel_qs)
   );
 
-  //   F[key_ecc]: 13:13
+  //   F[slot_ecc]: 13:13
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_fault_status_key_ecc (
+  ) u_fault_status_slot_ecc (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(1'b0),
@@ -3923,16 +3923,16 @@ module keymgr_dpe_reg_top (
     .wd     ('0),
 
     // from internal hardware
-    .de     (hw2reg.fault_status.key_ecc.de),
-    .d      (hw2reg.fault_status.key_ecc.d),
+    .de     (hw2reg.fault_status.slot_ecc.de),
+    .d      (hw2reg.fault_status.slot_ecc.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.fault_status.key_ecc.q),
+    .q      (reg2hw.fault_status.slot_ecc.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (fault_status_key_ecc_qs)
+    .qs     (fault_status_slot_ecc_qs)
   );
 
   //   F[slot_update]: 14:14
@@ -5292,7 +5292,7 @@ module keymgr_dpe_reg_top (
         reg_rdata_next[10] = fault_status_reseed_cnt_qs;
         reg_rdata_next[11] = fault_status_side_ctrl_fsm_qs;
         reg_rdata_next[12] = fault_status_side_ctrl_sel_qs;
-        reg_rdata_next[13] = fault_status_key_ecc_qs;
+        reg_rdata_next[13] = fault_status_slot_ecc_qs;
         reg_rdata_next[14] = fault_status_slot_update_qs;
       end
 

@@ -1035,7 +1035,7 @@ module keymgr_dpe
   assign hw2reg.fault_status.reseed_cnt.de    = fault_code[FaultReseedCnt];
   assign hw2reg.fault_status.side_ctrl_fsm.de = fault_code[FaultSideFsm];
   assign hw2reg.fault_status.side_ctrl_sel.de = fault_code[FaultSideSel];
-  assign hw2reg.fault_status.key_ecc.de       = fault_code[FaultKeyEcc];
+  assign hw2reg.fault_status.slot_ecc.de      = fault_code[FaultSlotEcc];
   assign hw2reg.fault_status.slot_update.de   = fault_code[FaultSlotUpdate];
   assign hw2reg.fault_status.cmd.d            = 1'b1;
   assign hw2reg.fault_status.kmac_fsm.d       = 1'b1;
@@ -1050,7 +1050,7 @@ module keymgr_dpe
   assign hw2reg.fault_status.reseed_cnt.d     = 1'b1;
   assign hw2reg.fault_status.side_ctrl_fsm.d  = 1'b1;
   assign hw2reg.fault_status.side_ctrl_sel.d  = 1'b1;
-  assign hw2reg.fault_status.key_ecc.d        = 1'b1;
+  assign hw2reg.fault_status.slot_ecc.d       = 1'b1;
   assign hw2reg.fault_status.slot_update.d    = 1'b1;
 
   // There are two types of alerts

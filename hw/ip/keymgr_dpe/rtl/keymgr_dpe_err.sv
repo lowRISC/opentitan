@@ -133,7 +133,7 @@ module keymgr_dpe_err
   assign async_fault_d[AsyncFaultRegIntg]  = regfile_intg_err_i;
   assign async_fault_d[AsyncFaultShadow ]  = shadowed_storage_err_i;
   assign async_fault_d[AsyncFaultFsmIntg]  = ctrl_fsm_err_i | data_fsm_err_i | op_fsm_err_i;
-  assign async_fault_d[AsyncFaultKeyEcc]   = ecc_err_i;
+  assign async_fault_d[AsyncFaultSlotEcc]  = ecc_err_i;
 
   // SEC_CM: CTRL.FSM.CONSISTENCY
   assign async_fault_d[AsyncFaultFsmChk]     = state_change_err_i | op_state_cmd_err_i;
@@ -162,7 +162,7 @@ module keymgr_dpe_err
   assign fault_o[FaultCtrlCnt]    = async_fault_o[AsyncFaultCntErr];
   assign fault_o[FaultReseedCnt]  = async_fault_o[AsyncFaultRCntErr];
   assign fault_o[FaultSideFsm]    = async_fault_o[AsyncFaultSideErr];
-  assign fault_o[FaultKeyEcc]     = async_fault_o[AsyncFaultKeyEcc];
+  assign fault_o[FaultSlotEcc]    = async_fault_o[AsyncFaultSlotEcc];
   assign fault_o[FaultSlotUpdate] = async_fault_o[AsyncFaultSlotUpdate];
 
 
