@@ -1348,22 +1348,31 @@ module otbn
     )
   end
 
+`ifdef INC_ASSERT
+  // Memory secure wipe assertions are disabled when a fatal error in the start/stop control locks
+  // OTBN immediately:
+  // 1. urnd_reseed_err_d: a spurious URND ACK.
+  // 2. mubi_err_d: an invalid MuBi input.
+  logic mem_sec_wipe_assert_disable;
+  assign mem_sec_wipe_assert_disable = !rst_ni ||
+                                       u_otbn_core.u_otbn_start_stop_control.urnd_reseed_err_d ||
+                                       u_otbn_core.u_otbn_start_stop_control.mubi_err_d;
+
+  // Internal secure wipe assertions are additionally disabled on a corrupted start/stop control
+  // state (state_error_d), which can end busy_secure_wipe without a wipe.
+  logic sec_wipe_assert_disable;
+  assign sec_wipe_assert_disable = mem_sec_wipe_assert_disable ||
+                                   u_otbn_core.u_otbn_start_stop_control.state_error_d;
+`endif
+
   // GPR assertions for secure wipe
-  // 1. urnd_reseed_err disables the assertion because secure wipe finishes with failure and OTBN
-  // goes to LOCKED state immediately after this error which means that it's not guaranteed to have
-  // secure wiping complete.
-  // 2. mubi_err_d of start_stop_control disables the internal secure wipe related assertion
-  // because a fatal error affecting internal secure wiping could cause an immediate locking
-  // behaviour in which it's not guaranteed to see a successful secure wipe.
   for (genvar i = 2; i < NGpr; ++i) begin : gen_sec_wipe_gpr_asserts
     // Initial secure wipe needs to initialise all registers to nonzero
     `ASSERT(InitSecWipeNonZeroBaseRegs_A,
       $fell(busy_secure_wipe) |->
       u_otbn_core.u_otbn_rf_base.gen_rf_base_ff.u_otbn_rf_base_inner.g_rf_flops[i].rf_reg_q !=
         EccZeroWord,
-      clk_i,
-      !rst_ni || u_otbn_core.urnd_reseed_err || u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-      u_otbn_core.u_otbn_start_stop_control.state_error_d)
+      clk_i, sec_wipe_assert_disable)
     // After execution, it's expected to see a change resulting with a nonzero register value
     `ASSERT(SecWipeChangedBaseRegs_A,
       $rose(busy_secure_wipe) |-> ((##[0:$]
@@ -1372,9 +1381,7 @@ module otbn
         $changed(
           u_otbn_core.u_otbn_rf_base.gen_rf_base_ff.u_otbn_rf_base_inner.g_rf_flops[i].rf_reg_q))
         within ($rose(busy_secure_wipe) ##[0:$] $fell(busy_secure_wipe))),
-      clk_i,
-      !rst_ni || u_otbn_core.urnd_reseed_err || u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-      u_otbn_core.u_otbn_start_stop_control.state_error_d)
+      clk_i, sec_wipe_assert_disable)
   end
 
   // We have several assertions that check that secure wipe worked properly. However, we've also got
@@ -1389,22 +1396,13 @@ module otbn
   // therefore expect its name to start with a "g_".
   if (1) begin : g_secure_wipe_assertions
     // WDR assertions for secure wipe
-    // 1. urnd_reseed_err disables the assertion because secure wipe finishes with failure and OTBN
-    // goes to LOCKED state immediately after this error which means that it's not guaranteed to
-    // have secure wiping complete.
-    // 2. mubi_err_d of start_stop_control disables the internal secure wipe related assertion
-    // because a fatal error affecting internal secure wiping could cause an immediate locking
-    // behaviour in which it's not guaranteed to see a successful secure wipe.
     for (genvar i = 0; i < NWdr; ++i) begin : gen_sec_wipe_wdr_asserts
       // Initial secure wipe needs to initialise all registers to nonzero
       `ASSERT(InitSecWipeNonZeroWideRegs_A,
               $fell(busy_secure_wipe) |->
                 u_otbn_core.u_otbn_rf_bignum.gen_rf_bignum_ff.u_otbn_rf_bignum_inner.rf[i] !=
                   EccWideZeroWord,
-              clk_i,
-              !rst_ni || u_otbn_core.urnd_reseed_err ||
-                u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-                u_otbn_core.u_otbn_start_stop_control.state_error_d)
+              clk_i, sec_wipe_assert_disable)
 
       // After execution, it's expected to see a change resulting with a nonzero register value
       `ASSERT(SecWipeChangedWideRegs_A,
@@ -1414,84 +1412,50 @@ module otbn
                 $changed(
                   u_otbn_core.u_otbn_rf_bignum.gen_rf_bignum_ff.u_otbn_rf_bignum_inner.rf[i]))
                 within ($rose(busy_secure_wipe) ##[0:$] $fell(busy_secure_wipe))),
-            clk_i, !rst_ni || u_otbn_core.urnd_reseed_err ||
-              u_otbn_core.u_otbn_start_stop_control.mubi_err_d)
+            clk_i, sec_wipe_assert_disable)
     end
   end
 
   // Secure wipe needs to invalidate call and loop stack, initialize MOD, ACC to nonzero and set
   // FLAGS CSR to zero
-  // 1. urnd_reseed_err disables the assertion because secure wipe finishes with failure and OTBN
-  // goes to LOCKED state immediately after this error which means that it's not guaranteed to have
-  // secure wiping complete.
-  // 2. mubi_err_d of start_stop_control disables the secure wipe related assertions because a
-  // fatal error affecting internal secure wiping could cause an immediate locking behaviour
-  // in which it's not guaranteed to see a successful secure wipe.
   `ASSERT(SecWipeInvalidCallStack_A,
           $fell(busy_secure_wipe) |-> (!u_otbn_core.u_otbn_rf_base.u_call_stack.top_valid_o),
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d)
+          clk_i, sec_wipe_assert_disable)
   `ASSERT(SecWipeInvalidLoopStack_A,
           $fell(busy_secure_wipe) |->
             (!u_otbn_core.u_otbn_controller.u_otbn_loop_controller.loop_info_stack.top_valid_o),
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d)
+          clk_i, sec_wipe_assert_disable)
 
   `ASSERT(SecWipeNonZeroMod_A,
           $fell(busy_secure_wipe) |-> u_otbn_core.u_otbn_alu_bignum.mod_intg_q != EccWideZeroWord,
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d)
+          clk_i, sec_wipe_assert_disable)
 
   `ASSERT(SecWipeNonZeroACC_A,
           $fell(busy_secure_wipe) |->
             u_otbn_core.u_otbn_alu_bignum.ispr_acc_intg_i != EccWideZeroWord,
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d)
+          clk_i, sec_wipe_assert_disable)
 
   `ASSERT(SecWipeNonZeroFlags_A,
           $fell(busy_secure_wipe) |-> (!u_otbn_core.u_otbn_alu_bignum.flags_flattened),
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d ||
-            u_otbn_core.u_otbn_start_stop_control.state_error_d)
+          clk_i, sec_wipe_assert_disable)
 
   // Secure wipe of IMEM and DMEM first happens with a key change from URND (while valid is zero)
   `ASSERT(ImemSecWipeRequiresUrndKey_A,
           $rose(imem_sec_wipe) |=> (otbn_imem_scramble_key == $past(imem_sec_wipe_urnd_key)),
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d)
+          clk_i, mem_sec_wipe_assert_disable)
   `ASSERT(DmemSecWipeRequiresUrndKey_A,
           $rose(dmem_sec_wipe) |=> (otbn_dmem_scramble_key == $past(dmem_sec_wipe_urnd_key)),
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d)
+          clk_i, mem_sec_wipe_assert_disable)
 
   // Then it is guaranteed to have a valid key from OTP interface which is different from URND key
   `ASSERT(ImemSecWipeRequiresOtpKey_A,
           $rose(imem_sec_wipe) ##1 (otbn_imem_scramble_key == $past(imem_sec_wipe_urnd_key)) |=>
             ##[0:$] otbn_imem_scramble_valid && $changed(otbn_imem_scramble_key),
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d)
+          clk_i, mem_sec_wipe_assert_disable)
   `ASSERT(DmemSecWipeRequiresOtpKey_A,
           $rose(dmem_sec_wipe) ##1 (otbn_dmem_scramble_key == $past(dmem_sec_wipe_urnd_key)) |=>
             ##[0:$] otbn_dmem_scramble_valid && $changed(otbn_dmem_scramble_key),
-          clk_i,
-          !rst_ni || u_otbn_core.urnd_reseed_err ||
-            u_otbn_core.u_otbn_start_stop_control.mubi_err_d)
+          clk_i, mem_sec_wipe_assert_disable)
 
   // All outputs should be known value after reset
   `ASSERT_KNOWN(TlODValidKnown_A, tl_o.d_valid)
