@@ -133,21 +133,8 @@ class rram_ctrl_scoreboard extends cip_base_scoreboard #(
 
   uvm_analysis_imp_otp_macro #(otp_macro_rsp_seq_item, rram_ctrl_scoreboard) m_otp_macro_imp;
 
-  // Model of the OTP contents: every OTP word, keyed by OTP word address. It is loaded from the
-  // RRAM through the backdoor at the end of the first reset, then updated by every write and
-  // Zeroize.
-  local bit [OtpWidth-1:0] m_otp_mem[int unsigned];
-
-  // Model of the integrity page: the integrity byte stored for each 64-bit block of OTP data
-  // (OtpWordsPerIntgBlock words), keyed by block index. Write and Zeroize recompute it from the
-  // data. WriteRaw leaves it alone, so a Read after a WriteRaw can see a mismatch.
-  local bit [7:0] m_otp_intg[int unsigned];
-
   // Set once the DUT has answered Init since the last reset.
   local bit m_otp_init_done;
-
-  // Set once m_otp_mem and m_otp_intg have been loaded from the RRAM.
-  local bit m_otp_model_loaded;
 
   // Standard SV/UVM methods
   extern function new(string name = "", uvm_component parent = null);
@@ -343,10 +330,35 @@ class rram_ctrl_scoreboard extends cip_base_scoreboard #(
   // Called through m_otp_macro_imp.
   extern function void write_otp_macro(otp_macro_rsp_seq_item item);
 
-  // Loads m_otp_mem and m_otp_intg from the RRAM through the backdoor.
-  extern local function void load_otp_model();
+  // Find the word in m_data_partition that holds an OTP word, and its position in that word
+  extern local function void get_otp_word_pos(int unsigned        addr,
+                                              output int unsigned word_idx,
+                                              output int unsigned lsb);
 
-  // Returns the 64 bits of OTP data in integrity block `intg_idx` from m_otp_mem.
+  // Find the word in m_data_partition that holds an OTP block's integrity byte, and its position
+  extern local function void get_otp_intg_pos(int unsigned        intg_idx,
+                                              output int unsigned word_idx,
+                                              output int unsigned lsb);
+
+  // Find the word in m_data_partition that holds a byte of the partition, and its position
+  extern local function void get_byte_pos(int unsigned        byte_addr,
+                                          output int unsigned word_idx,
+                                          output int unsigned lsb);
+
+  // Get or set an OTP word in m_data_partition
+  extern local function bit [OtpWidth-1:0] get_otp_word(int unsigned addr);
+  extern local function void set_otp_word(int unsigned addr, bit [OtpWidth-1:0] value);
+
+  // Get or set the integrity byte of an OTP block in m_data_partition
+  extern local function bit [7:0] get_otp_intg(int unsigned intg_idx);
+  extern local function void set_otp_intg(int unsigned intg_idx, bit [7:0] value);
+
+  // Write a word in m_data_partition. We only see an OTP command once it has completed, so this
+  // starts and completes the write operation together.
+  extern local function void write_data_partition_word(int unsigned        word_idx,
+                                                       bit [DataWidth-1:0] value);
+
+  // Returns the 64 bits of OTP data in integrity block `intg_idx`.
   extern local function otp_intg_block_t get_otp_intg_block(int unsigned intg_idx);
 
   // Returns the Hamming(72,64) integrity byte for the data in integrity block `intg_idx`.
@@ -1215,13 +1227,6 @@ function void rram_ctrl_scoreboard::reset(string kind = "HARD");
 
   m_otp_init_done = 1'b0;
 
-  // This is called at the end of each reset. The RRAM keeps its contents across a reset, so only
-  // load the OTP model the first time.
-  if (!m_otp_model_loaded) begin
-    load_otp_model();
-    m_otp_model_loaded = 1'b1;
-  end
-
   // Zero out the FIFO pointer, which also clears any pending operation.
   clear_fifo_ptr();
 
@@ -1649,7 +1654,7 @@ function void rram_ctrl_scoreboard::write_otp_macro(otp_macro_rsp_seq_item item)
     otp_ctrl_macro_pkg::Read, otp_ctrl_macro_pkg::ReadRaw: begin
       // Read checks the stored integrity byte against the data, ReadRaw does not.
       exp_err = ((req.m_cmd == otp_ctrl_macro_pkg::Read) &&
-                 (calc_otp_intg(intg_idx) != m_otp_intg[intg_idx])) ?
+                 (calc_otp_intg(intg_idx) != get_otp_intg(intg_idx))) ?
                 otp_ctrl_macro_pkg::MacroEccUncorrError :
                 otp_ctrl_macro_pkg::NoError;
       if (item.m_err != exp_err) begin
@@ -1659,11 +1664,11 @@ function void rram_ctrl_scoreboard::write_otp_macro(otp_macro_rsp_seq_item item)
       end
       if (item.m_err == otp_ctrl_macro_pkg::NoError) begin
         for (int unsigned k = 0; k <= req.m_size; k++) begin
-          if (item.get_rdata_word(k) != m_otp_mem[req.m_addr + k]) begin
+          if (item.get_rdata_word(k) != get_otp_word(req.m_addr + k)) begin
             `uvm_error("otp_rdata_mismatch",
                        $sformatf("%0s of address 0x%0h returned 0x%0h when we expected 0x%0h.",
                                  cmd_name, req.m_addr + k, item.get_rdata_word(k),
-                                 m_otp_mem[req.m_addr + k]))
+                                 get_otp_word(req.m_addr + k)))
           end
         end
       end
@@ -1678,9 +1683,10 @@ function void rram_ctrl_scoreboard::write_otp_macro(otp_macro_rsp_seq_item item)
                              cmd_name, req.m_addr, err_name, item.m_err, exp_err.name()))
       end
       for (int unsigned k = 0; k <= req.m_size; k++) begin
-        m_otp_mem[req.m_addr + k] |= req.get_wdata_word(k);
+        set_otp_word(req.m_addr + k, get_otp_word(req.m_addr + k) | req.get_wdata_word(k));
       end
-      if (req.m_cmd == otp_ctrl_macro_pkg::Write) m_otp_intg[intg_idx] = calc_otp_intg(intg_idx);
+      // WriteRaw doesn't update the integrity byte
+      if (req.m_cmd == otp_ctrl_macro_pkg::Write) set_otp_intg(intg_idx, calc_otp_intg(intg_idx));
       check_otp_bkdr(req);
     end
     otp_ctrl_macro_pkg::Zeroize: begin
@@ -1690,7 +1696,7 @@ function void rram_ctrl_scoreboard::write_otp_macro(otp_macro_rsp_seq_item item)
                              req.m_addr, err_name, item.m_err))
       end
       for (int unsigned k = 0; k <= req.m_size; k++) begin
-        m_otp_mem[req.m_addr + k] = '1;
+        set_otp_word(req.m_addr + k, '1);
         // Zeroize returns the zeroized words.
         if (item.get_rdata_word(k) != '1) begin
           `uvm_error("otp_zeroize_rdata",
@@ -1698,7 +1704,7 @@ function void rram_ctrl_scoreboard::write_otp_macro(otp_macro_rsp_seq_item item)
                                req.m_addr + k, item.get_rdata_word(k)))
         end
       end
-      m_otp_intg[intg_idx] = calc_otp_intg(intg_idx);
+      set_otp_intg(intg_idx, calc_otp_intg(intg_idx));
       check_otp_bkdr(req);
     end
     default: begin
@@ -1713,7 +1719,7 @@ function otp_write_kind_e rram_ctrl_scoreboard::get_otp_write_kind(otp_macro_req
   bit sets_new_bit = 1'b0;
 
   for (int unsigned k = 0; k <= req.m_size; k++) begin
-    bit [OtpWidth-1:0] old_word = m_otp_mem[req.m_addr + k];
+    bit [OtpWidth-1:0] old_word = get_otp_word(req.m_addr + k);
     bit [OtpWidth-1:0] new_word = req.get_wdata_word(k);
 
     if ((old_word & ~new_word) != '0) return OtpWriteClearsBits;
@@ -1726,19 +1732,65 @@ function otp_write_kind_e rram_ctrl_scoreboard::get_otp_write_kind(otp_macro_req
   else return OtpWriteNoNewBits;
 endfunction : get_otp_write_kind
 
-function void rram_ctrl_scoreboard::load_otp_model();
-  for (int unsigned addr = 0; addr < OtpDepth; addr++) begin
-    m_otp_mem[addr] = cfg.m_otp_bkdr_util.read16(addr * 2);
-  end
-  for (int unsigned intg_idx = 0; intg_idx < OtpDepth / OtpWordsPerIntgBlock; intg_idx++) begin
-    m_otp_intg[intg_idx] = cfg.m_otp_bkdr_util.read_intg(intg_idx * OtpWordsPerIntgBlock * 2);
-  end
-endfunction : load_otp_model
+function void rram_ctrl_scoreboard::get_otp_word_pos(int unsigned        addr,
+                                                      output int unsigned word_idx,
+                                                      output int unsigned lsb);
+  get_byte_pos(rram_ctrl_otp_bkdr_util::OtpDataByteOffset + addr * (OtpWidth / 8), word_idx, lsb);
+endfunction : get_otp_word_pos
+
+function void rram_ctrl_scoreboard::get_otp_intg_pos(int unsigned        intg_idx,
+                                                      output int unsigned word_idx,
+                                                      output int unsigned lsb);
+  get_byte_pos(rram_ctrl_otp_bkdr_util::OtpIntgByteOffset + intg_idx, word_idx, lsb);
+endfunction : get_otp_intg_pos
+
+function void rram_ctrl_scoreboard::get_byte_pos(int unsigned        byte_addr,
+                                                  output int unsigned word_idx,
+                                                  output int unsigned lsb);
+  word_idx = byte_addr / (DataWidth / 8);
+  lsb      = 8 * (byte_addr % (DataWidth / 8));
+endfunction : get_byte_pos
+
+function bit [OtpWidth-1:0] rram_ctrl_scoreboard::get_otp_word(int unsigned addr);
+  int unsigned word_idx, lsb;
+  get_otp_word_pos(addr, word_idx, lsb);
+  return m_data_partition.get_value(word_idx)[lsb +: OtpWidth];
+endfunction : get_otp_word
+
+function void rram_ctrl_scoreboard::set_otp_word(int unsigned addr, bit [OtpWidth-1:0] value);
+  int unsigned        word_idx, lsb;
+  bit [DataWidth-1:0] word;
+  get_otp_word_pos(addr, word_idx, lsb);
+  word = m_data_partition.get_value(word_idx);
+  word[lsb +: OtpWidth] = value;
+  write_data_partition_word(word_idx, word);
+endfunction : set_otp_word
+
+function bit [7:0] rram_ctrl_scoreboard::get_otp_intg(int unsigned intg_idx);
+  int unsigned word_idx, lsb;
+  get_otp_intg_pos(intg_idx, word_idx, lsb);
+  return m_data_partition.get_value(word_idx)[lsb +: 8];
+endfunction : get_otp_intg
+
+function void rram_ctrl_scoreboard::set_otp_intg(int unsigned intg_idx, bit [7:0] value);
+  int unsigned        word_idx, lsb;
+  bit [DataWidth-1:0] word;
+  get_otp_intg_pos(intg_idx, word_idx, lsb);
+  word = m_data_partition.get_value(word_idx);
+  word[lsb +: 8] = value;
+  write_data_partition_word(word_idx, word);
+endfunction : set_otp_intg
+
+function void rram_ctrl_scoreboard::write_data_partition_word(int unsigned        word_idx,
+                                                               bit [DataWidth-1:0] value);
+  m_data_partition.start_write_operation(word_idx);
+  m_data_partition.complete_write_operation(word_idx, value);
+endfunction : write_data_partition_word
 
 function otp_intg_block_t rram_ctrl_scoreboard::get_otp_intg_block(int unsigned intg_idx);
   otp_intg_block_t data;
   for (int unsigned k = 0; k < OtpWordsPerIntgBlock; k++) begin
-    data[k * OtpWidth +: OtpWidth] = m_otp_mem[intg_idx * OtpWordsPerIntgBlock + k];
+    data[k * OtpWidth +: OtpWidth] = get_otp_word(intg_idx * OtpWordsPerIntgBlock + k);
   end
   return data;
 endfunction : get_otp_intg_block
@@ -1755,15 +1807,15 @@ function void rram_ctrl_scoreboard::check_otp_bkdr(otp_macro_req_seq_item req);
   for (int unsigned k = 0; k <= req.m_size; k++) begin
     int unsigned       addr = req.m_addr + k;
     bit [OtpWidth-1:0] data = cfg.m_otp_bkdr_util.read16(addr * 2);
-    if (data != m_otp_mem[addr]) begin
+    if (data != get_otp_word(addr)) begin
       `uvm_error("otp_bkdr_data",
                  $sformatf("After %0s, the RRAM holds 0x%0h at OTP address 0x%0h, not 0x%0h.",
-                           req.m_cmd.name(), data, addr, m_otp_mem[addr]))
+                           req.m_cmd.name(), data, addr, get_otp_word(addr)))
     end
   end
-  if (intg != m_otp_intg[intg_idx]) begin
+  if (intg != get_otp_intg(intg_idx)) begin
     `uvm_error("otp_bkdr_intg",
                $sformatf("After %0s, the RRAM holds integrity 0x%0h for block %0d, not 0x%0h.",
-                         req.m_cmd.name(), intg, intg_idx, m_otp_intg[intg_idx]))
+                         req.m_cmd.name(), intg, intg_idx, get_otp_intg(intg_idx)))
   end
 endfunction : check_otp_bkdr
