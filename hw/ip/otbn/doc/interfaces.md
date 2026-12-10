@@ -85,6 +85,21 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 <!-- END CMDGEN -->
 
+## Clocks and Resets
+
+OTBN has three clock domains.
+
+| Clock        | Reset        | Interfaces                     |
+|:-------------|:-------------|:-------------------------------|
+| `clk_edn_i`  | `rst_edn_ni` | `edn_rnd`, `edn_urnd`          |
+| `clk_otp_i`  | `rst_otp_ni` | `otbn_otp_key`                 |
+| Asynchronous | -            | `lc_escalate_en`, `lc_rma_req` |
+| `clk_i`      | `rst_ni`     | All other interfaces           |
+
+`clk_i` is the main clock of OTBN.
+OTBN synchronizes the interfaces of the other rows to `clk_i` internally.
+The `keymgr_key`, `kmac_app`, `keymgr_app` and `keymgr_sensitive_key` interfaces are not synchronized and must be in the `clk_i` domain.
+
 ## Hardware Interface Requirements
 
 OTBN connects to other components in an OpenTitan system.
