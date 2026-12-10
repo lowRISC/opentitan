@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@ot_python_deps//:requirements.bzl", "all_requirements", "requirement")
 
 package(default_visibility = ["//visibility:public"])
@@ -33,6 +33,27 @@ py_binary(
         requirement("pyelftools"),
         "//hw/ip/otbn/util:otbn_as",
         "//hw/ip/otbn/util:otbn_ld",
+    ],
+)
+
+py_binary(
+    name = "otbn_build_lz4_dict",
+    srcs = ["otbn_build_lz4_dict.py"],
+    deps = [
+        requirement("lz4"),
+        requirement("pyelftools"),
+    ],
+)
+
+py_test(
+    name = "otbn_build_lz4_dict_test",
+    srcs = [
+        "otbn_build_lz4_dict.py",
+        "otbn_build_lz4_dict_test.py",
+    ],
+    deps = [
+        requirement("lz4"),
+        requirement("pyelftools"),
     ],
 )
 

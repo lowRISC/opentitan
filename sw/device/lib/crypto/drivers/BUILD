@@ -400,6 +400,9 @@ cc_library(
     hdrs = ["otbn.h"],
     # We add the compiler option -fno-jump-tables to prevent the compiler making the code position dependent.
     features = ["no_jump_tables"],
+    implementation_deps = [
+        "//rules:otbn_lz4_dict_lib",
+    ],
     deps = [
         ":entropy",
         "//hw/top:otbn_c_regs",
