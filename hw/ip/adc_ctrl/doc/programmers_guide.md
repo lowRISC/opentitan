@@ -58,13 +58,13 @@ The following assumes:
 * Full scale range is 0.0V to 2.3V
 * The slow clock runs at 200kHz or 5 us.
 * The ADC requires 30 us to power on.
-* The ADC takes a single sample in 44 clocks (220 us)
+* The ADC takes a single sample in about 22 clocks (110 us), so a sample of both channels takes about 44 clocks (220 us)
 
 The controller should be initialized with the properties of the ADC and scan times.
 * The ADC power up delay must be set in [`adc_pd_ctl.pwrup_time`](registers.md#adc_pd_ctl) to `6` (30 us).
 * The time to delay between samples in a slow scan should be set in [`adc_pd_ctl.wakeup_time`](registers.md#adc_pd_ctl) to `1600` (8ms).
 * The number of samples to cause transition from slow to fast scan should be set in [`adc_lp_sample_ctl`](registers.md#adc_lp_sample_ctl) to `4` (causing slow scan to be 4*8ms = 32ms of debounce time).
-* The number of samples for debounce should be set in [`adc_sample_ctl`](registers.md#adc_sample_ctl) to `155` (causing the total debounce time to be 32ms (slow scan) + 220us * 2 * 155 = 100ms, at the low end of the USB-C spec window).
+* The number of samples for debounce should be set in [`adc_sample_ctl`](registers.md#adc_sample_ctl) to `310` (causing the total debounce time to be 32ms (slow scan) + 220us * 310 = 100ms, at the low end of the USB-C spec window).
 
 * For the 10-bit ADC granularity, the filter registers [`adc_chnX_filter_ctlN`](registers.md#adc_chn0_filter_ctl) should be programmed to (assuming a 0.0V - 2.3V full range):
 
