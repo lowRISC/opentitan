@@ -12898,7 +12898,7 @@
         }
         {
           name: cored_tl_d
-          desc: Data port from the core.
+          desc: Data port from the core. A presented request must be held until a_ready; it must not be withdrawn.
           struct: tl
           package: tlul_pkg
           type: req_rsp
@@ -34311,7 +34311,7 @@
       }
       {
         name: cored_tl_d
-        desc: Data port from the core.
+        desc: Data port from the core. A presented request must be held until a_ready; it must not be withdrawn.
         struct: tl
         package: tlul_pkg
         type: req_rsp

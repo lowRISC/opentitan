@@ -287,7 +287,7 @@
       name:    "cored_tl_d",
       act:     "rsp",
       package: "tlul_pkg",
-      desc:    "Data port from the core."
+      desc:    "Data port from the core. A presented request must be held until a_ready; it must not be withdrawn."
     },
     // Capability tag sideband - request direction (from core to subsystem)
     { struct:  "mubi4",

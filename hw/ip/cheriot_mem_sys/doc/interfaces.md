@@ -37,20 +37,20 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 ## [Inter-Module Signals](https://opentitan.org/book/doc/contributing/hw/comportability/index.html#inter-signal-handling)
 
-| Port Name          | Package::Struct      | Type    | Act   |   Width | Description                                                                   |
-|:-------------------|:---------------------|:--------|:------|--------:|:------------------------------------------------------------------------------|
-| cheriot_ena        | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | CHERIoT mode enable.                                                          |
-| cheriot_ena_shadow | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | CHERIoT mode enable of the second lockstep copy, one cycle after cheriot_ena. |
-| cheriot_ena_cmp    | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | Any value except MuBi4False compares the enables of the two lockstep copies.  |
-| cored_tl_d         | tlul_pkg::tl         | req_rsp | rsp   |       1 | Data port from the core.                                                      |
-| cored_tag_h2d      | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | CHERIoT capability tag carried with the A-channel of cored_tl_d.              |
-| cored_tag_d2h      | prim_mubi_pkg::mubi4 | uni     | req   |       1 | Capability tag returned on the D-channel of cored_tl_d.                       |
-| corerevbm_tl       | tlul_pkg::tl         | req_rsp | rsp   |       1 | TRVK (tag revocation) revocation bitmap port from the core.                   |
-| meta_sram_tl       | tlul_pkg::tl         | req_rsp | req   |       1 | Host TL-UL port to the external meta SRAM controller's RAM interface.         |
-| cored_tl_h         | tlul_pkg::tl         | req_rsp | req   |       1 |                                                                               |
-| tbre_tl_h          | tlul_pkg::tl         | req_rsp | req   |       1 |                                                                               |
-| regs_tl_d          | tlul_pkg::tl         | req_rsp | rsp   |       1 |                                                                               |
-| revbm_tl_d         | tlul_pkg::tl         | req_rsp | rsp   |       1 |                                                                               |
+| Port Name          | Package::Struct      | Type    | Act   |   Width | Description                                                                                        |
+|:-------------------|:---------------------|:--------|:------|--------:|:---------------------------------------------------------------------------------------------------|
+| cheriot_ena        | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | CHERIoT mode enable.                                                                               |
+| cheriot_ena_shadow | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | CHERIoT mode enable of the second lockstep copy, one cycle after cheriot_ena.                      |
+| cheriot_ena_cmp    | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | Any value except MuBi4False compares the enables of the two lockstep copies.                       |
+| cored_tl_d         | tlul_pkg::tl         | req_rsp | rsp   |       1 | Data port from the core. A presented request must be held until a_ready; it must not be withdrawn. |
+| cored_tag_h2d      | prim_mubi_pkg::mubi4 | uni     | rcv   |       1 | CHERIoT capability tag carried with the A-channel of cored_tl_d.                                   |
+| cored_tag_d2h      | prim_mubi_pkg::mubi4 | uni     | req   |       1 | Capability tag returned on the D-channel of cored_tl_d.                                            |
+| corerevbm_tl       | tlul_pkg::tl         | req_rsp | rsp   |       1 | TRVK (tag revocation) revocation bitmap port from the core.                                        |
+| meta_sram_tl       | tlul_pkg::tl         | req_rsp | req   |       1 | Host TL-UL port to the external meta SRAM controller's RAM interface.                              |
+| cored_tl_h         | tlul_pkg::tl         | req_rsp | req   |       1 |                                                                                                    |
+| tbre_tl_h          | tlul_pkg::tl         | req_rsp | req   |       1 |                                                                                                    |
+| regs_tl_d          | tlul_pkg::tl         | req_rsp | rsp   |       1 |                                                                                                    |
+| revbm_tl_d         | tlul_pkg::tl         | req_rsp | rsp   |       1 |                                                                                                    |
 
 ## Interrupts
 
