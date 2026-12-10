@@ -25,6 +25,11 @@ class rom_ctrl_corrupt_sig_fatal_chk_vseq extends rom_ctrl_base_vseq;
   rand countermeasure_id_e cm_id;
 
   extern task body();
+
+  // Wait a randomised amount of time (up to max_clks), ending on a negative edge of the clock,
+  // synchronised with the clocking block in cfg.compare_vif.
+  //
+  // Returns early on a reset.
   extern task wait_with_bound(int max_clks);
 
   // Wait for a random amount of time and then return (at a point when we should inject an error).
@@ -128,8 +133,10 @@ endtask : body
 
 task rom_ctrl_corrupt_sig_fatal_chk_vseq::wait_with_bound(int max_clks);
   // Lower bound is chosen to be 2 to allow for at least 1 clock cycle after ROM check is done.
-  repeat($urandom_range(2,max_clks))
-    @(negedge cfg.clk_rst_vif.clk);
+  //
+  // Using compare_vif.wait_clk_n_or_rst ensures that this completes just after the cbn clocking
+  // block event (so that waiting another negedge will take a cycle).
+  cfg.compare_vif.wait_clk_n_or_rst($urandom_range(2, max_clks));
 endtask: wait_with_bound
 
 task rom_ctrl_corrupt_sig_fatal_chk_vseq::pick_err_inj_point(bit force_early = 1'b0);
@@ -322,9 +329,11 @@ task rom_ctrl_corrupt_sig_fatal_chk_vseq::corrupt_compare_state();
   // Wait until the comparison module is about has got to that point, stepping on negedges to be in
   // the "middle of the cycle".
   cfg.compare_vif.wait_addr_q(injection_point);
+  if (cfg.under_reset) return;
 
   // Force the compare FSM's state to 'Done'.
   cfg.compare_vif.set_fsm_done();
+  if (cfg.under_reset) return;
 
   // This "early completion" should be spotted. Check that it is.
   wait_for_fatal_alert();
