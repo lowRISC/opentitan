@@ -555,4 +555,10 @@ module otp_ctrl_kdi
   `ASSERT_KNOWN(ScrmblDataKnown_A,         scrmbl_data_o)
   `ASSERT_KNOWN(ScrmblValidKnown_A,        scrmbl_valid_o)
 
+  // Requesters in other clock domains sample the key, nonce and seed valid after the ack.
+  // The FSM needs several states before the next update, so they are held for 5 cycles.
+  `ASSERT(KdiOutStableAfterAck_A,
+          req_ready |=> ($stable(key_out_q) && $stable(nonce_out_q) &&
+                         $stable(seed_valid_q))[*5])
+
 endmodule : otp_ctrl_kdi
