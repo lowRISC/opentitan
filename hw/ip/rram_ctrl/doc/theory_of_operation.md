@@ -206,7 +206,8 @@ The lcmgr initialization sequence proceeds as follows.
    If an RMA request (`rma_req`) arrives while idle, the FSM skips initialization and goes directly to `StRmaWipe`.
 
 2. **StReqAddrKey**: The FSM requests the address scrambling key from the OTP controller via a synchronous req/ack handshake.
-   The req/ack is synchronized across the `clk_otp` boundary using `prim_sync_reqack`.
+   The req/ack is synchronized across the `clk_otp` boundary using `prim_sync_reqack_data`.
+   The key is captured with `clk_i` when the synchronized acknowledge arrives.
    If an RMA request arrives in this state, the FSM skips to `StRmaWipe`.
 
 3. **StReqDataKey**: The FSM requests the data scrambling key from OTP in the same way.
