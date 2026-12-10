@@ -17,9 +17,9 @@
 | keymgr_dpe.[`RESEED_INTERVAL_SHADOWED`](#reseed_interval_shadowed)         | 0x24     |        4 | Reseed interval for key manager entropy reseed                                                                    |
 | keymgr_dpe.[`KDF_ENGINE_REGWEN`](#kdf_engine_regwen)                       | 0x28     |        4 | Register write enable for KDF_ENGINE                                                                              |
 | keymgr_dpe.[`KDF_ENGINE_SHADOWED`](#kdf_engine_shadowed)                   | 0x2c     |        4 | Selects the engine used to perform key derivation if KdfEngineSel equals `KdfEngineBoth`, otherwise ignored.      |
-| keymgr_dpe.[`SLOT_POLICY_REGWEN`](#slot_policy_regwen)                     | 0x30     |        4 | Register write enable for SLOT_POLICY                                                                             |
+| keymgr_dpe.[`SLOT_POLICY_REGWEN`](#slot_policy_regwen)                     | 0x30     |        4 | Register write enable for [`SLOT_POLICY`](#slot_policy)                                                           |
 | keymgr_dpe.[`SLOT_POLICY`](#slot_policy)                                   | 0x34     |        4 | Policy bits for the child DPE context                                                                             |
-| keymgr_dpe.[`SW_BINDING_REGWEN`](#sw_binding_regwen)                       | 0x38     |        4 | Register write enable for SOFTWARE_BINDING                                                                        |
+| keymgr_dpe.[`SW_BINDING_REGWEN`](#sw_binding_regwen)                       | 0x38     |        4 | Register write enable for [`SW_BINDING`](#sw_binding)                                                             |
 | keymgr_dpe.[`SW_BINDING_0`](#sw_binding)                                   | 0x3c     |        4 | Software binding input of the key manager.                                                                        |
 | keymgr_dpe.[`SW_BINDING_1`](#sw_binding)                                   | 0x40     |        4 | Software binding input of the key manager.                                                                        |
 | keymgr_dpe.[`SW_BINDING_2`](#sw_binding)                                   | 0x44     |        4 | Software binding input of the key manager.                                                                        |
@@ -37,7 +37,7 @@
 | keymgr_dpe.[`SALT_6`](#salt)                                               | 0x74     |        4 | Salt value used as part of output generation.                                                                     |
 | keymgr_dpe.[`SALT_7`](#salt)                                               | 0x78     |        4 | Salt value used as part of output generation.                                                                     |
 | keymgr_dpe.[`KEY_VERSION`](#key_version)                                   | 0x7c     |        4 | Version used as part of output generation.                                                                        |
-| keymgr_dpe.[`MAX_KEY_VER_REGWEN`](#max_key_ver_regwen)                     | 0x80     |        4 | Register write enable for MAX_KEY_VERSION                                                                         |
+| keymgr_dpe.[`MAX_KEY_VER_REGWEN`](#max_key_ver_regwen)                     | 0x80     |        4 | Register write enable for [`MAX_KEY_VER_SHADOWED`](#max_key_ver_shadowed)                                         |
 | keymgr_dpe.[`MAX_KEY_VER_SHADOWED`](#max_key_ver_shadowed)                 | 0x84     |        4 | Max key version                                                                                                   |
 | keymgr_dpe.[`SW_SHARE0_OUTPUT_0`](#sw_share0_output)                       | 0x88     |        4 | Key manager software output.                                                                                      |
 | keymgr_dpe.[`SW_SHARE0_OUTPUT_1`](#sw_share0_output)                       | 0x8c     |        4 | Key manager software output.                                                                                      |
@@ -389,7 +389,7 @@ Selects the engine used to perform key derivation if KdfEngineSel equals `KdfEng
 |  3:0   |   rw   |   0x9   | SEL    | Selects the engine used for key derivation. kMultiBitBool4True selects OTBN using HKDF. kMultiBitBool4False selects KMAC. |
 
 ## SLOT_POLICY_REGWEN
-Register write enable for SLOT_POLICY
+Register write enable for [`SLOT_POLICY`](#slot_policy)
 - Offset: `0x30`
 - Reset default: `0x1`
 - Reset mask: `0x1`
@@ -400,10 +400,16 @@ Register write enable for SLOT_POLICY
 {"reg": [{"name": "EN", "bits": 1, "attr": ["rw0c"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                                        |
-|:------:|:------:|:-------:|:-------|:---------------------------------------------------------------------------------------------------|
-|  31:1  |        |         |        | Reserved                                                                                           |
-|   0    |  rw0c  |   0x1   | EN     | Locks SLOT_POLICY register. After a successful advance operation, this register is unlocked again. |
+|  Bits  |  Type  |  Reset  | Name                          |
+|:------:|:------:|:-------:|:------------------------------|
+|  31:1  |        |         | Reserved                      |
+|   0    |  rw0c  |   0x1   | [EN](#slot_policy_regwen--en) |
+
+### SLOT_POLICY_REGWEN . EN
+Software clears this bit to lock the [`SLOT_POLICY`](#slot_policy) register.
+Hardware sets it again after each successful advance operation from the Available state.
+The initial advance from Reset to Available does not set it.
+This bit reads as 0 while an operation is in progress and after the key manager has been disabled.
 
 ## SLOT_POLICY
 Policy bits for the child DPE context
@@ -427,7 +433,7 @@ Policy bits for the child DPE context
 |   0    |   rw   |   0x0   | ALLOW_CHILD   | Set whether this context allows derivation of further children.                                                   |
 
 ## SW_BINDING_REGWEN
-Register write enable for SOFTWARE_BINDING
+Register write enable for [`SW_BINDING`](#sw_binding)
 - Offset: `0x38`
 - Reset default: `0x1`
 - Reset mask: `0x1`
@@ -438,10 +444,16 @@ Register write enable for SOFTWARE_BINDING
 {"reg": [{"name": "EN", "bits": 1, "attr": ["rw0c"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                                                                            |
-|:------:|:------:|:-------:|:-------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:1  |        |         |        | Reserved                                                                                                                                                                                                                               |
-|   0    |  rw0c  |   0x1   | EN     | Software binding register write enable. This is locked by software and unlocked by hardware upon a successful advance call. Software binding resets to 1, and its value cannot be altered by software until advancement to Init state. |
+|  Bits  |  Type  |  Reset  | Name                         |
+|:------:|:------:|:-------:|:-----------------------------|
+|  31:1  |        |         | Reserved                     |
+|   0    |  rw0c  |   0x1   | [EN](#sw_binding_regwen--en) |
+
+### SW_BINDING_REGWEN . EN
+Software clears this bit to lock the [`SW_BINDING`](#sw_binding) register(s).
+Hardware sets it again after each successful advance operation from the Available state.
+The initial advance from Reset to Available does not set it.
+This bit reads as 0 while an operation is in progress and after the key manager has been disabled.
 
 ## SW_BINDING
 Software binding input of the key manager.
@@ -525,7 +537,7 @@ Version used as part of output generation.
 |  31:0  |   rw   |   0x0   | VAL    | Key version   |
 
 ## MAX_KEY_VER_REGWEN
-Register write enable for MAX_KEY_VERSION
+Register write enable for [`MAX_KEY_VER_SHADOWED`](#max_key_ver_shadowed)
 - Offset: `0x80`
 - Reset default: `0x1`
 - Reset mask: `0x1`
@@ -536,10 +548,16 @@ Register write enable for MAX_KEY_VERSION
 {"reg": [{"name": "EN", "bits": 1, "attr": ["rw0c"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                       |
-|:------:|:------:|:-------:|:-------|:----------------------------------|
-|  31:1  |        |         |        | Reserved                          |
-|   0    |  rw0c  |   0x1   | EN     | MAX_KEY_VERSION configure enable. |
+|  Bits  |  Type  |  Reset  | Name                          |
+|:------:|:------:|:-------:|:------------------------------|
+|  31:1  |        |         | Reserved                      |
+|   0    |  rw0c  |   0x1   | [EN](#max_key_ver_regwen--en) |
+
+### MAX_KEY_VER_REGWEN . EN
+Software clears this bit to lock the [`MAX_KEY_VER_SHADOWED`](#max_key_ver_shadowed) register.
+Hardware sets it again after each successful advance operation from the Available state.
+The initial advance from Reset to Available does not set it.
+This bit reads as 0 while an operation is in progress and after the key manager has been disabled.
 
 ## MAX_KEY_VER_SHADOWED
 Max key version

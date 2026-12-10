@@ -455,18 +455,20 @@
     }
     { name: "SW_BINDING.CONFIG.REGWEN",
       desc: '''
-        Software binding is lockable by software in each stage. When keymgr_dpe successfully
-        advances, the lock is released to allow the next stage the freedom to program.
+        Software binding is lockable by software. When keymgr_dpe successfully
+        advances, the lock is released.
       '''
     }
     { name: "MAX_KEY_VER.CONFIG.REGWEN",
       desc: '''
-        Max key version is software lockable.
+        Max key version is lockable by software. When keymgr_dpe successfully
+        advances, the lock is released.
       '''
     }
     { name: "SLOT_POLICY.CONFIG.REGWEN",
       desc: '''
-        Slot policy is software lockable.
+        Slot policy is lockable by software. When keymgr_dpe successfully
+        advances, the lock is released.
       '''
     }
     { name: "LOAD_ROOT_KEY_LOCK.CTRL.LOCK_MUBI",
@@ -954,7 +956,7 @@
     },
 
     { name: "SLOT_POLICY_REGWEN",
-      desc: "Register write enable for SLOT_POLICY",
+      desc: "Register write enable for !!SLOT_POLICY",
       swaccess: "rw0c",
       hwaccess: "hrw",
       hwext: "true",
@@ -964,9 +966,10 @@
           name: "EN",
           resval: "1"
           desc: '''
-            Locks SLOT_POLICY register.
-
-            After a successful advance operation, this register is unlocked again.
+            Software clears this bit to lock the !!SLOT_POLICY register.
+            Hardware sets it again after each successful advance operation from the Available state.
+            The initial advance from Reset to Available does not set it.
+            This bit reads as 0 while an operation is in progress and after the key manager has been disabled.
           '''
         },
       ]
@@ -1014,7 +1017,7 @@
     },
 
     { name: "SW_BINDING_REGWEN",
-      desc: "Register write enable for SOFTWARE_BINDING",
+      desc: "Register write enable for !!SW_BINDING",
       swaccess: "rw0c",
       hwaccess: "hrw",
       hwext: "true",
@@ -1024,10 +1027,10 @@
           name: "EN",
           resval: "1"
           desc: '''
-            Software binding register write enable.
-            This is locked by software and unlocked by hardware upon a successful advance call.
-
-            Software binding resets to 1, and its value cannot be altered by software until advancement to Init state.
+            Software clears this bit to lock the !!SW_BINDING register(s).
+            Hardware sets it again after each successful advance operation from the Available state.
+            The initial advance from Reset to Available does not set it.
+            This bit reads as 0 while an operation is in progress and after the key manager has been disabled.
           '''
         },
       ]
@@ -1101,7 +1104,7 @@
     },
 
     { name: "MAX_KEY_VER_REGWEN",
-      desc: "Register write enable for MAX_KEY_VERSION",
+      desc: "Register write enable for !!MAX_KEY_VER_SHADOWED",
       swaccess: "rw0c",
       hwaccess: "hrw",
       hwext: "true",
@@ -1111,7 +1114,10 @@
           name: "EN",
           resval: "1"
           desc: '''
-            MAX_KEY_VERSION configure enable.
+            Software clears this bit to lock the !!MAX_KEY_VER_SHADOWED register.
+            Hardware sets it again after each successful advance operation from the Available state.
+            The initial advance from Reset to Available does not set it.
+            This bit reads as 0 while an operation is in progress and after the key manager has been disabled.
           '''
         },
       ]
