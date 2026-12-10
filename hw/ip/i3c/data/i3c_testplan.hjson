@@ -2130,7 +2130,7 @@
       desc: '''
             Cover the number of Targets, the arbitration bit (each of the 64 bits of PID,
             BCR and DCR), the address assignment method, `DEV_COUNT` against the number of
-            Targets, interrupted rounds and a wrapping DCT index.
+            Targets, interrupted rounds, and a wrapping DCT index crossed with `DEV_COUNT` used up.
             '''
     }
     {
@@ -2159,12 +2159,15 @@
       name: i3c_ctrl_sdr_xfer_cg
       desc: '''
             Cover the direction, length bins, transfer ending and Target speed of Controller
-            SDR transfers.
+            SDR transfers, with the direction crossed with each of the other three.
             '''
     }
     {
       name: i3c_ctrl_stall_cg
-      desc: "Cover each stall phase crossed with the stall duration bins."
+      desc: '''
+            Cover each stall phase crossed with the stall duration bins and the action that
+            ends the stall; and a long stall at a read T-bit crossed with the command outcome.
+            '''
     }
     {
       name: i3c_tgt_stall_cg
@@ -2174,32 +2177,44 @@
       name: i3c_tgt_sdr_xfer_cg
       desc: '''
             Cover the direction, length bins, service delay and termination phase of Target
-            SDR transfers.
+            SDR transfers, with the direction crossed with the length and the queue occupancy at
+            the start.
             '''
     }
     {
       name: i3c_i2c_xfer_cg
-      desc: "Cover the I2C speed, direction and NACK phase of legacy I2C transfers."
+      desc: '''
+            Cover the I2C speed, direction, NACK phase and length of legacy I2C transfers, with
+            speed, direction and NACK crossed, and direction crossed with length.
+            '''
     }
     {
-      name: i3c_ccc_cg
+      name: i3c_ctrl_ccc_cg
       desc: '''
-            Cover each CCC crossed with the role, the form (broadcast, direct), the defining
-            byte and the outcome.
+            Cover each CCC that the Controller sends, crossed with the form (broadcast,
+            direct), the defining byte and the outcome.
+            '''
+    }
+    {
+      name: i3c_tgt_ccc_cg
+      desc: '''
+            Cover each CCC that the DUT as Target supports, crossed with the defining byte
+            and its ACK, and how the Target answers a Direct CCC it does not support.
             '''
     }
     {
       name: i3c_ccc_retry_cg
       desc: '''
             Cover Direct GET and SET CCCs crossed with the DAT retry count and the
-            ACK/NACK sequence.
+            ACK/NACK sequence, and the number of NACKs against the DAT retry count.
             '''
     }
     {
       name: i3c_ccc_limits_cg
       desc: '''
             Cover the capability bits, response formats and transfers at the limits -1, at
-            the limits and at the limits +1.
+            the limits and at the limits +1, GETMRL's IBI byte against BCR[2], and who ended a
+            read against its length at the limit.
             '''
     }
     {
@@ -2211,14 +2226,16 @@
       desc: '''
             Cover the number of competing IBI sources, the payload size, the accept/reject
             policy and the IBI queue state, requests raised against the DUT's own address
-            header (by header type), and IBIs from addresses in no DAT entry.
+            header (by header type), and each request type from an address in or not in
+            the DAT.
             '''
     }
     {
       name: i3c_tgt_ibi_cg
       desc: '''
             Cover the Virtual Target, MDB, payload length relative to `IBI_LEN`, retries,
-            suspension, service delay and enable state of Target IBIs.
+            suspension, service delay and enable state of Target IBIs, and each bus result for each
+            Virtual Target.
             '''
     }
     {
@@ -2231,8 +2248,8 @@
     {
       name: i3c_hdr_ddr_cg
       desc: '''
-            Cover the role, direction, length bins, HDR entry, Restart and Exit, the ENDXFER
-            setting and the termination option of HDR-DDR transfers.
+            Cover the role, direction, length bins, HDR entry, Restart and Exit, and the ENDXFER
+            setting and the termination option of HDR-DDR transfers, each crossed with the ending.
             '''
     }
     {
@@ -2241,77 +2258,91 @@
     }
     {
       name: i3c_tgt_error_cg
-      desc: "Cover each Target error crossed with the Virtual Target, the phase and the exit."
+      desc: "Cover each Target error crossed with the Virtual Target and the phase, and the exit."
     }
     {
       name: i3c_ctrl_error_cg
       desc: '''
-            Cover each Controller error crossed with the phase, the transfer mode and the
-            outcome of the following command.
+            Cover each Controller error crossed with the phase and the transfer mode together,
+            and with the outcome of the following command.
             '''
     }
     {
       name: i3c_reset_action_cg
       desc: '''
             Cover each RSTACT defining byte crossed with the packet ending, the reset pattern,
-            the escalation and the IP clock state.
+            the stored byte crossed with the detector action, the escalation and the IP clock
+            state.
             '''
     }
     {
       name: i3c_dat_dct_cg
-      desc: "Cover every DAT and DCT entry crossed with table updates during traffic."
+      desc: '''
+            Cover every DAT and DCT entry crossed with table updates during traffic, including a
+            software write to the DAT entry of the command in progress, and software reads of
+            the DCT.
+            '''
     }
     {
       name: i3c_cmd_desc_cg
       desc: '''
             Cover each command type, including Combo and the undefined
             CMD_ATTR values, crossed with the CCC or transfer mode and the termination.
+            Cross CCC or private with the mode; cover each Immediate Data Transfer Type
+            and each Combo direction and sub-offset size.
             '''
     }
     {
       name: i3c_resp_status_cg
       desc: '''
             Cover each response status code crossed with the command type, `WROC`,
-            success or failure, and a full response queue.
+            success or failure, and an error posted to a full response queue; each
+            status in SDR and HDR-DDR.
             '''
     }
     {
       name: i3c_pio_queue_cg
       desc: '''
             Cover each PIO queue crossed with its occupancy and threshold, and every
-            partial-word length.
+            partial-word length. Cover each queue's threshold event at the least
+            threshold, at one the queue size limits, and at one in between.
             '''
     }
     {
       name: i3c_abort_timeout_cg
       desc: '''
             Cover each abort and timeout crossed with the transfer mode, the phase and the
-            queue state.
+            queue state, and with the address or data phase of an SDR or I2C transfer.
             '''
     }
     {
       name: i3c_tti_stream_cg
       desc: '''
             Cover the direction, the length relative to the buffer capacity, the service
-            latency, the Virtual Target and each invalid descriptor type of TTI transfers.
+            latency and the Virtual Target of TTI transfers, and each invalid descriptor type
+            crossed with the Virtual Target and its Tx queue occupancy.
             '''
     }
     {
       name: i3c_async_event_cg
-      desc: "Cover each Asynchronous Event type crossed with its source and the queue occupancy."
+      desc: '''
+            Cover each Asynchronous Event type crossed with its source and the queue
+            occupancy, one or several bus events in an entry, and each lost event type
+            crossed with the queue occupancy.
+            '''
     }
     {
       name: i3c_msg_buffer_cg
       desc: '''
-            Cover the queue partitions, partition edges, full and empty queues, and direct
-            software access.
+            Cover the queue partitions, partition edges, full and empty queues and their wraps
+            by queue size, and direct software access to each partition.
             '''
     }
     {
       name: i3c_intr_cg
       desc: '''
             Cover each interrupt source crossed with its enable, force and a clear racing
-            with a new event.
+            with a new event, and each way of setting a status with the signal enable.
             '''
     }
     {

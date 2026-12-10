@@ -35,7 +35,7 @@
                 "{proj_root}/hw/dv/tools/dvsim/tests/tl_access_tests.hjson"]
 
   // Add additional tops for simulation.
-  sim_tops: ["i3c_bind", "sec_cm_prim_onehot_check_bind"]
+  sim_tops: ["i3c_bind", "i3c_cov_bind", "sec_cm_prim_onehot_check_bind"]
 
   // Default iterations for all tests - each test entry can override this.
   reseed: 1
