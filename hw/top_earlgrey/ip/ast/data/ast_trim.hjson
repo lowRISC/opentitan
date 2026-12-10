@@ -1,0 +1,130 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+// AST configuration map of this top: which bit-field of
+// CREATOR_SW_CFG_AST_CFG goes to which AST register bit-field, and in which
+// order the ROM writes them. The ROM and the manufacturing code use this file
+// as the single source for the map.
+//
+// After editing this file, regenerate ast_trim.h with
+//   ./util/design/gen-ast-trim.py
+//
+// Field entry:
+//   otp_word: word index in CREATOR_SW_CFG_AST_CFG.
+//   src_lsb:  LSB of the field in that OTP word.
+//   reg:      AST register index n (REGAn, offset n * 4).
+//   dst_lsb:  LSB of the field in the AST register.
+//   width:    field width in bits.
+//   group:    bit in the group valid word that enables the field.
+{
+  // AST_CFG word that holds the group valid mask: bit n enables group n.
+  group_valid_word: 36
+
+  // Upper bound of the CPU clock while the fields are written, in MHz. The
+  // settling waits are converted to CPU cycles with it, so a slower clock
+  // only makes a wait longer.
+  cpu_mhz_max: 200
+
+  // Fields written in rom_start.S, before entropy_src is enabled. They must
+  // all target the same register, come from the same OTP word and belong to
+  // the same group.
+  early: {
+    reg: 9
+    group: 18
+    fields: [
+      { otp_word: 35, src_lsb: 7, dst_lsb: 4,  width: 8 }
+      { otp_word: 35, src_lsb: 4, dst_lsb: 12, width: 3 }
+    ]
+  }
+
+  // entropy_src CONF.RNG_FIPS, written in rom_start.S. If AST_INIT_EN is not
+  // true, it is false, as without the AST configuration. Otherwise it is
+  // `default` (true or false), unless `group` is valid and the OTP field is
+  // 0, which selects the opposite value.
+  rng_fips: {
+    default: true
+    otp_word: 35
+    src_lsb: 0
+    width: 4
+    group: 18
+  }
+
+  // Fields written by ast_trim_apply(), one phase after the other. Each phase
+  // is followed by a wait of `settle_us` microseconds. Within a phase, the
+  // fields of one register are merged and the register is written once.
+  phases: [
+    {
+      settle_us: 50
+      fields: [
+        { otp_word: 29, src_lsb: 3,  reg: 15, dst_lsb: 3,  width: 3,  group: 12 }
+        { otp_word: 29, src_lsb: 0,  reg: 15, dst_lsb: 0,  width: 3,  group: 12 }
+      ]
+    }
+    {
+      settle_us: 2000
+      fields: [
+        { otp_word: 28, src_lsb: 16, reg: 16, dst_lsb: 9,  width: 3,  group: 17 }
+        { otp_word: 28, src_lsb: 5,  reg: 19, dst_lsb: 4,  width: 2,  group: 16 }
+        { otp_word: 28, src_lsb: 0,  reg: 19, dst_lsb: 6,  width: 5,  group: 16 }
+      ]
+    }
+    {
+      settle_us: 100
+      fields: [
+        { otp_word: 29, src_lsb: 22, reg: 15, dst_lsb: 6,  width: 7,  group: 9 }
+        { otp_word: 29, src_lsb: 16, reg: 15, dst_lsb: 24, width: 6,  group: 10 }
+        { otp_word: 30, src_lsb: 7,  reg: 0,  dst_lsb: 7,  width: 3,  group: 7 }
+        { otp_word: 30, src_lsb: 5,  reg: 0,  dst_lsb: 25, width: 2,  group: 7 }
+        { otp_word: 30, src_lsb: 2,  reg: 0,  dst_lsb: 29, width: 3,  group: 7 }
+        { otp_word: 30, src_lsb: 0,  reg: 0,  dst_lsb: 27, width: 2,  group: 8 }
+        { otp_word: 24, src_lsb: 19, reg: 1,  dst_lsb: 0,  width: 4,  group: 1 }
+        { otp_word: 24, src_lsb: 18, reg: 1,  dst_lsb: 14, width: 1,  group: 1 }
+        { otp_word: 24, src_lsb: 7,  reg: 1,  dst_lsb: 11, width: 3,  group: 3 }
+      ]
+    }
+    {
+      settle_us: 0
+      fields: [
+        { otp_word: 24, src_lsb: 16, reg: 2,  dst_lsb: 3,  width: 2,  group: 2 }
+        { otp_word: 24, src_lsb: 5,  reg: 2,  dst_lsb: 6,  width: 2,  group: 3 }
+        { otp_word: 24, src_lsb: 2,  reg: 2,  dst_lsb: 11, width: 3,  group: 3 }
+        { otp_word: 24, src_lsb: 0,  reg: 2,  dst_lsb: 9,  width: 2,  group: 3 }
+        { otp_word: 25, src_lsb: 0,  reg: 10, dst_lsb: 19, width: 2,  group: 4 }
+        { otp_word: 27, src_lsb: 0,  reg: 10, dst_lsb: 0,  width: 19, group: 6 }
+        { otp_word: 26, src_lsb: 0,  reg: 11, dst_lsb: 0,  width: 27, group: 5 }
+        { otp_word: 29, src_lsb: 6,  reg: 15, dst_lsb: 21, width: 3,  group: 11 }
+        { otp_word: 31, src_lsb: 0,  reg: 25, dst_lsb: 2,  width: 29, group: 13 }
+        { otp_word: 32, src_lsb: 0,  reg: 26, dst_lsb: 3,  width: 22, group: 13 }
+        { otp_word: 34, src_lsb: 20, reg: 26, dst_lsb: 25, width: 1,  group: 14 }
+        { otp_word: 34, src_lsb: 16, reg: 27, dst_lsb: 0,  width: 4,  group: 15 }
+        { otp_word: 33, src_lsb: 0,  reg: 29, dst_lsb: 0,  width: 24, group: 13 }
+      ]
+    }
+  ]
+
+  // The jittery clock is enabled after the wait that follows this phase
+  // (0-based), before the next phase.
+  jitter_after_phase: 2
+
+  // Generic patch entries in CREATOR_SW_CFG_RESERVED: entry i is enabled by
+  // group `first_group` + i. Entries that target a register in `deny_regs`
+  // are skipped: those registers have write side effects that a
+  // read-modify-write would trigger.
+  patch: {
+    first_group: 19
+    deny_regs: [23, 37, 38]
+  }
+
+  // Wait after REGAL is written, in microseconds.
+  final_settle_us: 100
+
+  // Optional last write, done twice (shadowed register), after the final
+  // wait. Only used if the AST register map has a register of that name;
+  // ast_check() reads the value back.
+  final_shadowed_write: {
+    reg_name: "REGA38_SHADOWED"
+    value: 7
+    mask: 255
+  }
+}

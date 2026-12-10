@@ -163,6 +163,8 @@ enum module_ {
   X(kErrorSpiDevicePayloadOverflow,   ERROR_(1, kModuleSpiDevice, kInternal)), \
   \
   X(kErrorAstInitNotDone,             ERROR_(1, kModuleAst, kInternal)), \
+  X(kErrorAstFinalWriteNotCommitted,  ERROR_(2, kModuleAst, kInternal)), \
+  X(kErrorAstTrimMismatch,            ERROR_(3, kModuleAst, kInternal)), \
   \
   X(kErrorRstmgrBadInit,              ERROR_(1, kModuleRstmgr, kInternal)), \
   \
