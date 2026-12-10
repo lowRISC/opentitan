@@ -620,7 +620,7 @@
     { name: "SLOT_UPDATE.CTRL.CONSISTENCY",
       desc: '''
         After an advance the written key slot is read back and compared against the KMAC digest
-        and the expected metadata.
+        (only the lower `VerifyKeyWidth` bits (64b) of key share 0) and the expected metadata.
         Writing into an occupied slot or a mismatch raises a fault.
       '''
     }
