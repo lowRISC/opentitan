@@ -274,7 +274,8 @@ class aes_message_item extends uvm_sequence_item;
   endfunction // post_randomize
 
   function void add_data_item(aes_seq_item item);
-    int data_len = item.data_len == 0 ? 16 : item.data_len;
+    // Only GCM uses NUM_VALID_BYTES, the other modes always process full blocks.
+    int data_len = (item.mode != AES_GCM || item.data_len == 0) ? 16 : item.data_len;
     message_length = message_length + data_len;
     for (int i=0; i < 4 ; i++) begin
       input_msg  = { input_msg , item.data_in[i][7:0], item.data_in[i][15:8], item.data_in[i][23:16]
