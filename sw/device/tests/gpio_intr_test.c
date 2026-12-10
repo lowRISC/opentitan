@@ -109,7 +109,6 @@ void ottf_external_isr(uint32_t *exc_info) {
     intr_index[gpio_dt] += 1;
     if (intr_index[gpio_dt] == kExpectedIntr[gpio_dt].len) {
       intr_index[gpio_dt] = 0;
-      LOG_INFO("gpio%d index back to 0", gpio_dt);
     }
 
     // To test low frequency level interrupt,
