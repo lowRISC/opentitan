@@ -82,10 +82,10 @@ otcrypto_status_t otcrypto_hmac(const otcrypto_blinded_key_t *key,
  * are not supported and will result in errors.
  *
  * Keys shorter than 14 bytes (112 bits) are not FIPS-approved per NIST SP
- * 800-131Ar2 and cause this call to set the CMVP service indicator to
- * `kOtcryptoCmvpNotApprovedService`. To verify that the operation is
- * FIPS-approved, the user must check #otcrypto_cmvp_service_indicator when
- * using this function.
+ * 800-131Ar2 and cause `init`, `update`, and `final` calls on this context to
+ * set the CMVP service indicator to `kOtcryptoCmvpNotApprovedService`. To
+ * verify that the operation is FIPS-approved, the user should check
+ * #otcrypto_cmvp_service_indicator.
  *
  * @param[out] ctx Pointer to the generic HMAC context struct.
  * @param key Pointer to the blinded HMAC key struct.

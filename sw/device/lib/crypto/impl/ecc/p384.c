@@ -428,7 +428,8 @@ status_t p384_ecdh_start(p384_masked_scalar_t *private_key,
   return otbn_execute();
 }
 
-status_t p384_ecdh_finalize(p384_ecdh_shared_key_t *shared_key) {
+status_t p384_ecdh_finalize(p384_ecdh_shared_key_t *shared_key,
+                            hardened_bool_t *is_sideloaded) {
   // Spin here waiting for OTBN to complete.
   HARDENED_TRY(otbn_busy_wait_for_done());
   HARDENED_TRY(keymgr_dpe_sideload_clear_otbn());
@@ -440,8 +441,14 @@ status_t p384_ecdh_finalize(p384_ecdh_shared_key_t *shared_key) {
   ins_cnt = otbn_instruction_count_get();
   if (launder32(ins_cnt) == kModeEcdhSideloadInsCnt) {
     HARDENED_CHECK_EQ(ins_cnt, kModeEcdhSideloadInsCnt);
+    if (is_sideloaded != NULL) {
+      *is_sideloaded = kHardenedBoolTrue;
+    }
   } else {
     HARDENED_CHECK_EQ(ins_cnt, kModeEcdhInsCnt);
+    if (is_sideloaded != NULL) {
+      *is_sideloaded = kHardenedBoolFalse;
+    }
   }
 
   // Read the shares of both coordinates of the shared point from OTBN dmem.

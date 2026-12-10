@@ -366,10 +366,12 @@ status_t p384_ecdh_start(p384_masked_scalar_t *private_key,
  * `p384_sideload_ecdh_start`; the operation is the same.
  *
  * @param[out] shared_key Shared secret key (x- and y-coordinates of d*Q).
+ * @param[out] is_sideloaded Whether the operation used a sideloaded key.
  * @return Result of the operation (OK or error).
  */
 OT_WARN_UNUSED_RESULT
-status_t p384_ecdh_finalize(p384_ecdh_shared_key_t *shared_key);
+status_t p384_ecdh_finalize(p384_ecdh_shared_key_t *shared_key,
+                            hardened_bool_t *is_sideloaded);
 
 /**
  * Start an async ECDH/P-384 shared key generation operation on OTBN.
