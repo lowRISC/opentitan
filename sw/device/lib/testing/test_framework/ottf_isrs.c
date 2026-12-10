@@ -58,30 +58,28 @@ static const char *exception_reason[] = {
     "Reserved",
 };
 
-static const char *exc_frame[] = {
-    "mepc", "  ra", "  t0", "  t1", "  t2", "  s0", "  s1", "  a0",
-    "  a1", "  a2", "  a3", "  a4", "  a5", "  a6", "  a7", "  s2",
-    "  s3", "  s4", "  s5", "  s6", "  s7", "  s8", "  s9", " s10",
-    " s11", "  t3", "  t4", "  t5", "  t6", "msts",
+static const char *exc_frame[kOttfTrapframeRegs] = {
+    "  ra", "  t0", "  t1", "  t2", "  s0", "  s1", "  a0",
+    "  a1", "  a2", "  a3", "  a4", "  a5", "  a6", "  a7",
+    "  s2", "  s3", "  s4", "  s5", "  s6", "  s7", "  s8",
+    "  s9", " s10", " s11", "  t3", "  t4", "  t5", "  t6",
 };
 
 void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
                               uint32_t mcause) {
-  enum { kExcWords = 30 };
-  uint32_t mepc = ibex_mepc_read();
   uint32_t mtval = ibex_mtval_read();
-  uint32_t *regs = (uint32_t *)exc_info;
+  uint32_t mepc = ibex_mepc_read();
   if (exc_info) {
-    base_printf("===== Exception Frame @ %08x =====", exc_info);
-    for (size_t i = 0; i < kExcWords; ++i) {
+    base_printf("===== Exception Frame @ %08x =====\n", exc_info);
+    base_printf(" mepc=%08x", exc_info->mepc);
+    for (size_t i = 0; i < kOttfTrapframeRegs; ++i) {
       if (i % 4 == 0) {
         base_printf("\n");
       }
-      const char *name = exc_frame[i];
-      if (name == NULL)
-        continue;
-      base_printf(" %4s=%08x", name, regs[i]);
+      base_printf(" %4s=%08x", exc_frame[i], exc_info->u.regs[i]);
     }
+    base_printf("\n");
+    base_printf(" msts=%08x", exc_info->mstatus);
     uint32_t *sp = (uint32_t *)((char *)exc_info + sizeof(ottf_trapframe_t));
     base_printf("\n");
     uint32_t ram_base_addr =
