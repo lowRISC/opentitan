@@ -13,6 +13,7 @@ filesets:
     depend:
       - lowrisc:dv:i3c_test
       - lowrisc:dv:i3c_sva
+      - lowrisc:dv:i3c_cov
     files:
       - tb/tb.sv
     file_type: systemVerilogSource
