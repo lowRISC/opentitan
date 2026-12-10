@@ -585,7 +585,7 @@
       desc: '''
             Test the URND control interface (URND_CTRL, URND_STATUS, URND_STATE) against the
             model, including all status flags (STOPPED, RESTORING, USED_WHILE_STOPPED,
-            URND_CTRL_ENABLED). Randomize SecSkipUrndReseedAtStart.
+            URND_CTRL_ENABLED).
 
             Start and stop:
             - STOP/START, with START taking priority when both are written, and the documented
