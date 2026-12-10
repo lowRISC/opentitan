@@ -157,7 +157,6 @@ package otbn_pkg;
     logic spr_urnd_acks;
     logic spr_rnd_acks;
     logic spr_secwipe_reqs;
-    logic mubi_rma_err;
     logic mubi_urnd_err;
     logic state_err;
   } start_stop_bad_int_t;
@@ -847,6 +846,49 @@ typedef enum logic [StateScrambleCtrlWidth-1:0] {
   ScrambleCtrlImemReq = 5'b01000,
   ScrambleCtrlError   = 5'b00101
 } scramble_ctrl_state_e;
+
+// Encoding generated with:
+// $ ./util/design/sparse-fsm-encode.py -d 3 -m 7 -n 7 \
+//      -s 1729836561 --language=sv
+//
+// Hamming distance histogram:
+//
+//  0: --
+//  1: --
+//  2: --
+//  3: |||||||||||||||||||| (42.86%)
+//  4: ||||||||||||||| (33.33%)
+//  5: |||||| (14.29%)
+//  6: |||| (9.52%)
+//  7: --
+//
+// Minimum Hamming distance: 3
+// Maximum Hamming distance: 6
+// Minimum Hamming weight: 2
+// Maximum Hamming weight: 5
+//
+localparam int StateOpCtrlWidth = 7;
+typedef enum logic [StateOpCtrlWidth-1:0] {
+  OpCtrlBusySecWipeInt  = 7'b1000101,
+  OpCtrlIdle            = 7'b0101101,
+  OpCtrlBusyExecute     = 7'b1101010,
+  OpCtrlPaused          = 7'b1010000,
+  OpCtrlBusySecWipeDmem = 7'b0010111,
+  OpCtrlBusySecWipeImem = 7'b1111001,
+  OpCtrlLocked          = 7'b0011100
+} op_ctrl_state_e;
+
+  function automatic status_e op_ctrl_state_to_status(op_ctrl_state_e state);
+    unique case (state)
+      OpCtrlIdle:            return StatusIdle;
+      OpCtrlBusyExecute:     return StatusBusyExecute;
+      OpCtrlBusySecWipeDmem: return StatusBusySecWipeDmem;
+      OpCtrlBusySecWipeImem: return StatusBusySecWipeImem;
+      OpCtrlBusySecWipeInt:  return StatusBusySecWipeInt;
+      OpCtrlPaused:          return StatusPaused;
+      default:               return StatusLocked;
+    endcase
+  endfunction
 
   // URNG PRNG default seed.
   typedef prim_trivium_pkg::trivium_lfsr_seed_t urnd_prng_seed_t;

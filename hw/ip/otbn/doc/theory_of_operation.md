@@ -37,7 +37,7 @@ A host processor can check the current state by reading the [`STATUS`](registers
 The underlying memories used to implement the IMEM and DMEM may not grant all access requests (see [Memory Scrambling](#memory-scrambling) for details).
 A request won't be granted if new scrambling keys have been requested for the memory that aren't yet available.
 Functionally it should be impossible for either OTBN or a host processor to make a memory request whilst new scrambling keys are unavailable.
-OTBN is in the busy state whilst keys are requested so OTBN will not execute any programs and a host processor access will generated an `ILLEGAL_BUS_ACCESS` fatal error.
+OTBN is in the busy or locked state whilst keys are requested so OTBN will not execute any programs and a host processor access will get a dummy response, generating an `ILLEGAL_BUS_ACCESS` fatal error unless OTBN is locked.
 Should a request not be granted due to a fault, a `BAD_INTERNAL_STATE` fatal error will be raised.
 
 Although the DMEM is 32kiB, only the first 16kiB (at addresses `0x0` to `0x3fff`) is visible through the register interface.
@@ -246,12 +246,15 @@ The current operational state is reflected in the [`STATUS`](registers.md#status
 - If OTBN is busy, the [`STATUS`](registers.md#status) register is set to one of the values starting with `BUSY_`.
 - If OTBN gets paused by a {{#otbn-insn-ref WFI}} instruction, the [`STATUS`](registers.md#status) register is set to `PAUSED`.
 - If OTBN is locked, the [`STATUS`](registers.md#status) register is set to `LOCKED`.
+  If OTBN locks while executing software or paused, it first wipes its internal state and the [`STATUS`](registers.md#status) register is set to `BUSY_SEC_WIPE_INT` in the meantime.
+  If OTBN locks in the cycle it accepts an `EXECUTE` command, it locks without wiping its internal state, as no instruction has been executed.
 
 OTBN transitions into the busy state as result of host software [issuing a command](#operations-and-commands); OTBN is then said to perform an operation.
 OTBN transitions out of the busy state whenever the operation has completed or the execution gets paused.
 In the [`STATUS`](registers.md#status) register the different `BUSY_*` values represent the operation that is currently being performed.
 
 A transition out of the busy state or entering the `PAUSED` state is signaled by the `done` interrupt ([`INTR_STATE.done`](registers.md#intr_state)).
+No `done` interrupt is raised at the end of the initial secure wipe after reset, or when OTBN locks while no operation is in progress.
 
 When paused, issuing a `RESUME` command makes the OTBN continue with the next instruction.
 
@@ -277,6 +280,7 @@ The software then runs to completion, without the ability for host software to i
 
 - OTBN transitions into the busy state, and reflects this by setting [`STATUS`](registers.md#status) to `BUSY_EXECUTE`.
 - The internal randomness source, which provides random numbers to the `URND` CSR and WSR, is re-seeded from the EDN.
+- If the execution was started with a [sensitive key](#sensitive-keys) and [`EXP_IMEM_DIGEST_SKIP`](registers.md#exp_imem_digest_skip) is not `kMultiBitBool4True`, OTBN [compares the SHA3-256 digest of the IMEM](#imem-digest-check) against [`EXP_IMEM_DIGEST`](registers.md#exp_imem_digest).
 - The instruction at address zero is fetched and executed.
 - From this point on, all subsequent instructions are executed according to their semantics until either:
   - A {{#otbn-insn-ref WFI}} instruction is executed (if enabled).
@@ -286,6 +290,7 @@ The software then runs to completion, without the ability for host software to i
   - An {{#otbn-insn-ref ECALL}} instruction is executed, or an error is detected.
     This marks the end of the execution.
 - A [secure wipe of internal state](#internal-state-secure-wipe) is performed.
+  If the execution was started with a [sensitive key](#sensitive-keys), a [secure wipe of the data memory](#data-memory-dmem-secure-wipe) is performed as well.
 - The [`ERR_BITS`](registers.md#err_bits) register is set to indicate either a successful execution (value `0`), or to indicate the error that was observed (a non-zero value).
 - OTBN transitions into the [idle state](#operational-states) (in case of a successful execution, or a recoverable error) or the locked state (in case of a fatal error).
   This transition is signaled by raising the `done` interrupt ([`INTR_STATE.done`](registers.md#intr_state)), and reflected in the [`STATUS`](registers.md#status) register.
@@ -331,11 +336,10 @@ Fatal errors can occur at any time, even when an OTBN operation isn't in progres
 
 The following actions are taken when OTBN detects a fatal error:
 
-1. If OTBN [is not idle](#operational-states), a [secure wipe of the data memory](#data-memory-dmem-secure-wipe) and a [secure wipe of the instruction memory](#instruction-memory-imem-secure-wipe) are initiated.
+1. A [secure wipe of the data memory](#data-memory-dmem-secure-wipe) and a [secure wipe of the instruction memory](#instruction-memory-imem-secure-wipe) are initiated.
 2. If OTBN [is not idle](#operational-states), then the currently running operation is terminated, similarly to how an operation ends after an {{#otbn-insn-ref ECALL}} instruction [is executed](#software-execution):
    - No more instructions are fetched or executed.
-   - A [secure wipe of internal state](#internal-state-secure-wipe) is performed.
-   - The [`ERR_BITS`](registers.md#err_bits) register is set to a non-zero value that describes the error.
+   - If OTBN is executing software or is paused, a [secure wipe of internal state](#internal-state-secure-wipe) is performed, during which the [`STATUS`](registers.md#status) register is set to `BUSY_SEC_WIPE_INT`, and the [`ERR_BITS`](registers.md#err_bits) register is set to a non-zero value that describes the error.
    - The current operation is marked as complete by setting [`INTR_STATE.done`](registers.md#intr_state), except during the initial secure wipe after reset.
 3. The [`STATUS`](registers.md#status) register is set to `LOCKED`.
 4. A [fatal alert](#alerts) is raised.
@@ -440,7 +444,9 @@ This way, no alert is generated without setting an error code somewhere.
     <tr>
       <td><code>BAD_INTERNAL_STATE</code></td>
       <td>fatal</td>
-      <td>The internal state of OTBN has become corrupt.</td>
+      <td>
+        The internal state of OTBN has become corrupt, the <a href="#imem-digest-check">IMEM digest check</a> failed, or the <a href="#sensitive-keys">sensitive key</a> indicator was unexpected or invalid.
+      </td>
     </tr>
     <tr>
       <td><code>ILLEGAL_BUS_ACCESS</code></td>
@@ -486,7 +492,7 @@ An incoming life cycle escalation is a fatal error of type `lifecycle_escalation
 
 OTBN exposes a single-bit `idle_o` signal, intended to be used by the clock manager to clock-gate the block when it is not in use.
 This signal is in the same clock domain as `clk_i`.
-The `idle_o` signal is high when OTBN [is idle](#operational-states), and low otherwise.
+The `idle_o` signal is high when OTBN [is idle or locked](#operational-states), no new memory scrambling key is pending and no secure wipe is running, and low otherwise.
 
 OTBN also exposes another version of the idle signal as `idle_otp_o`.
 This works analogously, but is in the same clock domain as `clk_otp_i`.
@@ -635,11 +641,16 @@ The three forms of secure wipe can be triggered in different ways.
 
 A secure wipe of either the instruction or the data memory can be triggered from host software by issuing a `SEC_WIPE_DMEM` or `SEC_WIPE_IMEM` [command](#operations-and-commands).
 
-A secure wipe of instruction memory, data memory, and all internal state is performed automatically when handling a [fatal error](#reaction-to-fatal-errors).
-In addition, it can be triggered by the [Life Cycle Controller](../../lc_ctrl/README.md) before RMA entry using the `lc_rma_req/ack` interface.
-In both cases OTBN enters the locked state afterwards and needs to be reset.
+A secure wipe of instruction memory, data memory, and internal state is performed automatically when OTBN locks, either when handling a [fatal error](#reaction-to-fatal-errors) or on a request from the [Life Cycle Controller](../../lc_ctrl/README.md) before RMA entry using the `lc_rma_req/ack` interface.
+The internal state is wiped if OTBN is executing software or paused.
+If an internal secure wipe is already running, OTBN locks once that wipe is done.
+Otherwise the internal state has already been wiped after reset or at the end of the last execution.
+OTBN acknowledges an RMA request once it is locked and its internal state is wiped.
+In both cases OTBN stays locked until it is reset.
+If an RMA request arrives while OTBN is executing software or paused, the execution ends once OTBN is locked: the `done` interrupt is raised, [`STATUS`](registers.md#status) reads `LOCKED`, and [`ERR_BITS`](registers.md#err_bits) does not indicate an error unless one occurred during the execution.
 
 A secure wipe of the internal state only is triggered automatically after reset and when OTBN [ends the software execution](#software-execution), either successfully, or unsuccessfully due to a [recoverable error](#reaction-to-recoverable-errors).
+If the execution was started with a [sensitive key](#sensitive-keys), the data memory is wiped as well.
 
 If OTBN cannot complete a secure wipe of the internal state (e.g., due to failing to obtain the required randomness), it immediately becomes locked.
 In this case, OTBN must be reset and will then retry the secure wipe.
@@ -656,6 +667,7 @@ The key replacement is a two-step process:
   The request takes multiple cycles to complete.
 
 Host software can initiate a data memory secure wipe by [issuing the `SEC_WIPE_DMEM` command](#operations-and-commands).
+It is also performed automatically at the end of an execution that was started with a [sensitive key](#sensitive-keys).
 
 #### Instruction Memory (IMEM) Secure Wipe
 
@@ -685,6 +697,8 @@ The wiping procedure is a two-step process:
 * Overwrite the state with randomness from URND and request a reseed of URND.
 * Overwrite the state with randomness from reseeded URND.
 
+When OTBN locks, the step that is running or about to start is the last one, and OTBN does not wait for a URND reseed, so that locking does not depend on the EDN.
+
 Note that after internal secure wipe, the state of registers is undefined.
 In order to prevent mismatches between ISS and RTL, software needs to initialise a register with a full-word write before using its value.
 
@@ -695,7 +709,8 @@ See the [secure wipe section](#kmac-interface-secure-wipe-behaviour) of the inte
 Any ongoing masking accelerator (MAI) operation ends regularly but all results are voided.
 See the [secure wipe section](#mai-secure-wipe-behaviour) of the MAI.
 
-Host software cannot explicitly trigger an internal secure wipe; it is performed automatically after reset and at the end of an `EXECUTE` operation.
+Host software cannot explicitly trigger an internal secure wipe.
+It is performed automatically after reset, at the end of an `EXECUTE` operation and when OTBN locks while executing software or paused.
 
 ### KMAC interface
 The OTBN features an interface towards the KMAC HWIP which can be used to offload hashing operations.
@@ -707,6 +722,9 @@ It consists of the following CSRs / WSRs:
 - `KMAC_DATA_S0` / `KMAC_DATA_S1`
 
 Behind these CSRs/WSRs, which are described in more detail [here](../README.md#Control-and-Status-Registers-(CSRs)), OTBN uses a [dynamic application interface](../../kmac/doc/theory_of_operation.md#application-interfaces) of the KMAC HWIP.
+
+OTBN also uses this interface to [compute the SHA3-256 digest of the IMEM](#imem-digest-check) before the first instruction of an execution started with a sensitive key is fetched.
+This happens in hardware, without OTBN software controlling the interface.
 
 Before OTBN can make use of this interface, system SW must setup the KMAC HWIP correctly.
 See the KMAC HWIP documentation what must be configured before OTBN can use the interface.
@@ -1088,17 +1106,57 @@ Once OTBN is loaded and started with a HKDF application, the keymgr can send the
 OTBN SW then accepts the data, computes the hash and sends it back to the keymgr.
 See the app interface documentation for more details about the protocol.
 
+On the OTBN SW side, this interface is controlled via the following CSRs / WSRs, see also [here](../README.md#Control-and-Status-Registers-(CSRs)).
+- `KEYMGR_STATUS`
+- `KEYMGR_CTRL`
+- The message WSRs `KEYMGR_MSG_S0_L` / `KEYMGR_MSG_S0_H` and `KEYMGR_MSG_S1_L` / `KEYMGR_MSG_S1_H`.
+
 The secret key required by the HKDF is not part of this interface.
 It must be provided through OTBN's existing key sideload mechanism.
 Note that HKDFs for advancing the keymgr state involve sensitive keys.
 Thus, the sideloading interface imposes special secure wipe behaviour if a sensitive key is provided.
 
-TODO: Document this sideloading.
+#### Sensitive keys
 
-On the OTBN SW side, this interface is controlled via the following CSRs / WSRs, see also [here](../README.md#Control-and-Status-Registers-(CSRs)).
-- `KEYMGR_STATUS`
-- `KEYMGR_CTRL`
-- The message WSRs `KEYMGR_MSG_S0_L` / `KEYMGR_MSG_S0_H` and `KEYMGR_MSG_S1_L` / `KEYMGR_MSG_S1_H`.
+The keymgr indicates through the `keymgr_sensitive_key` signal whether the sideloaded key is sensitive.
+OTBN samples this signal when an execution starts:
+- If a sensitive key is indicated at the start, the data memory is [securely wiped](#data-memory-dmem-secure-wipe) at the end of the execution in addition to the internal state.
+- If no sensitive key is indicated at the start but the signal indicates a sensitive key before the execution ends, OTBN raises a `BAD_INTERNAL_STATE` fatal error.
+
+The data memory wipe happens whether the execution ends with an {{#otbn-insn-ref ECALL}} or with an error.
+It only depends on the value sampled at the start, so the signal changing during the execution does not prevent it.
+[`STATUS`](registers.md#status) reads `BUSY_SEC_WIPE_INT` until both wipes are done.
+Results of such an execution can therefore not be read from DMEM by host software and must leave OTBN through the keymgr interface.
+
+An invalid encoding of the `keymgr_sensitive_key` signal raises a `BAD_INTERNAL_STATE` fatal error at any time.
+
+Only trusted software is expected to run on OTBN while a sensitive key is provided.
+Such software must not use the {{#otbn-insn-ref WFI}} instruction, as the DMEM is accessible to the host while OTBN is paused.
+
+#### IMEM digest check
+
+Before the first instruction of an execution started with a sensitive key is fetched, OTBN checks the IMEM contents against a golden digest.
+OTBN computes the SHA3-256 hash of the first [`EXP_IMEM_DIGEST_LEN`](registers.md#exp_imem_digest_len) words of IMEM through the [KMAC interface](#kmac-interface) and compares it against [`EXP_IMEM_DIGEST`](registers.md#exp_imem_digest).
+- If both match, the execution continues with fetching the instruction at address zero.
+- If they differ, OTBN raises a `BAD_INTERNAL_STATE` fatal error and no instruction is executed.
+  OTBN raises the same error if the KMAC HWIP returns an error or ends the session of the check early.
+
+If OTBN locks during the check, the check ends without raising this error.
+
+OTBN skips the check if [`EXP_IMEM_DIGEST_SKIP`](registers.md#exp_imem_digest_skip) is `kMultiBitBool4True` when the check starts.
+Later changes to [`EXP_IMEM_DIGEST_SKIP`](registers.md#exp_imem_digest_skip) do not affect the running execution.
+
+[`STATUS`](registers.md#status) reads `BUSY_EXECUTE` during the check.
+The host cannot write IMEM from the start of the execution until OTBN is idle again, including while OTBN is paused.
+The checked IMEM contents therefore cannot change before or during the execution.
+Only the first [`EXP_IMEM_DIGEST_LEN`](registers.md#exp_imem_digest_len) words are checked, so the software must not execute instructions beyond them.
+
+If the KMAC HWIP is busy with another session when the check starts, the check waits until the KMAC HWIP accepts its request.
+The wait is not bounded, OTBN stays busy until the check completes or OTBN locks.
+
+System software must set up the KMAC HWIP as described in the [KMAC interface](#kmac-interface) section before starting such an execution.
+It must not leave a KMAC session open while such an execution starts.
+It should clear [`EXP_IMEM_DIGEST_REGWEN`](registers.md#exp_imem_digest_regwen) once it has configured the golden digest.
 
 #### Receiving a message
 
