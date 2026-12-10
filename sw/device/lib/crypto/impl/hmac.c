@@ -56,13 +56,56 @@ static_assert(
     "`kOtcryptoSha2CtxStructWords` must equal `sizeof(hmac_ctx_t)` in words.");
 
 enum {
-  // Slot 0: security level (otcrypto_key_security_level_t cast to uint32_t).
+  // Slot 0: security level (bits [15:0]) and hardened short-key flag
+  // (`hardened_byte_bool_t` in bits [23:16]).
   kCtxSecurityLevelOffset = 0,
   // Slot 1: primary hmac_ctx_t.
   kCtxPrimaryOffset = 1,
   // Slot 2: redundant hmac_ctx_t (Medium/High only).
   kCtxRedundantOffset = 1 + kOtcryptoSha2CtxStructWords,
 };
+
+static_assert(kOtcryptoKeySecurityLevelLow <= UINT16_MAX &&
+                  kOtcryptoKeySecurityLevelMedium <= UINT16_MAX &&
+                  kOtcryptoKeySecurityLevelHigh <= UINT16_MAX,
+              "Security level enum values must fit in 16 bits.");
+
+/**
+ * Packs security level and short-key approval metadata into Slot 0.
+ *
+ * @param security_level Key security level.
+ * @param short_key Whether the key length is shorter than 14 bytes.
+ * @return Packed metadata word.
+ */
+static inline uint32_t hmac_ctx_pack_metadata(
+    otcrypto_key_security_level_t security_level,
+    hardened_byte_bool_t short_key) {
+  return ((uint32_t)short_key << 16) | ((uint32_t)security_level & 0xFFFFu);
+}
+
+/**
+ * Extracts the security level from Slot 0 of an HMAC context.
+ *
+ * @param ctx Generic HMAC context.
+ * @return Key security level.
+ */
+static inline otcrypto_key_security_level_t hmac_ctx_security_level(
+    const otcrypto_hmac_context_t *ctx) {
+  return (otcrypto_key_security_level_t)(ctx->data[kCtxSecurityLevelOffset] &
+                                         0xFFFFu);
+}
+
+/**
+ * Extracts the short-key flag from Slot 0 of an HMAC context.
+ *
+ * @param ctx Generic HMAC context.
+ * @return Hardened byte bool indicating whether key_length < 14.
+ */
+static inline hardened_byte_bool_t hmac_ctx_is_short_key(
+    const otcrypto_hmac_context_t *ctx) {
+  return (hardened_byte_bool_t)((ctx->data[kCtxSecurityLevelOffset] >> 16) &
+                                0xFFu);
+}
 
 /**
  * Compute the key block (see FIPS 198-1, Section 4, Steps 1-3) together with
@@ -385,10 +428,12 @@ otcrypto_status_t otcrypto_hmac_init(otcrypto_hmac_context_t *ctx,
   }
 #endif
 
-  if (key->config.key_length < 14) {
+  hardened_byte_bool_t short_key = kHardenedByteBoolFalse;
+  if (launder32(key->config.key_length) < 14) {
     // COVERAGE (MISSING) Short keys (< 14 bytes) in streaming HMAC init are
     // not covered.
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+    short_key = kHardenedByteBoolTrue;
   }
 
   uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_flush_guard))) = 1;
@@ -451,7 +496,8 @@ otcrypto_status_t otcrypto_hmac_init(otcrypto_hmac_context_t *ctx,
     HARDENED_TRY(init_redundant_fn(&hmac_key, &redundant_ctx));
   }
 
-  ctx->data[kCtxSecurityLevelOffset] = (uint32_t)key->config.security_level;
+  ctx->data[kCtxSecurityLevelOffset] =
+      hmac_ctx_pack_metadata(key->config.security_level, short_key);
   randomized_bytecopy(&ctx->data[kCtxPrimaryOffset], &primary_ctx,
                       sizeof(hmac_ctx_t));
   HARDENED_CHECK_EQ(
@@ -514,8 +560,10 @@ otcrypto_status_t otcrypto_hmac_update(
   uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_flush_guard))) = 1;
   barrier32(hw_cleanup_guard);
 
-  otcrypto_key_security_level_t security_level =
-      (otcrypto_key_security_level_t)ctx->data[kCtxSecurityLevelOffset];
+  if (launder32(hmac_ctx_is_short_key(ctx)) != kHardenedByteBoolFalse) {
+    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+  }
+  otcrypto_key_security_level_t security_level = hmac_ctx_security_level(ctx);
 
   hmac_ctx_t primary_ctx;
   HARDENED_TRY(hardened_memcpy((uint32_t *)&primary_ctx,
@@ -568,8 +616,10 @@ otcrypto_status_t otcrypto_hmac_final(otcrypto_hmac_context_t *const ctx,
   uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_flush_guard))) = 1;
   barrier32(hw_cleanup_guard);
 
-  otcrypto_key_security_level_t security_level =
-      (otcrypto_key_security_level_t)ctx->data[kCtxSecurityLevelOffset];
+  if (launder32(hmac_ctx_is_short_key(ctx)) != kHardenedByteBoolFalse) {
+    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+  }
+  otcrypto_key_security_level_t security_level = hmac_ctx_security_level(ctx);
 
   hmac_ctx_t primary_ctx;
   HARDENED_TRY(hardened_memcpy((uint32_t *)&primary_ctx,
