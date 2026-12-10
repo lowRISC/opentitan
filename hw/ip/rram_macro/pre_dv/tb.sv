@@ -78,14 +78,17 @@ module tb;
     end
   endtask
 
+  // Like rram_ctrl, every load request carries the partition of the write operation.
   // Returns rram_macro_rsp.err, sampled together with done.
   task automatic rram_store_buf(input logic [AddrW-1:0] addr, input logic [DataWidth-1:0] data,
-                                output logic err, input logic ecc_en = 1'b0);
+                                output logic err, input logic ecc_en = 1'b0,
+                                input logic info = 1'b0);
     @(posedge clk);
     #1ns;
     rram_macro_req.wr_req = 1'b1;
     rram_macro_req.wr_last = 1'b0;
     rram_macro_req.addr = addr;
+    rram_macro_req.part = info ? RramPartInfo : RramPartData;
     rram_macro_req.ecc_en = ecc_en;
     rram_macro_req.wr_data = data;
     #1ns;
@@ -144,7 +147,7 @@ module tb;
                                   input integer num_words, input logic ecc_en);
     logic err;
     for (int unsigned k = 0; k < num_words; k++) begin
-      rram_store_buf(addr + k, addr + k, err, ecc_en);
+      rram_store_buf(addr + k, addr + k, err, ecc_en, info);
       if (err !== 1'b0) begin
         $error("RRAM-ERROR: err=%b for store buffer write %0d, exp=0", err, k);
         errors++;
@@ -184,10 +187,170 @@ module tb;
       ecc_en = $urandom();
       addr = $urandom();
       addr[4:0] = '0;
+      // Info accesses stay within the info array, and skip the marker page, so that random data
+      // does not change the markers.
+      if (info) begin
+        addr = addr % (TotalInfoPages * WordsPerPage);
+        if (addr[WordW +: InfoPageW] == MarkerInfoPage) begin
+          addr[WordW +: InfoPageW] = MarkerInfoPage + 1'b1;
+        end
+      end
       num_words = $urandom_range(1, MaxWrWords);
       rram_access_test(addr, info, num_words, ecc_en);
     end
     $display("test_func(%0d): %s", iter, (errors == errors_before) ? "PASS" : "FAIL");
+  endtask
+
+  ////////////////////////
+  // Marker read at init //
+  ////////////////////////
+
+  prim_mubi_pkg::mubi8_t allow_vol_unlock, cp_done;
+
+  function automatic logic [AddrW-1:0] marker_addr(input logic [WordW-1:0] word);
+    return AddrW'({MarkerInfoPage, word});
+  endfunction
+
+  // Writes a single word of the marker page.
+  // Returns the error flag of the store buffer write ORed with the one of the write.
+  task automatic write_marker_word(input logic [WordW-1:0] word, input logic [DataWidth-1:0] val,
+                                   output logic err, input logic ecc_en = 1'b1);
+    logic sb_err;
+    rram_store_buf(marker_addr(word), val, sb_err, ecc_en, 1'b1);
+    rram_write(marker_addr(word), 1'b1, err, ecc_en);
+    err |= sb_err;
+  endtask
+
+  task automatic expect_marker_write(input logic [WordW-1:0] word, input logic [DataWidth-1:0] val,
+                                     input logic exp_err, input logic ecc_en = 1'b1);
+    logic err;
+    write_marker_word(word, val, err, ecc_en);
+    if (err !== exp_err) begin
+      $error("RRAM-ERROR: marker word %0d write err=%b, exp=%b", word, err, exp_err);
+      errors++;
+    end
+  endtask
+
+  task automatic expect_marker_word(input logic [WordW-1:0] word, input logic [DataWidth-1:0] exp);
+    logic err;
+    rram_read(marker_addr(word), 1'b1, rdata, ecc_err, err, 1'b1);
+    if (rdata !== exp || ecc_err !== 3'b000 || err !== 1'b0) begin
+      $error("RRAM-ERROR: marker word %0d=%x ecc_err=%b err=%b, exp=%x", word, rdata, ecc_err, err,
+             exp);
+      errors++;
+    end
+  endtask
+
+  // Resets the macro, so that it reads the markers again, and waits for init_done.
+  task automatic reset_dut();
+    @(posedge clk);
+    rst_n = 1'b0;
+    repeat (5) @(posedge clk);
+    rst_n = 1'b1;
+    wait (init_done == 1'b1);
+    #10ns;
+  endtask
+
+  // An invalid expected value only checks that the value is invalid.
+  task automatic expect_markers(input prim_mubi_pkg::mubi8_t exp_allow,
+                                input prim_mubi_pkg::mubi8_t exp_cp_done);
+    if (prim_mubi_pkg::mubi8_test_invalid(exp_allow) ?
+        !prim_mubi_pkg::mubi8_test_invalid(allow_vol_unlock) :
+        allow_vol_unlock !== exp_allow) begin
+      $error("RRAM-ERROR: allow_vol_unlock=%x, exp=%x", allow_vol_unlock,
+             exp_allow);
+      errors++;
+    end
+    if (prim_mubi_pkg::mubi8_test_invalid(exp_cp_done) ?
+        !prim_mubi_pkg::mubi8_test_invalid(cp_done) :
+        cp_done !== exp_cp_done) begin
+      $error("RRAM-ERROR: cp_done=%x, exp=%x", cp_done, exp_cp_done);
+      errors++;
+    end
+  endtask
+
+  // Checks whether the zero view is on with a write and read of a data word outside of the marker
+  // page.
+  // With the zero view, the write fails and the read returns 0 with clean ECC.
+  // Without it, the write succeeds and the word reads back.
+  task automatic check_zero_view(input logic exp_on);
+    localparam logic [AddrW-1:0] Addr = AddrW'(100 * WordsPerPage);
+    localparam logic [DataWidth-1:0] Val = {DataWidth/16{16'hA55A}};
+    logic sb_err, err;
+    rram_store_buf(Addr, Val, sb_err, 1'b1);
+    rram_write(Addr, 1'b0, err, 1'b1);
+    // The zero view reports the error at the end of the write operation only.
+    if (sb_err !== 1'b0 || err !== exp_on) begin
+      $error("RRAM-ERROR: zero view %0d: data write sb_err=%b err=%b, exp=0 and %b", exp_on,
+             sb_err, err, exp_on);
+      errors++;
+    end
+    rram_read(Addr, 1'b0, rdata, ecc_err, err, 1'b1);
+    if (rdata !== (exp_on ? '0 : Val) || ecc_err !== 3'b000 || err !== 1'b0) begin
+      $error("RRAM-ERROR: zero view %0d: data read %x ecc_err=%b err=%b", exp_on, rdata, ecc_err,
+             err);
+      errors++;
+    end
+  endtask
+
+  // Writes the markers through the data path, and checks the latched values after each reset.
+  task automatic test_markers();
+    // The marker words as rram_ctrl writes them: the magic value XORed with the bus word addresses.
+    localparam logic [DataWidth-1:0] DisVal =
+        marker_word_value(MarkerMagic, DisVolRawUnlockWords[0]);
+    localparam logic [DataWidth-1:0] CpDoneVal = marker_word_value(MarkerMagic, CpDoneWords[0]);
+    // The magic value with an extra bit set outside of the 16 magic bits.
+    localparam logic [DataWidth-1:0] DisValExtraBit = DisVal | (DataWidth'(1) << (DataWidth - 1));
+    logic err;
+    int errors_before;
+    $display("Starting test test_markers");
+    errors_before = errors;
+
+    // Start from an all-zero marker page, like after forming.
+    for (int unsigned k = 0; k < NumMarkerCopies; k++) begin
+      write_marker_word(DisVolRawUnlockWords[k], '0, err);
+      write_marker_word(CpDoneWords[k], '0, err);
+    end
+    reset_dut();
+    expect_markers(prim_mubi_pkg::MuBi8True, prim_mubi_pkg::MuBi8False);
+    // DIS_VOL_RAW_UNLOCK is not set, so the zero view is on.
+    check_zero_view(1'b1);
+
+    // The magic value without the address infection does not count.
+    expect_marker_write(DisVolRawUnlockWords[0], DataWidth'(MarkerMagic),
+                        1'b0);
+    reset_dut();
+    expect_markers(prim_mubi_pkg::MuBi8True, prim_mubi_pkg::MuBi8False);
+
+    // A marker only counts if the whole word holds exactly the magic value.
+    // The CP_DONE word is not the magic value, so CP_DONE is not set either.
+    expect_marker_write(DisVolRawUnlockWords[0], DisValExtraBit, 1'b0);
+    expect_marker_write(CpDoneWords[0], 'h1, 1'b0);
+    reset_dut();
+    expect_markers(prim_mubi_pkg::MuBi8True, prim_mubi_pkg::MuBi8False);
+
+    // The magic value sets DIS_VOL_RAW_UNLOCK.
+    // CP_DONE stays not set, since its word is still not the magic value.
+    expect_marker_write(DisVolRawUnlockWords[0], DisVal, 1'b0);
+    reset_dut();
+    expect_markers(prim_mubi_pkg::MuBi8False, prim_mubi_pkg::MuBi8False);
+    // DIS_VOL_RAW_UNLOCK is set, so the zero view is off.
+    check_zero_view(1'b0);
+
+    // The magic value sets CP_DONE.
+    expect_marker_write(CpDoneWords[0], CpDoneVal, 1'b0);
+    reset_dut();
+    expect_markers(prim_mubi_pkg::MuBi8False, prim_mubi_pkg::MuBi8True);
+    // rram_macro does not protect the marker page itself, rram_ctrl does.
+    // So a set marker can be written again.
+    expect_marker_write(CpDoneWords[0], '0, 1'b0);
+    expect_marker_word(CpDoneWords[0], '0);
+
+    // Other words of the marker page are writable too.
+    expect_marker_write(WordW'(NumMarkerCopies * 2), 'h1234, 1'b0);
+    expect_marker_word(WordW'(NumMarkerCopies * 2), 'h1234);
+
+    $display("test_markers: %s", (errors == errors_before) ? "PASS" : "FAIL");
   endtask
 
   // Allows a specific vendor implementation to include its own additional tests, run via
@@ -228,6 +391,11 @@ module tb;
     @(init_done == 1'b1);
     #10ns;
 
+    // Run the marker test first.
+    // It starts without any marker, under the zero view, and leaves both markers set.
+    // So the other tests run without the zero view.
+    test_markers();
+
     // run functional tests
     test_func(100);
 
@@ -253,6 +421,8 @@ module tb;
     .rst_ni             (rst_n),
     .rram_macro_i       (rram_macro_req),
     .rram_macro_o       (rram_macro_rsp),
+    .allow_vol_unlock_o (allow_vol_unlock),
+    .cp_done_o          (cp_done),
     .jtag_i             (jtag_req),
     .jtag_o             (jtag_rsp),
     .lc_nvm_debug_en_i  (lc_nvm_debug_en),

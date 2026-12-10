@@ -72,6 +72,10 @@ module earlgrey_pd_main #(
   parameter bit SecRramCtrlScrambleEn = 1,
   parameter int RramCtrlWrFifoDepth = 4,
   parameter int RramCtrlRdFifoDepth = 16,
+  parameter int RramCtrlRemapStart = otp_ctrl_reg_pkg::Secret0Offset,
+  parameter int RramCtrlRemapSize = otp_ctrl_reg_pkg::Secret0Size,
+  parameter int RramCtrlLcStart = otp_ctrl_reg_pkg::LifeCycleOffset,
+  parameter int RramCtrlLcSize = otp_ctrl_reg_pkg::LifeCycleSize,
   // parameters for rv_dm
   parameter logic [31:0] RvDmIdcodeValue = jtag_id_pkg::RV_DM_JTAG_IDCODE,
   parameter bit RvDmUseDmiInterface = 0,
@@ -731,6 +735,8 @@ module earlgrey_pd_main #(
   spi_device_pkg::passthrough_rsp_t       spi_device_passthrough_rsp;
   rram_ctrl_pkg::rram_macro_req_t       rram_ctrl_rram_macro_req;
   rram_ctrl_pkg::rram_macro_rsp_t       rram_ctrl_rram_macro_rsp;
+  prim_mubi_pkg::mubi8_t       rram_macro_allow_vol_unlock;
+  prim_mubi_pkg::mubi8_t       rram_macro_cp_done;
   tlul_pkg::tl_h2d_t       cheriot_mem_sys_meta_sram_tl_req;
   tlul_pkg::tl_d2h_t       cheriot_mem_sys_meta_sram_tl_rsp;
   prim_mubi_pkg::mubi4_t       cheriot_mem_sys_cored_tag_d2h;
@@ -1824,6 +1830,7 @@ module earlgrey_pd_main #(
     .otp_manuf_state_i(lc_ctrl_otp_manuf_state),
     .hw_rev_o(),
     .strap_en_override_o(lc_ctrl_strap_en_override_o),
+    .allow_vol_unlock_i(rram_macro_allow_vol_unlock),
     .regs_tl_i(lc_ctrl_regs_tl_req),
     .regs_tl_o(lc_ctrl_regs_tl_rsp),
     .dmi_tl_i(tlul_pkg::TL_H2D_DEFAULT),
@@ -2170,7 +2177,11 @@ module earlgrey_pd_main #(
     .RndCnstLfsrPerm(RndCnstRramCtrlLfsrPerm),
     .SecScrambleEn(SecRramCtrlScrambleEn),
     .WrFifoDepth(RramCtrlWrFifoDepth),
-    .RdFifoDepth(RramCtrlRdFifoDepth)
+    .RdFifoDepth(RramCtrlRdFifoDepth),
+    .RemapStart(RramCtrlRemapStart),
+    .RemapSize(RramCtrlRemapSize),
+    .LcStart(RramCtrlLcStart),
+    .LcSize(RramCtrlLcSize)
   ) u_rram_ctrl (
     // Clock and reset connections
     .clk_i(clkmgr_clocks.clk_main_infra),
@@ -2208,6 +2219,8 @@ module earlgrey_pd_main #(
     .lc_iso_part_sw_wr_en_i(lc_ctrl_lc_iso_part_sw_wr_en),
     .lc_seed_hw_rd_en_i(lc_ctrl_lc_seed_hw_rd_en),
     .lc_escalate_en_i(lc_ctrl_lc_escalate_en),
+    .lc_nvm_debug_en_i(lc_ctrl_lc_nvm_debug_en),
+    .cp_done_i(rram_macro_cp_done),
     .rma_req_i(lc_ctrl_lc_nvm_rma_req),
     .rma_ack_o(lc_ctrl_lc_nvm_rma_ack[0]),
     .rma_seed_i(lc_ctrl_lc_nvm_rma_seed),
@@ -2240,6 +2253,8 @@ module earlgrey_pd_main #(
     // Inter-module signals
     .rram_macro_i(rram_ctrl_rram_macro_req),
     .rram_macro_o(rram_ctrl_rram_macro_rsp),
+    .allow_vol_unlock_o(rram_macro_allow_vol_unlock),
+    .cp_done_o(rram_macro_cp_done),
     .lc_nvm_debug_en_i(lc_ctrl_lc_nvm_debug_en),
     .jtag_i(pinmux_rram_jtag_req_i),
     .jtag_o(pinmux_rram_jtag_rsp_o),
