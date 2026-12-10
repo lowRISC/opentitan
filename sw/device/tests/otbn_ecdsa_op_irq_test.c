@@ -105,7 +105,7 @@ static volatile dt_otbn_irq_t irq;
  * 4. Clears the IRQ at the peripheral.
  * 5. Returns true to indicate the interrupt was handled.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t plic_id) {
   // Handle interrupts from OTBN
   if (devid != dt_otbn_instance_id(kDtOtbn)) {

@@ -58,30 +58,29 @@ static const char *exception_reason[] = {
     "Reserved",
 };
 
-static const char *exc_frame[] = {
-    "mepc", "  ra", "  t0", "  t1", "  t2", "  s0", "  s1", "  a0",
-    "  a1", "  a2", "  a3", "  a4", "  a5", "  a6", "  a7", "  s2",
-    "  s3", "  s4", "  s5", "  s6", "  s7", "  s8", "  s9", " s10",
-    " s11", "  t3", "  t4", "  t5", "  t6", "msts",
+static const char *exc_frame[kOttfTrapframeRegs] = {
+    "  ra", "  t0", "  t1", "  t2", "  s0", "  s1", "  a0",
+    "  a1", "  a2", "  a3", "  a4", "  a5", "  a6", "  a7",
+    "  s2", "  s3", "  s4", "  s5", "  s6", "  s7", "  s8",
+    "  s9", " s10", " s11", "  t3", "  t4", "  t5", "  t6",
 };
 
-void ottf_generic_fault_print(uint32_t *exc_info, const char *reason,
+void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
                               uint32_t mcause) {
-  enum { kExcWords = 30 };
-  uint32_t mepc = ibex_mepc_read();
   uint32_t mtval = ibex_mtval_read();
+  uint32_t mepc = ibex_mepc_read();
   if (exc_info) {
-    base_printf("===== Exception Frame @ %08x =====", exc_info);
-    for (size_t i = 0; i < kExcWords; ++i) {
+    base_printf("===== Exception Frame @ %08x =====\n", exc_info);
+    base_printf(" mepc=%08x", exc_info->mepc);
+    for (size_t i = 0; i < kOttfTrapframeRegs; ++i) {
       if (i % 4 == 0) {
         base_printf("\n");
       }
-      const char *name = exc_frame[i];
-      if (name == NULL)
-        continue;
-      base_printf(" %4s=%08x", name, exc_info[i]);
+      base_printf(" %4s=%08x", exc_frame[i], exc_info->u.regs[i]);
     }
-    uint32_t *sp = exc_info + kExcWords;
+    base_printf("\n");
+    base_printf(" msts=%08x", exc_info->mstatus);
+    uint32_t *sp = (uint32_t *)((char *)exc_info + sizeof(ottf_trapframe_t));
     base_printf("\n");
     uint32_t ram_base_addr =
         dt_sram_ctrl_memory_base(kDtSramCtrlMain, kDtSramCtrlMemoryRam);
@@ -105,7 +104,7 @@ void ottf_generic_fault_print(uint32_t *exc_info, const char *reason,
             mtval);
 }
 
-static void generic_fault_handler(uint32_t *exc_info) {
+static void generic_fault_handler(ottf_trapframe_t *exc_info) {
   uint32_t mcause = ibex_mcause_read();
   ottf_generic_fault_print(exc_info, exception_reason[mcause & kIbexExcMax],
                            mcause);
@@ -122,7 +121,7 @@ OT_WEAK
 void *pxCurrentTCB = NULL;
 
 OT_WEAK
-void ottf_exception_handler(uint32_t *exc_info) {
+void ottf_exception_handler(ottf_trapframe_t *exc_info) {
   uint32_t mcause = ibex_mcause_read();
 
   switch ((ibex_exc_t)(mcause & kIbexExcMax)) {
@@ -157,49 +156,49 @@ void ottf_exception_handler(uint32_t *exc_info) {
 
 OT_WEAK
 OT_ALIAS("generic_fault_handler")
-void ottf_instr_misaligned_fault_handler(uint32_t *exc_info);
+void ottf_instr_misaligned_fault_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 OT_ALIAS("generic_fault_handler")
-void ottf_instr_access_fault_handler(uint32_t *exc_info);
+void ottf_instr_access_fault_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 OT_ALIAS("generic_fault_handler")
-void ottf_illegal_instr_fault_handler(uint32_t *exc_info);
+void ottf_illegal_instr_fault_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 OT_ALIAS("generic_fault_handler")
-void ottf_breakpoint_handler(uint32_t *exc_info);
+void ottf_breakpoint_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 OT_ALIAS("generic_fault_handler")
-void ottf_load_store_fault_handler(uint32_t *exc_info);
+void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 OT_ALIAS("generic_fault_handler")
-void ottf_machine_ecall_handler(uint32_t *exc_info);
+void ottf_machine_ecall_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 OT_ALIAS("generic_fault_handler")
-void ottf_user_ecall_handler(uint32_t *exc_info);
+void ottf_user_ecall_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
-void ottf_software_isr(uint32_t *exc_info) {
+void ottf_software_isr(ottf_trapframe_t *exc_info) {
   ottf_generic_fault_print(exc_info, "Software IRQ", ibex_mcause_read());
   abort();
 }
 
 OT_WEAK
-void ottf_timer_isr(uint32_t *exc_info) {
+void ottf_timer_isr(ottf_trapframe_t *exc_info) {
   ottf_generic_fault_print(exc_info, "Timer IRQ", ibex_mcause_read());
   abort();
 }
 
 OT_WEAK
-bool ottf_console_flow_control_isr(uint32_t *exc_info) { return false; }
+bool ottf_console_flow_control_isr(ottf_trapframe_t *exc_info) { return false; }
 
 OT_WEAK
-void ottf_external_isr(uint32_t *exc_info) {
+void ottf_external_isr(ottf_trapframe_t *exc_info) {
   const uint32_t kPlicTarget = 0;
   dif_rv_plic_irq_id_t plic_irq_id;
   CHECK_DIF_OK(dif_rv_plic_irq_claim(&ottf_plic, kPlicTarget, &plic_irq_id));
@@ -230,13 +229,13 @@ void ottf_external_isr(uint32_t *exc_info) {
   abort();
 }
 
-static void generic_internal_irq_handler(uint32_t *exc_info) {
+static void generic_internal_irq_handler(ottf_trapframe_t *exc_info) {
   ottf_generic_fault_print(exc_info, "Internal IRQ", ibex_mcause_read());
   abort();
 }
 
 OT_WEAK
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t plic_id) {
   OT_DISCARD(exc_info);
   OT_DISCARD(devid);
@@ -246,14 +245,14 @@ bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
 
 OT_WEAK
 OT_ALIAS("generic_internal_irq_handler")
-void ottf_external_nmi_handler(uint32_t *exc_info);
+void ottf_external_nmi_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 OT_ALIAS("generic_internal_irq_handler")
-void ottf_load_integrity_error_handler(uint32_t *exc_info);
+void ottf_load_integrity_error_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
-void ottf_internal_isr(uint32_t *exc_info) {
+void ottf_internal_isr(ottf_trapframe_t *exc_info) {
   uint32_t mcause = ibex_mcause_read();
   switch ((ibex_internal_irq_t)(mcause)) {
     case kIbexInternalIrqLoadInteg:

@@ -134,7 +134,7 @@ static status_t configure_interrupts(void) {
 // It handles the `rx_parity_err` and `rx_break_err` interrupts and checks they
 // came from the correct UART. If the interrupts were expected, we let the main
 // thread know that they were triggered.
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t devid,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t devid,
                      dif_rv_plic_irq_id_t plic_irq_id) {
   // Check if it is the right peripheral.
   if (devid != dt_uart_instance_id(uart_dt)) {

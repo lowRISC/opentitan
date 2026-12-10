@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "sw/device/lib/dif/dif_rv_plic.h"
+#include "sw/device/lib/testing/test_framework/ottf_trapframe.h"
 
 /**
  * OTTF global PLIC interface.
@@ -23,7 +24,7 @@ extern dif_rv_plic_t ottf_plic;
  * @param reason A string describing the fault reason.
  * @param mcause The value of the mcause register for this fault.
  */
-void ottf_generic_fault_print(uint32_t *exc_info, const char *reason,
+void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
                               uint32_t mcause);
 
 /**
@@ -34,7 +35,7 @@ void ottf_generic_fault_print(uint32_t *exc_info, const char *reason,
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_exception_handler(uint32_t *exc_info);
+void ottf_exception_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF instruction misaligned fault handler.
@@ -45,7 +46,7 @@ void ottf_exception_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_instr_misaligned_fault_handler(uint32_t *exc_info);
+void ottf_instr_misaligned_fault_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF instruction access fault handler.
@@ -56,7 +57,7 @@ void ottf_instr_misaligned_fault_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_instr_access_fault_handler(uint32_t *exc_info);
+void ottf_instr_access_fault_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF illegal instruction fault handler.
@@ -67,7 +68,7 @@ void ottf_instr_access_fault_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_illegal_instr_fault_handler(uint32_t *exc_info);
+void ottf_illegal_instr_fault_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF breakpoint handler.
@@ -78,7 +79,7 @@ void ottf_illegal_instr_fault_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_breakpoint_handler(uint32_t *exc_info);
+void ottf_breakpoint_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF load/store fault handler.
@@ -89,7 +90,7 @@ void ottf_breakpoint_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_load_store_fault_handler(uint32_t *exc_info);
+void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF machine-mode environment call handler.
@@ -100,7 +101,7 @@ void ottf_load_store_fault_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_machine_ecall_handler(uint32_t *exc_info);
+void ottf_machine_ecall_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF user-mode environment call handler.
@@ -111,7 +112,7 @@ void ottf_machine_ecall_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_user_ecall_handler(uint32_t *exc_info);
+void ottf_user_ecall_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF software IRQ handler.
@@ -119,7 +120,7 @@ void ottf_user_ecall_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_software_isr(uint32_t *exc_info);
+void ottf_software_isr(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF timer IRQ handler.
@@ -127,7 +128,7 @@ void ottf_software_isr(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_timer_isr(uint32_t *exc_info);
+void ottf_timer_isr(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF external IRQ handler.
@@ -135,7 +136,7 @@ void ottf_timer_isr(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_external_isr(uint32_t *exc_info);
+void ottf_external_isr(ottf_trapframe_t *exc_info);
 
 /**
  * Test external IRQ handler.
@@ -161,7 +162,7 @@ void ottf_external_isr(uint32_t *exc_info);
  * @param plid_id The PLIC IRQ ID to handle.
  * @returns Whether the IRQ was handled.
  */
-bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t inst_id,
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t inst_id,
                      dif_rv_plic_irq_id_t plic_id);
 
 /**
@@ -170,7 +171,7 @@ bool ottf_handle_irq(uint32_t *exc_info, dt_instance_id_t inst_id,
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_external_nmi_handler(uint32_t *exc_info);
+void ottf_external_nmi_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF load integrity internal IRQ handler.
@@ -178,7 +179,7 @@ void ottf_external_nmi_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_load_integrity_error_handler(uint32_t *exc_info);
+void ottf_load_integrity_error_handler(ottf_trapframe_t *exc_info);
 
 /**
  * OTTF internal IRQ handler.
@@ -186,6 +187,6 @@ void ottf_load_integrity_error_handler(uint32_t *exc_info);
  * `ottf_isrs.c` provides a weak definition of this symbol, which can be
  * overridden at link-time by providing an additional non-weak definition.
  */
-void ottf_internal_isr(uint32_t *exc_info);
+void ottf_internal_isr(ottf_trapframe_t *exc_info);
 
 #endif  // OPENTITAN_SW_DEVICE_LIB_TESTING_TEST_FRAMEWORK_OTTF_ISRS_H_

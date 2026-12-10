@@ -234,7 +234,7 @@ static void alert_handler_nmi_test(void) {
  * It calls the `expected_isr_handler` function pointer that is previously set
  * by the test to handler the specific peripheral IRQ.
  */
-void ottf_external_nmi_handler(uint32_t *exc_info) {
+void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   nmi_fired = true;
 
   expected_isr_handler();
@@ -249,7 +249,7 @@ void ottf_external_nmi_handler(uint32_t *exc_info) {
  * OTTF external IRQ handler
  * This functions overrides the OTTF weak definition.
  */
-void ottf_external_isr(uint32_t *exc_info) { ext_irq_fired = true; }
+void ottf_external_isr(ottf_trapframe_t *exc_info) { ext_irq_fired = true; }
 
 /**
  * Initialized all peripherals used in this test.

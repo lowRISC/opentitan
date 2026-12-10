@@ -49,7 +49,7 @@ static volatile bool pmp_load_exception;
 __attribute__((aligned(PMP_LOAD_RANGE_SIZE)))  //
 static volatile char pmp_load_test_data[PMP_LOAD_RANGE_BUFFER_SIZE];
 
-void ottf_load_store_fault_handler(uint32_t *exc_info) {
+void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info) {
   pmp_load_exception = true;
 }
 
