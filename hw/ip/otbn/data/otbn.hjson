@@ -55,7 +55,7 @@
   clocking: [
     {clock: "clk_i", reset: "rst_ni", idle: "idle_o", primary: true},
     {clock: "clk_edn_i", reset: "rst_edn_ni", idle: "idle_o"},
-    {clock: "clk_otp_i", reset: "rst_otp_ni", idle: "idle_otp_o"}
+    {clock: "clk_otp_i", reset: "rst_otp_ni"}
   ]
   bus_interfaces: [
     { protocol: "tlul", direction: "device" }
