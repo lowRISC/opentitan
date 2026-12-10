@@ -93,7 +93,7 @@ Each slot is protected by ECC over its metadata and its slot index.
 The key itself is not covered by the ECC, as a faulted key only derives a different, unrelated key and does not reveal the secret.
 The ECC is written when a slot becomes valid, either by loading a root key or receiving a digest from the [KDF engine](#kdf-engine-selection).
 It is checked when an advance or key generation operation consumes the source slot.
-A mismatch rejects the operation, sets `FAULT_STATUS.KEY_ECC`, raises a fatal alert and moves keymgr_dpe to the [`Invalid`](#invalid) state.
+A mismatch rejects the operation, sets `FAULT_STATUS.SLOT_ECC`, raises a fatal alert and moves keymgr_dpe to the [`Invalid`](#invalid) state.
 
 ## Key Manager State
 
