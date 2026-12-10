@@ -100,8 +100,6 @@ bool test_main(void) {
   // TODO(#30830): Gracefully handle what happens if the keymgr_dpe is not
   // enabled by the lc controller.
 
-  // TODO(#30811): Integrate DISABLE_KEYMGR_DPE field in this test
-
   // The ROM derives the sealing and attestation CreatorRootKeys itself (in
   // slots `kKeymgrDPESealSlot`/`kKeymgrDPEAttestSlot`) and advances keymgr_dpe
   // to `Available` before jumping to ROM_EXT.

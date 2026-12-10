@@ -563,22 +563,6 @@ static rom_error_t rom_measure_otp_partitions(
 }
 
 /**
- * Checks if the keymgr_dpe is enabled by the OTP
- *
- * TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
- * generation in the ROM section.
- *
- * @return kHardenedBoolTrue if the keymgr_dpe is enabled, kHardenedBoolFalse
- * otherwise.
- */
-OT_WARN_UNUSED_RESULT
-static hardened_bool_t rom_keymgr_dpe_enabled(void) {
-  // TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
-  // generation in the ROM section.
-  return kHardenedBoolTrue;
-}
-
-/**
  * Reads the keymgr_dpe KDF engine selection from the OTP.
  *
  * `OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION` selects OTBN if set to
@@ -659,144 +643,117 @@ static rom_error_t rom_boot(const manifest_t *manifest,
   SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioKdfEngineSet);
   sc_keymgr_dpe_kdf_engine_set(rom_keymgr_dpe_fetch_kdf_engine());
 
-  // TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
-  // generation in the ROM section.
-  hardened_bool_t keymgr_dpe_enabled = rom_keymgr_dpe_enabled();
+  // Without a locked SECRET2 partition the hardware does not release the
+  // creator root key, which results in a fatal error if the keymgr dpe
+  // invokes any derivation operation. Thus leave the keymgr_dpe in reset and
+  // let the next stage run.
   hardened_bool_t secret2_locked = rom_secret2_locked();
-  if (launder32(keymgr_dpe_enabled) == kHardenedBoolTrue) {
-    HARDENED_CHECK_EQ(keymgr_dpe_enabled, kHardenedBoolTrue);
+  if (launder32(secret2_locked) == kHardenedBoolTrue) {
+    HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolTrue);
 
-    // Without a locked SECRET2 partition the hardware does not release the
-    // creator root key, which results in a fatal error if the keymgr dpe
-    // invokes any derivation operation. Thus leave the keymgr_dpe in reset and
-    // let the next stage run.
-    if (launder32(secret2_locked) == kHardenedBoolTrue) {
-      HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolTrue);
-
-      // Lock the KDF engine selection unless
-      // OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN is
-      // kHardenedBoolFalse.
-      uint32_t keymgr_dpe_kdf_engine_selection_regwen = otp_read32(
-          OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN_OFFSET);
-      if (launder32(keymgr_dpe_kdf_engine_selection_regwen) !=
-          kHardenedBoolFalse) {
-        HARDENED_CHECK_NE(keymgr_dpe_kdf_engine_selection_regwen,
-                          kHardenedBoolFalse);
-        SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioKdfEngineLock);
-        sc_keymgr_dpe_kdf_engine_lock();
-      } else {
-        HARDENED_CHECK_EQ(keymgr_dpe_kdf_engine_selection_regwen,
-                          kHardenedBoolFalse);
-      }
-
-      // Verify that the correct KDF engine is selected.
-      HARDENED_RETURN_IF_ERROR(
-          sc_keymgr_dpe_kdf_engine_check(rom_keymgr_dpe_fetch_kdf_engine()));
-
-      // `rom_start.S` brings up EDN0 which provides randomness to the
-      // keymgr_dpe. Configure here the kmac for keymgr operation.
-      HARDENED_RETURN_IF_ERROR(kmac_keymgr_configure());
-
-      // Set keymgr reseed interval. Start with the maximum value to avoid
-      // entropy complex contention during the boot process.
-      sc_keymgr_dpe_entropy_reseed_interval_set(UINT16_MAX);
-      SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioReseedIntervalSet);
-
-      // Advance the keymgr dpe into the Available state and load the UDS in
-      // the selected DPE slot. The driver verifies the kKeymgrDPESealSlot holds
-      // the UDS with boot stage set to BootStageCreator (0), the default
-      // MaxKeyVersion and the default UDS policy.
-      HARDENED_RETURN_IF_ERROR(
-          sc_keymgr_dpe_advance_initial(kKeymgrDPESealSlot));
+    // Lock the KDF engine selection unless
+    // OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN is
+    // kHardenedBoolFalse.
+    uint32_t keymgr_dpe_kdf_engine_selection_regwen = otp_read32(
+        OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN_OFFSET);
+    if (launder32(keymgr_dpe_kdf_engine_selection_regwen) !=
+        kHardenedBoolFalse) {
+      HARDENED_CHECK_NE(keymgr_dpe_kdf_engine_selection_regwen,
+                        kHardenedBoolFalse);
+      SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioKdfEngineLock);
+      sc_keymgr_dpe_kdf_engine_lock();
     } else {
-      HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
-      // TODO(#30830): Gracefully handle if secret2 is not locked. This option
-      // should not brick the ROM code.
+      HARDENED_CHECK_EQ(keymgr_dpe_kdf_engine_selection_regwen,
+                        kHardenedBoolFalse);
     }
+
+    // Verify that the correct KDF engine is selected.
+    HARDENED_RETURN_IF_ERROR(
+        sc_keymgr_dpe_kdf_engine_check(rom_keymgr_dpe_fetch_kdf_engine()));
+
+    // `rom_start.S` brings up EDN0 which provides randomness to the
+    // keymgr_dpe. Configure here the kmac for keymgr operation.
+    HARDENED_RETURN_IF_ERROR(kmac_keymgr_configure());
+
+    // Set keymgr reseed interval. Start with the maximum value to avoid
+    // entropy complex contention during the boot process.
+    sc_keymgr_dpe_entropy_reseed_interval_set(UINT16_MAX);
+    SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioReseedIntervalSet);
+
+    // Advance the keymgr dpe into the Available state and load the UDS in
+    // the selected DPE slot. The driver verifies the kKeymgrDPESealSlot holds
+    // the UDS with boot stage set to BootStageCreator (0), the default
+    // MaxKeyVersion and the default UDS policy.
+    HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_initial(kKeymgrDPESealSlot));
   } else {
-    HARDENED_CHECK_EQ(keymgr_dpe_enabled, kHardenedBoolFalse);
-    // TODO(#30811): Verify all REGWEN register remain locked until the first
-    // derivation in the Available state.
-    // Bypass the CREATOR_ROOT_KEY generation in ROM according to issue #564
-    // Store the SW binding value for the attestation key
-    sc_keymgr_dpe_sw_binding_set(&attestation_measurement);
-    SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioSwBindingSet);
-    // Set the max key version
-    sc_keymgr_dpe_max_ver_set(manifest->max_key_version);
-    SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioMaxVerSet);
+    HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
+    // TODO(#30830): Gracefully handle if secret2 is not locked. This option
+    // should not brick the ROM code.
   }
 
   // Verify the values written by the sec_mmio... framework
   sec_mmio_check_values(rnd_uint32());
   sec_mmio_check_counters(/*expected_check_count=*/3);
 
-  // TODO(#30811): Read DISABLE_KEYMGR_DPE field to jump the CreatorRootKey
-  // generation in the ROM section.
-  // Derive the CreatorRootKeys from the UDS
-  if (launder32(keymgr_dpe_enabled) == kHardenedBoolTrue) {
-    HARDENED_CHECK_EQ(keymgr_dpe_enabled, kHardenedBoolTrue);
+  // Without a locked SECRET2 partition the hardware does not release the
+  // creator root key, which results in a fatal error if the keymgr dpe
+  // invokes any derivation operation. Thus leave the keymgr_dpe in reset and
+  // let the next stage run.
+  if (launder32(secret2_locked) == kHardenedBoolTrue) {
+    HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolTrue);
 
-    // Without a locked SECRET2 partition the hardware does not release the
-    // creator root key, which results in a fatal error if the keymgr dpe
-    // invokes any derivation operation. Thus leave the keymgr_dpe in reset and
-    // let the next stage run.
-    if (launder32(secret2_locked) == kHardenedBoolTrue) {
-      HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolTrue);
+    // Verify the available state
+    HARDENED_RETURN_IF_ERROR(
+        sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable));
 
-      // Verify the available state
-      HARDENED_RETURN_IF_ERROR(
-          sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable));
+    // Prepare the data to derive the sealing CreatorRootKey.
+    keymgr_dpe_binding_value_t seal_binding_value = manifest->binding_value;
+    const sc_keymgr_dpe_advance_data_t adv_sealing_data = {
+        .sel_src_slot = kKeymgrDPESealSlot,
+        .sel_dst_slot = kKeymgrDPESealSlot,
+        .policy = kKeymgrDPEDefaultPolicy,
+        .binding_value = &seal_binding_value,
+        .version = manifest->max_key_version,
+    };
 
-      // Prepare the data to derive the sealing CreatorRootKey.
-      keymgr_dpe_binding_value_t seal_binding_value = manifest->binding_value;
-      const sc_keymgr_dpe_advance_data_t adv_sealing_data = {
-          .sel_src_slot = kKeymgrDPESealSlot,
-          .sel_dst_slot = kKeymgrDPESealSlot,
-          .policy = kKeymgrDPEDefaultPolicy,
-          .binding_value = &seal_binding_value,
-          .version = manifest->max_key_version,
-      };
+    // Prepare the data to derive the attestation CreatorRootKey.
+    // Before deriving the CreatorRootKey the driver loads the UDS
+    // into the attestation slot. Therefore, the source register
+    // points to an empty HW slot.
+    const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
+        .sel_src_slot = kKeymgrDPEAttestSlot,
+        .sel_dst_slot = kKeymgrDPEAttestSlot,
+        .policy = kKeymgrDPEDefaultPolicy,
+        .binding_value = &attestation_measurement,
+        .version = manifest->max_key_version,
+    };
 
-      // Prepare the data to derive the attestation CreatorRootKey.
-      // Before deriving the CreatorRootKey the driver loads the UDS
-      // into the attestation slot. Therefore, the source register
-      // points to an empty HW slot.
-      const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
-          .sel_src_slot = kKeymgrDPEAttestSlot,
-          .sel_dst_slot = kKeymgrDPEAttestSlot,
-          .policy = kKeymgrDPEDefaultPolicy,
-          .binding_value = &attestation_measurement,
-          .version = manifest->max_key_version,
-      };
+    // Derive the attestation / sealing CreatorRootKey
+    SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
+                                  kScKeymgrDPESecMmioMaxVerSet +
+                                  kScKeymgrDPESecMmioSlotPolicy));
 
-      // Derive the attestation / sealing CreatorRootKey
-      SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
-                                    kScKeymgrDPESecMmioMaxVerSet +
-                                    kScKeymgrDPESecMmioSlotPolicy));
+    // TODO(#32503): Support HKDF on the OTBN as a KDF
 
-      // TODO(#32503): Support HKDF on the OTBN as a KDF
+    // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold
+    // keys with boot stage set to BootStageCreatorInt (1).
+    HARDENED_RETURN_IF_ERROR(
+        sc_keymgr_dpe_advance_creator(adv_sealing_data, adv_attestation_data));
 
-      // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold
-      // keys with boot stage set to BootStageCreatorInt (1).
-      HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_creator(
-          adv_sealing_data, adv_attestation_data));
-
-      // Lock the keymgr_dpe load root key (UDS) operation
-      uint32_t keymgr_dpe_load_root_key_lock_en = otp_read32(
-          OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN_OFFSET);
-      if (launder32(keymgr_dpe_load_root_key_lock_en) != kHardenedBoolFalse) {
-        HARDENED_CHECK_NE(keymgr_dpe_load_root_key_lock_en, kHardenedBoolFalse);
-        SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioLockUds);
-        sc_keymgr_dpe_lock_uds();
-      } else {
-        HARDENED_CHECK_EQ(keymgr_dpe_load_root_key_lock_en, kHardenedBoolFalse);
-      }
-
+    // Lock the keymgr_dpe load root key (UDS) operation
+    uint32_t keymgr_dpe_load_root_key_lock_en = otp_read32(
+        OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN_OFFSET);
+    if (launder32(keymgr_dpe_load_root_key_lock_en) != kHardenedBoolFalse) {
+      HARDENED_CHECK_NE(keymgr_dpe_load_root_key_lock_en, kHardenedBoolFalse);
+      SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioLockUds);
+      sc_keymgr_dpe_lock_uds();
     } else {
-      HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
-      // TODO(#30830): Gracefully handle if secret2 is not locked. This option
-      // should not brick the ROM code.
+      HARDENED_CHECK_EQ(keymgr_dpe_load_root_key_lock_en, kHardenedBoolFalse);
     }
+  } else {
+    HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolFalse);
+    // TODO(#30830): Gracefully handle if secret2 is not locked. This option
+    // should not brick the ROM code.
   }
 
   // Verify the values written by the sec_mmio... framework
