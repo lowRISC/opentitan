@@ -233,6 +233,7 @@ An advance operation in `Available` state passes through the following phases.
    The destination slot must be empty at this point.
    If the destination slot is nevertheless occupied, the write is blocked and the `SLOT_UPDATE` fault is raised in `AdvVerify`.
 4. `AdvVerify`: If the child has been written in `AdvStore`, the destination slot is read back and compared against the digest and the expected metadata.
+   Only the lower `VerifyKeyWidth` bits (64b) of key share 0 are compared, since the whole slot is written by the same slot write.
    A mismatch raises the `SLOT_UPDATE` fault.
    If no slot has been written, the check is skipped, so an aborted advance does not raise an additional `SLOT_UPDATE` fault.
    In the same cycle the digest is accepted (`rsp_ready` is set) and the operation completes.

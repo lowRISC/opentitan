@@ -492,21 +492,36 @@ module keymgr_dpe_ctrl
   // during an in-place advance the parent key stays in the slot until `AdvEraseSlot`
   // has finished. Blank the slot operand such that the comparator never combines the
   // parent key with the child digest (SCA).
-  // SEC_CM: SLOT.KEY.SCA
-  keymgr_dpe_slot_t blank_dst_slot;
+  //
+  // Only the lower `VerifyKeyWidth` bits of key share 0 are verified,
+  // together with the full metadata. This reduces the area significantly while
+  // only leaving a 2^-64 chance that a wrong digest passes the check
+
+  localparam int VerifyKeyWidth = 64;
+  typedef struct packed {
+    keymgr_dpe_metadata_slot_t  metadata;
+    logic [VerifyKeyWidth-1:0]  key_subset;
+  } slot_verify_t;
+
+  function automatic slot_verify_t get_slot_verify(keymgr_dpe_slot_t slot);
+    return '{extract_metadata_from_slot(slot), slot.key[0][VerifyKeyWidth-1:0]};
+  endfunction
+
+  slot_verify_t blank_dst_slot;
   prim_blanker #(
-    .Width($bits(keymgr_dpe_slot_t))
+    .Width($bits(slot_verify_t))
   ) u_dst_slot_blanker (
-    .in_i (key_slots_q[slot_dst_sel_i]),
+    .in_i (get_slot_verify(key_slots_q[slot_dst_sel_i])),
     .en_i (slot_written_q),
     .out_o(blank_dst_slot)
   );
 
   // Verify the written data only if the slot was written in the previous cycle. An invalid op or
   // an invalid KMAC input blocks the write.
+  // SEC_CM: SLOT.KEY.SCA
   logic err_verify_slot_failed;
   assign err_verify_slot_failed = verify_kmac_digest & slot_written_q &
-                                  (wr_context_from_kmac != blank_dst_slot);
+                                  (get_slot_verify(wr_context_from_kmac) != blank_dst_slot);
 
   // SEC_CM: SLOT_UPDATE.CTRL.CONSISTENCY
   logic slot_update_err;
@@ -1033,6 +1048,9 @@ module keymgr_dpe_ctrl
 
   // The internal key must be an integer multiple of the entropy width
   `ASSERT_INIT(InternalKeyWidthMultipleOfEntropyWidth_A, InternalKeyWidth % EntropyWidth == 0)
+
+  // VerifyKeyWidth can only check up to a single key share
+  `ASSERT_INIT(VerifyKeyWidthFitsKey_A, VerifyKeyWidth <= InternalKeyWidth)
 
   // The counters must never exceed the number of chunks and the number of slots.
   `ASSERT(CntFieldInRange_A, int'(cnt_field_sel) < EntropyRounds)
