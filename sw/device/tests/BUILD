@@ -3947,6 +3947,7 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/gpio:sleep_pin_wake",
     ),
+    # This test is broken on Verilator. See #33016
     deps = [
         "//hw/top:top_lib",
         "//sw/device/lib/base:macros",
