@@ -112,13 +112,16 @@ module otbn_core_model
   // it is also going to be written in RTL (which takes one cycle).
   logic edn_rnd_cdc_done_q;
 
-  // The lc_escalate_en_i and lc_rma_req_i signals in the design go through a prim_lc_sync
+  // The lc_escalate_en_i signal in the design goes through a prim_lc_sync
   // which always injects exactly two cycles of delay (this is a synchroniser, not a CDC, so
   // its behaviour is easy to predict).
+  // The lc_rma_req_i signal goes through a prim_lc_sync with StabilityCheck, which adds a cycle.
+  // Its output is Off while the last two synchronized samples differ or are invalid.
   // We model those delays in the SystemVerilog here, since it's much easier than handling it
   // in the Python.
   logic [2:0]      escalate_fifo;
   logic [2:0][3:0] rma_req_fifo;
+  logic [3:0]      rma_req_stable, rma_req_stable_q;
   logic            new_escalation;
   logic            rma_req_changed;
   logic            valid_lc_esc_req;
@@ -130,13 +133,19 @@ module otbn_core_model
     if (!rst_ni) begin
       escalate_fifo <= '0;
       rma_req_fifo <= '0;
+      rma_req_stable_q <= '0;
     end else begin
       escalate_fifo <= {escalate_fifo[1:0], valid_lc_esc_req};
       rma_req_fifo <= {rma_req_fifo[1:0], lc_rma_req_i};
+      rma_req_stable_q <= rma_req_stable;
     end
   end
   assign new_escalation = escalate_fifo[1] & ~escalate_fifo[2];
-  assign rma_req_changed = rma_req_fifo[1] != rma_req_fifo[2];
+  assign rma_req_stable =
+      ((rma_req_fifo[1] == rma_req_fifo[2]) &&
+       !lc_ctrl_pkg::lc_tx_test_invalid(lc_ctrl_pkg::lc_tx_t'(rma_req_fifo[2]))) ?
+      rma_req_fifo[2] : lc_ctrl_pkg::Off;
+  assign rma_req_changed = rma_req_stable != rma_req_stable_q;
 
   // Currently, the OTBN core model doesn't ever set the lock_immediately_d/q signals. However,
   // the OTBN model agent provides a function (see lock_immediately() in otbn_model_if.sv) to
@@ -368,7 +377,7 @@ module otbn_core_model
                                != 0);
       end
       if (rma_req_changed) begin
-        failed_lc_rma_req <= (otbn_model_set_rma_req(model_handle, rma_req_fifo[1]) != 0);
+        failed_lc_rma_req <= (otbn_model_set_rma_req(model_handle, rma_req_stable) != 0);
       end
       if (!$stable(keymgr_key_i) || $rose(rst_ni)) begin
         failed_keymgr_value <= (otbn_model_set_keymgr_value(model_handle,
