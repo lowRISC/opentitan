@@ -187,6 +187,12 @@
       reseed: 1
     }
     {
+      name: cheriot_mem_sys_invalid_mode
+      uvm_test_seq: cheriot_mem_sys_invalid_mode_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
+    {
       name: cheriot_mem_sys_ambiguous_overlaps
       uvm_test_seq: cheriot_mem_sys_ambiguous_overlaps_vseq
       build_mode: "cms_map"
