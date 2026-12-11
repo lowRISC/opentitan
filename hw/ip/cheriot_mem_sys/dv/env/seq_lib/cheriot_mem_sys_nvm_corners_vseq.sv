@@ -60,7 +60,30 @@ class cheriot_mem_sys_nvm_corners_vseq extends cheriot_mem_sys_feature_vseq;
         do_reset();
       end
     end
+    partial_store_with_tag_set();
     repeated_w1_while_response_held();
+  endtask
+
+  // Establish the prior tag through a complete, successful public transaction.
+  protected task partial_store_with_tag_set();
+    bit [31:0] g = NvmBase + 'h480;
+    bit [31:0] w0, w1;
+    bit e0, e1, tag;
+    cheriot_on();
+    make_kind_cap(MainSramBase, CapMemRw, 0, w0, w1);
+    nvm_program(g, w0, w1);
+    nvm_cap_store_wait(g, w0, w1, e0, e1);
+    `DV_CHECK_EQ_FATAL({e0, e1}, 2'b00)
+    core_load_cap(g, tag);
+    `DV_CHECK_EQ_FATAL(tag, 1, "NVM precondition: tag set")
+    wtrc_assertions(0);
+    core_access(core_item(tlul_pkg::PutPartialData, g, .data(w0), .tag(1), .mask(4'b0111)));
+    core_access(core_item(tlul_pkg::PutFullData, g + 4, .data(w1), .tag(1)));
+    wait_quiet();
+    wtrc_assertions(1);
+    core_load_cap(g, tag);
+    `DV_CHECK_EQ(tag, 1, "a failed NVM comparison must preserve the previous tag")
+    do_reset();
   endtask
 
   // A completed tag write offers W1's response, but the core has not accepted
