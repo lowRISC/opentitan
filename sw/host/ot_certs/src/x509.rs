@@ -16,8 +16,7 @@ use openssl::pkey::PKey;
 use openssl::pkey::Public;
 use openssl::x509::{X509, X509NameRef};
 
-use crate::asn1::der;
-use crate::asn1::x509;
+use crate::asn1::{Oid, der, x509};
 
 use crate::template::{
     self, AttributeType, EcCurve, EcPublicKeyInfo, EcdsaSignature, KeyUsage, Name, Signature,
@@ -138,12 +137,135 @@ fn extract_ec_pubkey(eckey: &EcKey<Public>) -> Result<EcPublicKeyInfo> {
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MldsaVariant {
+    Mldsa44,
+    Mldsa65,
+    Mldsa87,
+}
+
+impl MldsaVariant {
+    fn from_oid(oid: &asn1::ObjectIdentifier) -> Result<Self> {
+        if *oid == asn1::ObjectIdentifier::from_string(Oid::Mldsa44.oid()).unwrap() {
+            Ok(Self::Mldsa44)
+        } else if *oid == asn1::ObjectIdentifier::from_string(Oid::Mldsa65.oid()).unwrap() {
+            Ok(Self::Mldsa65)
+        } else if *oid == asn1::ObjectIdentifier::from_string(Oid::Mldsa87.oid()).unwrap() {
+            Ok(Self::Mldsa87)
+        } else {
+            bail!("unsupported ML-DSA OID: {}", oid)
+        }
+    }
+
+    fn pk_len(self) -> usize {
+        match self {
+            Self::Mldsa44 => 1312,
+            Self::Mldsa65 => 1952,
+            Self::Mldsa87 => 2592,
+        }
+    }
+
+    fn sig_len(self) -> usize {
+        match self {
+            Self::Mldsa44 => 2420,
+            Self::Mldsa65 => 3309,
+            Self::Mldsa87 => 4627,
+        }
+    }
+
+    fn into_spki(self, pk_bytes: Vec<u8>) -> SubjectPublicKeyInfo {
+        let info = template::MldsaPublicKeyInfo {
+            public_key: Value::Literal(pk_bytes),
+        };
+        match self {
+            Self::Mldsa44 => SubjectPublicKeyInfo::Mldsa44(info),
+            Self::Mldsa65 => SubjectPublicKeyInfo::Mldsa65(info),
+            Self::Mldsa87 => SubjectPublicKeyInfo::Mldsa87(info),
+        }
+    }
+
+    fn into_signature(self, sig_bytes: Vec<u8>) -> Signature {
+        let value = Some(Value::Literal(sig_bytes));
+        match self {
+            Self::Mldsa44 => Signature::Mldsa44 { value },
+            Self::Mldsa65 => Signature::Mldsa65 { value },
+            Self::Mldsa87 => Signature::Mldsa87 { value },
+        }
+    }
+}
+
+#[derive(asn1::Asn1Read)]
+struct MldsaAlgorithmIdentifier {
+    algorithm: asn1::ObjectIdentifier,
+}
+
+#[derive(asn1::Asn1Read)]
+struct MldsaSubjectPublicKeyInfo<'a> {
+    algorithm: MldsaAlgorithmIdentifier,
+    subject_public_key: asn1::BitString<'a>,
+}
+
+fn parse_mldsa_spki(spki_der: &[u8]) -> Result<SubjectPublicKeyInfo> {
+    let spki = asn1::parse_single::<MldsaSubjectPublicKeyInfo>(spki_der)
+        .context("failed to parse ML-DSA SubjectPublicKeyInfo DER")?;
+    ensure!(
+        spki.subject_public_key.padding_bits() == 0,
+        "ML-DSA SubjectPublicKeyInfo BIT STRING has non-zero padding bits: {}",
+        spki.subject_public_key.padding_bits()
+    );
+    let variant = MldsaVariant::from_oid(&spki.algorithm.algorithm).with_context(|| {
+        format!(
+            "key type not supported by the parser: {}",
+            spki.algorithm.algorithm
+        )
+    })?;
+    let pk_bytes = spki.subject_public_key.as_bytes().to_vec();
+    ensure!(
+        pk_bytes.len() == variant.pk_len(),
+        "Unexpected {:?} public key length: {} (expected {})",
+        variant,
+        pk_bytes.len(),
+        variant.pk_len()
+    );
+    Ok(variant.into_spki(pk_bytes))
+}
+
+fn extract_mldsa_spki_from_cert_der(cert_der: &[u8]) -> Result<SubjectPublicKeyInfo> {
+    let spki_der = asn1::parse_single::<asn1::Sequence>(cert_der)
+        .context("failed to parse outer X.509 Certificate SEQUENCE")?
+        .parse(|cert_parser| {
+            let tbs = cert_parser.read_element::<asn1::Sequence>()?;
+            let _sig_alg = cert_parser.read_element::<asn1::Tlv>()?;
+            let _sig_val = cert_parser.read_element::<asn1::Tlv>()?;
+            tbs.parse(|tbs_parser| {
+                let _version = tbs_parser.read_element::<Option<asn1::Explicit<asn1::Tlv, 0>>>()?;
+                let _serial = tbs_parser.read_element::<asn1::Tlv>()?;
+                let _signature = tbs_parser.read_element::<asn1::Tlv>()?;
+                let _issuer = tbs_parser.read_element::<asn1::Tlv>()?;
+                let _validity = tbs_parser.read_element::<asn1::Tlv>()?;
+                let _subject = tbs_parser.read_element::<asn1::Tlv>()?;
+                let spki_tlv = tbs_parser.read_element::<asn1::Tlv>()?;
+                while !tbs_parser.is_empty() {
+                    let _ = tbs_parser.read_element::<asn1::Tlv>()?;
+                }
+                Ok::<_, asn1::ParseError>(spki_tlv.full_data())
+            })
+        })
+        .context("failed to extract SubjectPublicKeyInfo from X.509 certificate DER")?;
+    parse_mldsa_spki(spki_der)
+}
+
 fn extract_pub_key(pubkey: &PKey<Public>) -> Result<SubjectPublicKeyInfo> {
     match pubkey.id() {
         openssl::pkey::Id::EC => Ok(SubjectPublicKeyInfo::EcPublicKey(extract_ec_pubkey(
             &pubkey.ec_key().unwrap(),
         )?)),
-        id => bail!("key type {:?} not supported by the parser", id),
+        _ => {
+            let der = pubkey
+                .public_key_to_der()
+                .context("failed to export public key to DER")?;
+            parse_mldsa_spki(&der)
+        }
     }
 }
 
@@ -156,13 +278,68 @@ fn extract_ecdsa_signature(x509: &X509) -> Result<EcdsaSignature> {
     })
 }
 
-fn extract_signature(x509: &X509) -> Result<Signature> {
-    match x509.signature_algorithm().object().nid() {
-        Nid::ECDSA_WITH_SHA256 => Ok(Signature::EcdsaWithSha256 {
+fn extract_mldsa_signature_from_cert_der(cert_der: &[u8]) -> Result<Signature> {
+    // Parse outer Certificate DER directly so ML-DSA signatures work on
+    // OpenSSL < 3.5 and strictly enforce RFC 9881 Section 2 (absent
+    // AlgorithmIdentifier parameters on both TBS and outer signatureAlgorithm,
+    // matching OIDs, and zero BIT STRING padding bits).
+    let (tbs_sig_alg, outer_sig_alg, sig_val) = asn1::parse_single::<asn1::Sequence>(cert_der)
+        .context("failed to parse outer X.509 Certificate SEQUENCE")?
+        .parse(|cert_parser| {
+            let tbs = cert_parser.read_element::<asn1::Sequence>()?;
+            let outer_sig_alg = cert_parser.read_element::<MldsaAlgorithmIdentifier>()?;
+            let sig_val = cert_parser.read_element::<asn1::BitString>()?;
+            let tbs_sig_alg = tbs.parse(|tbs_parser| {
+                let _version = tbs_parser.read_element::<Option<asn1::Explicit<asn1::Tlv, 0>>>()?;
+                let _serial = tbs_parser.read_element::<asn1::Tlv>()?;
+                let tbs_sig_alg = tbs_parser.read_element::<MldsaAlgorithmIdentifier>()?;
+                while !tbs_parser.is_empty() {
+                    let _ = tbs_parser.read_element::<asn1::Tlv>()?;
+                }
+                Ok::<_, asn1::ParseError>(tbs_sig_alg)
+            })?;
+            Ok::<_, asn1::ParseError>((tbs_sig_alg, outer_sig_alg, sig_val))
+        })
+        .context("failed to parse ML-DSA signature from X.509 certificate DER")?;
+
+    ensure!(
+        tbs_sig_alg.algorithm == outer_sig_alg.algorithm,
+        "mismatched TBS ({}) and outer ({}) ML-DSA signature algorithm OIDs",
+        tbs_sig_alg.algorithm,
+        outer_sig_alg.algorithm
+    );
+    ensure!(
+        sig_val.padding_bits() == 0,
+        "ML-DSA signatureValue BIT STRING has non-zero padding bits: {}",
+        sig_val.padding_bits()
+    );
+
+    let variant = MldsaVariant::from_oid(&outer_sig_alg.algorithm)?;
+    let sig_bytes = sig_val.as_bytes().to_vec();
+    ensure!(
+        sig_bytes.len() == variant.sig_len(),
+        "Unexpected {:?} signature length: {} (expected {})",
+        variant,
+        sig_bytes.len(),
+        variant.sig_len()
+    );
+    Ok(variant.into_signature(sig_bytes))
+}
+
+fn extract_signature(x509: &X509, cert_der: &[u8]) -> Result<Signature> {
+    let sig_alg_obj = x509.signature_algorithm().object();
+    if sig_alg_obj.nid() == Nid::ECDSA_WITH_SHA256 {
+        return Ok(Signature::EcdsaWithSha256 {
             value: Some(extract_ecdsa_signature(x509)?),
-        }),
-        alg => bail!("unsupported signature algorithm {:?}", alg),
+        });
     }
+
+    extract_mldsa_signature_from_cert_der(cert_der).with_context(|| {
+        format!(
+            "unsupported or invalid signature algorithm {:?}",
+            sig_alg_obj
+        )
+    })
 }
 
 /// Generate a X509 certificate from a pre-computed TBS and signature.
@@ -259,11 +436,10 @@ pub fn parse_certificate(cert: &[u8]) -> Result<template::Certificate> {
         }
     }
 
-    let subject_public_key_info = extract_pub_key(
-        &x509
-            .public_key()
-            .context("the X509 does not have a valid public key!")?,
-    )?;
+    let subject_public_key_info = match x509.public_key() {
+        Ok(pkey) => extract_pub_key(&pkey)?,
+        Err(_) => extract_mldsa_spki_from_cert_der(cert)?,
+    };
     Ok(template::Certificate {
         serial_number: asn1int_to_bn("serial number", x509.serial_number())?,
         issuer: asn1name_to_name("issuer", x509.issuer_name())?,
@@ -278,6 +454,188 @@ pub fn parse_certificate(cert: &[u8]) -> Result<template::Certificate> {
         key_usage,
         subject_alt_name: get_subject_alt_name(&x509)?,
         private_extensions,
-        signature: extract_signature(&x509)?,
+        signature: extract_signature(&x509, cert)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn build_spki_der(
+        oid_str: &str,
+        with_null_param: bool,
+        padding_bits: u8,
+        pk: &[u8],
+    ) -> Vec<u8> {
+        let oid = asn1::ObjectIdentifier::from_string(oid_str).unwrap();
+        let bitstring = asn1::BitString::new(pk, padding_bits).unwrap();
+        asn1::write(|w| {
+            w.write_element(&asn1::SequenceWriter::new(&|w| {
+                w.write_element(&asn1::SequenceWriter::new(&|w| {
+                    w.write_element(&oid)?;
+                    if with_null_param {
+                        w.write_element(&())?;
+                    }
+                    Ok(())
+                }))?;
+                w.write_element(&bitstring)
+            }))
+        })
+        .unwrap()
+    }
+
+    fn build_minimal_mldsa_cert_der(
+        tbs_oid: &str,
+        outer_oid: &str,
+        outer_null_param: bool,
+        sig_padding_bits: u8,
+        sig: &[u8],
+        pk: &[u8],
+    ) -> Vec<u8> {
+        let tbs_oid = asn1::ObjectIdentifier::from_string(tbs_oid).unwrap();
+        let outer_oid = asn1::ObjectIdentifier::from_string(outer_oid).unwrap();
+        let pk_oid = asn1::ObjectIdentifier::from_string(Oid::Mldsa87.oid()).unwrap();
+        let pk_bs = asn1::BitString::new(pk, 0).unwrap();
+        let sig_bs = asn1::BitString::new(sig, sig_padding_bits).unwrap();
+        asn1::write(|w| {
+            w.write_element(&asn1::SequenceWriter::new(&|w| {
+                // TBSCertificate
+                w.write_element(&asn1::SequenceWriter::new(&|w| {
+                    w.write_element(&asn1::Explicit::<u8, 0>::new(2))?;
+                    w.write_element(&1u8)?;
+                    w.write_element(&asn1::SequenceWriter::new(&|w| w.write_element(&tbs_oid)))?;
+                    w.write_element(&asn1::SequenceWriter::new(&|_| Ok(())))?;
+                    w.write_element(&asn1::SequenceWriter::new(&|_| Ok(())))?;
+                    w.write_element(&asn1::SequenceWriter::new(&|_| Ok(())))?;
+                    w.write_element(&asn1::SequenceWriter::new(&|w| {
+                        w.write_element(&asn1::SequenceWriter::new(&|w| w.write_element(&pk_oid)))?;
+                        w.write_element(&pk_bs)
+                    }))
+                }))?;
+                // signatureAlgorithm
+                w.write_element(&asn1::SequenceWriter::new(&|w| {
+                    w.write_element(&outer_oid)?;
+                    if outer_null_param {
+                        w.write_element(&())?;
+                    }
+                    Ok(())
+                }))?;
+                // signatureValue
+                w.write_element(&sig_bs)
+            }))
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn parse_mldsa_spki_valid_and_errors() {
+        for (oid, len) in [
+            (Oid::Mldsa44.oid(), 1312usize),
+            (Oid::Mldsa65.oid(), 1952usize),
+            (Oid::Mldsa87.oid(), 2592usize),
+        ] {
+            let pk = vec![0xab; len];
+            let der = build_spki_der(oid, false, 0, &pk);
+            let parsed = parse_mldsa_spki(&der).unwrap();
+            match parsed {
+                SubjectPublicKeyInfo::Mldsa44(info)
+                | SubjectPublicKeyInfo::Mldsa65(info)
+                | SubjectPublicKeyInfo::Mldsa87(info) => {
+                    assert_eq!(info.public_key, Value::Literal(pk));
+                }
+                _ => panic!("expected ML-DSA SPKI"),
+            }
+
+            // Reject non-absent NULL parameters (RFC 9881 Section 2).
+            let der_with_null = build_spki_der(oid, true, 0, &vec![0xab; len]);
+            assert!(parse_mldsa_spki(&der_with_null).is_err());
+
+            // Reject non-zero BIT STRING padding bits (last byte low bit masked to 0).
+            let mut pk_padded = vec![0xab; len];
+            pk_padded[len - 1] &= 0xfe;
+            let der_padded = build_spki_der(oid, false, 1, &pk_padded);
+            assert!(parse_mldsa_spki(&der_padded).is_err());
+
+            // Reject wrong public key length.
+            let der_short = build_spki_der(oid, false, 0, &vec![0xab; len - 1]);
+            assert!(parse_mldsa_spki(&der_short).is_err());
+        }
+
+        // Reject unsupported OID.
+        let der_unknown = build_spki_der(Oid::Sha256.oid(), false, 0, &[0u8; 32]);
+        assert!(parse_mldsa_spki(&der_unknown).is_err());
+    }
+
+    #[test]
+    fn extract_mldsa_der_helpers_enforce_rfc9881() {
+        let pk = vec![0x42; 2592];
+        let sig = vec![0x24; 4627];
+        let valid_cert = build_minimal_mldsa_cert_der(
+            Oid::Mldsa87.oid(),
+            Oid::Mldsa87.oid(),
+            false,
+            0,
+            &sig,
+            &pk,
+        );
+        assert_eq!(
+            extract_mldsa_spki_from_cert_der(&valid_cert).unwrap(),
+            SubjectPublicKeyInfo::Mldsa87(template::MldsaPublicKeyInfo {
+                public_key: Value::Literal(pk.clone()),
+            })
+        );
+        assert_eq!(
+            extract_mldsa_signature_from_cert_der(&valid_cert).unwrap(),
+            Signature::Mldsa87 {
+                value: Some(Value::Literal(sig.clone())),
+            }
+        );
+
+        // Reject NULL parameters in outer signatureAlgorithm.
+        let bad_null_param = build_minimal_mldsa_cert_der(
+            Oid::Mldsa87.oid(),
+            Oid::Mldsa87.oid(),
+            true,
+            0,
+            &sig,
+            &pk,
+        );
+        assert!(extract_mldsa_signature_from_cert_der(&bad_null_param).is_err());
+
+        // Reject non-zero BIT STRING padding bits in signatureValue.
+        let mut sig_padded = sig.clone();
+        sig_padded[4626] &= 0xfe;
+        let bad_padding = build_minimal_mldsa_cert_der(
+            Oid::Mldsa87.oid(),
+            Oid::Mldsa87.oid(),
+            false,
+            1,
+            &sig_padded,
+            &pk,
+        );
+        assert!(extract_mldsa_signature_from_cert_der(&bad_padding).is_err());
+
+        // Reject mismatched TBS vs outer signature OID.
+        let mismatched_oid = build_minimal_mldsa_cert_der(
+            Oid::Mldsa65.oid(),
+            Oid::Mldsa87.oid(),
+            false,
+            0,
+            &sig,
+            &pk,
+        );
+        assert!(extract_mldsa_signature_from_cert_der(&mismatched_oid).is_err());
+
+        // Reject wrong ML-DSA-87 signature length.
+        let bad_sig_len = build_minimal_mldsa_cert_der(
+            Oid::Mldsa87.oid(),
+            Oid::Mldsa87.oid(),
+            false,
+            0,
+            &vec![0x24; 4626],
+            &pk,
+        );
+        assert!(extract_mldsa_signature_from_cert_der(&bad_sig_len).is_err());
+    }
 }
