@@ -52,6 +52,26 @@ static_assert(AST_TRIM_MAX_OTP_WORD < kAstCfgWords,
 #error "AST map extends past REGA37 but has no register for the final write"
 #endif
 
+#ifdef AST_SEQ_ENABLED
+/*
+ * Register sequences of this top, generated from the configuration map, and
+ * the base addresses of their bus windows. See `ast_seq_run()`.
+ */
+static const uint32_t kAstSeqWindowBases[] = AST_SEQ_WINDOW_BASES;
+static_assert(ARRAYSIZE(kAstSeqWindowBases) == AST_SEQ_WINDOW_COUNT,
+              "Unexpected number of AST sequence windows");
+#if AST_SEQ_APPLY_COUNT > 0
+static const ast_seq_op_t kAstSeqApplyOps[] = {AST_SEQ_APPLY_OPS};
+static_assert(ARRAYSIZE(kAstSeqApplyOps) == AST_SEQ_APPLY_COUNT,
+              "Unexpected number of AST apply sequence ops");
+#endif
+#if AST_SEQ_CHECK_COUNT > 0
+static const ast_seq_op_t kAstSeqCheckOps[] = {AST_SEQ_CHECK_OPS};
+static_assert(ARRAYSIZE(kAstSeqCheckOps) == AST_SEQ_CHECK_COUNT,
+              "Unexpected number of AST check sequence ops");
+#endif
+#endif  // AST_SEQ_ENABLED
+
 rom_error_t ast_check(lifecycle_state_t lc_state) {
   // In some lifecycle states we want to continue the boot process even if the
   // AST is not initialized. Note that in these states OTP may not have been
@@ -112,6 +132,13 @@ rom_error_t ast_check(lifecycle_state_t lc_state) {
       break;
     }
   } while (mcycle < kAstCheckPollCpuCycles);
+
+#if defined(AST_SEQ_ENABLED) && AST_SEQ_CHECK_COUNT > 0
+  // The check sequence needs an initialized AST.
+  HARDENED_RETURN_IF_ERROR(res);
+  HARDENED_RETURN_IF_ERROR(
+      ast_seq_run(kAstSeqCheckOps, AST_SEQ_CHECK_COUNT, kAstSeqWindowBases));
+#endif
 
   return res;
 }
@@ -389,6 +416,13 @@ rom_error_t ast_trim_apply(void) {
   abs_mmio_write32(kBaseAst + AST_REGAL_REG_OFFSET, 0);
   ast_trim_settle(AST_TRIM_FINAL_SETTLE_CYCLES);
 
+#if defined(AST_SEQ_ENABLED) && AST_SEQ_APPLY_COUNT > 0
+  // Blocks behind a register bridge are configured once no supply or clock
+  // setting above changes any more, and before the final write.
+  HARDENED_RETURN_IF_ERROR(
+      ast_seq_run(kAstSeqApplyOps, AST_SEQ_APPLY_COUNT, kAstSeqWindowBases));
+#endif
+
 #ifdef AST_TRIM_FINAL_WRITE_REG_OFFSET
   // The final write comes after every other write and wait above, as the
   // configuration map requires. The register is shadowed: it commits only
@@ -428,4 +462,205 @@ hardened_bool_t ast_init_done(void) {
     return kHardenedBoolFalse;
   }
   return res;
+}
+
+/**
+ * Issues one transaction through the register bridge of a bus window and
+ * waits for it to complete.
+ *
+ * Completion is taken from the done event in INTR_STATE, cleared before the
+ * transaction is started: a done flag in STATUS may stay set from an earlier
+ * transaction, and a busy flag may only be set for a few cycles, so neither
+ * tells when this transaction is done. STATUS then holds the result of this
+ * transaction, which is not reported on the bus.
+ *
+ * The timeout reads `mcycle` without resetting it, so callers can keep their
+ * own `mcycle` based timeout around this function. It only bounds a failure,
+ * and any failure stops the boot.
+ *
+ * @param base Base address of the window.
+ * @param ctrl `AST_SEQ_BRIDGE_CTRL_READ` or `AST_SEQ_BRIDGE_CTRL_WRITE`.
+ * @param addr Register address behind the bridge.
+ * @param wdata Data to write, ignored for a read.
+ * @param[out] rdata Data read; unspecified for a write.
+ * @return `kErrorOk`, or `kErrorAstSeqBridge`.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t ast_seq_bridge_xfer(uint32_t base, uint32_t ctrl,
+                                       uint32_t addr, uint32_t wdata,
+                                       uint32_t *rdata) {
+  abs_mmio_write32(base + AST_SEQ_BRIDGE_INTR_STATE_OFFSET,
+                   1u << AST_SEQ_BRIDGE_DONE_BIT);
+  abs_mmio_write32(base + AST_SEQ_BRIDGE_ADDR_OFFSET, addr);
+  abs_mmio_write32(base + AST_SEQ_BRIDGE_WDATA_OFFSET, wdata);
+  abs_mmio_write32(base + AST_SEQ_BRIDGE_CTRL_OFFSET, ctrl);
+
+  uint32_t start;
+  uint32_t now;
+  CSR_READ(CSR_REG_MCYCLE, &start);
+  do {
+    uint32_t intr = abs_mmio_read32(base + AST_SEQ_BRIDGE_INTR_STATE_OFFSET);
+    if (bitfield_bit32_read(intr, AST_SEQ_BRIDGE_DONE_BIT)) {
+      uint32_t err = abs_mmio_read32(base + AST_SEQ_BRIDGE_STATUS_OFFSET) &
+                     AST_SEQ_BRIDGE_STATUS_ERR_MASK;
+      if (launder32(err) != 0) {
+        return kErrorAstSeqBridge;
+      }
+      HARDENED_CHECK_EQ(err, 0);
+      *rdata = abs_mmio_read32(base + AST_SEQ_BRIDGE_RDATA_OFFSET);
+      return kErrorOk;
+    }
+    CSR_READ(CSR_REG_MCYCLE, &now);
+  } while (now - start < AST_SEQ_BRIDGE_TIMEOUT_CYCLES);
+  return kErrorAstSeqBridge;
+}
+
+/**
+ * Runs a sequence op on its register `k`.
+ *
+ * @param op Sequence op, not a repeat op.
+ * @param bases Base address of each bus window.
+ * @param valid_mask Group valid word.
+ * @param k Register index in the op, below `op->count`.
+ * @param addr_off Address increment of the current repetition.
+ * @param bit_off OTP bit position increment of the current repetition.
+ * @return `kErrorOk`, `kErrorAstSeqOtp`, `kErrorAstSeqBridge` or
+ * `kErrorAstSeqCheck`.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
+                                uint32_t valid_mask, uint32_t k,
+                                uint32_t addr_off, uint32_t bit_off) {
+  uint32_t kind = op->op & AST_SEQ_OP_MASK;
+  uint32_t base = bases[op->op >> AST_SEQ_WINDOW_SHIFT];
+  uint32_t addr = op->addr + addr_off + k * op->addr_stride;
+  uint32_t mode = op->flags & AST_SEQ_GROUP_MODE_MASK;
+  bool group_valid =
+      bitfield_bit32_read(valid_mask, op->flags >> AST_SEQ_GROUP_SHIFT);
+
+  // The value: fixed, or from OTP as selected by the group mode.
+  uint32_t value = op->value;
+  if (op->otp_width != 0 && (mode != AST_SEQ_GROUP_SELECT || group_valid)) {
+    if (mode == AST_SEQ_GROUP_REQUIRE && !group_valid) {
+      return kErrorAstSeqOtp;
+    }
+    // The generator checks that a value does not cross an OTP word.
+    uint32_t bit = op->otp_bit + bit_off + k * op->otp_width;
+    uint32_t word = otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET +
+                               (bit / 32) * sizeof(uint32_t));
+    value = (word >> (bit % 32)) & (UINT32_MAX >> (32 - op->otp_width));
+  }
+  if ((op->flags & AST_SEQ_NONZERO) != 0) {
+    if (launder32(value) == 0) {
+      return kErrorAstSeqOtp;
+    }
+    HARDENED_CHECK_NE(value, 0);
+  }
+
+  // Read ops compare under the mask; a mask of 0 compares all 32 bits.
+  uint32_t mask = op->mask != 0 ? op->mask : UINT32_MAX;
+  uint32_t got;
+  if (kind >= AST_SEQ_OP_CSR_READ) {
+    if (kind == AST_SEQ_OP_CSR_WRITE_SHADOWED) {
+      // A shadowed register commits after two equal writes with no access in
+      // between, and a read resets the write phase: the first read puts it in
+      // a known phase. The read-back below shows that the value was committed.
+      OT_DISCARD(abs_mmio_read32(base + addr));
+      abs_mmio_write32_shadowed(base + addr, value);
+    }
+    got = abs_mmio_read32(base + addr);
+  } else {
+    uint32_t ctrl = kind == AST_SEQ_OP_BRIDGE_WRITE ? AST_SEQ_BRIDGE_CTRL_WRITE
+                                                    : AST_SEQ_BRIDGE_CTRL_READ;
+    uint32_t start;
+    uint32_t now;
+    CSR_READ(CSR_REG_MCYCLE, &start);
+    while (true) {
+      rom_error_t err = ast_seq_bridge_xfer(base, ctrl, addr, value, &got);
+      if (err != kErrorOk || kind == AST_SEQ_OP_BRIDGE_WRITE) {
+        return err;
+      }
+      if (((got ^ value) & mask) == 0) {
+        break;
+      }
+      CSR_READ(CSR_REG_MCYCLE, &now);
+      if (now - start >= op->poll * (uint32_t)AST_SEQ_POLL_UNIT_CYCLES) {
+        break;
+      }
+    }
+  }
+
+  uint32_t diff = (got ^ value) & mask;
+  if (launder32(diff) != 0) {
+    return kErrorAstSeqCheck;
+  }
+  HARDENED_CHECK_EQ(diff, 0);
+  return kErrorOk;
+}
+
+/**
+ * Runs consecutive sequence ops that are not repeat ops.
+ *
+ * @param ops First op.
+ * @param count Number of ops.
+ * @param bases Base address of each bus window.
+ * @param valid_mask Group valid word.
+ * @param addr_off Address increment of the current repetition.
+ * @param bit_off OTP bit position increment of the current repetition.
+ * @return `kErrorOk`, or the error of the first op that fails.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t ast_seq_run_ops(const ast_seq_op_t *ops, uint32_t count,
+                                   const uint32_t *bases, uint32_t valid_mask,
+                                   uint32_t addr_off, uint32_t bit_off) {
+  uint32_t i = 0;
+  for (; launder32(i) < count; ++i) {
+    const ast_seq_op_t *op = &ops[i];
+    if ((op->flags & AST_SEQ_GROUP_MODE_MASK) == AST_SEQ_GROUP_IF &&
+        !bitfield_bit32_read(valid_mask, op->flags >> AST_SEQ_GROUP_SHIFT)) {
+      continue;
+    }
+    uint32_t k = 0;
+    for (; launder32(k) < op->count; ++k) {
+      HARDENED_RETURN_IF_ERROR(
+          ast_seq_step(op, bases, valid_mask, k, addr_off, bit_off));
+    }
+    HARDENED_CHECK_EQ(k, op->count);
+  }
+  HARDENED_CHECK_EQ(i, count);
+  return kErrorOk;
+}
+
+rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
+                        const uint32_t *bases) {
+  uint32_t valid_mask =
+      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET +
+                 AST_TRIM_GROUP_VALID_WORD * sizeof(uint32_t));
+  uint32_t i = 0;
+  while (launder32(i) < count) {
+    const ast_seq_op_t *op = &ops[i];
+    // A plain op runs once; a repeat op runs the `value` ops that follow it
+    // `count` times.
+    uint32_t body = 1;
+    uint32_t reps = 1;
+    uint32_t addr_step = 0;
+    uint32_t bit_step = 0;
+    if ((op->op & AST_SEQ_OP_MASK) == AST_SEQ_OP_REPEAT) {
+      body = op->value;
+      reps = op->count;
+      addr_step = op->addr;
+      bit_step = op->otp_bit;
+      ++i;
+      HARDENED_CHECK_LE(i + body, count);
+    }
+    uint32_t r = 0;
+    for (; launder32(r) < reps; ++r) {
+      HARDENED_RETURN_IF_ERROR(ast_seq_run_ops(&ops[i], body, bases, valid_mask,
+                                               r * addr_step, r * bit_step));
+    }
+    HARDENED_CHECK_EQ(r, reps);
+    i += body;
+  }
+  HARDENED_CHECK_EQ(i, count);
+  return kErrorOk;
 }

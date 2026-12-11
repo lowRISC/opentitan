@@ -127,4 +127,130 @@
     value: 7
     mask: 255
   }
+
+  // Register sequences for AST blocks that are reached through a register
+  // bridge (one bus transaction per access) instead of being memory mapped.
+  // The ROM runs them with a generic interpreter, see ast_seq_run().
+  //
+  // Op entry:
+  //   op:          bridge_write, bridge_expect, bridge_poll (through the
+  //                bridge of the window), csr_expect or csr_write_shadowed
+  //                (a CSR of the window itself, read back after the write).
+  //   window:      index in `windows`.
+  //   addr:        register address behind the bridge, or CSR offset.
+  //   count:       number of registers, `addr_stride` bytes apart (default 1,
+  //                at most 255; `addr_stride` at most 255).
+  //   value:       value written or expected; default when `otp` is not used.
+  //   mask:        bits compared by the expect, poll and shadowed write ops:
+  //                all bits (default) or a mask within bits [15:0].
+  //   poll_us:     timeout of a poll op, a multiple of 100 up to 25500.
+  //   if_group:    the op only runs if this group is valid.
+  //   otp:         take the value of register k from CREATOR_SW_CFG_AST_CFG:
+  //                `width` bits at bit (word * 32 + lsb + k * width). `mode`:
+  //                  always:  always from OTP.
+  //                  require: the group must be valid, otherwise an error.
+  //                  select:  from OTP if the group is valid, else `value`.
+  //                `nonzero`: a value of 0 is an error.
+  // A `repeat` block runs its ops `count` times, adding `addr_stride` to
+  // their addresses and `otp_bit_stride` to their OTP bit positions in each
+  // repetition. Repeat blocks do not nest.
+  seq: {
+    // Bus windows, named by their base address in top_earlgrey.h. The
+    // sequences are only built for a top that defines all of them.
+    windows: [
+      "TOP_EARLGREY_AST_RT_DS_BASE_ADDR"
+      "TOP_EARLGREY_AST_RT_AS_BASE_ADDR"
+    ]
+
+    // Bridge CSRs, the same in every window. A transaction is started by
+    // writing `ctrl`; it is done when bit `done_bit` of `intr_state` (W1C) is
+    // set, and failed if any `status_err_mask` bit of `status` is set.
+    bridge: {
+      intr_state: "0x00"
+      ctrl: "0x10"
+      addr: "0x14"
+      wdata: "0x18"
+      rdata: "0x1c"
+      status: "0x20"
+      ctrl_read: "0x1"
+      ctrl_write: "0x3"
+      done_bit: 0
+      status_err_mask: "0xe"
+      timeout_us: 100
+    }
+
+    // Run by ast_trim_apply() after the wait that follows REGAL and before
+    // the final write: per-chip trim values, 16 bits each, which must all be
+    // programmed (group 0) and non-zero.
+    apply: [
+      {
+        repeat: { count: 3, addr_stride: "0x98", otp_bit_stride: 256 }
+        ops: [
+          { op: "bridge_write", window: 0, addr: "0x64", count: 16,
+            addr_stride: 4,
+            otp: { word: 0, lsb: 0, width: 16, group: 0, mode: "require",
+                   nonzero: true } }
+        ]
+      }
+    ]
+
+    // Run by ast_check() once AST_INIT_DONE is set.
+    check: [
+      // Window 0: self-test done for every unit, no self-test failure, no
+      // alarm.
+      { op: "bridge_poll", window: 0, addr: "0x008", mask: "0x7",
+        value: "0x7", poll_us: 1000 }
+      { op: "bridge_expect", window: 0, addr: "0x004", mask: "0x7",
+        value: 0 }
+      { op: "bridge_expect", window: 0, addr: "0x010", count: 3,
+        addr_stride: "0x98", value: 0 }
+
+      // Window 1, for each of the two blocks behind the bridge: version, end
+      // of the run started by reset, delay setting (byte 2 * i of AST_CFG
+      // word 37 if group 23 is valid, else 1). With the OTP setting, both
+      // runs are started again. Then select the run mode used later and
+      // check that no alarm is reported.
+      {
+        repeat: { count: 2, addr_stride: "0x100", otp_bit_stride: 16 }
+        ops: [
+          { op: "bridge_expect", window: 1, addr: "0x00",
+            value: "0x00020000" }
+          { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
+            value: "0x1", poll_us: 10000 }
+          { op: "bridge_write", window: 1, addr: "0x44", value: 1,
+            otp: { word: 37, lsb: 0, width: 8, group: 23, mode: "select",
+                   nonzero: true } }
+          { op: "bridge_write", window: 1, addr: "0x04", value: "0x2",
+            if_group: 23 }
+          { op: "bridge_write", window: 1, addr: "0x3c", value: "0x3",
+            if_group: 23 }
+          { op: "bridge_write", window: 1, addr: "0x08", value: 0,
+            if_group: 23 }
+          { op: "bridge_write", window: 1, addr: "0x04", value: "0x1",
+            if_group: 23 }
+          { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
+            value: "0x1", poll_us: 10000, if_group: 23 }
+          { op: "bridge_write", window: 1, addr: "0x08", value: 1,
+            if_group: 23 }
+          { op: "bridge_write", window: 1, addr: "0x04", value: "0x1",
+            if_group: 23 }
+          { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
+            value: "0x1", poll_us: 10000, if_group: 23 }
+          { op: "bridge_write", window: 1, addr: "0x08", value: 1 }
+          { op: "bridge_expect", window: 1, addr: "0x10", value: 0 }
+          { op: "bridge_expect", window: 1, addr: "0x14", value: 0 }
+        ]
+      }
+      // Window 1 CSRs: no control error, the four delay settings (bytes of
+      // AST_CFG word 37 if group 23 is valid, else 1), and last the switch to
+      // hardware control, after which the bridge no longer reaches the
+      // blocks.
+      { op: "csr_expect", window: 1, addr: "0x30", mask: "0x13", value: 0 }
+      { op: "csr_write_shadowed", window: 1, addr: "0x34", count: 4,
+        addr_stride: 4, value: 1,
+        otp: { word: 37, lsb: 0, width: 8, group: 23, mode: "select",
+               nonzero: true } }
+      { op: "csr_write_shadowed", window: 1, addr: "0x24", value: "0x6" }
+    ]
+  }
 }

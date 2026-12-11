@@ -138,6 +138,7 @@ cc_test(
     srcs = ["ast_unittest.cc"],
     deps = [
         ":ast",
+        "//sw/device/lib/base:macros",
         "//sw/device/silicon_creator/testing:rom_test",
         "@googletest//:gtest_main",
     ],

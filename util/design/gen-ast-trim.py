@@ -32,6 +32,31 @@ EARLY_FIELD_COUNT = 2
 MUBI4_TRUE = 0x6
 MUBI4_FALSE = 0x9
 
+# Register sequences, see ast_seq_run().
+SEQ_OPS = {
+    "bridge_write": "AST_SEQ_OP_BRIDGE_WRITE",
+    "bridge_expect": "AST_SEQ_OP_BRIDGE_READ",
+    "bridge_poll": "AST_SEQ_OP_BRIDGE_READ",
+    "csr_expect": "AST_SEQ_OP_CSR_READ",
+    "csr_write_shadowed": "AST_SEQ_OP_CSR_WRITE_SHADOWED",
+}
+SEQ_MODES = {
+    "always": "AST_SEQ_GROUP_NONE",
+    "require": "AST_SEQ_GROUP_REQUIRE",
+    "select": "AST_SEQ_GROUP_SELECT",
+}
+SEQ_KEYS = {"op", "window", "addr", "count", "addr_stride", "value", "mask",
+            "poll_us", "if_group", "otp"}
+SEQ_OTP_KEYS = {"word", "lsb", "width", "group", "mode", "nonzero"}
+# Field sizes of ast_seq_op_t.
+MAX_SEQ_WINDOWS = 16
+MAX_SEQ_COUNT = 255
+MAX_SEQ_STRIDE = 255
+MAX_SEQ_POLL_UNITS = 255
+MAX_U16 = 0xffff
+# Poll timeouts are stored in units of this many microseconds.
+SEQ_POLL_UNIT_US = 100
+
 HEADER_TPL = """\
 // Copyright lowRISC contributors (OpenTitan project).
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
@@ -115,7 +140,7 @@ HEADER_TPL = """\
 #define AST_TRIM_PATCH_FIRST_GROUP {patch_first_group}
 #define AST_TRIM_PATCH_DENY_LO {deny_lo}
 #define AST_TRIM_PATCH_DENY_HI {deny_hi}
-{final_write}
+{final_write}{seq}
 // clang-format on
 
 #endif  // OPENTITAN_HW_TOP_EARLGREY_IP_AST_DATA_AST_TRIM_H_
@@ -131,8 +156,274 @@ FINAL_WRITE_TPL = """
 """
 
 
+SEQ_TPL = """
+// Register sequences run by ast_seq_run(). An op entry is
+// {{op, flags, count, otp_width, otp_bit, addr, addr_stride, poll, mask,
+//  value}}, see ast_seq_op_t.
+#define AST_SEQ_OP_MASK 0xf
+#define AST_SEQ_WINDOW_SHIFT 4
+#define AST_SEQ_OP_BRIDGE_WRITE 0x1
+#define AST_SEQ_OP_BRIDGE_READ 0x2
+#define AST_SEQ_OP_CSR_READ 0x3
+#define AST_SEQ_OP_CSR_WRITE_SHADOWED 0x4
+#define AST_SEQ_OP_REPEAT 0x5
+#define AST_SEQ_GROUP_MODE_MASK 0x3
+#define AST_SEQ_GROUP_NONE 0x0
+#define AST_SEQ_GROUP_REQUIRE 0x1
+#define AST_SEQ_GROUP_IF 0x2
+#define AST_SEQ_GROUP_SELECT 0x3
+#define AST_SEQ_NONZERO 0x4
+#define AST_SEQ_GROUP_SHIFT 3
+
+// Poll timeout unit, in CPU cycles.
+#define AST_SEQ_POLL_UNIT_CYCLES {poll_unit}
+
+// Bridge CSR offsets and encodings, the same in every window.
+#define AST_SEQ_BRIDGE_INTR_STATE_OFFSET {br_intr_state}
+#define AST_SEQ_BRIDGE_CTRL_OFFSET {br_ctrl}
+#define AST_SEQ_BRIDGE_ADDR_OFFSET {br_addr}
+#define AST_SEQ_BRIDGE_WDATA_OFFSET {br_wdata}
+#define AST_SEQ_BRIDGE_RDATA_OFFSET {br_rdata}
+#define AST_SEQ_BRIDGE_STATUS_OFFSET {br_status}
+#define AST_SEQ_BRIDGE_CTRL_READ {br_ctrl_read}
+#define AST_SEQ_BRIDGE_CTRL_WRITE {br_ctrl_write}
+#define AST_SEQ_BRIDGE_DONE_BIT {br_done_bit}
+#define AST_SEQ_BRIDGE_STATUS_ERR_MASK {br_err_mask}
+// Timeout of one bridge transaction, in CPU cycles.
+#define AST_SEQ_BRIDGE_TIMEOUT_CYCLES {br_timeout}
+
+#define AST_SEQ_WINDOW_COUNT {window_count}
+#if {all_windows}
+#define AST_SEQ_ENABLED 1
+#define AST_SEQ_WINDOW_BASES {{{window_bases}}}
+#elif {any_window}
+#error "The top defines only some of the AST sequence windows"
+#endif
+
+// Run by ast_trim_apply() before the final write.
+#define AST_SEQ_APPLY_COUNT {apply_count}
+#define AST_SEQ_APPLY_OPS \\
+{apply_ops}
+
+// Run by ast_check() once AST_INIT_DONE is set.
+#define AST_SEQ_CHECK_COUNT {check_count}
+#define AST_SEQ_CHECK_OPS \\
+{check_ops}
+"""
+
+
 class MapError(Exception):
     pass
+
+
+def _num(v, where: str) -> int:
+    """Accepts an integer or a string such as "0x1f"."""
+    if isinstance(v, bool):
+        raise MapError(f"{where}: expected a number")
+    if isinstance(v, int):
+        return v
+    if isinstance(v, str):
+        try:
+            return int(v, 0)
+        except ValueError:
+            pass
+    raise MapError(f"{where}: expected a number, got {v!r}")
+
+
+class _SeqCtx:
+    """What the ops of one map share while they are encoded."""
+
+    def __init__(self, n_windows: int, cpu_mhz: int, used_words: set,
+                 reserved_groups: set):
+        self.n_windows = n_windows
+        self.cpu_mhz = cpu_mhz
+        self.used_words = used_words
+        self.reserved_groups = reserved_groups
+
+
+def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
+               rep_addr: int = 0, rep_bit: int = 0) -> str:
+    """Encodes one op. `reps`, `rep_addr` and `rep_bit` describe the repeat
+    block around it, so that every repetition can be checked."""
+    unknown = set(op) - SEQ_KEYS
+    if unknown:
+        raise MapError(f"{where}: unknown keys {sorted(unknown)}")
+    name = op.get("op")
+    if name not in SEQ_OPS:
+        raise MapError(f"{where}: unknown op {name!r}")
+    window = _num(op.get("window"), f"{where}.window")
+    if not 0 <= window < ctx.n_windows:
+        raise MapError(f"{where}: window out of range")
+    count = _num(op.get("count", 1), f"{where}.count")
+    if not 1 <= count <= MAX_SEQ_COUNT:
+        raise MapError(f"{where}: count must be 1..{MAX_SEQ_COUNT}")
+    addr = _num(op.get("addr"), f"{where}.addr")
+    stride = _num(op.get("addr_stride", 0), f"{where}.addr_stride")
+    if addr % 4 or stride % 4:
+        raise MapError(f"{where}: addresses must be word aligned")
+    if count > 1 and stride == 0:
+        raise MapError(f"{where}: count > 1 needs an addr_stride")
+    if stride > MAX_SEQ_STRIDE:
+        raise MapError(f"{where}: addr_stride must be <= {MAX_SEQ_STRIDE}")
+    last = addr + (reps - 1) * rep_addr + (count - 1) * stride
+    if last > MAX_U16:
+        raise MapError(f"{where}: address out of range")
+    value = _num(op.get("value", 0), f"{where}.value") & 0xffffffff
+    if name == "bridge_write" and "mask" in op:
+        raise MapError(f"{where}: {name} has no mask")
+    mask = _num(op.get("mask", 0xffffffff), f"{where}.mask") & 0xffffffff
+    if mask == 0:
+        raise MapError(f"{where}: mask must not be 0")
+    if mask != 0xffffffff and mask > MAX_U16:
+        raise MapError(f"{where}: mask must be all ones or fit in 16 bits")
+    if name != "bridge_write" and "otp" not in op and value & ~mask:
+        raise MapError(f"{where}: value outside mask")
+
+    poll = 0
+    if name == "bridge_poll":
+        poll_us = _num(op.get("poll_us", 0), f"{where}.poll_us")
+        if poll_us < 1 or poll_us % SEQ_POLL_UNIT_US:
+            raise MapError(f"{where}: poll_us must be a positive multiple of "
+                           f"{SEQ_POLL_UNIT_US}")
+        poll = poll_us // SEQ_POLL_UNIT_US
+        if poll > MAX_SEQ_POLL_UNITS:
+            raise MapError(f"{where}: poll_us too large")
+    elif "poll_us" in op:
+        raise MapError(f"{where}: only bridge_poll takes poll_us")
+
+    flags = ["AST_SEQ_GROUP_NONE"]
+    group = 0
+    otp_width = 0
+    otp_bit = 0
+    if "if_group" in op:
+        if "otp" in op:
+            raise MapError(f"{where}: if_group and otp cannot be combined")
+        group = _num(op["if_group"], f"{where}.if_group")
+        flags = ["AST_SEQ_GROUP_IF"]
+    if "otp" in op:
+        o = op["otp"]
+        unknown = set(o) - SEQ_OTP_KEYS
+        if unknown:
+            raise MapError(f"{where}.otp: unknown keys {sorted(unknown)}")
+        otp_width = _num(o.get("width"), f"{where}.otp.width")
+        if not 1 <= otp_width <= 32:
+            raise MapError(f"{where}.otp: width must be 1..32")
+        word = _num(o.get("word"), f"{where}.otp.word")
+        lsb = _num(o.get("lsb", 0), f"{where}.otp.lsb")
+        if not 0 <= lsb < 32:
+            raise MapError(f"{where}.otp: lsb must be 0..31")
+        otp_bit = word * 32 + lsb
+        for r in range(reps):
+            for k in range(count):
+                bit = otp_bit + r * rep_bit + k * otp_width
+                if bit % 32 + otp_width > 32:
+                    raise MapError(f"{where}.otp: value {k} of repetition {r} "
+                                   "crosses an OTP word")
+                ctx.used_words.add(bit // 32)
+        if otp_bit > MAX_U16:
+            raise MapError(f"{where}.otp: bit position out of range")
+        mode = o.get("mode", "always")
+        if mode not in SEQ_MODES:
+            raise MapError(f"{where}.otp: unknown mode {mode!r}")
+        flags = [SEQ_MODES[mode]]
+        group = _num(o.get("group", 0), f"{where}.otp.group")
+        if mode == "select" and o.get("nonzero") and value == 0:
+            raise MapError(f"{where}: the default value must be non-zero")
+        if o.get("nonzero"):
+            flags.append("AST_SEQ_NONZERO")
+    if not 0 <= group < MAX_GROUPS:
+        raise MapError(f"{where}: group must be < {MAX_GROUPS}")
+    if flags[0] != "AST_SEQ_GROUP_NONE" and group in ctx.reserved_groups:
+        raise MapError(f"{where}: group {group} is used by the patch entries")
+    if group:
+        flags.append(f"({group} << AST_SEQ_GROUP_SHIFT)")
+
+    op_field = SEQ_OPS[name]
+    if window:
+        op_field += f" | ({window} << AST_SEQ_WINDOW_SHIFT)"
+    return ("  {{{op}, {flags}, {count}, {otp_width}, {otp_bit}, {addr}, "
+            "{stride}, {poll}, {mask}, {value}}},").format(
+                op=op_field, flags=" | ".join(flags), count=count,
+                otp_width=otp_width, otp_bit=otp_bit, addr=hex(addr),
+                stride=hex(stride), poll=poll,
+                mask=hex(0 if mask == 0xffffffff else mask), value=hex(value))
+
+
+def _seq_ops(items: list, where: str, ctx: _SeqCtx) -> tuple:
+    """Encodes a sequence; a `repeat` block becomes a repeat op followed by
+    the ops of its body."""
+    entries = []
+    for i, item in enumerate(items):
+        w = f"{where}[{i}]"
+        if "repeat" not in item:
+            entries.append(_seq_entry(item, w, ctx))
+            continue
+        rep = item["repeat"]
+        reps = _num(rep["count"], f"{w}.repeat.count")
+        if not 1 <= reps <= MAX_SEQ_COUNT:
+            raise MapError(f"{w}: repeat count must be 1..{MAX_SEQ_COUNT}")
+        rep_addr = _num(rep.get("addr_stride", 0), f"{w}.repeat.addr_stride")
+        rep_bit = _num(rep.get("otp_bit_stride", 0),
+                       f"{w}.repeat.otp_bit_stride")
+        if rep_addr % 4 or rep_addr > MAX_U16 or rep_bit > MAX_U16:
+            raise MapError(f"{w}: repeat strides out of range")
+        body = item["ops"]
+        if not body or any("repeat" in b for b in body):
+            raise MapError(f"{w}: a repeat block needs ops and cannot nest")
+        entries.append(("  {{AST_SEQ_OP_REPEAT, AST_SEQ_GROUP_NONE, {reps}, 0, "
+                        "{bit}, {addr}, 0x0, 0, 0x0, {n}}},").format(
+                            reps=reps, bit=rep_bit, addr=hex(rep_addr),
+                            n=hex(len(body))))
+        for k, op in enumerate(body):
+            entries.append(_seq_entry(op, f"{w}.ops[{k}]", ctx, reps,
+                                      rep_addr, rep_bit))
+    if len(entries) > MAX_SEQ_COUNT:
+        raise MapError(f"{where}: too many ops")
+    if not entries:
+        return 0, "  /* none */"
+    return len(entries), " \\\n".join(entries)
+
+
+def _generate_seq(seq: dict, cpu_mhz: int, used_words: set,
+                  reserved_groups: set) -> str:
+    windows = seq["windows"]
+    if not windows or not all(isinstance(w, str) and w.isidentifier()
+                              for w in windows):
+        raise MapError("seq.windows: expected base address macro names")
+    if len(windows) > MAX_SEQ_WINDOWS:
+        raise MapError(f"seq.windows: at most {MAX_SEQ_WINDOWS} windows")
+    br = seq["bridge"]
+    nums = {k: _num(br[k], f"seq.bridge.{k}")
+            for k in ("intr_state", "ctrl", "addr", "wdata", "rdata",
+                      "status", "ctrl_read", "ctrl_write", "done_bit",
+                      "status_err_mask", "timeout_us")}
+    if not 0 <= nums["done_bit"] < 32:
+        raise MapError("seq.bridge.done_bit must be 0..31")
+    ctx = _SeqCtx(len(windows), cpu_mhz, used_words, reserved_groups)
+    apply_count, apply_ops = _seq_ops(seq.get("apply", []), "seq.apply", ctx)
+    check_count, check_ops = _seq_ops(seq.get("check", []), "seq.check", ctx)
+    return SEQ_TPL.format(
+        poll_unit=SEQ_POLL_UNIT_US * cpu_mhz,
+        br_intr_state=hex(nums["intr_state"]),
+        br_ctrl=hex(nums["ctrl"]),
+        br_addr=hex(nums["addr"]),
+        br_wdata=hex(nums["wdata"]),
+        br_rdata=hex(nums["rdata"]),
+        br_status=hex(nums["status"]),
+        br_ctrl_read=hex(nums["ctrl_read"]),
+        br_ctrl_write=hex(nums["ctrl_write"]),
+        br_done_bit=nums["done_bit"],
+        br_err_mask=hex(nums["status_err_mask"]),
+        br_timeout=nums["timeout_us"] * cpu_mhz,
+        window_count=len(windows),
+        all_windows=" && ".join(f"defined({w})" for w in windows),
+        any_window=" || ".join(f"defined({w})" for w in windows),
+        window_bases=", ".join(windows),
+        apply_count=apply_count,
+        apply_ops=apply_ops,
+        check_count=check_count,
+        check_ops=check_ops,
+    )
 
 
 def _field_mask(width: int) -> int:
@@ -252,9 +543,17 @@ def generate(cfg: dict) -> str:
                                              value=hex(fw["value"]),
                                              mask=hex(fw["mask"]))
 
+    seq_text = ""
+    seq_words = set()
+    if "seq" in cfg:
+        patch_groups = set(range(patch["first_group"], patch["first_group"] + 4))
+        seq_text = _generate_seq(cfg["seq"], cpu_mhz, seq_words, patch_groups)
+    if cfg["group_valid_word"] in seq_words:
+        raise MapError("seq: the group valid word must not hold values")
+
     max_word = max(f["otp_word"]
                    for f in fields + early_fields + [rng_check])
-    max_word = max(max_word, cfg["group_valid_word"])
+    max_word = max(max_word, cfg["group_valid_word"], *seq_words)
 
     e0, e1 = early_fields
     return HEADER_TPL.format(
@@ -289,6 +588,7 @@ def generate(cfg: dict) -> str:
         deny_lo=hex(deny_lo),
         deny_hi=hex(deny_hi),
         final_write=final_write,
+        seq=seq_text,
     )
 
 

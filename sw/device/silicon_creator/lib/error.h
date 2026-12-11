@@ -165,6 +165,9 @@ enum module_ {
   X(kErrorAstInitNotDone,             ERROR_(1, kModuleAst, kInternal)), \
   X(kErrorAstFinalWriteNotCommitted,  ERROR_(2, kModuleAst, kInternal)), \
   X(kErrorAstTrimMismatch,            ERROR_(3, kModuleAst, kInternal)), \
+  X(kErrorAstSeqOtp,                  ERROR_(4, kModuleAst, kInternal)), \
+  X(kErrorAstSeqBridge,               ERROR_(5, kModuleAst, kInternal)), \
+  X(kErrorAstSeqCheck,                ERROR_(6, kModuleAst, kInternal)), \
   \
   X(kErrorRstmgrBadInit,              ERROR_(1, kModuleRstmgr, kInternal)), \
   \
