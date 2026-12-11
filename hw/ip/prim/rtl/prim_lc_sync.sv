@@ -22,7 +22,14 @@ module prim_lc_sync #(
   parameter bit AsyncOn = 1,
   // 0: reset value is lc_ctrl_pkg::Off
   // 1: reset value is lc_ctrl_pkg::On
-  parameter bit ResetValueIsOn = 0
+  parameter bit ResetValueIsOn = 0,
+  // The bits are synchronized independently, so the output can be invalid for one cycle during a
+  // transition.
+  // If set to 1, a third flop stage is added and the output is lc_ctrl_pkg::Off while the last two
+  // samples differ or the sampled value is invalid.
+  // Only use this for signals where all values other than On are interpreted as Off.
+  // It must not be used for ESCALATE_EN and HW_DEBUG_CLR, and it requires AsyncOn.
+  parameter bit StabilityCheck = 0
 ) (
   input                                       clk_i,
   input                                       rst_ni,
@@ -34,9 +41,12 @@ module prim_lc_sync #(
                                                                   lc_ctrl_pkg::Off;
 
   `ASSERT_INIT(NumCopiesMustBeGreaterZero_A, NumCopies > 0)
+  `ASSERT_INIT(StabilityCheckNeedsAsyncOn_A, !StabilityCheck || AsyncOn)
+  `ASSERT_INIT(StabilityCheckNeedsResetOff_A, !StabilityCheck || !ResetValueIsOn)
 
   logic [lc_ctrl_pkg::TxWidth-1:0] lc_en;
   if (AsyncOn) begin : gen_flops
+    logic [lc_ctrl_pkg::TxWidth-1:0] lc_en_sync;
     prim_flop_2sync #(
       .Width(lc_ctrl_pkg::TxWidth),
       .ResetValue(lc_ctrl_pkg::TxWidth'(LcResetValue))
@@ -44,8 +54,34 @@ module prim_lc_sync #(
       .clk_i,
       .rst_ni,
       .d_i(lc_en_i),
-      .q_o(lc_en)
+      .q_o(lc_en_sync)
     );
+
+    if (StabilityCheck) begin : gen_stable_chks
+      logic [lc_ctrl_pkg::TxWidth-1:0] lc_en_q;
+      prim_flop #(
+        .Width(lc_ctrl_pkg::TxWidth),
+        .ResetValue(lc_ctrl_pkg::TxWidth'(LcResetValue))
+      ) u_prim_flop_3rd_stage (
+        .clk_i,
+        .rst_ni,
+        .d_i(lc_en_sync),
+        .q_o(lc_en_q)
+      );
+
+      logic unstable;
+      assign unstable = (lc_en_sync != lc_en_q) ||
+                        lc_ctrl_pkg::lc_tx_test_invalid(lc_ctrl_pkg::lc_tx_t'(lc_en_q));
+      assign lc_en = unstable ? lc_ctrl_pkg::TxWidth'(lc_ctrl_pkg::Off) : lc_en_q;
+
+`ifdef INC_ASSERT
+      `ASSERT(OutputValid_A, lc_en_o inside {{NumCopies{lc_ctrl_pkg::On}},
+                                             {NumCopies{lc_ctrl_pkg::Off}}})
+      `ASSERT(OutputOffIfUnstable_A, unstable |-> lc_en_o == {NumCopies{lc_ctrl_pkg::Off}})
+`endif
+    end else begin : gen_no_stable_chks
+      assign lc_en = lc_en_sync;
+    end
 
 // Note regarding SVA below:
 //
@@ -67,9 +103,18 @@ module prim_lc_sync #(
       always_ff @(posedge clk_i) begin
         lc_en_in_sva_q <= lc_en_i;
       end
-    `ASSERT(OutputDelay_A,
-            rst_ni |-> ##3 lc_en_o == {NumCopies{$past(lc_en_in_sva_q, 2)}} ||
-                           ($past(lc_en_in_sva_q, 2) != $past(lc_en_in_sva_q, 1)))
+    if (StabilityCheck) begin : gen_stable_delay_sva
+      // The output is Off or the input one cycle later than without the stability check.
+      // The older value covers the extra delay of the CDC instrumentation.
+      `ASSERT(OutputDelay_A,
+              rst_ni |-> ##4 lc_en_o == {NumCopies{lc_ctrl_pkg::Off}} ||
+                             lc_en_o == {NumCopies{$past(lc_en_in_sva_q, 2)}} ||
+                             lc_en_o == {NumCopies{$past(lc_en_in_sva_q, 3)}})
+    end else begin : gen_delay_sva
+      `ASSERT(OutputDelay_A,
+              rst_ni |-> ##3 lc_en_o == {NumCopies{$past(lc_en_in_sva_q, 2)}} ||
+                             ($past(lc_en_in_sva_q, 2) != $past(lc_en_in_sva_q, 1)))
+    end
 `endif
   end else begin : gen_no_flops
     //VCS coverage off
