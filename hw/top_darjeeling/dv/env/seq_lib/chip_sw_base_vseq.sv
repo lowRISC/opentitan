@@ -47,6 +47,7 @@ class chip_sw_base_vseq extends chip_base_vseq;
   // with an asynchronous request for an assertion, in which case the task may be disabled by
   // clearing `cfg.monitor_internal_reqests` or by overriding this virtual task.
   virtual task extend_internal_reset_requests();
+    bit acked_while_req = 1'b0;
     forever begin
       // Await the report of an internal reset request from the power manager.
       if (cfg.chip_vif.aon_clk_por_rst_if.rst_n === 1'b1) begin
@@ -57,8 +58,17 @@ class chip_sw_base_vseq extends chip_base_vseq;
         if (cfg.chip_vif.signal_probe_pwrmgr_light_reset_req(
               .kind(dv_utils_pkg::SignalProbeSample))) begin
           apply_soc_reset_ack();
+          acked_while_req = 1'b1;
+        end else if (acked_while_req) begin
+          // The power manager re-arms its wait for the acknowledgment while the request is high.
+          // Acknowledge once more after the request drops, so that the wait cannot outlast it.
+          apply_soc_reset_ack();
+          // A new request may rise as this pulse ends and be gone again by the next sample.
+          acked_while_req = cfg.chip_vif.signal_probe_pwrmgr_light_reset_req(
+              .kind(dv_utils_pkg::SignalProbeSample));
         end
       end else begin
+        acked_while_req = 1'b0;
         @(posedge cfg.chip_vif.aon_clk_por_rst_if.rst_n);
       end
     end
