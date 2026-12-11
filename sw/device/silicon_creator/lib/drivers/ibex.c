@@ -88,15 +88,16 @@ bool ibex_addr_remap_is_enabled(size_t slot) {
 static bool remap_verify(uint32_t reg_matching, uint32_t reg_remap,
                          uint32_t matching_addr, uint32_t remap_addr,
                          size_t size) {
-  /* Check that matching register is non-zero
-   * (otherwise the NAPOT formula below does not work) */
-  if (reg_matching == 0) {
+  /* Reject the reset value (zero) and an all-ones register, for which the
+   * shift below would be undefined. A window covering the whole address
+   * space decodes to size zero and fails the range check below. */
+  if (reg_matching == 0 || reg_matching == UINT32_MAX) {
     return false;
   }
 
-  /* decode NAPOT encoding */
+  /* decode NAPOT encoding: N trailing ones select 2^(N+1) bytes */
   uint32_t reg_matching_size =
-      1 << bitfield_count_trailing_zeroes32(~reg_matching);
+      2u << bitfield_count_trailing_zeroes32(~reg_matching);
   uint32_t reg_matching_addr = reg_matching & ~(reg_matching_size - 1);
 
   /* Check that the matching address is within the remap range */
@@ -111,8 +112,10 @@ static bool remap_verify(uint32_t reg_matching, uint32_t reg_remap,
     return false;
   }
 
-  /* Check that remapping offset is identical */
-  if (remap_addr - matching_addr != reg_remap - reg_matching_addr) {
+  /* Check that remapping offset is identical. The hardware uses only the remap
+   * bits above the window. */
+  if (remap_addr - matching_addr !=
+      (reg_remap & ~(reg_matching_size - 1)) - reg_matching_addr) {
     return false;
   }
 
