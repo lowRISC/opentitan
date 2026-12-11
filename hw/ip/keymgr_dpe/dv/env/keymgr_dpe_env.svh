@@ -17,10 +17,8 @@ class keymgr_dpe_env extends cip_base_env #(
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
 
-    // create m_kmac_agent and set config object
+    // create m_kmac_agent.
     m_kmac_agent = kmac_app_device_agent::type_id::create("m_kmac_agent", this);
-    uvm_config_db#(kmac_app_agent_cfg)::set(this, "m_kmac_agent", "cfg", cfg.m_kmac_agent_cfg);
-    cfg.m_kmac_agent_cfg.en_cov = cfg.en_cov;
     if (!uvm_config_db#(keymgr_dpe_vif)::get(this, "", "keymgr_dpe_vif", cfg.keymgr_dpe_vif)) begin
       `uvm_fatal(`gfn, "failed to get keymgr_dpe_vif from uvm_config_db")
     end
@@ -29,6 +27,10 @@ class keymgr_dpe_env extends cip_base_env #(
                                                          cfg.keymgr_dpe_ctrl_vif)) begin
       `uvm_fatal(get_full_name(), "Could not get keymgr_dpe_ctrl_vif from uvm_config_db.")
     end
+
+    // Set the config object for the KMAC agent directly. The config object is constructed in the
+    // keymgr_dpe_env_cfg::new() call.
+    m_kmac_agent.cfg = cfg.m_kmac_agent_cfg;
 
     // For vertical reuse, the interfaces that carry the request/response ports should live in the
     // top-level wrapper interface (keymgr_dpe_if). tb.sv sets only keymgr_dpe_if in the config DB;
