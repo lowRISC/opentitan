@@ -16,17 +16,26 @@ extern "C" {
 
 enum {
   /**
-   * Size of a ML-DSA-87 public key.
+   * Size of an ML-DSA-87 public key in bytes and 32-bit words.
    */
   kSigverifyMldsa87PkBytes = 2592,
   kSigverifyMldsa87PkWords = kSigverifyMldsa87PkBytes / sizeof(uint32_t),
+
   /**
-   * Size of a ML-DSA-87 signature. It is stored zero-padded to a whole number
-   * of words.
+   * Size of an ML-DSA-87 signature. Stored zero-padded to a whole number of
+   * 32-bit words (4,628 bytes).
    */
   kSigverifyMldsa87SigBytes = 4627,
   kSigverifyMldsa87SigWords =
       (kSigverifyMldsa87SigBytes + sizeof(uint32_t) - 1) / sizeof(uint32_t),
+
+  /** Size of `c_tilde` in bytes and 32-bit words. */
+  kMldsa87CTildeBytes = 64,
+  kMldsa87CTildeWords = kMldsa87CTildeBytes / sizeof(uint32_t),
+
+  /** Size of intermediate hashes `mu` and `tr` in 32-bit words (64 bytes). */
+  kMldsa87MuWords = 16,
+  kMldsa87TrWords = 16,
 };
 
 /**
@@ -51,6 +60,9 @@ typedef struct sigverify_mldsa87_signature {
 typedef struct sigverify_mldsa87_key {
   uint32_t data[kSigverifyMldsa87PkWords];
 } sigverify_mldsa87_key_t;
+
+OT_ASSERT_SIZE(sigverify_mldsa87_key_t, 2592);
+OT_ASSERT_SIZE(sigverify_mldsa87_signature_t, 4628);
 
 #ifdef __cplusplus
 }  // extern "C"

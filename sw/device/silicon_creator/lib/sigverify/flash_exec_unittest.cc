@@ -4,11 +4,17 @@
 
 #include "sw/device/silicon_creator/lib/sigverify/flash_exec.h"
 
+#include "sw/device/silicon_creator/lib/sigverify/ecdsa_p256_verify.h"
+#include "sw/device/silicon_creator/lib/sigverify/mldsa_verify.h"
 #include "sw/device/silicon_creator/lib/sigverify/rsa_verify.h"
 #include "sw/device/silicon_creator/lib/sigverify/spx_verify.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
 #include "hw/top/flash_ctrl_regs.h"
+
+static_assert((kSigverifyEcdsaSuccess ^ kSigverifyMldsaSuccess) ==
+                  kSigverifyFlashExec,
+              "ECDSA and ML-DSA success tokens must XOR to flash_exec.");
 
 namespace flash_exec_unittest {
 namespace {
@@ -17,6 +23,9 @@ TEST(FlashExec, MagicValues) {
   EXPECT_EQ(kSigverifyFlashExec, FLASH_CTRL_PARAM_EXEC_EN);
   EXPECT_EQ(kSigverifyRsaSuccess ^ kSigverifySpxSuccess,
             FLASH_CTRL_PARAM_EXEC_EN);
+  EXPECT_EQ(kSigverifyEcdsaSuccess ^ kSigverifyMldsaSuccess,
+            FLASH_CTRL_PARAM_EXEC_EN);
+  EXPECT_EQ(kSigverifyMldsaSuccess, kSigverifySpxSuccess);
   EXPECT_EQ(kSigverifySpxDisabledOtp, kSigverifySpxSuccess);
 }
 
