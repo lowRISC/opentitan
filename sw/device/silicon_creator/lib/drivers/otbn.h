@@ -255,6 +255,25 @@ rom_error_t sc_otbn_dmem_write_public(size_t num_words, const uint32_t *src,
                                       sc_otbn_addr_t dest);
 
 /**
+ * Sets `num_words` consecutive 32-bit words in OTBN's data memory to `value`.
+ *
+ * Performs linear MMIO store transfers and verifies written data integrity
+ * using the hardware LOAD_CHECKSUM register.
+ *
+ * Preconditions: OTBN must be idle (not executing, wiping, or locked), and
+ * `dest` must be 4-byte aligned (rejected with `kErrorOtbnBadOffsetLen`
+ * otherwise).
+ *
+ * @param num_words Number of 32b words to write.
+ * @param value Value to write to each word.
+ * @param dest 4-byte-aligned address of the destination in OTBN's data memory.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sc_otbn_dmem_set(size_t num_words, uint32_t value,
+                             sc_otbn_addr_t dest);
+
+/**
  * Copies data from OTBN's data memory to CPU memory.
  *
  * @param num_words The number of 32b words to copy.
@@ -322,6 +341,19 @@ rom_error_t sc_otbn_busy_wait_for_done(void);
  */
 OT_WARN_UNUSED_RESULT
 uint32_t sc_otbn_instruction_count_get(void);
+
+/**
+ * Read OTBN's error bits register.
+ *
+ * Hardware latches `OTBN_ERR_BITS` only when core execution finishes
+ * (`done_core`); memory wipes (`SEC_WIPE_DMEM` / `SEC_WIPE_IMEM`) and fatal
+ * idle-time locks do not update it. This driver writes 0 to clear any stale
+ * recoverable error bits before issuing the next OTBN command while idle.
+ *
+ * @return The raw value of `OTBN_ERR_BITS`.
+ */
+OT_WARN_UNUSED_RESULT
+uint32_t sc_otbn_err_bits_get(void);
 
 /**
  * Wipe IMEM securely.

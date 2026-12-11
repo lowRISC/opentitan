@@ -174,6 +174,43 @@ rom_error_t sc_otbn_dmem_write_public(size_t num_words, const uint32_t *src,
                               src, num_words);
 }
 
+rom_error_t sc_otbn_dmem_set(size_t num_words, uint32_t value,
+                             sc_otbn_addr_t dest) {
+  if ((dest & (sizeof(uint32_t) - 1)) != 0) {
+    return kErrorOtbnBadOffsetLen;
+  }
+  HARDENED_RETURN_IF_ERROR(
+      check_offset_len(dest, num_words, OTBN_DMEM_SIZE_BYTES));
+
+  const uint32_t kBase = otbn_base();
+  abs_mmio_write32(kBase + OTBN_LOAD_CHECKSUM_REG_OFFSET, 0);
+
+  uint32_t ctx;
+  crc32_init(&ctx);
+
+  uint32_t i = 0, r = (uint32_t)num_words - 1;
+  for (; launder32(i) < num_words && launder32(r) < num_words; ++i, --r) {
+    size_t idx_word = i * sizeof(uint32_t);
+    abs_mmio_write32(kBase + OTBN_DMEM_REG_OFFSET + dest + idx_word, value);
+
+    uint32_t offset = ((dest + idx_word) >> 2) & 0x7FFF;
+    crc32_add32(&ctx, value);
+    crc32_add8(&ctx, (uint8_t)offset);
+    crc32_add8(&ctx, (uint8_t)(offset >> 8));
+    HARDENED_CHECK_LT(i, num_words);
+  }
+  HARDENED_CHECK_EQ(i, num_words);
+  HARDENED_CHECK_EQ(r, UINT32_MAX);
+
+  uint32_t checksum_expected = crc32_finish(&ctx);
+  uint32_t checksum = abs_mmio_read32(kBase + OTBN_LOAD_CHECKSUM_REG_OFFSET);
+  if (launder32(checksum) != checksum_expected) {
+    return kErrorOtbnBadChecksum;
+  }
+  HARDENED_CHECK_EQ(checksum, checksum_expected);
+  return kErrorOk;
+}
+
 rom_error_t sc_otbn_dmem_read(size_t num_words, sc_otbn_addr_t src,
                               uint32_t *dest) {
   HARDENED_RETURN_IF_ERROR(
@@ -198,6 +235,10 @@ rom_error_t sc_otbn_dmem_read(size_t num_words, sc_otbn_addr_t src,
  * @return Result of the operation.
  */
 static void sc_otbn_cmd_start(sc_otbn_cmd_t cmd) {
+  // Clear any stale recoverable error bits while OTBN is idle so commands that
+  // do not pulse `done_core` (`SEC_WIPE_DMEM` / `SEC_WIPE_IMEM`) cannot trip on
+  // a prior execution's `OTBN_ERR_BITS`.
+  abs_mmio_write32(otbn_base() + OTBN_ERR_BITS_REG_OFFSET, 0);
   abs_mmio_write32(otbn_base() + OTBN_INTR_STATE_REG_OFFSET, kIntrStateDone);
   abs_mmio_write32(otbn_base() + OTBN_CMD_REG_OFFSET, cmd);
 }
@@ -221,7 +262,7 @@ static rom_error_t sc_otbn_cmd_finish(rom_error_t error) {
   abs_mmio_write32(otbn_base() + OTBN_INTR_STATE_REG_OFFSET, kIntrStateDone);
 
   // Error bits register should be 0 (no errors).
-  uint32_t err_bits = abs_mmio_read32(otbn_base() + OTBN_ERR_BITS_REG_OFFSET);
+  uint32_t err_bits = sc_otbn_err_bits_get();
   res ^= err_bits;
 
   // Status should be kScOtbnStatusIdle; OTBN can also issue a done interrupt
@@ -270,6 +311,10 @@ rom_error_t sc_otbn_execute(void) {
 
 uint32_t sc_otbn_instruction_count_get(void) {
   return abs_mmio_read32(otbn_base() + OTBN_INSN_CNT_REG_OFFSET);
+}
+
+uint32_t sc_otbn_err_bits_get(void) {
+  return abs_mmio_read32(otbn_base() + OTBN_ERR_BITS_REG_OFFSET);
 }
 
 rom_error_t sc_otbn_imem_sec_wipe(void) {
