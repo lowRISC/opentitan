@@ -438,47 +438,23 @@ set_multicycle_path -hold -end 1 -from [get_clocks SPI_TPM_CLK] \
     -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
         [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
-# Remove paths originating from flash logic.
-set_false_path -from [get_clocks SPI_TPM_IN_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/data_valid_i]]]
-set_false_path -from [get_clocks SPI_TPM_IN_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/data_i*]]]
-set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/s_o*]]]
-set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/s_en_o*]]]
-set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_pipe_stg1/q_o*]]]
-set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_en_pipe_stg1/q_o*]]]
-set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_pipe_stg2/q_o*]]]
-set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
-    -to [get_ports ${SPI_DEV_DATA_PORTS}] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-               [get_nets -segments -of_objects \
-                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_en_pipe_stg2/q_o*]]]
+# Remove paths originating from flash logic. Entries are {launch clock, spi_device pin}.
+foreach {clk pin} {
+  SPI_TPM_IN_CLK  u_p2s/data_valid_i
+  SPI_TPM_IN_CLK  u_p2s/data_i*
+  SPI_TPM_OUT_CLK u_p2s/s_o*
+  SPI_TPM_OUT_CLK u_p2s/s_en_o*
+  SPI_TPM_OUT_CLK u_read_pipe_stg1/q_o*
+  SPI_TPM_OUT_CLK u_read_en_pipe_stg1/q_o*
+  SPI_TPM_OUT_CLK u_read_pipe_stg2/q_o*
+  SPI_TPM_OUT_CLK u_read_en_pipe_stg2/q_o*
+} {
+  set_false_path -from [get_clocks ${clk}] \
+      -to [get_ports ${SPI_DEV_DATA_PORTS}] \
+      -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
+                 [get_nets -segments -of_objects \
+                   [get_pins ${SPI_DEVICE_INSTANCE}/${pin}]]]
+}
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -907,16 +883,15 @@ set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CSB_CLK] \
 # Alex Williams SPI_TPM constraints
 set_false_path -from [get_clocks SPI_TPM_CLK] -through [get_pins -leaf -filter "@pin_direction == out" -of_objects [get_nets -segments -of_objects  [get_pins ${SPI_DEVICE_INSTANCE}/u_s2p/data_valid_o]]]
 set_false_path -from [get_clocks SPI_TPM_CLK] -through [get_pins -leaf -filter "@pin_direction == out" -of_objects [get_nets -segments -of_objects [get_pins ${SPI_DEVICE_INSTANCE}/u_s2p/data_o*]]]
- set_false_path -from [get_clocks SPI_TPM_CLK] -to [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/*]]
+set_false_path -from [get_clocks SPI_TPM_CLK] -to [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/*]]
 
 #leonids updated based on interaction with Alex
 set_multicycle_path -setup 2 -from [get_ports ${TPM_CSB_PORT}]     -to [get_clocks SPI_TPM_CLK]
 set_multicycle_path -hold -end 1 -from [get_ports ${TPM_CSB_PORT}] -to [get_clocks SPI_TPM_CLK]
 
-
-set_false_path -from [get_clocks SPI_DEV_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
-set_false_path -from [get_clocks SPI_DEV_HC_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
-set_false_path -from [get_clocks SPI_HOST_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -from [get_clocks SPI_DEV_CLK]           -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -from [get_clocks SPI_DEV_HC_CLK]        -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -from [get_clocks SPI_HOST_CLK]          -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
 set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*] ; #leonids updated based on interaction with Alex
 
 set_false_path -from SPI_HOST_D* -to SPI_HOST_D*
@@ -1025,54 +1000,25 @@ set_multicycle_path -hold -end 1 \
 # earlgrey_asic_io.sdc.
 
 # For SPI_HOST1, I/O timing is only closed on pads IOB0, IOB1, IOB2, IOB3, IOB4, and IOB6 (see below for details).
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA0
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA1
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA2
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA3
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA4
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA5
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA6
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA7
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOA8
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOB10
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOB11
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOB12
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOB5
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOB7
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOB8
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOB9
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC0
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC1
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC10
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC11
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC12
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC2
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC3
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC4
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC5
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC6
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC7
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC8
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOC9
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR0
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR10
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR11
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR12
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR13
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR2
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR3
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR4
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR5
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR6
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -to IOR7
+set SPI_HOST1_CELLS [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"]
 
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB0 -to IO_CLK
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB1 -to IO_CLK
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB2 -to IO_CLK
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB4 -to IO_CLK
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB6 -to IO_CLK
-set_false_path  -from IO_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOR1 -to IO_CLK
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOR1 -to IO_CLK
+# Ports SPI_HOST1 is never timed to.
+set SPI_HOST1_UNTIMED_PORTS {
+    IOA0 IOA1 IOA2 IOA3 IOA4 IOA5 IOA6 IOA7
+    IOA8 IOB10 IOB11 IOB12 IOB5 IOB7 IOB8 IOB9
+    IOC0 IOC1 IOC10 IOC11 IOC12 IOC2 IOC3 IOC4
+    IOC5 IOC6 IOC7 IOC8 IOC9 IOR0 IOR10 IOR11
+    IOR12 IOR13 IOR2 IOR3 IOR4 IOR5 IOR6 IOR7
+}
+set_false_path -from [get_clocks IO_CLK] -through ${SPI_HOST1_CELLS} \
+    -to [get_ports ${SPI_HOST1_UNTIMED_PORTS}]
+
+# Loopback through the pads SPI_HOST1 does drive.
+set SPI_HOST1_LOOPBACK_PORTS {IOB0 IOB1 IOB2 IOB4 IOB6 IOR1}
+set_false_path -from [get_clocks IO_CLK] -through ${SPI_HOST1_CELLS} \
+    -through [get_ports ${SPI_HOST1_LOOPBACK_PORTS}] -to [get_clocks IO_CLK]
+set_false_path -from [get_clocks SPI_HOST1_INTERNAL_CLK] -through ${SPI_HOST1_CELLS} \
+    -through [get_ports IOR1] -to [get_clocks IO_CLK]
 
 ## begin: SPI Host 1 constraints for PrimeTime
 
@@ -1081,139 +1027,29 @@ set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -
 ########################################
 # Note that these set_case_analysis and set_false_path constraints have not been used for synthesis but as PrimeTime waivers only.
 if { $synopsys_program_name eq "pt_shell"  } {
-# SPI_HOST1 CSB0 (MioOut 93 -> mux sel 96) drives IOB0 (MIO pad 21):
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[0]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[1]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[2]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[3]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[4]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[5]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[6]
+    # Pin the SPI_HOST1 pads like the SPI pads (see "SPI pinmux" below): select the SPI_HOST1
+    # function in both directions, take the functional branch of the sleep mux and turn off the pad
+    # attributes that make the paths non-unate.
+    # Entries are {peripheral_input peripheral_output mio_pad}, keep the list below as
+    # {-                MioOutSpiHost1Csb0 MioPadIob0}
+    # {MioInSpiHost1Sd0 MioOutSpiHost1Sd0  MioPadIob1}
+    # {MioInSpiHost1Sd1 MioOutSpiHost1Sd1  MioPadIob2}
+    # {-                MioOutSpiHost1Sck  MioPadIob3}
+    # {MioInSpiHost1Sd2 MioOutSpiHost1Sd2  MioPadIob4}
+    # {MioInSpiHost1Sd3 MioOutSpiHost1Sd3  MioPadIob6}
+    set SPI_HOST1_PINMUX {
+        { -  93 21}
+        { 4   4 22}
+        { 5   5 23}
+        { -  92 24}
+        { 6   6 25}
+        { 7   7 27}
+    }
+    sdc_pinmux_case_analysis ${PINMUX_INSTANCE} ${SPI_HOST1_PINMUX}
+    sdc_summary spi_host1_pinmux
 
-# SPI_HOST1 SD0 (MioOut 4 -> mux sel 7) drives IOB1 (MIO pad 22):
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[0]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[1]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[2]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[3]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[5]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[6]
-
-# IOB1 (MIO pad 22 -> mux sel 24) drives SPI_HOST1 SD0 (MioIn 4):
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[0]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[1]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[3]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[5]
-
-# SPI_HOST1 SD1 (MioOut 5 -> mux sel 8) drives IOB2 (MIO pad 23):
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[0]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[1]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[3]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[5]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[6]
-
-# IOB2 (MIO pad 23 -> mux sel 25) drives SPI_HOST1 SD1 (MioIn 5):
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[0]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[1]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[3]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[5]
-
-# SPI_HOST1 SD2 (MioOut 6 -> mux sel 9) drives IOB4 (MIO pad 25):
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[0]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[1]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[3]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[5]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[6]
-
-# IOB4 (MIO pad 25 -> mux sel 27) drives SPI_HOST1 SD2 (MioIn 6):
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[0]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[1]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[3]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[5]
-
-# SPI_HOST1 SD3 (MioOut 7 -> mux sel 10) drives IOB6 (MIO pad 27):
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[0]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[1]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[3]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[5]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[6]
-
-# IOB6 (MIO pad 27 -> mux sel 29) drives SPI_HOST1 SD3 (MioIn 7):
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[0]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[1]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[3]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[5]
-
-# SPI_HOST1 SCK (MioOut 92 -> mux sel 95) drives IOB3 (MIO pad 24):
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[0]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[1]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[2]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[3]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[4]
-set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[5]
-set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[6]
-
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB0 -to IO_CLK
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB1 -to IO_CLK
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB2 -to IO_CLK
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB4 -to IO_CLK
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB6 -to IO_CLK
-
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA0
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA1
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA2
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA3
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA4
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA5
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA6
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA7
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOA8
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOB10
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOB11
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOB12
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOB5
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOB7
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOB8
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOB9
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC0
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC1
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC10
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC11
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC12
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC2
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC3
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC4
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC5
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC6
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC7
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC8
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOC9
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR0
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR10
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR11
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR12
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR13
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR2
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR3
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR4
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR5
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR6
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR7
-set_false_path  -from SPI_HOST1_INTERNAL_CLK -to   IOR1
+    set_false_path -from SPI_HOST1_INTERNAL_CLK -through ${SPI_HOST1_CELLS} -through ${SPI_HOST1_DATA_PORTS} -to IO_CLK
+    set_false_path -from SPI_HOST1_INTERNAL_CLK -to [concat ${SPI_HOST1_UNTIMED_PORTS} IOR1]
 }
 ## end: SPI Host 1 constraints for PrimeTime
 
@@ -1222,24 +1058,17 @@ set_false_path -from [get_clocks SPI*] -through [get_cells -hierarchical -filter
 
 #leonids 06Jul24 updated based on interaction with Alex
 # For the false clock-gating check, we could try something like this to remove the CSB "clock" from the analysis:
-set_sense -stop_propagation  \
-    -clocks SPI_DEV_CSB_CLK \
-    [get_pins -leaf \
-        -filter "@pin_direction == in and full_name =~ ${SPI_DEVICE_INSTANCE}/u_passthrough/*" \
-        -of_objects \
-            [get_nets -segments -of_objects \
-                [get_pins ${SPI_DEVICE_INSTANCE}/u_passthrough/rst_ni] \
-            ] \
-    ]
-set_sense -stop_propagation  \
-    -clocks SPI_DEV_*PASS_CSB_CLK \
-    [get_pins -leaf \
-        -filter "@pin_direction == in and full_name =~ ${SPI_DEVICE_INSTANCE}/u_passthrough/*" \
-        -of_objects \
-            [get_nets -segments -of_objects \
-                [get_pins ${SPI_DEVICE_INSTANCE}/u_passthrough/rst_ni] \
-            ] \
-    ]
+foreach clks {SPI_DEV_CSB_CLK SPI_DEV_*PASS_CSB_CLK} {
+  set_sense -stop_propagation  \
+      -clocks ${clks} \
+      [get_pins -leaf \
+          -filter "@pin_direction == in and full_name =~ ${SPI_DEVICE_INSTANCE}/u_passthrough/*" \
+          -of_objects \
+              [get_nets -segments -of_objects \
+                  [get_pins ${SPI_DEVICE_INSTANCE}/u_passthrough/rst_ni] \
+              ] \
+      ]
+}
 #leonids updated constraints probided by Alex do not prevent repot - Temp use of the next set_disable_clock_gating_check
 set_disable_clock_gating_check [get_cells -of_objects [gpo ${SPI_DEVICE_INSTANCE}/u_passthrough/passthrough_o_csb]]
 
