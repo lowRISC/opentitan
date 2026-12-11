@@ -9,9 +9,42 @@
 
 # This is not needed by CDC runs
 if {!$IS_CDC_RUN} {
-  # attach load and drivers to IOs to get a more realistic estimate
-  set_driving_cell -no_design_rule -lib_cell ${DRIVING_PAD} -pin ${DRIVING_PAD_PIN} [all_inputs]
-  set_load [load_of ${LOAD_PAD_LIB}/${LOAD_PAD}/${LOAD_PAD_PIN}] [all_outputs]
+  # attach load and drivers to IOs to get a more realistic estimate.
+  # The ports of chip_earlgrey_asic are pads. In this order of preference, they get:
+  # - board-level values set before this file (pad_input_transition, pad_output_load)
+  # - a pad or standard cell driver and load of the technology (input_driving_cell with
+  #   input_driving_pin, output_load_pin)
+  # - else default board-level values: 1 ns input transition and 10 pF output load
+  # Values are in library units, assumed to be ns and pF.
+  if {![info exists pad_input_transition] && ![info exists input_driving_cell]} {
+    set pad_input_transition 1.0
+  }
+  if {![info exists pad_output_load] && ![info exists output_load_pin]} {
+    set pad_output_load 10.0
+  }
+  if {[info exists pad_input_transition]} {
+    set_input_transition ${pad_input_transition} [all_inputs]
+  } else {
+    if {[info exists input_driving_pin]} {
+      set_driving_cell -no_design_rule -lib_cell ${input_driving_cell} \
+        -pin ${input_driving_pin} [all_inputs]
+    } else {
+      set_driving_cell -no_design_rule -lib_cell ${input_driving_cell} [all_inputs]
+    }
+  }
+  if {[info exists pad_output_load]} {
+    set_load ${pad_output_load} [all_outputs]
+  } else {
+    set_load [load_of ${output_load_pin}] [all_outputs]
+  }
+  # The I3C Basic specification assumes a bus capacitance of up to 50 pF on each of SCL and
+  # SDA, which is well above a typical board load. It replaces the load above on the I3C pads
+  # (I3C0 SCL/SDA = IOB11/IOB12, I3C1 SCL/SDA = IOB9/IOB10, see earlgrey_asic_i3c.sdc).
+  if {![info exists i3c_bus_load]} {
+    set i3c_bus_load 50.0
+  }
+  set I3C_BUS_PORTS {IOB9 IOB10 IOB11 IOB12}
+  set_load ${i3c_bus_load} [get_ports ${I3C_BUS_PORTS}]
 }
 
 ###################################
@@ -20,10 +53,25 @@ if {!$IS_CDC_RUN} {
 
 # This is not needed by CDC runs
 if {!$IS_CDC_RUN} {
-  # this is for architectural clock buffers, inverters and muxes
-  set_size_only -all_instances [get_cells -h *u_size_only*] true
+  # This is for architectural clock buffers, inverters and muxes. The lookups
+  # are quiet, since the pad macro only exists for the vendor pad wrappers,
+  # not the generic one.
+  set SIZE_ONLY_CELLS [get_cells -quiet -hierarchical *u_size_only*]
+  if {[llength ${SIZE_ONLY_CELLS}] > 0} {
+    set_size_only ${SIZE_ONLY_CELLS} true
+  } else {
+    puts "INFO: no *u_size_only* instances, skipping set_size_only"
+  }
   # do not touch pad cells
-  set_dont_touch [get_cells -h *u_pad_macro*]
+  if {![info exists PAD_MACRO_PATTERN]} {
+    set PAD_MACRO_PATTERN {*.u_pad}
+  }
+  set PAD_MACROS [get_cells -quiet -hierarchical ${PAD_MACRO_PATTERN}]
+  if {[llength ${PAD_MACROS}] > 0} {
+    set_dont_touch ${PAD_MACROS}
+  } else {
+    puts "INFO: no ${PAD_MACRO_PATTERN} instances, skipping set_dont_touch on pads"
+  }
 }
 
 ##################
