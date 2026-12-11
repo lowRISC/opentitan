@@ -16,3 +16,7 @@ select_coverage -toggle -module cheriot_mem_sys_core cheriot_mem_sys_lockstep
 set_fsm_arc_scoring -on
 // This external interface is alongside the DUT, outside the common DUT selection.
 select_coverage -assert -module cheriot_mem_sys_core_if
+
+// The bound functional monitors contribute their covergroups. Their procedural
+// sampling and enable logic is outside the design code coverage scope.
+deselect_coverage -betf -module cheriot_*_fcov_if...
