@@ -15,6 +15,10 @@
 # Architectural CGs #
 #####################
 
+# CDC and RDC runs set this to 1
+if {! [info exists IS_CDC_RUN]} {
+  set IS_CDC_RUN 0
+}
 # This is not needed by CDC runs
 if {!$IS_CDC_RUN} {
   # in synthesis, we treat all clock networks as ideal nets.

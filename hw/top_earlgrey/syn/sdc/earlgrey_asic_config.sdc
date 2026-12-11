@@ -35,6 +35,12 @@
 # - BUF_CLK_PIN
 #   - We need the technology dependent clock pin name of buffers. Used by SPI constraints.
 # Optional:
+# - synopsys_program_name: the Synopsys tool, several constraints differ for pt_shell, dc_shell
+#   and icc2_shell (default: dc_shell)
+# - IS_CDC_RUN: 1 skips the constraints that CDC and RDC runs do not need (default: 0)
+# - CLK_PERIOD_FACTOR, MAIN_TCK_FACTOR: overconstraining factors (defaults below)
+# - MAIN_GROUP_CLOCKS: MAIN_CLK and the clocks derived from it that are synchronous to it
+#   (default: MAIN_CLK), used by the clock groups in earlgrey_asic_cdc.sdc
 # - CHIP_SDC_DIR: directory of these files, set by chip_earlgrey_asic.sdc (default: the directory
 #   of this file), used to find the OpenTitan scripts below
 #
@@ -46,11 +52,30 @@
 puts "Applying constraints for ASIC top level"
 
 # Set default value for variables that are not predefined.
+# Several constraints differ per Synopsys tool. Without one, take the Design Compiler branches.
+# chip_earlgrey_asic.sdc sets an empty name instead, so that other tools take the generic
+# branches.
+if {! [info exists synopsys_program_name]} {
+  set synopsys_program_name "dc_shell"
+}
 if {! [info exists spec_constr]} {
   set spec_constr 1
 }
 
-set CLK_PERIOD_FACTOR $CLK_PERIOD_FACTOR ;# clock period over constraining factor
+# Clock overconstraining factor for
+# - USB_CLK
+# - IO_CLK
+# - AON_CLK
+# - JTAG_TCK
+# - AST_EXT_CLK
+if {! [info exists CLK_PERIOD_FACTOR]} {
+  set CLK_PERIOD_FACTOR 0.95
+}
+
+# Clock overconstraining for main clock
+if {! [info exists MAIN_TCK_FACTOR]} {
+  set MAIN_TCK_FACTOR 0.85
+}
 
 # Variables abstracting absolute paths
 # Note: The clock sdc part defines additional hard coded paths. Adapt when RTL changes.
@@ -71,6 +96,10 @@ set PINMUX_INSTANCE      ${PD_AON}/u_pinmux_part_primary
 set PINMUX_PARTITIONS    top_earlgrey/earlgrey_pd_*/u_pinmux_part_*
 set SPI_DEVICE_INSTANCE  ${PD_MAIN}/u_spi_device
 set SPI_HOST1_INSTANCE   ${PD_MAIN}/u_spi_host1
+
+if {! [info exists MAIN_GROUP_CLOCKS]} {
+  set MAIN_GROUP_CLOCKS {MAIN_CLK}
+}
 
 ##############################
 # Generic constraint helpers #

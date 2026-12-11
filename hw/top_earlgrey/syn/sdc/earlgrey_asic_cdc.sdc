@@ -19,14 +19,16 @@ set SPI_TPM_CLKS "SPI_TPM_CLK SPI_TPM_IN_CLK SPI_TPM_OUT_CLK"
 # note that internal CDCs that are not timed as a result of this set_clock_groups
 # directive are being checked post-route to make sure they are within spec.
 # see chip_earlgrey_asic_check_only.sdc.
-set_clock_groups -name group1 -async                                  \
-    -group [get_clocks MAIN_CLK                                     ] \
-    -group [get_clocks USB_CLK                                      ] \
+# MAIN_GROUP_CLOCKS (earlgrey_asic_config.sdc) holds MAIN_CLK and the clocks a technology adds
+# that are synchronous to it.
+set_clock_groups -name group1 -async                                     \
+    -group [get_clocks ${MAIN_GROUP_CLOCKS}                            ] \
+    -group [get_clocks USB_CLK                                         ] \
     -group [get_clocks "${SPI_DEV_CLKS} ${SPI_DEV_HC_CLKS} ${SPI_DEV_SLOW_PASS_CLKS} ${SPI_DEV_FAST_PASS_CLKS} ${SPI_TPM_CLKS}"] \
     -group [get_clocks {IO_CLK SPI_HOST_CLK SPI_HOST1_CLK SPI_HOST1_INTERNAL_CLK I3C0_SCL_INT I3C1_SCL_INT}] \
-    -group [get_clocks IO_DIV4_CLK                                  ] \
+    -group [get_clocks IO_DIV4_CLK                                     ] \
     -group [get_clocks "JTAG_TCK RV_JTAG_TCK LC_JTAG_TCK RRAM_JTAG_TCK"] \
-    -group [get_clocks AON_CLK                                      ]
+    -group [get_clocks AON_CLK                                         ]
 
 # UART loopback path can be considered to be a false path
 set_false_path -through [get_pins ${PD_MAIN}/u_uart*/cio_rx_i] -through [get_pins ${PD_MAIN}/u_uart*/cio_tx_o]
