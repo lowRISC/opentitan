@@ -116,6 +116,41 @@
       uvm_test_seq: cheriot_mem_sys_bitmap_boundaries_vseq
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
     }
+    {
+      name: cheriot_mem_sys_tbre_sweep
+      uvm_test_seq: cheriot_mem_sys_tbre_sweep_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
+    }
+    {
+      name: cheriot_mem_sys_tbre_base_decode
+      uvm_test_seq: cheriot_mem_sys_tbre_base_decode_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 5
+    }
+    {
+      name: cheriot_mem_sys_tbre_csr
+      uvm_test_seq: cheriot_mem_sys_tbre_csr_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 2
+    }
+    {
+      name: cheriot_mem_sys_tbre_epoch
+      uvm_test_seq: cheriot_mem_sys_tbre_epoch_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
+    }
+    {
+      name: cheriot_mem_sys_tbre_intr
+      uvm_test_seq: cheriot_mem_sys_tbre_intr_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
+    }
   ]
 
   // List of regressions.
@@ -142,6 +177,11 @@
         "cheriot_mem_sys_mode_gating"
         "cheriot_mem_sys_rmw_same_word"
         "cheriot_mem_sys_rmw_core_tbre_same_word"
+        "cheriot_mem_sys_tbre_sweep"
+        "cheriot_mem_sys_tbre_base_decode"
+        "cheriot_mem_sys_tbre_csr"
+        "cheriot_mem_sys_tbre_epoch"
+        "cheriot_mem_sys_tbre_intr"
       ]
     }
   ]
