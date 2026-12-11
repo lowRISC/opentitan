@@ -209,9 +209,13 @@ In this case, OTBN will set the `REG_INTG_VIOLATION` bit.
 Similarly, an instruction that loads from memory might detect a DMEM integrity error.
 In this case, OTBN will set the `DMEM_INTG_VIOLATION` bit.
 
-TODO:
-Specify interactions between these fatal errors and any other errors.
-In particular, how do they interact with instructions that could cause other errors as well?
+An instruction sets a bit in `ERR_BITS` for every software error that occurs during that instruction.
+The instruction does not execute and OTBN stops executing the program.
+A fatal error can occur at any time, before, together with or after a software error.
+Its bit is added to the bits already set in `ERR_BITS`.
+A fatal error locks OTBN and thus ends the execution.
+Some errors are not set if another error is present.
+These exceptions are described for each error in the [List of Errors](theory_of_operation.md#list-of-errors).
 
 <!-- Documentation for the instructions in the ISA. Generated from ../data/insns.yml. -->
 # Base Instruction Subset
