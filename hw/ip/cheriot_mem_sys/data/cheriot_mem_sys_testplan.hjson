@@ -91,7 +91,9 @@
       name: mode_gating
       desc: '''
             In ePMP mode (MuBi4False), check that no port accesses the meta SRAM, no tag lookup
-            occurs and TBRE_START is ignored. The invalid-enable cases and their expected alert
+            occurs and TBRE_START is ignored. Check the full source ID on both bitmap error
+            responses. With scan mode off, pulse scan reset and check that INTR_ENABLE retains
+            its programmed value. The invalid-enable cases and their expected alert
             are specified in sec_cm_cheriot_enable_ctrl_redun.
             '''
       stage: V2

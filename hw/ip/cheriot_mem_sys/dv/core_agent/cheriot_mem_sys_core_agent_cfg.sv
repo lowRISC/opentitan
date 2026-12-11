@@ -17,6 +17,7 @@ class cheriot_mem_sys_core_agent_cfg extends dv_base_agent_cfg;
   int unsigned d_ready_delay_max = 0;
   // Directed external backpressure, released by a sequence or a handoff item.
   bit hold_d_ready = 0;
+  bit randomize_idle_sidebands;
 
   `uvm_object_utils_begin(cheriot_mem_sys_core_agent_cfg)
     `uvm_field_int(max_outstanding,   UVM_DEFAULT)

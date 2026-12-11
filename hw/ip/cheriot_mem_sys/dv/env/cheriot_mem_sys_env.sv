@@ -37,6 +37,8 @@ class cheriot_mem_sys_env extends cip_base_env #(
 `ifdef CHERIOT_MEM_SYS_MUTATION
     if (cfg.en_cov) `uvm_fatal(`gfn, "RTL mutation runs must not contribute coverage")
 `endif
+    if (!uvm_config_db#(virtual pins_if #(1))::get(this, "", "scan_rst_vif", cfg.scan_rst_vif))
+      `uvm_fatal(`gfn, "Missing scan reset interface")
     m_core_agent = cheriot_mem_sys_core_agent::type_id::create("m_core_agent", this);
     uvm_config_db#(cheriot_mem_sys_core_agent_cfg)::set(this, "m_core_agent*", "cfg",
                                                         cfg.m_core_agent_cfg);
