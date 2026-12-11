@@ -1,7 +1,6 @@
 # Programmer's Guide
 
-There are in general only two software controllable functions in the clock manager.
-
+This guide covers the clock controls software can use, and what software does around a deep sleep.
 
 ## Transactional Clock Hints
 
@@ -11,6 +10,19 @@ Note, a `0` does not indicate clock is actually disabled, software can thus chec
 
 ## Peripheral Clock Controls
 To control peripheral clocks, directly change the bits in [`CLK_ENABLES`](registers.md#clk_enables).
+
+## Deep Sleep
+
+The clock manager's primary partition is reset in every deep sleep, so all its CSRs return to their reset values.
+Before a deep sleep, software should read [`RECOV_ERR_CODE`](registers.md#recov_err_code) and [`FATAL_ERR_CODE`](registers.md#fatal_err_code).
+After every wake-up from a deep sleep, software should reinitialise the CSRs it uses:
+
+- [`CLK_ENABLES`](registers.md#clk_enables).
+- [`CLK_HINTS`](registers.md#clk_hints).
+- [`JITTER_ENABLE`](registers.md#jitter_enable).
+- The measurement controls, `*_MEAS_CTRL_EN` and `*_MEAS_CTRL_SHADOWED`.
+- `EXTCLK_CTRL`, where the top has the external clock bypass.
+- The register locks, `*_REGWEN`, that it sets.
 
 ## Device Interface Functions (DIFs)
 

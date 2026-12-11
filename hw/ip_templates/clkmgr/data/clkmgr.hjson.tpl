@@ -184,7 +184,8 @@ aon = aon_src['name']
       partition: "primary",
       package: "clkmgr_pkg",
       desc:    '''
-        Clocks hosted in the primary partition.
+        Primary partition: the clocks that it outputs. See [Signals Between the
+        Partitions](#signals-between-the-partitions) for the fields.
       '''
     },
 
@@ -195,7 +196,8 @@ aon = aon_src['name']
       partition: "secondary",
       package: "clkmgr_pkg",
       desc:    '''
-        Clocks hosted in the secondary partition.
+        Secondary partition: the clocks that it outputs. See [Signals Between the
+        Partitions](#signals-between-the-partitions) for the fields.
       '''
     },
 
@@ -206,7 +208,8 @@ aon = aon_src['name']
       partition: "primary",
       package: "clkmgr_pkg",
       desc:    '''
-        Clock gating indications for all the clocks (output by the primary partition).
+        Primary partition: the clock gating indication of every clock, named after the clock
+        without `clk_`. True means the clock is gated.
       '''
     },
 
@@ -217,10 +220,13 @@ aon = aon_src['name']
       act:     "rcv",
       package: "",
       partition: "secondary",
-      desc:    '''The clkmgr uses this signal to gate clk_aon to the Main power domain during a
-               power-down. The gate prevents glitches on the clock. See the pwrmgr interface
-               definition for more details of main_pd_aon_clk_en_o.
-               ''',
+      desc:    '''
+        Secondary partition: from the power manager. Gates the copy of the clock from the always-on
+        source for the primary partition. The power manager closes the gate before the Main power
+        domain is clamped. It opens the gate once the domain's power is good, before the clamp
+        releases. The clock therefore does not glitch at the clamp. See the pwrmgr interface
+        definition for more details of main_pd_aon_clk_en_o.
+      '''
     },
     // Intra-IP signalling between the partitions. Each direction has a req end in the partition
     // that drives it and a rcv end in the partition that receives it. topgen connects the two ends.
@@ -231,7 +237,8 @@ aon = aon_src['name']
       partition: "secondary",
       package: "clkmgr_pkg",
       desc:    '''
-        Secondary-to-primary partition communication.
+        Secondary partition: the signals that it sends to the primary partition. See [Signals
+        Between the Partitions](#signals-between-the-partitions) for the fields.
       '''
     },
 
@@ -242,7 +249,8 @@ aon = aon_src['name']
       partition: "primary",
       package: "clkmgr_pkg",
       desc:    '''
-        Secondary-to-primary partition communication.
+        Primary partition: the signals that it receives from the secondary partition. See [Signals
+        Between the Partitions](#signals-between-the-partitions) for the fields.
       '''
     },
 
@@ -253,7 +261,8 @@ aon = aon_src['name']
       partition: "primary",
       package: "clkmgr_pkg",
       desc:    '''
-        Primary-to-secondary partition communication.
+        Primary partition: the signals that it sends to the secondary partition. See [Signals
+        Between the Partitions](#signals-between-the-partitions) for the fields.
       '''
     },
 
@@ -264,7 +273,8 @@ aon = aon_src['name']
       partition: "secondary",
       package: "clkmgr_pkg",
       desc:    '''
-        Primary-to-secondary partition communication.
+        Secondary partition: the signals that it receives from the primary partition. See [Signals
+        Between the Partitions](#signals-between-the-partitions) for the fields.
       '''
     },
 % if ext_clk_bypass:
@@ -274,6 +284,10 @@ aon = aon_src['name']
       name:    "lc_hw_debug_en",
       act:     "rcv",
       package: "lc_ctrl_pkg",
+      desc:    '''
+        Primary partition: from the life cycle controller. Allows the software request for the
+        external clock, in [`EXTCLK_CTRL.SEL`](registers.md#extclk_ctrl).
+      '''
     },
 
     { struct:  "mubi4",
@@ -281,6 +295,10 @@ aon = aon_src['name']
       name:    "io_clk_byp_req",
       act:     "req",
       package: "prim_mubi_pkg",
+      desc:    '''
+        Primary partition: to the AST. Requests that the io source clock is switched to the external
+        clock, for the request of the life cycle controller.
+      '''
     },
 
     { struct:  "mubi4",
@@ -288,6 +306,9 @@ aon = aon_src['name']
       name:    "io_clk_byp_ack",
       act:     "rcv",
       package: "prim_mubi_pkg",
+      desc:    '''
+        Primary partition: from the AST. Acknowledges `io_clk_byp_req`.
+      '''
     },
 
     { struct:  "mubi4",
@@ -295,6 +316,11 @@ aon = aon_src['name']
       name:    "all_clk_byp_req",
       act:     "req",
       package: "prim_mubi_pkg",
+      desc:    '''
+        Primary partition: to the AST. Requests that every source clock is switched to the external
+        clock, for the request of software in [`EXTCLK_CTRL.SEL`](registers.md#extclk_ctrl), while
+        `lc_hw_debug_en` allows it.
+      '''
     },
 
     { struct:  "mubi4",
@@ -302,6 +328,10 @@ aon = aon_src['name']
       name:    "all_clk_byp_ack",
       act:     "rcv",
       package: "prim_mubi_pkg",
+      desc:    '''
+        Primary partition: from the AST. Acknowledges `all_clk_byp_req`. Software reads it in
+        [`EXTCLK_STATUS`](registers.md#extclk_status).
+      '''
     },
 
     { struct:  "mubi4",
@@ -309,6 +339,11 @@ aon = aon_src['name']
       name:    "hi_speed_sel",
       act:     "req",
       package: "prim_mubi_pkg",
+      desc:    '''
+        Primary partition: to the AST. Whether the external clock is high speed, from
+        [`EXTCLK_CTRL.HI_SPEED_SEL`](registers.md#extclk_ctrl). True only while `all_clk_byp_req` is
+        True, and in reset.
+      '''
     },
 
     { struct:  "mubi4",
@@ -316,6 +351,10 @@ aon = aon_src['name']
       name:    "div_step_down_req",
       act:     "rcv",
       package: "prim_mubi_pkg",
+      desc:    '''
+        Primary partition: from the AST. Requests that the dividers halve their divisor, which
+        doubles the divided clocks' frequency, while the external clock runs at half speed.
+      '''
     },
 
     { struct:  "lc_tx",
@@ -323,6 +362,10 @@ aon = aon_src['name']
       name:    "lc_clk_byp_req",
       act:     "rcv",
       package: "lc_ctrl_pkg",
+      desc:    '''
+        Primary partition: from the life cycle controller. Requests that the io source clock is
+        switched to the external clock.
+      '''
     },
 
     { struct:  "lc_tx",
@@ -330,6 +373,10 @@ aon = aon_src['name']
       name:    "lc_clk_byp_ack",
       act:     "req",
       package: "lc_ctrl_pkg",
+      desc:    '''
+        Primary partition: to the life cycle controller. Acknowledges `lc_clk_byp_req` once the AST
+        has acknowledged `io_clk_byp_req` and the dividers have stepped down.
+      '''
     },
   % endif
 
@@ -337,7 +384,11 @@ aon = aon_src['name']
       type:    "uni",
       name:    "jitter_en",
       act:     "req",
-      package: "prim_mubi_pkg"
+      package: "prim_mubi_pkg",
+      desc:    '''
+        Primary partition: to the AST. Enables clock jitter, from
+        [`JITTER_ENABLE`](registers.md#jitter_enable).
+      '''
     },
 
   // Exported clocks
@@ -347,6 +398,9 @@ aon = aon_src['name']
       name:    "clocks_${intf}",
       act:     "req",
       package: "clkmgr_pkg",
+      desc:    '''
+        Primary partition: the clocks exported for the ${intf} interface.
+      '''
     },
 % endfor
 
@@ -356,6 +410,10 @@ aon = aon_src['name']
       act:     "rsp",
       // The power manager is in the same power domain as the secondary partition.
       partition: "secondary",
+      desc:    '''
+        Secondary partition: from the power manager, the clock enable request of each source clock
+        that is not always-on, and to it, the status of each of their root gates.
+      '''
     },
 
     { struct:  "mubi4",
@@ -363,11 +421,18 @@ aon = aon_src['name']
       name:    "idle",
       act:     "rcv",
       package: "prim_mubi_pkg",
-      width:   "${len(hint_names)}"
+      width:   "${len(hint_names)}",
+      desc:    '''
+        Primary partition: from the units with hinted clocks, one per unit, in the order of
+        `clkmgr_pkg::hint_names_e`. True means the unit is idle, so its clock can be gated.
+      '''
     },
 % if ext_clk_bypass:
     { struct:  "mubi4",
-      desc:    "Indicates clocks are calibrated and frequencies accurate",
+      desc:    '''
+        Primary partition: from the AST. Indicates clocks are calibrated and frequencies accurate.
+        While False, the measurements are disabled.
+      '''
       type:    "uni",
       name:    "calib_rdy",
       act:     "rcv",
