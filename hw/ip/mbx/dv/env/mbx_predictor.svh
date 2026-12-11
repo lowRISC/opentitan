@@ -940,13 +940,14 @@ function void mbx_predictor::process_tl_mbx_core_access(tl_seq_item item, tl_cha
 
         // BUSY reads 1 while the ranges are not valid, and declaring them valid clears it. The
         // write reaches the mailbox through a registered qe, so BUSY follows one clock edge later.
-        // A write during a transfer is undefined (programmer's guide), and the model follows the
-        // RTL, which sets or clears BUSY in any state and leaves the transfer going.
+        // BUSY stays set while a SoC abort waits for its acknowledgement (programmer's guide).
+        // A write during a transfer is undefined, and there the model follows the RTL: BUSY changes
+        // in the same way and the transfer goes on.
         if (!locked) begin
           fork
             begin : range_valid_busy
               cfg.clk_rst_vif.wait_clks(1);
-              if (cfg.clk_rst_vif.rst_n) begin
+              if (cfg.clk_rst_vif.rst_n && !(valid && m_mbx_abort)) begin
                 field_write(m_busy, !valid);
               end
             end : range_valid_busy
