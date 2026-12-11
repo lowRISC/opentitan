@@ -11,33 +11,35 @@
 set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?od_en*]
 
 #SPI propagation through flop
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_main/u_spi_device/u_reg/u_control_mode/q_reg*/Q
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/dio_pad_attr_q_reg_*__invert/Q
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/dio_out_retreg_q_reg*/Q
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_dio_pad_sleep_status_en*/q_reg*/Q
+set STRAPS ${PINMUX_INSTANCE}/u_pinmux_strap_sampling
 
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sync_lc_dft_en/gen_flops_u_prim_flop_2sync/gen_generic_u_impl_generic/u_sync_2/gen_techlib_u_impl_techlib/gen_flops*_u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops_u_prim_flop/u_secure_anchor_flop/gen_techlib_u_impl_techlib/gen_flops*_u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg_*input_disable/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/tap_strap_q_reg*/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*invert/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*input_disable/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops_u_prim_flop/u_secure_anchor_flop/gen_techlib_u_impl_techlib/gen_flops_*u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sync_lc_dft_en/gen_flops_u_prim_flop_2sync/gen_generic_u_impl_generic/u_sync_2/gen_techlib_u_impl_techlib/gen_flops_*u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/tap_strap_q_reg*/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/dio_pad_attr_q_reg*input_disable/CK -to [get_ports IO*]
+set_sense -stop_propagation ${SPI_DEVICE_INSTANCE}/u_reg/u_control_mode/q_reg*/Q
+set_sense -stop_propagation ${PINMUX_INSTANCE}/dio_pad_attr_q_reg_*__invert/Q
+set_sense -stop_propagation ${PINMUX_INSTANCE}/dio_out_retreg_q_reg*/Q
+set_sense -stop_propagation ${PINMUX_INSTANCE}/u_reg/u_dio_pad_sleep_status_en*/q_reg*/Q
+
+set_false_path -from ${STRAPS}/u_prim_lc_sync_lc_dft_en/gen_flops_u_prim_flop_2sync/gen_generic_u_impl_generic/u_sync_2/gen_techlib_u_impl_techlib/gen_flops*_u_size_only_reg/CK -to [get_ports IO*]
+set_false_path -from ${STRAPS}/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops_u_prim_flop/u_secure_anchor_flop/gen_techlib_u_impl_techlib/gen_flops*_u_size_only_reg/CK -to [get_ports IO*]
+set_false_path -from ${PINMUX_INSTANCE}/mio_pad_attr_q_reg_*input_disable/CK -to [get_ports IO*]
+set_false_path -from ${STRAPS}/tap_strap_q_reg*/CK -to [get_ports IO*]
+set_false_path -from ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*invert/CK -to [get_ports IO*]
+set_false_path -from ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*input_disable/CK -to [get_ports IO*]
+set_false_path -from ${STRAPS}/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops_u_prim_flop/u_secure_anchor_flop/gen_techlib_u_impl_techlib/gen_flops_*u_size_only_reg/CK -to [get_ports IO*]
+set_false_path -from ${STRAPS}/u_prim_lc_sync_lc_dft_en/gen_flops_u_prim_flop_2sync/gen_generic_u_impl_generic/u_sync_2/gen_techlib_u_impl_techlib/gen_flops_*u_size_only_reg/CK -to [get_ports IO*]
+set_false_path -from ${STRAPS}/tap_strap_q_reg*/CK -to [get_ports IO*]
+set_false_path -from ${PINMUX_INSTANCE}/dio_pad_attr_q_reg*input_disable/CK -to [get_ports IO*]
 # The SPI pads are muxed pads as well, IO* does not match their ports.
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*invert/CK \
+set_false_path -from ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*invert/CK \
     -to [get_ports {SPI_HOST_* SPI_DEV_*}]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*input_disable/CK \
+set_false_path -from ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*input_disable/CK \
     -to [get_ports {SPI_HOST_* SPI_DEV_*}]
 
 if { $synopsys_program_name  == "pt_shell" } {
-  set_max_delay 5 -from [get_pins top_earlgrey/earlgrey_pd_main/u_usbdev/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx/u_*_flop/${FLOP_PATH}/Q] \
+  set_max_delay 5 -from [get_pins ${USB_INSTANCE}/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx/u_*_flop/${FLOP_PATH}/Q] \
                   -to   [get_ports USB_*] -probe
   set_max_delay 5 -from [get_ports USB_*] \
-                  -to   [get_pins top_earlgrey/earlgrey_pd_main/u_usbdev/i_usbdev_iomux/cdc_io_to_usb/gen_generic_u_impl_generic/u_sync_1/gen_techlib_u_impl_techlib/gen_flops_0__gen_reset_to_0_u_size_only_reg/D] -probe
-  set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_cells top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*] ${SYSRST_MAXDELAY} -probe
+                  -to   [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/gen_generic_u_impl_generic/u_sync_1/gen_techlib_u_impl_techlib/gen_flops_0__gen_reset_to_0_u_size_only_reg/D] -probe
+  set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_cells ${SYSRST_CTRL_INSTANCE}/*] ${SYSRST_MAXDELAY} -probe
 }
 
 # Prevent that clocks that are defined on a muxed pad (the I3C SCL and SDA clocks, SPI_HOST1's SCK)
@@ -54,7 +56,7 @@ if {![info exists MIO_PERIPH_CLOCK_INPUTS]} {
   set MIO_PERIPH_CLOCK_INPUTS {}
 }
 set MIO_PERIPH_DATA_INPUTS {}
-foreach_in_collection pin [get_pins top_earlgrey/earlgrey_pd_*/u_pinmux_part_*/mio_to_periph_o*] {
+foreach_in_collection pin [get_pins ${PINMUX_PARTITIONS}/mio_to_periph_o*] {
   if {[regexp {\[([0-9]+)\]$} [get_object_name ${pin}] -> idx] &&
       [lsearch -exact ${MIO_PERIPH_CLOCK_INPUTS} ${idx}] < 0} {
     lappend MIO_PERIPH_DATA_INPUTS [get_object_name ${pin}]

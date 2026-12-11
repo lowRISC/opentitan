@@ -32,7 +32,7 @@ set_clock_groups -name group1 -async                                  \
     -group [get_clocks AON_CLK                                      ]
 
 # UART loopback path can be considered to be a false path
-set_false_path -through [get_pins top_earlgrey/earlgrey_pd_main/u_uart*/cio_rx_i] -through [get_pins top_earlgrey/earlgrey_pd_main/u_uart*/cio_tx_o]
+set_false_path -through [get_pins ${PD_MAIN}/u_uart*/cio_rx_i] -through [get_pins ${PD_MAIN}/u_uart*/cio_tx_o]
 
 # break all timing paths through bidirectional IO buffers (i.e., from output and oe to input buffer output)
 set_false_path -through [get_pins *padring/*pad/*/oe_i] -through [get_pins *padring/*pad/*/in_o]
