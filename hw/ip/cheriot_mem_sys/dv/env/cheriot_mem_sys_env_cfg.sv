@@ -78,6 +78,8 @@ class cheriot_mem_sys_env_cfg extends cip_base_env_cfg #(.RAL_T(cheriot_mem_sys_
     return CorruptNone;
   endfunction
 
+  virtual pins_if #(1) scan_rst_vif;
+
   constraint cored_h_idle_rsp_c {
     m_cored_h_agent_cfg.invalidate_d_x == 1'b0;
   }

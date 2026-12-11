@@ -16,6 +16,9 @@ module tb;
   wire                          clk, rst_n, rst_shadowed_n;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
 
+  tri1 scan_rst_n;
+  pins_if #(1) scan_rst_if(.pins(scan_rst_n));
+
   // interfaces
   clk_rst_if clk_rst_if(.clk(clk), .rst_n(rst_n));
   rst_shadowed_if rst_shad_if(.rst_n(rst_n), .rst_shadowed_n(rst_shadowed_n));
@@ -62,7 +65,7 @@ module tb;
 
     // Scan mode off
     .scanmode_i           (prim_mubi_pkg::MuBi4False),
-    .scan_rst_ni          (1'b1),
+    .scan_rst_ni          (scan_rst_n),
 
     // Bus interface (device) for CSRs
     .regs_tl_d_i          (tl_h2d),
@@ -167,6 +170,7 @@ module tb;
   initial begin
     // drive clk and rst_n from clk_if
     clk_rst_if.set_active();
+    uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "scan_rst_vif", scan_rst_if);
     uvm_config_db#(virtual clk_rst_if)::set(null, "*.env", "clk_rst_vif", clk_rst_if);
     uvm_config_db#(virtual rst_shadowed_if)::set(null, "*.env", "rst_shadowed_vif", rst_shad_if);
     uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent*", "vif", tl_if);

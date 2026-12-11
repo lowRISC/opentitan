@@ -116,6 +116,13 @@ class cheriot_mem_sys_core_driver extends dv_base_driver #(
     end
     cfg.vif.host_cb.h2d.a_valid <= 1'b0;
     cfg.vif.host_cb.tag_h2d     <= 1'b0;
+    if (cfg.randomize_idle_sidebands) begin
+      // The next request restores its valid payload before raising a_valid.
+      h2d.a_param = 3'($urandom);
+      h2d.a_user.rsvd = $bits(h2d.a_user.rsvd)'($urandom);
+      cfg.vif.host_cb.h2d.a_param <= h2d.a_param;
+      cfg.vif.host_cb.h2d.a_user  <= h2d.a_user;
+    end
   endtask
 
   // A source ID no request in flight uses.

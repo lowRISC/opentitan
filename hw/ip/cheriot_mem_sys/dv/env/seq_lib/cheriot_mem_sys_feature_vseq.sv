@@ -443,9 +443,13 @@ class cheriot_mem_sys_feature_vseq extends cheriot_mem_sys_base_vseq;
 
   protected task tl_host_access(tl_sequencer sqr, tlul_pkg::tl_a_op_e op, bit [31:0] addr,
                                 bit [1:0] size, bit [31:0] data, bit [3:0] mask,
-                                bit bad_cmd_intg, output tl_seq_item rsp);
+                                bit bad_cmd_intg, output tl_seq_item rsp, input int fixed_source = -1);
     cheriot_mem_sys_tl_host_seq seq = cheriot_mem_sys_tl_host_seq::type_id::create("tl_host_seq");
     bit [3:0] m = (mask != 0) ? mask : cheriot_mem_sys_core_item::lanes(addr, size);
+    if (fixed_source >= 0) begin
+      seq.override_a_source_val = 1;
+      seq.overridden_a_source_val = top_pkg::TL_AIW'(fixed_source);
+    end
     if (bad_cmd_intg) seq.tl_intg_err_type = TlIntgErrCmd;
     seq.control_addr_alignment = 1'b1;
     seq.control_rand_size      = 1'b1;
