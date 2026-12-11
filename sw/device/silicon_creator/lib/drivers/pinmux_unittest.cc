@@ -14,6 +14,7 @@
 #include "sw/device/silicon_creator/lib/drivers/mock_otp.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
+#include "hw/top/gpio_regs.h"
 #include "hw/top/otp_ctrl_regs.h"
 #include "hw/top/pinmux_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
@@ -138,6 +139,62 @@ TEST_F(InitTest, Uart0TxOnly) {
                      kTopEarlgreyPinmuxOutselUart0Tx);
 
   pinmux_init_uart0_tx();
+}
+
+TEST_F(InitTest, DisableStrapPullsWithBootstrap) {
+  EXPECT_CALL(otp_,
+              read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_BOOTSTRAP_DIS_OFFSET))
+      .WillOnce(Return(kHardenedBoolFalse));
+  EXPECT_ABS_WRITE32(RegPadAttr(kTopEarlgreyMuxedPadsIoc0), 0);
+  EXPECT_ABS_WRITE32(RegPadAttr(kTopEarlgreyMuxedPadsIoc1), 0);
+  EXPECT_ABS_WRITE32(RegPadAttr(kTopEarlgreyMuxedPadsIoc2), 0);
+
+  pinmux_disable_strap_pulls();
+}
+
+TEST_F(InitTest, DisableStrapPullsWithoutBootstrap) {
+  EXPECT_CALL(otp_,
+              read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_BOOTSTRAP_DIS_OFFSET))
+      .WillOnce(Return(kHardenedBoolTrue));
+
+  pinmux_disable_strap_pulls();
+}
+
+TEST_F(InitTest, ReadStrapsRestoresHighZ) {
+  auto expect_read_strap_pin = [&](top_earlgrey_muxed_pads_t pad,
+                                   uint32_t gpio_bit, bool initial_high,
+                                   bool pulled_high) {
+    // First read with pull disabled.
+    EXPECT_ABS_WRITE32(RegPadAttr(pad), 0);
+    EXPECT_CSR_WRITE(CSR_REG_MCYCLE, 0);
+    EXPECT_CSR_READ(CSR_REG_MCYCLE, PINMUX_PAD_ATTR_PROP_CYCLES);
+    EXPECT_ABS_READ32(TOP_EARLGREY_GPIO1_BASE_ADDR + GPIO_DATA_IN_REG_OFFSET,
+                      initial_high ? (1u << gpio_bit) : 0u);
+
+    // Second read with opposite pull enabled.
+    EXPECT_ABS_WRITE32(
+        RegPadAttr(pad),
+        {{PINMUX_MIO_PAD_ATTR_0_PULL_EN_0_BIT, 1},
+         {PINMUX_MIO_PAD_ATTR_0_PULL_SELECT_0_BIT, initial_high ? 0u : 1u}});
+    EXPECT_CSR_WRITE(CSR_REG_MCYCLE, 0);
+    EXPECT_CSR_READ(CSR_REG_MCYCLE, PINMUX_PAD_ATTR_PROP_CYCLES);
+    EXPECT_ABS_READ32(TOP_EARLGREY_GPIO1_BASE_ADDR + GPIO_DATA_IN_REG_OFFSET,
+                      pulled_high ? (1u << gpio_bit) : 0u);
+
+    // Restore pad to high-Z.
+    EXPECT_ABS_WRITE32(RegPadAttr(pad), 0);
+  };
+
+  // SW_STRAP_0: strong pull-down (0b00)
+  expect_read_strap_pin(kTopEarlgreyMuxedPadsIoc0, SW_STRAP_0_GPIO, false,
+                        false);
+  // SW_STRAP_1: weak pull-up (0b10)
+  expect_read_strap_pin(kTopEarlgreyMuxedPadsIoc1, SW_STRAP_1_GPIO, true,
+                        false);
+  // SW_STRAP_2: strong pull-up (0b11)
+  expect_read_strap_pin(kTopEarlgreyMuxedPadsIoc2, SW_STRAP_2_GPIO, true, true);
+
+  EXPECT_EQ(pinmux_read_straps(), 0b111000u);
 }
 
 }  // namespace

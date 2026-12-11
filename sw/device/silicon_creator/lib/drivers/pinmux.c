@@ -169,6 +169,9 @@ static uint32_t read_strap_pin(pinmux_input_t input, uint32_t gpio_bit) {
   val = abs_mmio_read32(TOP_EARLGREY_GPIO1_BASE_ADDR + GPIO_DATA_IN_REG_OFFSET);
   state = bitfield_bit32_read(val, gpio_bit);
   res += state ? 1 : 0;
+
+  // Disable pull resistor to restore the pad to high-Z.
+  pinmux_enable_pull(input.pad, /*enable=*/false, /*up=*/false);
   return res;
 }
 
@@ -208,6 +211,17 @@ void pinmux_init(void) {
   pinmux_enable_pull(kInputUart0.pad, /*enable=*/true, /*up=*/true);
   pinmux_configure_input(kInputUart0.periph, kInputUart0.insel);
   configure_output(kOutputUart0);
+}
+
+void pinmux_disable_strap_pulls(void) {
+  uint32_t bootstrap_dis =
+      otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_BOOTSTRAP_DIS_OFFSET);
+  if (launder32(bootstrap_dis) != kHardenedBoolTrue) {
+    HARDENED_CHECK_NE(bootstrap_dis, kHardenedBoolTrue);
+    pinmux_enable_pull(kInputSwStrap0.pad, /*enable=*/false, /*up=*/false);
+    pinmux_enable_pull(kInputSwStrap1.pad, /*enable=*/false, /*up=*/false);
+    pinmux_enable_pull(kInputSwStrap2.pad, /*enable=*/false, /*up=*/false);
+  }
 }
 
 void pinmux_init_usb(void) {
