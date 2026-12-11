@@ -256,6 +256,8 @@
             **Check**:
             - After 128 cycles of inactivity an escalation reset should be
               triggered.
+            - ESCALATE_RESET_STATUS should read 1 while the escalation reset
+              request is up.
             '''
       stage: V3
       tests: ["pwrmgr_escalation_timeout"]

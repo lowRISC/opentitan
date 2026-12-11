@@ -13,6 +13,7 @@ class pwrmgr_glitch_vseq extends pwrmgr_base_vseq;
   constraint num_trans_c {num_trans inside {[1 : 5]};}
 
   virtual task body();
+    uvm_reg_data_t esc_status;
     expect_fatal_alerts = 1;
     for (int i = 0; i < num_trans; ++i) begin
       wait_for_rom_and_active();
@@ -35,6 +36,11 @@ class pwrmgr_glitch_vseq extends pwrmgr_base_vseq;
                              cfg.pwrmgr_vif.fast_state.name,
                              cfg.pwrmgr_vif.pwr_rst_req.rstreqs[pwrmgr_reg_pkg::ResetMainPwrIdx]),
                    10000)
+
+      // ESCALATE_RESET_STATUS must stay 0 while the glitch request is up. Compare by hand:
+      // csr_rd_check skips its compare once rst_lc_req marks the block under reset.
+      csr_rd(.ptr(ral.escalate_reset_status), .value(esc_status));
+      `DV_CHECK_EQ(esc_status, 0, "ESCALATE_RESET_STATUS set by a main power glitch")
 
       dut_init();
     end
