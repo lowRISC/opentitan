@@ -237,6 +237,13 @@ sc_reduce:
        w18 <= w18 < L ? w18 : w18 - L = x mod L */
   bn.addm w18, w18, w31
 
+  /* Clear temporary registers, ACC, and flags to prevent cross-share leakage. */
+  bn.wsrr w10, URND
+  bn.wsrr w12, URND
+  bn.wsrr w13, URND
+  bn.wsrw ACC, w31
+  bn.sub  w31, w31, w31
+
   ret
 
 /**
