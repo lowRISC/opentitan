@@ -423,15 +423,25 @@ interface i3c_cov_if #(
       default: return TargHdr;  // The HDR-DDR states.
     endcase
   endfunction
-  // The occupancy of every queue if all, else of the queues that fifo_rst resets.
-  function automatic occ_e occupancy(bit all);
-    occ_e occ = OccEmpty;
-    for (int i = 0; i < FIFO_Count; i++) begin
-      if (!all && !u_core.fifo_rst[i]) continue;
-      if (u_core.fifo_state[i].full) return OccFull;
-      if (!u_core.fifo_state[i].empty) occ = OccPartial;
-    end
-    return occ;
+  // Whether reset rst clears queue q (i3c_core fifo_rst).
+  function automatic bit rst_clears(rst_type_e rst, int unsigned q);
+    bit hci = q inside {FIFO_CmdQ, FIFO_RspQ, FIFO_IBIQ, FIFO_IBIStD, FIFO_TxBuf, FIFO_RxBuf};
+    unique case (rst)
+      RstHard, RstBufClear: return 1'b1;
+      RstCtrlSoft:   return hci;
+      RstTargSoft:   return !hci;
+      RstCmdQueue:   return q == FIFO_CmdQ;
+      RstRespQueue:  return q == FIFO_RspQ;
+      RstIbiQueue:   return q inside {FIFO_IBIQ, FIFO_IBIStD};
+      RstTxFifo:     return q == FIFO_TxBuf;
+      RstRxFifo:     return q == FIFO_RxBuf;
+      RstTargTxBuf:  return q inside {[FIFO_TxTarg0 : FIFO_TxTarg3],
+                                      [FIFO_TxDTarg0 : FIFO_TxDTarg3]};
+      RstTargRxBuf:  return q inside {FIFO_RxTarg, FIFO_RxDTarg};
+      RstTargIbiBuf: return q inside {FIFO_IBITarg, FIFO_IBIDTarg};
+      RstAsyncEvtQ:  return q == FIFO_AsyncTarg;
+      default:       return 1'b0;
+    endcase
   endfunction
   // The occupancy of queue i.
   function automatic occ_e queue_occ(int unsigned i);
@@ -742,9 +752,10 @@ interface i3c_cov_if #(
     cp_sw_dir_en_ifetch: coverpoint sw_dir_en_ifetch iff (sw_direct_msg_buf);
     cp_target_ext: coverpoint target_ext iff (target);
   endgroup : i3c_config_cg
-  // Each reset in each role, crossed with the phase and the occupancy of the queues it clears.
+  // Each reset in each role, crossed with the phase, and each queue it clears with its occupancy.
   covergroup i3c_reset_cg with function sample (
-      rst_type_e rst, bit [1:0] role, i3c_ctrl_fsm_state_e ctrl_st, targ_phase_e targ_ph, occ_e occ
+      rst_type_e rst, bit [1:0] role, i3c_ctrl_fsm_state_e ctrl_st, targ_phase_e targ_ph,
+      int unsigned q, occ_e occ
   );
     cp_rst: coverpoint rst;
     // The roles enabled: {Controller, Target}.
@@ -754,6 +765,12 @@ interface i3c_cov_if #(
     }
     cp_ctrl_phase: coverpoint ctrl_st iff (role == 2'b10) {`I3C_COV_CTRL_PHASE_BINS}
     cp_targ_phase: coverpoint targ_ph iff (role == 2'b01);
+    cp_queue: coverpoint q {
+      bins queue[] = {[0 : FIFO_Count - 1]};
+      // The Tx queues of Virtual Targets that the build doesn't have.
+      ignore_bins no_vt = {[FIFO_TxTarg0:FIFO_TxTarg3], [FIFO_TxDTarg0:FIFO_TxDTarg3]}
+                          with (item % i3c_reg_pkg::MaxTargets >= NumTargets);
+    }
     cp_occ: coverpoint occ;
     cr_rst_role: cross cp_rst, cp_role{
       // BUFFER_CONTROL.CLEAR is for use only while both roles are disabled.
@@ -768,7 +785,10 @@ interface i3c_cov_if #(
     cr_rst_targ_phase: cross cp_rst, cp_targ_phase{
       ignore_bins buf_clear = binsof (cp_rst) intersect {RstBufClear};
     }
-    cr_rst_occ: cross cp_rst, cp_occ;
+    cr_rst_queue_occ: cross cp_rst, cp_queue, cp_occ{
+      // A queue that the reset does not clear.
+      ignore_bins not_cleared = cr_rst_queue_occ with (!rst_clears(cp_rst, cp_queue));
+    }
   endgroup : i3c_reset_cg
   // Each addressing CCC and reset of a Virtual Target, crossed with its address state.
   covergroup i3c_tgt_addr_cg with function sample (addr_event_e ev, bit [1:0] addr_valid);
@@ -1636,10 +1656,14 @@ interface i3c_cov_if #(
   // Samples i3c_<CG_>_cg with the arguments ARGS_ (in parentheses), if the covergroup exists.
   `define I3C_COV_SAMPLE(CG_, ARGS_) \
     begin if (i3c_``CG_``_cg_inst != null) i3c_``CG_``_cg_inst.sample ARGS_; end
-  // Samples reset rst; the hard reset clears every queue.
+  // Samples reset rst once for each queue it clears; the hard reset clears every queue.
   function automatic void cg_reset_sample(rst_type_e rst);
-    `I3C_COV_SAMPLE(reset, (rst, {u_core.ctrl_enabled, u_core.targ_enabled
-                    }, `I3C_COV_CFSM.state_q, targ_phase(), occupancy(rst == RstHard)))
+    for (int unsigned i = 0; i < FIFO_Count; i++) begin
+      if (rst_clears(rst, i) && (rst == RstHard || u_core.fifo_rst[i])) begin
+        `I3C_COV_SAMPLE(reset, (rst, {u_core.ctrl_enabled, u_core.targ_enabled},
+                                `I3C_COV_CFSM.state_q, targ_phase(), i, queue_occ(i)))
+      end
+    end
   endfunction
   // Samples ev for each Virtual Target in vts.
   function automatic void cg_tgt_addr_sample(addr_event_e ev, logic [NumTargets-1:0] vts);
