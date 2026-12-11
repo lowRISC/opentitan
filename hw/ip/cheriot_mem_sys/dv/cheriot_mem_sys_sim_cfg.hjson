@@ -151,6 +151,33 @@
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
       reseed: 3
     }
+    {
+      name: cheriot_mem_sys_tbre_concurrent
+      uvm_test_seq: cheriot_mem_sys_tbre_concurrent_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 5
+    }
+    {
+      name: cheriot_mem_sys_tbre_snoop_window
+      uvm_test_seq: cheriot_mem_sys_tbre_snoop_window_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 5
+    }
+    {
+      name: cheriot_mem_sys_tbre_store_race
+      uvm_test_seq: cheriot_mem_sys_tbre_store_race_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_ambiguous_overlaps
+      uvm_test_seq: cheriot_mem_sys_ambiguous_overlaps_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
   ]
 
   // List of regressions.
@@ -163,12 +190,14 @@
       name: closure
       tests: [
         "cheriot_mem_sys_bitmap_boundaries"
+        "cheriot_mem_sys_ambiguous_overlaps"
       ]
     }
     {
       name: feature
       tests: [
         "cheriot_mem_sys_bitmap_boundaries"
+        "cheriot_mem_sys_ambiguous_overlaps"
         "cheriot_mem_sys_tag_smoke"
         "cheriot_mem_sys_tag_store_load"
         "cheriot_mem_sys_tag_clear_subword"
@@ -180,8 +209,11 @@
         "cheriot_mem_sys_tbre_sweep"
         "cheriot_mem_sys_tbre_base_decode"
         "cheriot_mem_sys_tbre_csr"
+        "cheriot_mem_sys_tbre_concurrent"
+        "cheriot_mem_sys_tbre_snoop_window"
         "cheriot_mem_sys_tbre_epoch"
         "cheriot_mem_sys_tbre_intr"
+        "cheriot_mem_sys_tbre_store_race"
       ]
     }
   ]
