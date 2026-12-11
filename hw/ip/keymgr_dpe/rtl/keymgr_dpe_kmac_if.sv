@@ -29,6 +29,8 @@ module keymgr_dpe_kmac_if
   input gen_en_i,
   output logic done_o,
   output logic [Shares-1:0][kmac_pkg::AppDigestW-1:0] data_o,
+  output logic kmac_digest_valid_o,
+  input logic kmac_digest_consumed_i,
 
   // actual connection to kmac
   output kmac_pkg::app_req_t kmac_data_o,
@@ -123,6 +125,7 @@ module keymgr_dpe_kmac_if
   logic valid;
   logic last;
   logic [IfBytes-1:0] strb;
+  logic kmac_rsp_ready;
   logic cnt_clr, cnt_set, cnt_en;
   logic start;
   logic [3:0] inputs_invalid_d, inputs_invalid_q;
@@ -187,6 +190,8 @@ module keymgr_dpe_kmac_if
     kmac_error_o = '0;
 
     kmac_done_vld = '0;
+    kmac_digest_valid_o = '0;
+    kmac_rsp_ready = 1'b0;
 
     cmd_chk = 1'b1;
 
@@ -248,8 +253,11 @@ module keymgr_dpe_kmac_if
 
       StOpWait: begin
         kmac_done_vld = 1'b1;
-        if (kmac_data_i.rsp_valid) begin
-          kmac_error_o = kmac_data_i.error;
+        kmac_digest_valid_o = kmac_data_i.rsp_valid;
+        kmac_error_o = kmac_data_i.error && kmac_data_i.rsp_valid;
+
+        if (kmac_digest_consumed_i) begin
+          kmac_rsp_ready = 1'b1;
           done_o = 1'b1;
           state_d = StClean;
         end
@@ -272,6 +280,9 @@ module keymgr_dpe_kmac_if
         // This state is terminal
         done_o = 1'b1;
         fsm_error_o = 1'b1;
+        // Drain any pending response to unblock the KDF engine for its
+        // other users.
+        kmac_rsp_ready = 1'b1;
       end
 
     endcase // unique case (state_q)
@@ -287,7 +298,7 @@ module keymgr_dpe_kmac_if
   end
 
   // when transaction is not complete, populate the data with random
-  assign data_o = start && done_o ?
+  assign data_o = start && kmac_digest_valid_o ?
                   {kmac_data_i.digest_s1,
                    kmac_data_i.digest_s0} :
                   {{DecoyOutputCopies{entropy_i[1]}},
@@ -343,21 +354,33 @@ module keymgr_dpe_kmac_if
     end
   end
 
-  // Key manager operates on unshared data and accepts digest responses immediately.
+  // Key manager operates on unshared data
   assign kmac_data_o.data_s1   = '0;
   assign kmac_data_o.req_valid = valid;
   assign kmac_data_o.req_last  = last;
   assign kmac_data_o.strb      = strb;
-  assign kmac_data_o.rsp_ready = 1'b1;
+  assign kmac_data_o.rsp_ready = kmac_rsp_ready;
 
   // A static interface has no finish response.
   logic unused_kmac_finish_rsp;
   assign unused_kmac_finish_rsp = kmac_data_i.rsp_finish;
 
-  // kmac done is asserted outside of expected window
+  // A response that is presented must be held until it is accepted with `rsp_ready`.
+  logic kmac_rsp_pending_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      kmac_rsp_pending_q <= 1'b0;
+    end else begin
+      kmac_rsp_pending_q <= kmac_data_i.rsp_valid & ~kmac_rsp_ready;
+    end
+  end
+
+  // kmac done is asserted outside of expected window or the response is withdrawn
+  // before it is accepted.
   // SEC_CM: KMAC_IF_DONE.CTRL.CONSISTENCY
   logic kmac_done_err_q, kmac_done_err_d;
   assign kmac_done_err_d = ~kmac_done_vld & kmac_data_i.rsp_valid |
+                           kmac_rsp_pending_q & ~kmac_data_i.rsp_valid |
                            kmac_done_err_q;
   assign kmac_done_error_o = kmac_done_err_q;
 

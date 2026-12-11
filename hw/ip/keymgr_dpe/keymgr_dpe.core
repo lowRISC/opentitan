@@ -9,6 +9,7 @@ filesets:
   files_rtl:
     depend:
       - lowrisc:prim:all
+      - lowrisc:prim:blanker
       - lowrisc:prim:count
       - lowrisc:prim:edn_req
       - lowrisc:prim:lc_sync
