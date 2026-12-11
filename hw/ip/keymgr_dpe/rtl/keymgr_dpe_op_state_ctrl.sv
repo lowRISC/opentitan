@@ -36,7 +36,7 @@ module keymgr_dpe_op_state_ctrl
   output logic erase_en_o,
   output logic wait_for_digest_o,
   output logic write_digest_o,
-  output logic verify_digest_o,
+  output logic verify_slot_o,
   output logic stall_digest_o,
   output logic freeze_metadata_o,
 
@@ -44,9 +44,9 @@ module keymgr_dpe_op_state_ctrl
 
 );
 
-  // Encoding generated at commit 0d4fa73a2f using Python 3.12.13 with:
+  // Encoding generated at commit 2a66840482 using Python 3.12.13 with:
   // $ ./util/design/sparse-fsm-encode.py --language=sv \
-  //     --seed 1155716906 --distance 5 --states 8 --bits 10
+  //     --seed 1155716906 --distance 5 --states 9 --bits 10
   //
   // Hamming distance histogram:
   //
@@ -56,8 +56,8 @@ module keymgr_dpe_op_state_ctrl
   //  3: --
   //  4: --
   //  5: |||||||||||||||||||| (50.00%)
-  //  6: ||||||||||||||||| (42.86%)
-  //  7: || (7.14%)
+  //  6: ||||||||||||||||| (44.44%)
+  //  7: || (5.56%)
   //  8: --
   //  9: --
   // 10: --
@@ -67,26 +67,28 @@ module keymgr_dpe_op_state_ctrl
   // Minimum Hamming weight: 2
   // Maximum Hamming weight: 7
   //
-  localparam int OpStateWidth = 10;
-  typedef enum logic [OpStateWidth-1:0] {
+  localparam int StateWidth = 10;
+  typedef enum logic [StateWidth-1:0] {
     StIdle = 10'b1110111000,
     StAdvWaitOnKdf = 10'b1111010011,
     StAdvEraseSlot = 10'b1100101111,
     StAdvStore = 10'b0000010100,
-    StAdvVerify = 10'b0111001100,
-    StGen = 10'b0101100010,
-    StErase = 10'b0001111001,
-    StSingleCycle = 10'b0010001011
+    StAdvVerifySlot = 10'b0111001100,
+    StGenWaitOnKdf = 10'b0101100010,
+    StGenVerifyKdfDigest = 10'b0001111001,
+    StErase = 10'b0010001011,
+    StSingleCycle = 10'b1011100101
   } state_e;
 
   state_e state_q, state_d;
   `PRIM_FLOP_SPARSE_FSM(u_state_regs, state_d, state_q, state_e, StIdle)
 
   // Signals all states in which the digest is stalled at the KDF interface (not acknowledged)
-  assign stall_digest_o    = state_q inside {StAdvWaitOnKdf, StAdvEraseSlot, StAdvStore};
+  assign stall_digest_o    = state_q inside {StAdvWaitOnKdf, StAdvEraseSlot, StAdvStore,
+                                             StGenWaitOnKdf};
   // Signals all states in which the metadata copy is frozen while the underlying slot
   // may change
-  assign freeze_metadata_o = state_q inside {StAdvEraseSlot, StAdvStore, StAdvVerify};
+  assign freeze_metadata_o = state_q inside {StAdvEraseSlot, StAdvStore, StAdvVerifySlot};
 
   logic gen_en;
   assign gen_en_o = gen_en & gen_req_i;
@@ -105,7 +107,7 @@ module keymgr_dpe_op_state_ctrl
 
     wait_for_digest_o = 1'b0;
     write_digest_o = 1'b0;
-    verify_digest_o = 1'b0;
+    verify_slot_o = 1'b0;
 
     op_fsm_err_o = 1'b0;
 
@@ -113,7 +115,7 @@ module keymgr_dpe_op_state_ctrl
       StIdle: begin
         unique case (1'b1)
           adv_req_i: state_d = StAdvWaitOnKdf;
-          gen_req_i: state_d = StGen;
+          gen_req_i: state_d = StGenWaitOnKdf;
           erase_req_i: state_d = StErase;
           dis_req_i,
           load_req_i,
@@ -121,7 +123,7 @@ module keymgr_dpe_op_state_ctrl
           default: ;
         endcase
         // Immediately release the key to the kmac
-        wait_for_digest_o = adv_req_i;
+        wait_for_digest_o = adv_req_i | gen_req_i;
       end
 
       // Disabling and loading root key happen in a single clock cycle in keymgr slot
@@ -178,29 +180,45 @@ module keymgr_dpe_op_state_ctrl
         write_digest_o = kmac_digest_valid_i;
 
         // StAdvStore is a single cycle state and continues unconditionally.
-        state_d = StAdvVerify;
+        state_d = StAdvVerifySlot;
       end
 
-      StAdvVerify: begin
+      StAdvVerifySlot: begin
         adv_en_o = 1'b1;
         op_busy_o = 1'b1;
         op_ack_o = 1'b1;
 
-        verify_digest_o = 1'b1;
+        verify_slot_o = 1'b1;
 
-        // StAdvVerify is a single cycle state and continues unconditionally.
+        // StAdvVerifySlot is a single cycle state and continues unconditionally.
         state_d = StIdle;
       end
 
       // Key generation operation
-      StGen: begin
+      StGenWaitOnKdf: begin
         gen_en = 1'b1;
         op_busy_o = 1'b1;
-
-        if (kmac_done_i) begin
+        // Indicate that the applied key on the kdf sideload interface
+        // must be held stable.
+        wait_for_digest_o = 1'b1;
+        // wait until the digest arrives
+        if (kmac_digest_valid_i) begin
+          state_d = StGenVerifyKdfDigest;
+        end else if (kmac_done_i) begin
+          // The kmac interface signals done without a digest only on an error
           op_ack_o = 1'b1;
           state_d = StIdle;
         end
+      end
+
+      // Verify the kmac digest for all-ones / all-zero shares.
+      StGenVerifyKdfDigest: begin
+        gen_en = 1'b1;
+        op_busy_o = 1'b1;
+        op_ack_o = 1'b1;
+
+        // StGenVerifyKdfDigest is a single cycle state and continues unconditionally.
+        state_d = StIdle;
       end
 
       // Erase operation

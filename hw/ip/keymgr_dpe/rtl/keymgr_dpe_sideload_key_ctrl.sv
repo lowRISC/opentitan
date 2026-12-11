@@ -286,8 +286,8 @@ module keymgr_dpe_sideload_key_ctrl import keymgr_dpe_pkg::*;(
   //  Assertions
   /////////////////////////////////////
 
-  // When updating a sideload key, the secret key state must always be used as the source
-  `ASSERT(KmacKeySource_a, data_valid_i |-> key_i.valid)
+  // When updating a sideload key, the secret key state must have been valid in the last cycle
+  `ASSERT(KmacKeySource_a, data_valid_i |-> $past(key_i.valid))
 
   // The sideload keys are truncated from the KMAC output. Hence the width of the KMAC
   // output needs to be at least size of the largest key.

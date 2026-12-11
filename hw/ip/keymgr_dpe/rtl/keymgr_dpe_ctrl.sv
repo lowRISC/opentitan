@@ -190,6 +190,7 @@ module keymgr_dpe_ctrl
   logic [SyncErrLastIdx-1:0] sync_err;
   logic [SyncFaultLastIdx-1:0] sync_fault;
   logic [AsyncFaultLastIdx-1:0] async_fault;
+  logic [Shares-1:0] digest_check_q;
 
   logic op_err;
   logic op_fault_err;
@@ -198,11 +199,20 @@ module keymgr_dpe_ctrl
   assign unlock_after_advance_o = adv_req & op_ack & ~(op_err | op_fault_err);
 
   // error definition
-  // check incoming kmac data validity
+  // check incoming kmac data validity but delay the validation by one cycle to avoid leaking the
+  // digest through combinational leakage.
+  for (genvar i = 0; i < Shares; i++) begin : gen_check_kdf_digest
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        digest_check_q[i] <= '0;
+      end else begin
+        digest_check_q[i] <= ~valid_key_chk(kmac_data_i[i]);
+      end
+    end
+  end
+
   // Only check during the periods when there is actual kmac output.
-  assign invalid_kmac_out = (op_update | op_ack) & kmac_digest_valid_i &
-                            (~valid_key_chk(kmac_data_i[0]) |
-                            ~valid_key_chk(kmac_data_i[1]));
+  assign invalid_kmac_out = (op_update | op_ack) & kmac_digest_valid_i & (|digest_check_q);
 
   // async errors have nothing to do with the operation and thus should not
   // impact operation results.
@@ -223,7 +233,7 @@ module keymgr_dpe_ctrl
   logic random_ack;
   logic erase_ongoing;
   logic write_kmac_digest;
-  logic verify_kmac_digest;
+  logic verify_slot;
   logic wait_for_kmac_digest;
   logic stall_kmac_digest;
 
@@ -284,15 +294,14 @@ module keymgr_dpe_ctrl
   // The key released from this ctrl interface is MUXed in sideload_ctrl. The
   // following bit decides whether the slot secret or sideload key is used to
   // drive KMAC key interface.
-  assign key_o.valid = (adv_req && wait_for_kmac_digest) || gen_req;
+  assign key_o.valid = (adv_req || gen_req) && wait_for_kmac_digest;
 
   // If requested operation is invalid or does not need the key, then pass
-  // random data to sideload ctrl interface.
-  // During an advance operation the real key is only released until the digest
-  // from the kdf engine arrives.
+  // random data to sideload ctrl interface. The real key is only released
+  // until the digest from the kdf engine arrives.
   logic release_real_key;
   assign release_real_key = active_key_slot.valid && !invalid_op &&
-                            ((adv_req && wait_for_kmac_digest) || gen_req);
+                            (adv_req || gen_req) && wait_for_kmac_digest;
   for (genvar i = 0; i < Shares; i++) begin : gen_key_out_assign
     assign key_o.key[i] = release_real_key ?
                           active_key_slot.key[i] :
@@ -314,7 +323,8 @@ module keymgr_dpe_ctrl
   assign active_key_slot        = key_slots_q[slot_src_sel_i];
   assign active_slot_policy     = active_metadata_stable_d.key_policy;
 
-  assign data_valid_o = op_ack & gen_key_op & ~invalid_op;
+  // Never write a KDF digest that failed the share check
+  assign data_valid_o = op_ack & gen_key_op & ~invalid_op & ~(|digest_check_q);
   assign wipe_key_o = update_sel == SlotWipeAll;
 
   // Determine the boot stage for the next DPE context derivation.
@@ -465,7 +475,7 @@ module keymgr_dpe_ctrl
   assign metadata_active_slot_o = active_metadata_stable_d;
 
 
-  // Track the write of the child in `AdvStore`, so `AdvVerify` only checks
+  // Track the write of the child in `AdvStore`, so `AdvVerifySlot` only checks
   // a written slot.
   // Additionally flag a write into an occupied slot.
   logic slot_written, slot_written_q;
@@ -488,7 +498,7 @@ module keymgr_dpe_ctrl
     end
   end
 
-  // The child digest is held from the end of `AdvWaitOnKdf` until `AdvVerify`, while
+  // The child digest is held from the end of `AdvWaitOnKdf` until `AdvVerifySlot`, while
   // during an in-place advance the parent key stays in the slot until `AdvEraseSlot`
   // has finished. Blank the slot operand such that the comparator never combines the
   // parent key with the child digest (SCA).
@@ -520,7 +530,7 @@ module keymgr_dpe_ctrl
   // an invalid KMAC input blocks the write.
   // SEC_CM: SLOT.KEY.SCA
   logic err_verify_slot_failed;
-  assign err_verify_slot_failed = verify_kmac_digest & slot_written_q &
+  assign err_verify_slot_failed = verify_slot & slot_written_q &
                                   (get_slot_verify(wr_context_from_kmac) != blank_dst_slot);
 
   // SEC_CM: SLOT_UPDATE.CTRL.CONSISTENCY
@@ -831,7 +841,7 @@ module keymgr_dpe_ctrl
     .erase_en_o(erase_ongoing),
     .wait_for_digest_o(wait_for_kmac_digest),
     .write_digest_o(write_kmac_digest),
-    .verify_digest_o(verify_kmac_digest),
+    .verify_slot_o(verify_slot),
     .stall_digest_o(stall_kmac_digest),
     .freeze_metadata_o(freeze_metadata),
     .op_fsm_err_o(op_fsm_err)
@@ -1074,7 +1084,7 @@ module keymgr_dpe_ctrl
   // - When the operation is aborted (the ctrl FSM no longer processes operations)
   // - When the op FSM is in its error state
   `ASSERT(KmacDigestConsumedPlanned_A,
-      kmac_digest_consumed_o |-> verify_kmac_digest ||
+      kmac_digest_consumed_o |-> verify_slot        ||
                                  gen_req            ||
                                  !op_req            ||
                                  op_fsm_err)

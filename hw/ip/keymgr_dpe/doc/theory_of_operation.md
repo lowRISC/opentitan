@@ -231,8 +231,8 @@ An advance operation in `Available` state passes through the following phases.
    With `retain_parent = 1` this phase is skipped.
 3. `AdvStore`: The digest is written into the destination slot together with the new metadata, in a single cycle.
    The destination slot must be empty at this point.
-   If the destination slot is nevertheless occupied, the write is blocked and the `SLOT_UPDATE` fault is raised in `AdvVerify`.
-4. `AdvVerify`: If the child has been written in `AdvStore`, the destination slot is read back and compared against the digest and the expected metadata.
+   If the destination slot is nevertheless occupied, the write is blocked and the `SLOT_UPDATE` fault is raised in `AdvVerifySlot`.
+4. `AdvVerifySlot`: If the child has been written in `AdvStore`, the destination slot is read back and compared against the digest and the expected metadata.
    Only the lower `VerifyKeyWidth` bits (64b) of key share 0 are compared, since the whole slot is written by the same slot write.
    A mismatch raises the `SLOT_UPDATE` fault.
    If no slot has been written, the check is skipped, so an aborted advance does not raise an additional `SLOT_UPDATE` fault.
@@ -245,7 +245,7 @@ The gaps mark phases of variable length: the duration of `AdvWaitOnKdf` depends 
 {
   signal: [
     {name: 'clk',          wave: 'p...|.....|....'},
-    {name: 'Op state',     wave: '22..|.2...|222.', data: ["Idle", "AdvWaitOnKdf", "AdvEraseSlot", "AdvStore", "AdvVerify", "Idle"]},
+    {name: 'Op state',     wave: '22..|.2...|222.', data: ["Idle", "AdvWaitOnKdf", "AdvEraseSlot", "AdvStore", "AdvVerifySlot", "Idle"]},
     {},
     ['KDF response',
     {name: 'rsp_valid',    wave: '0...|1....|..0.'},
@@ -291,6 +291,15 @@ Key generation request is valid if all of the following conditions are satisfied
 * `KEY_VERSION` is less than or equal to `max_key_version` of the source slot.
 * `DEST_SEL` contains one of the five valid sideload destinations (None, AES, KMAC, OTBN, HMAC).
 * `KDF_ENGINE_SHADOWED.SEL` holds a valid multibit encoding, see [KDF Engine Selection](#kdf-engine-selection).
+
+#### Generate Flow
+
+A generate operation in `Available` state passes through the following phases.
+
+1. `GenWaitOnKdf`: Similar to `AdvWaitOnKdf` state except that the advance message is replaced by the generate message.
+2. `GenVerifyKdfDigest`: The digest returned by the KDF engine is checked for all-zero and all-one values in both shares.
+   Only if the request is valid and the check passes, the digest is loaded into the sideload slot or the SW output registers.
+   In the same cycle the digest is accepted (`rsp_ready` is set) and the operation completes.
 
 ### Erase slot
 
@@ -397,7 +406,7 @@ Internally, keymgr_dpe's KDF controller has a single application interface that 
 
 keymgr_dpe uses `rsp_ready` to hold the response of the selected engine.
 During an advance, the digest is only accepted once the child has been written and verified, see [Advance Flow](#advance-flow).
-Responses to generate operations are accepted immediately.
+Responses to generate operations are accepted one cycle after they arrive, see [Generate Flow](#generate-flow).
 A response that has been presented once must therefore stay valid until it is accepted, otherwise the `KMAC_DONE` fault is raised.
 It is expected that such a digest also remains consistent throughout the full transition.
 
@@ -408,9 +417,9 @@ It is forwarded to the selected engine only:
 * If KMAC is selected, the internal key drives `kmac_key_o` while it is valid.
 * If OTBN is selected, the internal key drives `otbn_key_o` while it is valid.
   OTBN expects a 512-bit key on its sideload interface while the internal key is 384 bits wide, so the key is zero-extended to the OTBN key width.
-The internal key is valid while the KDF engine consumes it: for the whole duration of a generate operation, and during an advance until the KDF engine presents the digest (see [Advance Flow](#advance-flow)).
+The internal key is valid while the KDF engine consumes it: during an advance or a generate until the KDF engine presents the digest (see [Advance Flow](#advance-flow) and [Generate Flow](#generate-flow)).
 While the internal key is valid, it takes precedence over the applied sideload key, i.e. a previously generated sideload key is not visible to the engine.
-In the remaining phases of an advance (`AdvEraseSlot`, `AdvStore` and `AdvVerify`), the internal key is no longer valid and the applied sideload key is forwarded to the engine again.
+In the remaining phases of an advance (`AdvEraseSlot`, `AdvStore` and `AdvVerifySlot`) and of a generate (`GenVerifyKdfDigest`), the internal key is no longer valid and the applied sideload key is forwarded to the engine again.
 
 #### Sensitive key indicator
 
