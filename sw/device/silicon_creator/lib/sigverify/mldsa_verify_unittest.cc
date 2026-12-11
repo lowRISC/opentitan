@@ -101,6 +101,7 @@ class MldsaVerifyTest : public rom_test::RomTest {
 
   void ExpectOtbnCmdRun(sc_otbn_cmd_t cmd, uint32_t err_bits = 0,
                         sc_otbn_status_t status = kScOtbnStatusIdle) {
+    EXPECT_ABS_WRITE32(otbn_base_ + OTBN_ERR_BITS_REG_OFFSET, 0);
     EXPECT_ABS_WRITE32(otbn_base_ + OTBN_INTR_STATE_REG_OFFSET, kIntrStateDone);
     EXPECT_ABS_WRITE32(otbn_base_ + OTBN_CMD_REG_OFFSET, cmd);
     ExpectOtbnCmdFinish(err_bits, status);
@@ -121,6 +122,7 @@ class MldsaVerifyTest : public rom_test::RomTest {
     ExpectOtbnBusyWaitIdle();
     EXPECT_SEC_WRITE32(otbn_base_ + OTBN_CTRL_REG_OFFSET,
                        1 << OTBN_CTRL_SOFTWARE_ERRS_FATAL_BIT);
+    EXPECT_ABS_WRITE32(otbn_base_ + OTBN_ERR_BITS_REG_OFFSET, 0);
     EXPECT_ABS_WRITE32(otbn_base_ + OTBN_INTR_STATE_REG_OFFSET, kIntrStateDone);
     EXPECT_ABS_WRITE32(otbn_base_ + OTBN_CMD_REG_OFFSET, kScOtbnCmdExecute);
   }
