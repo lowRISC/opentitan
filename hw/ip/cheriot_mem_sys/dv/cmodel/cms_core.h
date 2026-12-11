@@ -119,6 +119,297 @@ class Model {
     }
   }
 
+  // ---- The core data port: the tag filter, the WTRC, the mode ([ToO] "Tag
+  // Filter", "WTRC") ----
+  //
+  // predict_core: the response the documents allow for a request, from the
+  // model's own state. update_core: the model's state after the access, again
+  // from its own state alone. Where the documents leave an outcome open (a race
+  // with a sweep), the model keeps both values allowed; it never takes a value
+  // from the DUT.
+  CoreExp predict_core(const CoreReq &r) const {
+    CoreExp e{};
+    bool wr = r.op != kGet, cheriot = r.ena == kMuBi4True,
+         tagged = m_.tagged(r.addr);
+    bool lookup = cheriot && tagged &&
+                  (wr || (r.tag && (r.addr & 7) == 0));  // REQ_TF_02-04
+    bool nvm_cap =
+        wr && cheriot && m_.in_nvm(r.addr) && r.tag;  // REQ_WTRC: to the NVM
+    uint32_t g = tagged ? m_.granule(r.addr) : 0;
+
+    // The error: the host's answer, or the tag answer's (REQ_TF_12a, 12b); for
+    // a capability store to the NVM, the WTRC's verdict (REQ_WTRC_04, 07, 08,
+    // 10).
+    e.err = r.host_err || (lookup && r.meta_err);
+    if (nvm_cap)
+      e.err = !wtrc_step(r, g).ok || r.meta_err;
+    // A write's answer is untagged (REQ_TF_11a). A failed read's data and tag
+    // are not documented.
+    if (wr) {
+      e.rtag = kTag0;
+      return e;
+    }
+    if (e.err) {
+      e.rtag = kTagAny;
+      return e;
+    }
+
+    // A read: the host's data, unchanged (REQ_TF_07).
+    e.rdata = get_data(r.addr);
+    for (int b = 0; b < 4; b++)
+      if (r.mask >> b & 1)
+        e.rdata_care |= 0xffu << (8 * b);
+    // The tag of a read (REQ_TF_08 to 11c).
+    bool aligned = !(r.addr & 4);
+    if (aligned && r.tag && lookup && r.size == 2) {
+      e.rtag = tag_of(g);
+      // While a sweep runs over the granule, a capability it may revoke reads
+      // either way: the engine may or may not have cleared it yet (REQ_TBRE_19,
+      // 24).
+      if (active_ && in_sweep(g) && (e.rtag & kTag1) && may_revoke(g))
+        e.rtag |= kTag0;
+      if (active_ && in_sweep(g) && dont_care_.count(g))
+        e.rtag = kTagAny;
+    } else if (aligned) {
+      e.rtag = kTag0;
+    } else {
+      // The sticky tag (REQ_TF_09): an unaligned read response presents the tag
+      // captured from the last aligned one, whatever the read and its address.
+      e.rtag = captured_known_ ? tag_exact(captured_) : kTagAny;
+    }
+    return e;
+  }
+
+  void update_core(const CoreReq &r) {
+    bool wr = r.op != kGet, cheriot = r.ena == kMuBi4True,
+         tagged = m_.tagged(r.addr);
+    bool lookup = cheriot && tagged;
+    bool nvm_cap = wr && cheriot && m_.in_nvm(r.addr) && r.tag;
+    uint32_t g = tagged ? m_.granule(r.addr) : 0;
+    bool tag_set = false;
+    CoreExp e = predict_core(r);
+
+    if (nvm_cap) {
+      WtrcStep s = wtrc_step(r, g);
+      wtrc_open_ = s.open;
+      wtrc_g_ = s.g;
+      wtrc_w0_ok_ = s.w0_ok;
+      tag_set = s.tag_set;
+      if (s.alert)
+        raise_fatal();
+    } else if (wtrc_open_) {
+      // Any other request while a capability store to the NVM waits for its W1
+      // ([ToO] "Error Handling": out of the W0-W1 sequence).
+      raise_fatal();
+    }
+
+    if (wr) {
+      // The data: forwarded unchanged (REQ_TF_01b); not for a capability store
+      // to the NVM, which reaches the host only as reads (REQ_WTRC_01).
+      if (!nvm_cap && !r.host_err)
+        put_data(r.addr, r.wdata, r.mask);
+      if (lookup) {
+        // The tag: the store's sideband, so a plain store clears it
+        // (REQ_TAG_02, 03); a partial write carries tag 0 (assumption A5). The
+        // tag write leaves with the host request in the same cycle (REQ_TF_03,
+        // 16a), so the host's answer does not stop it; a meta error aborts it
+        // (REQ_RMW_13). A capability store to the NVM sets the tag only when
+        // verified (REQ_WTRC_06).
+        TagSet nset;
+        if (nvm_cap)
+          nset = tag_set ? kTag1 : tag_of(g);
+        else
+          nset = tag_exact(r.tag && r.op == kPutFull);
+        // A device error aborts the tag update ([ToO] Error Handling). Keep the
+        // old tag, including its comparison witness; neither a refused write
+        // nor NVM W0 mutates it.
+        if (!r.meta_err && (!nvm_cap || tag_set))
+          set_tag(g, nset);
+        if (active_ && in_sweep(g))
+          watched_.insert(g);  // the core write watch (REQ_TBRE_24)
+      }
+      // A write leaves the captured tag of a capability load alone
+      // (REQ_TF_11b).
+      return;
+    }
+
+    // An aligned read response captures the tag it presents; an unaligned one
+    // clears it. Whether an error response captures or clears is not
+    // documented, so the sticky tag is then open.
+    bool aligned = !(r.addr & 4);
+    if (e.err) {
+      captured_known_ = false;
+    } else if (!aligned) {
+      captured_known_ = true;
+      captured_ = false;
+    } else {
+      captured_known_ = e.rtag != kTagAny;
+      captured_ = e.rtag == kTag1;
+    }
+  }
+
+  // Join a store's before/after tag or a load's possible error/capture, without
+  // consulting the DUT's choice. Equal store outcomes stay exact rather than
+  // opening an unchanged tag.
+  void update_core_possible_fault(const CoreReq &r) {
+    TagSet before = tag(r.addr);
+    update_core(r);
+    if (r.op != kGet && m_.tagged(r.addr)) {
+      TagSet after = tag(r.addr);
+      if (before != after)
+        set_tag(m_.granule(r.addr), before | after);
+    } else if (r.op == kGet) {
+      captured_known_ = observed_capture_known_ = false;
+    }
+  }
+
+  // Relational checks on observed tags, separate from the predicted state. An
+  // open tag is not a fresh random bit on every read: absent a possible
+  // mutation it must stay stable. The sticky tag must also repeat the aligned
+  // response's tag on the following unaligned response, even when both values
+  // were individually allowed (REQ_TF_09, 11b; [ToO] Tag Filter). Call before
+  // update_core. No observation changes tags_, captured_ or a predicted
+  // response. A possible sweep mutation invalidates only the memory witness,
+  // not the captured response.
+  int check_core_tag(const CoreReq &r, bool actual_error, bool actual_tag) {
+    int n0 = n_;
+    if (r.op != kGet)
+      return 0;  // writes leave the captured response alone
+    CoreExp e = predict_core(r);
+    if (e.err || actual_error || !(e.rtag & tag_exact(actual_tag))) {
+      observed_capture_known_ = false;  // error-response capture is unspecified
+      return 0;  // the ordinary response comparison reports any independent
+                 // mismatch
+    }
+    bool aligned = !(r.addr & 4);
+    if (!aligned) {
+      if (observed_capture_known_ && actual_tag != observed_capture_)
+        fail("sticky tag differs from the preceding aligned read response");
+      observed_capture_ = false;
+      observed_capture_known_ = true;
+    } else {
+      if (r.ena == kMuBi4True && m_.tagged(r.addr) && r.tag && r.size == 2) {
+        uint32_t g = m_.granule(r.addr);
+        if (active_ && in_sweep(g) && may_revoke(g)) {
+          observed_tags_.erase(g);
+        } else {
+          auto previous = observed_tags_.find(g);
+          if (previous != observed_tags_.end() &&
+              actual_tag != previous->second)
+            fail(
+                "stored tag changed between reads without a possible tag "
+                "mutation");
+          else
+            observed_tags_[g] = actual_tag;
+        }
+      }
+      observed_capture_ = actual_tag;
+      observed_capture_known_ = true;
+    }
+    return n_ - n0;
+  }
+
+  // A complete transaction checked against the prediction (the cms bench's
+  // interface).
+  int core(const CoreTxn &t) {
+    int n0 = n_;
+    CoreReq r{t.op,  t.addr, t.size,     t.mask,    t.wdata,
+              t.tag, t.ena,  t.host_err, t.meta_err};
+    CoreExp e = predict_core(r);
+    char ctx[160];
+    std::snprintf(
+        ctx, sizeof ctx, "core %s addr=0x%08x size=%u mask=%x tag=%d ena=%x",
+        t.op == kGet ? "Get" : (t.op == kPutFull ? "PutFull" : "PutPartial"),
+        t.addr, t.size, t.mask, t.tag, t.ena);
+    if (t.err != e.err) {
+      fail(std::string(ctx) + ": d_error " + std::to_string(t.err) +
+           ", expected " + std::to_string(e.err));
+    } else if (!t.err) {
+      if ((t.rdata & e.rdata_care) != (e.rdata & e.rdata_care)) {
+        char s[220];
+        std::snprintf(s, sizeof s, "%s: rdata 0x%08x, expected 0x%08x", ctx,
+                      t.rdata & e.rdata_care, e.rdata & e.rdata_care);
+        fail(s);
+      }
+      if (!(e.rtag >> t.rtag & 1)) {
+        fail(std::string(ctx) + ": tag " + std::to_string(t.rtag) +
+             " not allowed (allowed: " + tagset_str(e.rtag) + ")");
+      }
+    }
+    check_core_tag(r, t.err, t.rtag);
+    update_core(r);
+    return n_ - n0;
+  }
+
+  // ---- The bitmap windows: revbm_tl_d (software) and corerevbm_tl (the core's
+  // TRVK) ---- [ToO] "Access Checkers": forwarded only in CHERIoT mode, inside
+  // the port's region (the bitmap), word-aligned full words, Get or
+  // PutFullData; anything else gets an error answer and no alert (REQ_META_03
+  // to 07, REQ_ALT_04). Writes from either port follow the rule as written
+  // (reading Q45).
+  BitmapExp predict_bitmap(uint8_t op, uint32_t off, uint8_t size, uint8_t mask,
+                           uint8_t ena) const {
+    BitmapExp e{};
+    e.err = !bitmap_legal(op, off, size, mask, ena);
+    if (!e.err && op == kGet) {
+      e.rdata = revbm_[off / 4];
+      e.rdata_care = ~revbm_open_[off / 4];
+    }
+    return e;
+  }
+
+  void update_bitmap(uint8_t op, uint32_t off, uint8_t size, uint8_t mask,
+                     uint32_t wdata, uint8_t ena) {
+    if (!bitmap_legal(op, off, size, mask, ena) || op == kGet)
+      return;
+    uint32_t w = off / 4;
+    if (active_)
+      revbm_changed_[w] |=
+          revbm_[w] ^ wdata;  // the sweep's lookups may see either value
+    revbm_[w] = wdata;
+    revbm_open_[w] = 0;
+  }
+
+  int bitmap(bool core_port, uint8_t op, uint32_t off, uint8_t size,
+             uint8_t mask, uint32_t wdata, uint8_t ena, bool err,
+             uint32_t rdata) {
+    int n0 = n_;
+    BitmapExp e = predict_bitmap(op, off, size, mask, ena);
+    char ctx[120];
+    std::snprintf(ctx, sizeof ctx, "%s %s off=0x%x ena=%x",
+                  core_port ? "corerevbm" : "revbm", op == kGet ? "Get" : "Put",
+                  off, ena);
+    if (err != e.err) {
+      fail(std::string(ctx) + ": d_error " + std::to_string(err) +
+           ", expected " + std::to_string(e.err));
+    } else if ((rdata & e.rdata_care) != (e.rdata & e.rdata_care)) {
+      char s[200];
+      std::snprintf(s, sizeof s, "%s: rdata 0x%08x, expected 0x%08x", ctx,
+                    rdata, e.rdata);
+      fail(s);
+    }
+    update_bitmap(op, off, size, mask, wdata, ena);
+    return n_ - n0;
+  }
+
+  // Whether the sweep may clear granule g: a non-sealing capability whose
+  // base's bitmap bit is set, or changed during the sweep (the engine may have
+  // read either value), or a forced revoke.
+  bool may_revoke(uint32_t g) const {
+    if (forced_revoke_.count(g))
+      return true;
+    uint32_t a = m_.granule_addr(g), w0 = get_data(a), w1 = get_data(a + 4);
+    if (cap_sealing(w1))
+      return false;
+    uint32_t base = cap_base(w0, w1);
+    if (!m_.in_sram(base))
+      return false;
+    uint32_t bit = (base - m_.sram_base) >> 3;
+    auto ch = revbm_changed_.find(bit / 32);
+    return ((revbm_[bit / 32] | revbm_open_[bit / 32]) >> (bit % 32) & 1) ||
+           (ch != revbm_changed_.end() && (ch->second >> (bit % 32) & 1));
+  }
+
   // ---- Observable state ----
   bool intr_expected() const {
     return intr_state_ && intr_enable_;
@@ -134,6 +425,15 @@ class Model {
   void raise_fatal() {
     alerts_++;
     fatal_ = true;
+  }
+  // The reads the running sweep makes: both words of every capability it covers
+  // (theory_of_operation.md "Revocation Engine"); 0 when no sweep runs.
+  uint32_t sweep_reads() const { return active_ ? 2 * sweep_caps() : 0; }
+  // Whether `addr` is a word the running sweep reads (either word of a
+  // capability it covers). The documents fix no order, only that each is read.
+  bool sweep_reads_word(uint32_t addr) const {
+    return active_ && (addr & 3) == 0 && m_.tagged(addr) &&
+           in_sweep(m_.granule(addr));
   }
   TagSet tag(uint32_t addr) const {
     return m_.tagged(addr) ? tag_of(m_.granule(addr)) : kTag0;
@@ -179,6 +479,54 @@ class Model {
   void clear_messages() { msgs_.clear(); }
   int mismatches() const { return n_; }
   const Map &map() const { return m_; }
+
+ private:
+  // The WTRC: a capability store to the NVM ([ToO] "Write-to-Read-and-Compare
+  // Filter"). W0 is answered with an error unless it is a full-word PutFullData
+  // in sequence that matches the NVM; W1 sets the tag only when it and its W0
+  // both matched (REQ_WTRC_04 to 08). A partial word or a broken sequence also
+  // raises fatal_fault (REQ_WTRC_10, 11); a mismatch or a failed NVM read does
+  // not (REQ_WTRC_09). wtrc_step computes the step and the WTRC's next state;
+  // update_core applies it.
+  struct WtrcStep {
+    bool ok, tag_set, alert;
+    bool open, w0_ok;  // the next state
+    uint32_t g;
+  };
+  WtrcStep wtrc_step(const CoreReq &r, uint32_t g) const {
+    WtrcStep s{false, false, false, wtrc_open_, wtrc_w0_ok_, wtrc_g_};
+    bool full = r.op == kPutFull && r.mask == 0xf && r.size == 2;
+    bool match = cms_wtrc_word_match(r.wdata, get_data(r.addr), !full,
+                                     r.host_err, r.bad_integrity);
+    bool seq_bad;
+    if (!(r.addr & 4)) {
+      seq_bad = cms_wtrc_sequence_bad(false, wtrc_open_, g, wtrc_g_);
+      s.open = true;
+      s.g = g;
+      s.w0_ok = match && !seq_bad;
+      s.ok = s.w0_ok;
+    } else {
+      seq_bad = cms_wtrc_sequence_bad(true, wtrc_open_, g, wtrc_g_);
+      s.ok = cms_wtrc_response_ok(true, wtrc_w0_ok_, match && !seq_bad);
+      s.open = false;
+      s.tag_set = cms_wtrc_tag_set(true, wtrc_w0_ok_, match && !seq_bad);
+    }
+    s.alert = !full || seq_bad || r.bad_integrity;
+    return s;
+  }
+
+  bool bitmap_legal(uint8_t op, uint32_t off, uint8_t size, uint8_t mask,
+                    uint8_t ena) const {
+    return cms_access_forward(off, 0, m_.revbm_bytes(), op, size, ena) &&
+           (op == kGet || mask == 0xf);
+  }
+
+  static std::string tagset_str(TagSet s) {
+    return s == kTag0 ? "0" : s == kTag1 ? "1" : "0 or 1";
+  }
+
+ public:
+  void set_mode(uint8_t ena) { mode_ = ena; }
 
  private:
   uint32_t sweep_caps() const {
