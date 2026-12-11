@@ -51,12 +51,17 @@ class pwrmgr_escalation_timeout_vseq extends pwrmgr_base_vseq;
           // The clk_rst_vifs give the period in pico seconds so divide by 1000.
           int wait_ns = (EscTimeoutMainClkThreshold * cfg.clk_rst_vif.clk_period_ps +
                          EscTimeoutSlowClkThreshold * cfg.slow_clk_rst_vif.clk_period_ps) / 1000;
+          uvm_reg_data_t esc_status;
           `DV_SPINWAIT(
             wait(cfg.pwrmgr_vif.fetch_en != lc_ctrl_pkg::On &&
                  cfg.pwrmgr_vif.pwr_rst_req.rstreqs[pwrmgr_reg_pkg::ResetEscIdx] == 1'b1 &&
                  cfg.pwrmgr_vif.pwr_rst_req.reset_cause == pwrmgr_pkg::HwReq);
             `uvm_info(`gfn, "escalation reset completed", UVM_LOW),
             "escalation reset was not completed as expected", wait_ns)
+          // Compare by hand: csr_rd_check skips its compare while rst_lc_req marks the block under
+          // reset.
+          csr_rd(.ptr(ral.escalate_reset_status), .value(esc_status));
+          `DV_CHECK_EQ(esc_status, 1, "ESCALATE_RESET_STATUS not set by an escalation timeout")
         end else begin
           repeat (8000) begin
             cfg.clk_rst_vif.wait_clks(1);
@@ -70,6 +75,8 @@ class pwrmgr_escalation_timeout_vseq extends pwrmgr_base_vseq;
   endtask
 
   virtual task body();
+    // The escalation request drops soon after rst_lc_n asserts, so don't delay the status read.
+    cfg.m_tl_agent_cfg.a_valid_delay_max = 0;
     wait_for_rom_and_active();
     cfg.slow_clk_rst_vif.set_freq_mhz(1);
     cfg.esc_clk_rst_vif.wait_clks(200);

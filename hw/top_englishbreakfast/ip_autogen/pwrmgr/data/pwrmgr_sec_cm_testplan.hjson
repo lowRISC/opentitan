@@ -160,6 +160,7 @@
             - Check fast state transition to FastPwrStateResetPrep
             - Add assertion to see if we get pwr_rst_o.rstreqs[ResetEscIdx]
               set when dut receives esc_rst_tx_i
+            - Check that ESCALATE_RESET_STATUS reads 1 while the escalation reset request is up
             '''
       stage: V2S
       tests: ["pwrmgr_global_esc"]
@@ -175,6 +176,7 @@
             **Check**:
             - Check fast state transition to FastPwrStateResetPrep
             - Add assertion to see if we get pwr_rst_o.rstreqs[ResetMainPwrIdx]
+            - Check that ESCALATE_RESET_STATUS reads 0 while the glitch reset request is up
             '''
       stage: V2S
       tests: ["pwrmgr_glitch"]
