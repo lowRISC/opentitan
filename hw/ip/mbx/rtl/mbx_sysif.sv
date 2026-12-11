@@ -214,11 +214,12 @@ module mbx_sysif
                                                      sysif_abort_ack_i;
   assign hw2reg.soc_status.doe_async_msg_status.d  = doe_async_msg_set_i;
 
-  // Error is cleared when writing the abort bit or on a FW-based reset
+  // Error is cleared when writing the abort bit or on a FW-based reset. A FW-based reset
+  // overrules an error on the same clock edge, so that the mailbox ends up idle without error.
   assign hw2reg.soc_status.error.de = sysif_status_error_set_i |
                                       sysif_control_abort_set_o |
                                       sysif_abort_ack_i;
-  assign hw2reg.soc_status.error.d  = sysif_status_error_set_i;
+  assign hw2reg.soc_status.error.d  = sysif_status_error_set_i & ~sysif_abort_ack_i;
 
   // Set by OT firmware (w1s)
   // Cleared by SoC firmware (w1c)
