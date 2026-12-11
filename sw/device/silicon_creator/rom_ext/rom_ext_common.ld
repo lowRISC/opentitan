@@ -174,6 +174,11 @@ SECTIONS {
   INCLUDE sw/device/silicon_creator/lib/base/static_dice.ld
 
   /**
+   * Raw DER CDI_0 certificate handoff from immutable to mutable ROM_EXT.
+   */
+  INCLUDE sw/device/silicon_creator/lib/base/imm_cdi0_handoff.ld
+
+  /**
    * Mutable data section, at the bottom of ram_main. This will be initialized
    * from NVM at runtime by the CRT.
    *
