@@ -15,6 +15,10 @@
 # Architectural CGs #
 #####################
 
+# CDC and RDC runs set this to 1
+if {! [info exists IS_CDC_RUN]} {
+  set IS_CDC_RUN 0
+}
 # This is not needed by CDC runs
 if {!$IS_CDC_RUN} {
   # in synthesis, we treat all clock networks as ideal nets.
@@ -30,7 +34,6 @@ if {!$IS_CDC_RUN} {
 #####################
 
 # Overconstrain by factor
-set MAIN_TCK_FACTOR $MAIN_TCK_FACTOR
 set MAIN_TCK_PERIOD [expr $MAIN_TCK_TARGET_PERIOD*$MAIN_TCK_FACTOR]
 # For now we remove this as clock is, by default, ideal. Reset, we'll try w/o ideal_network.
 #set_ideal_network [get_pins ${MAIN_CLK_PIN}]
