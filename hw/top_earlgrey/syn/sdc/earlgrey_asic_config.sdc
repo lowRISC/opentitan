@@ -34,7 +34,10 @@
 # - SPI_DEV_FAST_PASS_TCK
 #
 # Optional:
-# - CHIP_SDC_DIR: directory of these files, used to find the scripts below
+# - MAIN_CLK_PIN, IO_CLK_PIN, USB_CLK_PIN, AON_CLK_PIN: clock source pins (default: the clock
+#   outputs of the AST, see below)
+# - CHIP_SDC_DIR: directory of these files, (default: the directory of this file), used to find
+#   the scripts below
 #
 # The generic constraint helpers (hw/syn/util.tcl) and the I3C procedures
 # (hw/ip/i3c/syn/i3c_constraints.tcl) are required. They are automatically found based on
@@ -66,6 +69,18 @@ set PINMUX_INSTANCE      ${PD_AON}/u_pinmux_part_primary
 set PINMUX_PARTITIONS    top_earlgrey/earlgrey_pd_*/u_pinmux_part_*
 set SPI_DEVICE_INSTANCE  ${PD_MAIN}/u_spi_device
 set SPI_HOST1_INSTANCE   ${PD_MAIN}/u_spi_host1
+
+# Clock source pins of the AST, unless set before this file
+foreach {CHIP_SDC_PARAM CHIP_SDC_VALUE} [list \
+  MAIN_CLK_PIN ${PD_MAIN}/u_ast_part_primary/clk_src_sys_o  \
+  IO_CLK_PIN   ${PD_MAIN}/u_ast_part_primary/clk_src_io_o   \
+  USB_CLK_PIN  ${PD_MAIN}/u_ast_part_primary/clk_src_usb_o  \
+  AON_CLK_PIN  ${PD_AON}/u_ast_part_secondary/clk_src_aon_o \
+] {
+  if {! [info exists ${CHIP_SDC_PARAM}]} {
+    set ${CHIP_SDC_PARAM} ${CHIP_SDC_VALUE}
+  }
+}
 
 ##############################
 # Generic constraint helpers #
