@@ -48,6 +48,19 @@
 
   build_modes: [{name: "cms_map", build_opts: ["+define+CHERIOT_MEM_SYS_CMS_MAP"]}]
 
+  overrides: [{
+    name: default_xcelium_cov_cfg_file
+    value: "{proj_root}/hw/ip/cheriot_mem_sys/dv/cov/cheriot_mem_sys.ccf"
+  }, {
+    // Common CSR tests otherwise use the shared register-only CCF, omitting
+    // type-parameterized coverage and making their type names incompatible.
+    name: cover_reg_top_xcelium_cov_cfg_file
+    value: "{proj_root}/hw/ip/cheriot_mem_sys/dv/cov/cheriot_mem_sys.ccf"
+  }]
+
+  cms_map_vcs_cov_cfg_file: "{default_vcs_cov_cfg_file}"
+  cms_map_xcelium_cov_cfg_file: "{default_xcelium_cov_cfg_file}"
+
   // List of test specifications.
   tests: [
     {
@@ -283,6 +296,17 @@
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
       reseed: 10
     }
+    {
+      name: cheriot_mem_sys_core_matrix
+      uvm_test_seq: cheriot_mem_sys_core_matrix_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
+    {
+      name: cheriot_mem_sys_toggle_sweeps
+      uvm_test_seq: cheriot_mem_sys_toggle_sweeps_vseq
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
   ]
 
   // List of regressions.
@@ -296,6 +320,7 @@
       tests: [
         "cheriot_mem_sys_wtrc_handoffs"
         "cheriot_mem_sys_nvm_corners"
+        "cheriot_mem_sys_core_matrix"
         "cheriot_mem_sys_revocation_causes"
         "cheriot_mem_sys_bitmap_boundaries"
         "cheriot_mem_sys_ambiguous_overlaps"
@@ -307,11 +332,13 @@
       tests: [
         "cheriot_mem_sys_wtrc_handoffs"
         "cheriot_mem_sys_nvm_corners"
+        "cheriot_mem_sys_core_matrix"
         "cheriot_mem_sys_revocation_causes"
         "cheriot_mem_sys_bitmap_boundaries"
         "cheriot_mem_sys_ambiguous_overlaps"
         "cheriot_mem_sys_invalidation_error"
         "cheriot_mem_sys_csr_byte_enable"
+        "cheriot_mem_sys_toggle_sweeps"
         "cheriot_mem_sys_tag_smoke"
         "cheriot_mem_sys_tag_store_load"
         "cheriot_mem_sys_tag_clear_subword"
