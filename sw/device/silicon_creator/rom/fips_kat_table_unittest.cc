@@ -344,7 +344,7 @@ TEST(FipsKatSparseSigTest, UnpackRealRomSlhDsaEntry) {
   const fips_kat_entry_t *entry = find_fips_entry(
       table, kFipsKatMaxTableSize, kFipsKatAlgSphincsPlusSha2_128sVerify);
   ASSERT_NE(entry, nullptr);
-  EXPECT_EQ(entry->size, 384u);
+  EXPECT_EQ(entry->size, 348u);
   EXPECT_EQ(entry->reserved, 0u);
 
   const auto *kat = static_cast<const sparse_verify_kat_data_t *>(
@@ -353,7 +353,8 @@ TEST(FipsKatSparseSigTest, UnpackRealRomSlhDsaEntry) {
   EXPECT_EQ(kat->pub_key_len, 32u);
   EXPECT_EQ(kat->msg_len, 1u);
   EXPECT_EQ(kat->sig_len, 7856u);
-  EXPECT_EQ(kat->num_chunks, 17u);
+  EXPECT_EQ(kat->num_chunks, 15u);
+  EXPECT_EQ(kat->rng_seed, 0x2f5bbb57u);
   EXPECT_EQ(entry->size, fips_kat_sparse_verify_expected_size(kat));
 
   const uint8_t *pk = fips_kat_sparse_verify_pub_key(kat);
@@ -363,73 +364,56 @@ TEST(FipsKatSparseSigTest, UnpackRealRomSlhDsaEntry) {
   EXPECT_EQ(reinterpret_cast<uintptr_t>(msg) & 3u, 0u);
   EXPECT_EQ(reinterpret_cast<uintptr_t>(chunks) & 3u, 0u);
 
-  // Verify public key and message contents.
-  for (size_t i = 0; i < 16; ++i) {
-    EXPECT_EQ(pk[i], 0x00u);
-  }
-  EXPECT_EQ(pk[16], 0x36u);
-  EXPECT_EQ(pk[31], 0x03u);
-  EXPECT_EQ(msg[0], 0x01u);
+  // Verify public key (PK.seed || PK.root) and message.
+  constexpr std::array<uint8_t, 32> kExpectedPk = {
+      0xe7, 0xe0, 0x1c, 0x00, 0x07, 0x92, 0x09, 0x1c, 0x43, 0xc1, 0x65,
+      0xe7, 0x45, 0x52, 0xfc, 0xb6, 0xd3, 0x2c, 0x67, 0x0e, 0x70, 0xf5,
+      0xc0, 0x46, 0xc8, 0x5d, 0x6b, 0xc1, 0xfe, 0x5c, 0xb4, 0xf4,
+  };
+  EXPECT_EQ(std::memcmp(pk, kExpectedPk.data(), kExpectedPk.size()), 0);
+  EXPECT_EQ(msg[0], 0x02u);
 
-  // Pre-fill output buffer with non-zero sentinel to ensure unpack zeroes gaps.
+  // Pre-fill output buffer with sentinel to ensure unpack overwrites all bytes.
   std::array<uint8_t, 7856> sig{};
   sig.fill(0xAA);
   ASSERT_TRUE(
       fips_kat_sparse_sig_unpack(kat, entry->size, sig.data(), sig.size()));
 
-  // Count non-zero bytes: 261 in signature (+ 16 in pk + 1 in msg = 278 total).
-  size_t sig_nonzero = 0;
-  for (uint8_t b : sig) {
-    if (b != 0) {
-      ++sig_nonzero;
-    }
+  // Independently verify PRNG fill + 15 patches.
+  std::array<uint8_t, 7856> expected_sig{};
+  uint32_t x = 0x2f5bbb57u;
+  for (size_t off = 0; off < expected_sig.size(); off += 4) {
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    expected_sig[off + 0] = static_cast<uint8_t>(x & 0xFFu);
+    expected_sig[off + 1] = static_cast<uint8_t>((x >> 8) & 0xFFu);
+    expected_sig[off + 2] = static_cast<uint8_t>((x >> 16) & 0xFFu);
+    expected_sig[off + 3] = static_cast<uint8_t>((x >> 24) & 0xFFu);
   }
-  size_t pk_nonzero = 0;
-  for (size_t i = 0; i < kat->pub_key_len; ++i) {
-    if (pk[i] != 0) {
-      ++pk_nonzero;
-    }
+  for (size_t i = 0; i < kat->num_chunks; ++i) {
+    std::memcpy(expected_sig.data() + chunks[i].offset, chunks[i].data,
+                kFipsKatSparseChunkBytes);
   }
-  size_t msg_nonzero = 0;
-  for (size_t i = 0; i < kat->msg_len; ++i) {
-    if (msg[i] != 0) {
-      ++msg_nonzero;
-    }
-  }
-  EXPECT_EQ(sig_nonzero, 261u);
-  EXPECT_EQ(pk_nonzero + msg_nonzero + sig_nonzero, 278u);
+  EXPECT_EQ(sig, expected_sig);
 
-  // Spot-check zero gaps and exact chunk boundaries.
-  for (size_t i = 0; i < 7146; ++i) {
-    ASSERT_EQ(sig[i], 0x00u) << "Expected zero gap at sig[" << i << "]";
-  }
-  // Chunk 0 (aligned at 7136): leading 10 zeros + non-zero bytes at [7146,
-  // 7152)
-  EXPECT_EQ(sig[7146], 0x03u);
-  EXPECT_EQ(sig[7147], 0xf6u);
-  EXPECT_EQ(sig[7151], 0x14u);
-  // Zero gap [7152, 7168)
-  for (size_t i = 7152; i < 7168; ++i) {
-    EXPECT_EQ(sig[i], 0x00u) << "Expected zero gap at sig[" << i << "]";
-  }
-  // Chunks 1..3: [7168, 7216)
-  EXPECT_EQ(sig[7168], 0x06u);
-  EXPECT_EQ(sig[7215], 0x17u);
-  // Zero gap [7216, 7264)
-  for (size_t i = 7216; i < 7264; ++i) {
-    EXPECT_EQ(sig[i], 0x00u) << "Expected zero gap at sig[" << i << "]";
-  }
-  // Chunk 4: [7264, 7280) (contains internal 0x00 byte at index 6)
-  EXPECT_EQ(sig[7264], 0x2au);
-  EXPECT_EQ(sig[7270], 0x00u);
-  EXPECT_EQ(sig[7279], 0xfcu);
-  // Chunks 14..16: [7584, 7632)
-  EXPECT_EQ(sig[7584], 0xc5u);
-  EXPECT_EQ(sig[7631], 0x08u);
-  // Trailing zero gap [7632, 7856)
-  for (size_t i = 7632; i < sig.size(); ++i) {
-    ASSERT_EQ(sig[i], 0x00u) << "Expected trailing zero at sig[" << i << "]";
-  }
+  // Spot-check PRNG-filled regions and exact patched chunk boundaries.
+  EXPECT_EQ(sig[0], 0xafu);
+  EXPECT_EQ(sig[1], 0x9eu);
+  EXPECT_EQ(sig[2], 0x1fu);
+  EXPECT_EQ(sig[3], 0x5eu);
+  EXPECT_EQ(sig[7135], 0xd9u);
+  // Chunk 0: [7136, 7152)
+  EXPECT_EQ(sig[7136], 0xa4u);
+  EXPECT_EQ(sig[7151], 0x65u);
+  // PRNG gap [7152, 7248)
+  EXPECT_EQ(sig[7152], 0x43u);
+  // Chunk 14: [7696, 7712)
+  EXPECT_EQ(sig[7696], 0xd7u);
+  EXPECT_EQ(sig[7711], 0xacu);
+  // Trailing PRNG region [7712, 7856)
+  EXPECT_EQ(sig[7712], 0x98u);
+  EXPECT_EQ(sig[7855], 0x00u);
 }
 
 TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
@@ -438,11 +422,12 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
     uint16_t msg_len;
     uint16_t sig_len;
     uint16_t num_chunks;
+    uint32_t rng_seed;
     uint8_t pk[4];
     uint8_t msg[4];
     fips_kat_sparse_chunk_t chunks[2];
   };
-  static_assert(sizeof(TwoChunkSparse) == 56, "Unexpected synthetic size");
+  static_assert(sizeof(TwoChunkSparse) == 60, "Unexpected synthetic size");
 
   auto make_valid = []() {
     TwoChunkSparse s{};
@@ -450,6 +435,7 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
     s.msg_len = 1;
     s.sig_len = 64;
     s.num_chunks = 2;
+    s.rng_seed = 0x2f5bbb57u;
     s.chunks[0].offset = 16;
     s.chunks[0].reserved = 0;
     for (uint8_t i = 0; i < kFipsKatSparseChunkBytes; ++i) {
@@ -464,6 +450,18 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
     return s;
   };
 
+  auto make_prng_base = [](uint32_t seed, size_t len) {
+    std::vector<uint8_t> buf(len);
+    uint32_t x = seed;
+    for (size_t off = 0; off < len;) {
+      x = fips_kat_xorshift32_step(x);
+      for (size_t b = 0; b < 4 && off < len; ++b, ++off) {
+        buf[off] = static_cast<uint8_t>((x >> (8 * b)) & 0xFFu);
+      }
+    }
+    return buf;
+  };
+
   std::array<uint8_t, 64> out{};
   auto expect_all_zero = [](const uint8_t *buf, size_t len) {
     for (size_t i = 0; i < len; ++i) {
@@ -471,18 +469,22 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
     }
   };
 
-  // Baseline valid unpack with adjacent fixed 16-byte chunks.
+  const std::vector<uint8_t> prng64 = make_prng_base(0x2f5bbb57u, 64);
+
+  // Baseline valid unpack with adjacent fixed 16-byte chunks over PRNG base.
   TwoChunkSparse valid = make_valid();
   const auto *kat = reinterpret_cast<const sparse_verify_kat_data_t *>(&valid);
   EXPECT_EQ(fips_kat_sparse_verify_expected_size(kat), sizeof(valid));
   ASSERT_TRUE(
       fips_kat_sparse_sig_unpack(kat, sizeof(valid), out.data(), out.size()));
-  EXPECT_EQ(out[15], 0x00u);
+  EXPECT_EQ(out[0], 0xafu);
+  EXPECT_EQ(out[15], 0x25u);
   EXPECT_EQ(out[16], 0x10u);
   EXPECT_EQ(out[31], 0x1Fu);
   EXPECT_EQ(out[32], 0xA0u);
   EXPECT_EQ(out[47], 0xAFu);
-  EXPECT_EQ(out[48], 0x00u);
+  EXPECT_EQ(out[48], 0x30u);
+  EXPECT_EQ(out[63], 0xc7u);
 
   // Valid chunk at offset 0 with immediately adjacent chunk at offset 16.
   {
@@ -497,10 +499,10 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
     EXPECT_EQ(out[15], 0x1Fu);
     EXPECT_EQ(out[16], 0xA0u);
     EXPECT_EQ(out[31], 0xAFu);
-    expect_all_zero(out.data() + 32, out.size() - 32);
+    EXPECT_EQ(std::memcmp(out.data() + 32, prng64.data() + 32, 32), 0);
   }
 
-  // Valid 0-chunk all-zero signature when entry_size == expected_size.
+  // Valid 0-chunk pure PRNG-filled signature when entry_size == expected_size.
   {
     TwoChunkSparse empty = make_valid();
     empty.num_chunks = 0;
@@ -509,7 +511,16 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
     EXPECT_TRUE(fips_kat_sparse_sig_unpack(
         reinterpret_cast<const sparse_verify_kat_data_t *>(&empty), empty_size,
         out.data(), out.size()));
-    expect_all_zero(out.data(), out.size());
+    EXPECT_EQ(std::memcmp(out.data(), prng64.data(), out.size()), 0);
+  }
+
+  // Zero rng_seed must be rejected (xorshift32 state 0 is degenerate).
+  {
+    TwoChunkSparse zero_seed = make_valid();
+    zero_seed.rng_seed = 0;
+    EXPECT_FALSE(fips_kat_sparse_sig_unpack(
+        reinterpret_cast<const sparse_verify_kat_data_t *>(&zero_seed),
+        sizeof(zero_seed), out.data(), out.size()));
   }
 
   // NULL pointers.
@@ -534,7 +545,7 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
   EXPECT_FALSE(fips_kat_sparse_sig_unpack(kat, sizeof(valid), out.data(), 65));
 
   // entry_size too small / mismatch (< header, truncated, or trailing bytes).
-  EXPECT_FALSE(fips_kat_sparse_sig_unpack(kat, 4, out.data(), out.size()));
+  EXPECT_FALSE(fips_kat_sparse_sig_unpack(kat, 8, out.data(), out.size()));
   EXPECT_FALSE(fips_kat_sparse_sig_unpack(kat, 12, out.data(), out.size()));
   EXPECT_FALSE(fips_kat_sparse_sig_unpack(kat, sizeof(valid) - 4, out.data(),
                                           out.size()));
@@ -559,7 +570,7 @@ TEST(FipsKatSparseSigTest, SyntheticEdgeAndNegativeCases) {
     const auto *bad_kat =
         reinterpret_cast<const sparse_verify_kat_data_t *>(&bad);
     EXPECT_EQ(fips_kat_sparse_verify_expected_size(bad_kat),
-              8u + 4u + 4u + 65535u * 20u);
+              12u + 4u + 4u + 65535u * 20u);
     EXPECT_FALSE(fips_kat_sparse_sig_unpack(bad_kat, sizeof(TwoChunkSparse),
                                             out.data(), out.size()));
   }
@@ -660,7 +671,7 @@ TEST(FipsKatRealRomBlobTest, ValidateAll30EmbeddedRomEntries) {
   EXPECT_EQ(table->version, kFipsKatDescriptorVersion1);
   EXPECT_EQ(table->entry_count, 30u);
   EXPECT_LE(table->total_size, kFipsKatMaxTableSize);
-  EXPECT_EQ(table->total_size, 7448u);
+  EXPECT_EQ(table->total_size, 7412u);
   EXPECT_EQ(table->total_size % 4u, 0u);
 
   // Reserved ID 14 (merged into kFipsKatAlgRsa4096) must not exist.
@@ -768,12 +779,13 @@ TEST(FipsKatRealRomBlobTest, ValidateAll30EmbeddedRomEntries) {
       case kFipsKatAlgSphincsPlusSha2_128sVerify: {
         const auto *kat =
             static_cast<const sparse_verify_kat_data_t *>(payload);
-        EXPECT_EQ(entry->size, 384u);
+        EXPECT_EQ(entry->size, 348u);
         EXPECT_EQ(entry->size, fips_kat_sparse_verify_expected_size(kat));
         EXPECT_EQ(kat->pub_key_len, 32u);
         EXPECT_EQ(kat->msg_len, 1u);
         EXPECT_EQ(kat->sig_len, 7856u);
-        EXPECT_EQ(kat->num_chunks, 17u);
+        EXPECT_EQ(kat->num_chunks, 15u);
+        EXPECT_EQ(kat->rng_seed, 0x2f5bbb57u);
         EXPECT_EQ(
             reinterpret_cast<uintptr_t>(fips_kat_sparse_verify_pub_key(kat)) &
                 3u,

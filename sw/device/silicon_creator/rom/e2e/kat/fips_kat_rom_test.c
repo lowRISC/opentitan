@@ -1428,7 +1428,8 @@ static status_t test_sphincsplus_sha2_128s_verify_kat(
   CHECK(entry->size >= sizeof(sparse_verify_kat_data_t));
   CHECK(entry->size == fips_kat_sparse_verify_expected_size(kat));
   CHECK(kat->pub_key_len == kSpxVerifyPkBytes && kat->msg_len == 1 &&
-        kat->sig_len == kSpxVerifySigBytes && kat->num_chunks == 17u);
+        kat->sig_len == kSpxVerifySigBytes && kat->num_chunks == 15u &&
+        kat->rng_seed != 0u);
 
   static uint32_t sig_words[kSpxVerifySigWords];
   CHECK(fips_kat_sparse_sig_unpack(kat, entry->size, (uint8_t *)sig_words,
@@ -1452,7 +1453,7 @@ static status_t test_sphincsplus_sha2_128s_verify_kat(
   CHECK(err == kErrorOk, "spx_verify failed: 0x%08x", err);
   CHECK_ARRAYS_EQ(act_root, exp_root, kSpxVerifyRootNumWords);
 
-  // Negative check: flipping 1 bit in the zero-filled FORS region must
+  // Negative check: flipping 1 bit in the PRNG-filled FORS region must
   // invalidate the reconstructed public key root.
   sig_words[25] ^= 1u;
   err =
