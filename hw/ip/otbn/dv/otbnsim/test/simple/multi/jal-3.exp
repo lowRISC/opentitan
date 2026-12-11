@@ -3,4 +3,4 @@
 # SPDX-License-Identifier: Apache-2.0
 
 INSN_CNT = 10
-ERR_BITS = 0x16  # BAD_INSN_ADDR, CALL_STACK, LOOP
+ERR_BITS = 0x14  # CALL_STACK, LOOP
