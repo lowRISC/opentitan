@@ -10,7 +10,7 @@
 # assume a value of 0 for the open drain pad attribute
 set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?od_en*]
 
-#SPI propagation through flop
+# SPI propagation through flop.
 set STRAPS ${PINMUX_INSTANCE}/u_pinmux_strap_sampling
 
 set_sense -stop_propagation ${SPI_DEVICE_INSTANCE}/u_reg/u_control_mode/q_reg*/Q

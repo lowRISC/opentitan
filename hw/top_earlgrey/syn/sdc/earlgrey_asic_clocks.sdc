@@ -17,12 +17,12 @@
 
 # This is not needed by CDC runs
 if {!$IS_CDC_RUN} {
-    # in synthesis, we treat all clock networks as ideal nets.
-    # architecturally inserted CGs however can be interpreted as
-    # sequential cells by the tool, hence stopping automatic propagation
-    # of ideal network attributes. therefore, we go through the design and
-    # declare all architectural CG outputs as ideal.
-    set_ideal_network [get_pins -hier u_clkgate/Q]
+  # in synthesis, we treat all clock networks as ideal nets.
+  # architecturally inserted CGs however can be interpreted as
+  # sequential cells by the tool, hence stopping automatic propagation
+  # of ideal network attributes. therefore, we go through the design and
+  # declare all architectural CG outputs as ideal.
+  set_ideal_network [get_pins -hier u_clkgate/Q]
 }
 
 #####################
@@ -39,7 +39,7 @@ set MAIN_TCK_PERIOD [expr $MAIN_TCK_TARGET_PERIOD*$MAIN_TCK_FACTOR]
 
 create_clock -name MAIN_CLK -period ${MAIN_TCK_PERIOD} [get_pins ${MAIN_CLK_PIN}] -add
 set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks MAIN_CLK]
-#set_false_path -from [get_clocks ${MAIN_CLK_PIN_AST}] -to [get_clocks ${MAIN_CLK_PIN}]
+
 #####################
 # USB clock         #
 #####################
@@ -119,7 +119,7 @@ set IO_TCK_PERIOD [expr $IO_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
 create_clock -name IO_CLK -period ${IO_TCK_PERIOD} [get_pins ${IO_CLK_PIN}] -add
 set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks IO_CLK]
 
-# generated clocks (div4)
+# Generated clocks (div4)
 create_generated_clock -name IO_DIV4_CLK  \
     -source [get_pins ${IO_CLK_PIN}] -divide_by 4 [get_pins ${IO_DIV4_CLK_PATH}] -master IO_CLK -add
 set_clock_uncertainty -setup  ${SETUP_CLOCK_UNCERTAINTY} [get_clocks IO_DIV4_CLK]
@@ -134,6 +134,7 @@ set IO_BANKS [get_ports IOA*]
 append_to_collection IO_BANKS [get_ports IOB*]
 append_to_collection IO_BANKS [get_ports IOC*]
 append_to_collection IO_BANKS [get_ports IOR*]
+# The SPI pads are muxed pads
 append_to_collection IO_BANKS [get_ports SPI_HOST_*]
 append_to_collection IO_BANKS [get_ports SPI_DEV_*]
 
@@ -162,8 +163,6 @@ set AON_CLK_PIN $AON_CLK_PIN
 
 # Overconstrain by factor
 set AON_TCK_PERIOD [expr $AON_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
-#set_ideal_network [get_pins ${AON_CLK_PIN}]
-
 create_clock -name AON_CLK -period ${AON_TCK_PERIOD} [get_pins ${AON_CLK_PIN}] -add
 set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks AON_CLK]
 
@@ -172,9 +171,7 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks AON_CLK]
 #####################
 # Overconstrain by factor
 set JTAG_TCK_PERIOD [expr $JTAG_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
-
 create_clock -name JTAG_TCK -period $JTAG_TCK_PERIOD [get_ports $JTAG_CLK_PIN] -add
-#set_ideal_network [get_ports $JTAG_CLK_PIN]
 set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks JTAG_TCK]
 set_propagated_clock JTAG_TCK
 
@@ -206,24 +203,26 @@ set RV_JTAG_TCK_INV_PIN \
     ] \
   ]
 
-set_clock_sense -negative ${LC_JTAG_TCK_INV_PIN}
-set_clock_sense -negative ${RV_JTAG_TCK_INV_PIN}
+set_sense -negative ${LC_JTAG_TCK_INV_PIN}
+set_sense -negative ${RV_JTAG_TCK_INV_PIN}
 
+# TDO on IOA1, TMS on IOA0, TDI on IOA4
 set_output_delay -add_delay             -clock JTAG_TCK -max  7.0 [get_ports IOA1]
 set_output_delay -add_delay             -clock JTAG_TCK -min -5.0 [get_ports IOA1]
 set_input_delay  -add_delay -clock_fall -clock JTAG_TCK -min  0.0 [get_ports {IOA0 IOA4}]
 set_input_delay  -add_delay -clock_fall -clock JTAG_TCK -max  8.0 [get_ports {IOA0 IOA4}]
 
-# Don't apply these constraints to the DFT TAP. Leave this to the
-# implementation.
+# Don't apply these constraints to the DFT TAP. Leave this to the implementation.
 if { $synopsys_program_name eq "pt_shell" || $synopsys_program_name eq "icc2_shell" || $synopsys_program_name eq "dc_shell"  } {
-set_clock_sense -stop_propagation -clock JTAG_TCK \
+set_sense -stop_propagation -clocks JTAG_TCK \
   [get_pins -leaf -filter "@pin_direction == out" -of_objects \
     [get_nets -segments -of_objects \
       [get_pins ${PINMUX_INSTANCE}/u_pinmux_strap_sampling/u_pinmux_jtag_buf_dft/prim_clock_buf_tck/clk_o] \
     ] \
   ]
 } else {
+# Keep the deprecated set_clock_sense here: not all tools that take this branch (e.g., in the CDC and
+# RDC flows) support -logical_stop_propagation for set_sense.
 set_clock_sense -logical_stop_propagation -clock JTAG_TCK \
   [get_pins -leaf -filter "@pin_direction == out" -of_objects \
     [get_nets -segments -of_objects \
@@ -232,7 +231,7 @@ set_clock_sense -logical_stop_propagation -clock JTAG_TCK \
   ]
 }
 # Don't carry the JTAG clock through the pinmux.
-set_clock_sense -stop_propagation -clock JTAG_TCK \
+set_sense -stop_propagation -clocks JTAG_TCK \
   [get_pins -leaf -filter "@pin_direction == out" -of_objects \
     [get_nets -segments -of_objects \
       [get_pins ${PINMUX_INSTANCE}/u_pinmux_strap_sampling/in_core_o[17]] \

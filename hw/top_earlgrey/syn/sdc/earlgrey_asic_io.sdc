@@ -7,15 +7,11 @@
 ###########################################
 # This is to be used with earlgrey_asic_config.sdc (see there for the file order).
 
-#####################
-# I/O drive/load    #
-#####################
-
 # This is not needed by CDC runs
 if {!$IS_CDC_RUN} {
-    # attach load and drivers to IOs to get a more realistic estimate
-    set_driving_cell -no_design_rule -lib_cell ${DRIVING_PAD} -pin ${DRIVING_PAD_PIN} [all_inputs]
-    set_load [load_of ${LOAD_PAD_LIB}/${LOAD_PAD}/${LOAD_PAD_PIN}] [all_outputs]
+  # attach load and drivers to IOs to get a more realistic estimate
+  set_driving_cell -no_design_rule -lib_cell ${DRIVING_PAD} -pin ${DRIVING_PAD_PIN} [all_inputs]
+  set_load [load_of ${LOAD_PAD_LIB}/${LOAD_PAD}/${LOAD_PAD_PIN}] [all_outputs]
 }
 
 ###################################
@@ -24,10 +20,10 @@ if {!$IS_CDC_RUN} {
 
 # This is not needed by CDC runs
 if {!$IS_CDC_RUN} {
-    # this is for architectural clock buffers, inverters and muxes
-    set_size_only -all_instances [get_cells -h *u_size_only*] true
-    # do not touch pad cells
-    set_dont_touch [get_cells -h *u_pad_macro*]
+  # this is for architectural clock buffers, inverters and muxes
+  set_size_only -all_instances [get_cells -h *u_size_only*] true
+  # do not touch pad cells
+  set_dont_touch [get_cells -h *u_pad_macro*]
 }
 
 ##################
@@ -91,4 +87,3 @@ foreach entry ${PAD_ATTR_CASES} {
 foreach pad {0 1 2 3 6 7 8 9 21 22 23 24 25 27} {
   set_false_path -hold -fall_through [get_pins "u_padring/gen_mio_pads_${pad}__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE"]
 }
-puts "Done applying constraints for top level"

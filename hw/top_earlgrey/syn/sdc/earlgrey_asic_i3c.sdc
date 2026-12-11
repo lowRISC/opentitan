@@ -53,7 +53,7 @@ set I3C_PINMUX {
 sdc_pinmux_case_analysis ${PINMUX_INSTANCE} ${I3C_PINMUX}
 
 # These peripheral inputs take a clock from their pad. Add them to the list
-# below; used to keep clock propagation from them.
+# below; required in earlgrey_asic_exceptions.sdc.
 foreach entry ${I3C_PINMUX} {
   lappend MIO_PERIPH_CLOCK_INPUTS [lindex ${entry} 0]
 }
