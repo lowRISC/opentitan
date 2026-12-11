@@ -152,8 +152,10 @@ static void pinmux_prop_delay(void) {
  * @return The value of the pin.
  */
 static uint32_t read_strap_pin(pinmux_input_t input, uint32_t gpio_bit) {
-  // First, disable all pull resistors and read the state of the pin.
-  pinmux_enable_pull(input.pad, false, false);
+  // First, disable all pull resistors, route the pad to GPIO, and read the
+  // state of the pin.
+  pinmux_enable_pull(input.pad, /*enable=*/false, /*up=*/false);
+  pinmux_configure_input(input.periph, input.insel);
   pinmux_prop_delay();
   uint32_t val =
       abs_mmio_read32(TOP_EARLGREY_GPIO1_BASE_ADDR + GPIO_DATA_IN_REG_OFFSET);
@@ -169,6 +171,9 @@ static uint32_t read_strap_pin(pinmux_input_t input, uint32_t gpio_bit) {
   val = abs_mmio_read32(TOP_EARLGREY_GPIO1_BASE_ADDR + GPIO_DATA_IN_REG_OFFSET);
   state = bitfield_bit32_read(val, gpio_bit);
   res += state ? 1 : 0;
+
+  // Disable pull resistor to restore the pad to high-Z.
+  pinmux_enable_pull(input.pad, /*enable=*/false, /*up=*/false);
   return res;
 }
 
@@ -185,7 +190,7 @@ static void configure_output(pinmux_output_t output) {
 
 void pinmux_init_uart0_tx(void) { configure_output(kOutputUart0); }
 
-void pinmux_init(void) {
+void pinmux_init_bootstrap(void) {
   uint32_t bootstrap_dis =
       otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_BOOTSTRAP_DIS_OFFSET);
   if (launder32(bootstrap_dis) != kHardenedBoolTrue) {
@@ -202,12 +207,25 @@ void pinmux_init(void) {
     pinmux_configure_input(kInputSwStrap1.periph, kInputSwStrap1.insel);
     pinmux_configure_input(kInputSwStrap2.periph, kInputSwStrap2.insel);
   }
+}
 
+void pinmux_init_uart0(void) {
   // Pull the UART_RX line high (idle state for UART).  This prevents a
   // floating UART_RX from incorrectly triggering serial break.
   pinmux_enable_pull(kInputUart0.pad, /*enable=*/true, /*up=*/true);
   pinmux_configure_input(kInputUart0.periph, kInputUart0.insel);
   configure_output(kOutputUart0);
+}
+
+void pinmux_disable_strap_pulls(void) {
+  uint32_t bootstrap_dis =
+      otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_BOOTSTRAP_DIS_OFFSET);
+  if (launder32(bootstrap_dis) != kHardenedBoolTrue) {
+    HARDENED_CHECK_NE(bootstrap_dis, kHardenedBoolTrue);
+    pinmux_enable_pull(kInputSwStrap0.pad, /*enable=*/false, /*up=*/false);
+    pinmux_enable_pull(kInputSwStrap1.pad, /*enable=*/false, /*up=*/false);
+    pinmux_enable_pull(kInputSwStrap2.pad, /*enable=*/false, /*up=*/false);
+  }
 }
 
 void pinmux_init_usb(void) {
