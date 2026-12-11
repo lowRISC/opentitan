@@ -39,10 +39,10 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 ## Security Countermeasures
 
-| Countermeasure ID                    | Description                                              |
-|:-------------------------------------|:---------------------------------------------------------|
-| MBX.BUS.INTEGRITY                    | End-to-end bus integrity scheme.                         |
-| MBX.ADDRESS_RANGE.CONFIG.REGWEN_MUBI | Private SRAM memory range is software multibit lockable. |
+| Countermeasure ID                    | Description                                                                |
+|:-------------------------------------|:---------------------------------------------------------------------------|
+| MBX.BUS.INTEGRITY                    | End-to-end bus integrity scheme.                                           |
+| MBX.ADDRESS_RANGE.CONFIG.REGWEN_MUBI | Private SRAM memory range and its validity are software multibit lockable. |
 
 
 <!-- END CMDGEN -->

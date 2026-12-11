@@ -11,7 +11,7 @@
 | mbx.[`ALERT_TEST`](#alert_test)                         | 0xc      |        4 | Alert Test Register                                                                                                       |
 | mbx.[`CONTROL`](#control)                               | 0x10     |        4 | DOE mailbox control register visible to OpenTitan                                                                         |
 | mbx.[`STATUS`](#status)                                 | 0x14     |        4 | DOE mailbox status register visible to OpenTitan                                                                          |
-| mbx.[`ADDRESS_RANGE_REGWEN`](#address_range_regwen)     | 0x18     |        4 | Used to lock the inbound/outbound base/limit configuration registers.                                                     |
+| mbx.[`ADDRESS_RANGE_REGWEN`](#address_range_regwen)     | 0x18     |        4 | Used to lock the inbound/outbound base/limit configuration registers and ADDRESS_RANGE_VALID.                             |
 | mbx.[`ADDRESS_RANGE_VALID`](#address_range_valid)       | 0x1c     |        4 | Used to mark the inbound/outbound base/limit configuration registers to have a valid configuration.                       |
 | mbx.[`INBOUND_BASE_ADDRESS`](#inbound_base_address)     | 0x20     |        4 | Base address of SRAM region, which is used to back up the inbound mailbox data.                                           |
 | mbx.[`INBOUND_LIMIT_ADDRESS`](#inbound_limit_address)   | 0x24     |        4 | Inclusive end address of the inbound mailbox memory range in the private SRAM.                                            |
@@ -154,7 +154,7 @@ DOE mailbox status register visible to OpenTitan
 |   0    |   ro   |   0x1   | busy             | Alias of the DoE mailbox busy bit                         |
 
 ## ADDRESS_RANGE_REGWEN
-Used to lock the inbound/outbound base/limit configuration registers.
+Used to lock the inbound/outbound base/limit configuration registers and ADDRESS_RANGE_VALID.
 - Offset: `0x18`
 - Reset default: `0x6`
 - Reset mask: `0xf`
@@ -165,16 +165,17 @@ Used to lock the inbound/outbound base/limit configuration registers.
 {"reg": [{"name": "regwen", "bits": 4, "attr": ["rw0c"], "rotate": 0}, {"bits": 28}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                  |
-|:------:|:------:|:-------:|:-------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:4  |        |         |        | Reserved                                                                                                                                                     |
-|  3:0   |  rw0c  |   0x6   | regwen | Once cleared the mailbox inbound/outbound base/limit registers will be locked until the next reset. Default Value = kMultiBitBool4True -> Unlocked at reset. |
+|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                          |
+|:------:|:------:|:-------:|:-------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:4  |        |         |        | Reserved                                                                                                                                                                             |
+|  3:0   |  rw0c  |   0x6   | regwen | Once cleared the mailbox inbound/outbound base/limit registers and ADDRESS_RANGE_VALID will be locked until the next reset. Default Value = kMultiBitBool4True -> Unlocked at reset. |
 
 ## ADDRESS_RANGE_VALID
 Used to mark the inbound/outbound base/limit configuration registers to have a valid configuration.
 - Offset: `0x1c`
 - Reset default: `0x0`
 - Reset mask: `0x1`
+- Register enable: [`ADDRESS_RANGE_REGWEN`](#address_range_regwen)
 
 ### Fields
 

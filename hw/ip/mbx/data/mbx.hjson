@@ -97,7 +97,7 @@
       desc: "End-to-end bus integrity scheme."
     }
     { name: "ADDRESS_RANGE.CONFIG.REGWEN_MUBI",
-      desc: "Private SRAM memory range is software multibit lockable."
+      desc: "Private SRAM memory range and its validity are software multibit lockable."
     }
   ]
   regwidth: "32"
@@ -179,13 +179,13 @@
         tags: ["excl:CsrAllTests:CsrExclAll"] // alias of another register; no automated CSR tests applicable
       }
       { name: "ADDRESS_RANGE_REGWEN"
-        desc: "Used to lock the inbound/outbound base/limit configuration registers."
+        desc: "Used to lock the inbound/outbound base/limit configuration registers and ADDRESS_RANGE_VALID."
         swaccess: "rw0c"
         hwaccess: "none"
         fields: [
           { name: "regwen"
             desc: '''
-                  Once cleared the mailbox inbound/outbound base/limit registers will be locked until the next reset.
+                  Once cleared the mailbox inbound/outbound base/limit registers and ADDRESS_RANGE_VALID will be locked until the next reset.
 
                   Default Value = kMultiBitBool4True -> Unlocked at reset.
                   '''
@@ -198,6 +198,7 @@
       }
       { name: "ADDRESS_RANGE_VALID"
         desc: "Used to mark the inbound/outbound base/limit configuration registers to have a valid configuration."
+        regwen: "ADDRESS_RANGE_REGWEN"
         swaccess: "rw"
         hwaccess: "hro"
         hwqe: "true"

@@ -22,7 +22,8 @@ To configure the mailbox for use, four registers - two for each side (Inbox and 
 4. Program [`outbound_limit_address`](registers.md#outbound_limit_address) with the _inclusive_ end address of the Outbox, i.e. this is the highest valid address from which a DWORD may be read by the Outbox logic.
 
 Having supplied the address ranges, the RoT firmware shall declare the ranges valid by writing a value of 1 to the [`address_range_valid`](registers.md#address_range_valid) register, and may optionally lock the address range by writing MuBi4False to register [`address_range_regwen`](registers.md#address_range_regwen).
-Clearing the 'write enable' register in this manner prevents any further changes to the address range configuration until the mailbox IP block is reset, protecting against accidental or malicious changes.
+Clearing the 'write enable' register in this manner prevents any further changes to the address range configuration, [`address_range_valid`](registers.md#address_range_valid) included, until the mailbox IP block is reset, protecting against accidental or malicious changes.
+The lock must therefore come after the ranges are declared valid: a lock taken before leaves the BUSY bit set until the next reset.
 
 Until the address ranges are declared valid, the BUSY bit in [`soc_status`](registers.md#soc_status) reads 1, so the SoC side cannot start a request.
 Declaring the ranges valid clears it.
