@@ -469,18 +469,19 @@ SHUTDOWN_FUNC(NO_MODIFIERS, shutdown_keymgr_dpe_kill(void)) {
 SHUTDOWN_FUNC(noreturn, shutdown_hang(void)) {
   const uint32_t sram_ctrl_base =
       dt_sram_ctrl_primary_reg_block(kDtSramCtrlMain);
-  const uint32_t rstmgr_base = dt_rstmgr_primary_reg_block(kDtRstmgr);
 
   // Disable SRAM execution and lock the register.
-  // Note: In addition to this register, which is disabled by default at reset,
-  // SRAM execution is gated by the lifecycle state
-  // (SRAM_CTRL.INSTR.BUS.LC_GATED) and EN_SRAM_IFETCH item in the HW_CFG1 OTP
-  // partition.
-  abs_mmio_write32(sram_ctrl_base + SRAM_CTRL_EXEC_EN_OFFSET, 0);
+  // Note: EXEC.EN resets to MuBi4 False. It only takes effect if the
+  // EN_SRAM_IFETCH item in the HW_CFG1 OTP partition is true. Otherwise the
+  // lifecycle state decides whether SRAM execution is allowed
+  // (SRAM_CTRL.INSTR.BUS.LC_GATED).
+  abs_mmio_write32(sram_ctrl_base + SRAM_CTRL_EXEC_REG_OFFSET,
+                   kMultiBitBool4False);
   abs_mmio_write32(sram_ctrl_base + SRAM_CTRL_EXEC_REGWEN_REG_OFFSET, 0);
 
   // Switch to assembly as RAM (incl. stack) is about to get scrambled.
 #ifdef OT_PLATFORM_RV32
+  const uint32_t rstmgr_base = dt_rstmgr_primary_reg_block(kDtRstmgr);
   asm volatile(
       ".L_shutdown_hang_asm_start:"
       // Request a new scrambling key.
