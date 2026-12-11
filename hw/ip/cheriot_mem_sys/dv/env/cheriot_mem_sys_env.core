@@ -39,6 +39,10 @@ filesets:
       - seq_lib/cheriot_mem_sys_feature_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_common_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_smoke_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_tag_smoke_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_tag_store_load_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_tag_clear_subword_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_cap_load_hint_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:

@@ -12,3 +12,7 @@
 `include "cheriot_mem_sys_common_vseq.sv"
 `include "cheriot_mem_sys_smoke_vseq.sv"
 // One per feature test
+`include "cheriot_mem_sys_tag_smoke_vseq.sv"
+`include "cheriot_mem_sys_tag_store_load_vseq.sv"
+`include "cheriot_mem_sys_tag_clear_subword_vseq.sv"
+`include "cheriot_mem_sys_cap_load_hint_vseq.sv"
