@@ -14,6 +14,7 @@
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/testing/test_framework/ujson_ottf.h"
 #include "sw/device/lib/ujson/ujson.h"
+#include "sw/device/tests/crypto/cryptotest/firmware/measure_cycles.h"
 #include "sw/device/tests/crypto/cryptotest/json/ecdsa_commands.h"
 
 // Copied from internal headers to remove dependencies
@@ -253,8 +254,11 @@ status_t p256_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
     return INTERNAL(import_status.value);
   }
 
-  otcrypto_status_t status = otcrypto_ecdsa_p256_sign_verify(
-      &private_key, public_key, message_digest, &signature_mut);
+  otcrypto_status_t status;
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_signature->cycles,
+      status = otcrypto_ecdsa_p256_sign_verify(&private_key, public_key,
+                                               message_digest, &signature_mut));
   if (status.value != kOtcryptoStatusValueOk) {
     return INTERNAL(status.value);
   }
@@ -308,8 +312,11 @@ status_t p384_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
     return INTERNAL(import_status.value);
   }
 
-  otcrypto_status_t status = otcrypto_ecdsa_p384_sign_verify(
-      &private_key, public_key, message_digest, &signature_mut);
+  otcrypto_status_t status;
+  CRYPTOTEST_MEASURE_CYCLES(
+      uj_signature->cycles,
+      status = otcrypto_ecdsa_p384_sign_verify(&private_key, public_key,
+                                               message_digest, &signature_mut));
   if (status.value != kOtcryptoStatusValueOk) {
     return INTERNAL(status.value);
   }
@@ -421,7 +428,9 @@ static status_t handle_ecdsa_keygen(ujson_t *uj,
         .key_length = kP256CoordBytes * 2,
         .key = pub_buf,
     };
-    otcrypto_status_t status = otcrypto_ecdsa_p256_keygen(&priv, &pub);
+    otcrypto_status_t status;
+    CRYPTOTEST_MEASURE_CYCLES(resp.cycles,
+                              status = otcrypto_ecdsa_p256_keygen(&priv, &pub));
     if (status.value != kOtcryptoStatusValueOk) {
       LOG_ERROR("otcrypto_ecdsa_p256_keygen failed: 0x%x", status.value);
       return INTERNAL(status.value);
@@ -478,7 +487,9 @@ static status_t handle_ecdsa_keygen(ujson_t *uj,
         .key_length = kP384CoordBytes * 2,
         .key = pub_buf,
     };
-    otcrypto_status_t status = otcrypto_ecdsa_p384_keygen(&priv, &pub);
+    otcrypto_status_t status;
+    CRYPTOTEST_MEASURE_CYCLES(resp.cycles,
+                              status = otcrypto_ecdsa_p384_keygen(&priv, &pub));
     if (status.value != kOtcryptoStatusValueOk) {
       LOG_ERROR("otcrypto_ecdsa_p384_keygen failed: 0x%x", status.value);
       return INTERNAL(status.value);
@@ -689,6 +700,52 @@ status_t handle_ecdsa(ujson_t *uj) {
           return INVALID_ARGUMENT();
       }
       return interpret_verify_status(uj, status, &verification_result);
+    }
+    case kCryptotestEcdsaOperationVerifyTimed: {
+      hardened_bool_t verification_result = kHardenedBoolFalse;
+      otcrypto_status_t status;
+      cryptotest_ecdsa_verify_timed_output_t uj_output = {0};
+      switch (uj_curve) {
+        case kCryptotestEcdsaCurveP256: {
+          CRYPTOTEST_MEASURE_CYCLES(uj_output.cycles,
+                                    status = otcrypto_ecdsa_p256_verify(
+                                        &public_key, message_digest, &signature,
+                                        &verification_result));
+          break;
+        }
+        case kCryptotestEcdsaCurveP384: {
+          CRYPTOTEST_MEASURE_CYCLES(uj_output.cycles,
+                                    status = otcrypto_ecdsa_p384_verify(
+                                        &public_key, message_digest, &signature,
+                                        &verification_result));
+          break;
+        }
+        default:
+          LOG_ERROR("Unsupported ECC curve: %d", uj_curve);
+          return INVALID_ARGUMENT();
+      }
+      if (status.value != kOtcryptoStatusValueOk &&
+          status.value != kOtcryptoStatusValueBadArgs) {
+        LOG_ERROR(
+            "Unexpected status value returned from otcrypto_ecdsa_verify: "
+            "0x%x",
+            status.value);
+        return INTERNAL();
+      }
+      if (status.value == kOtcryptoStatusValueOk &&
+          verification_result != kHardenedBoolTrue &&
+          verification_result != kHardenedBoolFalse) {
+        LOG_ERROR("Unexpected result value from otcrypto_ecdsa_verify: 0x%x",
+                  verification_result);
+        return INTERNAL();
+      }
+      uj_output.ok = (status.value == kOtcryptoStatusValueOk &&
+                      verification_result == kHardenedBoolTrue);
+      uj_output.status =
+          uj_output.ok ? kCryptotestStatusOk : kCryptotestStatusFail;
+      RESP_OK(ujson_serialize_cryptotest_ecdsa_verify_timed_output_t, uj,
+              &uj_output);
+      return OK_STATUS(0);
     }
     default:
       LOG_ERROR("Unrecognized ECDSA operation: %d", uj_op);

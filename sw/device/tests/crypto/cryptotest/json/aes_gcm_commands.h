@@ -18,7 +18,8 @@ extern "C" {
 // clang-format off
 
 #define AES_GCM_SUBCOMMAND(_, value) \
-    value(_, AesGcmOp)
+    value(_, AesGcmOp) \
+    value(_, AesGcmOpTimed)
 UJSON_SERDE_ENUM(AesGcmSubcommand, aes_gcm_subcommand_t, AES_GCM_SUBCOMMAND);
 
 #define AES_GCM_OPERATION(_, value) \
@@ -44,7 +45,8 @@ UJSON_SERDE_STRUCT(CryptotestAesGcmData, cryptotest_aes_gcm_data_t, AES_GCM_DATA
     field(output_len, size_t) \
     field(tag, uint8_t, AES_GCM_CMD_MAX_TAG_BYTES) \
     field(tag_len, size_t) \
-    field(tag_valid, bool)
+    field(tag_valid, bool) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestAesGcmOutput, cryptotest_aes_gcm_output_t, AES_GCM_OUTPUT);
 
 #undef MODULE_ID

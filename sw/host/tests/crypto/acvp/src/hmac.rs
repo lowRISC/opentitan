@@ -12,7 +12,7 @@ use std::time::Duration;
 use cryptotest_commands::commands::CryptotestCommand;
 
 use cryptotest_commands::hmac_commands::{
-    CryptotestHmacHashAlg, CryptotestHmacKey, CryptotestHmacMessage, CryptotestHmacTag,
+    CryptotestHmacKey, CryptotestHmacMessage, CryptotestHmacTag, HmacSubcommand,
 };
 
 use opentitanlib::console::spi::SpiConsoleDevice;
@@ -83,7 +83,7 @@ pub struct HmacResultVectorSet {
 fn run_hmac_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
-    algorithm: &CryptotestHmacHashAlg,
+    algorithm: &HmacSubcommand,
     mac_len: usize,
     tc: &HmacTestCase,
 ) -> Result<HmacResultCase> {
@@ -124,7 +124,7 @@ fn run_hmac_case(
 fn run_hmac_group(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
-    algorithm: &CryptotestHmacHashAlg,
+    algorithm: &HmacSubcommand,
     tg: &HmacTestGroup,
     skip_stride: usize,
     start_offset: usize,
@@ -182,9 +182,9 @@ pub fn run_hmac_vector_set(
 
     let mut result_groups: Vec<HmacResultGroup> = Vec::with_capacity(vs.test_groups.len());
     let algorithm = match vs.algorithm.as_str() {
-        "HMAC-SHA2-256" => CryptotestHmacHashAlg::Sha256,
-        "HMAC-SHA2-384" => CryptotestHmacHashAlg::Sha384,
-        "HMAC-SHA2-512" => CryptotestHmacHashAlg::Sha512,
+        "HMAC-SHA2-256" => HmacSubcommand::Sha256,
+        "HMAC-SHA2-384" => HmacSubcommand::Sha384,
+        "HMAC-SHA2-512" => HmacSubcommand::Sha512,
         _ => return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into()),
     };
 

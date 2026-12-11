@@ -84,24 +84,28 @@ UJSON_SERDE_STRUCT(CryptotestRsaDecrypt, cryptotest_rsa_decrypt_t, RSA_DECRYPT);
 UJSON_SERDE_STRUCT(CryptotestRsaEncrypt, cryptotest_rsa_encrypt_t, RSA_ENCRYPT);
 
 #define RSA_VERIFY_RESP(field, string) \
-    field(result, bool)
+    field(result, bool) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestRsaVerifyResp, cryptotest_rsa_verify_resp_t, RSA_VERIFY_RESP);
 
 #define RSA_DECRYPT_RESP(field, string) \
     field(plaintext, uint8_t, RSA_CMD_MAX_MESSAGE_BYTES) \
     field(plaintext_len, size_t) \
-    field(result, bool)
+    field(result, bool) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestRsaDecryptResp, cryptotest_rsa_decrypt_resp_t, RSA_DECRYPT_RESP);
 
 #define RSA_ENCRYPT_RESP(field, string) \
     field(ciphertext, uint8_t, RSA_CMD_MAX_MESSAGE_BYTES) \
     field(ciphertext_len, size_t) \
-    field(result, bool)
+    field(result, bool) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestRsaEncryptResp, cryptotest_rsa_encrypt_resp_t, RSA_ENCRYPT_RESP);
 
 #define RSA_SIGN_RESP(field, string) \
     field(signature, uint8_t, RSA_CMD_MAX_MESSAGE_BYTES) \
-    field(signature_len, size_t)
+    field(signature_len, size_t) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestRsaSignResp, cryptotest_rsa_sign_resp_t, RSA_SIGN_RESP);
 
 #define RSA_KEYGEN_CHECK(field, string) \
@@ -126,7 +130,8 @@ UJSON_SERDE_STRUCT(CryptotestRsaKeygen, cryptotest_rsa_keygen_t, RSA_KEYGEN);
     field(n_len, size_t) \
     field(d, uint8_t, RSA_CMD_MAX_N_BYTES) \
     field(d_len, size_t) \
-    field(e, uint32_t)
+    field(e, uint32_t) \
+    field(cycles, uint64_t)
 UJSON_SERDE_STRUCT(CryptotestRsaKeygenResp, cryptotest_rsa_keygen_resp_t, RSA_KEYGEN_RESP);
 
 #define RSA_KEYGEN_ACVP(field, string) \

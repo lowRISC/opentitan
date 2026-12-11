@@ -158,6 +158,7 @@ fn run_ecdsa_verify_case(
         s: ArrayVec::try_from(s.as_slice())
             .map_err(|_| std::io::Error::other("ECDSA s value too large"))?,
         s_len: s.len(),
+        cycles: 0,
     }
     .send(spi_console)?;
 
@@ -422,6 +423,7 @@ fn run_ecdsa_sign_case(
         r_len: 0,
         s: arrayvec::ArrayVec::new(),
         s_len: 0,
+        cycles: 0,
     }
     .send(spi_console)?;
 
