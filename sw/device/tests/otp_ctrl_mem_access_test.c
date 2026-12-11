@@ -17,7 +17,6 @@
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
 
 #include "hw/top/otp_ctrl_regs.h"
-#include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 static dif_otp_ctrl_t otp;
 static dif_rstmgr_t rstmgr;
@@ -53,6 +52,7 @@ static const partition_data_t kPartitions[] = {
         .partition = kDifOtpCtrlPartitionOwnerSwCfg,
         .size = OTP_CTRL_PARAM_OWNER_SW_CFG_SIZE / sizeof(uint32_t),
     },
+#if defined(OPENTITAN_IS_EARLGREY)
     {
         .partition = kDifOtpCtrlPartitionRotCreatorAuthCodesign,
         .size =
@@ -62,13 +62,27 @@ static const partition_data_t kPartitions[] = {
         .partition = kDifOtpCtrlPartitionRotCreatorAuthState,
         .size = OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE / sizeof(uint32_t),
     },
+#elif defined(OPENTITAN_IS_DARJEELING)
+    {
+        .partition = kDifOtpCtrlPartitionRotCreatorAuth,
+        .size = OTP_CTRL_PARAM_ROT_CREATOR_AUTH_SIZE / sizeof(uint32_t),
+    },
+#else
+#error Unsupported top
+#endif
 };
 
+// Darjeeling simulates slowly, so it reads only the start of each partition.
+// The lock gates the DAI as a whole, so the start shows the same behaviour.
+#if defined(OPENTITAN_IS_DARJEELING)
+static const uint32_t kMaxReadWords = 32;
+#else
+static const uint32_t kMaxReadWords = UINT32_MAX;
+#endif
+
 static void peripheral_handles_init(void) {
-  CHECK_DIF_OK(dif_otp_ctrl_init(
-      mmio_region_from_addr(TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR), &otp));
-  CHECK_DIF_OK(dif_rstmgr_init(
-      mmio_region_from_addr(TOP_EARLGREY_RSTMGR_BASE_ADDR), &rstmgr));
+  CHECK_DIF_OK(dif_otp_ctrl_init_from_dt(kDtOtpCtrl, &otp));
+  CHECK_DIF_OK(dif_rstmgr_init_from_dt(kDtRstmgr, &rstmgr));
 }
 
 static void otp_ctrl_dai_write_test(bool expect_eq) {
@@ -110,7 +124,11 @@ static void otp_ctrl_dai_disable_test(uint32_t last_dai_value) {
   for (uint32_t i = 0; i < ARRAYSIZE(kPartitions); ++i) {
     const partition_data_t *partition = &kPartitions[i];
     LOG_INFO("Checking partition %d.", partition->partition);
-    uint32_t readout[partition->size];
+    uint32_t words = partition->size;
+    if (words > kMaxReadWords) {
+      words = kMaxReadWords;
+    }
+    uint32_t readout[words];
     CHECK_STATUS_OK(otp_ctrl_testutils_dai_read32_array(
         &otp, partition->partition, 0, readout, ARRAYSIZE(readout)));
 
