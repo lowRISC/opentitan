@@ -39,6 +39,7 @@
 # - synopsys_program_name: the Synopsys tool, several constraints differ for pt_shell, dc_shell
 #   and icc2_shell (default: dc_shell)
 # - IS_CDC_RUN: 1 skips the constraints that CDC and RDC runs do not need (default: 0)
+# - ::sdc_cfg: netlist naming used by the helpers in util.tcl (defaults below)
 # - CLK_PERIOD_FACTOR, MAIN_TCK_FACTOR: overconstraining factors (defaults below)
 # - MAIN_GROUP_CLOCKS: MAIN_CLK and the clocks derived from it that are synchronous to it
 #   (default: MAIN_CLK), used by the clock groups in earlgrey_asic_cdc.sdc
@@ -150,17 +151,15 @@ proc chip_sdc_find_script {sdc_dir name repo_dir} {
 # Used by the SPI and I3C constraints and by the I3C procedures.
 set SDC_UTIL [chip_sdc_find_script ${CHIP_SDC_DIR} util.tcl {syn}]
 
-# Netlist naming used by the helpers.
-# Bit of a prim_subreg: its output port, kept by every tool as the hierarchy is
-# preserved (see the pinmux case analysis below).
-set ::sdc_cfg(reg_q_pin) {q[%d]}
-# Pad attribute flops of the pinmux. PrimeTime sees the mapped netlist after
-# change_names (see the pad attribute exceptions at the end of this file), DC
-# the elaborated netlist.
-if {${synopsys_program_name} eq "pt_shell"} {
-  set ::sdc_cfg(pad_attr_pin) {mio_pad_attr_q_reg_%d__%s/Q}
-} elseif {${synopsys_program_name} eq "dc_shell"} {
-  set ::sdc_cfg(pad_attr_pin) {mio_pad_attr_q_reg[%d][%s]/Q}
+# Netlist naming used by the helpers, unless set before this file. The defaults are for the
+# elaborated netlist, where the register pins are lower case:
+# - bit of a prim_subreg: its output port, kept as the hierarchy is preserved
+# - pad attribute flops of the pinmux: <signal>_reg[<pad>][<field>]
+if {![info exists ::sdc_cfg(reg_q_pin)]} {
+  set ::sdc_cfg(reg_q_pin) {q[%d]}
+}
+if {![info exists ::sdc_cfg(pad_attr_pin)]} {
+  set ::sdc_cfg(pad_attr_pin) {mio_pad_attr_q_reg[%d][%s]/q}
 }
 
 source ${SDC_UTIL}
