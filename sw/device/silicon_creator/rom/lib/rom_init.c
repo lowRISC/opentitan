@@ -95,10 +95,11 @@ rom_error_t rom_init(rom_ctx_t *ctx) {
     // reset, and the ROM should not treat this as "waking from low power".
     ctx->waking_from_low_power = kHardenedBoolFalse;
 
-    // Initialize pinmux configuration so we can use the UART, (except if waking
-    // up from low power, as the pinmux will in such case have retained its
-    // previous configuration.)
-    pinmux_init();
+    // Initialize pinmux configuration so we can check bootstrap straps and use
+    // the UART (except if waking up from low power, as the pinmux will in such
+    // case have retained its previous configuration.)
+    pinmux_init_bootstrap();
+    pinmux_init_uart0();
   } else {
     ctx->waking_from_low_power = kHardenedBoolTrue;
   }

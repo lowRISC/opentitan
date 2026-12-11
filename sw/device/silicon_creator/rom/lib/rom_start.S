@@ -353,7 +353,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   and  t0, t0, t5
   li   t4, (HARDENED_BOOL_TRUE ^ SW_STRAP_RMA_ENTRY)
   xor  t0, t0, t4
-  bne  t0, t3, .L_rma_spin_skip
+  bne  t0, t3, .L_rma_spin_clear_pulls
 
   // Double-check the GPIO strap value.
   COVERAGE_ASM_AUTOGEN_MARK(t6,20)
@@ -396,6 +396,16 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   unimp
   unimp
 
+.L_rma_spin_clear_pulls:
+  // Restore strap pads (IOC0-IOC2) to high-Z by clearing pull_en and
+  // pull_select. No propagation wait is needed since we are not sampling them.
+  COVERAGE_ASM_AUTOGEN_MARK(t6,26)
+  li   a0, (TOP_PINMUX_BASE_ADDR + \
+            PINMUX_MIO_PAD_ATTR_0_REG_OFFSET)
+  sw   zero, (SW_STRAP_0_PAD * 4)(a0)
+  sw   zero, (SW_STRAP_1_PAD * 4)(a0)
+  sw   zero, (SW_STRAP_2_PAD * 4)(a0)
+
 .L_rma_spin_skip:
   // Label to jump to after the spin cycles
   LABEL_FOR_TEST(kRomStartRmaSpinSkip)
@@ -403,7 +413,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // Configure a safe default configuration for the ENTROPY_SRC block in
   // boot-time / bypass mode. Some of these values may get overwritten if
   // `RNG_BOOT_CONFIG_DIGEST` is programmed.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,26)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,27)
   li a0, TOP_ENTROPY_SRC_BASE_ADDR
   li t0, (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_ENABLE_OFFSET) | \
          (MULTIBIT_ASM_BOOL4_FALSE << ENTROPY_SRC_CONF_FIPS_FLAG_OFFSET) | \
@@ -427,7 +437,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // THRESHOLD_SCOPE, the RNG_BIT_ENABLE and the RNG_BIT_SEL values e.g. to
   // adapt to defect RNG channels. The other values are all set to false as
   // in the safe default configuration above.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,27)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,28)
   li  a0, TOP_ENTROPY_SRC_BASE_ADDR
   li  a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
              OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
@@ -465,7 +475,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // contains the boot-time / bypass mode alert threshold in the lower bits.
   // The upper bits written to the ENTROPY_SRC need to be the inverse of these
   // lower bits.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,28)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,29)
   li   a0, TOP_ENTROPY_SRC_BASE_ADDR
   li   a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
@@ -483,7 +493,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // entropy.
 
   // Enable ENTROPY_SRC.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,29)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,30)
   li a0, TOP_ENTROPY_SRC_BASE_ADDR
   li t0, (MULTIBIT_ASM_BOOL4_TRUE << ENTROPY_SRC_MODULE_ENABLE_MODULE_ENABLE_OFFSET)
   sw t0, ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET(a0)
@@ -506,19 +516,19 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   li  t2, HARDENED_BOOL_TRUE
   beq t0, t2, .L_edn0_boot_ins_cmd_skip
 
-  COVERAGE_ASM_AUTOGEN_MARK(t6,30)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,31)
   li  a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
            OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
   lw  t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_RNG_EN_OFFSET(a1)
   li  t3, HARDENED_BOOL_TRUE
   bne t1, t3, .L_edn0_boot_ins_cmd
-  COVERAGE_ASM_AUTOGEN_MARK(t6,31)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,32)
   unimp
   unimp
   unimp
   unimp
 .L_edn0_boot_ins_cmd:
-  COVERAGE_ASM_AUTOGEN_MARK(t6,32)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,33)
   li  a0, TOP_EDN0_BASE_ADDR
   li  t0, ((EDN_BOOT_INS_CMD_REG_RESVAL & ~(0xf << 8)) | \
             (MULTIBIT_ASM_BOOL4_TRUE << 8))
@@ -526,7 +536,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
 .L_edn0_boot_ins_cmd_skip:
 
   // Enable EDN0.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,33)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,34)
   li a0, TOP_EDN0_BASE_ADDR
   li t0, (MULTIBIT_ASM_BOOL4_TRUE << EDN_CTRL_EDN_ENABLE_OFFSET) | \
          (MULTIBIT_ASM_BOOL4_TRUE << EDN_CTRL_BOOT_REQ_MODE_OFFSET) | \
@@ -546,7 +556,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   li   t1, HARDENED_BOOL_FALSE
   li a0, TOP_SRAM_CTRL_MAIN_REGS_BASE_ADDR
   beq t0, t1, .L_sram_key_renew_skip
-  COVERAGE_ASM_AUTOGEN_MARK(t6,34)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,35)
   COVERAGE_ASM_BACKUP_COUNTERS(s10, s11, a2, a3)
   li a1, (1 << SRAM_CTRL_CTRL_RENEW_SCR_KEY_BIT) | (1 << SRAM_CTRL_CTRL_INIT_BIT)
   sw a1, SRAM_CTRL_CTRL_REG_OFFSET(a0)
@@ -557,7 +567,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // Re-initialize coverage counters after scramble
   COVERAGE_ASM_INIT()
   COVERAGE_ASM_RESTORE_COUNTERS(s10, s11)
-  COVERAGE_ASM_MANUAL_MARK(t6,35)
+  COVERAGE_ASM_MANUAL_MARK(t6,36)
 
   /**
    * Clean Device State Part 1 (Please refer to `boot.md` section "Cleaning Device
@@ -604,7 +614,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
    */
 
   // Initialize the `.bss` section.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,36)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,37)
   la   a0, _bss_start
   la   a1, _bss_end
   call crt_section_clear
@@ -616,7 +626,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   //
   // If an exception fires, the handler is conventionally only allowed to clobber
   // memory at addresses below `sp`.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,37)
+  COVERAGE_ASM_AUTOGEN_MARK(t6,38)
   la sp, _stack_end
 
   // PRAGMA_COVERAGE: skip start

@@ -7,6 +7,7 @@
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/silicon_creator/lib/cfi.h"
+#include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 #include "sw/device/silicon_creator/lib/drivers/uart.h"
 #include "sw/device/silicon_creator/lib/drivers/watchdog.h"
 #include "sw/device/silicon_creator/lib/error.h"
@@ -107,6 +108,10 @@ rom_state_bootstrap_check(void *arg, uint32_t *next_state) {
       *next_state = kRomStateBootstrap;
       return kErrorOk;
     }
+
+    // Bootstrap was not requested; disable internal pulls on the strap pins
+    // to restore them to high-Z before handing off to ROM_EXT.
+    pinmux_disable_strap_pulls();
   }
 
   // We are not bootstrapping, aiming for ROM ext.
