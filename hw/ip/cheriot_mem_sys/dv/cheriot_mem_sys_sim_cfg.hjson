@@ -83,6 +83,39 @@
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
       reseed: 3
     }
+    {
+      name: cheriot_mem_sys_access_check
+      uvm_test_seq: cheriot_mem_sys_access_check_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
+    }
+    {
+      name: cheriot_mem_sys_mode_gating
+      uvm_test_seq: cheriot_mem_sys_mode_gating_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 2
+    }
+    {
+      name: cheriot_mem_sys_rmw_same_word
+      uvm_test_seq: cheriot_mem_sys_rmw_same_word_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 5
+    }
+    {
+      name: cheriot_mem_sys_rmw_core_tbre_same_word
+      uvm_test_seq: cheriot_mem_sys_rmw_core_tbre_same_word_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 5
+    }
+    {
+      name: cheriot_mem_sys_bitmap_boundaries
+      uvm_test_seq: cheriot_mem_sys_bitmap_boundaries_vseq
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
   ]
 
   // List of regressions.
@@ -92,12 +125,23 @@
       tests: ["cheriot_mem_sys_smoke"]
     }
     {
+      name: closure
+      tests: [
+        "cheriot_mem_sys_bitmap_boundaries"
+      ]
+    }
+    {
       name: feature
       tests: [
+        "cheriot_mem_sys_bitmap_boundaries"
         "cheriot_mem_sys_tag_smoke"
         "cheriot_mem_sys_tag_store_load"
         "cheriot_mem_sys_tag_clear_subword"
         "cheriot_mem_sys_cap_load_hint"
+        "cheriot_mem_sys_access_check"
+        "cheriot_mem_sys_mode_gating"
+        "cheriot_mem_sys_rmw_same_word"
+        "cheriot_mem_sys_rmw_core_tbre_same_word"
       ]
     }
   ]

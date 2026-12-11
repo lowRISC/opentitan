@@ -1,0 +1,27 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+// In ePMP, the public ports must not access metadata or return a capability tag.
+class cheriot_mem_sys_mode_gating_vseq extends cheriot_mem_sys_feature_vseq;
+  `uvm_object_utils(cheriot_mem_sys_mode_gating_vseq)
+  `uvm_object_new
+
+  virtual task body();
+    bit [31:0]   w0, w1;
+    bit          t, e;
+    tl_seq_item  rsp;
+    make_cap(MainSramBase, 0, PermsMemRw, w0, w1);
+    begin
+      for (int unsigned i = 0; i < 8; i++) core_load_cap(MainSramBase + 8 * i, t);
+      core_store_cap(MainSramBase + 8 * 8, w0, w1, 1'b1);  // sets no tag
+      core_store(MainSramBase + 8, 2, 32'h1, e);           // clears no tag
+      bitmap_access(WindowPort, tlul_pkg::Get, MetaRevbmBase, .rsp(rsp));
+      bitmap_access(WindowPort, tlul_pkg::PutFullData, MetaRevbmBase + 4, .data(32'h1), .rsp(rsp));
+      bitmap_access(CorePort, tlul_pkg::Get, MetaRevbmBase, .rsp(rsp));
+      tbre_sweep(MainSramBase, 16);                        // ignored
+      wait_quiet();
+      wait_cycles(50);
+    end
+  endtask
+endclass
