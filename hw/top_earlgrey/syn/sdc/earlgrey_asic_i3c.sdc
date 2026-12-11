@@ -50,7 +50,7 @@ set I3C_PINMUX {
     {84 84 30}
     {85 85 31}
 }
-sdc_pinmux_case_analysis top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary ${I3C_PINMUX}
+sdc_pinmux_case_analysis ${PINMUX_INSTANCE} ${I3C_PINMUX}
 
 # These peripheral inputs take a clock from their pad. Add them to the list
 # below; used to keep clock propagation from them.
@@ -62,18 +62,18 @@ foreach entry ${I3C_PINMUX} {
 # The IP runs on clk_io_peri, a gated copy of IO_CLK, so IO_CLK is both the
 # source of the generated SCL and the clock that captures the Controller's
 # received data.
-i3c_constrain top_earlgrey/earlgrey_pd_main/u_i3c0_part_primary IOB11 IOB12 \
+i3c_constrain ${PD_MAIN}/u_i3c0_part_primary IOB11 IOB12 \
     I3C0 ${IO_CLK_PIN} IO_CLK ${IO_TCK_PERIOD}
-i3c_constrain top_earlgrey/earlgrey_pd_main/u_i3c1_part_primary IOB9 IOB10 \
+i3c_constrain ${PD_MAIN}/u_i3c1_part_primary IOB9 IOB10 \
     I3C1 ${IO_CLK_PIN} IO_CLK ${IO_TCK_PERIOD}
 
 # The reset detectors are the secondary partitions. i3c0 can wake the chip from
 # deep sleep, so its detector sits in the AON power domain while i3c1's stays
 # in the Main domain. Both run on the AON peripheral clock; their crossings are
 # bounded in chip_earlgrey_asic_check_only.sdc.
-i3c_constrain_rstdet top_earlgrey/earlgrey_pd_aon/u_i3c0_part_secondary \
+i3c_constrain_rstdet ${PD_AON}/u_i3c0_part_secondary \
     I3C0 IO_CLK
-i3c_constrain_rstdet top_earlgrey/earlgrey_pd_main/u_i3c1_part_secondary \
+i3c_constrain_rstdet ${PD_MAIN}/u_i3c1_part_secondary \
     I3C1 IO_CLK
 
 i3c_summary
@@ -83,8 +83,8 @@ i3c_summary
 # I3C IPs, so cut them through sysrst_ctrl in both directions.
 set I3C_BUS_CLKS [get_clocks {I3C0_SCL_INT I3C0_SCL_EXT I3C0_SDA I3C0_RSTDET_SDA
                               I3C1_SCL_INT I3C1_SCL_EXT I3C1_SDA I3C1_RSTDET_SDA}]
-set_false_path -from ${I3C_BUS_CLKS} -through [get_pins top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*]
-set_false_path -to   ${I3C_BUS_CLKS} -through [get_pins top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*]
+set_false_path -from ${I3C_BUS_CLKS} -through [get_pins ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -to   ${I3C_BUS_CLKS} -through [get_pins ${SYSRST_CTRL_INSTANCE}/*]
 
 # Even with the pinmux select signals for I3C pinned, the I3C periph_out signals
 # still leak through the pinmux to all pads which don't have a pinned function.
@@ -96,4 +96,4 @@ set_false_path -to   ${I3C_BUS_CLKS} -through [get_pins top_earlgrey/earlgrey_pd
 set SPI_HOST1_CLKS [get_clocks {SPI_HOST1_CLK SPI_HOST1_INTERNAL_CLK}]
 set_false_path -from ${I3C_BUS_CLKS}   -to ${SPI_HOST1_CLKS}
 set_false_path -from ${SPI_HOST1_CLKS} -to ${I3C_BUS_CLKS}
-set_false_path -through [get_pins top_earlgrey/earlgrey_pd_main/u_i3c*_part_primary/*] -to ${SPI_HOST1_CLKS}
+set_false_path -through [get_pins ${PD_MAIN}/u_i3c*_part_primary/*] -to ${SPI_HOST1_CLKS}

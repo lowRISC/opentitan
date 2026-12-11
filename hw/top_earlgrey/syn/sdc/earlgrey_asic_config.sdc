@@ -33,6 +33,22 @@ if {! [info exists spec_constr]} {
 set CLK_PERIOD_FACTOR $CLK_PERIOD_FACTOR ;# clock period over constraining factor
 puts "Applying constraints for top level"
 
+# Variables abstracting absolute paths
+# Note: The clock sdc part defines additional hard coded paths. Adapt when RTL changes.
+set PD_MAIN              top_earlgrey/earlgrey_pd_main
+set PD_AON               top_earlgrey/earlgrey_pd_aon
+set MAIN_RST_PIN         IO_RST_N
+set IO_DIV4_CLK_PATH     ${PD_MAIN}/u_clkmgr_part_primary/u_no_scan_io_div4_div/${CLK_DST_PIN}
+set USB_INSTANCE         ${PD_MAIN}/u_usbdev
+set SYSRST_CTRL_INSTANCE ${PD_AON}/u_sysrst_ctrl
+# JTAG TCK is strapped onto IOA5 (MioPadIoa5 = 17)
+set JTAG_CLK_PIN         IOA5
+set AST_EXT_CLK_PIN      IOC6
+set PINMUX_INSTANCE      ${PD_AON}/u_pinmux_part_primary
+set PINMUX_PARTITIONS    top_earlgrey/earlgrey_pd_*/u_pinmux_part_*
+set SPI_DEVICE_INSTANCE  ${PD_MAIN}/u_spi_device
+set SPI_HOST1_INSTANCE   ${PD_MAIN}/u_spi_host1
+
 ##############################
 # Generic constraint helpers #
 ##############################

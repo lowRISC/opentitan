@@ -128,10 +128,10 @@ set_propagated_clock SPI_DEV_CLK
 
 create_generated_clock -name SPI_DEV_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_in_buf/${CLK_PIN}] -master_clock SPI_DEV_CLK -add
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}] -master_clock SPI_DEV_CLK -add
 create_generated_clock -name SPI_DEV_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_out_buf/${CLK_PIN}] -master_clock SPI_DEV_CLK -add
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}] -master_clock SPI_DEV_CLK -add
 
 # bidir ports
 set SPI_DEV_DATA_PORTS [get_ports {SPI_DEV_D0 SPI_DEV_D1 SPI_DEV_D2 SPI_DEV_D3}]
@@ -178,15 +178,15 @@ set_clock_latency -source -max $spi_dev_inp_csb_max [get_clocks SPI_DEV_CSB_CLK]
 }
 set_propagated_clock [get_clocks SPI_DEV_CSB_CLK]
 if { $synopsys_program_name eq "pt_shell" || $synopsys_program_name eq "icc2_shell" || $synopsys_program_name eq "dc_shell"  } {
-set_clock_sense -stop_propagation [get_pins -leaf -of_objects top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_buf/out_o[0]]
+set_clock_sense -stop_propagation [get_pins -leaf -of_objects ${SPI_DEVICE_INSTANCE}/u_csb_buf/out_o[0]]
 } else {
-set_clock_sense -logical_stop_propagation [get_pins -leaf -of_objects [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_buf/out_o[0]]]
+set_clock_sense -logical_stop_propagation [get_pins -leaf -of_objects [get_pins ${SPI_DEVICE_INSTANCE}/u_csb_buf/out_o[0]]]
 }
 # CSB-clocked status bits to various negedge-triggered flops, especially in the
 # serializer.
 # Advance the hold edge by one cycle, since CSB changes nominally on the same
 # edge as SPI_DEV_OUT_CLK, but SPI_DEV_OUT_CLK isn't actually toggling.
-#set_ideal_network [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_rst_scan_mux/clk_o]
+#set_ideal_network [get_pins ${SPI_DEVICE_INSTANCE}/u_csb_rst_scan_mux/clk_o]
 set_multicycle_path -hold -end -from [get_clocks SPI_DEV_CSB_CLK] \
     -to [get_clocks SPI_DEV_OUT_CLK] 1
 # Because this section does full-cycle sampling, the same moving of the capture
@@ -200,7 +200,7 @@ set_multicycle_path -hold -end -from [get_clocks SPI_DEV_CSB_CLK] \
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_DEV_CLK] \
     -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/sck_gate_en]]
+        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -219,7 +219,7 @@ set_false_path -hold -from [get_clocks SPI_DEV_IN_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_spi_tpm/miso_o]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
 # Remove scan paths for timing analysis
 set_clock_sense -stop_propagation -clock SPI_DEV_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
@@ -246,10 +246,10 @@ set_propagated_clock SPI_DEV_HC_CLK
 
 create_generated_clock -name SPI_DEV_HC_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_in_buf/${CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
 create_generated_clock -name SPI_DEV_HC_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_out_buf/${CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
 
 # bidir ports
 set SPI_DEV_DATA_PORTS [get_ports {SPI_DEV_D0 SPI_DEV_D1 SPI_DEV_D2 SPI_DEV_D3}]
@@ -290,15 +290,15 @@ set_clock_latency -source -max $spi_dev_hc_inp_csb_max [get_clocks SPI_DEV_HC_CS
 }
 set_propagated_clock [get_clocks SPI_DEV_HC_CSB_CLK]
 if { $synopsys_program_name eq "pt_shell" || $synopsys_program_name eq "icc2_shell" || $synopsys_program_name eq "dc_shell"  } {
-set_clock_sense -stop_propagation [get_pins -leaf -of_objects top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_buf/out_o[0]]
+set_clock_sense -stop_propagation [get_pins -leaf -of_objects ${SPI_DEVICE_INSTANCE}/u_csb_buf/out_o[0]]
 } else {
-set_clock_sense -logical_stop_propagation [get_pins -leaf -of_objects top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_buf/out_o[0]]
+set_clock_sense -logical_stop_propagation [get_pins -leaf -of_objects ${SPI_DEVICE_INSTANCE}/u_csb_buf/out_o[0]]
 }
 # CSB-clocked status bits to various negedge-triggered flops, especially in the
 # serializer.
 # Advance the hold edge by one cycle, since CSB changes nominally on the same
 # edge as SPI_DEV_OUT_CLK, but SPI_DEV_OUT_CLK isn't actually toggling.
-#set_ideal_network [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_rst_scan_mux/clk_o]
+#set_ideal_network [get_pins ${SPI_DEVICE_INSTANCE}/u_csb_rst_scan_mux/clk_o]
 set_multicycle_path -hold -end -from [get_clocks SPI_DEV_HC_CSB_CLK] \
     -to [get_clocks SPI_DEV_HC_OUT_CLK] 1
 # Because this section does full-cycle sampling, the same moving of the capture
@@ -312,7 +312,7 @@ set_multicycle_path -hold -end -from [get_clocks SPI_DEV_HC_CSB_CLK] \
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_DEV_HC_CLK] \
     -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/sck_gate_en]]
+        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -331,7 +331,7 @@ set_false_path -hold -from [get_clocks SPI_DEV_HC_IN_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_spi_tpm/miso_o]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
 # Remove scan paths for timing analysis
 set_clock_sense -stop_propagation -clock SPI_DEV_HC_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
@@ -344,12 +344,12 @@ set_false_path -from [get_clocks SPI_DEV_HC_CSB_CLK] \
 set_false_path -hold -from [get_clocks SPI_DEV_HC_IN_CLK] \
     -to [get_clocks SPI_DEV_HC_CLK] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-        [get_cells -filter "@is_sequential" top_earlgrey/earlgrey_pd_main/u_spi_device/u_cmdparse/*]]
+        [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_cmdparse/*]]
 
 set_false_path -hold -from [get_clocks SPI_DEV_HC_IN_CLK] \
     -to [get_clocks SPI_DEV_HC_CLK] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-        [get_cells -filter "@is_sequential" top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/cmd_info_reg_read_pipeline_mode*]]
+        [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/cmd_info_reg_read_pipeline_mode*]]
 
 ####################
 # SPI DEV TPM mode #
@@ -381,11 +381,11 @@ set_propagated_clock SPI_TPM_CLK
 create_generated_clock -name SPI_TPM_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
     -master_clock SPI_TPM_CLK -add \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_in_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}]
 create_generated_clock -name SPI_TPM_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
     -master_clock SPI_TPM_CLK -add \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_out_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}]
 
 # bidir ports
 if {$spec_constr} {
@@ -435,56 +435,56 @@ set_multicycle_path -hold -end 1 -from [get_ports ${TPM_CSB_PORT}] \
     -to [get_clocks SPI_TPM_OUT_CLK] \
     -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
         [get_nets -segments -of_objects \
-            [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_spi_tpm/rst_ni]]]
+            [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/rst_ni]]]
 # Relax the hold time constraint for the passthrough clock gate. Really this is
 # to accommodate the gate for the inverted clock, which isn't active for the
 # modes used for these constraints. However, it would be an okay outcome if the
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_TPM_CLK] \
     -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/sck_gate_en]]
+        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 # Remove paths originating from flash logic.
 set_false_path -from [get_clocks SPI_TPM_IN_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_p2s/data_valid_i]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/data_valid_i]]]
 set_false_path -from [get_clocks SPI_TPM_IN_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_p2s/data_i*]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/data_i*]]]
 set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_p2s/s_o*]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/s_o*]]]
 set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_p2s/s_en_o*]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_p2s/s_en_o*]]]
 set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_read_pipe_stg1/q_o*]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_pipe_stg1/q_o*]]]
 set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_read_en_pipe_stg1/q_o*]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_en_pipe_stg1/q_o*]]]
 set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_read_pipe_stg2/q_o*]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_pipe_stg2/q_o*]]]
 set_false_path -from [get_clocks SPI_TPM_OUT_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_read_en_pipe_stg2/q_o*]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_read_en_pipe_stg2/q_o*]]]
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -503,7 +503,7 @@ set_false_path -hold -from [get_clocks SPI_TPM_IN_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_spi_tpm/miso_o]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
 # Remove scan paths for timing analysis
 set_clock_sense -stop_propagation -clock SPI_TPM_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
@@ -511,12 +511,12 @@ set_clock_sense -stop_propagation -clock SPI_TPM_CLK [get_pins -leaf -filter "@p
 set_false_path -hold -from [get_clocks SPI_TPM_IN_CLK] \
     -to [get_clocks SPI_TPM_CLK] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-        [get_cells -filter "@is_sequential" top_earlgrey/earlgrey_pd_main/u_spi_device/u_cmdparse/*]]
+        [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_cmdparse/*]]
 
 set_false_path -hold -from [get_clocks SPI_TPM_CLK] \
     -to [get_clocks SPI_TPM_CLK] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-        [get_cells -filter "@is_sequential" top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/cmd_info_reg_read_pipeline_mode*]]
+        [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/cmd_info_reg_read_pipeline_mode*]]
 
 ##################
 # SPI HOST clock #
@@ -608,11 +608,11 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks SPI_DEV_SLOW_PASS_C
 create_generated_clock -name SPI_DEV_SLOW_PASS_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
     -master_clock SPI_DEV_SLOW_PASS_CLK -add \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_in_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}]
 create_generated_clock -name SPI_DEV_SLOW_PASS_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
     -master_clock SPI_DEV_SLOW_PASS_CLK -add \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_out_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}]
 
 
 # clocks accounting for propagation delay to the other side
@@ -700,7 +700,7 @@ set_propagated_clock [get_clock SPI_DEV_SLOW_PASS_CSB_CLK]
 # Advance the hold edge by one cycle, since CSB changes nominally on the same
 # edge as SPI_DEV_SLOW_PASS_OUT_CLK, but SPI_DEV_SLOW_PASS_OUT_CLK isn't
 # actually toggling.
-#set_ideal_network [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_rst_scan_mux/clk_o]
+#set_ideal_network [get_pins ${SPI_DEVICE_INSTANCE}/u_csb_rst_scan_mux/clk_o]
 set_multicycle_path -hold -end -from [get_clocks SPI_DEV_SLOW_PASS_CSB_CLK] \
     -to [get_clocks SPI_DEV_SLOW_PASS_OUT_CLK] 1
 # Because this section does full-cycle sampling, the same moving of the capture
@@ -714,7 +714,7 @@ set_multicycle_path -hold -end -from [get_clocks SPI_DEV_SLOW_PASS_CSB_CLK] \
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_DEV_SLOW_PASS_CLK] \
     -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/sck_gate_en]]
+        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -733,7 +733,7 @@ set_false_path -hold -from [get_clocks SPI_DEV_SLOW_PASS_IN_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_spi_tpm/miso_o]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
 # Remove scan paths for timing analysis
 set_clock_sense -stop_propagation -clock SPI_DEV_SLOW_PASS_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
@@ -767,11 +767,11 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks SPI_DEV_FAST_PASS_C
 create_generated_clock -name SPI_DEV_FAST_PASS_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
     -master_clock SPI_DEV_FAST_PASS_CLK -add \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_in_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}]
 create_generated_clock -name SPI_DEV_FAST_PASS_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
     -master_clock SPI_DEV_FAST_PASS_CLK -add \
-    [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_clk_spi_out_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}]
 
 
 # clocks accounting for propagation delay to the other side
@@ -870,7 +870,7 @@ set_propagated_clock [get_clock SPI_DEV_FAST_PASS_CSB_CLK]
 # Advance the hold edge by one cycle, since CSB changes nominally on the same
 # edge as SPI_DEV_FAST_PASS_OUT_CLK, but SPI_DEV_FAST_PASS_OUT_CLK isn't
 # actually toggling.
-#set_ideal_network [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_csb_rst_scan_mux/clk_o]
+#set_ideal_network [get_pins ${SPI_DEVICE_INSTANCE}/u_csb_rst_scan_mux/clk_o]
 set_multicycle_path -hold -end -from [get_clocks SPI_DEV_FAST_PASS_CSB_CLK] \
     -to [get_clocks SPI_DEV_FAST_PASS_OUT_CLK] 1
 # Because this section does full-cycle sampling, the same moving of the capture
@@ -884,7 +884,7 @@ set_multicycle_path -hold -end -from [get_clocks SPI_DEV_FAST_PASS_CSB_CLK] \
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_DEV_FAST_PASS_CLK] \
     -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/sck_gate_en]]
+        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -903,7 +903,7 @@ set_false_path -hold -from [get_clocks SPI_DEV_FAST_PASS_IN_CLK] \
     -to [get_ports ${SPI_DEV_DATA_PORTS}] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
                [get_nets -segments -of_objects \
-                 [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_spi_tpm/miso_o]]]
+                 [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
 # Remove scan paths for timing analysis
 set_clock_sense -stop_propagation -clock SPI_DEV_FAST_PASS_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
@@ -913,19 +913,19 @@ set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CSB_CLK] \
             [get_pins u_ast/u_scan_rst_n/in_i*]]]
 
 # Alex Williams SPI_TPM constraints
-set_false_path -from [get_clocks SPI_TPM_CLK] -through [get_pins -leaf -filter "@pin_direction == out" -of_objects [get_nets -segments -of_objects  [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_s2p/data_valid_o]]]
-set_false_path -from [get_clocks SPI_TPM_CLK] -through [get_pins -leaf -filter "@pin_direction == out" -of_objects [get_nets -segments -of_objects [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_s2p/data_o*]]]
- set_false_path -from [get_clocks SPI_TPM_CLK] -to [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_cells -filter "@is_sequential" top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/*]]
+set_false_path -from [get_clocks SPI_TPM_CLK] -through [get_pins -leaf -filter "@pin_direction == out" -of_objects [get_nets -segments -of_objects  [get_pins ${SPI_DEVICE_INSTANCE}/u_s2p/data_valid_o]]]
+set_false_path -from [get_clocks SPI_TPM_CLK] -through [get_pins -leaf -filter "@pin_direction == out" -of_objects [get_nets -segments -of_objects [get_pins ${SPI_DEVICE_INSTANCE}/u_s2p/data_o*]]]
+ set_false_path -from [get_clocks SPI_TPM_CLK] -to [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/*]]
 
 #leonids updated based on interaction with Alex
 set_multicycle_path -setup 2 -from [get_ports ${TPM_CSB_PORT}]     -to [get_clocks SPI_TPM_CLK]
 set_multicycle_path -hold -end 1 -from [get_ports ${TPM_CSB_PORT}] -to [get_clocks SPI_TPM_CLK]
 
 
-set_false_path -from [get_clocks SPI_DEV_CLK] -through [get_cells top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*]
-set_false_path -from [get_clocks SPI_DEV_HC_CLK] -through [get_cells top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*]
-set_false_path -from [get_clocks SPI_HOST_CLK] -through [get_cells top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*]
-set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CLK] -through [get_cells top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*] ; #leonids updated based on interaction with Alex
+set_false_path -from [get_clocks SPI_DEV_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -from [get_clocks SPI_DEV_HC_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -from [get_clocks SPI_HOST_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*] ; #leonids updated based on interaction with Alex
 
 set_false_path -from SPI_HOST_D* -to SPI_HOST_D*
 set_false_path -from SPI_DEV_D* -to SPI_DEV_D*
@@ -933,7 +933,7 @@ set_false_path -from SPI_DEV_CS_L -to SPI_DEV_D*
 # The SPI ports are in IO_BANKS for their gpio0 function. The combinational SPI passthrough
 # between them is timed by the passthrough clocks, not by IO_DIV4_CLK.
 set_false_path -from [get_clocks IO_DIV4_CLK] -to [get_clocks IO_DIV4_CLK] \
-    -through [get_pins top_earlgrey/earlgrey_pd_main/u_spi_host0/passthrough_*]
+    -through [get_pins ${PD_MAIN}/u_spi_host0/passthrough_*]
 
 ##########################################
 # SPI HOST 1                             #
@@ -970,8 +970,8 @@ set_output_delay ${IO_DIV4_OUT_DEL} ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
 set SPI_HOST1_CLK_PORT IOB3
 set SPI_HOST1_DATA_PORTS "IOB0 IOB1 IOB2 IOB4 IOB6"
 
-set SPI_HOST1_SRC_CLK [get_pins top_earlgrey/earlgrey_pd_main/u_spi_host1/u_spi_core/u_fsm/u_sck_flop/*/clk_i]
-set SPI_HOST1_DIV_CLK [get_pins top_earlgrey/earlgrey_pd_main/u_spi_host1/u_spi_core/u_fsm/u_sck_flop/*/q_o[0]]
+set SPI_HOST1_SRC_CLK [get_pins ${SPI_HOST1_INSTANCE}/u_spi_core/u_fsm/u_sck_flop/*/clk_i]
+set SPI_HOST1_DIV_CLK [get_pins ${SPI_HOST1_INSTANCE}/u_spi_core/u_fsm/u_sck_flop/*/q_o[0]]
 
 # First model the clock divider that generates a new frequency internally.
 create_generated_clock -name SPI_HOST1_INTERNAL_CLK -divide_by 2 -add \
@@ -1090,90 +1090,90 @@ set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -
 # Note that these set_case_analysis and set_false_path constraints have not been used for synthesis but as PrimeTime waivers only.
 if { $synopsys_program_name eq "pt_shell"  } {
 # SPI_HOST1 CSB0 (MioOut 93 -> mux sel 96) drives IOB0 (MIO pad 21):
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_21/q[0]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_21/q[1]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_21/q[2]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_21/q[3]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_21/q[4]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_21/q[5]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_21/q[6]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[0]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[1]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[2]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[3]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[4]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[5]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_21/q[6]
 
 # SPI_HOST1 SD0 (MioOut 4 -> mux sel 7) drives IOB1 (MIO pad 22):
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_22/q[0]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_22/q[1]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_22/q[2]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_22/q[3]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_22/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_22/q[5]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_22/q[6]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[0]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[1]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[2]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[3]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[5]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_22/q[6]
 
 # IOB1 (MIO pad 22 -> mux sel 24) drives SPI_HOST1 SD0 (MioIn 4):
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_4/q[0]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_4/q[1]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_4/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_4/q[3]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_4/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_4/q[5]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[0]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[1]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[3]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_4/q[5]
 
 # SPI_HOST1 SD1 (MioOut 5 -> mux sel 8) drives IOB2 (MIO pad 23):
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_23/q[0]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_23/q[1]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_23/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_23/q[3]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_23/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_23/q[5]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_23/q[6]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[0]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[1]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[3]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[5]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_23/q[6]
 
 # IOB2 (MIO pad 23 -> mux sel 25) drives SPI_HOST1 SD1 (MioIn 5):
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_5/q[0]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_5/q[1]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_5/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_5/q[3]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_5/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_5/q[5]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[0]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[1]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[3]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_5/q[5]
 
 # SPI_HOST1 SD2 (MioOut 6 -> mux sel 9) drives IOB4 (MIO pad 25):
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_25/q[0]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_25/q[1]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_25/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_25/q[3]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_25/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_25/q[5]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_25/q[6]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[0]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[1]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[3]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[5]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_25/q[6]
 
 # IOB4 (MIO pad 25 -> mux sel 27) drives SPI_HOST1 SD2 (MioIn 6):
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_6/q[0]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_6/q[1]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_6/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_6/q[3]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_6/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_6/q[5]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[0]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[1]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[3]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_6/q[5]
 
 # SPI_HOST1 SD3 (MioOut 7 -> mux sel 10) drives IOB6 (MIO pad 27):
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_27/q[0]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_27/q[1]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_27/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_27/q[3]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_27/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_27/q[5]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_27/q[6]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[0]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[1]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[3]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[5]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_27/q[6]
 
 # IOB6 (MIO pad 27 -> mux sel 29) drives SPI_HOST1 SD3 (MioIn 7):
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_7/q[0]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_7/q[1]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_7/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_7/q[3]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_7/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_periph_insel_7/q[5]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[0]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[1]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[3]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_periph_insel_7/q[5]
 
 # SPI_HOST1 SCK (MioOut 92 -> mux sel 95) drives IOB3 (MIO pad 24):
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_24/q[0]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_24/q[1]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_24/q[2]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_24/q[3]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_24/q[4]
-set_case_analysis 0 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_24/q[5]
-set_case_analysis 1 top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_mio_outsel_24/q[6]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[0]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[1]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[2]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[3]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[4]
+set_case_analysis 0 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[5]
+set_case_analysis 1 ${PINMUX_INSTANCE}/u_reg/u_mio_outsel_24/q[6]
 
 set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB0 -to IO_CLK
 set_false_path  -from SPI_HOST1_INTERNAL_CLK -through [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"] -through IOB1 -to IO_CLK
@@ -1233,23 +1233,23 @@ set_false_path -from [get_clocks SPI*] -through [get_cells -hierarchical -filter
 set_sense -stop_propagation  \
     -clocks SPI_DEV_CSB_CLK \
     [get_pins -leaf \
-        -filter "@pin_direction == in and full_name =~ top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/*" \
+        -filter "@pin_direction == in and full_name =~ ${SPI_DEVICE_INSTANCE}/u_passthrough/*" \
         -of_objects \
             [get_nets -segments -of_objects \
-                [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/rst_ni] \
+                [get_pins ${SPI_DEVICE_INSTANCE}/u_passthrough/rst_ni] \
             ] \
     ]
 set_sense -stop_propagation  \
     -clocks SPI_DEV_*PASS_CSB_CLK \
     [get_pins -leaf \
-        -filter "@pin_direction == in and full_name =~ top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/*" \
+        -filter "@pin_direction == in and full_name =~ ${SPI_DEVICE_INSTANCE}/u_passthrough/*" \
         -of_objects \
             [get_nets -segments -of_objects \
-                [get_pins top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/rst_ni] \
+                [get_pins ${SPI_DEVICE_INSTANCE}/u_passthrough/rst_ni] \
             ] \
     ]
 #leonids updated constraints probided by Alex do not prevent repot - Temp use of the next set_disable_clock_gating_check
-set_disable_clock_gating_check [get_cells -of_objects [gpo top_earlgrey/earlgrey_pd_main/u_spi_device/u_passthrough/passthrough_o_csb]]
+set_disable_clock_gating_check [get_cells -of_objects [gpo ${SPI_DEVICE_INSTANCE}/u_passthrough/passthrough_o_csb]]
 
 # SPI slew rate, drive strength and Schmitt trigger: set in earlgrey_asic_io.sdc (Pad attributes).
 
@@ -1280,7 +1280,7 @@ set SPI_PINMUX {
     {90  - 11}
     { -  88  4}
 }
-sdc_pinmux_case_analysis top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary ${SPI_PINMUX}
+sdc_pinmux_case_analysis ${PINMUX_INSTANCE} ${SPI_PINMUX}
 
 # spi_device takes its clocks from these peripheral inputs, see MIO_PERIPH_CLOCK_INPUTS.
 foreach entry ${SPI_PINMUX} {
