@@ -1178,8 +1178,12 @@ otcrypto_status_t otcrypto_ecdh_p256_async_finalize(
   hardened_memshred(ss.x_share1, ARRAYSIZE(ss.x_share1));
   hardened_memshred(ss.y_share0, ARRAYSIZE(ss.y_share0));
   hardened_memshred(ss.y_share1, ARRAYSIZE(ss.y_share1));
-  HARDENED_TRY_WIPE_DMEM(p256_ecdh_finalize(&ss));
+  hardened_bool_t is_sideloaded = kHardenedBoolTrue;
+  HARDENED_TRY_WIPE_DMEM(p256_ecdh_finalize(&ss, &is_sideloaded));
   should_wipe = kHardenedBoolFalse;
+  if (launder32(is_sideloaded) != kHardenedBoolFalse) {
+    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+  }
   HARDENED_CHECK_EQ(p256_ecdh_shared_key_checksum_check(&ss),
                     kHardenedBoolTrue);
 
