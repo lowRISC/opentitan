@@ -17,11 +17,6 @@ package cms_cmodel_pkg;
 
   // TL-UL A opcodes as the model takes them.
   localparam int unsigned CmsPutFull = 0, CmsPutPartial = 1, CmsGet = 4;
-  // Register offsets (registers.md).
-  localparam int unsigned CmsIntrState = 'h00, CmsIntrEnable = 'h04, CmsIntrTest = 'h08,
-                          CmsAlertTest = 'h0c, CmsTbreRegwen = 'h10, CmsTbreBase = 'h14,
-                          CmsTbreNum = 'h18, CmsTbreStart = 'h1c, CmsTbreStatus = 'h20,
-                          CmsTbreEpoch = 'h24;
 
   import "DPI-C" function chandle cms_new(int map);  // 0 Earl Grey, 1 the feature tests' small map
   import "DPI-C" function void cms_free(chandle h);

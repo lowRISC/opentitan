@@ -8,10 +8,11 @@ include_ccf ${dv_root}/tools/xcelium/cover.ccf
 set_parameterized_module_coverage -type_parameters_only
 
 // The shared configuration selects top-level port toggles only. Measure this
-// block's seven type-parameterized RTL modules, including their internal nets.
+// block's RTL modules, including the core and lockstep logic inside the wrapper.
 // These overrides apply only to the block CCF selected by the CMS sim config.
 set_toggle_portsonly -off
 select_coverage -toggle -module cheriot_mem_sys cheriot_tag_filter cheriot_wtrc cheriot_rmw_filter cheriot_tbre cheriot_tbre_mover cheriot_access_check
+select_coverage -toggle -module cheriot_mem_sys_core cheriot_mem_sys_lockstep
 set_fsm_arc_scoring -on
 // This external interface is alongside the DUT, outside the common DUT selection.
 select_coverage -assert -module cheriot_mem_sys_core_if
