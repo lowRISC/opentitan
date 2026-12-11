@@ -28,7 +28,6 @@ if {!$IS_CDC_RUN} {
 #####################
 # main clock        #
 #####################
-set MAIN_CLK_PIN $MAIN_CLK_PIN
 
 # Overconstrain by factor
 set MAIN_TCK_FACTOR $MAIN_TCK_FACTOR
@@ -43,7 +42,6 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks MAIN_CLK]
 #####################
 # USB clock         #
 #####################
-set USB_CLK_PIN $USB_CLK_PIN
 
 # Overconstrain by factor
 set USB_TCK_PERIOD [expr $USB_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
@@ -111,7 +109,6 @@ if {$FOUNDRY_ROOT != ""} {
 #####################
 # IO clk            #
 #####################
-set IO_CLK_PIN $IO_CLK_PIN
 
 # Overconstrain by factor
 set IO_TCK_PERIOD [expr $IO_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
@@ -159,7 +156,6 @@ set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_cells ${SYSRST_CTR
 #####################
 # AON clk           #
 #####################
-set AON_CLK_PIN $AON_CLK_PIN
 
 # Overconstrain by factor
 set AON_TCK_PERIOD [expr $AON_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
