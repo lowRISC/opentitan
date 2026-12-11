@@ -416,7 +416,11 @@
             hwaccess: "hrw"
           }
           { name: "doe_intr_status"
-            desc: "This bit is set when an interrupt event occurs. Writing a value of 1 to this bit clears the status bit."
+            desc: '''
+                  This bit is set when an interrupt event occurs.
+                  Writing a value of 1 to this bit clears it, also when an event occurs on the same clock edge.
+                  An interrupt handler therefore writes 1 to this bit before it reads ready, error and doe_async_msg_status, and handles every one of them that is set.
+                  '''
             bits: "1"
             resval: "0x0"
             swaccess: "rw1c"
