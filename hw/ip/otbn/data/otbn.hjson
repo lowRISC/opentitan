@@ -449,7 +449,7 @@
     { name: "DATA_REG_SW.SEC_WIPE"
       desc: '''
         Securely wipe programmer visible OTBN register (GPRs, WDRs, CSRs, WSRs) state with random data.
-        Initiated after reset, at the end of any OTBN operation, upon recoverable and fatal errors, and before RMA entry.
+        Initiated after reset, at the end of any OTBN operation, upon recoverable errors, and upon fatal errors or before RMA entry if OTBN is executing or paused.
       '''
     }
     { name: "WRITE.MEM.INTEGRITY"
@@ -954,9 +954,9 @@
           The instruction memory may only be accessed through this window
           while OTBN is idle.
 
-          If OTBN is busy or locked, read accesses return 0 and write accesses
-          are ignored.
-          If OTBN is busy, any access additionally triggers an
+          If OTBN is busy, paused or locked, read accesses return 0 and write
+          accesses are ignored.
+          If OTBN is busy or paused, any access additionally triggers an
           ILLEGAL_BUS_ACCESS fatal error.
         '''
       }
@@ -976,7 +976,7 @@
           Data Memory Access
 
           The data memory may only be accessed through this window while OTBN
-          is idle.
+          is idle or paused.
 
           If OTBN is busy or locked, read accesses return 0 and write accesses
           are ignored.
