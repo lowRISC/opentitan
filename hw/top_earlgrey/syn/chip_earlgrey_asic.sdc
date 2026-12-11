@@ -22,13 +22,15 @@
 #
 # Note that we do not fix hold timing in this flow.
 
+puts "Applying constraints for chip_earlgrey_asic"
+
 #########
 # Tools #
 #########
 
-# Set default value for variables that are not predefined.
+# Several constraints differ per Synopsys tool. Other tools take the generic branches.
 if {! [info exists synopsys_program_name]} {
-    set synopsys_program_name ""
+  set synopsys_program_name ""
 }
 
 ##########

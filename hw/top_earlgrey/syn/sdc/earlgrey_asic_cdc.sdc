@@ -7,9 +7,6 @@
 ########################################
 # This is to be used with earlgrey_asic_config.sdc (see there for the file order).
 
-#####################
-# CDC               #
-#####################
 # SPI_DEV_CSB_CLK -> SPI_HOST_CLK
 #
 set SPI_DEV_CLKS "SPI_DEV_CLK SPI_DEV_IN_CLK SPI_DEV_OUT_CLK SPI_DEV_CSB_CLK"

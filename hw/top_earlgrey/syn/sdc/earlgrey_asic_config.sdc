@@ -41,13 +41,14 @@
 # where a flow that copies these files copies them too, then in the aforementioned repository
 # directories, relative to CHIP_SDC_DIR (hw/top_earlgrey/syn/sdc).
 
+puts "Applying constraints for ASIC top level"
+
 # Set default value for variables that are not predefined.
 if {! [info exists spec_constr]} {
-    set spec_constr 1
+  set spec_constr 1
 }
 
 set CLK_PERIOD_FACTOR $CLK_PERIOD_FACTOR ;# clock period over constraining factor
-puts "Applying constraints for top level"
 
 # Variables abstracting absolute paths
 # Note: The clock sdc part defines additional hard coded paths. Adapt when RTL changes.

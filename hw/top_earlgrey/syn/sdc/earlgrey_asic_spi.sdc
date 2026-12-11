@@ -2,8 +2,10 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 #
-# SPI constraints on EG asic top level. This depends on earlgrey_asic_config.sdc and
+# SPI constraints on EG 2 ASIC top level. This depends on earlgrey_asic_config.sdc and
 # earlgrey_asic_clocks.sdc (see earlgrey_asic_config.sdc for the file order).
+
+puts "Applying constraints for ASIC top level SPI part"
 
 ####################################
 # SPI System Parameters             #
@@ -46,9 +48,9 @@ set STORAGE_OUT_DEL_MAX 9
 # In the future, those can ideally be merged together.
 
 if { $synopsys_program_name eq "pt_shell" } {
-set out_val 0
+    set out_val 0
 } else {
-set out_val 3
+    set out_val 3
 }
 
 set spi_host_inp_max             11.5
@@ -372,7 +374,7 @@ set SPI_TPM_MOSI_IN_DEL_MAX [expr ${SPI_TPM_TCK_HALF} - ${SPI_TPM_MOSI_SETUP}]
 set SPI_TPM_MISO_OUT_DEL_MIN ${SPI_TPM_MISO_CLKQ_MIN}
 set SPI_TPM_MISO_OUT_DEL_MAX [expr ${SPI_TPM_TCK_HALF} - ${SPI_TPM_MISO_CLKQ_MAX}]
 
-create_clock -name SPI_TPM_CLK -add -period ${SPI_TPM_TCK} [get_ports ${SPI_DEV_CLK_PIN}] -add
+create_clock -name SPI_TPM_CLK -add -period ${SPI_TPM_TCK} [get_ports ${SPI_DEV_CLK_PIN}]
 set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks SPI_TPM_CLK]
 set_propagated_clock SPI_TPM_CLK
 
@@ -501,14 +503,6 @@ set_false_path -hold -from [get_clocks SPI_TPM_CLK] \
 # During pre-layout, the SPI_HOST_CLK source latencies are estimated to account
 # for pad and logic latencies. After CTS, source latency must be removed as all
 # clocks are propagated.
-
-# This requires knowledge of actual pin names, which are different depending on
-# whether we run this with tech libs or not.
-if {$FOUNDRY_ROOT != ""} {
-    set REG_PIN  gen_flops[0]*.u_size_only_reg/Q
-} else {
-    set REG_PIN  q_o[0]
-}
 
 # cascaded generated clock on the port
 create_generated_clock -name SPI_HOST_CLK -source [get_pins ${IO_CLK_PIN}] \
@@ -996,9 +990,9 @@ set_multicycle_path -hold -end 1 \
     -to [get_clocks IO_CLK]
 
 # 3. Adjust the asynchronous clock groups so SPI_HOST1_CLK is grouped with IO_CLK.
-
 # -    -group [get_clocks {IO_CLK SPI_HOST_CLK}       ] \
 # +    -group [get_clocks {IO_CLK SPI_HOST_CLK SPI_HOST1_CLK SPI_HOST1_INTERNAL_CLK}] \
+# --> Moved to earlgrey_asic_cdc.sdc
 
 # The hold false paths through the falling output enable of the SPI and SPI_HOST1 pads are in
 # earlgrey_asic_io.sdc.
@@ -1090,24 +1084,26 @@ set_clock_groups -physically_exclusive \
     -group {SPI_TPM_CLK SPI_TPM_IN_CLK SPI_TPM_OUT_CLK}
 
 #####################
-# SPI               #
+# SPI pinmux        #
 #####################
 # The SPI pads are muxed pads (MIO 0-11). Pin the pads that carry SPI clocks like the I3C pads:
 # select the SPI function, take the functional branch of the sleep mux and turn off the pad
 # attributes that make the clock paths non-unate. This takes gpio0[4] on SPI_HOST_CLK out of
 # the analysis, gpio0 on the other SPI pads stays timed through IO_BANKS.
-# Entries as for I3C_PINMUX, keep the list below as
+# Entries are {peripheral_input peripheral_output mio_pad} (see earlgrey_asic_i3c.sdc), keep the
+# list below as
 # {MioInSpiDeviceSck -                 MioPadSpiDevClk }
 # {MioInSpiDeviceCsb -                 MioPadSpiDevCsL }
 # {-                 MioOutSpiHost0Sck MioPadSpiHostClk}
 set SPI_PINMUX {
-    {89  - 10}
-    {90  - 11}
+    {89   - 10}
+    {90   - 11}
     { -  88  4}
 }
 sdc_pinmux_case_analysis ${PINMUX_INSTANCE} ${SPI_PINMUX}
 
-# spi_device takes its clocks from these peripheral inputs, see MIO_PERIPH_CLOCK_INPUTS.
+# spi_device takes its clocks from these peripheral inputs. Without them in
+# MIO_PERIPH_CLOCK_INPUTS, earlgrey_asic_exceptions.sdc stops every SPI_DEV_* clock in the pinmux.
 foreach entry ${SPI_PINMUX} {
   if {[lindex ${entry} 0] ne "-"} {
     lappend MIO_PERIPH_CLOCK_INPUTS [lindex ${entry} 0]
