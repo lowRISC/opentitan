@@ -87,3 +87,9 @@ const sc_keymgr_dpe_ecc_key_t kDiceKeyCdi1 = {
     .keymgr_dpe_diversifier = &kCdi1KeymgrDiversifier,
     .required_keymgr_dpe_state = kScKeymgrDPEStateAvailable,
 };
+static_assert(kDiceKeyUdsSeedIdx == kNvmInfoFieldUdsKeySeedIdx,
+              "UDS seed index mismatch with nvm_info_field.h");
+static_assert(kDiceKeyCdi0SeedIdx == kNvmInfoFieldCdi0KeySeedIdx,
+              "CDI_0 seed index mismatch with nvm_info_field.h");
+static_assert(kDiceKeyCdi1SeedIdx == kNvmInfoFieldCdi1KeySeedIdx,
+              "CDI_1 seed index mismatch with nvm_info_field.h");
