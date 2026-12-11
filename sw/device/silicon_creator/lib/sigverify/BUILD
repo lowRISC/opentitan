@@ -2,6 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
+load("@rules_python//python:defs.bzl", "py_binary")
 load(
     "@bazel_skylib//lib:dicts.bzl",
     "dicts",
@@ -40,6 +41,32 @@ cc_library(
     hdrs = ["mldsa87_key.h"],
     deps = [
         "//sw/device/lib/base:macros",
+    ],
+)
+
+cc_library(
+    name = "mldsa_commitment",
+    srcs = ["mldsa_commitment.c"],
+    hdrs = ["mldsa_commitment.h"],
+    deps = [
+        ":mldsa87_key",
+        ":spx_key",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+    ],
+)
+
+cc_test(
+    name = "mldsa_commitment_unittest",
+    srcs = ["mldsa_commitment_unittest.cc"],
+    deps = [
+        ":mldsa_commitment",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -448,4 +475,10 @@ opentitan_test(
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/drivers:hmac",
     ],
+)
+
+py_binary(
+    name = "mldsa_manifest_corrupt",
+    testonly = True,
+    srcs = ["mldsa_manifest_corrupt.py"],
 )

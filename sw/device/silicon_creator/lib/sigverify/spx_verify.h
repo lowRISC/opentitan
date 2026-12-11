@@ -18,6 +18,8 @@ extern const uint8_t kSpxVerifyPureDomainSep[];
 extern const size_t kSpxVerifyPureDomainSepSize;
 extern const uint8_t kSpxVerifyPrehashDomainSep[];
 extern const size_t kSpxVerifyPrehashDomainSepSize;
+extern const uint8_t kSpxVerifyPrehashSha384DomainSep[];
+extern const size_t kSpxVerifyPrehashSha384DomainSepSize;
 
 enum {
   /**
@@ -79,6 +81,25 @@ rom_error_t sigverify_spx_verify(
     const void *msg_prefix_1, size_t msg_prefix_1_len, const void *msg_prefix_2,
     size_t msg_prefix_2_len, const void *msg, size_t msg_len,
     const hmac_digest_t *digest, uint32_t *flash_exec);
+
+/**
+ * Unconditionally verifies an SLH-DSA-SHA2-128s signature over a big-endian
+ * SHA-384 prehash digest (`0x01 || 0x00 || OID(SHA-384) || digest`).
+ *
+ * Does not consult `CREATOR_SW_CFG_SIGVERIFY_SPX_EN`; callers invoke this when
+ * a hybrid slot requires SLH-DSA verification. On success, XORs
+ * `kSigverifySpxSuccess` into `*flash_exec` via hardened shares.
+ *
+ * @param signature Signature to be verified.
+ * @param key Signer's SLH-DSA public key.
+ * @param digest Precomputed big-endian SHA-384 digest of the message.
+ * @param[in,out] flash_exec Accumulator for the NVM execution unlock token.
+ * @return `kErrorOk` if the signature is valid, else an error code.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sigverify_spx_verify_prehash_sha384(
+    const sigverify_spx_signature_t *signature, const sigverify_spx_key_t *key,
+    const hmac_sha384_digest_t *digest, uint32_t *flash_exec);
 
 /**
  * Transforms `kSigverifySpxSuccess` into `kErrorOk`.

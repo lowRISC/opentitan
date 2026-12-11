@@ -28,7 +28,9 @@
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/drivers/ibex.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
+#include "sw/device/silicon_creator/lib/drivers/kmac.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
+#include "sw/device/silicon_creator/lib/drivers/otbn.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 #include "sw/device/silicon_creator/lib/drivers/retention_sram.h"
@@ -260,6 +262,10 @@ static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
     memset(&sealing_binding, 0x55, sizeof(sealing_binding));
   }
 
+  // ML-DSA verification switches KMAC to SHAKE256. Restore KMAC keymgr
+  // configuration before deriving or signing CDI_1.
+  HARDENED_RETURN_IF_ERROR(kmac_keymgr_configure());
+
   // Prepare dice chain builder for CDI_1.
   HARDENED_RETURN_IF_ERROR(dice_chain_init());
   HARDENED_RETURN_IF_ERROR(dice_chain_rom_ext_check());
@@ -397,6 +403,12 @@ static rom_error_t rom_ext_boot(boot_data_t *boot_data, boot_log_t *boot_log,
   sec_mmio_check_values_except_otp(/*rnd_uint32()*/ 0,
                                    TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR);
 
+  // Wipe both OTBN memories before transferring control to owner code.
+  if (sc_otbn_busy_wait_for_done() == kErrorOk &&
+      sc_otbn_dmem_sec_wipe() == kErrorOk) {
+    OT_DISCARD(sc_otbn_imem_sec_wipe());
+  }
+
   HARDENED_CHECK_EQ(*nvm_exec, kSigverifyFlashExec);
 
   // Jump to OWNER entry point.
@@ -426,6 +438,14 @@ static rom_error_t rom_ext_try_next_stage(boot_data_t *boot_data,
                        &keyring, &verify_key, &owner_config, &isfb_check_count);
     slot[i] = error;
     if (error != kErrorOk) {
+      // Abort any in-progress HMAC or KMAC operation, wait for OTBN to reach
+      // idle/locked, and wipe OTBN DMEM before Slot B fallback (leaving IMEM
+      // loaded for the retry).
+      hmac_sha256_configure(/*big_endian_digest=*/false);
+      kmac_shake256_abort();
+      if (sc_otbn_busy_wait_for_done() == kErrorOk) {
+        OT_DISCARD(sc_otbn_dmem_sec_wipe());
+      }
       dbg_printf("verifyfail: Slot%c;%x\r\n", slot_id, error);
       continue;
     }
@@ -481,6 +501,11 @@ static void rom_ext_nvm_protect_self(uint32_t rom_ext_slot) {
 }
 
 static void rom_ext_rescue_lockdown(boot_data_t *boot_data) {
+  // Wipe OTBN memories so no transient verification data persists into rescue.
+  if (sc_otbn_busy_wait_for_done() == kErrorOk &&
+      sc_otbn_dmem_sec_wipe() == kErrorOk) {
+    OT_DISCARD(sc_otbn_imem_sec_wipe());
+  }
   // Forbid SRAM execution.
   rom_ext_sram_exec(kOwnerSramExecModeDisabledLocked);
   // Set the keymgr dpe to disabled and clear all sideloaded keys.

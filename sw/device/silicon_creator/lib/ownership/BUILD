@@ -12,6 +12,7 @@ load(
     "//rules/opentitan:defs.bzl",
     "EARLGREY_TEST_ENVS",
     "opentitan_test",
+    "verilator_params",
 )
 load(
     "//sw/device/silicon_creator/rom_ext:defs.bzl",
@@ -29,6 +30,7 @@ cc_library(
         "//sw/device/lib/base:bitfield",
         "//sw/device/silicon_creator/lib:nonce",
         "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
         "//sw/device/silicon_creator/lib/sigverify:spx_key",
     ],
 )
@@ -182,6 +184,20 @@ cc_test(
     ],
 )
 
+cc_test(
+    name = "owner_app_key_unittest",
+    srcs = ["owner_app_key_unittest.cc"],
+    deps = [
+        ":datatypes",
+        ":owner_block",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_library(
     name = "ownership_unlock",
     srcs = ["ownership_unlock.c"],
@@ -310,7 +326,14 @@ dual_cc_library(
     ),
     deps = dual_inputs(
         device = [
+            "//sw/device/lib/base:hardened_memory",
+            "//sw/device/silicon_creator/lib/drivers:rnd",
             "//sw/device/silicon_creator/lib/sigverify",
+            "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_commitment",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_mu",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_verify",
+            "//sw/device/silicon_creator/lib/sigverify:spx_verify",
         ],
         host = [
             "//sw/device/lib/base:global_mock",
@@ -319,8 +342,10 @@ dual_cc_library(
         ],
         shared = [
             ":datatypes",
+            "//sw/device/lib/base:macros",
             "//sw/device/silicon_creator/lib/base:util",
             "//sw/device/silicon_creator/lib/drivers:hmac",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
             "//sw/device/silicon_creator/lib:error",
         ],
     ),
@@ -330,8 +355,19 @@ opentitan_test(
     name = "owner_verify_functest",
     srcs = ["owner_verify_functest.c"],
     exec_env = EARLGREY_TEST_ENVS,
+    verilator = verilator_params(timeout = "long"),
     deps = [
+        ":datatypes",
         ":owner_verify",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/testing/test_framework:check",
         "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+        "//sw/device/silicon_creator/lib/ownership/keys/fake:includes",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify",
     ],
 )

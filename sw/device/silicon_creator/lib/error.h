@@ -107,6 +107,7 @@ enum module_ {
   X(kErrorSigverifySpxNotFound,       ERROR_(12, kModuleSigverify, kNotFound)), \
   X(kErrorSigverifyBadMldsaSignature, ERROR_(13, kModuleSigverify, kInvalidArgument)), \
   X(kErrorSigverifyBadMldsaKey,       ERROR_(14, kModuleSigverify, kInvalidArgument)), \
+  X(kErrorSigverifyMldsaNotFound,     ERROR_(15, kModuleSigverify, kNotFound)), \
   \
   X(kErrorKeymgrInternal,             ERROR_(1, kModuleKeymgr, kInternal)), \
   \

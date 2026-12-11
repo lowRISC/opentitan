@@ -41,6 +41,16 @@ static bool is_signature_empty(const owner_signature_t *signature) {
   return true;
 }
 
+static bool is_mldsa_key_alg(uint32_t alg) {
+  switch (alg) {
+    case kOwnershipKeyAlgMldsa87Only:
+    case kOwnershipKeyAlgMldsa87Hybrid:
+      return true;
+    default:
+      return false;
+  }
+}
+
 const owner_detached_signature_t *ownership_signature_scan(
     uintptr_t start, size_t length, uint32_t command, const nonce_t *nonce) {
   if (length < sizeof(owner_detached_signature_t))
@@ -58,6 +68,7 @@ const owner_detached_signature_t *ownership_signature_scan(
     if (sig->header.tag == kTlvTagDetachedSignature &&
         sig->header.length == sizeof(owner_detached_signature_t) &&
         sig->header.version.major == 0 && sig->command == command &&
+        !is_mldsa_key_alg(sig->algorithm) &&
         (nonce_equal(&sig->nonce, &zero) || nonce_equal(&sig->nonce, nonce))) {
       return sig;
     }
@@ -74,6 +85,11 @@ rom_error_t ownership_key_validate(size_t page, ownership_key_t key,
   const ecdsa_p256_signature_t *ecdsa = NULL;
   const sigverify_spx_signature_t *spx = NULL;
   uint32_t key_alg = owner_page[page].ownership_key_alg;
+  if (is_mldsa_key_alg(key_alg)) {
+    // ML-DSA-87 is supported only for APPK verification, not owner/boot_svc
+    // keys.
+    return kErrorOwnershipInvalidAlgorithm;
+  }
   if (!is_signature_empty(signature)) {
     if (key_alg != kOwnershipKeyAlgEcdsaP256) {
       return kErrorOwnershipInvalidAlgorithm;
@@ -85,16 +101,19 @@ rom_error_t ownership_key_validate(size_t page, ownership_key_t key,
     if (detached == NULL) {
       return kErrorOwnershipSignatureNotFound;
     }
-    uint32_t category =
-        owner_page[page].ownership_key_alg & kOwnershipKeyAlgCategoryMask;
-    switch (category) {
-      case kOwnershipKeyAlgCategoryEcdsa:
+    if (detached->algorithm != key_alg) {
+      return kErrorOwnershipInvalidAlgorithm;
+    }
+    switch (key_alg) {
+      case kOwnershipKeyAlgEcdsaP256:
         ecdsa = &detached->signature.ecdsa;
         break;
-      case kOwnershipKeyAlgCategorySpx:
+      case kOwnershipKeyAlgSpxPure:
+      case kOwnershipKeyAlgSpxPrehash:
         spx = &detached->signature.spx;
         break;
-      case kOwnershipKeyAlgCategoryHybrid:
+      case kOwnershipKeyAlgHybridSpxPure:
+      case kOwnershipKeyAlgHybridSpxPrehash:
         ecdsa = &detached->signature.hybrid.ecdsa;
         spx = &detached->signature.hybrid.spx;
         break;
@@ -216,14 +235,16 @@ rom_error_t ownership_secret_new(uint32_t prior_key_alg,
   hmac_sha256_init();
   hmac_sha256_update(&secret.owner_history, sizeof(secret.owner_history));
   size_t keysz = sizeof(*prior_owner_key);
-  switch (prior_key_alg & kOwnershipKeyAlgCategoryMask) {
-    case kOwnershipKeyAlgCategoryEcdsa:
+  switch (prior_key_alg) {
+    case kOwnershipKeyAlgEcdsaP256:
       keysz = sizeof(prior_owner_key->ecdsa);
       break;
-    case kOwnershipKeyAlgCategorySpx:
+    case kOwnershipKeyAlgSpxPure:
+    case kOwnershipKeyAlgSpxPrehash:
       keysz = sizeof(prior_owner_key->spx);
       break;
-    case kOwnershipKeyAlgCategoryHybrid:
+    case kOwnershipKeyAlgHybridSpxPure:
+    case kOwnershipKeyAlgHybridSpxPrehash:
       keysz = sizeof(prior_owner_key->hybrid);
       break;
     default:;

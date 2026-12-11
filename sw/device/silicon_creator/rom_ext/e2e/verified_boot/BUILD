@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-load("//rules:const.bzl", "CONST", "hex")
+load("//rules:const.bzl", "CONST", "hex", "hex_digits")
 load(
     "//rules:manifest.bzl",
     "integrator_specific_firmware_binding",
@@ -28,6 +28,7 @@ load(
     "DEFAULT_TEST_FAILURE_MSG",
     "DEFAULT_TEST_SUCCESS_MSG",
     "fpga_params",
+    "opentitan_binary",
     "opentitan_test",
 )
 
@@ -359,5 +360,199 @@ opentitan_test(
         "//sw/device/lib/testing/test_framework:ottf_main",
         "//sw/device/silicon_creator/lib:boot_log",
         "//sw/device/silicon_creator/lib/drivers:retention_sram",
+    ],
+)
+
+_BOOT_TEST_DEPS = [
+    "//sw/device/lib/base:status",
+    "//sw/device/lib/testing/test_framework:ottf_main",
+    "//sw/device/silicon_creator/lib:boot_log",
+    "//sw/device/silicon_creator/lib/drivers:retention_sram",
+]
+
+# ML-DSA-87 only and Hybrid ML-DSA-87 + SLH-DSA (SHA-384 prehash) ROM_EXT ->
+# BL0 E2E tests.
+opentitan_test(
+    name = "key_prod_mldsa87",
+    srcs = [":boot_test"],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_prod_0"},
+    deps = _BOOT_TEST_DEPS,
+)
+
+opentitan_test(
+    name = "key_dev_mldsa87",
+    srcs = [":boot_test"],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_dev_0"},
+    deps = _BOOT_TEST_DEPS,
+)
+
+opentitan_test(
+    name = "key_prod_hybrid_mldsa87_slh_dsa",
+    srcs = [":boot_test"],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_prod_0"},
+    spx_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:spx_sha384_keyset": "app_prod_0"},
+    deps = _BOOT_TEST_DEPS,
+)
+
+opentitan_test(
+    name = "key_dev_hybrid_mldsa87_slh_dsa",
+    srcs = [":boot_test"],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_dev_0"},
+    spx_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:spx_sha384_keyset": "app_dev_0"},
+    deps = _BOOT_TEST_DEPS,
+)
+
+opentitan_test(
+    name = "key_unauthorized_mldsa",
+    srcs = [":boot_test"],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    fpga = fpga_params(
+        exit_failure = DEFAULT_TEST_SUCCESS_MSG,
+        exit_success = "BFV:{}".format(hex_digits(CONST.BFV.OWNERSHIP.KEY_NOT_FOUND)),
+    ),
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_unauthorized_0"},
+    deps = _BOOT_TEST_DEPS,
+)
+
+opentitan_binary(
+    name = "mldsa_slot_a_bin",
+    testonly = True,
+    srcs = [":boot_test"],
+    exec_env = ["//hw/top_earlgrey:fpga_cw340_rom_ext"],
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_prod_0"},
+    deps = _BOOT_TEST_DEPS,
+)
+
+opentitan_binary(
+    name = "mldsa_slot_b_bin",
+    testonly = True,
+    srcs = [":boot_test"],
+    exec_env = ["//hw/top_earlgrey:fpga_cw340_rom_ext"],
+    linker_script = "//sw/device/lib/testing/test_framework:ottf_ld_silicon_owner_slot_b",
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_prod_0"},
+    deps = _BOOT_TEST_DEPS,
+)
+
+filegroup(
+    name = "mldsa_slot_a_signed_bin",
+    testonly = True,
+    srcs = [":mldsa_slot_a_bin"],
+    output_group = "fpga_cw340_rom_ext_signed_bin",
+)
+
+[
+    genrule(
+        name = "mldsa_slot_a_{}_bin".format(name),
+        testonly = True,
+        srcs = [":mldsa_slot_a_signed_bin"],
+        outs = ["mldsa_slot_a_{}.bin".format(name)],
+        cmd = "$(location //sw/device/silicon_creator/lib/sigverify:mldsa_manifest_corrupt) --mode={} $< $@".format(mode),
+        tools = ["//sw/device/silicon_creator/lib/sigverify:mldsa_manifest_corrupt"],
+    )
+    for name, mode in [
+        ("bad_sig", "bad-sig"),
+        ("bad_padding", "bad-padding"),
+        ("stripped_sig_ext", "strip-sig"),
+        ("stripped_all_ext", "strip-all"),
+    ]
+]
+
+opentitan_test(
+    name = "bad_mldsa_sig_test",
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    fpga = fpga_params(
+        binaries = {":mldsa_slot_a_bad_sig_bin": "firmware"},
+        exit_failure = DEFAULT_TEST_SUCCESS_MSG,
+        exit_success = "BFV:{}".format(hex_digits(CONST.BFV.SIGVERIFY.BAD_MLDSA_SIGNATURE)),
+    ),
+    manifest = None,
+)
+
+opentitan_test(
+    name = "bad_mldsa_padding_test",
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    fpga = fpga_params(
+        binaries = {":mldsa_slot_a_bad_padding_bin": "firmware"},
+        exit_failure = DEFAULT_TEST_SUCCESS_MSG,
+        exit_success = "BFV:{}".format(hex_digits(CONST.BFV.SIGVERIFY.BAD_MLDSA_SIGNATURE)),
+    ),
+    manifest = None,
+)
+
+opentitan_test(
+    name = "stripped_mldsa_sig_ext_test",
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    fpga = fpga_params(
+        binaries = {":mldsa_slot_a_stripped_sig_ext_bin": "firmware"},
+        exit_failure = DEFAULT_TEST_SUCCESS_MSG,
+        exit_success = "BFV:{}".format(hex_digits(CONST.BFV.MANIFEST.BAD_EXTENSION)),
+    ),
+    manifest = None,
+)
+
+opentitan_test(
+    name = "stripped_mldsa_all_ext_test",
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    fpga = fpga_params(
+        binaries = {":mldsa_slot_a_stripped_all_ext_bin": "firmware"},
+        exit_failure = DEFAULT_TEST_SUCCESS_MSG,
+        exit_success = "BFV:{}".format(hex_digits(CONST.BFV.OWNERSHIP.KEY_NOT_FOUND)),
+    ),
+    manifest = None,
+)
+
+opentitan_test(
+    name = "mldsa_slot_a_bad_sig_slot_b_fallback_test",
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    fpga = fpga_params(
+        assemble = "{rom_ext}@{rom_ext_slot_a} {bad_a}@{owner_slot_a} {firmware}@{owner_slot_b}",
+        binaries = {
+            ":mldsa_slot_a_bad_sig_bin": "bad_a",
+            ":mldsa_slot_b_bin": "firmware",
+        },
+        exit_failure = "((FAIL|FAULT).*\\n)|(BFV:[0-9a-f]{8})",
+        exit_success = "bl0_slot = __BB\\r\\n[\\s\\S]*PASS!\\r\\n",
+    ),
+    manifest = None,
+)
+
+test_suite(
+    name = "mldsa_verified_boot_tests",
+    tags = ["manual"],
+    tests = [
+        "bad_mldsa_padding_test",
+        "bad_mldsa_sig_test",
+        "key_dev_hybrid_mldsa87_slh_dsa",
+        "key_dev_mldsa87",
+        "key_prod_hybrid_mldsa87_slh_dsa",
+        "key_prod_mldsa87",
+        "key_unauthorized_mldsa",
+        "mldsa_slot_a_bad_sig_slot_b_fallback_test",
+        "stripped_mldsa_all_ext_test",
+        "stripped_mldsa_sig_ext_test",
     ],
 )

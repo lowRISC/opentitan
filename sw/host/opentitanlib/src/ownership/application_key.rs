@@ -102,7 +102,13 @@ impl OwnerApplicationKey {
 mod test {
     use super::*;
     use crate::crypto::ecdsa::EcdsaRawPublicKey;
+    use crate::crypto::mldsa::{
+        MLDSA87_ALG_HYBRID, MLDSA87_ALG_ONLY, MldsaRawDigest, load_mldsa_key,
+    };
     use crate::util::hexdump::{hexdump_parse, hexdump_string};
+    use crate::util::testdata;
+    use ml_dsa::MlDsa87;
+    use std::str::FromStr;
 
     const OWNER_APPLICATION_KEY_BIN: &str = "\
 00000000: 41 50 50 4b 70 00 00 00 50 32 35 36 70 72 6f 64  APPKp...P256prod\n\
@@ -163,6 +169,115 @@ mod test {
         let doc = serde_annotate::serialize(&oak)?.to_json5().to_string();
         eprintln!("{}", doc);
         assert_eq!(doc, OWNER_APPLICATION_KEY_JSON);
+        Ok(())
+    }
+
+    #[test]
+    fn test_owner_application_key_mldsa87_roundtrip() -> Result<()> {
+        for (alg, raw_alg_id) in [
+            (OwnershipKeyAlg::Mldsa87Only, MLDSA87_ALG_ONLY),
+            (OwnershipKeyAlg::Mldsa87Hybrid, MLDSA87_ALG_HYBRID),
+        ] {
+            let oak = OwnerApplicationKey {
+                header: TlvHeader::default(),
+                key_alg: alg,
+                key_domain: ApplicationKeyDomain::Prod,
+                key_diversifier: [1, 2, 3, 4, 5, 6, 7],
+                usage_constraint: 0x11223344,
+                key: KeyMaterial::Mldsa87(MldsaRawDigest {
+                    digest: vec![0xab; 48],
+                }),
+            };
+            let mut bin = Vec::new();
+            oak.write(&mut bin)?;
+            // Both ML-DSA-87 only and Hybrid APPKs store a 48-byte OT-APPK-v1
+            // commitment, yielding a 96-byte TLV.
+            assert_eq!(bin.len(), 96);
+            assert_eq!(&bin[0..6], b"APPK\x60\x00");
+            assert_eq!(&bin[8..12], &raw_alg_id.to_le_bytes());
+
+            let mut cur = std::io::Cursor::new(&bin);
+            let header = TlvHeader::read(&mut cur)?;
+            let decoded = OwnerApplicationKey::read(&mut cur, header)?;
+            assert_eq!(decoded.key_alg, oak.key_alg);
+            assert_eq!(decoded.key_domain, oak.key_domain);
+            assert_eq!(decoded.key_diversifier, oak.key_diversifier);
+            assert_eq!(decoded.usage_constraint, oak.usage_constraint);
+            assert_eq!(decoded.key, oak.key);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn test_owner_application_key_mldsa87_from_hjson() -> Result<()> {
+        let mldsa_path = testdata("mldsa/mldsa87.pub.pem");
+        let (vk, _) = load_mldsa_key::<MlDsa87>(&mldsa_path)?;
+        let expected_only = MldsaRawDigest::from_str(mldsa_path.to_str().unwrap())?;
+        assert_eq!(expected_only, MldsaRawDigest::appk_only(&vk)?);
+
+        let json = format!(
+            r#"{{
+              key_alg: "Mldsa87Only",
+              key_domain: "Prod",
+              key: {{
+                mldsa87: "{}"
+              }}
+            }}"#,
+            mldsa_path.to_str().unwrap().replace('\\', "\\\\")
+        );
+        let oak: OwnerApplicationKey = deser_hjson::from_str(&json)?;
+        assert_eq!(oak.key, KeyMaterial::Mldsa87(expected_only));
+        let mut bin = Vec::new();
+        oak.write(&mut bin)?;
+        assert_eq!(bin.len(), 96);
+
+        let spx_bytes = [42u8; 32];
+        let expected_hybrid = MldsaRawDigest::appk_hybrid(&vk, &spx_bytes)?;
+        let hybrid_json = format!(
+            r#"{{
+              key_alg: "Mldsa87Hybrid",
+              key_domain: "Prod",
+              key: {{
+                mldsa87_hybrid: {{
+                  mldsa: "{}",
+                  spx: {{
+                    key: [{}]
+                  }}
+                }}
+              }}
+            }}"#,
+            mldsa_path.to_str().unwrap().replace('\\', "\\\\"),
+            vec!["42"; 32].join(",")
+        );
+        let hybrid_oak: OwnerApplicationKey = deser_hjson::from_str(&hybrid_json)?;
+        assert_eq!(
+            hybrid_oak.key,
+            KeyMaterial::Mldsa87(expected_hybrid.clone())
+        );
+        let mut hybrid_bin = Vec::new();
+        hybrid_oak.write(&mut hybrid_bin)?;
+        assert_eq!(hybrid_bin.len(), 96);
+
+        // Raw 48-byte commitment roundtrip via explicit digest map.
+        let raw_json = format!(
+            r#"{{
+              key_alg: "Mldsa87Hybrid",
+              key_domain: "Prod",
+              key: {{
+                mldsa87: {{
+                  digest: [{}]
+                }}
+              }}
+            }}"#,
+            expected_hybrid
+                .digest
+                .iter()
+                .map(|b| b.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        let reparsed: OwnerApplicationKey = deser_hjson::from_str(&raw_json)?;
+        assert_eq!(reparsed.key, KeyMaterial::Mldsa87(expected_hybrid));
         Ok(())
     }
 }

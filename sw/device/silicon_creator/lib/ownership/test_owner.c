@@ -14,10 +14,13 @@
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/activate_ecdsa_p256.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/activate_spx.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/app_dev_ecdsa_p256.h"
+#include "sw/device/silicon_creator/lib/ownership/keys/fake/app_dev_mldsa87.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/app_dev_spx.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/app_prod_ecdsa_p256.h"
+#include "sw/device/silicon_creator/lib/ownership/keys/fake/app_prod_mldsa87.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/app_prod_spx.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/app_test_ecdsa_p256.h"
+#include "sw/device/silicon_creator/lib/ownership/keys/fake/app_test_mldsa87.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/owner_ecdsa_p256.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/owner_spx.h"
 #include "sw/device/silicon_creator/lib/ownership/keys/fake/unlock_ecdsa_p256.h"
@@ -275,6 +278,91 @@ rom_error_t sku_creator_owner_init(boot_data_t *bootdata) {
                       .ecdsa = APP_DEV_ECDSA_P256,
                       .spx = APP_DEV_SPX,
                   },
+          },
+  };
+
+  app = (owner_application_key_t *)((uintptr_t)app + app->header.length);
+  *app = (owner_application_key_t){
+      .header =
+          {
+              .tag = kTlvTagApplicationKey,
+              .length = kTlvLenApplicationKeyMldsa87,
+          },
+      .key_alg = kOwnershipKeyAlgMldsa87Only,
+      .key_domain = kOwnerAppDomainTest,
+      .key_diversifier = {0},
+      .usage_constraint = 0,
+      .data =
+          {
+              .commitment = APP_TEST_MLDSA87_ONLY_COMMITMENT,
+          },
+  };
+
+  app = (owner_application_key_t *)((uintptr_t)app + app->header.length);
+  *app = (owner_application_key_t){
+      .header =
+          {
+              .tag = kTlvTagApplicationKey,
+              .length = kTlvLenApplicationKeyMldsa87,
+          },
+      .key_alg = kOwnershipKeyAlgMldsa87Only,
+      .key_domain = kOwnerAppDomainDev,
+      .key_diversifier = {0},
+      .usage_constraint = 0,
+      .data =
+          {
+              .commitment = APP_DEV_MLDSA87_ONLY_COMMITMENT,
+          },
+  };
+
+  app = (owner_application_key_t *)((uintptr_t)app + app->header.length);
+  *app = (owner_application_key_t){
+      .header =
+          {
+              .tag = kTlvTagApplicationKey,
+              .length = kTlvLenApplicationKeyMldsa87,
+          },
+      .key_alg = kOwnershipKeyAlgMldsa87Only,
+      .key_domain = kOwnerAppDomainProd,
+      .key_diversifier = {0},
+      .usage_constraint = 0,
+      .data =
+          {
+              .commitment = APP_PROD_MLDSA87_ONLY_COMMITMENT,
+          },
+  };
+
+  app = (owner_application_key_t *)((uintptr_t)app + app->header.length);
+  *app = (owner_application_key_t){
+      .header =
+          {
+              .tag = kTlvTagApplicationKey,
+              .length = kTlvLenApplicationKeyMldsa87,
+          },
+      .key_alg = kOwnershipKeyAlgMldsa87Hybrid,
+      .key_domain = kOwnerAppDomainProd,
+      .key_diversifier = {0},
+      .usage_constraint = 0,
+      .data =
+          {
+              .commitment = APP_PROD_MLDSA87_HYBRID_COMMITMENT,
+          },
+  };
+
+  app = (owner_application_key_t *)((uintptr_t)app + app->header.length);
+  *app = (owner_application_key_t){
+      .header =
+          {
+              .tag = kTlvTagApplicationKey,
+              .length = kTlvLenApplicationKeyMldsa87,
+          },
+      .key_alg = kOwnershipKeyAlgMldsa87Hybrid,
+      .key_domain = kOwnerAppDomainDev,
+      .key_diversifier = {0},
+      .usage_constraint = 0,
+      .data =
+          {
+              .commitment = APP_DEV_MLDSA87_HYBRID_COMMITMENT,
           },
   };
 

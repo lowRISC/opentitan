@@ -22,10 +22,13 @@ cc_library(
         "activate_ecdsa_p256.h",
         "activate_spx.h",
         "app_dev_ecdsa_p256.h",
+        "app_dev_mldsa87.h",
         "app_dev_spx.h",
         "app_prod_ecdsa_p256.h",
+        "app_prod_mldsa87.h",
         "app_prod_spx.h",
         "app_test_ecdsa_p256.h",
+        "app_test_mldsa87.h",
         "owner_ecdsa_p256.h",
         "owner_spx.h",
         "unlock_ecdsa_p256.h",
@@ -137,6 +140,7 @@ pkg_files(
         ":app_prod_ecdsa_pub",
         ":app_prod_spx_pub",
         "//sw/device/silicon_creator/lib/ownership/keys/fake:ecdsa_keyset",
+        "//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset",
         "//sw/device/silicon_creator/lib/ownership/keys/fake:slh_dsa_keyset",
         "//sw/device/silicon_creator/lib/ownership/keys/fake:spx_keyset",
     ],
@@ -176,11 +180,35 @@ keyset(
 )
 
 keyset(
+    name = "spx_sha384_keyset",
+    build_setting_default = "",
+    keys = {
+        "app_prod_spx.pem": "app_prod_0:domain=PreHashedSha384",
+        "app_dev_spx.pem": "app_dev_0:domain=PreHashedSha384",
+    },
+    profile = "local",
+    tool = "//signing/tokens:local",
+)
+
+keyset(
     name = "slh_dsa_keyset",
     build_setting_default = "",
     keys = {
         "app_prod_slh_dsa.pem": "app_prod_0",
         "app_dev_slh_dsa.pem": "app_dev_0",
+    },
+    profile = "local",
+    tool = "//signing/tokens:local",
+)
+
+keyset(
+    name = "mldsa_keyset",
+    build_setting_default = "",
+    keys = {
+        "app_prod_mldsa87.pem": "app_prod_0",
+        "app_dev_mldsa87.pem": "app_dev_0",
+        "app_test_mldsa87.pem": "app_test_0",
+        "app_unauthorized_mldsa87.pem": "app_unauthorized_0",
     },
     profile = "local",
     tool = "//signing/tokens:local",

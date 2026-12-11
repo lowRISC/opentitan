@@ -11,6 +11,7 @@
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/silicon_creator/lib/nonce.h"
 #include "sw/device/silicon_creator/lib/sigverify/ecdsa_p256_key.h"
+#include "sw/device/silicon_creator/lib/sigverify/mldsa87_key.h"
 #include "sw/device/silicon_creator/lib/sigverify/spx_key.h"
 
 #ifdef __cplusplus
@@ -23,8 +24,10 @@ typedef struct hybrid_key {
 } hybrid_key_t;
 
 /**
- * An owner_key can be either a ECDSA P256 or SPX+ key.  The type of the key
- * material will be determined by a separate field on the owner block
+ * An owner_key can hold an ECDSA P-256, SPX+, hybrid ECDSA+SPX+, or a 48-byte
+ * domain-separated `OT-APPK-v1` SHA-384 commitment (ML-DSA-87-only or hybrid
+ * ML-DSA-87 + SLH-DSA). The type of the key material is determined by a
+ * separate field on the owner block or application key TLV.
  */
 typedef union owner_key_data {
   /** ECDSA P256 public key */
@@ -33,11 +36,17 @@ typedef union owner_key_data {
   sigverify_spx_key_t spx;
   /** Hybrid ECDSA & SPHINCS+ public key */
   hybrid_key_t hybrid;
+  /**
+   * 48-byte big-endian `OT-APPK-v1` SHA-384 commitment for ML-DSA-87-only or
+   * hybrid ML-DSA-87 + SLH-DSA application keys.
+   */
+  sigverify_mldsa87_key_digest_t commitment;
   /** Enough space to hold an ECDSA key and a SPX+ key for hybrid schemes */
   uint32_t raw[16 + 8];
   /** A key ID is the first 32-bit word of the key data */
   uint32_t id;
 } owner_keydata_t;
+OT_ASSERT_SIZE(owner_keydata_t, 96);
 
 /**
  * An owner_signature is an ECDSA P256 signature.
@@ -78,6 +87,25 @@ typedef enum ownership_key_alg {
   kOwnershipKeyAlgHybridSpxPure = 0x75502b48,
   /** Key algorithm Hybrid P256 & SPX+ Prehashed SHA256: `H+S2` */
   kOwnershipKeyAlgHybridSpxPrehash = 0x32532b48,
+  /**
+   * Sparse application key algorithm identifiers (APPK only, shared with
+   * `sigverify_mldsa87_alg_id_t` in `mldsa_commitment.h`).
+   *
+   * Encoding generated with:
+   * $ ./bazelisk.sh run //util/design:sparse-fsm-encode -- -d 15 -m 2 -n 32 \
+   *     -s 2026121602 --language=c
+   *
+   * Minimum Hamming distance: 16
+   * Minimum Hamming weight: 14
+   * Maximum Hamming weight: 16
+   */
+  /** Key algorithm ML-DSA-87 only (pure mode, APPK only). */
+  kOwnershipKeyAlgMldsa87Only = 0x90c76d6c,
+  /**
+   * Key algorithm Hybrid ML-DSA-87 (pure) + SLH-DSA (SHA-384 prehash, APPK
+   * only).
+   */
+  kOwnershipKeyAlgMldsa87Hybrid = 0x030accaf,
 
   // Tentative identifiers for SPHINCS+ q20 variants (not yet supported):
   // Key algorithm SPX+ Pure: `SqPu`
@@ -252,7 +280,7 @@ typedef struct owner_application_key {
    * length: 48 + sizeof(key).
    */
   tlv_header_t header;
-  /** Key algorithm.  One of ECDSA, SPX+ or SPXq20. */
+  /** Key algorithm.  One of ECDSA, SPX+, SPXq20, or ML-DSA-87. */
   uint32_t key_alg;
   union {
     struct {
@@ -288,6 +316,12 @@ enum {
       offsetof(owner_application_key_t, data) + sizeof(ecdsa_p256_public_key_t),
   kTlvLenApplicationKeyHybrid =
       offsetof(owner_application_key_t, data) + sizeof(hybrid_key_t),
+  /**
+   * Exact 96-byte TLV length for both ML-DSA-87-only and hybrid ML-DSA-87 +
+   * SLH-DSA application keys (48 B header + 48 B `OT-APPK-v1` commitment).
+   */
+  kTlvLenApplicationKeyMldsa87 = offsetof(owner_application_key_t, data) +
+                                 sizeof(sigverify_mldsa87_key_digest_t),
 };
 
 /**
