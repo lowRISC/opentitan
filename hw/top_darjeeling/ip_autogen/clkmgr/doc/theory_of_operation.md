@@ -4,42 +4,167 @@ Clock management in OpenTitan is divided into groups.
 Each group has specific attributes and controls whether software is allowed to influence individual clocks during the active power state.
 For low power states, please see [power manager](../../pwrmgr/README.md).
 
-The grouping is derived from the chip partition and related security properties.
-For illustrative purposes, this document uses the following assumed chip partition
+## Capabilities and Configuration
 
-![Example chip partition](example_chip_partition.svg)
+The clock manager is generated for each top from its configuration.
+This section describes what the clock manager can do and how it is configured, the same for every top.
+The rest of this document describes the clock manager as configured in top_darjeeling.
 
-The actual partition may differ per design, however the general principles are assumed to be the same.
-Each group can be made up of more than 1 source clock.
-The clocks themselves may be asynchronous - the grouping is thus a logical grouping instead of a physical one.
+| Capability                 | Description                                                                                                                         | Configured by                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Clock sources              | The frequency of each clock source, and which one is always-on, that is, keeps running in every power state. There must be exactly one. | `clocks.srcs`                     |
+| Divided clocks             | Clocks each made by dividing a source by an even number. With the external clock bypass, the divisor can be halved, doubling the divided clock's frequency, to keep it at its nominal frequency while the source runs at half speed. | `clocks.derived_srcs`             |
+| Clock groups               | The number and names of the groups, the clocks of each, and how software can gate them.                                             | `clocks.groups`                   |
+| Partitions                 | The power domain of the primary and of the secondary partition, set on the clock manager's entry in the top's modules.              | `domain`, `domain_secondary`      |
+| External clock bypass      | The external clock bypass, with the halving of the dividers and the calibration-ready input, set as a parameter of the clock manager. | `ext_clk_bypass`                  |
 
-The grouping is summarized in the table below and described in more detail afterwards.
-The table shows the group name, the modules that belong to each group, and whether SW can directly (via register control) or indirectly (via wait-for-interrupt) influence the state of the clock in the form of clock gating.
+The supported tops have two power domains: Aon, which is always on, and Main, which powers down in a deep sleep, see the [power manager](../../pwrmgr/README.md).
 
-| Group           | Frequencies                    | Modules                                                        | Software       | Wait for Interrupt |
-| -------------   | ------------------------------ | -------------------------------------------------------------- | -------------- | ------------------ |
-| Power-up        | 100~200KHz, 24MHz              | Clock Manager, Power Manager, Reset Manager, Pinmux            | No             | No                 |
-| Transactional   | ~100MHz                        | Aes, Kmac, Hmac, Key Manager, Otbn                             | Yes (1)        | Yes (2)            |
-| Infrastructural | 24MHz, ~100MHz                 | Fabric, Fabric gaskets (iopmp), Memories                       | No             | Yes (3)            |
-| Security        | 24MHz, ~100MHz                 | Alert handler, Entropy, Life cycle, Plic, Sensors              | No             | No                 |
-| Peripheral      | 24MHz, 48MHz, 96MHz            | I2c, Spi, Uart, Usb, others                                    | Yes            | Yes                |
-| Timers          | 100-200KHz, 24MHz              | AON timers, Timers, Watchdog                                   | No             | No                 |
+The clock manager's output clocks are of four types:
 
-* 1 - Transactional clock group's software control is only a software hint.
-* 2 - Transactional clock group's wait-for-interrupt control is only a hint.
-* 3 - May require additional complexity to handle multi-host (non-wait-for-interrupt) scenarios
+| Type           | Gating                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Ungated        | No root gate, enable or hint.                                                                                    |
+| Root-gated     | Gated at the root, under the control of the power manager.                                                       |
+| Software-gated | Gated at the root, then by an enable in [`CLK_ENABLES`](registers.md#clk_enables).                               |
+| Hinted         | Gated at the root, then when software allows it in [`CLK_HINTS`](registers.md#clk_hints) and the unit is idle.   |
 
-## Power-up Clock Group
+These rules, taken in order, decide each clock's type:
+
+1. Every clock of the group named `powerup` is ungated.
+2. Every clock from the always-on source is ungated, whatever its group.
+3. Every other clock takes its type from its group's `sw_cg`: root-gated for `"no"`, software-gated for `"yes"` and hinted for `"hint"`.
+
+For example, if a group with `sw_cg: "yes"` has one clock from the always-on source and one from another source, only the second gets an enable.
+
+With `unique: "yes"`, each unit in the group gets its own clock, and so its own enable or hint.
+
+Every source of a root-gated clock, including a divided clock, has a frequency and time-out measurement against the always-on source.
+
+The external clock bypass is a single option.
+It brings in the following, none of which can be configured separately:
+
+- The bypass handshakes with the life cycle controller and the AST.
+- The high speed select.
+- The halving of the dividers, which the AST requests.
+- The calibration-ready input from the AST.
+
+Wait-for-interrupt clock gating, which would gate clocks while the processor sleeps, is an idea for an improvement and is not implemented.
+
+## System Overview
+
+The clocks are grouped by the function and security properties of the modules they clock.
+The figure below shows the clock manager in top_darjeeling:
+
+- Its two partitions and the power domain of each.
+- The clock groups that each partition drives.
+- The consumers of each group, with the clocks that each one takes.
+
+![Clock manager system overview](clkmgr_system_overview_darjeeling.svg)
+
+Each clock group is drawn as a frame around the consumers it clocks, since a group is a logical grouping rather than a block.
+A group that clocks consumers in both power domains is drawn in each, with the clocks its consumers there take.
+The squares beside each consumer show the clocks it takes.
+Hatched clocks and squares are the ones software can gate, through an enable or a hint.
+
+A group can take clocks from several sources, which may be asynchronous to each other.
+A group names a set of clocks, and its `sw_cg` sets the type of those that are not from the always-on source.
+Beyond the type, a group matters only for software control:
+
+- A software-gated group has one enable for each of its sources, shared by everything in the group on that source.
+- A group with `unique: "yes"` gives each unit its own enable or hint.
+
+Root-gated clocks from the same source are the same clock in every group, under different names.
+
+The table below lists the output clocks of top_darjeeling by type, with the source and frequency of each.
+Each clock's name ends with the name of its group, or for a group with `unique: "yes"` with the name of its unit.
+The sections after it describe each type, and the clock groups of that type.
+
+| Clock                   | Type           | Source | Frequency |
+| ----------------------- | -------------- | ------ | --------- |
+| `clk_io_powerup`        | Ungated        | io     | 250 MHz   |
+| `clk_aon_powerup`       | Ungated        | aon    | 62.5 MHz  |
+| `clk_aon_gated_powerup` | Ungated        | aon    | 62.5 MHz  |
+| `clk_main_powerup`      | Ungated        | main   | 1 GHz     |
+| `clk_aon_infra`         | Ungated        | aon    | 62.5 MHz  |
+| `clk_aon_timers`        | Ungated        | aon    | 62.5 MHz  |
+| `clk_io_infra`          | Root-gated     | io     | 250 MHz   |
+| `clk_main_infra`        | Root-gated     | main   | 1 GHz     |
+| `clk_io_secure`         | Root-gated     | io     | 250 MHz   |
+| `clk_main_secure`       | Root-gated     | main   | 1 GHz     |
+| `clk_io_timers`         | Root-gated     | io     | 250 MHz   |
+| `clk_io_peri`           | Software-gated | io     | 250 MHz   |
+| `clk_main_aes`          | Hinted         | main   | 1 GHz     |
+| `clk_main_hmac`         | Hinted         | main   | 1 GHz     |
+| `clk_main_kmac`         | Hinted         | main   | 1 GHz     |
+| `clk_main_otbn`         | Hinted         | main   | 1 GHz     |
+
+The secondary partition passes a copy of the clock from the always-on source to the primary partition.
+The secondary partition gates this copy with the power manager's enable, `main_pd_aon_clk_en`.
+So the copy stops while the Main power domain is powered down.
+The clock taken from it is `clk_aon_gated_powerup`.
+It has no root gate, enable or hint, so it is ungated, but it stops with the Main power domain.
+
+## Ungated Clocks
+
+Every clock from the always-on source is ungated, whatever its group.
+
+### Power-up Clock Group
 
 The group refers to modules responsible for power up, such as power, reset and clock managers.
 Large portions of these modules operate to release clocks and resets for the rest of the design, thus cannot operate on gated versions of the clocks themselves.
-They are the only group running clocks directly from the source.
-All follow groups are derived after root clock gating.
+Apart from the clocks from the always-on source, its clocks are the only ones taken directly from the source.
+All other clocks are derived after root clock gating.
 See [block diagram](#block-diagram) for more details.
 
-## Transactional Clock Group
+## Root-gated Clocks
 
-This group refers to the collection of modules that are transactional by nature (example: `Hmac` / `Aes` / `Kmac`).
+### Infrastructure Clock Group
+
+This group refers to the collection of modules that support infrastructure functions.
+
+If the clocks to these modules are turned off, there may not be a way to turn them back on and could thus result in system deadlock.
+This includes but is not limited to:
+
+* Turning off fabric / gasket clocks, and thus having no way to access the fabric and resume the clock.
+* Turning off memory clocks such that there is no way to execute code that would resume the clocks.
+
+For this group, there is no reason to allow software control over the clocks, as it could be used to create a system deadlock where after disabling infrastructure clocks there is no way to turn them back on.
+
+### Security Clock Group
+
+The security clock group is made up of security modules that either have background functions or perform critical security functions where disabling clocks could have unexpected side effects.
+
+For this group, no software influence over the clock state is allowed during the active state.
+The clocks are always running as long as the source is on.
+
+This group is not functionally identical to the power-up group.
+The power-up group is run on clocks directly from the clock source, while the security group is derived after root clock gating.
+
+### Timer Clock Group
+
+The timer clock group is composed of modules that track time for various purposes.
+As influencing time can change the perspective of software and potentially reveal security vulnerabilities, the clock state for these modules cannot be directly or indirectly influenced by software.
+
+Functionally, this group is identical to the security group.
+
+## Software-gated Clocks
+
+A peripheral can have a group of its own, so that its clock has an enable of its own.
+
+### Peripheral Clock Group
+
+The peripheral clock group is composed of I/O peripherals modules.
+By their nature, I/O peripherals are both transactional and most of the time not security critical - so long as proper care is taken to sandbox peripherals from the system.
+
+These modules can be directly controlled by software.
+Each control gates one clock of the group, so the peripherals that share that clock share its control.
+
+## Hinted Clocks
+
+### Transactional Clock Group
+
+This group refers to the collection of modules that are transactional by nature, in top_darjeeling: `aes`, `hmac`, `kmac`, `otbn`.
 This means these modules perform specific tasks (for example encrypt, decrypt or hashing).
 While performing these tasks, it is unsafe to manipulate or change the clocks.
 Once these tasks are complete, the clocks can be safely shut-off.
@@ -53,123 +178,74 @@ This intent is indicated with a register in the clock manager register file, see
 Even when the hint is set, the `Idle` does not directly manipulate the clock.
 When an idle indication is received, the `clkmgr` counts for a period of 10 local clocks to ensure the idle was not a glitch.
 
-Wait-for-interrupt based control is already a software hint, it can thus be applied to this group with the same `Idle` requirement.
-
 For modules in this group, each module can be individually influenced, and thus each has its own dedicated clock gating logic.
 The added benefit of allowing software control in this group is to save power, as some transactional modules can be both power and area hungry.
 
-## Infrastructure Clock Group
-
-This group refers to the collection of modules that support infrastructure functions.
-
-If the clocks to these modules are turned off, there may not be a way to turn them back on and could thus result in system deadlock.
-This includes but is not limited to:
-* Turning off fabric / gasket clocks, and thus having no way to access the fabric and resume the clock.
-* Turning off memory clocks such that there is no way to execute code that would resume the clocks.
-
-For this group, there is no reason to allow software control over the clocks, as it could be used to create a system deadlock where after disabling infrastructure clocks there is no way to turn them back on.
-Wait-for-interrupt controls however can be used, as long as there is a way to break the processor out of wait-for-interrupt and handle other bus hosts, while also separating the functional portions from bus access.
-See Wait-for-interrupt clock gating for more details.
-
-## Security Clock Group
-
-The security clock group is made up of security modules that either have background functions (entropy, alert manager, sensors) or perform critical security functions where disabling clocks could have unexpected side effects (life cycle, otp, pinmux, plic).
-
-For this group, no software influence over the clock state is allowed during the active state.
-The clocks are always running as long as the source is on.
-
-This group is not functionally identical to the power-up group.
-The power-up group is run on clocks directly from the clock source, while the security group is derived after root clock gating.
-
-## Timer Clock Group
-
-The timer clock group is composed of modules that track time for various purposes.
-As influencing time can change the perspective of software and potentially reveal security vulnerabilities, the clock state for these modules cannot be directly or indirectly influenced by software.
-
-Functionally, this group is identical to the security group.
-
-## Peripheral Clock Group
-
-The peripheral clock group is composed of I/O peripherals modules.
-By their nature, I/O peripherals are both transactional and most of the time not security critical - so long as proper care is taken to sandbox peripherals from the system.
-
-These modules can be both directly and indirectly controlled by software.
-The controls can also be individual to each peripheral.
-
-## Wait-for-Interrupt (wfi) Gating
-
-Wait-for-interrupt clock gating refers to the mechanism of using a processor's sleep indication to actively gate off module clocks.
-Of the groups enumerated, only transactional, infrastructural and peripheral groups can be influenced by `wfi`.
-
-As `wfi` is effectively a processor clock request, there are subtleties related to its use.
-The interaction with each clock group is briefly described below.
-
-### Transactional Clock Group
-
-While `wfi` gating can be applied to this group, the modules in this category are already expected to be turned off and on by software depending on usage.
-Specifically, these modules are already completely managed by software when not in use, thus may not see significant benefit from `wfi` gating.
-
-### Peripheral Clock Group
-
-Since peripherals, especially those in device mode, are often operated in an interrupt driven way, the peripheral's core operating clock frequently must stay alive even if the processor is asleep.
-This implies that in order for peripherals to completely support `wfi` clock gating, they must be split between functional clocks and bus clocks.
-
-The bus clocks represent the software interface and can be turned off based on `wfi gating`, while the functional clocks should be kept running to ensure outside activity can be captured and interrupts created.
-In this scenario, it is important to ensure the functional clocks are responsible for creating interrupts and not the bus clocks, as the latter may not be available during `wfi`.
-
-This division may only be beneficial for peripherals where register and local fabric size is large relative to the functional component.
-
-### Infrastructural Clock Group
-
-This clock group matches `wfi` functionality well.
-Most infrastructural components such as fabric, gaskets and memories, have no need to be clocked when the processor is idle.
-Some components such as flash controller however would also need to be split into bus and functional halves to support long, background activities while the processor is idle.
-
-However, there are additional complications.
-In systems where the processor is not the only bus host, `wfi` can only be used as the software request and not final clock state decision.
-Hardware driven requests, such as those coming from a `dma` or any peripheral driven bus host, would also need to be included as part of the equation.
-Further, since it is possible hardware may issue requests at the boundary of a clock state changes, additional fabric gaskets would be required to protect hosts when destinations are temporarily clocked off.
-The bus requests themselves thus become dynamic clock request signals to help enable components in its path.
-
-There is thus a moderate design and high verification cost to supporting `wfi` gating for the infrastructural group.
-
 ## Block Diagram
 
-The following is a high level block diagram of the clock manager.
+The following block diagram shows the clock paths through the clock manager in top_darjeeling:
 
-![Clock Manager Block Diagram](clkmgr_block_diagram.svg)
+- The root gates that the power manager controls.
+- The gates of the clock groups.
+- The clocks that pass between the two partitions.
+
+The system overview above shows the groups and their consumers.
+
+![Clock Manager Block Diagram](clkmgr_block_diagram_darjeeling.svg)
+
+The following diagram shows the control of the clock manager in top_darjeeling:
+
+- The requests of the power manager to the root gates, and the status that the gates return.
+- The CSRs and the functions that they control.
+- The clock measurements.
+- The signals to and from the AST, the alert handler and the transactional units.
+
+![Clock Manager Control Diagram](clkmgr_control_darjeeling.svg)
 
 ### Reset Domains
 
 Since the function of the clock manager is tied closely into the power-up behavior of the device, the reset domain selection must also be purposefully done.
-To ensure that default clocks are available for the [power manager to release resets and initialize memories](../../pwrmgr/README.md#fast-clock-domain-fsm), the clock dividers inside the clock manager directly use `por` (power-on-reset) derived resets.
+To ensure that default clocks are available for the [power manager to release resets and initialize memories](../../pwrmgr/doc/theory_of_operation.md#fast-clock-domain-fsm), the root gates, and any clock dividers, inside the clock manager directly use `por` (power-on-reset) derived resets.
 This ensures that the root clocks are freely running after power-up and its status can be communicated to the `pwrmgr` regardless of any other activity in the device.
 
 The other functions inside the clock manager operate on the `life cycle reset` domain.
 This ensures that other clock manager functions still release early relative to most functions in the system, and that a user or escalation initiated reset still restores the clock manager to a default clean slate.
+In the block diagram, dashed outlines mark the two reset domains.
 
 The escalation reset restoration is especially important as the clock manager can generate fatal faults that lead to escalation.
 If there were not a mechanism that allows escalation to clear the original fault, the system would simply remain in a faulted state until a user initiated a `por` event.
 
+The primary partition takes all its resets from the Main variant of `por` and `life cycle`, wherever the partition is placed.
+So the primary partition, including the CSRs, is reset in every deep sleep.
+
 For a detailed breakdown between `por` and `life cycle` resets, please see the [reset manager](../../rstmgr/README.md).
 
-The following diagram enhances the block diagram to illustrate the overall reset domains of the clock manager.
-![Clock Manager Block Diagram](clkmgr_rst_domain.svg)
+The secondary partition has no state.
+Its one synchronizer, the `prim_mubi4_sync` of the scan mode for its clock gate, has `AsyncOn(0)`, so it has no flops.
+Its reset, from the always-on power domain, is used only by its assertions.
 
-### Clock Gated Indications for Alert Handler
+### Clock Gated Indications
 
-The alert handler needs to know the status of the various clock domains in the system to avoid false alert indications due to the ping mechanism.
-To that end, the clock manager outputs a 4bit MuBi signal for each clock domain that indicates whether its clock is active.
+The clock manager's `cg_en_o` holds a 4bit MuBi signal for each clock, which is True while the clock is gated.
+The indications also cover the clocks from the always-on source that the secondary partition generates.
+These clocks are never gated, so their indications are fixed at not gated.
+
+The alert handler needs to know the status of the various clock domains in the system to avoid false alert indications due to the ping mechanism, so it takes these indications.
 For more information on this mechanism, see [alert handler documentation](../../alert_handler/doc/theory_of_operation.md#low-power-management-of-alert-channels).
 
 ## Design Details
 
 ### Root Clock Gating and Interface with Power Manager
 
-All clock groups except the power-up group run from gated source clocks.
+All clocks except the ungated clocks run from gated source clocks.
 The source clocks are gated off during low power states as controlled by the power manager.
 When the power manager makes a clock enable request, the clock manager ensures all root clock gates are enabled before acknowledging.
-Likewise, when the power manager makes a clock disable request, the clock manager ensures all root clock gates off disabled before acknowledging.
+Likewise, when the power manager makes a clock disable request, the clock manager ensures all root clock gates are disabled before acknowledging.
+
+The power manager's requests reach the root gates through the secondary partition.
+Its signal bundles `pwr_i` and `pwr_o` carry the requests in and the status of the root gates out, and `intraip_s2p` and `intraip_p2s` pass them to and from the primary partition, see [Signals Between the Partitions](interfaces.md#signals-between-the-partitions).
+Before a deep sleep, the power manager turns all root clocks off and waits for their status, before the Main power domain loses power.
+At wake up, the power manager turns the root clocks on again before it releases the life cycle resets.
 
 Note, the power manager's request to turn off clocks supersedes all other local controls in the clock manager.
 This means even if a particular clock is turned on by the clock manager (for example a transactional unit that is ongoing or a peripheral that is enabled), the power manager requests will still turn clocks on / off at the root.
@@ -177,56 +253,41 @@ This means even if a particular clock is turned on by the clock manager (for exa
 This makes it software's responsibility to ensure low power entry requests (which can only be initiated by software) do not conflict with any ongoing activities controlled by software.
 For example, software should ensure that Aes / Otbn activities have completed before initializing a low power entry process.
 
-### Clock Division
-
-Not all peripherals run at the full IO clock speed, hence the IO clock is divided down by 2x and 4x in normal operation.
-This division ratio can be modified to 1x and 2x when switching to an external clock, since the external clock may be slower than the internal clock source.
-See also [external clock switch support](#external-clock-switch-support).
-
-The divided clock is not assumed to be synchronous with its source and is thus treated like another asynchronous branch.
-Further, the clock dividers are hardwired and have no software control, this is to further ensure there are no simple paths for faulty or malicious software to tamper.
-
-Note that for debug purposes, `ast` can also request a change in the clock division ratio via a dedicated hardware interface (`div_step_down_req_i`).
-
-### Wait-for-Interrupt Support
-
-Given the marginal benefits and the increased complexity of `wfi` support, the first version of this design does not support `wfi` gating.
-All `wfi CG` modules in the block diagram are thus drawn with dashed lines to indicate it can be theoretically supported but currently not implemented.
-
-It may be added for future more complex systems where there is a need to tightly control infrastructural power consumption as a result from clocks.
-
-### External Clock Switch Support
-
-Clock manager supports the ability to request root clocks switch to an external clock.
-There are two occasions where this is required:
--  Life cycle transition from `RAW` / `TEST_LOCKED*` to `TEST_UNLOCKED*` [states](../../../../ip/lc_ctrl/README.md#clk_byp_req).
--  Software request for external clocks during normal functional mode.
-
-
 ### Clock Frequency / Time-out Measurements
 
-Clock manager can continuously measure root clock frequencies to see if any of the root clocks have deviated from the expected frequency.
-This feature can be enabled through the various measurement control registers such as [`IO_MEASURE_CTRL`](registers.md#io_measure_ctrl).
-
-The root clocks, specifically the clocks supplied from `ast` and their divided variants, are constantly measured against the `always on clock` when this feature is enabled.
+Clock manager can continuously measure the root clocks, the clocks supplied from `ast` and their divided variants, against the clock from the always-on source, to see if any of them have deviated from the expected frequency.
+This feature can be enabled through the various measurement control registers such as [`IO_MEAS_CTRL_EN`](registers.md#io_meas_ctrl_en).
 Software sets both an expected maximum and minimum for each measured clock.
 
-Clock manager then counts the number of relevant root clock cycles in each always-on clock period.
+Clock manager then counts the cycles of each measured clock over a fixed number of cycles of the always-on source.
 If the resulting count differs from the programmed thresholds, a recoverable error is registered.
 
-Since the counts are measured against a single cycle of always on clock, the minimal error that can be detected is dependent on the clock ratio between the measured clock and 1 cycle of the always on clock.
-Assume a 24MHz clock and an always-on clock of 200KHz.
-The minimal error detection is then 200KHz / 24MHz, or approximately 0.83%.
+The tooling derives the number of cycles of the always-on source for each clock when it generates the clock manager, in `config_clk_meas` in `util/ipgen/clkmgr_gen.py`, so it is fixed in the hardware.
+A clock at least 100 times faster than the always-on source is measured over one of its cycles.
+A slower clock is measured over enough cycles for an expected count of at least 128.
+The minimal error that can be detected is one count, so it depends on the expected count.
+The table below gives these values for top_darjeeling.
 
-This means if the clock's actual value is between 23.8MHz and 24.2MHz, this deviation will not be detected.
+| Clock  | Frequency | Always-on cycles per measurement | Expected count | Minimal detectable error |
+| ------ | --------- | -------------------------------- | -------------- | ------------------------ |
+| `io`   | 250 MHz   | 32                               | 128            | 0.78%                    |
+| `main` | 1 GHz     | 8                                | 128            | 0.78%                    |
+
+For example, `io`, at 250 MHz, is measured over 32 cycles of the always-on source, at 62.5 MHz, so its expected count is 128 and the minimal error detection is 1 / 128, or approximately 0.78%.
+This means if the clock's actual value is between 248.047 MHz and 251.953 MHz, this deviation will not be detected.
 Conversely, if the clock's natural operation has an error range wider than this resolution, the min / max counts must be adjusted to account for this error.
 
+The measurements are in the primary partition, which is reset in every deep sleep.
+So a deep sleep disables the measurements, and clears [`RECOV_ERR_CODE`](registers.md#recov_err_code) and [`FATAL_ERR_CODE`](registers.md#fatal_err_code).
+Software reads the error codes before a deep sleep, and enables the measurements again after it.
+
 Additionally, clock manager uses a similar time-out mechanism to see if any of the root clocks have stopped toggling for an extended period of time.
-This is done by creating an artificial handshake between the root clock domain and the always on clock domain that must complete within a certain amount of time based on known clock ratios.
-Based on the nature of the handshake and the margin window, the minimal timeout detection window is approximately 2-4 always on clock cycles.
+This is done by creating an artificial handshake between the root clock domain and the domain of the always-on source that must complete within a certain amount of time based on known clock ratios.
+Based on the nature of the handshake and the margin window, the minimal timeout detection window is approximately 2-4 cycles of the always-on source.
 If the root clock domain stops and resumes in significantly less time than this window, the time-out may not be detected.
 
 There are three types of errors:
+
 * Clock too fast error
 * Clock too slow error
 * Clock time-out error

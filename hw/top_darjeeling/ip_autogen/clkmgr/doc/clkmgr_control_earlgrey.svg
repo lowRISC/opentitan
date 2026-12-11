@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1000 1050" width="1000" height="1050">
+<defs>
+<pattern id="g_main" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c9daf8"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#6d9eeb"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_usb" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f4cccc"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io_div4" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#d9ead3"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_aon" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fce5cd"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="10" refY="5"
+        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker>
+<marker id="ahb" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="3.4" markerHeight="3.4"
+        orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker>
+<style>
+  text { font-family: "Open Sans", "DejaVu Sans", Arial, sans-serif; font-size: 18px;
+         fill: #000000; }
+  .mono { font-family: "Inconsolata", "DejaVu Sans Mono", "Courier New", monospace; }
+  .b { font-weight: bold; }
+  .c { text-anchor: middle; }
+  .e { text-anchor: end; }
+  .s { font-size: 15px; }
+  .t { font-size: 21px; }
+  .red { fill: #ff0000; font-weight: bold; font-size: 21px; }
+  .halo { stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+  .top { fill: #efefef; stroke: #000000; stroke-width: 1; }
+  .dom { fill: #d9d9d9; stroke: #000000; stroke-width: 1; }
+  .blk, .chip { stroke: #000000; stroke-width: 1; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1; }
+  .grp { stroke: #5e35b1; stroke-width: 2; }
+  .w { stroke: #000000; stroke-width: 1; fill: none; }
+  .case { stroke: #000000; stroke-width: 6; fill: none; stroke-linejoin: round; }
+  .clk { stroke-width: 4; fill: none; stroke-linejoin: round; }
+  .head { stroke: #000000; stroke-width: 1; stroke-linejoin: miter; }
+  .w.bus { stroke-width: 3; }
+</style>
+</defs>
+<rect x="0" y="0" width="1000" height="1050" fill="#ffffff"/>
+<rect class="top" x="10" y="10" width="980" height="1030"/>
+<text class="mono b t" x="25" y="38">top_earlgrey</text>
+<rect class="dom" x="25" y="50" width="950" height="260"/>
+<text class="mono b t" x="40" y="78">earlgrey_pd_aon</text>
+<text class="red" x="40" y="104">Always-On Power Domain</text>
+<rect class="dom" x="25" y="330" width="950" height="695"/>
+<text class="mono b t" x="40" y="1009">earlgrey_pd_main</text>
+<rect class="blk" x="300" y="120" width="470" height="170" fill="#fce5cd" rx="4"/>
+<text class="b" x="314" y="144">Clock Manager</text>
+<text class="s" x="314" y="164">secondary partition</text>
+<rect class="blk" x="300" y="360" width="470" height="480" fill="#d9ead3" rx="4"/>
+<text class="b" x="314" y="384">Clock Manager</text>
+<text class="s" x="314" y="404">primary partition</text>
+<rect class="blk" x="40" y="400" width="92" height="390" fill="#d9ead3" rx="3"/>
+<text class="c b" x="86" y="591">AST</text>
+<text class="c s" x="86" y="611">primary</text>
+<rect class="blk" x="40" y="160" width="102" height="72" fill="#d9ead3" rx="3"/>
+<text class="c b" x="91" y="192">AST</text>
+<text class="c s" x="91" y="212">secondary</text>
+<rect class="blk" x="830" y="120" width="130" height="150" fill="#ffffff" rx="3"/>
+<text class="c b" x="895" y="200">pwrmgr</text>
+<rect class="blk" x="830" y="660" width="130" height="70" fill="#ffffff" rx="3"/>
+<text class="c b" x="895" y="691">aes, hmac,</text>
+<text class="c s" x="895" y="711">kmac, otbn</text>
+<rect class="blk" x="560" y="915" width="210" height="60" fill="#ffffff" rx="3"/>
+<text class="c b" x="665" y="950">alert_handler</text>
+<rect class="blk" x="373" y="915" width="127" height="60" fill="#ffffff" rx="3"/>
+<text class="c b" x="436" y="950">lc_ctrl</text>
+<rect class="box" x="449" y="182" width="50" height="28" fill="#ffffff" rx="3"/>
+<text class="c" x="474" y="201">CG</text>
+<path class="w" d="M830 196 L499 196" marker-end="url(#ah)"/>
+<text class="mono s e" x="762" y="188">main_pd_aon_clk_en</text>
+<path class="w bus" d="M620 420 L620 228 L830 228" marker-end="url(#ahb)"/>
+<text class="mono s e" x="762" y="220">status</text>
+<path class="w bus" d="M830 260 L685 260 L685 420" marker-end="url(#ahb)"/>
+<text class="mono s e" x="762" y="252">ip_clk_en</text>
+<path class="case" d="M474 210  L474.0 407.0"/>
+<path class="clk" d="M474 210  L474.0 407.0" stroke="#fce5cd"/>
+<path class="head" d="M474.0 420.0 L466.0 407.0 L482.0 407.0 z" fill="#fce5cd"/>
+<text class="mono s" x="484" y="348">aon (gated)</text>
+<path class="w" d="M142 196 L449 196" marker-end="url(#ah)"/>
+<text class="mono s" x="150" y="188">scanmode</text>
+<path class="w" d="M380 196 L380 360" marker-end="url(#ah)"/>
+<text class="mono s e" x="372" y="348">scanmode</text>
+<rect class="box" x="330" y="420" width="192" height="60" fill="#ffffff" rx="3"/>
+<text class="c b" x="426" y="446">measurement</text>
+<text class="c s" x="426" y="466">per clock</text>
+<rect class="box" x="555" y="420" width="195" height="60" fill="#ffffff" rx="3"/>
+<text class="c b" x="652" y="446">root CG + status</text>
+<text class="c s" x="652" y="466">per source</text>
+<rect class="box" x="330" y="525" width="420" height="70" fill="#ffffff" rx="3"/>
+<text class="c b" x="540" y="565">CSRs</text>
+<rect class="box" x="555" y="650" width="195" height="90" fill="#ffffff" rx="3"/>
+<text class="c b" x="652" y="691">SW CG, HW CG</text>
+<text class="c s" x="652" y="711">per gated clock</text>
+<rect class="box" x="477" y="770" width="100" height="55" fill="#ffffff" rx="3"/>
+<text class="c" x="527" y="793">alert</text>
+<text class="c s" x="527" y="813">senders</text>
+<rect class="box" x="330" y="650" width="170" height="90" fill="#ffffff" rx="3"/>
+<text class="c b" x="415" y="691">bypass</text>
+<text class="c s" x="415" y="711">divider step-down</text>
+<path class="w bus" d="M830 560 L750 560" marker-end="url(#ahb)" marker-start="url(#ahb)"/>
+<text class="mono s e" x="822" y="552">TL-UL</text>
+<path class="w" d="M330 560 L132 560" marker-end="url(#ah)"/>
+<text class="mono s" x="140" y="552">jitter_en</text>
+<path class="w bus" d="M394 525 L394 480" marker-end="url(#ahb)"/>
+<path class="w bus" d="M458 480 L458 525" marker-end="url(#ahb)"/>
+<path class="w" d="M132 450 L330 450" marker-end="url(#ah)"/>
+<text class="mono s" x="140" y="442">calib_rdy</text>
+<path class="w bus" d="M620 595 L620 650" marker-end="url(#ahb)"/>
+<path class="w bus" d="M685 650 L685 595" marker-end="url(#ahb)"/>
+<text class="mono s c" x="652" y="569">CLK_ENABLES</text>
+<text class="mono s c" x="652" y="585">CLK_HINTS</text>
+<path class="w bus" d="M830 695 L750 695" marker-end="url(#ahb)"/>
+<text class="mono s e" x="822" y="687">idle</text>
+<path class="w bus" d="M387 595 L387 650" marker-end="url(#ahb)"/>
+<path class="w bus" d="M443 650 L443 595" marker-end="url(#ahb)"/>
+<text class="mono s c" x="415" y="585">EXTCLK_CTRL</text>
+<path class="w bus" d="M330 680 L132 680" marker-end="url(#ahb)" marker-start="url(#ahb)"/>
+<text class="mono s" x="140" y="672">io/all_clk_byp</text>
+<path class="w" d="M330 710 L132 710" marker-end="url(#ah)"/>
+<text class="mono s" x="140" y="702">hi_speed_sel</text>
+<path class="w" d="M132 772 L372 772 L372 740" marker-end="url(#ah)"/>
+<text class="mono s" x="140" y="764">div_step_down_req</text>
+<path class="w" d="M415 915 L415 740" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<path class="w" d="M458 915 L458 740" marker-end="url(#ah)"/>
+<text class="mono s e" x="407" y="903">lc_clk_byp</text>
+<text class="mono s" x="466" y="903">lc_hw_debug_en</text>
+<path class="w bus" d="M527 595 L527 770" marker-end="url(#ahb)"/>
+<path class="w bus" d="M527 825 L527 870 L630 870 L630 915" marker-end="url(#ahb)"/>
+<text class="mono s" x="537" y="862">alerts</text>
+<path class="w bus" d="M652 740 L652 895 L700 895 L700 915" marker-end="url(#ahb)"/>
+<text class="mono s" x="708" y="903">cg_en</text>
+<path class="w" d="M40 919 L90 919" marker-end="url(#ah)"/>
+<text class="s" x="100" y="924">signal</text>
+<path class="w bus" d="M40 949 L90 949" marker-end="url(#ahb)"/>
+<text class="s" x="100" y="954">bus: signal bundle</text>
+</svg>

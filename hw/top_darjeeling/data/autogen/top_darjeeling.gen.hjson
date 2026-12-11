@@ -3452,7 +3452,11 @@
       [
         {
           name: clocks
-          desc: Clocks hosted in the primary partition.
+          desc:
+            '''
+            Primary partition: the clocks that it outputs. See [Signals Between the
+            Partitions](#signals-between-the-partitions) for the fields.
+            '''
           struct: clkmgr_out_primary
           package: clkmgr_pkg
           type: uni
@@ -3467,7 +3471,11 @@
         }
         {
           name: clocks_secondary
-          desc: Clocks hosted in the secondary partition.
+          desc:
+            '''
+            Secondary partition: the clocks that it outputs. See [Signals Between the
+            Partitions](#signals-between-the-partitions) for the fields.
+            '''
           struct: clkmgr_out_secondary
           package: clkmgr_pkg
           type: uni
@@ -3483,7 +3491,11 @@
         }
         {
           name: cg_en
-          desc: Clock gating indications for all the clocks (output by the primary partition).
+          desc:
+            '''
+            Primary partition: the clock gating indication of every clock, named after the clock
+            without `clk_`. True means the clock is gated.
+            '''
           struct: clkmgr_cg_en_primary
           package: clkmgr_pkg
           type: uni
@@ -3500,8 +3512,10 @@
           name: main_pd_aon_clk_en
           desc:
             '''
-            The clkmgr uses this signal to gate clk_aon to the Main power domain during a
-            power-down. The gate prevents glitches on the clock. See the pwrmgr interface
+            Secondary partition: from the power manager. Gates the copy of the clock from the always-on
+            source for the primary partition. The power manager closes the gate before the Main power
+            domain is clamped. It opens the gate once the domain's power is good, before the clamp
+            releases. The clock therefore does not glitch at the clamp. See the pwrmgr interface
             definition for more details of main_pd_aon_clk_en_o.
             '''
           struct: logic
@@ -3518,7 +3532,11 @@
         }
         {
           name: intraip_s2p
-          desc: Secondary-to-primary partition communication.
+          desc:
+            '''
+            Secondary partition: the signals that it sends to the primary partition. See [Signals
+            Between the Partitions](#signals-between-the-partitions) for the fields.
+            '''
           struct: intraip_s2p
           package: clkmgr_pkg
           type: uni
@@ -3534,7 +3552,11 @@
         }
         {
           name: intraip_s2p
-          desc: Secondary-to-primary partition communication.
+          desc:
+            '''
+            Primary partition: the signals that it receives from the secondary partition. See [Signals
+            Between the Partitions](#signals-between-the-partitions) for the fields.
+            '''
           struct: intraip_s2p
           package: clkmgr_pkg
           type: uni
@@ -3548,7 +3570,11 @@
         }
         {
           name: intraip_p2s
-          desc: Primary-to-secondary partition communication.
+          desc:
+            '''
+            Primary partition: the signals that it sends to the secondary partition. See [Signals
+            Between the Partitions](#signals-between-the-partitions) for the fields.
+            '''
           struct: intraip_p2s
           package: clkmgr_pkg
           type: uni
@@ -3563,7 +3589,11 @@
         }
         {
           name: intraip_p2s
-          desc: Primary-to-secondary partition communication.
+          desc:
+            '''
+            Secondary partition: the signals that it receives from the primary partition. See [Signals
+            Between the Partitions](#signals-between-the-partitions) for the fields.
+            '''
           struct: intraip_p2s
           package: clkmgr_pkg
           type: uni
@@ -3578,6 +3608,11 @@
         }
         {
           name: jitter_en
+          desc:
+            '''
+            Primary partition: to the AST. Enables clock jitter, from
+            [`JITTER_ENABLE`](registers.md#jitter_enable).
+            '''
           struct: mubi4
           package: prim_mubi_pkg
           type: uni
@@ -3592,6 +3627,11 @@
         }
         {
           name: pwr
+          desc:
+            '''
+            Secondary partition: from the power manager, the clock enable request of each source clock
+            that is not always-on, and to it, the status of each of their root gates.
+            '''
           struct: pwr_clk
           type: req_rsp
           act: rsp
@@ -3606,6 +3646,11 @@
         }
         {
           name: idle
+          desc:
+            '''
+            Primary partition: from the units with hinted clocks, one per unit, in the order of
+            `clkmgr_pkg::hint_names_e`. True means the unit is idle, so its clock can be gated.
+            '''
           struct: mubi4
           package: prim_mubi_pkg
           type: uni
@@ -25578,7 +25623,11 @@
       }
       {
         name: clocks
-        desc: Clocks hosted in the primary partition.
+        desc:
+          '''
+          Primary partition: the clocks that it outputs. See [Signals Between the
+          Partitions](#signals-between-the-partitions) for the fields.
+          '''
         struct: clkmgr_out_primary
         package: clkmgr_pkg
         type: uni
@@ -25593,7 +25642,11 @@
       }
       {
         name: clocks_secondary
-        desc: Clocks hosted in the secondary partition.
+        desc:
+          '''
+          Secondary partition: the clocks that it outputs. See [Signals Between the
+          Partitions](#signals-between-the-partitions) for the fields.
+          '''
         struct: clkmgr_out_secondary
         package: clkmgr_pkg
         type: uni
@@ -25609,7 +25662,11 @@
       }
       {
         name: cg_en
-        desc: Clock gating indications for all the clocks (output by the primary partition).
+        desc:
+          '''
+          Primary partition: the clock gating indication of every clock, named after the clock
+          without `clk_`. True means the clock is gated.
+          '''
         struct: clkmgr_cg_en_primary
         package: clkmgr_pkg
         type: uni
@@ -25626,8 +25683,10 @@
         name: main_pd_aon_clk_en
         desc:
           '''
-          The clkmgr uses this signal to gate clk_aon to the Main power domain during a
-          power-down. The gate prevents glitches on the clock. See the pwrmgr interface
+          Secondary partition: from the power manager. Gates the copy of the clock from the always-on
+          source for the primary partition. The power manager closes the gate before the Main power
+          domain is clamped. It opens the gate once the domain's power is good, before the clamp
+          releases. The clock therefore does not glitch at the clamp. See the pwrmgr interface
           definition for more details of main_pd_aon_clk_en_o.
           '''
         struct: logic
@@ -25644,7 +25703,11 @@
       }
       {
         name: intraip_s2p
-        desc: Secondary-to-primary partition communication.
+        desc:
+          '''
+          Secondary partition: the signals that it sends to the primary partition. See [Signals
+          Between the Partitions](#signals-between-the-partitions) for the fields.
+          '''
         struct: intraip_s2p
         package: clkmgr_pkg
         type: uni
@@ -25660,7 +25723,11 @@
       }
       {
         name: intraip_s2p
-        desc: Secondary-to-primary partition communication.
+        desc:
+          '''
+          Primary partition: the signals that it receives from the secondary partition. See [Signals
+          Between the Partitions](#signals-between-the-partitions) for the fields.
+          '''
         struct: intraip_s2p
         package: clkmgr_pkg
         type: uni
@@ -25674,7 +25741,11 @@
       }
       {
         name: intraip_p2s
-        desc: Primary-to-secondary partition communication.
+        desc:
+          '''
+          Primary partition: the signals that it sends to the secondary partition. See [Signals
+          Between the Partitions](#signals-between-the-partitions) for the fields.
+          '''
         struct: intraip_p2s
         package: clkmgr_pkg
         type: uni
@@ -25689,7 +25760,11 @@
       }
       {
         name: intraip_p2s
-        desc: Primary-to-secondary partition communication.
+        desc:
+          '''
+          Secondary partition: the signals that it receives from the primary partition. See [Signals
+          Between the Partitions](#signals-between-the-partitions) for the fields.
+          '''
         struct: intraip_p2s
         package: clkmgr_pkg
         type: uni
@@ -25704,6 +25779,11 @@
       }
       {
         name: jitter_en
+        desc:
+          '''
+          Primary partition: to the AST. Enables clock jitter, from
+          [`JITTER_ENABLE`](registers.md#jitter_enable).
+          '''
         struct: mubi4
         package: prim_mubi_pkg
         type: uni
@@ -25718,6 +25798,11 @@
       }
       {
         name: pwr
+        desc:
+          '''
+          Secondary partition: from the power manager, the clock enable request of each source clock
+          that is not always-on, and to it, the status of each of their root gates.
+          '''
         struct: pwr_clk
         type: req_rsp
         act: rsp
@@ -25732,6 +25817,11 @@
       }
       {
         name: idle
+        desc:
+          '''
+          Primary partition: from the units with hinted clocks, one per unit, in the order of
+          `clkmgr_pkg::hint_names_e`. True means the unit is idle, so its clock can be gated.
+          '''
         struct: mubi4
         package: prim_mubi_pkg
         type: uni

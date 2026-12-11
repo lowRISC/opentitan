@@ -1,5 +1,36 @@
 # Hardware Interfaces
 
+## Clocks and Resets
+
+The primary partition:
+
+- `clk_i`, `rst_ni` and `rst_shadowed_ni` clock and reset the register interface and the CSRs.
+  In top_englishbreakfast, `clk_i` is `io_div4`.
+- `clk_main_i`, `clk_io_i` and `clk_usb_i` are the source clocks from the AST.
+  `rst_main_ni`, `rst_io_ni`, `rst_usb_ni` and `rst_io_div4_ni` are the resets of the logic on each clock.
+  Their connections are currently not described for top_englishbreakfast.
+- `rst_root_main_ni`, `rst_root_io_ni`, `rst_root_io_div4_ni` and `rst_root_usb_ni` are the root (`por`) resets of the root gates and dividers.
+- `rst_root_ni` is the root (`por`) reset of the status of the root gates, on `clk_i`.
+- `rst_aon_ni` is the reset of the measurements' reference logic, on the clock from the always-on source.
+- `io_div4` is derived inside the clock manager, by dividing `io`, so it has resets but no clock port.
+  The interface list below shows `clk_io_div4_i`, but it is not a port.
+
+The secondary partition:
+
+- `clk_aon_i` and `rst_aon_ni` are the clock from the always-on source and its reset.
+  The partition has no state: its one synchronizer, the `prim_mubi4_sync` of the scan mode, has `AsyncOn(0)`, so it has no flops.
+  Its reset is used only by its assertions.
+
+The crossings between these clocks use the following synchronization primitives:
+
+- `prim_flop_2sync`
+- `prim_mubi4_sync`
+- `prim_lc_sync`
+- `prim_pulse_sync`
+- `prim_sync_reqack`
+- `prim_reg_cdc`
+- `prim_clock_gating_sync`
+
 <!-- BEGIN CMDGEN util/regtool.py --interfaces ./hw/top_englishbreakfast/ip_autogen/clkmgr/data/clkmgr.hjson -->
 Referring to the [Comportable guideline for peripheral device functionality](https://opentitan.org/book/doc/contributing/hw/comportability), the module **`clkmgr`** has the following hardware interfaces defined
 - Primary Clock: **`clk_i`**
@@ -11,30 +42,30 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 ## [Inter-Module Signals](https://opentitan.org/book/doc/contributing/hw/comportability/index.html#inter-signal-handling)
 
-| Port Name          | Package::Struct                  | Type    | Act   |   Width | Description                                                                                                                                                                                                      |
-|:-------------------|:---------------------------------|:--------|:------|--------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| clocks             | clkmgr_pkg::clkmgr_out_primary   | uni     | req   |       1 | Clocks hosted in the primary partition.                                                                                                                                                                          |
-| clocks_secondary   | clkmgr_pkg::clkmgr_out_secondary | uni     | req   |       1 | Clocks hosted in the secondary partition.                                                                                                                                                                        |
-| cg_en              | clkmgr_pkg::clkmgr_cg_en_primary | uni     | req   |       1 | Clock gating indications for all the clocks (output by the primary partition).                                                                                                                                   |
-| main_pd_aon_clk_en | logic                            | uni     | rcv   |       1 | The clkmgr uses this signal to gate clk_aon to the Main power domain during a power-down. The gate prevents glitches on the clock. See the pwrmgr interface definition for more details of main_pd_aon_clk_en_o. |
-| intraip_s2p        | clkmgr_pkg::intraip_s2p          | uni     | req   |       1 | Secondary-to-primary partition communication.                                                                                                                                                                    |
-| intraip_s2p        | clkmgr_pkg::intraip_s2p          | uni     | rcv   |       1 | Secondary-to-primary partition communication.                                                                                                                                                                    |
-| intraip_p2s        | clkmgr_pkg::intraip_p2s          | uni     | req   |       1 | Primary-to-secondary partition communication.                                                                                                                                                                    |
-| intraip_p2s        | clkmgr_pkg::intraip_p2s          | uni     | rcv   |       1 | Primary-to-secondary partition communication.                                                                                                                                                                    |
-| lc_hw_debug_en     | lc_ctrl_pkg::lc_tx               | uni     | rcv   |       1 |                                                                                                                                                                                                                  |
-| io_clk_byp_req     | prim_mubi_pkg::mubi4             | uni     | req   |       1 |                                                                                                                                                                                                                  |
-| io_clk_byp_ack     | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 |                                                                                                                                                                                                                  |
-| all_clk_byp_req    | prim_mubi_pkg::mubi4             | uni     | req   |       1 |                                                                                                                                                                                                                  |
-| all_clk_byp_ack    | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 |                                                                                                                                                                                                                  |
-| hi_speed_sel       | prim_mubi_pkg::mubi4             | uni     | req   |       1 |                                                                                                                                                                                                                  |
-| div_step_down_req  | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 |                                                                                                                                                                                                                  |
-| lc_clk_byp_req     | lc_ctrl_pkg::lc_tx               | uni     | rcv   |       1 |                                                                                                                                                                                                                  |
-| lc_clk_byp_ack     | lc_ctrl_pkg::lc_tx               | uni     | req   |       1 |                                                                                                                                                                                                                  |
-| jitter_en          | prim_mubi_pkg::mubi4             | uni     | req   |       1 |                                                                                                                                                                                                                  |
-| pwr                | pwr_clk                          | req_rsp | rsp   |       1 |                                                                                                                                                                                                                  |
-| idle               | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 |                                                                                                                                                                                                                  |
-| calib_rdy          | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 | Indicates clocks are calibrated and frequencies accurate                                                                                                                                                         |
-| tl                 | tlul_pkg::tl                     | req_rsp | rsp   |       1 |                                                                                                                                                                                                                  |
+| Port Name          | Package::Struct                  | Type    | Act   |   Width | Description                                                                                                                                                                                                                                                                                                                                                                                                            |
+|:-------------------|:---------------------------------|:--------|:------|--------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| clocks             | clkmgr_pkg::clkmgr_out_primary   | uni     | req   |       1 | Primary partition: the clocks that it outputs. See [Signals Between the Partitions](#signals-between-the-partitions) for the fields.                                                                                                                                                                                                                                                                                   |
+| clocks_secondary   | clkmgr_pkg::clkmgr_out_secondary | uni     | req   |       1 | Secondary partition: the clocks that it outputs. See [Signals Between the Partitions](#signals-between-the-partitions) for the fields.                                                                                                                                                                                                                                                                                 |
+| cg_en              | clkmgr_pkg::clkmgr_cg_en_primary | uni     | req   |       1 | Primary partition: the clock gating indication of every clock, named after the clock without `clk_`. True means the clock is gated.                                                                                                                                                                                                                                                                                    |
+| main_pd_aon_clk_en | logic                            | uni     | rcv   |       1 | Secondary partition: from the power manager. Gates the copy of the clock from the always-on source for the primary partition. The power manager closes the gate before the Main power domain is clamped. It opens the gate once the domain's power is good, before the clamp releases. The clock therefore does not glitch at the clamp. See the pwrmgr interface definition for more details of main_pd_aon_clk_en_o. |
+| intraip_s2p        | clkmgr_pkg::intraip_s2p          | uni     | req   |       1 | Secondary partition: the signals that it sends to the primary partition. See [Signals Between the Partitions](#signals-between-the-partitions) for the fields.                                                                                                                                                                                                                                                         |
+| intraip_s2p        | clkmgr_pkg::intraip_s2p          | uni     | rcv   |       1 | Primary partition: the signals that it receives from the secondary partition. See [Signals Between the Partitions](#signals-between-the-partitions) for the fields.                                                                                                                                                                                                                                                    |
+| intraip_p2s        | clkmgr_pkg::intraip_p2s          | uni     | req   |       1 | Primary partition: the signals that it sends to the secondary partition. See [Signals Between the Partitions](#signals-between-the-partitions) for the fields.                                                                                                                                                                                                                                                         |
+| intraip_p2s        | clkmgr_pkg::intraip_p2s          | uni     | rcv   |       1 | Secondary partition: the signals that it receives from the primary partition. See [Signals Between the Partitions](#signals-between-the-partitions) for the fields.                                                                                                                                                                                                                                                    |
+| lc_hw_debug_en     | lc_ctrl_pkg::lc_tx               | uni     | rcv   |       1 | Primary partition: from the life cycle controller. Allows the software request for the external clock, in [`EXTCLK_CTRL.SEL`](registers.md#extclk_ctrl).                                                                                                                                                                                                                                                               |
+| io_clk_byp_req     | prim_mubi_pkg::mubi4             | uni     | req   |       1 | Primary partition: to the AST. Requests that the io source clock is switched to the external clock, for the request of the life cycle controller.                                                                                                                                                                                                                                                                      |
+| io_clk_byp_ack     | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 | Primary partition: from the AST. Acknowledges `io_clk_byp_req`.                                                                                                                                                                                                                                                                                                                                                        |
+| all_clk_byp_req    | prim_mubi_pkg::mubi4             | uni     | req   |       1 | Primary partition: to the AST. Requests that every source clock is switched to the external clock, for the request of software in [`EXTCLK_CTRL.SEL`](registers.md#extclk_ctrl), while `lc_hw_debug_en` allows it.                                                                                                                                                                                                     |
+| all_clk_byp_ack    | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 | Primary partition: from the AST. Acknowledges `all_clk_byp_req`. Software reads it in [`EXTCLK_STATUS`](registers.md#extclk_status).                                                                                                                                                                                                                                                                                   |
+| hi_speed_sel       | prim_mubi_pkg::mubi4             | uni     | req   |       1 | Primary partition: to the AST. Whether the external clock is high speed, from [`EXTCLK_CTRL.HI_SPEED_SEL`](registers.md#extclk_ctrl). True only while `all_clk_byp_req` is True, and in reset.                                                                                                                                                                                                                         |
+| div_step_down_req  | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 | Primary partition: from the AST. Requests that the dividers halve their divisor, which doubles the divided clocks' frequency, while the external clock runs at half speed.                                                                                                                                                                                                                                             |
+| lc_clk_byp_req     | lc_ctrl_pkg::lc_tx               | uni     | rcv   |       1 | Primary partition: from the life cycle controller. Requests that the io source clock is switched to the external clock.                                                                                                                                                                                                                                                                                                |
+| lc_clk_byp_ack     | lc_ctrl_pkg::lc_tx               | uni     | req   |       1 | Primary partition: to the life cycle controller. Acknowledges `lc_clk_byp_req` once the AST has acknowledged `io_clk_byp_req` and the dividers have stepped down.                                                                                                                                                                                                                                                      |
+| jitter_en          | prim_mubi_pkg::mubi4             | uni     | req   |       1 | Primary partition: to the AST. Enables clock jitter, from [`JITTER_ENABLE`](registers.md#jitter_enable).                                                                                                                                                                                                                                                                                                               |
+| pwr                | pwr_clk                          | req_rsp | rsp   |       1 | Secondary partition: from the power manager, the clock enable request of each source clock that is not always-on, and to it, the status of each of their root gates.                                                                                                                                                                                                                                                   |
+| idle               | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 | Primary partition: from the units with hinted clocks, one per unit, in the order of `clkmgr_pkg::hint_names_e`. True means the unit is idle, so its clock can be gated.                                                                                                                                                                                                                                                |
+| calib_rdy          | prim_mubi_pkg::mubi4             | uni     | rcv   |       1 | Primary partition: from the AST. Indicates clocks are calibrated and frequencies accurate. While False, the measurements are disabled.                                                                                                                                                                                                                                                                                 |
+| tl                 | tlul_pkg::tl                     | req_rsp | rsp   |       1 |                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Security Alerts
 
@@ -63,3 +94,37 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 
 <!-- END CMDGEN -->
+
+## Signals Between the Partitions
+
+The clock manager has a primary and a secondary partition, connected inside the clock manager by `intraip_s2p`, from the secondary to the primary, and `intraip_p2s`, from the primary to the secondary.
+The fields of these bundles, and of the clock outputs, in top_englishbreakfast are as follows.
+
+### Clock Outputs
+
+| Port               | Fields |
+| ------------------ | ------ |
+| `clocks`           | `clk_io_div4_powerup`, `clk_aon_gated_powerup`, `clk_main_powerup`, `clk_io_powerup`, `clk_usb_powerup`, `clk_aon_gated_secure`, `clk_aon_gated_peri`, `clk_main_aes`, `clk_main_infra`, `clk_io_div4_infra`, `clk_io_infra`, `clk_usb_infra`, `clk_io_div4_secure`, `clk_main_secure`, `clk_io_div4_timers`, `clk_io_div4_peri`, `clk_io_peri` and `clk_usb_peri` |
+| `clocks_secondary` | `clk_aon_powerup` and `clk_aon_timers` |
+
+Each field of `cg_en` is the clock gating indication of one of these clocks, named after the clock without `clk_`.
+
+### `intraip_s2p`
+
+| Field | Description |
+| ----- | ----------- |
+| `scanmode` | The scan mode, which enters the secondary partition only and passes through it unchanged to the primary partition. |
+| `clk_aon` | The clock from the always-on source, gated. It stops while the Main power domain is powered down. |
+| `cg_en_aon_powerup` | The clock gating indication of `clk_aon_powerup`, which the secondary partition generates. The primary partition outputs it in `cg_en`. |
+| `cg_en_aon_timers` | The clock gating indication of `clk_aon_timers`, which the secondary partition generates. The primary partition outputs it in `cg_en`. |
+| `main_ip_clk_en` | The power manager's clock enable request for the main source clock. |
+| `io_ip_clk_en` | The power manager's clock enable request for the io source clock. |
+| `usb_ip_clk_en` | The power manager's clock enable request for the usb source clock. |
+
+### `intraip_p2s`
+
+| Field | Description |
+| ----- | ----------- |
+| `main_status` | The status of the main root gate, for the power manager. |
+| `io_status` | The status of the io root gate, for the power manager. |
+| `usb_status` | The status of the usb root gate, for the power manager. |
