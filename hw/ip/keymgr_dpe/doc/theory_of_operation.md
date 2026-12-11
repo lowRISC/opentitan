@@ -87,6 +87,14 @@ Once `METADATA_READ_LOCK` is set, both registers read as zero for all slots unti
 Both registers are replicated `NumMaxHwSlot` times but only indices below `NumInstHwSlot` correspond to an actual hardware slot, the remaining slots are bound to `0`.
 `METADATA_LOW.MAX_KEY_VERSION` reports `max_key_version`, while `METADATA_HIGH` reports `valid`, `boot_stage` and `key_policy` subfields respectively.
 
+### Hardening
+
+Each slot is protected by ECC over its metadata and its slot index.
+The key itself is not covered by the ECC, as a faulted key only derives a different, unrelated key and does not reveal the secret.
+The ECC is written when a slot becomes valid, either by loading a root key or receiving a digest from the [KDF engine](#kdf-engine-selection).
+It is checked when an advance or key generation operation consumes the source slot.
+A mismatch rejects the operation, sets `FAULT_STATUS.SLOT_ECC`, raises a fatal alert and moves keymgr_dpe to the [`Invalid`](#invalid) state.
+
 ## Key Manager State
 
 The key manager working state represents the current working state of the key manager and it is decoupled from the DICE hierarchy.
@@ -118,7 +126,7 @@ However, previously generated sideload key slots and the software key stored in 
 This allows the software to keep the last valid keys while preventing keymgr_DPE to compute further versioned keys.
 
 ### Invalid
-`Invalid` state is entered whenever key manager is deactivated through the [life cycle connection](#life-cycle-connection) or when an operation encounters a [fault](#faults-and-operational-faults).
+`Invalid` state is entered whenever key manager is deactivated through the [life cycle connection](#life-cycle-connection) or when an operation encounters a [fault](#errors-and-faults).
 Upon `Invalid` entry, the internal key, the sideload key slots and the software key are all wiped.
 
 ### Invalid and Disabled State
@@ -209,6 +217,7 @@ When there is no fault and the enable signal is active by life cycle controller,
   * Keymgr_DPE is in `Available` state.
   * `CONTROL_SHADOWED.SLOT_SRC_SEL` and `CONTROL_SHADOWED.SLOT_DST_SEL` are both below `NumInstHwSlot`.
   * `valid = true` for the source slot.
+  * The source slot passes its [ECC check](#hardening).
   * `allow_child = true` for the source slot.
   * If `retain_parent = true`, then the source and the destination slots are different.
   * If `retain_parent = true`, then the destination slot is not valid (i.e. `valid = 0`).
@@ -216,6 +225,53 @@ When there is no fault and the enable signal is active by life cycle controller,
   * If `ENFORCE_SW_BINDING.ENFORCE` is set and the source slot has `boot_stage <= 3`, then `CONTROL_SHADOWED.SW_BINDING_ONLY` must also be set.
   * `KDF_ENGINE_SHADOWED.SEL` holds a valid multibit encoding (`kMultiBitBool4True` or `kMultiBitBool4False`), see [KDF Engine Selection](#kdf-engine-selection).
 
+#### Advance Flow
+
+An advance operation in `Available` state passes through the following phases.
+
+1. `AdvWaitOnKdf`: The key of the source slot is released to the selected KDF engine, together with the advance message.
+   The metadata used by the operation (the metadata of the source slot and the `valid` bit of the destination slot) follows the slots while waiting for the KDF engine and is held stable from the arrival of the digest until the operation completes.
+   keymgr_dpe then waits for the KDF engine to present the digest (`rsp_valid` is set).
+   The digest is not accepted yet, so it remains stable until the operation completes.
+   The key is released up to and including the cycle in which the digest arrives, and no longer afterwards.
+   If the KDF interface ends the operation without a digest, which only happens on a fault, the operation completes without writing any slot.
+2. `AdvEraseSlot` (only if `retain_parent = 0`): The source and the destination are the same slot, so the parent context is erased before the child is written.
+   The parent is erased in the same way as in an [erase operation](#erase-slot): the key is overwritten with randomness over multiple cycles and the slot is invalidated in the last cycle.
+   With `retain_parent = 1` this phase is skipped.
+3. `AdvStore`: The digest is written into the destination slot together with the new metadata, in a single cycle.
+   The destination slot must be empty at this point.
+   If the destination slot is nevertheless occupied, the write is blocked and the `SLOT_UPDATE` fault is raised in `AdvVerify`.
+4. `AdvVerify`: If the child has been written in `AdvStore`, the destination slot is read back and compared against the digest and the expected metadata.
+   Only the lower `VerifyKeyWidth` bits (currently 64b) of key share 0 are compared, since the whole slot is written by the same slot write.
+   A mismatch raises the `SLOT_UPDATE` fault.
+   If no slot has been written, the check is skipped, so an aborted advance does not raise an additional `SLOT_UPDATE` fault.
+   In the same cycle the digest is accepted (`rsp_ready` is set) and the operation completes.
+
+The following diagram shows an in-place advance (`retain_parent = 0`).
+The gaps mark phases of variable length: the duration of `AdvWaitOnKdf` depends on the KDF engine while the duration of `AdvEraseSlot` depends on the slot key width.
+
+```wavejson
+{
+  signal: [
+    {name: 'clk',          wave: 'p...|.....|....'},
+    {name: 'Op state',     wave: '22..|.2...|222.', data: ["Idle", "AdvWaitOnKdf", "AdvEraseSlot", "AdvStore", "AdvVerify", "Idle"]},
+    {},
+    ['KDF response',
+    {name: 'rsp_valid',    wave: '0...|1....|..0.'},
+    {name: 'digest',       wave: 'x...|2....|..x.', data: ["child key"]},
+    {name: 'rsp_ready',    wave: '0...|.....|.10.'},
+    ],
+    {},
+    ['Destination slot',
+    {name: 'slot access',  wave: 'x...|.2...|22x.', data: ["erase parent", "write", "verify"]},
+    {name: 'key',          wave: '2...|..2..|22..', data: ["parent key", "overwritten with randomness", "random", "child key"]},
+    {name: 'valid',        wave: '1...|.....|01..'},
+    ],
+  ],
+  head: {text: 'In-place advance (retain_parent = 0)'},
+  config: {hscale: 2}
+}
+```
 
 ### Versioned Key Generation
 
@@ -240,6 +296,7 @@ Key generation request is valid if all of the following conditions are satisfied
 * The internal FSM is in `Available` state. Namely, keymgr_dpe rejects key generation requests during `Invalid`/`Disabled` as they are inactive states, and during `Reset` for not having latched the UDS key yet.
 * The selected source slot is below `NumInstHwSlot`.
 * The selected source slot is valid.
+* The source slot passes its [ECC check](#hardening).
 * `allow_keygen = true` for the source slot.
 * `KEY_VERSION` is less than or equal to `max_key_version` of the source slot.
 * `DEST_SEL` contains one of the five valid sideload destinations (None, AES, KMAC, OTBN, HMAC).
@@ -299,6 +356,13 @@ If the respective root key is not valid when a load operation is started, `DEBUG
 
 Disable operation simply moves the keymgr_DPE's FSM into `Disabled` state. This operation request is valid only if the FSM is in `Available` state.
 
+## Errors and Faults
+
+keymgr_dpe distinguishes between errors and faults.
+Errors may be caused by software, for example by an invalid command, and are reported in `ERR_CODE`.
+Faults cannot be caused by software and are reported in `FAULT_STATUS`.
+In `Reset` and `Available` state, a fault moves keymgr_dpe to [`Invalid`](#invalid) state, see [Security Alerts](interfaces.md#security-alerts) for the respective alerts.
+
 ## Peripheral Connections
 
 ### Root Keys
@@ -341,6 +405,12 @@ keymgr_dpe has one application interface per engine: `kmac_app` towards KMAC and
 Both use the static variant of the [KMAC application interface](../../kmac/doc/theory_of_operation.md#application-interfaces) protocol (`kmac_pkg::app_req_t` / `kmac_pkg::app_rsp_t`).
 Internally, keymgr_dpe's KDF controller has a single application interface that is multiplexed between the two engines according to the latched selection.
 
+keymgr_dpe uses `rsp_ready` to hold the response of the selected engine.
+During an advance, the digest is only accepted once the child has been written and verified, see [Advance Flow](#advance-flow).
+Responses to generate operations are accepted immediately.
+A response that has been presented once must therefore stay valid until it is accepted, otherwise the `KMAC_DONE` fault is raised.
+It is expected that such a digest also remains consistent throughout the full transition.
+
 #### Internal key routing
 
 The key of the KDF is the internal key of the source slot.
@@ -348,7 +418,9 @@ It is forwarded to the selected engine only:
 * If KMAC is selected, the internal key drives `kmac_key_o` while it is valid.
 * If OTBN is selected, the internal key drives `otbn_key_o` while it is valid.
   OTBN expects a 512-bit key on its sideload interface while the internal key is 384 bits wide, so the key is zero-extended to the OTBN key width.
-While the internal key is valid (meaning either a derivation or generation is ongoing), it takes precedence over the applied sideload key, i.e. a previously generated sideload key is not visible during the operation.
+The internal key is valid while the KDF engine consumes it: for the whole duration of a generate operation, and during an advance until the KDF engine presents the digest (see [Advance Flow](#advance-flow)).
+While the internal key is valid, it takes precedence over the applied sideload key, i.e. a previously generated sideload key is not visible to the engine.
+In the remaining phases of an advance (`AdvEraseSlot`, `AdvStore` and `AdvVerify`), the internal key is no longer valid and the applied sideload key is forwarded to the engine again.
 
 #### Sensitive key indicator
 

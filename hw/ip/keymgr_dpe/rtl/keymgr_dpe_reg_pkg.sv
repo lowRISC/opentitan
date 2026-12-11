@@ -136,7 +136,10 @@ package keymgr_dpe_reg_pkg;
   typedef struct packed {
     struct packed {
       logic        q;
-    } key_ecc;
+    } slot_update;
+    struct packed {
+      logic        q;
+    } slot_ecc;
     struct packed {
       logic        q;
     } side_ctrl_sel;
@@ -284,7 +287,11 @@ package keymgr_dpe_reg_pkg;
     struct packed {
       logic        d;
       logic        de;
-    } key_ecc;
+    } slot_update;
+    struct packed {
+      logic        d;
+      logic        de;
+    } slot_ecc;
     struct packed {
       logic        d;
       logic        de;
@@ -388,24 +395,24 @@ package keymgr_dpe_reg_pkg;
 
   // Register -> HW type
   typedef struct packed {
-    keymgr_dpe_reg2hw_intr_state_reg_t intr_state; // [660:660]
-    keymgr_dpe_reg2hw_intr_enable_reg_t intr_enable; // [659:659]
-    keymgr_dpe_reg2hw_intr_test_reg_t intr_test; // [658:657]
-    keymgr_dpe_reg2hw_alert_test_reg_t alert_test; // [656:653]
-    keymgr_dpe_reg2hw_start_reg_t start; // [652:652]
-    keymgr_dpe_reg2hw_control_shadowed_reg_t control_shadowed; // [651:639]
-    keymgr_dpe_reg2hw_sideload_clear_reg_t sideload_clear; // [638:636]
-    keymgr_dpe_reg2hw_reseed_interval_shadowed_reg_t reseed_interval_shadowed; // [635:620]
-    keymgr_dpe_reg2hw_kdf_engine_shadowed_reg_t kdf_engine_shadowed; // [619:616]
-    keymgr_dpe_reg2hw_slot_policy_regwen_reg_t slot_policy_regwen; // [615:614]
-    keymgr_dpe_reg2hw_slot_policy_reg_t slot_policy; // [613:610]
-    keymgr_dpe_reg2hw_sw_binding_regwen_reg_t sw_binding_regwen; // [609:608]
-    keymgr_dpe_reg2hw_sw_binding_mreg_t [7:0] sw_binding; // [607:352]
-    keymgr_dpe_reg2hw_salt_mreg_t [7:0] salt; // [351:96]
-    keymgr_dpe_reg2hw_key_version_reg_t key_version; // [95:64]
-    keymgr_dpe_reg2hw_max_key_ver_regwen_reg_t max_key_ver_regwen; // [63:62]
-    keymgr_dpe_reg2hw_max_key_ver_shadowed_reg_t max_key_ver_shadowed; // [61:30]
-    keymgr_dpe_reg2hw_fault_status_reg_t fault_status; // [29:16]
+    keymgr_dpe_reg2hw_intr_state_reg_t intr_state; // [661:661]
+    keymgr_dpe_reg2hw_intr_enable_reg_t intr_enable; // [660:660]
+    keymgr_dpe_reg2hw_intr_test_reg_t intr_test; // [659:658]
+    keymgr_dpe_reg2hw_alert_test_reg_t alert_test; // [657:654]
+    keymgr_dpe_reg2hw_start_reg_t start; // [653:653]
+    keymgr_dpe_reg2hw_control_shadowed_reg_t control_shadowed; // [652:640]
+    keymgr_dpe_reg2hw_sideload_clear_reg_t sideload_clear; // [639:637]
+    keymgr_dpe_reg2hw_reseed_interval_shadowed_reg_t reseed_interval_shadowed; // [636:621]
+    keymgr_dpe_reg2hw_kdf_engine_shadowed_reg_t kdf_engine_shadowed; // [620:617]
+    keymgr_dpe_reg2hw_slot_policy_regwen_reg_t slot_policy_regwen; // [616:615]
+    keymgr_dpe_reg2hw_slot_policy_reg_t slot_policy; // [614:611]
+    keymgr_dpe_reg2hw_sw_binding_regwen_reg_t sw_binding_regwen; // [610:609]
+    keymgr_dpe_reg2hw_sw_binding_mreg_t [7:0] sw_binding; // [608:353]
+    keymgr_dpe_reg2hw_salt_mreg_t [7:0] salt; // [352:97]
+    keymgr_dpe_reg2hw_key_version_reg_t key_version; // [96:65]
+    keymgr_dpe_reg2hw_max_key_ver_regwen_reg_t max_key_ver_regwen; // [64:63]
+    keymgr_dpe_reg2hw_max_key_ver_shadowed_reg_t max_key_ver_shadowed; // [62:31]
+    keymgr_dpe_reg2hw_fault_status_reg_t fault_status; // [30:16]
     keymgr_dpe_reg2hw_load_root_key_lock_reg_t load_root_key_lock; // [15:12]
     keymgr_dpe_reg2hw_load_secondary_root_key_lock_reg_t load_secondary_root_key_lock; // [11:8]
     keymgr_dpe_reg2hw_enforce_sw_binding_reg_t enforce_sw_binding; // [7:4]
@@ -414,20 +421,20 @@ package keymgr_dpe_reg_pkg;
 
   // HW -> register type
   typedef struct packed {
-    keymgr_dpe_hw2reg_intr_state_reg_t intr_state; // [1181:1180]
-    keymgr_dpe_hw2reg_cfg_regwen_reg_t cfg_regwen; // [1179:1179]
-    keymgr_dpe_hw2reg_start_reg_t start; // [1178:1177]
-    keymgr_dpe_hw2reg_slot_policy_regwen_reg_t slot_policy_regwen; // [1176:1176]
-    keymgr_dpe_hw2reg_sw_binding_regwen_reg_t sw_binding_regwen; // [1175:1175]
-    keymgr_dpe_hw2reg_max_key_ver_regwen_reg_t max_key_ver_regwen; // [1174:1174]
-    keymgr_dpe_hw2reg_sw_share0_output_mreg_t [11:0] sw_share0_output; // [1173:778]
-    keymgr_dpe_hw2reg_sw_share1_output_mreg_t [11:0] sw_share1_output; // [777:382]
-    keymgr_dpe_hw2reg_working_state_reg_t working_state; // [381:379]
-    keymgr_dpe_hw2reg_op_status_reg_t op_status; // [378:376]
-    keymgr_dpe_hw2reg_metadata_low_mreg_t [7:0] metadata_low; // [375:120]
-    keymgr_dpe_hw2reg_metadata_high_mreg_t [7:0] metadata_high; // [119:56]
-    keymgr_dpe_hw2reg_err_code_reg_t err_code; // [55:50]
-    keymgr_dpe_hw2reg_fault_status_reg_t fault_status; // [49:22]
+    keymgr_dpe_hw2reg_intr_state_reg_t intr_state; // [1183:1182]
+    keymgr_dpe_hw2reg_cfg_regwen_reg_t cfg_regwen; // [1181:1181]
+    keymgr_dpe_hw2reg_start_reg_t start; // [1180:1179]
+    keymgr_dpe_hw2reg_slot_policy_regwen_reg_t slot_policy_regwen; // [1178:1178]
+    keymgr_dpe_hw2reg_sw_binding_regwen_reg_t sw_binding_regwen; // [1177:1177]
+    keymgr_dpe_hw2reg_max_key_ver_regwen_reg_t max_key_ver_regwen; // [1176:1176]
+    keymgr_dpe_hw2reg_sw_share0_output_mreg_t [11:0] sw_share0_output; // [1175:780]
+    keymgr_dpe_hw2reg_sw_share1_output_mreg_t [11:0] sw_share1_output; // [779:384]
+    keymgr_dpe_hw2reg_working_state_reg_t working_state; // [383:381]
+    keymgr_dpe_hw2reg_op_status_reg_t op_status; // [380:378]
+    keymgr_dpe_hw2reg_metadata_low_mreg_t [7:0] metadata_low; // [377:122]
+    keymgr_dpe_hw2reg_metadata_high_mreg_t [7:0] metadata_high; // [121:58]
+    keymgr_dpe_hw2reg_err_code_reg_t err_code; // [57:52]
+    keymgr_dpe_hw2reg_fault_status_reg_t fault_status; // [51:22]
     keymgr_dpe_hw2reg_debug_reg_t debug; // [21:0]
   } keymgr_dpe_hw2reg_t;
 

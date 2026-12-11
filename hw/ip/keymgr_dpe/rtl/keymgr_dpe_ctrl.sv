@@ -89,6 +89,8 @@ module keymgr_dpe_ctrl
 
   // Digest provided by the kmac
   input logic [Shares-1:0][InternalKeyWidth-1:0] kmac_data_i,
+  input logic kmac_digest_valid_i,
+  output logic kmac_digest_consumed_o,
 
   // prng control interface
   input [Shares-1:0][RandWidth-1:0] entropy_i,
@@ -132,6 +134,7 @@ module keymgr_dpe_ctrl
   keymgr_dpe_slot_t [NumInstHwSlot-1:0] key_slots_q;
   keymgr_dpe_slot_t [NumInstHwSlot-1:0] key_slots_d;
   keymgr_dpe_slot_t active_key_slot;
+  keymgr_dpe_metadata_slot_t active_metadata_stable_d, active_metadata_stable_q;
 
   // error conditions
   logic invalid_kmac_out;
@@ -196,8 +199,8 @@ module keymgr_dpe_ctrl
 
   // error definition
   // check incoming kmac data validity
-  // Only check during the periods when there is actual kmac output
-  assign invalid_kmac_out = (op_update | op_ack) & kmac_done_i &
+  // Only check during the periods when there is actual kmac output.
+  assign invalid_kmac_out = (op_update | op_ack) & kmac_digest_valid_i &
                             (~valid_key_chk(kmac_data_i[0]) |
                             ~valid_key_chk(kmac_data_i[1]));
 
@@ -219,6 +222,10 @@ module keymgr_dpe_ctrl
   logic random_req;
   logic random_ack;
   logic erase_ongoing;
+  logic write_kmac_digest;
+  logic verify_kmac_digest;
+  logic wait_for_kmac_digest;
+  logic stall_kmac_digest;
 
   // wipe and initialize take precedence
   assign update_sel = wipe_req                         ? SlotWipeAll        :
@@ -228,14 +235,15 @@ module keymgr_dpe_ctrl
   // operations fsm update precedence
   // when in invalid state, always update.
   // when in disabled state, always update unless a fault is encountered.
-  // op_update marks the clock cycle where KMAC returns the digest. It is the time to latch the key.
-  assign op_update_sel = op_update & op_fault_err               ? SlotWipeAll           :
-                         op_update & dis_req                    ? SlotWipeInternalOnly  :
-                         op_update & (op_err | fsm_at_disabled) ? SlotUpdateIdle        :
-                         op_update & adv_req                    ? SlotLoadFromKmac      :
-                         op_update & load_req                   ? SlotLoadRoot          :
-                         op_update & load_secondary_req         ? SlotLoadSecondaryRoot :
-                         op_update & erase_ongoing              ? SlotErase             :
+  // op_update marks the clock cycles in which the op FSM updates a slot, e.g. the erase of the
+  // parent and the store of the child during an advance.
+  assign op_update_sel = op_update & op_fault_err                ? SlotWipeAll           :
+                         op_update & dis_req                     ? SlotWipeInternalOnly  :
+                         op_update & (op_err | fsm_at_disabled)  ? SlotUpdateIdle        :
+                         op_update & adv_req & write_kmac_digest ? SlotLoadFromKmac      :
+                         op_update & load_req                    ? SlotLoadRoot          :
+                         op_update & load_secondary_req          ? SlotLoadSecondaryRoot :
+                         op_update & erase_ongoing               ? SlotErase             :
                          SlotUpdateIdle;
 
   ///////////////////////////
@@ -262,6 +270,101 @@ module keymgr_dpe_ctrl
   assign prng_en_o = random_req | wipe_req | erase_ongoing | prng_en_dis_inv_q[0];
 
   //////////////////////////
+  // ECC Encoding
+  //////////////////////////
+
+  // The ECC includes the slot metadata and the slot index (address infection),
+  // which can detect reading a slot through the wrong index.
+  localparam int unsigned SecDecMetaDataWidth = 57;
+  localparam int unsigned SecDecMetaEccWidth = 7;
+  typedef logic [SecDecMetaEccWidth-1:0] ecc_t;
+
+  logic [SecDecMetaDataWidth-1:0] metadata_sel_slot;
+  ecc_t                           ecc_selected_slot;
+  ecc_t [NumInstHwSlot-1:0]       ecc_metadata_q, ecc_metadata_d;
+
+  // Assign the slot index and the metadata of the destination slot for the ECC calculation.
+  assign metadata_sel_slot = SecDecMetaDataWidth'(
+      {slot_dst_sel_i, extract_metadata_from_slot(key_slots_d[slot_dst_sel_i])});
+
+  // Encode the metadata from the selected slot
+  // The data part of the encoder output is stripped, only the ECC bits remain.
+  logic [SecDecMetaDataWidth-1:0] unused_meta_data;
+  prim_secded_inv_64_57_enc u_ecc_enc (
+    .data_i(metadata_sel_slot),
+    .data_o({ecc_selected_slot, unused_meta_data})
+  );
+
+  // Calculate the ECC if the slot is updated
+  always_comb begin
+    ecc_metadata_d = ecc_metadata_q;
+
+    unique case (update_sel)
+
+      // Only used at boot before any slot is valid. Invalid slots are not ECC-checked, so
+      // all entries are simply cleared.
+      SlotRandomizeAll: begin
+        ecc_metadata_d = '0;
+      end
+
+      // The only updates that write valid content into the selected slot.
+      // ECC is written in the same cycle and embeds `slot_dst_sel_i` (address infection).
+      SlotLoadRoot,
+      SlotLoadSecondaryRoot,
+      SlotLoadFromKmac: begin
+        ecc_metadata_d[slot_dst_sel_i] = ecc_selected_slot;
+      end
+
+      // Erased slot is invalid and thus not ECC-checked. A later load writes a fresh ECC.
+      SlotErase: begin
+        ecc_metadata_d[slot_dst_sel_i] = '0;
+      end
+
+      // All slots are invalidated and the FSM ends in Disabled/Invalid, so no slot is ever
+      // ECC-checked again.
+      SlotWipeAll,
+      SlotWipeInternalOnly: begin
+        ecc_metadata_d = '0;
+      end
+
+      default:;
+    endcase // unique case (update_sel)
+  end
+
+  // SEC_CM: CTRL.KEY.INTEGRITY
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      ecc_metadata_q <= '0;
+    end else begin
+      ecc_metadata_q <= ecc_metadata_d;
+    end
+  end
+
+  //////////////////////////
+  // ECC Decoding
+  //////////////////////////
+
+  logic [1:0]                     ecc_error_decode;
+  logic                           ecc_error;
+  logic [SecDecMetaDataWidth-1:0] ecc_eval_meta_data;
+
+  // Assign the metadata from the selected source slot
+  assign ecc_eval_meta_data = SecDecMetaDataWidth'(
+      {slot_src_sel_i, active_metadata_stable_d});
+
+  // Decode the metadata ecc
+  prim_secded_inv_64_57_dec u_ecc_dec (
+    .data_i({ecc_metadata_q[slot_src_sel_i], ecc_eval_meta_data}),
+    .data_o(),
+    .syndrome_o(),
+    .err_o(ecc_error_decode)
+  );
+
+  // Only raise the ECC error if the slot is valid and the key is applied to
+  // the kdf engine
+  assign ecc_error = (|ecc_error_decode) && active_key_slot.valid && key_o.valid;
+
+  //////////////////////////
   // Main Control FSM
   //////////////////////////
 
@@ -276,21 +379,21 @@ module keymgr_dpe_ctrl
   // The key released from this ctrl interface is MUXed in sideload_ctrl. The
   // following bit decides whether the slot secret or sideload key is used to
   // drive KMAC key interface.
-  assign key_o.valid = adv_req || gen_req;
+  assign key_o.valid = (adv_req && wait_for_kmac_digest) || gen_req;
 
   // If requested operation is invalid or does not need the key, then pass
   // random data to sideload ctrl interface.
+  // During an advance operation the real key is only released until the digest
+  // from the kdf engine arrives.
   logic release_real_key;
   assign release_real_key = active_key_slot.valid && !invalid_op &&
-                            (adv_req || gen_req);
+                            ((adv_req && wait_for_kmac_digest) || gen_req);
   for (genvar i = 0; i < Shares; i++) begin : gen_key_out_assign
     assign key_o.key[i] = release_real_key ?
                           active_key_slot.key[i] :
                           {EntropyRounds{entropy_i[i]}};
   end
 
-  // TODO(#384): Enable ECC so that we have key integrity
-  //SEC_CM: CTRL.KEY.INTEGRITY
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       // TODO(#384): Check writing '0 to policy bits is OK
@@ -302,27 +405,23 @@ module keymgr_dpe_ctrl
 
   keymgr_dpe_policy_t active_slot_policy;
   assign active_key_slot        = key_slots_q[slot_src_sel_i];
-  assign active_slot_policy     = active_key_slot.key_policy;
-  assign metadata_active_slot_o = extract_metadata_from_slot(active_key_slot);
+  assign active_slot_policy     = active_metadata_stable_d.key_policy;
 
   assign data_valid_o = op_ack & gen_key_op & ~invalid_op;
   assign wipe_key_o = update_sel == SlotWipeAll;
-
-  logic destination_slot_valid;
-  assign destination_slot_valid = key_slots_q[slot_dst_sel_i].valid;
 
   // Determine the boot stage for the next DPE context derivation.
   // If there are only two boot stages, BootStageCreatorInt and BootStageOwnerInt will be omitted
   keymgr_dpe_boot_stage_e next_boot_stage;
   if (NumBootStages == 2) begin : gen_two_boot_stage
     assign next_boot_stage =
-        (active_key_slot.boot_stage == BootStageCreator) ? BootStageOwner :
+        (active_metadata_stable_d.boot_stage == BootStageCreator) ? BootStageOwner :
         BootStageRuntime;
   end else begin : gen_four_boot_stage
     assign next_boot_stage =
-        (active_key_slot.boot_stage == BootStageCreator) ? BootStageCreatorInt :
-        (active_key_slot.boot_stage == BootStageCreatorInt) ? BootStageOwnerInt :
-        (active_key_slot.boot_stage == BootStageOwnerInt) ? BootStageOwner :
+        (active_metadata_stable_d.boot_stage == BootStageCreator) ? BootStageCreatorInt :
+        (active_metadata_stable_d.boot_stage == BootStageCreatorInt) ? BootStageOwnerInt :
+        (active_metadata_stable_d.boot_stage == BootStageOwnerInt) ? BootStageOwner :
         BootStageRuntime;
   end
 
@@ -331,6 +430,15 @@ module keymgr_dpe_ctrl
   /////////////////////////
 
   logic last_field_sel, last_slot_sel;
+
+  keymgr_dpe_slot_t wr_context_from_kmac;
+  assign wr_context_from_kmac = '{
+    valid: 1'b1,
+    key: kmac_data_i,
+    max_key_version: max_key_version_i,
+    boot_stage: next_boot_stage,
+    key_policy: slot_policy_i
+  };
 
   always_comb begin
     key_slots_d = key_slots_q;
@@ -373,20 +481,18 @@ module keymgr_dpe_ctrl
 
       // `SlotLoadFromKmac` is used at the end of a successful advance operation, so that the
       // digest computed by KMAC is stored in the specified keymgr slot as the key value of DPE.
+      // The slot must be empty, otherwise the write is blocked.
       SlotLoadFromKmac: begin
-        // Again the following check should go to FSM not this MUX!
-        key_slots_d[slot_dst_sel_i].valid = 1;
-        key_slots_d[slot_dst_sel_i].key = kmac_data_i;
-        key_slots_d[slot_dst_sel_i].max_key_version = max_key_version_i;
-        key_slots_d[slot_dst_sel_i].boot_stage = next_boot_stage;
-        key_slots_d[slot_dst_sel_i].key_policy = slot_policy_i;
+        if (!key_slots_d[slot_dst_sel_i].valid) begin
+          key_slots_d[slot_dst_sel_i] = wr_context_from_kmac;
+        end
       end
 
-      // `SlotErase` is used for erasing the slot selected by destination slot CSR. Erasing is a
-      // regular SW invoked operation in keymgr_DPE, and it can serve two functions:
-      // 1) Remove DPE contexts that should not be accessible in the later program flow
-      // 2) Remove DPE contexts, so that the hardware keymgr slot can be used to derive another DPE
-      // context through advance call.
+      // `SlotErase` is used for erasing the slot selected by destination slot CSR.
+      // Erasing is either:
+      //  1) a regular SW invoked operation in keymgr_DPE to remove DPE context that should not be
+      //     accessible in the later program flow
+      //  2) a HW requirement before a new key is written into an occupied slot
       // This is different than `SlotWipeAll`, which removes all secrets inside keymgr_DPE when
       // a fault is observed.
       SlotErase: begin
@@ -422,6 +528,100 @@ module keymgr_dpe_ctrl
       default:;
     endcase // unique case (update_sel)
   end
+
+  // Keep the metadata stable until the advance operation is fully finished.
+  // After receiving the digest from the kmac, the ctrl logic erases the parent slot if
+  // `retain_parent` is cleared. However, all checks of the validity of the operation are done
+  // over the full duration of the operation, thus this local copy is required.
+  logic freeze_metadata;
+  logic destination_slot_valid_stable_d, destination_slot_valid_stable_q;
+  always_comb begin
+    destination_slot_valid_stable_d = destination_slot_valid_stable_q;
+    active_metadata_stable_d = active_metadata_stable_q;
+    // Follow the live slots unless an ongoing advance freezes the metadata.
+    if (!adv_req || !freeze_metadata) begin
+      active_metadata_stable_d = extract_metadata_from_slot(active_key_slot);
+      destination_slot_valid_stable_d = key_slots_q[slot_dst_sel_i].valid;
+    end
+  end
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      active_metadata_stable_q <= '0;
+      destination_slot_valid_stable_q <= '0;
+    end else begin
+      active_metadata_stable_q <= active_metadata_stable_d;
+      destination_slot_valid_stable_q <= destination_slot_valid_stable_d;
+    end
+  end
+
+  assign metadata_active_slot_o = active_metadata_stable_d;
+
+
+  // Track the write of the child in `AdvStore`, so `AdvVerify` only checks
+  // a written slot.
+  // Additionally flag a write into an occupied slot.
+  logic slot_written, slot_written_q;
+  logic err_write_in_occ_slot, err_write_in_occ_slot_q;
+
+  assign slot_written = (update_sel == SlotLoadFromKmac);
+  assign err_write_in_occ_slot = (update_sel == SlotLoadFromKmac) &&
+                                 key_slots_q[slot_dst_sel_i].valid;
+
+  // The "write in occupied slot" error is registered to avoid a combinatorial loop
+  // as it depends on `update_sel`, which in turn depends on the faults.
+  // Remember if a slot was written in the last cycle.
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      err_write_in_occ_slot_q <= 1'b0;
+      slot_written_q <= 1'b0;
+    end else begin
+      err_write_in_occ_slot_q <= err_write_in_occ_slot;
+      slot_written_q <= slot_written;
+    end
+  end
+
+  // The child digest is held from the end of `AdvWaitOnKdf` until `AdvVerify`, while
+  // during an in-place advance the parent key stays in the slot until `AdvEraseSlot`
+  // has finished. Blank the slot operand such that the comparator never combines the
+  // parent key with the child digest (SCA).
+  //
+  // Only the lower `VerifyKeyWidth` bits of key share 0 are verified,
+  // together with the full metadata. This reduces the area significantly while
+  // only leaving a 2^-64 chance that a wrong digest passes the check
+
+  localparam int VerifyKeyWidth = 64;
+  typedef struct packed {
+    keymgr_dpe_metadata_slot_t  metadata;
+    logic [VerifyKeyWidth-1:0]  key_subset;
+  } slot_verify_t;
+
+  function automatic slot_verify_t get_slot_verify(keymgr_dpe_slot_t slot);
+    return '{extract_metadata_from_slot(slot), slot.key[0][VerifyKeyWidth-1:0]};
+  endfunction
+
+  slot_verify_t blank_dst_slot;
+  prim_blanker #(
+    .Width($bits(slot_verify_t))
+  ) u_dst_slot_blanker (
+    .in_i (get_slot_verify(key_slots_q[slot_dst_sel_i])),
+    .en_i (slot_written_q),
+    .out_o(blank_dst_slot)
+  );
+
+  // Verify the written data only if the slot was written in the previous cycle. An invalid op or
+  // an invalid KMAC input blocks the write.
+  // SEC_CM: SLOT.KEY.SCA
+  logic err_verify_slot_failed;
+  assign err_verify_slot_failed = verify_kmac_digest & slot_written_q &
+                                  (get_slot_verify(wr_context_from_kmac) != blank_dst_slot);
+
+  // SEC_CM: SLOT_UPDATE.CTRL.CONSISTENCY
+  logic slot_update_err;
+  assign slot_update_err = err_verify_slot_failed | err_write_in_occ_slot_q;
+
+  // Always accept a pending kmac digest, unless an ongoing advance still needs it.
+  assign kmac_digest_consumed_o = kmac_digest_valid_i && !stall_kmac_digest;
 
   assign last_field_sel = (unsigned'(cnt_field_sel) == EntropyRounds - 1);
   assign last_slot_sel = (unsigned'(cnt_slot_sel) == NumInstHwSlot - 1);
@@ -715,11 +915,18 @@ module keymgr_dpe_ctrl
     .op_ack_o(op_ack),
     .op_busy_o(op_busy),
     .op_update_o(op_update),
+    .adv_erase_req_i(!active_slot_policy.retain_parent),
+    .kmac_digest_valid_i,
     .kmac_done_i,
     .erase_done_i(last_field_sel),
     .adv_en_o,
     .gen_en_o,
     .erase_en_o(erase_ongoing),
+    .wait_for_digest_o(wait_for_kmac_digest),
+    .write_digest_o(write_kmac_digest),
+    .verify_digest_o(verify_kmac_digest),
+    .stall_digest_o(stall_kmac_digest),
+    .freeze_metadata_o(freeze_metadata),
     .op_fsm_err_o(op_fsm_err)
   );
 
@@ -752,7 +959,7 @@ module keymgr_dpe_ctrl
   assign enforce_sw_binding_err = mubi4_test_true_loose(enforce_sw_binding_err_i);
 
   // key version must be smaller than or equal to max version
-  assign key_version_vld_o = key_version_i <= active_key_slot.max_key_version;
+  assign key_version_vld_o = key_version_i <= active_metadata_stable_d.max_key_version;
 
   // All `err_*` signals below are gated with `adv_req` before they are used, since they are deemed
   // errors only during advance calls.
@@ -761,15 +968,17 @@ module keymgr_dpe_ctrl
 
   // Check source validity
   logic invalid_src_slot;
-  assign invalid_src_slot = ~active_key_slot.valid;
+  assign invalid_src_slot = ~active_metadata_stable_d.valid;
 
   // If `retain_parent` is set, it means we intend to keep the parent context around. Therefore,
-  // the destination must be 1) a different slot than src, 2) not occupied.
+  // the destination must be:
+  //  1) a different slot than src
+  //  2) not occupied as long as we didn't write the key yet
   // If `retain_parent` is unset, then we need to erase the parent context. This is done by
-  // in-place update. Therefore, src and dst must be the same.
+  // an erase cycle before the new key is loaded. Therefore, src and dst must be the same.
   logic invalid_retain_parent;
   assign invalid_retain_parent = active_slot_policy.retain_parent ?
-                           (slot_src_sel_i == slot_dst_sel_i | destination_slot_valid) :
+                           (slot_src_sel_i == slot_dst_sel_i | destination_slot_valid_stable_d) :
                            (slot_src_sel_i != slot_dst_sel_i);
 
   assign invalid_advance = adv_req & (invalid_allow_child    |
@@ -778,9 +987,10 @@ module keymgr_dpe_ctrl
                                       invalid_kdf_engine     |
                                       enforce_sw_binding_err |
                                       slot_src_sel_oob_i     |
+                                      ecc_error              |
                                       slot_dst_sel_oob_i);
 
-  assign invalid_erase = erase_req & (~destination_slot_valid |
+  assign invalid_erase = erase_req & (~destination_slot_valid_stable_d |
                                       slot_dst_sel_oob_i);
 
   assign invalid_gen = gen_req & (invalid_src_slot                 |
@@ -788,18 +998,19 @@ module keymgr_dpe_ctrl
                                   ~active_slot_policy.allow_keygen |
                                   ~key_version_vld_o               |
                                   dest_sel_oob_i                   |
+                                  ecc_error                        |
                                   slot_src_sel_oob_i);
 
   // SEC_CM: LOAD_ROOT_KEY_LOCK.CTRL.LOCK_MUBI
   assign invalid_load = load_req & (~root_key_i.valid                           |
-                                    destination_slot_valid                      |
+                                    destination_slot_valid_stable_d             |
                                     mubi4_test_true_loose(load_root_key_lock_i) |
                                     slot_dst_sel_oob_i);
 
   // SEC_CM: LOAD_SECONDARY_ROOT_KEY_LOCK.CTRL.LOCK_MUBI
   assign invalid_secondary_load = load_secondary_req & (
       ~secondary_root_key_i.valid                           |
-      destination_slot_valid                                |
+      destination_slot_valid_stable_d                       |
       mubi4_test_true_loose(load_secondary_root_key_lock_i) |
       slot_dst_sel_oob_i
   );
@@ -844,8 +1055,7 @@ module keymgr_dpe_ctrl
     .ctrl_fsm_err_i(state_intg_err_q | state_intg_err_d),
     .data_fsm_err_i(data_fsm_err),
     .op_fsm_err_i(op_fsm_err),
-    // TODO(#384): Implement ECC protection for key slot, and connect the error signal here
-    .ecc_err_i(1'b0),
+    .ecc_err_i(ecc_error),
     // TODO(#384): Implement redundant check for state change
     .state_change_err_i(1'b0),
     // TODO(#384): Implement redundant check for (state, operation) pair
@@ -853,9 +1063,11 @@ module keymgr_dpe_ctrl
     .cnt_err_i(|cnt_err),
     .reseed_cnt_err_i,
     .sideload_fsm_err_i,
+    .slot_update_err_i(slot_update_err),
 
     .op_update_i(op_update),
     .op_done_i(op_done_o),
+    .op_ack_i(op_ack),
 
     .sync_err_o(sync_err),
     .async_err_o(),
@@ -931,6 +1143,14 @@ module keymgr_dpe_ctrl
   // The internal key must be an integer multiple of the entropy width
   `ASSERT_INIT(InternalKeyWidthMultipleOfEntropyWidth_A, InternalKeyWidth % EntropyWidth == 0)
 
+  // VerifyKeyWidth can only check up to a single key share
+  `ASSERT_INIT(VerifyKeyWidthFitsKey_A, VerifyKeyWidth <= InternalKeyWidth)
+
+  // The ECC data must encompass the overall size of the metadata and the width of the slot
+  // address.
+  `ASSERT_INIT(SecDecMetaNotCovered_A,
+      (NumInstHwSlotWidth + $bits(keymgr_dpe_metadata_slot_t)) <= SecDecMetaDataWidth)
+
   // The counters must never exceed the number of chunks and the number of slots.
   `ASSERT(CntFieldInRange_A, int'(cnt_field_sel) < EntropyRounds)
   `ASSERT(CntSlotInRange_A, int'(cnt_slot_sel) < NumInstHwSlot)
@@ -946,6 +1166,19 @@ module keymgr_dpe_ctrl
   // Whenever data enable asserts, it must be the case that there was a generate or
   // id operation
   `ASSERT(DataEn_A, data_hw_en_o | data_sw_en_o |-> gen_en_o & ~adv_en_o)
+
+  // The kmac digest is only consumed where it is planned:
+  // - At the end of an advance operation
+  // - By a generate operation
+  // - When the operation is aborted (the ctrl FSM no longer processes operations)
+  // - When the op FSM is in its error state
+  `ASSERT(KmacDigestConsumedPlanned_A,
+      kmac_digest_consumed_o |-> verify_kmac_digest ||
+                                 gen_req            ||
+                                 !op_req            ||
+                                 op_fsm_err)
+
+  `ASSERT(DstSlotBlanked_A, !slot_written_q |-> blank_dst_slot == '0)
 
   // Check that the FSM is linear and does not contain any loops
   `ASSERT_FPV_LINEAR_FSM(SecCmCFILinear_A, state_q, keymgr_dpe_working_state_e)
