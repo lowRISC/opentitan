@@ -307,6 +307,20 @@
       uvm_test_seq: cheriot_mem_sys_toggle_sweeps_vseq
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
     }
+    {
+      name: cheriot_mem_sys_latency
+      uvm_test_seq: cheriot_mem_sys_latency_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_trvk_backpressure
+      uvm_test_seq: cheriot_mem_sys_trvk_backpressure_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 1
+    }
   ]
 
   // List of regressions.
@@ -366,6 +380,13 @@
         "cheriot_mem_sys_reset"
         "cheriot_mem_sys_tbre_store_race"
         "cheriot_mem_sys_random_long"
+      ]
+    }
+    {
+      name: known_gaps
+      tests: [
+        "cheriot_mem_sys_latency"
+        "cheriot_mem_sys_trvk_backpressure"
       ]
     }
   ]

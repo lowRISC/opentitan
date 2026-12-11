@@ -38,6 +38,8 @@
 `include "cheriot_mem_sys_cmodel_random_vseq.sv"
 `include "cheriot_mem_sys_reset_vseq.sv"
 `include "cheriot_mem_sys_tbre_store_race_vseq.sv"
+`include "cheriot_mem_sys_latency_vseq.sv"
+`include "cheriot_mem_sys_trvk_backpressure_vseq.sv"
 `include "cheriot_mem_sys_wtrc_handoffs_vseq.sv"
 `include "cheriot_mem_sys_nvm_corners_vseq.sv"
 `include "cheriot_mem_sys_core_matrix_vseq.sv"
