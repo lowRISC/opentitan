@@ -276,6 +276,8 @@ enum module_ {
   X(kErrorDicePageCorrupted,          ERROR_(3, kModuleDice, kInvalidArgument)), \
   X(kErrorDiceKeymgrSlotInvalid,      ERROR_(4, kModuleDice, kFailedPrecondition)), \
   X(kErrorDiceMldsaSignMismatch,      ERROR_(5, kModuleDice, kInternal)), \
+  X(kErrorDiceMetaCorrupted,          ERROR_(6, kModuleDice, kInvalidArgument)), \
+  X(kErrorDiceCertSlotCorrupted,      ERROR_(7, kModuleDice, kInvalidArgument)), \
   \
   X(kErrorPwrmgrUnknownRequestSource, ERROR_(1, kModulePwrmgr, kInvalidArgument)), \
   X(kErrorPwrmgrInvalidRequestType,   ERROR_(2, kModulePwrmgr, kInvalidArgument)), \

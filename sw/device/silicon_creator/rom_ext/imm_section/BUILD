@@ -76,7 +76,7 @@ cc_library(
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/base:static_critical",
         "//sw/device/silicon_creator/lib/base:static_dice",
-        "//sw/device/silicon_creator/lib/cert:dice_chain",
+        "//sw/device/silicon_creator/lib/cert:dice_chain_api",
         "//sw/device/silicon_creator/lib/drivers:otbn",
         "//sw/device/silicon_creator/lib/drivers:otp",
         "//sw/device/silicon_creator/lib/drivers:retention_sram",
@@ -213,7 +213,10 @@ ld_library(
         deps = [
             ":main_lib",
             "//sw/device/lib/crt",
-        ] + variation_deps,
+        ] + ([
+            ":imm_mldsa87_otbn_desc_def",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app",
+        ] if variation_name == "dice_x509" else []) + variation_deps,
     )
     for variation_name, variation_deps in ROM_EXT_VARIATIONS.items()
     for slot in SLOTS

@@ -205,6 +205,7 @@ fn get_owner_page_test(
 
 fn load_owner_block(
     owner_block: Option<&Path>,
+    timeout: Duration,
     transport: &TransportWrapper,
 ) -> Result<OwnerBlock> {
     let mut input = Vec::new();
@@ -212,11 +213,8 @@ fn load_owner_block(
     match owner_block {
         None => {
             let uart = transport.uart("console")?;
-            let capture = UartConsole::wait_for(
-                &*uart,
-                r"(?msR)OWNER_PAGE_0: (.*?)\r\n",
-                Duration::from_secs(1),
-            )?;
+            let capture =
+                UartConsole::wait_for(&*uart, r"(?msR)OWNER_PAGE_0: (.*?)\r\n", timeout)?;
             if capture.len() < 2 {
                 return Err(anyhow!(
                     "OWNER_PAGE_0 base64 data not captured from console"
@@ -463,11 +461,13 @@ fn main() -> Result<()> {
                 )?;
             }
             RescueTestActions::GetOwnerPage => {
-                let owner_block = load_owner_block(opts.owner_block.as_deref(), &transport)?;
+                let owner_block =
+                    load_owner_block(opts.owner_block.as_deref(), opts.timeout, &transport)?;
                 get_owner_page_test(&owner_block, &rescue.params, &transport)?;
             }
             RescueTestActions::Disability => {
-                let mut owner_block = load_owner_block(opts.owner_block.as_deref(), &transport)?;
+                let mut owner_block =
+                    load_owner_block(opts.owner_block.as_deref(), opts.timeout, &transport)?;
                 disability_test(&mut owner_block, &rescue.params, &transport)?;
             }
         },
