@@ -37,7 +37,7 @@ if {!$IS_CDC_RUN} {
 set MAIN_TCK_PERIOD [expr $MAIN_TCK_TARGET_PERIOD*$MAIN_TCK_FACTOR]
 # For now we remove this as clock is, by default, ideal. Reset, we'll try w/o ideal_network.
 #set_ideal_network [get_pins ${MAIN_CLK_PIN}]
-#set_ideal_network [get_ports ${MAIN_RST_PIN}]
+#set_ideal_network [get_ports ${MAIN_RST_PINS}]
 
 create_clock -name MAIN_CLK -period ${MAIN_TCK_PERIOD} [get_pins ${MAIN_CLK_PIN}] -add
 set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks MAIN_CLK]
