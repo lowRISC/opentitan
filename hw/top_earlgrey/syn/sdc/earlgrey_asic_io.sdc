@@ -33,136 +33,62 @@ if {!$IS_CDC_RUN} {
 ##################
 # Pad attributes #
 ##################
-
-# SPI Slew Rate and Drive Strength Constraints
-
-#  SPI_HOST_D0
-set_case_analysis 0 u_padring/gen_mio_pads_0__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_0__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_0__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_0__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_HOST_D1
-set_case_analysis 0 u_padring/gen_mio_pads_1__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_1__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_1__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_1__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_HOST_D2
-set_case_analysis 0 u_padring/gen_mio_pads_2__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_2__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_2__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_2__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_HOST_D3
-set_case_analysis 0 u_padring/gen_mio_pads_3__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_3__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_3__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_3__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_HOST_CLK
-set_case_analysis 0 u_padring/gen_mio_pads_4__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_4__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_4__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 1 u_padring/gen_mio_pads_4__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-set_case_analysis 1 u_padring/gen_mio_pads_4__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE
-#  SPI_HOST_CS_L
-set_case_analysis 0 u_padring/gen_mio_pads_5__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_5__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_5__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 1 u_padring/gen_mio_pads_5__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-set_case_analysis 1 u_padring/gen_mio_pads_5__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE
-#  SPI_DEV_D0
-set_case_analysis 0 u_padring/gen_mio_pads_6__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_6__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_6__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_6__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_DEV_D1
-set_case_analysis 0 u_padring/gen_mio_pads_7__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_7__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_7__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_7__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_DEV_D2
-set_case_analysis 0 u_padring/gen_mio_pads_8__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_8__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_8__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_8__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_DEV_D3
-set_case_analysis 0 u_padring/gen_mio_pads_9__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_9__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_9__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 0 u_padring/gen_mio_pads_9__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_DEV_CLK
-set_case_analysis 0 u_padring/gen_mio_pads_10__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_10__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_10__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 1 u_padring/gen_mio_pads_10__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#  SPI_DEV_CS_L
-set_case_analysis 0 u_padring/gen_mio_pads_11__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_11__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_11__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 1 u_padring/gen_mio_pads_11__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#IOA7
-set_case_analysis 0 u_padring/gen_mio_pads_19__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_19__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_19__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-set_case_analysis 1 u_padring/gen_mio_pads_19__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/IS
-#IOB9, IOB10, IOB11, IOB12 - the I3C pads.
-foreach I3C_PAD {30 31 32 33} {
-  set I3C_PAD_MACRO u_padring/gen_mio_pads_${I3C_PAD}__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR
-  set_case_analysis 0 ${I3C_PAD_MACRO}/SR
-  set_case_analysis 1 ${I3C_PAD_MACRO}/DS0
-  set_case_analysis 1 ${I3C_PAD_MACRO}/DS1
-  set_case_analysis 1 ${I3C_PAD_MACRO}/IS
+# Pin the slew rate, drive strength and Schmitt trigger of the fast pads (SPI, I3C, IOA7, IOB0-6)
+# with set_case_analysis, so the pad timing arcs of these modes are used.
+#
+# Entries are {mio_pad slew_rate[0] drive_strength[0] drive_strength[1] schmitt_en oe}, - means
+# not constrained.
+set PAD_ATTR_CASES {
+  {0  0 1 1 0 -}
+  {1  0 1 1 0 -}
+  {2  0 1 1 0 -}
+  {3  0 1 1 0 -}
+  {4  0 1 1 1 1}
+  {5  0 1 1 1 1}
+  {6  0 1 1 0 -}
+  {7  0 1 1 0 -}
+  {8  0 1 1 0 -}
+  {9  0 1 1 0 -}
+  {10 0 1 1 1 -}
+  {11 0 1 1 1 -}
+  {19 0 1 1 1 -}
+  {21 0 1 1 - -}
+  {22 0 1 1 - -}
+  {23 0 1 1 - -}
+  {24 0 1 1 - -}
+  {25 0 1 1 - -}
+  {27 0 1 1 - -}
+  {30 0 1 1 1 -}
+  {31 0 1 1 1 -}
+  {32 0 1 1 1 -}
+  {33 0 1 1 1 -}
 }
-#IOB0
-set_case_analysis 0 u_padring/gen_mio_pads_21__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_21__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_21__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-#IOB1
-set_case_analysis 0 u_padring/gen_mio_pads_22__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_22__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_22__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-#IOB2
-set_case_analysis 0 u_padring/gen_mio_pads_23__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_23__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_23__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-#IOB3
-set_case_analysis 0 u_padring/gen_mio_pads_24__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_24__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_24__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-#IOB4
-set_case_analysis 0 u_padring/gen_mio_pads_25__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_25__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_25__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
-#IOB6
-set_case_analysis 0 u_padring/gen_mio_pads_27__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/SR
-set_case_analysis 1 u_padring/gen_mio_pads_27__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS0
-set_case_analysis 1 u_padring/gen_mio_pads_27__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/DS1
+# MioPadSpiHostD0-3 (0-3), MioPadSpiHostClk (4), MioPadSpiHostCsL (5), MioPadSpiDevD0-3 (6-9),
+# MioPadSpiDevClk (10), MioPadSpiDevCsL (11), MioPadIoa7 (19), MioPadIob0-4 (21-25),
+# MioPadIob6 (27), MioPadIob9-12 (30-33, I3C)
 
-# Approved by Ziv
-#  SPI_HOST_D0
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_0__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#  SPI_HOST_D1
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_1__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#  SPI_HOST_D2
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_2__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#  SPI_HOST_D3
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_3__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#  SPI_DEV_D0
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_6__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#  SPI_DEV_D1
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_7__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#  SPI_DEV_D2
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_8__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#  SPI_DEV_D3
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_9__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#IOB0
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_21__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#IOB1
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_22__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#IOB2
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_23__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#IOB3
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_24__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#IOB4
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_25__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
-#IOB6
-set_false_path -hold -fall_through [get_pins u_padring/gen_mio_pads_27__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE]
+# Pin the attributes of MIO pad `pad` (the fields of a PAD_ATTR_CASES entry), - leaves one free
+proc set_pad_attr {pad sr ds0 ds1 is oe} {
+  set PAD_MACRO "u_padring/gen_mio_pads_${pad}__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR"
+  foreach {value pin} [list ${sr}  SR \
+                            ${ds0} DS0 \
+                            ${ds1} DS1 \
+                            ${is}  IS \
+                            ${oe}  OE] {
+    if {${value} ne "-"} {
+      set_case_analysis ${value} "${PAD_MACRO}/${pin}"
+    }
+  }
+}
+
+foreach entry ${PAD_ATTR_CASES} {
+  lassign ${entry} pad sr ds0 ds1 is oe
+  set_pad_attr ${pad} ${sr} ${ds0} ${ds1} ${is} ${oe}
+}
+
+# Approved by Ziv: no hold check on the falling output enable of the SPI host and device data pads
+# and of the SPI_HOST1 pads (IOB0-4, IOB6).
+foreach pad {0 1 2 3 6 7 8 9 21 22 23 24 25 27} {
+  set_false_path -hold -fall_through [get_pins "u_padring/gen_mio_pads_${pad}__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE"]
+}
 puts "Done applying constraints for top level"

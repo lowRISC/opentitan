@@ -57,6 +57,7 @@ set_clock_uncertainty ${USB_CLOCK_UNCERTAINTY} [get_clocks USB_CLK]
 # real libs (i.e., not GTECH mode).
 if {$FOUNDRY_ROOT != ""} {
   set USB_TX ${USB_INSTANCE}/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx
+  set USB_PAD_MACRO_PINS "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*"
 
   # generic constraints to make sure all reg <-> pad paths have a constraint.
   # specific constraints to minimize skew are further below.
@@ -75,21 +76,16 @@ if {$FOUNDRY_ROOT != ""} {
 
   # output enable timing
   set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/u_oe_flop/${FLOP_PATH}/Q*] \
-                                 -to  [get_pins -hierarchical -filter "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*/OE"]
-  # dp output timing
-  # note that there is a path to the OE as well due to virtual open drain emulation in the pad wrapper (although it is likely not being used for USB).
-  set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/u_usb_dp_o_flop/${FLOP_PATH}/Q*] \
-                                 -to   [get_pins -hierarchical -filter "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*/OE"]
-  set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/u_usb_dp_o_flop/${FLOP_PATH}/Q*] \
-                                 -to  [get_pins -hierarchical -filter "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*/A"]
-
-  # dn output timing
-  # note that there is a path to the OE as well due to virtual open drain emulation in the pad wrapper (although it is likely not being used for USB).
-  set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/u_usb_dn_o_flop/${FLOP_PATH}/Q*] \
-                                 -to   [get_pins -hierarchical -filter "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*/OE"]
-  set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/u_usb_dn_o_flop/${FLOP_PATH}/Q*] \
-                                 -to  [get_pins -hierarchical -filter "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*/A"]
-
+                                 -to [get_pins -hierarchical -filter "${USB_PAD_MACRO_PINS}/OE"]
+  # dp and dn output timing
+  # note that there is a path to the OE as well due to virtual open drain emulation in the pad
+  # wrapper (although it is likely not being used for USB).
+  foreach flop {u_usb_dp_o_flop u_usb_dn_o_flop} {
+    foreach pin {OE A} {
+      set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/${flop}/${FLOP_PATH}/Q*] \
+                                     -to [get_pins -hierarchical -filter "${USB_PAD_MACRO_PINS}/${pin}"]
+    }
+  }
 
   # We reuse the same set_max_delay constraints as for the driver paths to stay on the safe side
   # (there is more skew budget on the receiver side according to the spec, but we shouldn't be using that
@@ -99,20 +95,16 @@ if {$FOUNDRY_ROOT != ""} {
   # For the former, the skew only matters up to the differential amplifier inputs.
   # For the latter, we need to constrain the skew up to the flop inputs.
 
-  # dp input timing to differential receiver
-  set_max_delay ${MAX_USB_DELAY} -from [get_ports USB_P]                                        \
-                                 -to [get_pins -leaf -filter {@pin_direction == in} -of_objects \
-                                        [get_nets -segments -of_objects                         \
-                                          [get_pins u_prim_usb_diff_rx/input_pi]]]
-
-  # dn input timing to differential receiver
-  set_max_delay ${MAX_USB_DELAY} -from [get_ports USB_N]                                        \
-                                 -to [get_pins -leaf -filter {@pin_direction == in} -of_objects \
-                                        [get_nets -segments -of_objects                         \
-                                          [get_pins u_prim_usb_diff_rx/input_ni]]]
+  # dp/dn input timing to the differential receiver: up to the leaf input pins on its pad nets.
+  foreach {port rx_pin} {USB_P input_pi USB_N input_ni} {
+    set_max_delay ${MAX_USB_DELAY} -from [get_ports ${port}] \
+                                   -to [get_pins -leaf -filter {@pin_direction == in} -of_objects \
+                                          [get_nets -segments -of_objects \
+                                            [get_pins u_prim_usb_diff_rx/${rx_pin}]]]
+  }
 
   # dp/dn input timing to regular regs
-  set_max_delay ${MAX_USB_DELAY} -from [get_pins -hierarchical -filter "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*/Y"] \
+  set_max_delay ${MAX_USB_DELAY} -from [get_pins -hierarchical -filter "${USB_PAD_MACRO_PINS}/Y"] \
                                  -to   [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/gen_generic_u_impl_generic/u_sync_1/${FLOP_PATH}/D]
 }
 
