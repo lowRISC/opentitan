@@ -214,4 +214,9 @@ module mbx_imbx #(
   // which ADDRESS_RANGE_VALID is written, so that cycle is excluded.
   `ASSERT(EmptyMbxNotBusy_A, mbx_empty & ~hostif_range_valid_write_i |-> ~sysif_status_busy_i)
 
+  // A SoC abort always reaches the firmware: unless a firmware-initiated reset happens on the same
+  // clock edge, it takes the inbox to the abort state.
+  `ASSERT(SocAbortReachesFw_A, sysif_control_abort_set_i & ~hostif_control_abort_clear_i |=>
+          mbx_sys_abort)
+
 endmodule

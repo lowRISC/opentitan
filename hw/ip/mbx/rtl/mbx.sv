@@ -217,9 +217,11 @@ module mbx
   logic sysif_read_data_read_valid, sysif_read_data_write_valid;
 
   // Combine error outputs of all modules and distribute back error to them to bring all
-  // modules to the error state if needed
+  // modules to the error state if needed. A SoC abort on the same clock edge overrules the
+  // error, which it would clear anyway, so that the firmware sees the abort.
   logic mbx_error_set;
-  assign mbx_error_set = hostif_control_error_set | imbx_overflow_error_set;
+  assign mbx_error_set = (hostif_control_error_set | imbx_overflow_error_set) &
+                         ~sysif_control_abort_set;
 
   mbx_sysif #(
     .CfgSramAddrWidth         ( CfgSramAddrWidth         ),
