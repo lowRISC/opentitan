@@ -224,6 +224,7 @@ ld_library(
     deps = [
         "//sw/device:info_sections",
         "//sw/device/lib/coverage:coverage_sections",
+        "//sw/device/silicon_creator/lib/base:imm_cdi0_handoff_sections",
         "//sw/device/silicon_creator/lib/base:static_critical_sections",
         "//sw/device/silicon_creator/lib/base:static_dice_sections",
     ],
@@ -303,6 +304,7 @@ cc_library(
             "//sw/device/silicon_creator/lib:shutdown",
             "//sw/device/silicon_creator/lib/base:boot_measurements",
             "//sw/device/silicon_creator/lib/base:chip",
+            "//sw/device/silicon_creator/lib/base:imm_cdi0_handoff",
             "//sw/device/silicon_creator/lib/base:sec_mmio",
             "//sw/device/silicon_creator/lib/base:static_critical",
             "//sw/device/silicon_creator/lib/base:static_dice",
