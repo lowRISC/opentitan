@@ -104,6 +104,13 @@ const sc_keymgr_dpe_ecc_key_t kDiceKeyCdi1 = {
     .required_keymgr_dpe_state = kScKeymgrDPEStateAvailable,
 };
 
+static_assert(kDiceKeyUdsSeedIdx == kNvmInfoFieldUdsKeySeedIdx,
+              "UDS seed index mismatch with nvm_info_field.h");
+static_assert(kDiceKeyCdi0SeedIdx == kNvmInfoFieldCdi0KeySeedIdx,
+              "CDI_0 seed index mismatch with nvm_info_field.h");
+static_assert(kDiceKeyCdi1SeedIdx == kNvmInfoFieldCdi1KeySeedIdx,
+              "CDI_1 seed index mismatch with nvm_info_field.h");
+
 sc_keymgr_dpe_diversification_t dice_key_diversifier_for_slot(
     const sc_keymgr_dpe_ecc_key_t *key, uint32_t slot) {
   HARDENED_CHECK_NE(key, NULL);

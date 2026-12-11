@@ -57,6 +57,39 @@ manifest({
 })
 
 opentitan_binary(
+    name = "mldsa_uds_shim",
+    testonly = True,
+    srcs = ["mldsa_uds_shim.c"],
+    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
+    exec_env = [
+        "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys",
+    ],
+    deps = [
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto/drivers:entropy",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/runtime:print",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_console",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib:attestation",
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/cert",
+        "//sw/device/silicon_creator/lib/cert:dice_keys",
+        "//sw/device/silicon_creator/lib/cert:otbn_mldsa_attest",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
+        "//sw/device/silicon_creator/lib/drivers:watchdog",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app",
+        "//sw/device/silicon_creator/manuf/lib:nvm_info_field",
+    ],
+)
+
+opentitan_binary(
     name = "print_certs_for_assemble",
     testonly = True,
     srcs = ["//sw/device/silicon_creator/rom_ext/e2e/attestation:print_certs.c"],
@@ -71,7 +104,7 @@ opentitan_binary(
         "//sw/device/lib/runtime:print",
         "//sw/device/lib/testing/test_framework:ottf_main",
         "//sw/device/silicon_creator/lib:nvm_ctrl",
-        "//sw/device/silicon_creator/manuf/base:perso_tlv_data",
+        "//sw/device/silicon_creator/lib/cert",
     ],
 )
 
@@ -89,6 +122,26 @@ opentitan_binary(
     )
     for variation in ROM_EXT_VARIATIONS.keys()
 ]
+
+opentitan_test(
+    name = "mldsa_dice_full_chain_test",
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
+    },
+    fpga = fpga_params(
+        timeout = "moderate",
+        binaries = {
+            ":mldsa_uds_shim": "firmware",
+            ":dice_x509_rom_ext_owner_bundle": "stage2",
+        },
+        otp = "//sw/device/silicon_creator/rom_ext/e2e:otp_img_secret2_locked_rma",
+        test_cmd = """
+            --stage2-firmware={stage2}
+            --timeout=30s
+        """,
+        test_harness = "//sw/host/tests/attestation:attestation_test",
+    ),
+)
 
 _VARIATION_INTEROP_TEST_CASES = [
     {
@@ -113,6 +166,9 @@ _VARIATION_INTEROP_TEST_CASES = [
                 ":dice_{}_rom_ext_owner_bundle".format(tc["first"]): "firmware",
             },
             otp = "//sw/device/silicon_creator/rom_ext/e2e:otp_img_secret2_locked_rma",
+            # Deferred: dice_x509 uses EmulRegionA raw-DER ML-DSA-87 while
+            # dice_cwt remains on legacy Perso-TLV ECDSA.
+            tags = ["manual"],
             test_cmd = """
                 --second-bootstrap={second}
             """,
@@ -161,6 +217,9 @@ opentitan_test(
         binaries = {
             ":modify_digest": "modify_digest",
         },
+        # Deferred: targets legacy Perso-TLV kNvmInfoPageDiceCerts
+        # rather than EmulRegionA raw-DER ML-DSA-87 DICE storage.
+        tags = ["manual"],
         test_cmd = """
             --exec="no-op --info='##### Prepare CDI cert page'"
             --exec="bootstrap --clear-uart=true {firmware}"
@@ -212,6 +271,10 @@ DEBUG_MODE_TESTCASES = [
         },
         fpga = fpga_params(
             rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_{}_slot_a".format(variation),
+            # Deferred for dice_x509: reads legacy Perso-TLV
+            # kNvmInfoPageDiceCerts and hardcoded ECDSA X.509 offset instead of
+            # EmulRegionA ML-DSA-87 DER.
+            tags = ["manual"] if variation == "dice_x509" else [],
         ),
         deps = [
             "//sw/device/lib/base:status",

@@ -221,7 +221,7 @@ static rom_error_t sc_otbn_cmd_finish(rom_error_t error) {
   abs_mmio_write32(otbn_base() + OTBN_INTR_STATE_REG_OFFSET, kIntrStateDone);
 
   // Error bits register should be 0 (no errors).
-  uint32_t err_bits = abs_mmio_read32(otbn_base() + OTBN_ERR_BITS_REG_OFFSET);
+  uint32_t err_bits = sc_otbn_err_bits_get();
   res ^= err_bits;
 
   // Status should be kScOtbnStatusIdle; OTBN can also issue a done interrupt
@@ -270,6 +270,10 @@ rom_error_t sc_otbn_execute(void) {
 
 uint32_t sc_otbn_instruction_count_get(void) {
   return abs_mmio_read32(otbn_base() + OTBN_INSN_CNT_REG_OFFSET);
+}
+
+uint32_t sc_otbn_err_bits_get(void) {
+  return abs_mmio_read32(otbn_base() + OTBN_ERR_BITS_REG_OFFSET);
 }
 
 rom_error_t sc_otbn_imem_sec_wipe(void) {

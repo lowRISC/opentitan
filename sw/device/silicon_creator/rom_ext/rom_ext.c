@@ -7,6 +7,7 @@
 #include "hw/top/dt/otp_ctrl.h"  // Generated.
 #include "sw/device/lib/arch/device.h"
 #include "sw/device/lib/base/csr.h"
+#include "sw/device/lib/base/hardened_memory.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/base/multibits.h"
@@ -15,6 +16,7 @@
 #include "sw/device/lib/runtime/hart.h"
 #include "sw/device/silicon_creator/lib/base/boot_measurements.h"
 #include "sw/device/silicon_creator/lib/base/chip.h"
+#include "sw/device/silicon_creator/lib/base/imm_cdi0_handoff.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
 #include "sw/device/silicon_creator/lib/base/util.h"
 #include "sw/device/silicon_creator/lib/boot_data.h"
@@ -30,6 +32,7 @@
 #include "sw/device/silicon_creator/lib/drivers/ibex.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
+#include "sw/device/silicon_creator/lib/drivers/otbn.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 #include "sw/device/silicon_creator/lib/drivers/retention_sram.h"
@@ -540,6 +543,15 @@ static void rom_ext_rescue_lockdown(boot_data_t *boot_data) {
   } else {
     HARDENED_TRAP();
   }
+  // Defensively wipe OTBN IMEM/DMEM and shred the CDI_0 RAM handoff buffer
+  // before entering rescue mode (`sc_keymgr_dpe_disable()` above already
+  // enables continuous clearing of all sideload slots).
+  if (sc_otbn_busy_wait_for_done() == kErrorOk &&
+      sc_otbn_dmem_sec_wipe() == kErrorOk) {
+    OT_DISCARD(sc_otbn_imem_sec_wipe());
+  }
+  hardened_memshred((uint32_t *)&imm_cdi0_handoff,
+                    sizeof(imm_cdi0_handoff) / sizeof(uint32_t));
   // Lock out OTP.
   otp_creator_sw_cfg_lockdown();
   // Lock the ePMP so it cannot be changed.
