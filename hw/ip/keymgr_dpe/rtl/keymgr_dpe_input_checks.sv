@@ -12,6 +12,8 @@ module keymgr_dpe_input_checks import keymgr_dpe_pkg::*; #(
   parameter bit          KmacEnMasking      = 1'b1,
   parameter int unsigned NumRomDigestInputs = 1
 ) (
+  input logic clk_i,
+  input logic rst_ni,
   input rom_ctrl_pkg::keymgr_data_t [NumRomDigestInputs-1:0] rom_digest_i,
   input logic [KeyVersionWidth-1:0] cur_max_key_version_i,
   input internal_key_t key_i,
@@ -101,7 +103,7 @@ module keymgr_dpe_input_checks import keymgr_dpe_pkg::*; #(
 
   localparam int KeyShares = KmacEnMasking ? Shares : 1;
   logic [KeyShares-1:0][MaxWidth-1:0] key_padded;
-  logic [KeyShares-1:0] key_chk;
+  logic [KeyShares-1:0] key_chk_d, key_chk_q;
 
   for (genvar i = 0; i < KeyShares; i++) begin : gen_key_chk
     prim_msb_extend #(
@@ -112,10 +114,19 @@ module keymgr_dpe_input_checks import keymgr_dpe_pkg::*; #(
       .out_o(key_padded[i])
     );
 
-    assign key_chk[i] = valid_chk(key_padded[i]);
+    assign key_chk_d[i] = valid_chk(key_padded[i]);
   end
 
-  assign key_vld_o = &key_chk;
+  // To limit SCA leakage the valid bit of each share is flopped separately
+  // and only combined afterwards.
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      key_chk_q <= '0;
+    end else begin
+      key_chk_q <= key_chk_d;
+    end
+  end
+  assign key_vld_o = &key_chk_q;
 
   logic [NumRomDigestInputs-1:0][MaxWidth-1:0] rom_digest_padded;
 
