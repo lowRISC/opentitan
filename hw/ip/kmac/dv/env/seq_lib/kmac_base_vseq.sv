@@ -124,6 +124,10 @@ class kmac_base_vseq extends cip_base_vseq #(
 
   bit do_kmac_init = 1'b1;
 
+  // Let this vseq end with a fatal alert, after which only a reset makes the DUT usable again.
+  // kmac_stress_all_vseq clears it on the vseqs it runs one after the other.
+  bit can_end_with_fatal_alert = 1'b1;
+
   // constrain xof_en to 0 if not in kmac mode
   constraint xof_en_c {
     (!kmac_en) -> (xof_en == 1'b0);
@@ -276,6 +280,27 @@ class kmac_base_vseq extends cip_base_vseq #(
     super.dut_init();
     if (do_kmac_init) kmac_init();
   endtask
+
+  virtual task apply_reset(string kind = "HARD");
+    clear_sha3_mubi_fault();
+    super.apply_reset(kind);
+  endtask : apply_reset
+
+  virtual task apply_resets_concurrently(int reset_duration_ps = 0);
+    clear_sha3_mubi_fault();
+    super.apply_resets_concurrently(reset_duration_ps);
+  endtask : apply_resets_concurrently
+
+  // Remove the MuBi fault of kmac_mubi_vseq before a reset. It would otherwise outlive the reset
+  // and raise a SHA3 error as soon as the KMAC leaves reset. Both signals are MuBi4False there.
+  function void clear_sha3_mubi_fault();
+    if (cfg.sha3_mubi_fault_deposited) begin
+      `DV_CHECK_FATAL(uvm_hdl_deposit(SHA3_DONE_PATH, prim_mubi_pkg::MuBi4False))
+      `DV_CHECK_FATAL(uvm_hdl_deposit(SHA3_ABSORBED_PATH, prim_mubi_pkg::MuBi4False))
+      cfg.sha3_mubi_fault_deposited = 0;
+      cfg.expect_sha3_sw_ctrl_err = 0;
+    end
+  endfunction : clear_sha3_mubi_fault
 
   virtual task kmac_vif_init();
     // Any value that is not `lc_ctrl_pkg::On` is considered `lc_ctrl_pkg::Off`.
@@ -930,6 +955,15 @@ class kmac_base_vseq extends cip_base_vseq #(
     end
   endtask
 
+  // Check that STATUS shows the terminal error state, which a life cycle escalation and a local
+  // fatal alert both cause
+  virtual task check_terminal_error_status();
+    csr_rd_check(.ptr(ral.status.alert_fatal_fault), .compare_value(1'b1));
+    csr_rd_check(.ptr(ral.status.sha3_idle), .compare_value(1'b0));
+    // ICEBOX(#10804): confirm with designer if we need an error code here.
+    // csr_rd_check(.ptr(ral.err_code), .compare_value(?));
+  endtask : check_terminal_error_status
+
   // This task checks after a local or global escalation, the KMAC is locked and cannot process any
   // more kmac SW operation.
   virtual task kmac_sw_lock_check();
@@ -958,14 +992,12 @@ class kmac_base_vseq extends cip_base_vseq #(
       `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(msg, msg.size() inside {[1:100]};)
       fork begin
         automatic kmac_app_e kmac_app_mode = mode;
-        fork
-          send_kmac_app_req(kmac_app_mode);
-          wait (cfg.under_reset);
-        join_any
-        p_sequencer.kmac_app_sequencer_h[kmac_app_mode].stop_sequences();
-        disable fork;
-        `DV_CHECK_EQ_FATAL(cfg.under_reset, 1,
-            $sformatf("App interface %0s should not response during fatal error", mode.name))
+        // In reset the driver returns each item at once, so the host sequence returns out of reset
+        // only if the interface accepted the whole message
+        send_kmac_app_req(kmac_app_mode);
+        `DV_CHECK_EQ_FATAL(cfg.m_kmac_app_agent_cfg[kmac_app_mode].in_reset, 1,
+            $sformatf("App interface %0s accepted a whole message after a fatal error",
+                      kmac_app_mode.name()))
       end join_none
        // Add #0 to ensure that this thread starts executing before any subsequent call
       #0;
