@@ -8,6 +8,8 @@ interface keymgr_dpe_if(input clk, input rst_n);
   import uvm_pkg::*;
   import keymgr_dpe_env_pkg::*;
 
+  import cip_base_pkg::EDN_DATA_WIDTH;
+
   // Represents the keymgr_dpe sideload state for each sideload interface.
   //
   // The initial status is SideLoadNotAvail. After the sideload key is generated, it becomes
@@ -39,8 +41,12 @@ interface keymgr_dpe_if(input clk, input rst_n);
   wire kmac_pkg::app_req_t kmac_data_req;
   wire kmac_pkg::app_rsp_t kmac_data_rsp;
 
+  // Connect to the OTBN HKDF request/response interface.
+  wire kmac_pkg::app_req_t otbn_req;
+  wire kmac_pkg::app_rsp_t otbn_rsp;
+
   // connect EDN for assertion check
-  wire edn_clk, edn_rst_n, edn_req, edn_ack;
+  wire edn_req, edn_ack;
 
   // connect to PRNG to track PRNG updates for EDN assertion
   wire lfsr_en;
@@ -105,9 +111,31 @@ interface keymgr_dpe_if(input clk, input rst_n);
 
   int edn_tolerance_upd = 20;
 
+  // Instantiate the EDN clock/reset interface and the req/ack interface, and register them in the
+  // config DB.
+  `DV_EDN_IF_CONNECT
+
+  assign edn_req = edn_if[0].req;
+  assign edn_ack = edn_if[0].ack;
+
   // assigned from the keymgr_dpe.keymgr_dpe_ctrl.key_slots_q signal, which should hold the
   // current value of the keyslots in the dut.
   keymgr_dpe_pkg::keymgr_dpe_slot_t [DvNumInstHwSlot-1:0] internal_key_slots;
+
+  // KMAC app's req/rsp interface. The request carries the message used in the key derivation
+  // function by KMAC. The response carries the derived child key.
+  kmac_app_if u_kmac_app_if (.clk_i(clk), .rst_ni(rst_n), .req(kmac_data_req), .rsp(kmac_data_rsp));
+
+  // OTBN app's req/rsp interface. The request carries the message used in the HMAC-based key
+  // derivation function run by OTBN firmware. The response carries the derived child key.
+  //
+  // For now, instantiate the KMAC interface in place of the OTBN one until we get a new HKDF agent
+  // (tracked in #32188).
+  kmac_app_if u_otbn_app_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
+
+  // No agent drives u_otbn_app_if yet, so otbn_rsp would float. Tie it to its default value until
+  // the HKDF agent exists in keymgr_dpe_env.
+  assign otbn_rsp = kmac_pkg::APP_RSP_DEFAULT;
 
   task automatic init(bit rand_otp_key, bit invalid_otp_key, bit rand_secondary_root_key,
                       bit invalid_secondary_root_key, bit rand_field_entropy,
@@ -510,9 +538,9 @@ interface keymgr_dpe_if(input clk, input rst_n);
         `DV_CHECK_STD_RANDOMIZE_FATAL(invalid_kmac_rsp, , msg_id)
         // set rsp_valid to 1, force the other fields to a random value to avoid X propagation
         invalid_kmac_rsp.rsp_valid = 1;
-        force tb.kmac_if.rsp = invalid_kmac_rsp;
+        force u_kmac_app_if.rsp = invalid_kmac_rsp;
         @(negedge clk);
-        release tb.kmac_if.rsp;
+        release u_kmac_app_if.rsp;
       end
       FaultSideloadNotConsistent: begin
         pre_sideload_valids = tb.dut.u_sideload_ctrl.valids;
