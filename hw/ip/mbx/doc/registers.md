@@ -429,7 +429,9 @@ When Set, this bit indicates that there has been an internal error associated wi
 The transition of this bit from Clear to Set is an interrupt-triggering event.
 
 ### SOC_STATUS . doe_intr_status
-This bit is set when an interrupt event occurs. Writing a value of 1 to this bit clears the status bit.
+This bit is set when an interrupt event occurs.
+Writing a value of 1 to this bit clears it, also when an event occurs on the same clock edge.
+An interrupt handler therefore writes 1 to this bit before it reads ready, error and doe_async_msg_status, and handles every one of them that is set.
 
 ### SOC_STATUS . busy
 When Set, this bit indicates the DOE instance is temporarily unable to receive a new data object through the DOE Write Data Mailbox register.
