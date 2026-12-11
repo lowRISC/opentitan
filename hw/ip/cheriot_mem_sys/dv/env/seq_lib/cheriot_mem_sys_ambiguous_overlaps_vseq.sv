@@ -30,21 +30,22 @@ class cheriot_mem_sys_ambiguous_overlaps_vseq extends cheriot_mem_sys_feature_vs
     do_reset();
     restore_rsp_delay(m_meta_seq);
     for (int sealing = 0; sealing < 2; sealing++) begin
-      for (int after_lower = 0; after_lower < 2; after_lower++) begin
+      // Observe W0 presented, W0 accepted, or W1 accepted on the external port.
+      for (int window = 0; window < 3; window++) begin
         cheriot_on();
         make_kind_cap(MainSramBase, sealing ? CapSealing : CapMemRw, 0, w0, w1);
         core_store_cap(g, w0, w1, 1);
         wait_quiet();
         set_rsp_delay(m_tbre_h_seq, 50, 50);
-        set_a_ready_delay(cfg.m_tbre_h_agent_cfg, after_lower ? 50 : 1000, after_lower ? 50 : 1000);
+        set_a_ready_delay(cfg.m_tbre_h_agent_cfg, window ? 50 : 1000, window ? 50 : 1000);
         fork
           tbre_sweep(g, 1, 0);
           begin
             // Observer armed before START, since the first read may precede its ack.
             do @(cfg.m_tbre_h_agent_cfg.vif.mon_cb);
             while (!(cfg.m_tbre_h_agent_cfg.vif.mon_cb.h2d.a_valid &&
-                     cfg.m_tbre_h_agent_cfg.vif.mon_cb.h2d.a_address == g &&
-                     (!after_lower || cfg.m_tbre_h_agent_cfg.vif.mon_cb.d2h.a_ready)));
+                     cfg.m_tbre_h_agent_cfg.vif.mon_cb.h2d.a_address == g + (window == 2 ? 4 : 0) &&
+                     (window == 0 || cfg.m_tbre_h_agent_cfg.vif.mon_cb.d2h.a_ready)));
             core_access(core_item(tlul_pkg::PutFullData, g + 4, .data(w1), .tag(1)));
           end
         join
