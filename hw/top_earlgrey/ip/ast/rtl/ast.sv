@@ -60,7 +60,7 @@ module ast (
   input main_env_iso_en_i,                    // Enveloped ISOlation ENable for MAIN
 
   // power down monitor logic - flash/otp related
-  output logic flash_power_down_h_o,          // Flash Power Down
+  output logic rram_power_down_h_o,           // RRAM Power Down
   output logic flash_power_ready_h_o,         // Flash Power Ready
   input [1:0] otp_power_seq_i,                // MMR0,24 in (VDD)
   output logic [1:0] otp_power_seq_h_o,       // MMR0,24 masked by PDM, out (VCC)
@@ -296,7 +296,7 @@ ast_part_secondary #(
   .io_pwr_st_o             ( ), // Unused
   .pwrmgr_i                ( pwrmgr_req ),
   .pwrmgr_o                ( pwrmgr_rsp ),
-  .flash_power_down_h_o    ( flash_power_down_h_o ),
+  .rram_power_down_h_o     ( rram_power_down_h_o ),
   .flash_power_ready_h_o   ( flash_power_ready_h_o ),
   .otp_power_seq_i         ( otp_power_seq_i ),
   .otp_power_seq_h_o       ( otp_power_seq_h_o ),

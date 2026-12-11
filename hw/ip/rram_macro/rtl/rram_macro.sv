@@ -33,7 +33,9 @@ module rram_macro #(
   input logic                  scan_en_i,
   input logic                  scan_rst_ni,
   inout wire                   rram_analog_io,
-  output logic                 rram_analog_pd_en_o
+  output logic                 rram_analog_pd_en_o,
+  // Power sequencing from the AST
+  input logic                  rram_power_down_h_i
 );
 
   import rram_macro_reg_pkg::*;
@@ -152,6 +154,10 @@ module rram_macro #(
 
   assign rram_macro_o.fatal_err = intg_err | fsm_err;
   assign rram_macro_o.recov_err = 1'b0;
+
+  // The open-source model does not model the RRAM power sequencing.
+  logic unused_rram_power_down_h;
+  assign unused_rram_power_down_h = rram_power_down_h_i;
 
   /////////////////////////////////////
   // open-source RRAM implementation //

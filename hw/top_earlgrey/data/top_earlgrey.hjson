@@ -1300,6 +1300,7 @@
   inter_module: {
     'connect': {
       // AST connections
+      'ast.rram_power_down_h'   : ['rram_macro.rram_power_down_h'],
       'ast.adc'                 : ['adc_ctrl.adc'],
       // Requires a manual connection of sense signals as clks/rsts are also defined as external.
       'ast.sns_clks.primary'    : ['clkmgr.clocks'],

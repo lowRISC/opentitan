@@ -67,8 +67,11 @@ immediately negated. In addition, SYS clock, IO clock and USB clock are
 stopped. This means that negation of the VCC supply always triggers the
 flash brown-out (BOR) protection circuitry.
 
-When entering deep-sleep mode, 'flash_power_down_h_o' is
+When entering deep-sleep mode, 'rram_power_down_h_o' is
 asserted before negating VCMAIN until VCMAIN is back up.
+It powers down the RRAM macro.
+It is also asserted on VCC power-down detection.
+At power-up, it stays asserted until VCMAIN is stable.
 
 ## Resets
 
