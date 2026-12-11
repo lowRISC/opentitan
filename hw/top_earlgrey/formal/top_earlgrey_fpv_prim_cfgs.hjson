@@ -17,6 +17,15 @@
 
   use_cfgs: [
              {
+               name: otbn_mai_fpv
+               dut: otbn_mai_tb
+               fusesoc_core: lowrisc:fpv:otbn_mai_fpv
+               import_cfgs: ["{proj_root}/hw/formal/tools/dvsim/common_fpv_cfg.hjson"]
+               rel_path: "hw/ip/otbn/{sub_flow}/{tool}"
+               cov: true
+             }
+
+             {
               name: alert_handler_esc_timer_fpv
               dut: alert_handler_esc_timer_tb
               fusesoc_core: lowrisc:earlgrey_fpv:alert_handler_esc_timer_fpv
