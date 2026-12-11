@@ -2637,7 +2637,7 @@
         rst_esc_ni:
         {
           name: lc_io
-          domain: Aon
+          domain: Main
         }
         rst_slow_ni:
         {
