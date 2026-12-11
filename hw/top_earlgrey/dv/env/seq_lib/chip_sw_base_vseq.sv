@@ -898,8 +898,11 @@ class chip_sw_base_vseq extends chip_base_vseq;
   virtual task wait_lc_status(lc_ctrl_status_e expect_status, int max_attempt = 5000);
     int i;
 
-    // Make sure the DUT power-on sequence has got far enough for this to work at all.
-    wait_lc_ctrl_jtag_connection(100000);
+    // Make sure the DUT power-on sequence has got far enough for this to work at all. Right after a
+    // power-on reset, the TAP straps are only sampled once the power manager has turned on main
+    // power and the clocks (about 0.55 ms in simulation) and OTP and LC init are done (OTP init
+    // alone takes about 0.8 ms), so allow about 3 ms of the 100 MHz main clock.
+    wait_lc_ctrl_jtag_connection(300_000);
 
     for (i = 0; i < max_attempt; i++) begin
       bit [TL_DW-1:0] status_val;
