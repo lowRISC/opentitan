@@ -16,9 +16,13 @@ class cheriot_mem_sys_mode_gating_vseq extends cheriot_mem_sys_feature_vseq;
       for (int unsigned i = 0; i < 8; i++) core_load_cap(MainSramBase + 8 * i, t);
       core_store_cap(MainSramBase + 8 * 8, w0, w1, 1'b1);  // sets no tag
       core_store(MainSramBase + 8, 2, 32'h1, e);           // clears no tag
-      bitmap_access(WindowPort, tlul_pkg::Get, MetaRevbmBase, .rsp(rsp));
-      bitmap_access(WindowPort, tlul_pkg::PutFullData, MetaRevbmBase + 4, .data(32'h1), .rsp(rsp));
-      bitmap_access(CorePort, tlul_pkg::Get, MetaRevbmBase, .rsp(rsp));
+      for (int i = 0; i < 2; i++) begin
+        bitmap_port_e port = bitmap_port_e'(i);
+        bitmap_access(port, tlul_pkg::Get, MetaRevbmBase, .rsp(rsp));
+        `DV_CHECK_EQ(rsp.d_error, 1'b1, $sformatf("ePMP bitmap read on %s", port.name()))
+        bitmap_access(port, tlul_pkg::PutFullData, MetaRevbmBase + 4, .data(32'h1), .rsp(rsp));
+        `DV_CHECK_EQ(rsp.d_error, 1'b1, $sformatf("ePMP bitmap write on %s", port.name()))
+      end
       tbre_sweep(MainSramBase, 16);                        // ignored
       wait_quiet();
       wait_cycles(50);
