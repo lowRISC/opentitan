@@ -313,6 +313,8 @@
             message, and the test fails if the error never came.
             '''
       stage: V2
+      // Planned registrations awaiting implementation on this branch.
+      // cheriot_mem_sys_trvk_fault_corrupt_trvk
       tests: ["cheriot_mem_sys_cap_load_hint_corrupt_load_tag",
               "cheriot_mem_sys_cap_load_hint_corrupt_sticky_tag",
               "cheriot_mem_sys_tbre_sweep_corrupt_sweep",
@@ -322,7 +324,6 @@
               "cheriot_mem_sys_tbre_store_race_corrupt_race",
               "cheriot_mem_sys_tbre_epoch_corrupt_epoch",
               "cheriot_mem_sys_latency_corrupt_latency",
-              "cheriot_mem_sys_trvk_fault_corrupt_trvk",
               "cheriot_mem_sys_trvk_backpressure_corrupt_backpressure",
               "cheriot_mem_sys_cmodel_random_inject_fail"]
     }

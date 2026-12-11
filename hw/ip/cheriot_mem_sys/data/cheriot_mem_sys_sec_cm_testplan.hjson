@@ -34,9 +34,11 @@
             raise `fatal_fault`. End-to-end protection also relies on LOGIC.SHADOW.
             '''
       stage: V2S
+      // Planned registrations awaiting implementation on this branch.
+      // cheriot_mem_sys_err_cmd_intg
       tests: ["cheriot_mem_sys_tl_intg_err", "cheriot_mem_sys_nvm_cap_store",
               "cheriot_mem_sys_err_meta_intg", "cheriot_mem_sys_err_tbre_read",
-              "cheriot_mem_sys_err_tbre_revbm", "cheriot_mem_sys_err_cmd_intg"]
+              "cheriot_mem_sys_err_tbre_revbm"]
     }
     {
       name: sec_cm_logic_shadow
@@ -59,10 +61,15 @@
       stage: V2S
       // The chip-level testpoint chip_sw_cheriot_mem_sys_lockstep_glitch is to cover this with
       // traffic on every port.
-      tests: ["cheriot_mem_sys_trvk_fault_verdict", "cheriot_mem_sys_trvk_fault_tag_out",
-              "cheriot_mem_sys_trvk_fault_bit_select", "cheriot_mem_sys_trvk_fault_req_required",
-              "cheriot_mem_sys_trvk_fault_out_of_range", "cheriot_mem_sys_trvk_fault_sealing",
-              "cheriot_mem_sys_trvk_fault_align"]
+      // Planned registrations awaiting implementation on this branch.
+      // cheriot_mem_sys_trvk_fault_verdict
+      // cheriot_mem_sys_trvk_fault_tag_out
+      // cheriot_mem_sys_trvk_fault_bit_select
+      // cheriot_mem_sys_trvk_fault_req_required
+      // cheriot_mem_sys_trvk_fault_out_of_range
+      // cheriot_mem_sys_trvk_fault_sealing
+      // cheriot_mem_sys_trvk_fault_align
+      tests: []
     }
     {
       name: sec_cm_tbre_config_shadow
@@ -103,7 +110,9 @@
             '''
       stage: V2S
       // The chip-level testpoint chip_sw_cheriot_cored_tag_mubi covers the same at the top level.
-      tests: ["cheriot_mem_sys_cored_tag_mubi"]
+      // Planned registrations awaiting implementation on this branch.
+      // cheriot_mem_sys_cored_tag_mubi
+      tests: []
     }
     {
       name: sec_cm_cheriot_enable_ctrl_redun
