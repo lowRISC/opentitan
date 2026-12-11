@@ -324,10 +324,7 @@ class BEQ(OTBNInsn):
 
         tgt_pc = self.offset & ((1 << 32) - 1)
         if val1 == val2:
-            if not state.is_pc_valid(tgt_pc):
-                state.stop_at_end_of_cycle(ErrBits.BAD_INSN_ADDR)
-            else:
-                state.set_next_pc(tgt_pc)
+            state.set_next_pc(tgt_pc)
 
 
 class BNE(OTBNInsn):
@@ -351,10 +348,7 @@ class BNE(OTBNInsn):
 
         tgt_pc = self.offset & ((1 << 32) - 1)
         if val1 != val2:
-            if not state.is_pc_valid(tgt_pc):
-                state.stop_at_end_of_cycle(ErrBits.BAD_INSN_ADDR)
-            else:
-                state.set_next_pc(tgt_pc)
+            state.set_next_pc(tgt_pc)
 
 
 class JAL(OTBNInsn):
@@ -373,10 +367,7 @@ class JAL(OTBNInsn):
         state.gprs.get_reg(self.grd).write_unsigned(link_pc)
 
         next_pc = self.offset & mask32
-        if not state.is_pc_valid(next_pc):
-            state.stop_at_end_of_cycle(ErrBits.BAD_INSN_ADDR)
-        else:
-            state.set_next_pc(next_pc)
+        state.set_next_pc(next_pc)
 
 
 class JALR(OTBNInsn):
@@ -402,10 +393,7 @@ class JALR(OTBNInsn):
         state.gprs.get_reg(self.grd).write_unsigned(link_pc)
 
         next_pc = (val1 + self.offset) & mask32
-        if not state.is_pc_valid(next_pc):
-            state.stop_at_end_of_cycle(ErrBits.BAD_INSN_ADDR)
-        else:
-            state.set_next_pc(next_pc)
+        state.set_next_pc(next_pc)
 
 
 class CSRRS(OTBNInsn):
