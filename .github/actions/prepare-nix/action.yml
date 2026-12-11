@@ -37,11 +37,32 @@ runs:
           http-connections = 50
           max-substitution-jobs = 32
 
+    # nix-installer-action installs whatever its `stable` channel currently
+    # points at, so the Nix version can change without any change in this
+    # repository. The cache holds a copy of the store database as well as the
+    # store paths, and cache-nix-action merges that copy into the database the
+    # fresh install created. The merge fails if the two Nix versions use
+    # different database schemas, so the cache key has to include the version.
+    - name: Get the Nix version
+      id: nix-version
+      shell: bash
+      run: |
+        # e.g. "nix (Determinate Nix 3.x.y) 2.x.y" -> "nix-Determinate-Nix-3.x.y-2.x.y"
+        version="$(nix --version | head -n1 | tr -cs 'A-Za-z0-9.' '-' | sed 's/-*$//')"
+        echo "Nix version for the store cache key: $version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
     # The devShell closure only changes when flake.lock or flake.nix does, so
     # keep it in the Actions cache instead of re-fetching it in every job that
     # uses the shell: the lint categories and the jobs that need Verilator.
     # The cache key still says "lint" because that is what first used it;
     # renaming it would throw the cache away for one run.
+    #
+    # The restore prefix includes the Nix version too: falling back to a store
+    # saved by a different Nix would reach the same database merge and fail in
+    # the same way. When the version changes, jobs find nothing to restore and
+    # fetch the closure from the substituters until the nix-cache workflow
+    # saves an entry for the new version.
     #
     # Only master writes to the cache. GitHub scopes an entry created on a branch
     # to that branch, so one written by a PR is invisible to every other PR,
@@ -54,8 +75,8 @@ runs:
     - name: Restore the Nix store
       uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
       with:
-        primary-key: nix-lint-${{ runner.os }}-${{ hashFiles('flake.lock', 'flake.nix') }}
-        restore-prefixes-first-match: nix-lint-${{ runner.os }}-
+        primary-key: nix-lint-${{ runner.os }}-${{ steps.nix-version.outputs.version }}-${{ hashFiles('flake.lock', 'flake.nix') }}
+        restore-prefixes-first-match: nix-lint-${{ runner.os }}-${{ steps.nix-version.outputs.version }}-
         save: ${{ inputs.save-store == 'true' && github.ref == 'refs/heads/master' }}
 
     # Build the lint environment here. If we don't, the first `nix run .#lint`
