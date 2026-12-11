@@ -27,6 +27,13 @@ extern uint32_t nvm_ecc_exc_handler_en;
 /**
  * Performs once-per-boot initialization of ROM modules and peripherals.
  *
+ * Initializes the sec_mmio context, discarding any sec_mmio state registered
+ * before this call: `sec_mmio_init()` resets the global
+ * `sec_mmio_ctx.check_count` (sw/device/silicon_creator/lib/base/sec_mmio.c)
+ * to 0 regardless of its value on entry. On success, leaves
+ * `check_count == 2` (one internal `sec_mmio_check_values()` +
+ * `sec_mmio_check_counters()` pair).
+ *
  * @param ctx[in,out] The ROM context.
  * @return Result of the operation.
  */
