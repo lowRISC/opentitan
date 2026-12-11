@@ -55,11 +55,13 @@ filesets:
       - seq_lib/cheriot_mem_sys_tbre_snoop_window_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_epoch_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_intr_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_alert_test_reg_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_err_data_path_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_err_meta_intg_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_err_tag_path_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_err_tbre_read_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_err_tbre_revbm_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_reset_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_store_race_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_wtrc_handoffs_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_nvm_corners_vseq.sv: {is_include_file: true}
@@ -67,6 +69,7 @@ filesets:
       - seq_lib/cheriot_mem_sys_bitmap_boundaries_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_ambiguous_overlaps_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_invalidation_error_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_csr_byte_enable_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:
