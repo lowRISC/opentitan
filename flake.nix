@@ -82,9 +82,26 @@
           # Declares build systems for the sdist-only stragglers (crcmod, ...).
           # Inert for deps that resolve to a prebuilt wheel above.
           (lowrisc-nix.lib.pyprojectOverrides {inherit pkgs;})
+          # cocotbext-i3c (the `cocotb` extra) is a GitHub source archive.
+          (final: prev: {
+            cocotbext-i3c = prev.cocotbext-i3c.overrideAttrs (old: {
+              nativeBuildInputs =
+                old.nativeBuildInputs
+                ++ final.resolveBuildSystem {
+                  setuptools = [];
+                  setuptools-scm = [];
+                };
+            });
+          })
         ]
       );
       pythonEnv = pythonSet.mkVirtualEnv "opentitan-env" workspace.deps.default;
+      # The same environment plus the `cocotb` extra, for the cocotb I3C bench
+      # (hw/ip/i3c/dv/cocotb). Kept out of pythonEnv so the eda/elab shells and
+      # CI are unaffected.
+      i3cCocotbPythonEnv =
+        pythonSet.mkVirtualEnv "opentitan-i3c-cocotb-env"
+        (workspace.deps.default // {opentitan = ["cocotb"];});
 
       lrPkgs = lowrisc-nix.packages.${system};
 
@@ -105,7 +122,7 @@
       # make, autotools, curl, ncurses, ...). extraPkgs adds the OpenTitan tools
       # on top, including everything the lint `bazel` category needs to build
       # host tools such as opentitantool from source.
-      # Packages shared by both devshells.
+      # Packages shared by all devshells.
       edaPkgs = with pkgs; [
         # Pinned via lowrisc-nix rather than nixpkgs directly, so a future
         # nixpkgs bump can't silently drift the devshell's tool versions.
@@ -143,7 +160,7 @@
         nixpkgs-yosys.legacyPackages.${system}.yosys
       ];
 
-      # Shell args shared by both devshells.
+      # Shell args shared by all devshells.
       edaShellArgs = {
         inherit pkgs;
         tools = builtins.fromJSON (builtins.readFile ./tool_data.json);
@@ -169,11 +186,18 @@
           export IHP_PDK_ROOT=${ihp-pdk}/ihp-sg13cmos5l
         '';
       });
+
+      # The eda shell with i3cCocotbPythonEnv in place of pythonEnv.
+      eda-i3c-cocotb = lowrisc-nix.lib.mkEdaShell (edaShellArgs // {
+        name = "opentitan-eda-i3c-cocotb";
+        extraPkgs = edaPkgs;
+        extraDeps = [i3cCocotbPythonEnv];
+      });
     in {
       packages.pythonEnv = pythonEnv;
 
       devShells = {
-        inherit eda elab;
+        inherit eda elab eda-i3c-cocotb;
         default = eda;
       };
 
@@ -184,6 +208,7 @@
       apps = {
         eda = eda.app;
         elab = elab.app;
+        eda-i3c-cocotb = eda-i3c-cocotb.app;
         default = eda.app;
 
         # Lint: run the categorized lint flow (ci/lint/run.sh) in the *same*
