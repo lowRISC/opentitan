@@ -46,12 +46,42 @@
   uvm_test: cheriot_mem_sys_base_test
   uvm_test_seq: cheriot_mem_sys_base_vseq
 
+  build_modes: [{name: "cms_map", build_opts: ["+define+CHERIOT_MEM_SYS_CMS_MAP"]}]
+
   // List of test specifications.
   tests: [
     {
       name: cheriot_mem_sys_smoke
       uvm_test_seq: cheriot_mem_sys_smoke_vseq
       run_opts: ["+cms_check_epmp_smoke"]
+    }
+    {
+      name: cheriot_mem_sys_tag_smoke
+      uvm_test_seq: cheriot_mem_sys_tag_smoke_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_tag_store_load
+      uvm_test_seq: cheriot_mem_sys_tag_store_load_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
+    }
+    {
+      name: cheriot_mem_sys_tag_clear_subword
+      uvm_test_seq: cheriot_mem_sys_tag_clear_subword_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 2
+    }
+    {
+      name: cheriot_mem_sys_cap_load_hint
+      uvm_test_seq: cheriot_mem_sys_cap_load_hint_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
     }
   ]
 
@@ -60,6 +90,15 @@
     {
       name: smoke
       tests: ["cheriot_mem_sys_smoke"]
+    }
+    {
+      name: feature
+      tests: [
+        "cheriot_mem_sys_tag_smoke"
+        "cheriot_mem_sys_tag_store_load"
+        "cheriot_mem_sys_tag_clear_subword"
+        "cheriot_mem_sys_cap_load_hint"
+      ]
     }
   ]
 }
