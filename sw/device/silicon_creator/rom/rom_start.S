@@ -311,7 +311,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   and  t0, t0, t5
   li   t4, (HARDENED_BOOL_TRUE ^ SW_STRAP_RMA_ENTRY)
   xor  t0, t0, t4
-  bne  t0, t6, .L_rma_spin_skip
+  bne  t0, t6, .L_rma_spin_clear_pulls
 
   // Double-check the GPIO strap value.
   li   t6, HARDENED_BOOL_TRUE
@@ -347,6 +347,15 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   unimp
   unimp
   unimp
+
+.L_rma_spin_clear_pulls:
+  // Restore strap pads (IOC0-IOC2) to high-Z by clearing pull_en and
+  // pull_select. No propagation wait is needed since we are not sampling them.
+  li   a0, (TOP_PINMUX_BASE_ADDR + \
+            PINMUX_MIO_PAD_ATTR_0_REG_OFFSET)
+  sw   zero, (SW_STRAP_0_PAD * 4)(a0)
+  sw   zero, (SW_STRAP_1_PAD * 4)(a0)
+  sw   zero, (SW_STRAP_2_PAD * 4)(a0)
 
 .L_rma_spin_skip:
   // Label to jump to after the spin cycles

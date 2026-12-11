@@ -25,6 +25,12 @@ extern "C" {
 void pinmux_init(void);
 
 /**
+ * Disable internal pull resistors on the SW strap pads (IOC0-IOC2) to restore
+ * them to high-Z when bootstrap is enabled.
+ */
+void pinmux_disable_strap_pulls(void);
+
+/**
  * Initialize the pinmux with output UART0 only.
  */
 void pinmux_init_uart0_tx(void);

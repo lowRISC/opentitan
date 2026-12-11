@@ -587,6 +587,7 @@ cc_test(
     target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
         ":pinmux",
+        "//hw/top:gpio_c_regs",
         "//hw/top:top_lib",
         "//sw/device/lib/arch:sim_dv",
         "//sw/device/lib/base:abs_mmio",

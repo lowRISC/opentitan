@@ -1084,6 +1084,10 @@ rom_state_bootstrap_check(void *arg, uint32_t *next_state) {
       *next_state = kRomStateBootstrap;
       return kErrorOk;
     }
+
+    // Bootstrap was not requested; disable internal pulls on the strap pins
+    // to restore them to high-Z before handing off to ROM_EXT.
+    pinmux_disable_strap_pulls();
   }
 
   // We are not bootstrapping, aiming for ROM ext.
