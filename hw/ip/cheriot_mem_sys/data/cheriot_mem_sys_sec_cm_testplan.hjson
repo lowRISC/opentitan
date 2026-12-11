@@ -128,11 +128,11 @@
             In dedicated block tests, check for `fatal_fault` when the two enables disagree
             or either encoding is invalid while comparison is active (any `cheriot_ena_cmp_i`
             other than MuBi4False). For each invalid main enable, also check ePMP behavior:
-            no tag lookup, no meta SRAM access and an ignored TBRE_START. These tests are planned.
+            no tag lookup, no meta SRAM access and an ignored TBRE_START. The invalid-mode test
+            checks all fourteen main-enable encodings. Isolated shadow-enable faults remain planned.
             '''
       stage: V2S
-      // The testbench ties the three enables to MuBi4False; this needs them driven.
-      tests: []
+      tests: ["cheriot_mem_sys_invalid_mode"]
     }
   ]
 }

@@ -375,6 +375,7 @@ class cheriot_mem_sys_feature_scoreboard extends cheriot_mem_sys_scoreboard;
 
   // Every cycle: the deadlines of the expected and the unmatched alerts, and the quiet points.
   protected task count_cycles();
+    int unsigned invalid_enable_cycles = 0;
     forever begin
       @(cfg.clk_rst_vif.cbn);
       cycle++;
@@ -386,7 +387,15 @@ class cheriot_mem_sys_feature_scoreboard extends cheriot_mem_sys_scoreboard;
         cov.intr_cg.sample(0, intr_en[0], intr_state[0]);
         cov.intr_pins_cg.sample(0, cfg.intr_vif.pins[0]);
       end
+      // A persistently invalid public enable with comparison active must raise fatal_fault.
+      // Allow the documented three-cycle maximum lockstep alignment window.
+      if (!cfg.under_reset && cfg.m_core_agent_cfg.vif.rst_n &&
+          cfg.m_core_agent_cfg.vif.cheriot_ena_cmp == prim_mubi_pkg::MuBi4True &&
+          prim_mubi_pkg::mubi4_test_invalid(cfg.m_core_agent_cfg.vif.cheriot_ena)) begin
+        if (invalid_enable_cycles < 4) invalid_enable_cycles++;
+      end else invalid_enable_cycles = 0;
       if (ref_model == null || cfg.under_reset) continue;
+      if (invalid_enable_cycles == 4 && !fatal_expected) expect_alert(AlertExpFatal);
       if (alert_tests_q.size() > 0 && cycle - alert_tests_q[0] > AlertWindow) begin
         void'(alert_tests_q.pop_front());
         mismatch("an ALERT_TEST write raised no fatal_fault alert");
