@@ -51,6 +51,7 @@
     {
       name: cheriot_mem_sys_smoke
       uvm_test_seq: cheriot_mem_sys_smoke_vseq
+      run_opts: ["+cms_check_epmp_smoke"]
     }
   ]
 
