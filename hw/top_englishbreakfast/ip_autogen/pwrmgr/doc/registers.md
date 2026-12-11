@@ -19,7 +19,7 @@
 | pwrmgr.[`RESET_EN`](#reset_en)                           | 0x2c     |        4 | Bit mask for enabled reset requests                                             |
 | pwrmgr.[`RESET_STATUS`](#reset_status)                   | 0x30     |        4 | A read only register of all current reset requests post enable mask             |
 | pwrmgr.[`ESCALATE_RESET_STATUS`](#escalate_reset_status) | 0x34     |        4 | A read only register of escalation reset request                                |
-| pwrmgr.[`WAKE_INFO_CAPTURE_DIS`](#wake_info_capture_dis) | 0x38     |        4 | Indicates which functions caused the chip to wakeup                             |
+| pwrmgr.[`WAKE_INFO_CAPTURE_DIS`](#wake_info_capture_dis) | 0x38     |        4 | Disables the wakeup info capture                                                |
 | pwrmgr.[`WAKE_INFO`](#wake_info)                         | 0x3c     |        4 | Indicates which functions caused the chip to wakeup.                            |
 | pwrmgr.[`FAULT_STATUS`](#fault_status)                   | 0x40     |        4 | A read only register that shows the existing faults                             |
 
@@ -347,13 +347,19 @@ A read only register of escalation reset request
 {"reg": [{"name": "VAL", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                      |
-|:------:|:------:|:-------:|:-------|:---------------------------------------------------------------------------------|
-|  31:1  |        |         |        | Reserved                                                                         |
-|   0    |   ro   |   0x0   | VAL    | When 1, an escalation reset has been seen. When 0, there is no escalation reset. |
+|  Bits  |  Type  |  Reset  | Name                               |
+|:------:|:------:|:-------:|:-----------------------------------|
+|  31:1  |        |         | Reserved                           |
+|   0    |   ro   |   0x0   | [VAL](#escalate_reset_status--val) |
+
+### ESCALATE_RESET_STATUS . VAL
+When 1, an escalation reset request is pending, either from the alert handler or from a
+local escalation due to an escalation clock or reset timeout.
+The request is held until the reset it causes has triggered.
+When 0, no escalation reset request is pending.
 
 ## WAKE_INFO_CAPTURE_DIS
-Indicates which functions caused the chip to wakeup
+Disables the wakeup info capture
 - Offset: `0x38`
 - Reset default: `0x0`
 - Reset mask: `0x1`
@@ -364,14 +370,15 @@ Indicates which functions caused the chip to wakeup
 {"reg": [{"name": "VAL", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                             |
-|:------:|:------:|:-------:|:-------|:----------------------------------------------------------------------------------------------------------------------------------------|
-|  31:1  |        |         |        | Reserved                                                                                                                                |
-|   0    |   rw   |   0x0   | VAL    | When written to 1, this actively suppresses the wakeup info capture. When written to 0, wakeup info capture timing is controlled by HW. |
+|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                          |
+|:------:|:------:|:-------:|:-------|:-----------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:1  |        |         |        | Reserved                                                                                                                                             |
+|   0    |   rw   |   0x0   | VAL    | When 1, wakeup info capture is stopped and does not start. When 0, the next low power entry starts a capture, which continues until this bit is set. |
 
 ## WAKE_INFO
 Indicates which functions caused the chip to wakeup.
-The wake info recording begins whenever the device begins a valid low power entry.
+The wake info recording begins whenever the device begins a low power entry
+while WAKE_INFO_CAPTURE_DIS is 0.
 
 This capture is continued until it is explicitly disabled through WAKE_INFO_CAPTURE_DIS.
 This means it is possible to capture multiple wakeup reasons.

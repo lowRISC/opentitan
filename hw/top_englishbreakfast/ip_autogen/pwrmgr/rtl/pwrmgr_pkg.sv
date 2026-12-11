@@ -18,7 +18,12 @@ package pwrmgr_pkg;
 
   parameter int NumSwRstReq = 1;
 
-  // position of escalation request
+  // Reset request vector (pwr_peri_t.rstreqs), LSB first:
+  // - NumRstReqs peripheral requests, the only ones that RESET_EN masks;
+  // - NumIntRstReqs internal and NumDebugRstReqs debug requests, in the order of the top's
+  //   reset_requests list, at the Reset<name>Idx positions in pwrmgr_reg_pkg (e.g. ResetEscIdx);
+  // - the software request from rstmgr, at ResetSwReqIdx.
+  // The lower HwResetWidth bits go to rstmgr, which records them in RESET_INFO.HW_REQ.
   parameter int HwResetWidth = pwrmgr_reg_pkg::NumRstReqs +
                                pwrmgr_reg_pkg::NumIntRstReqs +
                                pwrmgr_reg_pkg::NumDebugRstReqs;
@@ -147,7 +152,7 @@ package pwrmgr_pkg;
   // peripherals to pwrmgr
   typedef struct packed {
     logic [pwrmgr_reg_pkg::NumWkups-1:0] wakeups;
-    // reset requests include external requests + escalation reset
+    // reset request vector, laid out as in the comment before the declaration of HwResetWidth
     logic [TotalResetWidth-1:0] rstreqs;
   } pwr_peri_t;
 

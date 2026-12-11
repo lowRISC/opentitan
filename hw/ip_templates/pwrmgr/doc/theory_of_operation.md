@@ -108,14 +108,12 @@ The fast FSM does not recover from this state until the system is reset by POR.
 
 The power manager coordinates the [start up ROM check](../../../../ip/rom_ctrl/README.md#the-startup-rom-check) with `rom_ctrl`.
 
-After every reset, the power manager sends an indication to the `rom_ctrl` to begin performing integrity checks.
-When the `rom_ctrl` checks are finished, a `done` and `good` indication are sent back to the power manager.
+`rom_ctrl` starts its check by itself whenever its reset is released; the power manager does not request it.
+When the check is finished, `rom_ctrl` sends a `done` and a `good` indication to the power manager, which waits for both before the processor may execute.
 
-If the device is in life cycle test states (`TEST_UNLOCKED` or `RMA`), the `good` signal is ignored and the ROM contents are always allowed to execute.
+If the device is in life cycle test states (`TEST_UNLOCKED` or `RMA`), the power manager still waits for `done` but ignores `good`, so the ROM is always allowed to execute.
 
-If the device is not in one of the test states, the `good` signal is used to determine ROM execution.
-If `good` is true, ROM execution is allowed.
-If `good` is false, ROM execution is disallowed.
+Otherwise `good` decides: if it is true, ROM execution is allowed; if it is false, the fast FSM stays in `RomCheckGood` and the processor never starts.
 
 ### Fall Through Handling
 
@@ -145,7 +143,7 @@ Flash brownout is handled separately and described in [flash handling section](#
 
 Note that the non-debug module reset is handled similarly to a peripheral requested reset, except that the non-debug module reset won't affect the debug module state and associated TAP muxing logic inside the pinmux.
 
-The power controller only observes reset requests in two states - the slow FSM `Low Power` state and the fast FSM `Active` state.
+Apart from the fast FSM `DisClks` state (see [Escalation Reset Request](#escalation-reset-request)), the power controller only observes reset requests in two states - the slow FSM `Low Power` state and the fast FSM `Active` state.
 When a reset request is received during slow FSM `Low Power` state, the system begins its usual power up sequence even if a wakeup has not been received.
 
 When a reset request is received during fast FSM `Active` state, the fast FSM asserts resets and transitions back to its `Low Power` state.
@@ -160,14 +158,20 @@ In additional to external requests, the power manager maintains 2 internal reset
 
 #### Escalation Reset Request
 
-Alert escalation resets in general behave similarly to peripheral requested resets.
-However, peripheral resets are always handled gracefully and follow the normal FSM transition.
+Alert escalation resets behave like peripheral requested resets, except that software cannot mask them and they do not wait for the clock manager.
 
-Alert escalations can happen at any time and do not always obey normal rules.
-As a result, upon alert escalation, the power manager makes a best case effort to transition directly into reset handling.
+Like any reset request, an escalation is observed by the fast FSM in `Active` state.
+In `DisClks`, the fast FSM then moves on to reset handling without waiting for the clock manager to confirm that the clocks are off.
+The [main power unstable reset request](#main-power-unstable-reset-requests) takes the same path.
 
-This may not always be possible if the escalation happens while the FSM is in an invalid state.
-In this scenario, the pwrmgr keeps everything powered off and silenced and requests escalation handling if the system ever wakes up.
+The escalation request is held until the reset it causes triggers (the only way to clear it).
+An escalation that arrives in any other state is therefore handled later:
+- During power-up, once the fast FSM reaches `Active`.
+  If power-up never completes, for example because the ROM check fails, the escalation is not acted on, but the processor does not execute either.
+- During a low power entry, at once if the fast FSM is still in `DisClks`.
+  Otherwise once the device is back in `Active`, or as a wakeup from low power.
+
+If an FSM is in its terminal state, the device is already held in reset or powered off (see the *Sparse FSM* sections of both FSMs above), so an escalation has no further effect.
 
 #### Escalation Clock Timeout
 
@@ -182,18 +186,22 @@ When this happens, the power manager creates a local escalation request that beh
 
 
 #### Main Power Unstable Reset Requests
-If the main power ever becomes unstable (the power okay indication is low even though it is powered on), the power manager requests an internal reset.
-This reset behaves similarly to the escalation reset and transitions directly into reset handling.
+If the main power becomes unstable (the power okay indication drops while the main power is on), the power manager requests an internal reset.
+Like the [escalation reset](#escalation-reset-request), software cannot mask it and it does not wait for the clock manager.
+The request is held until the reset sequence clears it.
 
-Note that under normal low power conditions, the main power may be turned off.
-As a result of this, the main power unstable checks are valid only during states that power should be on and stable.
-This includes any state where power manager has requested the power to be turned on.
+The main power may be turned off in low power, so the power okay indication is monitored only while the main power should be on and stable: from the time the power manager has seen it high after requesting power, until it requests power off.
+
+A glitch also sets [`FAULT_STATUS.MAIN_PD_GLITCH`](registers.md#fault_status), which raises the `fatal_fault` alert.
+The alert is a backup in case the reset is suppressed.
+It is recorded only while the power manager has the main IP clocks enabled, which covers the whole time software runs.
+A glitch seen while the clocks are off raises the alert once they are enabled again, unless the reset caused by it has already cleared it.
 
 
 ### Reset Requests Received During Other States
 
 All other states in the slow / fast FSM are considered transitional states.
-Resets are not observed in other states because the system will always be transitioning towards one of the steady states (the system is in the process of powering down or powering up).
+Apart from the fast FSM `DisClks` state (see [Escalation Reset Request](#escalation-reset-request)), resets are not observed in other states because the system will always be transitioning towards one of the steady states (the system is in the process of powering down or powering up).
 Once a steady state is reached, reset requests are then observed and processed.
 
 ### Reset Recording
@@ -229,14 +237,16 @@ Ultimately when control is returned to software, it may see two reset reasons an
 
 ## Wakeup Recording
 
-Similar to [reset handling](#reset-request-handling), wakeup signals are only observed during slow FSM `Low Power`; however their recording is continuous until explicitly disabled by software.
+Similar to [reset handling](#reset-request-handling), wakeup signals are only observed during slow FSM `Low Power`; their recording in [`WAKE_INFO`](registers.md#wake_info) is separate.
 
-Wakeup recording begins when the fast FSM transitions out of `Active` state and continues until explicitly disabled by software.
+Recording starts when the fast FSM leaves `Active` for a low power entry, and continues until software disables it through [`WAKE_INFO_CAPTURE_DIS`](registers.md#wake_info_capture_dis).
+It records the enabled wakeups, and a fall through or abort of the entry.
 This ensures wakeup events are not missed until software has set up the appropriate peripherals.
 Recording needs clocks to be active, and during low power they are usually not.
 For this reason, it is important for wakeups to be level and remain active until software clears them.
 
-The software is also able to enable recording during `Active` state if it chooses to do so.  The recording enables are OR’d together for hardware purposes.
+Software cannot start a recording, only stop or suppress one.
+Writing 0 to `WAKE_INFO_CAPTURE_DIS` does not restart a recording; it lets the next low power entry start one.
 
 
 ## Flash Handling

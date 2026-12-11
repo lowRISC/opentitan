@@ -514,8 +514,9 @@ module pwrmgr
   //
   // This also implies that these signals must be at least 1 clk_slow pulse long
   //
-  // Since resets are not latched inside pwrmgr, there exists a corner case where
-  // non-always-on reset requests may get wiped out by a graceful low power entry
+  // Since peripheral reset requests are not latched inside pwrmgr (the escalation and main
+  // power requests are), there exists a corner case where non-always-on peripheral reset
+  // requests may get wiped out by a graceful low power entry
   // It's not clear if this is really an issue at the moment, but something to keep
   // in mind if future changes are needed.
   //
@@ -525,9 +526,8 @@ module pwrmgr
   // and that would be very undesirable.
 
   assign slow_peri_reqs_masked.wakeups = slow_peri_reqs.wakeups & slow_wakeup_en;
-  // msb is software request
-  // the internal requests include escalation and internal requests
-  // the lsbs are the software enabled peripheral requests.
+  // RESET_EN masks the peripheral requests in the LSBs; the internal, debug and software requests
+  // above them always pass (layout in pwrmgr_pkg, just above the declaration of HwResetWidth).
   assign slow_peri_reqs_masked.rstreqs = slow_peri_reqs.rstreqs &
                                          {{NumSwRstReq{1'b1}},
                                           {NumDebugRstReqs{1'b1}},
