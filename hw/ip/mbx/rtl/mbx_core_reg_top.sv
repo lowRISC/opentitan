@@ -647,6 +647,11 @@ module mbx_core_reg_top
     .d_i(&address_range_valid_flds_we),
     .q_o(address_range_valid_qe)
   );
+  // Create REGWEN-gated WE signal
+  logic address_range_valid_gated_we;
+  assign address_range_valid_gated_we =
+    address_range_valid_we &
+          prim_mubi_pkg::mubi4_test_true_strict(prim_mubi_pkg::mubi4_t'(address_range_regwen_qs));
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -658,7 +663,7 @@ module mbx_core_reg_top
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (address_range_valid_we),
+    .we     (address_range_valid_gated_we),
     .wd     (address_range_valid_wd),
 
     // from internal hardware
@@ -1088,7 +1093,7 @@ module mbx_core_reg_top
     reg_we_check[4] = control_we;
     reg_we_check[5] = 1'b0;
     reg_we_check[6] = address_range_regwen_we;
-    reg_we_check[7] = address_range_valid_we;
+    reg_we_check[7] = address_range_valid_gated_we;
     reg_we_check[8] = inbound_base_address_gated_we;
     reg_we_check[9] = inbound_limit_address_gated_we;
     reg_we_check[10] = 1'b0;
