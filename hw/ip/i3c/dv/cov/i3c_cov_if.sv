@@ -1955,14 +1955,9 @@ interface i3c_cov_if #(
       end
       if (tgt_arb_issue()) cg_virtual_target_arb_sample();
       if (tgt_addr_ccc()) cg_tgt_addr_sample(tgt_addr_ccc_ev(), `I3C_COV_TCCC.targets);
-      // A Direct CCC to a group address names every Virtual Target: group_cg counts it instead.
-      if (`I3C_COV_TCCC.wr_commit) begin
-        if (i3c_pkg::broadcast_ccc(`I3C_COV_TCCC.ccc)) begin
-          cg_virtual_target_sample(`I3C_COV_TCCC.targets, VtBcastCcc);
-        end else if (!`I3C_COV_TCCC.r_i[i3c_targ_ccc_pkg::TargCR_Status]
-                                        [i3c_targ_ccc_pkg::TargStat_IsGroup]) begin
-          cg_virtual_target_sample(`I3C_COV_TCCC.targets, VtDirectCcc);
-        end
+      // A Direct CCC is counted when its address is ACKed, in the tgt_ccc_cg sample below.
+      if (`I3C_COV_TCCC.wr_commit && i3c_pkg::broadcast_ccc(`I3C_COV_TCCC.ccc)) begin
+        cg_virtual_target_sample(`I3C_COV_TCCC.targets, VtBcastCcc);
       end
       if (`I3C_COV_TCCC.wr_commit && |`I3C_COV_TCCC.targets) begin
         unique case (`I3C_COV_TCCC.ccc)
@@ -2739,6 +2734,11 @@ interface i3c_cov_if #(
             tgt_ccc,
             (i3c_ccc_e'(`I3C_COV_TTRX.trans.cmd), `I3C_COV_TTRX.trans.has_defb,
              `I3C_COV_TTRX.trans.defb, `I3C_COV_TTRX.state_q == `I3C_COV_TTRX.State_AckAddr))
+        // A group address matches no single Target: group_cg counts it instead.
+        if (`I3C_COV_TTRX.trans.targ_id < NumTargets &&
+            `I3C_COV_TTRX.state_q == `I3C_COV_TTRX.State_AckAddr) begin
+          cg_virtual_target_sample(NumTargets'(1) << `I3C_COV_TTRX.trans.targ_id, VtDirectCcc);
+        end
       end
       if (tgt_stop_rise() || tgt_sr_rise() || tgt_hdrx_rise()) begin
         for (int i = 0; i < NumTe; i++) begin
