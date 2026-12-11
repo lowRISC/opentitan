@@ -2,10 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// For each CSR, this sequence writes a random value to it and reads ALL CSRs back. The read value
-// of the CSR that was written is checked for correctness while adhering to its access policies. The
-// read value of all other CSRs are compared against their previous values. This verifies that there
-// is no aliasing across the address bits within the valid CSR space.
+// Write random values to a chunk of registers, then read a random sample across the design.
+// Comparing each sampled value against the register model checks for unexpected aliases.
 
 class csr_aliasing_seq extends csr_base_seq;
   `uvm_object_utils(csr_aliasing_seq)
@@ -16,8 +14,8 @@ class csr_aliasing_seq extends csr_base_seq;
   // The size of "register chunk" to use in the test.
   //
   // The list of CSRs to test (test_csrs) is checked in chunks of this size (writing a random value
-  // to each register in a chunk, then reading back every register in the design to check that there
-  // was no aliasing).
+  // to each register in a chunk, then reading a sample of registers across the design to check
+  // for aliasing).
   int unsigned m_chunk_size = 10;
 
   // The number of registers to read after writing a chunk of registers, looking for values that
@@ -59,7 +57,6 @@ function csr_aliasing_seq::new(string name="");
 endfunction
 
 task csr_aliasing_seq::body();
-  uvm_reg      total_list[$];
   int unsigned num_chunks;
 
   // The subset of test_csrs consisting of registers that do not have the CsrExclWrite exclusion.
@@ -79,9 +76,9 @@ task csr_aliasing_seq::body();
     end
   end
   foreach (all_csrs[i]) begin
-    if (!(is_excl(test_csrs[i], CsrExclInitCheck, CsrAliasingTest) ||
-          is_excl(test_csrs[i], CsrExclWriteCheck, CsrAliasingTest))) begin
-      regs_to_read.push_back(test_csrs[i]);
+    if (!(is_excl(all_csrs[i], CsrExclInitCheck, CsrAliasingTest) ||
+          is_excl(all_csrs[i], CsrExclWriteCheck, CsrAliasingTest))) begin
+      regs_to_read.push_back(all_csrs[i]);
     end
   end
 
@@ -168,5 +165,7 @@ function csr_aliasing_seq::reg_queue_t
 
   uvm_reg ret[$] = reg_queue;
   ret.shuffle();
-  return (reg_queue.size() < m_reads_per_chunk) ? ret[0:m_reads_per_chunk - 1] : ret;
+  if (m_reads_per_chunk == 0) return {};
+  if (ret.size() > m_reads_per_chunk) return ret[0:m_reads_per_chunk - 1];
+  return ret;
 endfunction
