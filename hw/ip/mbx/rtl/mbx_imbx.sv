@@ -146,9 +146,11 @@ module mbx_imbx #(
                            sys_read_all_i                                      |
                            hostif_control_abort_clear_i;
 
-  // External busy update interface
+  // External busy update interface. A firmware-initiated reset overrules a set on the same
+  // clock edge, so that the mailbox ends up idle with busy clear while the ranges are valid.
   assign imbx_status_busy_update_o = imbx_set_busy | imbx_clear_busy;
-  assign imbx_status_busy_o        = imbx_set_busy;
+  assign imbx_status_busy_o        = imbx_set_busy &
+                                     ~(hostif_control_abort_clear_i & hostif_range_valid_i);
 
   mbx_fsm #(
     .CfgOmbx ( 0 )
@@ -207,5 +209,9 @@ module mbx_imbx #(
   // The write pointer should not be advanced if the request has not yet been granted.
   `ASSERT_IF(WrPtrShouldNotAdvanceIfNoAck_A, hostif_sram_write_gnt_i,
              advance_write_ptr & imbx_pending_o)
+
+  // An idle inbox with valid memory ranges is never busy. Busy clears at the end of the cycle in
+  // which ADDRESS_RANGE_VALID is written, so that cycle is excluded.
+  `ASSERT(EmptyMbxNotBusy_A, mbx_empty & ~hostif_range_valid_write_i |-> ~sysif_status_busy_i)
 
 endmodule
