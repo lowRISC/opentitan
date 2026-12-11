@@ -33,7 +33,7 @@
         },
         mldsa_sig: {
             type: "byte-array",
-            exact-size: 3300,
+            exact-size: 3309,
         }
     },
 
