@@ -654,7 +654,6 @@
     {
       name: chip_sw_lc_ctrl_otp_hw_cfg
       uvm_test_seq: chip_sw_base_vseq
-      // TODO: lc_ctrl_otp_hw_cfg0_test has no Darjeeling exec_env yet.
       sw_images: ["//sw/device/tests:lc_ctrl_otp_hw_cfg0_test:6:new_rules"]
       en_run_modes: ["sw_test_mode_test_rom"]
     }
