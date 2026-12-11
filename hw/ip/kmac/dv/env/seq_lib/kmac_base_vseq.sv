@@ -796,6 +796,20 @@ class kmac_base_vseq extends cip_base_vseq #(
     csr_wr(.ptr(ral.intr_state), .value(intr_state));
   endtask
 
+  // Writes random words of the STATE window. The caller must not hold the block through the
+  // state_write command, so that STATE ignores the writes and they do not change the digest.
+  virtual task write_unclaimed_state();
+    // A few words are enough, since STATE ignores every write the same way
+    repeat ($urandom_range(1, 8)) begin
+      bit [TL_AW-1:0] addr = $urandom_range(0, 1) ? KMAC_STATE_SHARE1_BASE : KMAC_STATE_SHARE0_BASE;
+      bit [TL_DW-1:0] data = $urandom();
+
+      if (is_in_reset()) return;
+      addr += 4 * $urandom_range(0, (KMAC_STATE_SHARE0_END - KMAC_STATE_SHARE0_BASE) / 4);
+      tl_access(.addr(ral.get_addr_from_offset(addr)), .write(1), .data(data));
+    end
+  endtask : write_unclaimed_state
+
   // This task reads a chunk of data from the STATE window and appends it to the `digest`
   // array byte by byte.
   // This task can read at most `keccak_block_size` bytes from the digest window.
