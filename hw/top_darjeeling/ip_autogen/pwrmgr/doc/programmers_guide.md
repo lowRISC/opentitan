@@ -12,6 +12,7 @@ Assume first the system has the power states described [above](theory_of_operati
    - Note that merely *disabling* interrupt handling with the `mie` global interrupt-enable bit on the processing host is insufficient.
    - Interrupt sources that are not masked can cause the [fall through exit](theory_of_operation.md#fall-through-handling).
 3. Enable desired wakeup and reset sources in [`WAKEUP_EN`](registers.md#wakeup_en) and [`RESET_EN`](registers.md#reset_en).
+   - Clear [`WAKE_INFO_CAPTURE_DIS`](registers.md#wake_info_capture_dis) if it is set, or this entry does not record its wakeup in [`WAKE_INFO`](registers.md#wake_info).
 4. Perform any system-specific low power entry steps, e.g.
    - Interrupt checks (if something became pending prior to disable)
 5. Configure low power mode configuration in [`CONTROL`](registers.md#control).

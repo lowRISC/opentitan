@@ -42,9 +42,9 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 ## Security Alerts
 
-| Alert Name   | Description                                                                       |
-|:-------------|:----------------------------------------------------------------------------------|
-| fatal_fault  | This fatal alert is triggered when a fatal TL-UL bus integrity fault is detected. |
+| Alert Name   | Description                                                                                                                                                           |
+|:-------------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| fatal_fault  | This fatal alert is triggered by any fault recorded in FAULT_STATUS: a fatal TL-UL bus integrity fault, an escalation clock or reset timeout, or a main power glitch. |
 
 ## Security Countermeasures
 

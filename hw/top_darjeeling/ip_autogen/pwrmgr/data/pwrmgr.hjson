@@ -50,7 +50,8 @@
   alert_list: [
     { name: "fatal_fault",
       desc: '''
-      This fatal alert is triggered when a fatal TL-UL bus integrity fault is detected.
+      This fatal alert is triggered by any fault recorded in FAULT_STATUS: a fatal TL-UL bus
+      integrity fault, an escalation clock or reset timeout, or a main power glitch.
       '''
     }
   ],
@@ -739,15 +740,17 @@
         { bits: "0",
           name: "VAL",
           desc: '''
-            When 1, an escalation reset has been seen.
-            When 0, there is no escalation reset.
+            When 1, an escalation reset request is pending, either from the alert handler or from a
+            local escalation due to an escalation clock or reset timeout.
+            The request is held until the reset it causes has triggered.
+            When 0, no escalation reset request is pending.
           ''',
         },
       ]
     },
 
     { name: "WAKE_INFO_CAPTURE_DIS",
-      desc: "Indicates which functions caused the chip to wakeup",
+      desc: "Disables the wakeup info capture",
       swaccess: "rw",
       hwaccess: "hro",
       resval: "0"
@@ -755,8 +758,9 @@
         { bits: "0",
           name: "VAL",
           desc: '''
-            When written to 1, this actively suppresses the wakeup info capture.
-            When written to 0, wakeup info capture timing is controlled by HW.
+            When 1, wakeup info capture is stopped and does not start.
+            When 0, the next low power entry starts a capture, which continues until this bit
+            is set.
           ''',
         },
       ]
@@ -765,7 +769,8 @@
     { name: "WAKE_INFO",
       desc: '''
         Indicates which functions caused the chip to wakeup.
-        The wake info recording begins whenever the device begins a valid low power entry.
+        The wake info recording begins whenever the device begins a low power entry
+        while WAKE_INFO_CAPTURE_DIS is 0.
 
         This capture is continued until it is explicitly disabled through WAKE_INFO_CAPTURE_DIS.
         This means it is possible to capture multiple wakeup reasons.
