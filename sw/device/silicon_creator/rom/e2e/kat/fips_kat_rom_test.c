@@ -51,7 +51,7 @@
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/epmp_defs.h"
 #include "sw/device/silicon_creator/lib/sigverify/sphincsplus/verify.h"
-#include "sw/device/silicon_creator/rom/fips_kat_table.h"
+#include "sw/device/silicon_creator/rom/lib/fips_kat_table.h"
 
 #include "hw/top/csrng_regs.h"
 #include "hw/top/entropy_src_regs.h"

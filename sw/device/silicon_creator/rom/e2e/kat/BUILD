@@ -64,6 +64,6 @@ opentitan_test(
         "//sw/device/silicon_creator/lib:epmp_defs",
         "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/sigverify/sphincsplus:verify",
-        "//sw/device/silicon_creator/rom:fips_kat_table",
+        "//sw/device/silicon_creator/rom/lib:fips_kat_table",
     ],
 )
