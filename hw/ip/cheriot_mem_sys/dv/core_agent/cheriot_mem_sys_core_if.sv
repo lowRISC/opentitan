@@ -14,6 +14,10 @@ interface cheriot_mem_sys_core_if (input logic clk, input logic rst_n);
 
   prim_mubi_pkg::mubi4_t cheriot_ena_cmp = prim_mubi_pkg::MuBi4True;
 
+  // The sequences control these protocol assertions during injected faults.
+  bit wtrc_assert_en = 1'b1;
+  bit shadow_assert_en = 1'b1;
+
   // Requests taken and not answered yet, counted from this port's handshakes.
   int unsigned outstanding;
   wire a_fire = h2d.a_valid && d2h.a_ready;
