@@ -21,6 +21,8 @@ run_mldsa87:
   beq x2, x3, _run_mldsa87_keygen
   li x3, MLDSA87_MODE_KEYGEN_DET
   beq x2, x3, _run_mldsa87_keygen
+  li x3, MLDSA87_MODE_KEYGEN_SIDELOAD
+  beq x2, x3, _run_mldsa87_keygen
   li x3, MLDSA87_MODE_SIGN_ABRIDGED
   beq x2, x3, _run_mldsa87_sign
   li x3, MLDSA87_MODE_SIGN_RND
