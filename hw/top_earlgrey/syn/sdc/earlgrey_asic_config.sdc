@@ -155,11 +155,15 @@ set SDC_UTIL [chip_sdc_find_script ${CHIP_SDC_DIR} util.tcl {syn}]
 # elaborated netlist, where the register pins are lower case:
 # - bit of a prim_subreg: its output port, kept as the hierarchy is preserved
 # - pad attribute flops of the pinmux: <signal>_reg[<pad>][<field>]
+# - output pin of an inferred register (earlgrey_asic_exceptions.sdc)
 if {![info exists ::sdc_cfg(reg_q_pin)]} {
   set ::sdc_cfg(reg_q_pin) {q[%d]}
 }
 if {![info exists ::sdc_cfg(pad_attr_pin)]} {
   set ::sdc_cfg(pad_attr_pin) {mio_pad_attr_q_reg[%d][%s]/q}
+}
+if {![info exists ::sdc_cfg(flop_q_pin)]} {
+  set ::sdc_cfg(flop_q_pin) q
 }
 
 source ${SDC_UTIL}

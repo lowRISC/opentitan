@@ -353,7 +353,7 @@ set_false_path -hold -from [get_clocks SPI_DEV_HC_IN_CLK] \
 set_false_path -hold -from [get_clocks SPI_DEV_HC_IN_CLK] \
     -to [get_clocks SPI_DEV_HC_CLK] \
     -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-        [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/cmd_info_reg_read_pipeline_mode*]]
+        [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/cmd_info_reg*read_pipeline_mode*]]
 
 ####################
 # SPI DEV TPM mode #
@@ -434,11 +434,13 @@ set_input_delay -max $spi_tpm_inp_csb_max [get_ports ${TPM_CSB_PORT}] \
 }
 # Relax hold path for TPM CSB, since CSB changes nominally on the same edge as
 # SPI_TPM_OUT_CLK, but the latter isn't actually toggling.
+# Every one of these paths leaves the TPM reset mux, so go through its output
+# rather than through the leaf loads of the reset net as before mapping, several
+# of those loads are tool-generated gates, which some tools do not accept as
+# exception anchor points.
 set_multicycle_path -hold -end 1 -from [get_ports ${TPM_CSB_PORT}] \
     -to [get_clocks SPI_TPM_OUT_CLK] \
-    -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets -segments -of_objects \
-            [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/rst_ni]]]
+    -through [get_pins ${SPI_DEVICE_INSTANCE}/u_tpm_csb_rst_scan_mux/clk_o]
 # Relax the hold time constraint for the passthrough clock gate. Really this is
 # to accommodate the gate for the inverted clock, which isn't active for the
 # modes used for these constraints. However, it would be an okay outcome if the
@@ -494,9 +496,9 @@ set_false_path -hold -from [get_clocks SPI_TPM_IN_CLK] \
         [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_cmdparse/*]]
 
 set_false_path -hold -from [get_clocks SPI_TPM_CLK] \
-    -to [get_clocks SPI_TPM_CLK] \
-    -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
-        [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/cmd_info_reg_read_pipeline_mode*]]
+  -to [get_clocks SPI_TPM_CLK] \
+  -through [get_pins -leaf -filter "@pin_direction == out" -of_objects \
+      [get_cells -filter "@is_sequential" ${SPI_DEVICE_INSTANCE}/u_passthrough/cmd_info_reg*read_pipeline_mode*]]
 
 ##################
 # SPI HOST clock #
@@ -893,10 +895,14 @@ set_false_path -from [get_clocks SPI_TPM_CLK] -to [get_pins -leaf -filter "@pin_
 set_multicycle_path -setup 2 -from [get_ports ${TPM_CSB_PORT}]     -to [get_clocks SPI_TPM_CLK]
 set_multicycle_path -hold -end 1 -from [get_ports ${TPM_CSB_PORT}] -to [get_clocks SPI_TPM_CLK]
 
-set_false_path -from [get_clocks SPI_DEV_CLK]           -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
-set_false_path -from [get_clocks SPI_DEV_HC_CLK]        -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
-set_false_path -from [get_clocks SPI_HOST_CLK]          -through [get_cells ${SYSRST_CTRL_INSTANCE}/*]
-set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CLK] -through [get_cells ${SYSRST_CTRL_INSTANCE}/*] ; #leonids updated based on interaction with Alex
+# Some tools reject '-through' on unmapped combinational or hierarchical
+# instances, which is all that [get_cells <hinst>/*] returns before mapping.
+# Go through the block boundary pins, which selects the same paths.
+set SYSRST_CTRL_PINS [get_pins ${SYSRST_CTRL_INSTANCE}/*]
+set_false_path -from [get_clocks SPI_DEV_CLK]           -through ${SYSRST_CTRL_PINS}
+set_false_path -from [get_clocks SPI_DEV_HC_CLK]        -through ${SYSRST_CTRL_PINS}
+set_false_path -from [get_clocks SPI_HOST_CLK]          -through ${SYSRST_CTRL_PINS}
+set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CLK] -through ${SYSRST_CTRL_PINS} ; #leonids updated based on interaction with Alex
 
 set_false_path -from SPI_HOST_D* -to SPI_HOST_D*
 set_false_path -from SPI_DEV_D* -to SPI_DEV_D*
@@ -941,18 +947,20 @@ set_output_delay ${IO_DIV4_OUT_DEL} ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
 set SPI_HOST1_CLK_PORT IOB3
 set SPI_HOST1_DATA_PORTS "IOB0 IOB1 IOB2 IOB4 IOB6"
 
-set SPI_HOST1_SRC_CLK [get_pins ${SPI_HOST1_INSTANCE}/u_spi_core/u_fsm/u_sck_flop/*/clk_i]
-set SPI_HOST1_DIV_CLK [get_pins ${SPI_HOST1_INSTANCE}/u_spi_core/u_fsm/u_sck_flop/*/q_o[0]]
+# u_sck_flop is a prim_flop_en. Tie the clocks to its boundary pins as the level below differs
+# between the generic prim library and the technology mappings.
+set SPI_HOST1_SRC_CLK [get_pins ${SPI_HOST1_INSTANCE}/u_spi_core/u_fsm/u_sck_flop/clk_i]
+set SPI_HOST1_DIV_CLK [get_pins ${SPI_HOST1_INSTANCE}/u_spi_core/u_fsm/u_sck_flop/q_o[0]]
 
 # First model the clock divider that generates a new frequency internally.
 create_generated_clock -name SPI_HOST1_INTERNAL_CLK -divide_by 2 -add \
   -source ${SPI_HOST1_SRC_CLK} \
   -master_clock [get_clocks IO_CLK] \
-  [get_pins ${SPI_HOST1_DIV_CLK}]
+  ${SPI_HOST1_DIV_CLK}
 
 # Then create a derived clock at the top-level port for input and output delays.
 create_generated_clock -name SPI_HOST1_CLK -divide_by 1 -add \
-  -source [get_pins ${SPI_HOST1_DIV_CLK}] \
+  -source ${SPI_HOST1_DIV_CLK} \
   -master_clock [get_clocks SPI_HOST1_INTERNAL_CLK] \
   [get_ports ${SPI_HOST1_CLK_PORT}]
 
@@ -1001,10 +1009,13 @@ set_multicycle_path -hold -end 1 \
 # --> Moved to earlgrey_asic_cdc.sdc
 
 # The hold false paths through the falling output enable of the SPI and SPI_HOST1 pads are in
-# earlgrey_asic_io.sdc.
+# earlgrey_asic_io.sdc, on the oe_i pins of the pad wrappers.
 
 # For SPI_HOST1, I/O timing is only closed on pads IOB0, IOB1, IOB2, IOB3, IOB4, and IOB6 (see below for details).
-set SPI_HOST1_CELLS [get_cells -hierarchical -filter "full_name =~ *u_spi_host1*"]
+# Some tools reject '-through' on unmapped combinational or hierarchical instances.
+# Use the block boundary pins, which selects the same paths and avoids a full-chip get_cells -hierarchical sweep
+# per port.
+set SPI_HOST1_PINS [get_pins ${SPI_HOST1_INSTANCE}/*]
 
 # Ports SPI_HOST1 is never timed to.
 set SPI_HOST1_UNTIMED_PORTS {
@@ -1014,14 +1025,14 @@ set SPI_HOST1_UNTIMED_PORTS {
     IOC5 IOC6 IOC7 IOC8 IOC9 IOR0 IOR10 IOR11
     IOR12 IOR13 IOR2 IOR3 IOR4 IOR5 IOR6 IOR7
 }
-set_false_path -from [get_clocks IO_CLK] -through ${SPI_HOST1_CELLS} \
+set_false_path -from [get_clocks IO_CLK] -through ${SPI_HOST1_PINS} \
     -to [get_ports ${SPI_HOST1_UNTIMED_PORTS}]
 
 # Loopback through the pads SPI_HOST1 does drive.
 set SPI_HOST1_LOOPBACK_PORTS {IOB0 IOB1 IOB2 IOB4 IOB6 IOR1}
-set_false_path -from [get_clocks IO_CLK] -through ${SPI_HOST1_CELLS} \
+set_false_path -from [get_clocks IO_CLK] -through ${SPI_HOST1_PINS} \
     -through [get_ports ${SPI_HOST1_LOOPBACK_PORTS}] -to [get_clocks IO_CLK]
-set_false_path -from [get_clocks SPI_HOST1_INTERNAL_CLK] -through ${SPI_HOST1_CELLS} \
+set_false_path -from [get_clocks SPI_HOST1_INTERNAL_CLK] -through ${SPI_HOST1_PINS} \
     -through [get_ports IOR1] -to [get_clocks IO_CLK]
 
 ## begin: SPI Host 1 constraints for PrimeTime
@@ -1052,7 +1063,7 @@ if { $synopsys_program_name eq "pt_shell"  } {
     sdc_pinmux_case_analysis ${PINMUX_INSTANCE} ${SPI_HOST1_PINMUX}
     sdc_summary spi_host1_pinmux
 
-    set_false_path -from SPI_HOST1_INTERNAL_CLK -through ${SPI_HOST1_CELLS} -through ${SPI_HOST1_DATA_PORTS} -to IO_CLK
+    set_false_path -from SPI_HOST1_INTERNAL_CLK -through ${SPI_HOST1_PINS} -through ${SPI_HOST1_DATA_PORTS} -to IO_CLK
     set_false_path -from SPI_HOST1_INTERNAL_CLK -to [concat ${SPI_HOST1_UNTIMED_PORTS} IOR1]
 }
 ## end: SPI Host 1 constraints for PrimeTime
@@ -1077,7 +1088,8 @@ foreach clks {SPI_DEV_CSB_CLK SPI_DEV_*PASS_CSB_CLK} {
 # TODO: What does `gpo` here refer to?
 # set_disable_clock_gating_check [get_cells -of_objects [gpo ${SPI_DEVICE_INSTANCE}/u_passthrough/passthrough_o_csb]]
 
-# SPI slew rate, drive strength and Schmitt trigger: set in earlgrey_asic_io.sdc (Pad attributes).
+# SPI slew rate, drive strength and Schmitt trigger: set in earlgrey_asic_io.sdc (Pad attributes),
+# on the attribute inputs of the pad wrappers.
 
 ####################
 # SPI-specific CDC #

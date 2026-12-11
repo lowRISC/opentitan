@@ -100,6 +100,7 @@ How the tool names objects in the netlist is configured with the entries of `::s
 |-------|-------------|
 | `reg_q_pin` | Output pin of a CSR bit (`prim_subreg`) |
 | `pad_attr_pin` | Output pin of the pad attribute registers in the pinmux |
+| `flop_q_pin` | Output pin of inferred registers |
 
 The defaults fit an elaborated netlist with preserved hierarchy.
 For tools that work on a mapped netlist, `chip_earlgrey_asic.sdc` sets different defaults where needed.
@@ -113,10 +114,11 @@ The constraint set is not fully parametrized, yet.
 The following constraints refer to objects whose names depend on the technology primitives, or on how the tool names objects in the netlist.
 Check them against the netlist of your flow:
 
-- `earlgrey_asic_io.sdc`: instance and pin names of the pad cells, used to pin the pad attributes (slew rate, drive strength, Schmitt trigger), and name patterns of the pad and size-only cells.
-  The values of the pad attributes must select a mode of the pad cells that is fast enough for each interface.
+- `earlgrey_asic_io.sdc`: name patterns of the pad and size-only cells.
+  The pad attributes (slew rate, drive strength, Schmitt trigger) are pinned at the inputs of `prim_pad_wrapper`, independent of the pad cells.
+  Their values must select a mode of the pad cells that is fast enough for each interface.
 - `earlgrey_asic_clocks.sdc`: pins of the USB pad cells and of the flops in `usbdev` that connect to them.
-- `earlgrey_asic_exceptions.sdc`: clock and output pins of registers.
+- `earlgrey_asic_exceptions.sdc`: pins of the flops in `usbdev` (PrimeTime only).
 - `chip_earlgrey_asic_check_only.sdc`: data pins of the synchronizer flops.
 
 Some values depend on the package and the board instead of the technology.
