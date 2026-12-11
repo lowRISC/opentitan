@@ -7,9 +7,6 @@
 ########################################
 # This is to be used with earlgrey_asic_config.sdc (see there for the file order).
 
-#####################
-# CDC               #
-#####################
 # SPI_DEV_CSB_CLK -> SPI_HOST_CLK
 #
 set SPI_DEV_CLKS "SPI_DEV_CLK SPI_DEV_IN_CLK SPI_DEV_OUT_CLK SPI_DEV_CSB_CLK"
@@ -34,9 +31,9 @@ set_clock_groups -name group1 -async                                  \
 # UART loopback path can be considered to be a false path
 set_false_path -through [get_pins ${PD_MAIN}/u_uart*/cio_rx_i] -through [get_pins ${PD_MAIN}/u_uart*/cio_tx_o]
 
-# break all timing paths through bidirectional IO buffers (i.e., from output and oe to input buffer output)
+# Break all timing paths through bidirectional IO buffers (i.e., from output and oe to input buffer output)
 set_false_path -through [get_pins *padring/*pad/*/oe_i] -through [get_pins *padring/*pad/*/in_o]
 set_false_path -through [get_pins *padring/*pad/*/out_i] -through [get_pins *padring/*pad/*/in_o]
 
-# break path through jtag mux
+# Break path through jtag mux
 set_false_path -from [get_ports IOC7] -to [get_ports IOR*]
