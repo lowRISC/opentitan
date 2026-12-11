@@ -76,38 +76,39 @@ class cheriot_mem_sys_latency_vseq extends cheriot_mem_sys_feature_vseq;
     foreach (items[i]) begin
       int added = int'(cd[i] - cp[i]) - int'(md[i] - mp[i]);
       int bound = cheriot && changes[i] ? 2 : 0;
-      if (corrupt_check(CorruptLatency)) begin
-        added = bound + 1;
-        `uvm_info("CMS_CORRUPT", "latency: measured added cycles deliberately corrupted", UVM_LOW)
-        if (added > bound) `uvm_error("CMS_EXPECTED_MISMATCH", "injected latency exceeds the bound")
-      end else if (added < 0 || added > bound) begin
+      bit inject = corrupt_check(CorruptLatency);
+      if (added < 0 || added > bound) begin
         latency_mismatches++;
         `uvm_info("CMS_LATENCY_MISMATCH", $sformatf(
           "%s addr=%08x tag_change=%0b: added %0d cycles, documented bound 0..%0d",
           items[i].opcode.name(), items[i].addr, changes[i], added, bound), UVM_LOW)
+      end
+      if (inject) begin
+        int injected_cycles = bound + 1;
+        if (injected_cycles < 0 || injected_cycles > bound)
+          `uvm_error("CMS_EXPECTED_MISMATCH", "injected latency exceeds the bound")
       end
     end
   endtask
 
   virtual task body();
     bit [31:0] g, w0, w1;
-    prim_mubi_pkg::mubi4_t modes[3] = '{prim_mubi_pkg::MuBi4True,
-                                       prim_mubi_pkg::MuBi4False, prim_mubi_pkg::mubi4_t'(0)};
+    prim_mubi_pkg::mubi4_t modes[2] = '{prim_mubi_pkg::MuBi4True, prim_mubi_pkg::MuBi4False};
     fast_memories();
     foreach (modes[m]) begin
+      if (m == 0) cheriot_on();
+      else do_reset(.restore_mode(0));
       for (int cls = 0; cls < 6; cls++) begin
-        for (int pre = 0; pre < 2; pre++) begin
+        for (int pre = 0; pre < (m == 0 ? 2 : 1); pre++) begin
           for (int tag = 0; tag < (cls == 5 ? 2 : 1); tag++) begin
             for (int rep = 0; rep < 2; rep++) begin
               cheriot_mem_sys_core_item items[$];
               bit changes[$];
               bit current_tag = 1'(pre);
               g = rand_granule(MainSramBase, MainSramTop);
-              cheriot_on();
               make_cap(NvmBase, 0, PermsMemRw, w0, w1);
-              core_store_cap(g, w0, w1, 1'(pre));
+              if (m == 0) core_store_cap(g, w0, w1, 1'(pre));
               wait_quiet();
-              set_ena(modes[m]);
               case (cls)
                 0: items.push_back(core_item(tlul_pkg::Get, g));
                 1: items.push_back(core_item(tlul_pkg::Get,

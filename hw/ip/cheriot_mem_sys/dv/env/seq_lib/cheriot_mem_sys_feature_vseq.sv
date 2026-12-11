@@ -131,20 +131,15 @@ class cheriot_mem_sys_feature_vseq extends cheriot_mem_sys_base_vseq;
     cfg.clk_rst_vif.wait_clks(n);
   endtask
 
-  // cheriot_ena_i.
-  protected task set_ena(prim_mubi_pkg::mubi4_t v);
-    if (cfg.m_core_agent_cfg.vif.cheriot_ena == v) return;
+  // The mode switch is write-once. A hardware reset restores ePMP.
+  protected task cheriot_on();
+    if (cfg.m_core_agent_cfg.vif.cheriot_ena == prim_mubi_pkg::MuBi4True) return;
     @(negedge cfg.m_core_agent_cfg.vif.clk);
     cfg.m_core_agent_cfg.vif.cheriot_ena_cmp = prim_mubi_pkg::MuBi4False;
     repeat (2) @(negedge cfg.m_core_agent_cfg.vif.clk);
-    cfg.m_core_agent_cfg.vif.cheriot_ena = v;
+    cfg.m_core_agent_cfg.vif.cheriot_ena = prim_mubi_pkg::MuBi4True;
     repeat (2) @(negedge cfg.m_core_agent_cfg.vif.clk);
-    if (v inside {prim_mubi_pkg::MuBi4True, prim_mubi_pkg::MuBi4False})
-      cfg.m_core_agent_cfg.vif.cheriot_ena_cmp = prim_mubi_pkg::MuBi4True;
-  endtask
-
-  protected task cheriot_on();
-    set_ena(prim_mubi_pkg::MuBi4True);
+    cfg.m_core_agent_cfg.vif.cheriot_ena_cmp = prim_mubi_pkg::MuBi4True;
   endtask
 
   // Handshake delays on every port; `aggressive` keeps the core side and the meta SRAM fast.
@@ -588,7 +583,7 @@ class cheriot_mem_sys_feature_vseq extends cheriot_mem_sys_base_vseq;
   // A reset of the subsystem at a quiet point, once an alert a fault raised has had time to come;
   // the injections are cleared.
   // `drain` 0: reset at once, for a design that no longer answers (the agents drop what is left).
-  protected task do_reset(bit drain = 1'b1);
+  protected task do_reset(bit drain = 1'b1, bit restore_mode = 1'b1);
     bit resume_cheriot = cfg.m_core_agent_cfg.vif.cheriot_ena == prim_mubi_pkg::MuBi4True;
     if (drain) begin
       wait_quiet();
@@ -600,7 +595,7 @@ class cheriot_mem_sys_feature_vseq extends cheriot_mem_sys_base_vseq;
     reset_in_epmp();
     sweep_running = 1'b0;
     wait_cycles(2);
-    if (resume_cheriot) cheriot_on();
+    if (restore_mode && resume_cheriot) cheriot_on();
   endtask
 
   // The WTRC's assertions describe the core; off around a store the core cannot produce.
