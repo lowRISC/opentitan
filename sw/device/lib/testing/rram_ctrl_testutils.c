@@ -193,17 +193,25 @@ status_t rram_ctrl_testutils_read(dif_rram_ctrl_state_t *rram_state,
                                   uint32_t byte_address, uint32_t *data_out,
                                   dif_rram_ctrl_partition_type_t partition_type,
                                   uint32_t word_count, uint32_t delay_micros) {
-  dif_rram_ctrl_transaction_t transaction = {.byte_address = byte_address,
-                                             .op = kDifRramCtrlOpRead,
-                                             .partition_type = partition_type,
-                                             .word_count = word_count};
-
-  // Read Page.
-  TRY(dif_rram_ctrl_start(rram_state, transaction));
-  // Optional delay to allow for read fifo fill testing.
-  busy_spin_micros(delay_micros);
-  TRY(dif_rram_ctrl_read_fifo_pop(rram_state, word_count, data_out));
-  return rram_ctrl_testutils_wait_transaction_end(rram_state);
+  const uint32_t kMaxWords = (uint32_t)RRAM_CTRL_CONTROL_NUM_MASK + 1;
+  uint32_t words_read = 0;
+  while (words_read < word_count) {
+    uint32_t remaining = word_count - words_read;
+    uint32_t chunk = remaining < kMaxWords ? remaining : kMaxWords;
+    dif_rram_ctrl_transaction_t transaction = {
+        .byte_address = byte_address + words_read * (uint32_t)sizeof(uint32_t),
+        .op = kDifRramCtrlOpRead,
+        .partition_type = partition_type,
+        .word_count = chunk,
+    };
+    TRY(dif_rram_ctrl_start(rram_state, transaction));
+    // Optional delay to allow for read fifo fill testing.
+    busy_spin_micros(delay_micros);
+    TRY(dif_rram_ctrl_read_fifo_pop(rram_state, chunk, data_out + words_read));
+    TRY(rram_ctrl_testutils_wait_transaction_end(rram_state));
+    words_read += chunk;
+  }
+  return OK_STATUS();
 }
 
 status_t rram_ctrl_testutils_default_region_access(
