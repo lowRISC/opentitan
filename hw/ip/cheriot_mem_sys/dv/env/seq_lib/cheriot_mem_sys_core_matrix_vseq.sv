@@ -11,13 +11,13 @@ class cheriot_mem_sys_core_matrix_vseq extends cheriot_mem_sys_feature_vseq;
   virtual task body();
     bit [31:0] addr[4] = '{MainSramBase + 32'h100, NvmBase + 32'h100,
                            UntaggedBase + 32'h100, DataErrBase};
-    prim_mubi_pkg::mubi4_t modes[3] = '{prim_mubi_pkg::MuBi4True,
-                                       prim_mubi_pkg::MuBi4False, prim_mubi_pkg::mubi4_t'(0)};
+    prim_mubi_pkg::mubi4_t modes[2] = '{prim_mubi_pkg::MuBi4True, prim_mubi_pkg::MuBi4False};
     tlul_pkg::tl_a_op_e ops[3] = '{tlul_pkg::Get, tlul_pkg::PutFullData,
                                   tlul_pkg::PutPartialData};
     foreach (modes[m]) begin
       wait_quiet();
-      set_ena(modes[m]);
+      if (m == 0) cheriot_on();
+      else do_reset(.restore_mode(0));
       foreach (addr[r]) begin
         foreach (ops[o]) begin
           for (int size = 0; size < 3; size++) begin

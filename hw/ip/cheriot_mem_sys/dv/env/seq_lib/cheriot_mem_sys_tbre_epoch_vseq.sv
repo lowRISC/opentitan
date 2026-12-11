@@ -49,7 +49,7 @@ class cheriot_mem_sys_tbre_epoch_vseq extends cheriot_mem_sys_feature_vseq;
     epoch += 2;
     tbre_sweep(MainSramBase, 0);
     tbre_sweep(NvmTop, 4);
-    set_ena(prim_mubi_pkg::MuBi4False);
+    do_reset(.restore_mode(0));
     tbre_sweep(MainSramBase, 4);
     cheriot_on();
     csr_rd(.ptr(ral.tbre_epoch), .value(d));

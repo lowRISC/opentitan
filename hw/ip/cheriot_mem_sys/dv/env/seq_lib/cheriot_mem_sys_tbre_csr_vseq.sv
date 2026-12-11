@@ -72,7 +72,7 @@ class cheriot_mem_sys_tbre_csr_vseq extends cheriot_mem_sys_feature_vseq;
     tbre_sweep(NvmBase - 8, 4);
     tbre_sweep(NvmTop, 4);
     tbre_sweep(32'h0, 4);
-    set_ena(prim_mubi_pkg::MuBi4False);
+    do_reset(.restore_mode(0));
     tbre_sweep(MainSramBase, 4);
     tbre_sweep(NvmBase, 4);
     cheriot_on();

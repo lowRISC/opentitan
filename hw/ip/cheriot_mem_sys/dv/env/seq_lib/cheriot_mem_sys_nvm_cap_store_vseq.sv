@@ -52,7 +52,7 @@ class cheriot_mem_sys_nvm_cap_store_vseq extends cheriot_mem_sys_feature_vseq;
     nvm_cap_store_wait(g, ~w0, w1, e0, e1);
     core_load_cap(g, t);
     // ePMP mode: a tagged store is a plain one, refused, no lookup
-    set_ena(prim_mubi_pkg::MuBi4False);
+    do_reset(.restore_mode(0));
     nvm_cap_store_wait(g, w0, w1, e0, e1);
     cheriot_on();
     core_load_cap(g, t);

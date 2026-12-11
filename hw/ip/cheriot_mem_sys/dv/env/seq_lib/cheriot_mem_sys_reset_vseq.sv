@@ -46,8 +46,7 @@ class cheriot_mem_sys_reset_vseq extends cheriot_mem_sys_feature_vseq;
       tbre_sweep(MainSramBase, 128);
       wait_quiet();
     end
-    set_ena(prim_mubi_pkg::MuBi4False);
-    do_reset();
+    do_reset(.restore_mode(0));
     core_load_cap(MainSramBase, tag);
   endtask
 endclass
