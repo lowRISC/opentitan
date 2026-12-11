@@ -35,6 +35,17 @@ if {! [info exists synopsys_program_name]} {
   set synopsys_program_name ""
 }
 
+# Netlist naming used by the helpers in util.tcl. PrimeTime sees the mapped netlist after
+# change_names, DC the elaborated netlist. For other tools, the defaults defined in
+# earlgrey_asic_config.sdc take effect.
+if {! [info exists ::sdc_cfg(pad_attr_pin)]} {
+  if {${synopsys_program_name} eq "pt_shell"} {
+    set ::sdc_cfg(pad_attr_pin) {mio_pad_attr_q_reg_%d__%s/Q}
+  } elseif {${synopsys_program_name} eq "dc_shell"} {
+    set ::sdc_cfg(pad_attr_pin) {mio_pad_attr_q_reg[%d][%s]/Q}
+  }
+}
+
 ##########
 # Clocks #
 ##########

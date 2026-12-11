@@ -94,6 +94,16 @@ Those without a default must always be set.
 
 If the flow preserves the hierarchy, `BUF_CLK_PIN` can be the port of the primitive (`clk_o`) instead of a pin of a technology cell.
 
+How the tool names objects in the netlist is configured with the entries of `::sdc_cfg`:
+
+| Entry | Description |
+|-------|-------------|
+| `reg_q_pin` | Output pin of a CSR bit (`prim_subreg`) |
+| `pad_attr_pin` | Output pin of the pad attribute registers in the pinmux |
+
+The defaults fit an elaborated netlist with preserved hierarchy.
+For tools that work on a mapped netlist, `chip_earlgrey_asic.sdc` sets different defaults where needed.
+
 The I3C procedures have their own configuration, `::i3c_cfg`, documented in `i3c_constraints.tcl`.
 Set `::i3c_cfg(buf_in_pin)` if the input pin of the clock buffer cells is not called `A`, and `::i3c_cfg(prim_flop)` if the flops inside the flop primitives do not match the default pattern.
 
