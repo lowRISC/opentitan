@@ -2,16 +2,26 @@
 
 ## Block Diagram and Overview
 
-The `pinmux` peripheral is a programmable module designed to wire arbitrary peripheral inputs and outputs to arbitrary multiplexable chip bidirectional pins.
+The `pinmux` peripheral is a programmable module designed to wire peripheral inputs and outputs to multiplexable chip bidirectional pins.
 It gives much flexibility at the top level of the device, allowing most data pins to be flexibly wired and controlled by many peripherals.
-Even though the `pinmux` is referred to as one IP, it is logically split into two modules that are instantiated on the top-level and the chip-level, respectively, as can be seen in the block diagram below.
-The pinmux IP is a split IP with a primary and a secondary partition, which can be placed in different power domains.
+The top-level configuration defines which pins each peripheral input and output can be wired to.
+The `pinmux` also implements retention, wakeup detectors, the HW strap sampling and TAP / JTAG muxing logic.
+
+Even though the `pinmux` is referred to as one IP, it is logically split into two parts.
+One part is the padring module which resides at chip-level and contains the actual pads.
+The actual IP handling the muxing, etc., is instantiated at the top-level.
+
+The `pinmux` is a split IP with a primary and a secondary partition, which can be placed in different power domains.
 The primary partition is intended to be instantiated in an always-on power domain (AON) and contains the CSRs accessible via the TL-UL interface, the muxing matrix part which must always be active, retention registers, a set of programmable wakeup detectors, and the HW strap sampling and TAP / JTAG muxing logic.
 The secondary partition is intended to be in a power domain which is powered off during sleep.
 Thus it only contains the muxing logic used by peripherals instantiated in the same domain / which are not active when the chip is in sleep mode.
-The chip-level module `padring` instantiates the bidirectional pads and connects the physical pad attributes.
 
-![Pinmux Block Diagram](../doc/pinmux_overview_block_diagram.svg)
+<!-- blank lines are required -->
+<center>
+
+![Pinmux Block Diagram](../doc/pinmux-overview.drawio.svg)
+
+</center>
 
 ### MIO and DIO Signal Categories
 
@@ -21,12 +31,13 @@ This distinction is useful for accommodating IO signals that are timing critical
 Note that although DIO signals are not routed through the `pinmux` matrix, they are still connected to the retention logic and, if wakeup capable, to the wakeup detectors (see next section below).
 
 The number of available peripheral IOs, pads, and their assignment to the MIO / DIO categories is done at design time as part of the top-level configuration.
-This configurability is achieved by representing inputs / outputs as packed arrays, in combination with the SystemVerilog parameters `NPeriphIn`, `NPeriphOut`, `NMioPads` and `NDioPads`.
+This configurability is achieved by representing inputs / outputs as packed arrays, in combination with the SystemVerilog parameters `NMioPeriphIn`, `NMioPeriphOut`, `NMioPads` and `NDioPads`.
 Note however that the register file is also affected by this configuration and needs to be regenerated for each design instance.
 
-It is assumed that all available pins that the `pinmux` connects to are bidirectional, controlled by logic within this module.
+It is assumed that all available pads that the `pinmux` connects to are bidirectional, controlled by logic within this module.
 By default, all muxed peripheral inputs are tied to zero.
 Further, all output enables are set to zero, which essentially causes all pads to be in high-Z state after reset.
+The top-level configuration can override this with a reset muxing for individual signals, see [default muxing](#default-muxing).
 In addition to wiring programmability, each muxed peripheral input can be set constantly to 0 or 1, and each muxed chip output can be set constantly to 0, 1 or high-Z.
 
 See the [muxing matrix](#muxing-matrix) section for more details about the mux implementation.
@@ -37,19 +48,20 @@ The retention logic allows SW to specify a certain behavior during sleep for eac
 Legal behaviors are tie low, tie high, high-Z, keeping the previous state, or driving the current value (useful for peripherals that are always on).
 
 The wakeup detectors can detect patterns such as rising / falling edges and pulses of a certain width up to 255 AON clock cycles.
-Each wakeup detector can listen on one of the MIO / DIO signals specified by the wakeup source IP-template parameters, and if a pattern is detected, the power manager is informed of that event via a wakeup request.
+Each wakeup detector can listen on one of the MIO / DIO signals which the top-level configuration defines as wakeup capable, and if a pattern is detected, the power manager is informed of that event via a wakeup request.
 
 If the primary partition resides in the always-on (AON) power domain, the `pinmux` does not lose configuration state when a sleep power cycle is performed.
-However, only the wakeup detector logic will be actively clocked during sleep in order to save power.
+However, the wakeup detector logic can be clocked by an AON-clock so all other parts can be clock gated during sleep in order to save power.
 
-See the [retention logic](#retention-logic) and [wakeup detectors](#wakeup-detectors) sections for more details about the mux implementation.
+See the [retention logic](#retention-logic) and [wakeup detectors](#wakeup-detectors) sections for more details.
 
 ### Pad Attributes
 
-Additional pad-specific features such as inversion, pull-up, pull-down, virtual open-drain, drive-strength and input/output inversion etc. can be exercise via the pad attribute CSRs.
+Additional pad-specific features such as input/output inversion, pull-up, pull-down, virtual open-drain and drive-strength etc. can be exercised via the pad attribute CSRs.
 The `pinmux` module supports a comprehensive set of such pad attributes, but it is permissible that some of them may not be supported by the underlying pad implementation.
 For example, certain ASIC libraries may not provide open-drain outputs, and FPGAs typically do not allow all of these attributes to be programmed dynamically at runtime.
 See the [generic pad wrapper](#generic-pad-wrapper) section below for more details.
+The top-level configuration can define the reset values of the pad attributes of each pad (the `attrs` key of the pads in the [top-level configuration](../../../data/top_darjeeling.hjson)).
 Note that static pad attributes for FPGAs are currently not covered in this specification.
 
 ## Muxing Matrix
@@ -58,6 +70,8 @@ The diagram below shows connectivity between four arbitrary chip pins, named `MI
 This shows the connectivity available in all directions, as well as the control registers described later in this document.
 Two example peripherals (`uart` and `spidev`) are attached to the `pinmux` in this example, one with one input and one output, the other with three inputs and one output.
 The diagram also shows the `padring` module which instantiates the bidirectional chip pads with output enable control.
+For simplicity, the diagram neglects the IP partitioning which allows moving certain INSEL and/or OUTSEL into the other power domain.
+For more details how the muxing can be split across the power domains see [here](#splitting-the-muxing-matrix-across-power-domains).
 
 ![Pinmux Block Diagram](../doc/pinmux_muxing_matrix.svg)
 
@@ -65,28 +79,101 @@ Note that apart from selecting a specific input pad, the `periph_insel[*]` signa
 Likewise, the output select signals `mio_outsel[*]` can also be used to constantly drive an output pin to 0/1 or to put it into high-Z state (default).
 The output enable and the associated data signal (i.e. `periph_to_mio` and `periph_to_mio_oe`) are indexed with the same select signal to allow the peripheral hardware to determine the pad direction instead of demoting that control to SW.
 
-The muxing matrix can be sparse, i.e., the top-level configuration can restrict which pads a peripheral input can select and which peripheral outputs a pad can select.
-Selecting a pad that is not legal for a peripheral input ties that input to 0, and selecting a peripheral output that is not legal for a pad puts that pad into high-Z state.
+### Sparse Muxing
+
+The example above shows a dense muxing matrix, where each peripheral input can select each pad and each pad can select each peripheral output.
+The pinmux IP however also supports a sparse muxing matrix.
+For each muxed peripheral input and output, the top-level configuration can define to which pad it can be muxed.
+This is defined in the [top-level configuration file](../../../data/top_darjeeling.hjson) with the `pads` key.
+- For a peripheral input, this list defines the pads its [`MIO_PERIPH_INSEL_0`](registers.md#mio_periph_insel) register can select.
+- For a peripheral output, it defines the pads whose [`MIO_OUTSEL_0`](registers.md#mio_outsel) register can select this output.
+An empty list means that the signal can be muxed to all pads.
+The constant options are always legal.
+See the [top-level configuration file](../../../data/top_darjeeling.hjson) for a more detailed explanation.
+
+The pinmux IP then only connects the legal options to the respective multiplexers.
+The muxing is still controlled with the [`MIO_PERIPH_INSEL_0`](registers.md#mio_periph_insel) and [`MIO_OUTSEL_0`](registers.md#mio_outsel) CSRs which still accept all indices.
+However, if SW selects a pad that is not legal for a peripheral input, the pinmux ties that input to a static 0.
+Selecting a peripheral output that is not legal for a pad puts that pad into high-Z state.
+
+### Default muxing
+
+By default, the reset values of all [`MIO_PERIPH_INSEL_0`](registers.md#mio_periph_insel) and [`MIO_OUTSEL_0`](registers.md#mio_outsel) are such that each peripheral input is tied to 0 and each pad is in high-Z state.
+The [top-level configuration](../../../data/top_darjeeling.hjson) can define a different default muxing for individual muxed signals (the `default` key of the `pinmux` signals).
+An input can be connected to a legal pad or tied to 0 or 1 after reset, and an output can drive a legal pad after reset.
+See the [top-level configuration file](../../../data/top_darjeeling.hjson) for a more detailed explanation.
+
+### Followers
+
+A follower is a muxed peripheral input which is always muxed to the same pad as its leader muxed peripheral input.
+This allows, for example, that it is ensured by hardware that reset detector inputs of an I3C peripheral always see the same signal as the SCL and SDA inputs.
+A follower has no [`MIO_PERIPH_INSEL_0`](registers.md#mio_periph_insel) register of its own.
+A follower is defined with the `follower` key of the `pinmux` signals in the [top-level configuration](../../../data/top_darjeeling.hjson).
+
+## Splitting the muxing matrix across power domains
+
+The muxing logic is distributed over the two partitions depending on the power domains of the muxable peripherals.
+Topgen gathers this information from the [top-level configuration](../../../data/top_darjeeling.hjson) and passes it as parameters to the pinmux template when rendering it.
+As a reminder, for each muxable peripheral input there is one multiplexer controlled by the input's INSEL CSR, hereinafter referred to as INSEL mux.
+For each muxable pad there is one multiplexer controlled by the pad's OUTSEL CSR, hereinafter referred to as OUTSEL mux.
+
+The INSEL multiplexers are simply placed in the domain where the corresponding peripheral resides.
+The location of the OUTSEL multiplexers depends on the possible sources.
+They reside in the primary partition if at least one legal source, i.e., peripheral also resides in the same power domain.
+Otherwise they are instantiated in the secondary partition / other power domain.
+
+Given the following sparse muxing matrix for 4 peripherals and 4 pads,
+
+| Peripheral | Pad 0 | Pad 1 | Pad 2 | Pad 3 |
+|------------|-------|-------|-------|-------|
+| A          |     X |       |       |       |
+| B          |     X |     X |       |       |
+| C          |       |     X |     X |     X |
+| D          |       |       |     X |     X |
+
+the diagram below illustrates how the OUTSEL muxing logic is distributed.
+
+<!-- blank lines are required -->
+<center>
+
+![Pinmux OUTSEL split](../doc/pinmux-split-muxing-matrix-outsel.drawio.svg)
+
+</center>
+
+For more details how this splitting is implemented see the comments in `pinmux_part_primary.sv`.
+
+The CSRs, the retention logic of all pads, the wakeup detectors and the strap sampling and TAP / JTAG muxing logic are always in the primary partition.
+
+### Power domain isolation
+
+Splitting the muxing requires some care in regards to power domain isolation.
+In particular, the isolation behavior for OUTSEL muxing signals driving a pad must be properly defined (e.g., for pads 2 and 3 of the example above).
+These will drive the pad output if no retention is configured by SW upon entering deep sleep.
+The same applies for all peripheral output values which connect to an OUTSEL mux residing in the primary partition (e.g., output of peripheral C in the example above).
+
+Isolating these signals (and the output enable for pads) to zero is usually a good choice as this will make the pads go into the high-Z state.
+But this depends on the actual pad technology used.
 
 ## Retention Logic
 
-As illustrated in the picture above, all muxing matrix and DIO outputs are routed through the retention logic, which essentially consists of a set of multiplexors and two retention registers per output (one register is for the output data and one for the output enable).
-This multiplexor can be configured to be automatically activated upon sleep entry in order to either drive the output low, high, high-Z or to the last seen value (keep).
-If no sleep behavior is specified, the retention logic will continue to drive out the value coming from the peripheral side, which can be useful for peripherals that reside in the AON domain.
-By default, the output mux of a pad is in the primary partition.
-A pad whose legal peripheral outputs all reside in the power domain of the secondary partition is muxed in the secondary partition, including the constant selections.
-If the secondary partition is powered down, such a pad outputs the isolation values of the secondary partition unless a sleep behavior is specified.
-It is recommended to define the isolation value of the output data and output enable signals from the secondary partition as 0, so that pads go into the high-Z state.
+As illustrated in the picture above, all muxing matrix and DIO outputs are routed through the retention logic, which essentially consists of a set of multiplexers and two retention registers per output (one register is for the output data and one for the output enable).
+The retention logic is in the primary partition and also covers the pads muxed in the secondary partition.
+This multiplexer can be configured to be automatically activated upon sleep entry in order to either drive the output low, high, high-Z or to the last seen value (keep).
+The sleep behavior can be controlled with these CSRs:
+[`MIO_PAD_SLEEP_EN`](registers.md#mio_pad_sleep_en), [`MIO_PAD_SLEEP_MODE`](registers.md#mio_pad_sleep_mode), [`MIO_PAD_SLEEP_REGWEN`](registers.md#mio_pad_sleep_regwen) (and similar for DIOs).
+If no sleep behavior is specified, the retention logic will continue to drive out the value coming from the OUTSEL mux, which can be useful for peripherals that reside in the AON domain.
 
 The sleep behavior of all outputs is activated in parallel via a trigger signal asserted by the power manager.
-Once activated, it is the task of SW to disable the sleep behavior for each individual pin when waking up from sleep.
+Once activated, it is the task of SW to disable the sleep behavior for each individual pin when waking up from sleep via the [`MIO_PAD_SLEEP_STATUS_0`](registers.md#mio_pad_sleep_status_0) CSRs.
 This ensures that the output values remain stable until the system and its peripherals have been re-initialized.
 
 ## Wakeup Detectors
 
-The `pinmux` contains 8 programmable wakeup detector modules that can listen on the MIO or DIO signals which are defined to be wakeup capable by the IP-template parameters `mio_pad_wakeup` / `dio_pad_wakeup`.
+The `pinmux` contains 8 programmable wakeup detector modules that can listen on the MIO or DIO signals which the top-level configuration defines as wakeup capable.
+These are the pads and manual DIOs with the `wakeup` key set in the [top-level configuration](../../../data/top_darjeeling.hjson).
 Selecting another signal via [`WKUP_DETECTOR_PADSEL_0`](registers.md#wkup_detector_padsel) ties the detector input to 0.
-Each detector contains a debounce filter and an 8bit counter running on the AON clock domain.
+The detectors sample the pad inputs directly before the JTAG muxing.
+Each detector contains a debounce filter and a counter of 8 bits running on the AON clock domain.
 The detectors can be programmed via the [`WKUP_DETECTOR_0`](registers.md#wkup_detector) and [`WKUP_DETECTOR_CNT_TH_0`](registers.md#wkup_detector_cnt_th) registers to detect the following patterns:
 
 - rising edge
@@ -109,7 +196,7 @@ The `pinmux` contains a set of dedicated HW "straps", which are essentially sign
 Depending on the life cycle state, these straps are either continuously sampled, or latched right after POR.
 
 There are two groups of HW straps:
-1. Three DFT straps that determine the DFT mode.
+1. Two DFT straps that determine the DFT mode.
    These bits are output via the `dft_strap_test_o` signal such that they can be routed to the tool-inserted DFT controller.
 2. Two TAP selection straps for determining which TAP should be multiplexed onto the JTAG IOs.
 
@@ -138,8 +225,8 @@ TAP strap 1 | TAP strap 0  | Life Cycle State         | Selected TAP
 
 Note that the tool-inserted DFT controller may assert the `dft_hold_tap_sel_i` during a test (e.g. boundary scan) in which case the `pinmux` will temporarily pause sampling of the TAP selection straps.
 
-It should be noted that the TAP straps are muxed with MIOs and that the pad attributes will take effect even in life cycles states that
-continuously sample the straps. As a result, pad attributes can interfere or even disable tap selection entirely in those life cycle states.
+It should be noted that the TAP straps are muxed with MIOs and that the pad attributes will take effect even in life cycles states that continuously sample the straps.
+As a result, pad attributes can interfere or even disable tap selection entirely in those life cycle states.
 
 Also, it should be noted that the pad attributes of all JTAG IOs will be gated to all-zero temporarily, while the JTAG is enabled (this does not affect the values in the CSRs).
 This is to ensure that any functional attributes like inversion or pull-ups / pull-downs do not interfere with the JTAG while it is in use.
@@ -164,7 +251,8 @@ In particular, the pad attribute struct `attr_i` must contain all fields listed 
 Parameter      | Default    | Description
 ---------------|------------|-----------------------------------------------------
 `PadType`      | `BidirStd` | Pad variant to be instantiated (technology-specific)
-`ScanRole`     | `NoScan`   | Scan role, can be `NoScan`, `ScanIn` or `ScanOut`
+`PadOrient`    | `OrientH`  | Pad orientation, can be `OrientH` or `OrientV` (technology-specific)
+`ScanRole`     | `NoScan`   | Scan role, can be `NoScan`, `ScanIn`, `ScanOut` or `ScanClock`
 
 Note that `PadType` is a technology-specific parameter.
 The generic pad wrapper only distinguishes input-only, bidirectional (e.g. `BidirStd` and `BidirStr`) and analog variants, but for other target technologies, this parameter can be used to select among a variety of different pad flavors.
@@ -183,6 +271,7 @@ Signal               | Direction  | Type        | Description
 `inout_io`           | `inout`    | `wire`      | Bidirectional inout of the pad
 `in_o`               | `output`   | `logic`     | Input data signal
 `in_raw_o`           | `output`   | `logic`     | Un-inverted input data signal
+`ie_i`               | `input`    | `logic`     | Input enable
 `out_i`              | `input`    | `logic`     | Output data signal
 `oe_i`               | `input`    | `logic`     | Output data enable
 `attr_i[0]`          | `input`    | `logic`     | Input/output inversion

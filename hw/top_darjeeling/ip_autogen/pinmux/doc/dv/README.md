@@ -24,8 +24,9 @@ PINMUX FPV testbench has been constructed based on the [formal architecture](../
 * The `../fpv/tb/pinmux_bind_fpv.sv` binds module `pinmux_assert_fpv` with the pinmux RTL.
 The assertion file ensures all pinmux's outputs are verified based on the [testplan](#testplan).
 
-In the pinmux design, it includes usbdev logic because it operates on an always-on domain.
-Pinmux FPV assertions will only cover the connectivities between usbdev IOs and pinmux IOs.
+TODO: The testbench only instantiates the primary partition of the pinmux.
+The primary partition includes the USB wakeup detector, because it must stay active while the USB device may be powered off.
+Pinmux FPV assertions will only cover the connectivities between the USB wakeup detector IOs and pinmux IOs.
 All functional checks will be implemented in the usbdev testbench.
 
 Due to the large number of peripheral, muxed, dedicated IOs, and wakeup causes, symbolic variables are used to reduce the number of repeated assertions code.

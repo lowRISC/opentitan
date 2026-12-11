@@ -1705,9 +1705,9 @@ Enables the sleep mode of the corresponding muxed pad.
 Deep sleep mode enable.
 If this bit is set to 1 the corresponding pad will enable the sleep behavior
 specified in [`MIO_PAD_SLEEP_MODE`](#mio_pad_sleep_mode) upon deep sleep entry, and the corresponding bit
-in [`MIO_PAD_SLEEP_STATUS`](#mio_pad_sleep_status) will be set to 1.
+in [`MIO_PAD_SLEEP_STATUS_0`](#mio_pad_sleep_status_0) / [`MIO_PAD_SLEEP_STATUS_1`](#mio_pad_sleep_status_1) will be set to 1.
 The pad remains in deep sleep mode until the corresponding bit in
-[`MIO_PAD_SLEEP_STATUS`](#mio_pad_sleep_status) is cleared by SW.
+[`MIO_PAD_SLEEP_STATUS_0`](#mio_pad_sleep_status_0) / [`MIO_PAD_SLEEP_STATUS_1`](#mio_pad_sleep_status_1) is cleared by SW.
 Note that if an always on peripheral is connected to a specific MIO pad,
 the corresponding [`MIO_PAD_SLEEP_EN`](#mio_pad_sleep_en) bit should be set to 0.
 
@@ -1818,11 +1818,11 @@ Register indicating whether the corresponding pad is in sleep mode.
 {"reg": [{"name": "EN_0", "bits": 1, "attr": ["rw0c"], "rotate": -90}, {"name": "EN_1", "bits": 1, "attr": ["rw0c"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                                                                                          |
-|:------:|:------:|:-------:|:-------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:2  |        |         |        | Reserved                                                                                                                                                                                                                                             |
-|   1    |  rw0c  |   0x0   | EN_1   | This register is set to 1 if the deep sleep mode of the corresponding pad has been enabled ([`DIO_PAD_SLEEP_MODE`](#dio_pad_sleep_mode)) upon deep sleep entry. The sleep mode of the corresponding pad will remain active until SW clears this bit. |
-|   0    |  rw0c  |   0x0   | EN_0   | This register is set to 1 if the deep sleep mode of the corresponding pad has been enabled ([`DIO_PAD_SLEEP_MODE`](#dio_pad_sleep_mode)) upon deep sleep entry. The sleep mode of the corresponding pad will remain active until SW clears this bit. |
+|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                                                                                      |
+|:------:|:------:|:-------:|:-------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:2  |        |         |        | Reserved                                                                                                                                                                                                                                         |
+|   1    |  rw0c  |   0x0   | EN_1   | This register is set to 1 if the deep sleep mode of the corresponding pad has been enabled ([`DIO_PAD_SLEEP_EN`](#dio_pad_sleep_en)) upon deep sleep entry. The sleep mode of the corresponding pad will remain active until SW clears this bit. |
+|   0    |  rw0c  |   0x0   | EN_0   | This register is set to 1 if the deep sleep mode of the corresponding pad has been enabled ([`DIO_PAD_SLEEP_EN`](#dio_pad_sleep_en)) upon deep sleep entry. The sleep mode of the corresponding pad will remain active until SW clears this bit. |
 
 ## DIO_PAD_SLEEP_REGWEN
 Register write enable for DIO sleep value configuration.
@@ -1989,7 +1989,7 @@ Note that these registers are synced to the always-on clock.
 The first write access always completes immediately.
 However, read/write accesses following a write will block until that write has completed.
 
-Note that the wkup detector should be disabled by setting [`WKUP_DETECTOR_EN_0`](#wkup_detector_en_0) before changing the detection mode.
+Note that the wkup detector should be disabled by clearing [`WKUP_DETECTOR_EN`](#wkup_detector_en) before changing the detection mode.
 The reason for that is that the pulse width counter is NOT cleared upon a mode change while the detector is enabled.
 - Reset default: `0x0`
 - Reset mask: `0x1f`
