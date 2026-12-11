@@ -50,6 +50,67 @@ static const uint32_t kP384OrderLE[kP384ScalarWords] = {
     0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
 };
 
+/**
+ * Computes `(share0 + share1) mod n` for arithmetically masked scalars.
+ *
+ * The cryptolib's masked scalar shares are wider than the scalar (e.g. 320
+ * bits for P-256 and 448 bits for P-384), so the shares must be added in full
+ * before reducing. This is test firmware only, so a simple (non-constant-time)
+ * bitwise shift-and-subtract reduction is used.
+ *
+ * @param share0 First share, `share_words` little-endian words.
+ * @param share1 Second share, `share_words` little-endian words.
+ * @param share_words Number of words in each share (at most 15).
+ * @param n Modulus, `n_words` little-endian words (at most 15).
+ * @param n_words Number of words in the modulus.
+ * @param[out] result Reduced scalar, `n_words` words.
+ */
+static void unmask_scalar_mod(const uint32_t *share0, const uint32_t *share1,
+                              size_t share_words, const uint32_t *n,
+                              size_t n_words, uint32_t *result) {
+  enum { kMaxWords = 16 };
+  uint32_t sum[kMaxWords] = {0};
+  uint64_t carry = 0;
+  for (size_t i = 0; i < share_words; ++i) {
+    carry += (uint64_t)share0[i] + share1[i];
+    sum[i] = (uint32_t)carry;
+    carry >>= 32;
+  }
+  sum[share_words] = (uint32_t)carry;
+  size_t sum_words = share_words + 1;
+
+  // Invariant: r < n, so 2r + 1 < 2n fits in n_words + 1 words.
+  uint32_t r[kMaxWords] = {0};
+  for (size_t bit = sum_words * 32; bit-- > 0;) {
+    // r = 2r + bit.
+    for (size_t i = n_words + 1; i-- > 1;) {
+      r[i] = (r[i] << 1) | (r[i - 1] >> 31);
+    }
+    r[0] = (r[0] << 1) | ((sum[bit / 32] >> (bit % 32)) & 1);
+    // if (r >= n) r -= n.
+    bool ge = r[n_words] != 0;
+    if (!ge) {
+      ge = true;
+      for (size_t i = n_words; i-- > 0;) {
+        if (r[i] != n[i]) {
+          ge = r[i] > n[i];
+          break;
+        }
+      }
+    }
+    if (ge) {
+      int64_t borrow = 0;
+      for (size_t i = 0; i < n_words; ++i) {
+        int64_t diff = (int64_t)r[i] - n[i] + borrow;
+        r[i] = (uint32_t)diff;
+        borrow = diff < 0 ? -1 : 0;
+      }
+      r[n_words] = (uint32_t)((int64_t)r[n_words] + borrow);
+    }
+  }
+  memcpy(result, r, n_words * sizeof(uint32_t));
+}
+
 int set_nist_p256_params(cryptotest_ecdsa_coordinate_t uj_qx,
                          cryptotest_ecdsa_coordinate_t uj_qy,
                          cryptotest_ecdsa_signature_t uj_signature,
@@ -217,11 +278,9 @@ status_t interpret_verify_status(ujson_t *uj, otcrypto_status_t status,
   }
 }
 
-status_t p256_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
-                   otcrypto_unblinded_key_t *public_key,
-                   otcrypto_hash_digest_t message_digest,
-                   otcrypto_word32_buf_t signature_mut,
-                   cryptotest_ecdsa_signature_t *uj_signature) {
+static status_t import_p256_private_key(
+    const cryptotest_ecdsa_private_key_t *uj_private_key, uint32_t *keyblob,
+    size_t keyblob_bytes, otcrypto_blinded_key_t *private_key) {
   const otcrypto_key_config_t kP256PrivateKeyConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeEcdsaP256,
@@ -240,43 +299,23 @@ status_t p256_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
   otcrypto_const_word32_buf_t share1_buf = OTCRYPTO_MAKE_BUF(
       otcrypto_const_word32_buf_t, share1, kP256MaskedScalarShareWords);
 
-  uint32_t keyblob[kP256MaskedScalarTotalShareBytes / sizeof(uint32_t)];
-  otcrypto_blinded_key_t private_key = {
+  *private_key = (otcrypto_blinded_key_t){
       .config = kP256PrivateKeyConfig,
-      .keyblob_length = sizeof(keyblob),
+      .keyblob_length = keyblob_bytes,
       .keyblob = keyblob,
   };
 
-  otcrypto_status_t import_status = otcrypto_ecc_p256_private_key_import(
-      share0_buf, share1_buf, &private_key);
+  otcrypto_status_t import_status =
+      otcrypto_ecc_p256_private_key_import(share0_buf, share1_buf, private_key);
   if (import_status.value != kOtcryptoStatusValueOk) {
     return INTERNAL(import_status.value);
   }
-
-  otcrypto_status_t status = otcrypto_ecdsa_p256_sign_verify(
-      &private_key, public_key, message_digest, &signature_mut);
-  if (status.value != kOtcryptoStatusValueOk) {
-    return INTERNAL(status.value);
-  }
-
-  memset(uj_signature->r, 0, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES);
-  memset(uj_signature->s, 0, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES);
-
-  uint8_t *sig_bytes = (uint8_t *)signature_mut.data;
-  memcpy(uj_signature->r, sig_bytes, kP256ScalarBytes);
-  uj_signature->r_len = kP256ScalarBytes;
-  memcpy(uj_signature->s, sig_bytes + kP256ScalarBytes, kP256ScalarBytes);
-  uj_signature->s_len = kP256ScalarBytes;
-  RESP_OK(ujson_serialize_cryptotest_ecdsa_signature_t, uj, uj_signature);
-
   return OK_STATUS(0);
 }
 
-status_t p384_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
-                   otcrypto_unblinded_key_t *public_key,
-                   otcrypto_hash_digest_t message_digest,
-                   otcrypto_word32_buf_t signature_mut,
-                   cryptotest_ecdsa_signature_t *uj_signature) {
+static status_t import_p384_private_key(
+    const cryptotest_ecdsa_private_key_t *uj_private_key, uint32_t *keyblob,
+    size_t keyblob_bytes, otcrypto_blinded_key_t *private_key) {
   const otcrypto_key_config_t kP384PrivateKeyConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeEcdsaP384,
@@ -295,18 +334,64 @@ status_t p384_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
   otcrypto_const_word32_buf_t share1_buf = OTCRYPTO_MAKE_BUF(
       otcrypto_const_word32_buf_t, share1, kP384MaskedScalarShareWords);
 
-  uint32_t keyblob[kP384MaskedScalarTotalShareBytes / sizeof(uint32_t)];
-  otcrypto_blinded_key_t private_key = {
+  *private_key = (otcrypto_blinded_key_t){
       .config = kP384PrivateKeyConfig,
-      .keyblob_length = sizeof(keyblob),
+      .keyblob_length = keyblob_bytes,
       .keyblob = keyblob,
   };
 
-  otcrypto_status_t import_status = otcrypto_ecc_p384_private_key_import(
-      share0_buf, share1_buf, &private_key);
+  otcrypto_status_t import_status =
+      otcrypto_ecc_p384_private_key_import(share0_buf, share1_buf, private_key);
   if (import_status.value != kOtcryptoStatusValueOk) {
     return INTERNAL(import_status.value);
   }
+  return OK_STATUS(0);
+}
+
+static status_t send_ecdsa_signature(
+    ujson_t *uj, const otcrypto_word32_buf_t *signature_mut,
+    size_t scalar_bytes, cryptotest_ecdsa_signature_t *uj_signature) {
+  memset(uj_signature->r, 0, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES);
+  memset(uj_signature->s, 0, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES);
+
+  const uint8_t *sig_bytes = (const uint8_t *)signature_mut->data;
+  memcpy(uj_signature->r, sig_bytes, scalar_bytes);
+  uj_signature->r_len = scalar_bytes;
+  memcpy(uj_signature->s, sig_bytes + scalar_bytes, scalar_bytes);
+  uj_signature->s_len = scalar_bytes;
+  RESP_OK(ujson_serialize_cryptotest_ecdsa_signature_t, uj, uj_signature);
+  return OK_STATUS(0);
+}
+
+status_t p256_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
+                   otcrypto_unblinded_key_t *public_key,
+                   otcrypto_hash_digest_t message_digest,
+                   otcrypto_word32_buf_t signature_mut,
+                   cryptotest_ecdsa_signature_t *uj_signature) {
+  uint32_t keyblob[kP256MaskedScalarTotalShareBytes / sizeof(uint32_t)];
+  otcrypto_blinded_key_t private_key;
+  TRY(import_p256_private_key(uj_private_key, keyblob, sizeof(keyblob),
+                              &private_key));
+
+  otcrypto_status_t status = otcrypto_ecdsa_p256_sign_verify(
+      &private_key, public_key, message_digest, &signature_mut);
+  if (status.value != kOtcryptoStatusValueOk) {
+    return INTERNAL(status.value);
+  }
+
+  return send_ecdsa_signature(uj, &signature_mut, kP256ScalarBytes,
+                              uj_signature);
+}
+
+status_t p384_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
+                   otcrypto_unblinded_key_t *public_key,
+                   otcrypto_hash_digest_t message_digest,
+                   otcrypto_word32_buf_t signature_mut,
+                   cryptotest_ecdsa_signature_t *uj_signature) {
+  uint32_t keyblob[kP384MaskedScalarTotalShareBytes / sizeof(uint32_t)];
+  otcrypto_blinded_key_t private_key;
+  TRY(import_p384_private_key(uj_private_key, keyblob, sizeof(keyblob),
+                              &private_key));
 
   otcrypto_status_t status = otcrypto_ecdsa_p384_sign_verify(
       &private_key, public_key, message_digest, &signature_mut);
@@ -314,17 +399,90 @@ status_t p384_sign(ujson_t *uj, cryptotest_ecdsa_private_key_t *uj_private_key,
     return INTERNAL(status.value);
   }
 
-  memset(uj_signature->r, 0, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES);
-  memset(uj_signature->s, 0, ECDSA_CMD_MAX_SIGNATURE_SCALAR_BYTES);
+  return send_ecdsa_signature(uj, &signature_mut, kP384ScalarBytes,
+                              uj_signature);
+}
 
-  uint8_t *sig_bytes = (uint8_t *)signature_mut.data;
-  memcpy(uj_signature->r, sig_bytes, kP384ScalarBytes);
-  uj_signature->r_len = kP384ScalarBytes;
-  memcpy(uj_signature->s, sig_bytes + kP384ScalarBytes, kP384ScalarBytes);
-  uj_signature->s_len = kP384ScalarBytes;
-  RESP_OK(ujson_serialize_cryptotest_ecdsa_signature_t, uj, uj_signature);
+static status_t ecdsa_hash_sign(ujson_t *uj, cryptotest_ecdsa_curve_t uj_curve,
+                                otcrypto_hash_mode_t mode,
+                                const otcrypto_const_byte_buf_t *msg,
+                                const cryptotest_ecdsa_private_key_t *uj_priv,
+                                const otcrypto_unblinded_key_t *public_key,
+                                otcrypto_word32_buf_t signature_mut,
+                                cryptotest_ecdsa_signature_t *uj_signature) {
+  otcrypto_hash_context_t ctx;
+  otcrypto_status_t status = otcrypto_hash_init(&ctx, mode);
+  if (status.value != kOtcryptoStatusValueOk) {
+    return INTERNAL(status.value);
+  }
+  status = otcrypto_hash_update(&ctx, msg);
+  if (status.value != kOtcryptoStatusValueOk) {
+    return INTERNAL(status.value);
+  }
 
-  return OK_STATUS(0);
+  size_t scalar_bytes;
+  switch (uj_curve) {
+    case kCryptotestEcdsaCurveP256: {
+      uint32_t keyblob[kP256MaskedScalarTotalShareBytes / sizeof(uint32_t)];
+      otcrypto_blinded_key_t private_key;
+      TRY(import_p256_private_key(uj_priv, keyblob, sizeof(keyblob),
+                                  &private_key));
+      status = otcrypto_ecdsa_p256_hash_sign_verify_final(
+          &private_key, public_key, &ctx, &signature_mut);
+      scalar_bytes = kP256ScalarBytes;
+      break;
+    }
+    case kCryptotestEcdsaCurveP384: {
+      uint32_t keyblob[kP384MaskedScalarTotalShareBytes / sizeof(uint32_t)];
+      otcrypto_blinded_key_t private_key;
+      TRY(import_p384_private_key(uj_priv, keyblob, sizeof(keyblob),
+                                  &private_key));
+      status = otcrypto_ecdsa_p384_hash_sign_verify_final(
+          &private_key, public_key, &ctx, &signature_mut);
+      scalar_bytes = kP384ScalarBytes;
+      break;
+    }
+    default:
+      LOG_ERROR("Unsupported ECC curve: %d", uj_curve);
+      return INVALID_ARGUMENT();
+  }
+  if (status.value != kOtcryptoStatusValueOk) {
+    return INTERNAL(status.value);
+  }
+
+  return send_ecdsa_signature(uj, &signature_mut, scalar_bytes, uj_signature);
+}
+
+static status_t ecdsa_hash_verify(
+    ujson_t *uj, cryptotest_ecdsa_curve_t uj_curve, otcrypto_hash_mode_t mode,
+    const otcrypto_const_byte_buf_t *msg,
+    const otcrypto_unblinded_key_t *public_key,
+    const otcrypto_const_word32_buf_t *signature) {
+  hardened_bool_t verification_result = kHardenedBoolFalse;
+  otcrypto_hash_context_t ctx;
+  otcrypto_status_t status = otcrypto_hash_init(&ctx, mode);
+  if (status.value != kOtcryptoStatusValueOk) {
+    return interpret_verify_status(uj, status, &verification_result);
+  }
+  status = otcrypto_hash_update(&ctx, msg);
+  if (status.value != kOtcryptoStatusValueOk) {
+    return interpret_verify_status(uj, status, &verification_result);
+  }
+
+  switch (uj_curve) {
+    case kCryptotestEcdsaCurveP256:
+      status = otcrypto_ecdsa_p256_hash_verify_final(
+          public_key, &ctx, signature, &verification_result);
+      break;
+    case kCryptotestEcdsaCurveP384:
+      status = otcrypto_ecdsa_p384_hash_verify_final(
+          public_key, &ctx, signature, &verification_result);
+      break;
+    default:
+      LOG_ERROR("Unsupported ECC curve: %d", uj_curve);
+      return INVALID_ARGUMENT();
+  }
+  return interpret_verify_status(uj, status, &verification_result);
 }
 
 static status_t handle_ecdsa_hash(
@@ -462,7 +620,8 @@ static status_t handle_ecdsa_keygen(ujson_t *uj,
     resp.d1_len = kP256MaskedScalarShareBytes;
     memcpy(resp.d1, d1, kP256MaskedScalarShareBytes);
     uint32_t d_scalar[kP256ScalarWords];
-    TRY(hardened_add_mod(d0, d1, kP256OrderLE, kP256ScalarWords, d_scalar));
+    unmask_scalar_mod(d0, d1, kP256MaskedScalarShareWords, kP256OrderLE,
+                      kP256ScalarWords, d_scalar);
     resp.d_len = kP256ScalarBytes;
     memcpy(resp.d, d_scalar, kP256ScalarBytes);
   } else if (uj_curve == kCryptotestEcdsaCurveP384) {
@@ -519,7 +678,8 @@ static status_t handle_ecdsa_keygen(ujson_t *uj,
     resp.d1_len = kP384MaskedScalarShareBytes;
     memcpy(resp.d1, d1, kP384MaskedScalarShareBytes);
     uint32_t d_scalar[kP384ScalarWords];
-    TRY(hardened_add_mod(d0, d1, kP384OrderLE, kP384ScalarWords, d_scalar));
+    unmask_scalar_mod(d0, d1, kP384MaskedScalarShareWords, kP384OrderLE,
+                      kP384ScalarWords, d_scalar);
     resp.d_len = kP384ScalarBytes;
     memcpy(resp.d, d_scalar, kP384ScalarBytes);
   } else {
@@ -632,6 +792,21 @@ status_t handle_ecdsa(ujson_t *uj) {
       LOG_ERROR("Unrecognized ECDSA hash mode: %d", uj_hash_alg);
       return INVALID_ARGUMENT();
   }
+  if (uj_op == kCryptotestEcdsaOperationHashSign) {
+    const otcrypto_const_byte_buf_t raw_msg = OTCRYPTO_MAKE_BUF(
+        otcrypto_const_byte_buf_t, (const uint8_t *)uj_message.input,
+        uj_message.input_len);
+    return ecdsa_hash_sign(uj, uj_curve, mode, &raw_msg, &uj_private_key,
+                           &public_key, signature_mut, &uj_signature);
+  }
+  if (uj_op == kCryptotestEcdsaOperationHashVerify) {
+    const otcrypto_const_byte_buf_t raw_msg = OTCRYPTO_MAKE_BUF(
+        otcrypto_const_byte_buf_t, (const uint8_t *)uj_message.input,
+        uj_message.input_len);
+    return ecdsa_hash_verify(uj, uj_curve, mode, &raw_msg, &public_key,
+                             &signature);
+  }
+
   // The cryptolib requires message_digest.len == curve scalar words exactly.
   // Words are in MSW-first order, so:
   //   hash > curve: take the first digest_len words (leftmost/most-significant

@@ -31,6 +31,13 @@ struct HmacTestCase {
     tc_id: usize,
     key: String,
     msg: String,
+    // Revision 2.0 carries the lengths (in bits) per test case.
+    #[serde(default)]
+    key_len: Option<usize>,
+    #[serde(default)]
+    msg_len: Option<usize>,
+    #[serde(default)]
+    mac_len: Option<usize>,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -38,9 +45,13 @@ struct HmacTestCase {
 struct HmacTestGroup {
     tg_id: usize,
     test_type: String,
-    key_len: usize,
-    msg_len: usize,
-    mac_len: usize,
+    // Revision 1.0 carries the lengths (in bits) per test group.
+    #[serde(default)]
+    key_len: Option<usize>,
+    #[serde(default)]
+    msg_len: Option<usize>,
+    #[serde(default)]
+    mac_len: Option<usize>,
     tests: Vec<HmacTestCase>,
 }
 
@@ -86,21 +97,47 @@ fn run_hmac_case(
     algorithm: &CryptotestHmacHashAlg,
     mac_len: usize,
     tc: &HmacTestCase,
-) -> Result<HmacResultCase> {
+) -> Result<Option<HmacResultCase>> {
     log::info!("tc_id: {}", tc.tc_id);
     let key = Vec::<u8>::from_hex(tc.key.as_bytes())?;
     let msg = Vec::<u8>::from_hex(tc.msg.as_bytes())?;
 
+    if !mac_len.is_multiple_of(8) {
+        log::warn!(
+            "Skipping tc_id {}: macLen {} is not a multiple of 8",
+            tc.tc_id,
+            mac_len
+        );
+        return Ok(None);
+    }
+    // Check the firmware buffer limits before sending anything to the device.
+    let Ok(key_arr) = arrayvec::ArrayVec::try_from(key.as_slice()) else {
+        log::warn!(
+            "Skipping tc_id {}: key ({} bytes) exceeds the firmware limit",
+            tc.tc_id,
+            key.len()
+        );
+        return Ok(None);
+    };
+    let Ok(msg_arr) = arrayvec::ArrayVec::try_from(msg.as_slice()) else {
+        log::warn!(
+            "Skipping tc_id {}: message ({} bytes) exceeds the firmware limit",
+            tc.tc_id,
+            msg.len()
+        );
+        return Ok(None);
+    };
+
     CryptotestCommand::Hmac.send(spi_console)?;
     algorithm.send(spi_console)?;
     CryptotestHmacKey {
-        key: arrayvec::ArrayVec::try_from(key.as_slice()).unwrap(),
+        key: key_arr,
         key_len: key.len(),
     }
     .send(spi_console)?;
 
     CryptotestHmacMessage {
-        message: arrayvec::ArrayVec::try_from(msg.as_slice()).unwrap(),
+        message: msg_arr,
         message_len: msg.len(),
     }
     .send(spi_console)?;
@@ -115,10 +152,10 @@ fn run_hmac_case(
             Ok::<String, std::io::Error>(acc)
         })?;
 
-    Ok(HmacResultCase {
+    Ok(Some(HmacResultCase {
         tc_id: tc.tc_id,
         mac: returned_bits,
-    })
+    }))
 }
 
 fn run_hmac_group(
@@ -145,13 +182,10 @@ fn run_hmac_group(
             continue;
         }
 
-        result_cases.push(run_hmac_case(
-            timeout,
-            spi_console,
-            algorithm,
-            tg.mac_len,
-            tc,
-        )?);
+        let Some(mac_len) = tc.mac_len.or(tg.mac_len) else {
+            anyhow::bail!("tc_id {}: missing macLen", tc.tc_id);
+        };
+        result_cases.extend(run_hmac_case(timeout, spi_console, algorithm, mac_len, tc)?);
     }
     Ok(HmacResultGroup {
         tg_id: tg.tg_id,

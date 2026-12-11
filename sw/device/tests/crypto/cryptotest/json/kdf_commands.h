@@ -11,7 +11,7 @@ extern "C" {
 
 #define KDF_CMD_MAX_KEY_BYTES 192
 #define KDF_CMD_MAX_LABEL_BYTES 192
-#define KDF_CMD_MAX_CONTEXT_BYTES 256
+#define KDF_CMD_MAX_CONTEXT_BYTES 512
 #define KDF_CMD_MAX_OUTPUT_BYTES 256
 
 // clang-format off
@@ -34,7 +34,10 @@ UJSON_SERDE_STRUCT(CryptotestKdfLabel, cryptotest_kdf_label_t, KDF_LABEL);
 #define KDF_CONTEXT(field, string)     field(context, uint8_t, KDF_CMD_MAX_CONTEXT_BYTES)     field(context_len, size_t)
 UJSON_SERDE_STRUCT(CryptotestKdfContext, cryptotest_kdf_context_t, KDF_CONTEXT);
 
-#define KDF_OUTPUT(field, string)     field(output, uint8_t, KDF_CMD_MAX_OUTPUT_BYTES)     field(output_len, size_t)
+// `cmvp_indicator` is the cryptolib CMVP service indicator read right after
+// the KDF call (0 = no service / non-FIPS build, 1 = approved,
+// 2 = not approved).
+#define KDF_OUTPUT(field, string)     field(output, uint8_t, KDF_CMD_MAX_OUTPUT_BYTES)     field(output_len, size_t)     field(cmvp_indicator, uint32_t)
 UJSON_SERDE_STRUCT(CryptotestKdfOutput, cryptotest_kdf_output_t, KDF_OUTPUT);
 
 // clang-format on

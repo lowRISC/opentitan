@@ -226,15 +226,21 @@ status_t handle_ed25519_sign_check(ujson_t *uj) {
   return OK_STATUS();
 }
 
-// Generates an Ed25519 signature for the provided message and private key.
-// Returns the signature and the derived public key.
-status_t handle_ed25519_sign(ujson_t *uj) {
+// Parses sign_mode and private key into keyblob + private_key, then generates a
+// signature (and when `with_public_key` is true, verifies it using
+// `otcrypto_ed25519_sign_verify` without calling non-approved
+// `otcrypto_ed25519_public_key_from_private`).
+static status_t ed25519_sign_common(ujson_t *uj, bool with_public_key) {
   cryptotest_ed25519_sign_mode_t uj_sign_mode;
   cryptotest_ed25519_message_t uj_message;
+  cryptotest_ed25519_public_key_t uj_public_key;
   cryptotest_ed25519_private_key_t uj_private_key;
 
   TRY(ujson_deserialize_cryptotest_ed25519_sign_mode_t(uj, &uj_sign_mode));
   TRY(ujson_deserialize_cryptotest_ed25519_message_t(uj, &uj_message));
+  if (with_public_key) {
+    TRY(ujson_deserialize_cryptotest_ed25519_public_key_t(uj, &uj_public_key));
+  }
   TRY(ujson_deserialize_cryptotest_ed25519_private_key_t(uj, &uj_private_key));
 
   otcrypto_eddsa_sign_mode_t sign_mode;
@@ -278,7 +284,6 @@ status_t handle_ed25519_sign(ujson_t *uj) {
       .key_length = ED25519_CMD_PUBLIC_KEY_BYTES,
       .key = public_key_buf,
   };
-  TRY(otcrypto_ed25519_public_key_from_private(&private_key, &public_key));
 
   otcrypto_const_byte_buf_t message = OTCRYPTO_MAKE_BUF(
       otcrypto_const_byte_buf_t, (const uint8_t *)uj_message.input,
@@ -288,7 +293,22 @@ status_t handle_ed25519_sign(ujson_t *uj) {
   otcrypto_word32_buf_t signature = OTCRYPTO_MAKE_BUF(
       otcrypto_word32_buf_t, signature_data, kEd25519SignatureWords);
 
-  TRY(otcrypto_ed25519_sign(&private_key, &message, sign_mode, &signature));
+  if (with_public_key) {
+    if (uj_public_key.public_key_len > ED25519_CMD_PUBLIC_KEY_BYTES) {
+      LOG_ERROR(
+          "Invalid Ed25519 public key length (have = %d, want = %d bytes)",
+          uj_public_key.public_key_len, ED25519_CMD_PUBLIC_KEY_BYTES);
+      return INVALID_ARGUMENT();
+    }
+    memcpy(public_key_buf, uj_public_key.public_key,
+           ED25519_CMD_PUBLIC_KEY_BYTES);
+    public_key.checksum = otcrypto_integrity_unblinded_checksum(&public_key);
+    TRY(otcrypto_ed25519_sign_verify(&private_key, &public_key, &message,
+                                     sign_mode, &signature));
+  } else {
+    TRY(otcrypto_ed25519_public_key_from_private(&private_key, &public_key));
+    TRY(otcrypto_ed25519_sign(&private_key, &message, sign_mode, &signature));
+  }
 
   cryptotest_ed25519_sign_resp_t uj_output;
   memset(uj_output.signature, 0, ED25519_CMD_SIGNATURE_BYTES);
@@ -300,6 +320,14 @@ status_t handle_ed25519_sign(ujson_t *uj) {
 
   RESP_OK(ujson_serialize_cryptotest_ed25519_sign_resp_t, uj, &uj_output);
   return OK_STATUS();
+}
+
+status_t handle_ed25519_sign(ujson_t *uj) {
+  return ed25519_sign_common(uj, false);
+}
+
+status_t handle_ed25519_sign_verify(ujson_t *uj) {
+  return ed25519_sign_common(uj, true);
 }
 
 // Generates a fresh Ed25519 key pair and returns the unblinded seed d and
@@ -348,6 +376,8 @@ status_t handle_ed25519(ujson_t *uj) {
       return handle_ed25519_sign_check(uj);
     case kCryptotestEd25519OperationSign:
       return handle_ed25519_sign(uj);
+    case kCryptotestEd25519OperationSignVerify:
+      return handle_ed25519_sign_verify(uj);
     case kCryptotestEd25519OperationKeyGen:
       return handle_ed25519_keygen(uj);
     default:

@@ -38,7 +38,9 @@ extern "C" {
     value(_, Sign) \
     value(_, Verify) \
     value(_, Hash) \
-    value(_, KeyGen)
+    value(_, KeyGen) \
+    value(_, HashSign) \
+    value(_, HashVerify)
 UJSON_SERDE_ENUM(CryptotestEcdsaOperation, cryptotest_ecdsa_operation_t, ECDSA_OPERATION);
 
 #define ECDSA_HASH_ALG(_, value) \

@@ -14,19 +14,25 @@ extern "C" {
 #define COMMAND(_, value) \
     value(_, Aes) \
     value(_, AesGcm) \
+    value(_, AesKwp) \
+    value(_, Cmac) \
     value(_, Drbg) \
     value(_, Ecdsa) \
     value(_, Ecdh) \
+    value(_, EccAcvp) \
     value(_, Ed25519) \
+    value(_, Gmac) \
     value(_, Hash) \
     value(_, Hmac) \
     value(_, HmacDrbg) \
     value(_, Kdf) \
     value(_, Kmac) \
+    value(_, Mct) \
     value(_, Quit) \
     value(_, Rsa) \
     value(_, Sha) \
     value(_, SphincsPlus) \
+    value(_, Stream) \
     value(_, X25519)
 UJSON_SERDE_ENUM(CryptotestCommand, cryptotest_cmd_t, COMMAND);
 

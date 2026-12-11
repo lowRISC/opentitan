@@ -6,6 +6,8 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "aes_expected.hjson",
+    "aes_mac_kwp_expected.json",
+    "aes_mac_kwp_vectors.json",
     "aes_vectors.hjson",
     "cshake_expected.json",
     "cshake_vectors.json",
@@ -15,6 +17,8 @@ exports_files([
     "eddsa_vectors.hjson",
     "hmac_sha256_expected.json",
     "hmac_sha256_vectors.json",
+    "kdf_expected.json",
+    "kdf_vectors.json",
     "kmac_expected.hjson",
     "kmac_vectors.hjson",
     "rsa_expected.json",

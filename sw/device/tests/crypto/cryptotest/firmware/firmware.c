@@ -15,36 +15,48 @@
 // Include commands
 #include "sw/device/tests/crypto/cryptotest/json/aes_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/aes_gcm_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/aes_kwp_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/cmac_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/drbg_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/ecc_acvp_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/ecdh_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/ecdsa_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/ed25519_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/gmac_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/hash_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/hmac_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/hmac_drbg_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/kdf_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/kmac_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/mct_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/rsa_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/sha_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/sphincsplus_commands.h"
+#include "sw/device/tests/crypto/cryptotest/json/stream_commands.h"
 #include "sw/device/tests/crypto/cryptotest/json/x25519_commands.h"
 
 // Include handlers
 #include "aes.h"
 #include "aes_gcm.h"
+#include "aes_kwp.h"
+#include "cmac.h"
 #include "drbg.h"
+#include "ecc_acvp.h"
 #include "ecdh.h"
 #include "ecdsa.h"
 #include "ed25519.h"
+#include "gmac.h"
 #include "hash.h"
 #include "hmac.h"
 #include "hmac_drbg.h"
 #include "kdf.h"
 #include "kmac.h"
+#include "mct.h"
 #include "rsa.h"
 #include "sha.h"
 #include "sphincsplus.h"
+#include "stream.h"
 #include "x25519.h"
 
 OTTF_DEFINE_TEST_CONFIG(.console.type = kOttfConsoleSpiDevice,
@@ -62,6 +74,15 @@ status_t process_cmd(ujson_t *uj) {
       case kCryptotestCommandAesGcm:
         RESP_ERR(uj, handle_aes_gcm(uj));
         break;
+      case kCryptotestCommandAesKwp:
+        RESP_ERR(uj, handle_aes_kwp(uj));
+        break;
+      case kCryptotestCommandCmac:
+        RESP_ERR(uj, handle_cmac(uj));
+        break;
+      case kCryptotestCommandGmac:
+        RESP_ERR(uj, handle_gmac(uj));
+        break;
       case kCryptotestCommandDrbg:
         RESP_ERR(uj, handle_drbg(uj));
         break;
@@ -70,6 +91,9 @@ status_t process_cmd(ujson_t *uj) {
         break;
       case kCryptotestCommandEcdh:
         RESP_ERR(uj, handle_ecdh(uj));
+        break;
+      case kCryptotestCommandEccAcvp:
+        RESP_ERR(uj, handle_ecc_acvp(uj));
         break;
       case kCryptotestCommandEd25519:
         RESP_ERR(uj, handle_ed25519(uj));
@@ -89,6 +113,9 @@ status_t process_cmd(ujson_t *uj) {
       case kCryptotestCommandKmac:
         RESP_ERR(uj, handle_kmac(uj));
         break;
+      case kCryptotestCommandMct:
+        RESP_ERR(uj, handle_mct(uj));
+        break;
       case kCryptotestCommandQuit:
         return OK_STATUS(0);
       case kCryptotestCommandRsa:
@@ -99,6 +126,9 @@ status_t process_cmd(ujson_t *uj) {
         break;
       case kCryptotestCommandSphincsPlus:
         RESP_ERR(uj, handle_sphincsplus(uj));
+        break;
+      case kCryptotestCommandStream:
+        RESP_ERR(uj, handle_stream(uj));
         break;
       case kCryptotestCommandX25519:
         RESP_ERR(uj, handle_x25519(uj));

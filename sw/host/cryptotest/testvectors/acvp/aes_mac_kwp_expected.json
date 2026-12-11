@@ -1,0 +1,38 @@
+[
+  {
+    "url": "/acvp/v1/testSessions/0/vectorSets/0",
+    "vectorSetUrls": ["/acvp/v1/testSessions/0/vectorSets/0"],
+    "time": "2026-11-17T00:00:00Z"
+  },
+  {
+    "vsId": 1,
+    "algorithm": "CMAC-AES",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {"tgId": 1, "tests": [{"tcId": 1, "mac": "070A16B46B4D4144F79BDD9DD04A287C"}]},
+      {"tgId": 2, "tests": [{"tcId": 2, "mac": "DFA66747DE9AE63030CA32611497C827"}]},
+      {"tgId": 3, "tests": [{"tcId": 3, "testPassed": true}, {"tcId": 4, "testPassed": false}]}
+    ]
+  },
+  {
+    "vsId": 2,
+    "algorithm": "ACVP-AES-GMAC",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {"tgId": 1, "tests": [{"tcId": 1, "testPassed": true}, {"tcId": 2, "testPassed": true}]},
+      {"tgId": 2, "tests": [{"tcId": 3, "testPassed": true}, {"tcId": 4, "testPassed": false}]}
+    ]
+  },
+  {
+    "vsId": 3,
+    "algorithm": "ACVP-AES-KWP",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {"tgId": 1, "tests": [{"tcId": 1, "ct": "138BDEAA9B8FA7FC61F97742E72248EE5AE6AE5360D1AE6A5F54F373FA543B6A"}]},
+      {"tgId": 2, "tests": [{"tcId": 2, "pt": "C37B7E6492584340BED12207808941155068F738"}, {"tcId": 3, "testPassed": false}]}
+    ]
+  }
+]

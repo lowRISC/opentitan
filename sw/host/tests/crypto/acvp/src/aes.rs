@@ -17,6 +17,9 @@ use cryptotest_commands::aes_gcm_commands::{
     AesGcmSubcommand, CryptotestAesGcmData, CryptotestAesGcmOperation, CryptotestAesGcmOutput,
 };
 use cryptotest_commands::commands::CryptotestCommand;
+use cryptotest_commands::stream_commands::CryptotestStreamAesMode;
+
+use crate::{mct, stream};
 
 use opentitanlib::console::spi::SpiConsoleDevice;
 use opentitanlib::test_utils::rpc::{ConsoleRecv, ConsoleSend};
@@ -86,6 +89,9 @@ pub struct AesResultCase {
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_passed: Option<bool>,
+    // Present for MCT test groups.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub results_array: Option<Vec<mct::AesMctResult>>,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -144,6 +150,37 @@ fn run_aes_block_case(
         CryptotestAesOperation::Decrypt
     };
 
+    // Inputs larger than the single-shot buffer (e.g. AES-CTR "CTR" counter
+    // tests) use chunked transfer with the IV chained on the device.
+    if input_bytes.len() > AES_CMD_MAX_MSG_BYTES {
+        let stream_mode = match mode {
+            CryptotestAesMode::Ecb => CryptotestStreamAesMode::Ecb,
+            CryptotestAesMode::Cbc => CryptotestStreamAesMode::Cbc,
+            CryptotestAesMode::Cfb => CryptotestStreamAesMode::Cfb,
+            CryptotestAesMode::Ofb => CryptotestStreamAesMode::Ofb,
+            _ => CryptotestStreamAesMode::Ctr,
+        };
+        let encrypt = direction == "encrypt";
+        let out = stream::aes(
+            timeout,
+            spi_console,
+            stream_mode,
+            encrypt,
+            &key,
+            &iv,
+            &input_bytes,
+        )?;
+        let out_hex = Some(hex::encode_upper(&out));
+        return Ok(AesResultCase {
+            tc_id: tc.tc_id,
+            ct: if encrypt { out_hex.clone() } else { None },
+            pt: if encrypt { None } else { out_hex },
+            tag: None,
+            test_passed: None,
+            results_array: None,
+        });
+    }
+
     CryptotestCommand::Aes.send(spi_console)?;
     AesSubcommand::AesBlock.send(spi_console)?;
     mode.send(spi_console)?;
@@ -175,6 +212,7 @@ fn run_aes_block_case(
             pt: None,
             tag: None,
             test_passed: None,
+            results_array: None,
         })
     } else {
         Ok(AesResultCase {
@@ -183,6 +221,7 @@ fn run_aes_block_case(
             pt: Some(output_hex),
             tag: None,
             test_passed: None,
+            results_array: None,
         })
     }
 }
@@ -222,6 +261,52 @@ fn run_aes_gcm_case(
         let tag = Vec::<u8>::from_hex(tc.tag.as_bytes())?;
         (ct, tag)
     };
+
+    // Payloads/AAD larger than the single-shot buffers use chunked transfer.
+    if input_bytes.len() > AES_GCM_CMD_MAX_MSG_BYTES || aad_bytes.len() > AES_GCM_CMD_MAX_MSG_BYTES
+    {
+        let encrypt = direction == "encrypt";
+        let res = stream::gcm(
+            timeout,
+            spi_console,
+            encrypt,
+            &key,
+            &iv_bytes,
+            &aad_bytes,
+            &input_bytes,
+            &tag_bytes,
+            tag_len_bytes,
+        )?;
+        let out_hex = Some(hex::encode_upper(&res.output));
+        return Ok(if encrypt {
+            AesResultCase {
+                tc_id: tc.tc_id,
+                ct: out_hex,
+                pt: None,
+                tag: Some(hex::encode_upper(&res.tag)),
+                test_passed: None,
+                results_array: None,
+            }
+        } else if res.tag_valid {
+            AesResultCase {
+                tc_id: tc.tc_id,
+                ct: None,
+                pt: out_hex,
+                tag: None,
+                test_passed: None,
+                results_array: None,
+            }
+        } else {
+            AesResultCase {
+                tc_id: tc.tc_id,
+                ct: None,
+                pt: None,
+                tag: None,
+                test_passed: Some(false),
+                results_array: None,
+            }
+        });
+    }
 
     CryptotestCommand::AesGcm.send(spi_console)?;
     AesGcmSubcommand::AesGcmOp.send(spi_console)?;
@@ -269,6 +354,7 @@ fn run_aes_gcm_case(
             pt: None,
             tag: Some(tag_hex),
             test_passed: None,
+            results_array: None,
         })
     } else if gcm_output.tag_valid {
         let pt_hex = hex::encode_upper(&gcm_output.output[..gcm_output.output_len]);
@@ -278,6 +364,7 @@ fn run_aes_gcm_case(
             pt: Some(pt_hex),
             tag: None,
             test_passed: None,
+            results_array: None,
         })
     } else {
         Ok(AesResultCase {
@@ -286,8 +373,46 @@ fn run_aes_gcm_case(
             pt: None,
             tag: None,
             test_passed: Some(false),
+            results_array: None,
         })
     }
+}
+
+/// Returns why a test case cannot be run by the firmware, if anything.
+///
+/// Payloads/AAD larger than the single-shot firmware buffers are sent with the
+/// chunked Stream commands, so only the IV length is a hard limit here.
+fn unsupported_reason(is_gcm: bool, tc: &AesTestCase) -> Option<String> {
+    if is_gcm && tc.iv.len() / 2 > AES_BLOCK_BYTES {
+        return Some(format!("IV ({} bytes) is not supported", tc.iv.len() / 2));
+    }
+    None
+}
+
+fn run_aes_mct_case(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+    algorithm: &str,
+    direction: &str,
+    tc: &AesTestCase,
+) -> Result<AesResultCase> {
+    log::info!("tc_id: {} (MCT)", tc.tc_id);
+    let encrypt = direction == "encrypt";
+    let key = Vec::<u8>::from_hex(tc.key.as_bytes())?;
+    let iv = Vec::<u8>::from_hex(tc.iv.as_bytes())?;
+    let input_hex = if encrypt { &tc.pt } else { &tc.ct };
+    let input = Vec::<u8>::from_hex(input_hex.as_bytes())?;
+    let start = std::time::Instant::now();
+    let results = mct::run_aes_mct(timeout, spi_console, algorithm, encrypt, &key, &iv, &input)?;
+    log::info!("AES MCT tc_id {} took {:?}", tc.tc_id, start.elapsed());
+    Ok(AesResultCase {
+        tc_id: tc.tc_id,
+        ct: None,
+        pt: None,
+        tag: None,
+        test_passed: None,
+        results_array: Some(results),
+    })
 }
 
 fn run_aes_group(
@@ -310,7 +435,13 @@ fn run_aes_group(
         if stride > 0 && (tc.tc_id % stride) != offset {
             continue;
         }
-        let result = if is_gcm {
+        if let Some(reason) = unsupported_reason(is_gcm, tc) {
+            log::warn!("Skipping tc_id {}: {}", tc.tc_id, reason);
+            continue;
+        }
+        let result = if tg.test_type == "MCT" {
+            run_aes_mct_case(timeout, spi_console, algorithm, &tg.direction, tc)?
+        } else if is_gcm {
             run_aes_gcm_case(timeout, spi_console, &tg.direction, tg.tag_len, tc)?
         } else {
             run_aes_block_case(timeout, spi_console, algorithm, &tg.direction, tc)?
