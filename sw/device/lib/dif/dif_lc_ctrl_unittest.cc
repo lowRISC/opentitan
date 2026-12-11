@@ -135,6 +135,22 @@ TEST_F(StateTest, GetIdState) {
   }
 }
 
+TEST_F(StateTest, GetHwRev) {
+  EXPECT_READ32(LC_CTRL_HW_REVISION0_REG_OFFSET,
+                {
+                    {LC_CTRL_HW_REVISION0_SILICON_CREATOR_ID_OFFSET, 0x4001},
+                    {LC_CTRL_HW_REVISION0_PRODUCT_ID_OFFSET, 0x1234},
+                });
+  EXPECT_READ32(LC_CTRL_HW_REVISION1_REG_OFFSET,
+                {{LC_CTRL_HW_REVISION1_REVISION_ID_OFFSET, 0x56}});
+
+  dif_lc_ctrl_hw_rev_t hw_rev{};
+  EXPECT_DIF_OK(dif_lc_ctrl_get_hw_rev(&lc_, &hw_rev));
+  EXPECT_EQ(hw_rev.silicon_creator_id, 0x4001);
+  EXPECT_EQ(hw_rev.product_id, 0x1234);
+  EXPECT_EQ(hw_rev.revision_id, 0x56);
+}
+
 TEST_F(StateTest, NullArgs) {
   dif_lc_ctrl_state_t state;
   EXPECT_DIF_BADARG(dif_lc_ctrl_get_state(nullptr, &state));
@@ -151,6 +167,10 @@ TEST_F(StateTest, NullArgs) {
   dif_lc_ctrl_id_state_t id_state;
   EXPECT_DIF_BADARG(dif_lc_ctrl_get_id_state(nullptr, &id_state));
   EXPECT_DIF_BADARG(dif_lc_ctrl_get_id_state(&lc_, nullptr));
+
+  dif_lc_ctrl_hw_rev_t hw_rev;
+  EXPECT_DIF_BADARG(dif_lc_ctrl_get_hw_rev(nullptr, &hw_rev));
+  EXPECT_DIF_BADARG(dif_lc_ctrl_get_hw_rev(&lc_, nullptr));
 }
 
 class MutexTest : public LcCtrlTest {};
