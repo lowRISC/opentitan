@@ -30,7 +30,10 @@ if {!$IS_CDC_RUN} {
 # Pad attributes #
 ##################
 # Pin the slew rate, drive strength and Schmitt trigger of the fast pads (SPI, I3C, IOA7, IOB0-6)
-# with set_case_analysis, so the pad timing arcs of these modes are used.
+# with set_case_analysis, so the pad timing arcs of these modes are used. The constraints go on the
+# attribute inputs of prim_pad_wrapper, which exist for every technology and reach the pad cell
+# pins through the wrapper. Attributes that a technology does not support (WARL masked in
+# prim_pad_attr) are simply unconnected in its wrapper.
 #
 # Entries are {mio_pad slew_rate[0] drive_strength[0] drive_strength[1] schmitt_en oe}, - means
 # not constrained.
@@ -65,14 +68,14 @@ set PAD_ATTR_CASES {
 
 # Pin the attributes of MIO pad `pad` (the fields of a PAD_ATTR_CASES entry), - leaves one free
 proc set_pad_attr {pad sr ds0 ds1 is oe} {
-  set PAD_MACRO "u_padring/gen_mio_pads_${pad}__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR"
-  foreach {value pin} [list ${sr}  SR \
-                            ${ds0} DS0 \
-                            ${ds1} DS1 \
-                            ${is}  IS \
-                            ${oe}  OE] {
+  set PAD_WRAPPER "u_padring/gen_mio_pads\[${pad}\].u_mio_pad"
+  foreach {value pin} [list ${sr}  {attr_i[slew_rate][0]} \
+                            ${ds0} {attr_i[drive_strength][0]} \
+                            ${ds1} {attr_i[drive_strength][1]} \
+                            ${is}  {attr_i[schmitt_en]} \
+                            ${oe}  oe_i] {
     if {${value} ne "-"} {
-      set_case_analysis ${value} "${PAD_MACRO}/${pin}"
+      sdc_case_if_present ${value} "${PAD_WRAPPER}/${pin}"
     }
   }
 }
@@ -81,9 +84,11 @@ foreach entry ${PAD_ATTR_CASES} {
   lassign ${entry} pad sr ds0 ds1 is oe
   set_pad_attr ${pad} ${sr} ${ds0} ${ds1} ${is} ${oe}
 }
+sdc_summary pad_attr
 
 # Approved by Ziv: no hold check on the falling output enable of the SPI host and device data pads
-# and of the SPI_HOST1 pads (IOB0-4, IOB6).
+# and of the SPI_HOST1 pads (IOB0-4, IOB6). The pad wrapper drives the OE pin of the pad cell from
+# oe_i.
 foreach pad {0 1 2 3 6 7 8 9 21 22 23 24 25 27} {
-  set_false_path -hold -fall_through [get_pins "u_padring/gen_mio_pads_${pad}__u_mio_pad/gen_techlib_u_impl_techlib/gen_bidir_u_pad_macro_PBIDIR_33_33_FS_DR/OE"]
+  set_false_path -hold -fall_through [get_pins "u_padring/gen_mio_pads\[${pad}\].u_mio_pad/oe_i"]
 }

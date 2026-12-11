@@ -34,8 +34,11 @@ set_clock_groups -name group1 -async                                     \
 set_false_path -through [get_pins ${PD_MAIN}/u_uart*/cio_rx_i] -through [get_pins ${PD_MAIN}/u_uart*/cio_tx_o]
 
 # break all timing paths through bidirectional IO buffers (i.e., from output and oe to input buffer output)
-set_false_path -through [get_pins *padring/*pad/*/oe_i] -through [get_pins *padring/*pad/*/in_o]
-set_false_path -through [get_pins *padring/*pad/*/out_i] -through [get_pins *padring/*pad/*/in_o]
+# TODO: Is this still applicable to EG2?
+# prim_pad_wrapper implements the bidir pads as continuous assignments, there
+# is no instance below it to reach into: the pins are on the pad itself.
+set_false_path -through [get_pins *padring/*pad/oe_i] -through [get_pins *padring/*pad/in_o]
+set_false_path -through [get_pins *padring/*pad/out_i] -through [get_pins *padring/*pad/in_o]
 
 # break path through jtag mux
 set_false_path -from [get_ports IOC7] -to [get_ports IOR*]

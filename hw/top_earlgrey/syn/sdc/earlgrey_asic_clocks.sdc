@@ -155,7 +155,8 @@ set_output_delay ${IO_DIV4_OUT_DEL} ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
 #####################
 
 # MIO paths that go into sysrst_ctrl and fan out into MIOs or dedicated sysrst_ctrl outputs are async in nature, hence we constrain them using a max delay.
-set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_cells ${SYSRST_CTRL_INSTANCE}/*] ${SYSRST_MAXDELAY}
+# Must set the delay on pins and not cells (TODO: clean up upstream SDC which still sets it on cells?)
+set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_pins ${SYSRST_CTRL_INSTANCE}/*] ${SYSRST_MAXDELAY}
 
 #####################
 # AON clk           #
@@ -188,7 +189,7 @@ set JTAG_RRAM_TCK_PATH ${PINMUX_INSTANCE}/u_pinmux_strap_sampling/u_pinmux_jtag_
 create_generated_clock -name RRAM_JTAG_TCK -source [get_ports $JTAG_CLK_PIN] -divide_by 1 \
     [get_pins ${JTAG_RRAM_TCK_PATH}] -master_clock JTAG_TCK -add
 
-set LC_JTAG_TCK_INV_PATH ${PD_MAIN}/u_lc_ctrl/u_dmi_jtag/i_dmi_jtag_tap/i_tck_inv/clk_no
+set LC_JTAG_TCK_INV_PATH ${PD_MAIN}/u_lc_ctrl/gen_tap_tlul.u_dmi_jtag/i_dmi_jtag_tap/i_tck_inv/clk_no
 set LC_JTAG_TCK_INV_PIN \
   [get_pins -leaf -filter {@pin_direction == out} -of_objects \
     [get_nets -segments -of_objects \
@@ -196,7 +197,7 @@ set LC_JTAG_TCK_INV_PIN \
     ] \
   ]
 
-set RV_JTAG_TCK_INV_PATH ${PD_MAIN}/u_rv_dm/dap/i_dmi_jtag_tap/i_tck_inv/clk_no
+set RV_JTAG_TCK_INV_PATH ${PD_MAIN}/u_rv_dm/gen_jtag_gating.dap/i_dmi_jtag_tap/i_tck_inv/clk_no
 set RV_JTAG_TCK_INV_PIN \
   [get_pins -leaf -filter {@pin_direction == out} -of_objects \
     [get_nets -segments -of_objects \
