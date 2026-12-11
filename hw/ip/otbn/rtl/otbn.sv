@@ -230,9 +230,12 @@ module otbn
     .lc_en_o(lc_escalate_en)
   );
 
+  // The stability check maps a staggered transition and any invalid value to Off.
+  // rma_req is therefore always On or Off.
   lc_ctrl_pkg::lc_tx_t lc_rma_req;
   prim_lc_sync #(
-    .NumCopies(1)
+    .NumCopies(1),
+    .StabilityCheck(1)
   ) u_lc_rma_req_sync (
     .clk_i,
     .rst_ni,

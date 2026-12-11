@@ -696,6 +696,7 @@ module otbn_controller
   // In case of an RMA request, just lock up the controller. This triggers the rotation of the
   // scrambling keys. The start/stop controller takes care of initiating the internal secure wipe
   // and eventually acknowledging the RMA request.
+  // rma_req_i is always On or Off, because its synchronizer maps invalid values to Off.
   assign fatal_err = |{internal_fatal_err,
                        mubi4_test_true_loose(fatal_escalate_en_i),
                        mubi4_test_true_strict(rma_req_i)};
