@@ -47,6 +47,7 @@ filesets:
       - seq_lib/cheriot_mem_sys_mode_gating_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_rmw_same_word_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_rmw_core_tbre_same_word_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_nvm_cap_store_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_sweep_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_base_decode_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_csr_vseq.sv: {is_include_file: true}
@@ -55,6 +56,8 @@ filesets:
       - seq_lib/cheriot_mem_sys_tbre_epoch_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_intr_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_store_race_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_wtrc_handoffs_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_nvm_corners_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_bitmap_boundaries_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_ambiguous_overlaps_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
