@@ -198,7 +198,7 @@ task mbx_scoreboard::check_core_intr_pins_when_enabled();
       mbx_core_intr_e intr = mbx_core_intr_e'(i);
       bit exp = m_predictor.core_intr_pin_exp(intr, sample_time);
 
-      if (exp != cfg.intr_vif.pins[i]) begin
+      if (exp !== cfg.intr_vif.pins[i]) begin
         `uvm_error("core_intr",
                    $sformatf({"Interrupt %0s had an unexpected value at %0t. Seen: %0b; ",
                               "expected: %0b."},
