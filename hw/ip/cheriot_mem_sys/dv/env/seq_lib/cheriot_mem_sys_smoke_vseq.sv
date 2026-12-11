@@ -8,7 +8,7 @@ class cheriot_mem_sys_smoke_vseq extends cheriot_mem_sys_base_vseq;
   `uvm_object_new
 
   task body();
-    bit [31:0] base = cfg.tagged_regions.main_sram_base;
+    bit [31:0] base = MainSramBase;
     csr_rd_check(.ptr(ral.tbre_regwen), .compare_value(1));
     csr_rd_check(.ptr(ral.tbre_status), .compare_value(0));
     csr_rd_check(.ptr(ral.tbre_epoch), .compare_value(0));
