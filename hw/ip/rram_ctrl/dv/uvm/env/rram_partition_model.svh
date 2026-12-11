@@ -80,6 +80,9 @@ class rram_partition_model extends uvm_component;
   // Get the modelled value of a 128-bit word in the array.
   extern function bit [DataWidth-1:0] get_value(int unsigned word_idx);
 
+  // Mark that there is no model of the value of a particular RRAM word
+  extern function void mark_unknown(int unsigned word_idx);
+
   // Check an RRAM word exists
   extern local function void check_word_exists(int unsigned word_idx, string action);
 
@@ -205,6 +208,11 @@ endfunction
 function bit [DataWidth-1:0] rram_partition_model::get_value(int unsigned word_idx);
   check_word_exists(word_idx, "get value");
   return m_words[word_idx].value;
+endfunction
+
+function void rram_partition_model::mark_unknown(int unsigned word_idx);
+  check_word_exists(word_idx, "mark word unknown");
+  m_words[word_idx].known = 1'b0;
 endfunction
 
 function void rram_partition_model::check_word_exists(int unsigned word_idx, string action);
