@@ -278,6 +278,8 @@
               receive any incoming JTAG transactions.
             - Set pinmux_hw_debug_en to true and again read the DMI CSR - it should reflect the
               originally written value.
+            - With the DMI interface the JTAG TAP is outside the block and pinmux_hw_debug_en is
+              unused, so the second write goes through and both reads return it.
             '''
       stage: V2
       tests: ["rv_dm_jtag_dmi_debug_disabled"]
