@@ -197,6 +197,53 @@
       build_mode: "cms_map"
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
     }
+    {
+      name: cheriot_mem_sys_err_data_path
+      uvm_test_seq: cheriot_mem_sys_err_data_path_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 2
+    }
+    {
+      name: cheriot_mem_sys_err_meta_intg
+      uvm_test_seq: cheriot_mem_sys_err_meta_intg_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 2
+    }
+    {
+      name: cheriot_mem_sys_err_tag_path
+      uvm_test_seq: cheriot_mem_sys_err_tag_path_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 2
+    }
+    {
+      name: cheriot_mem_sys_err_tbre_read
+      uvm_test_seq: cheriot_mem_sys_err_tbre_read_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
+    }
+    {
+      name: cheriot_mem_sys_err_tbre_revbm
+      uvm_test_seq: cheriot_mem_sys_err_tbre_revbm_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 2
+    }
+    {
+      name: cheriot_mem_sys_invalidation_error
+      uvm_test_seq: cheriot_mem_sys_invalidation_error_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
+    {
+      name: cheriot_mem_sys_revocation_causes
+      uvm_test_seq: cheriot_mem_sys_revocation_causes_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
   ]
 
   // List of regressions.
@@ -210,8 +257,10 @@
       tests: [
         "cheriot_mem_sys_wtrc_handoffs"
         "cheriot_mem_sys_nvm_corners"
+        "cheriot_mem_sys_revocation_causes"
         "cheriot_mem_sys_bitmap_boundaries"
         "cheriot_mem_sys_ambiguous_overlaps"
+        "cheriot_mem_sys_invalidation_error"
       ]
     }
     {
@@ -219,8 +268,10 @@
       tests: [
         "cheriot_mem_sys_wtrc_handoffs"
         "cheriot_mem_sys_nvm_corners"
+        "cheriot_mem_sys_revocation_causes"
         "cheriot_mem_sys_bitmap_boundaries"
         "cheriot_mem_sys_ambiguous_overlaps"
+        "cheriot_mem_sys_invalidation_error"
         "cheriot_mem_sys_tag_smoke"
         "cheriot_mem_sys_tag_store_load"
         "cheriot_mem_sys_tag_clear_subword"
@@ -234,6 +285,11 @@
         "cheriot_mem_sys_tbre_csr"
         "cheriot_mem_sys_tbre_concurrent"
         "cheriot_mem_sys_tbre_snoop_window"
+        "cheriot_mem_sys_err_data_path"
+        "cheriot_mem_sys_err_meta_intg"
+        "cheriot_mem_sys_err_tag_path"
+        "cheriot_mem_sys_err_tbre_read"
+        "cheriot_mem_sys_err_tbre_revbm"
         "cheriot_mem_sys_nvm_cap_store"
         "cheriot_mem_sys_tbre_epoch"
         "cheriot_mem_sys_tbre_intr"
