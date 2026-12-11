@@ -26,6 +26,13 @@ extern "C" {
  * Runs before the mutable ROM_EXT text is unlocked, so the ROM_EXT is not yet
  * executable while this runs.
  *
+ * Advances the global `sec_mmio_ctx.check_count`
+ * (sw/device/silicon_creator/lib/base/sec_mmio.c) by exactly 4 on success: two
+ * internal `sec_mmio_check_values()` + `sec_mmio_check_counters()` pairs, each
+ * incrementing it by 2. The caller must know `check_count`'s value at the call
+ * site and account for this function adding 4 to it when sequencing its own
+ * subsequent `sec_mmio_check_counters()` calls.
+ *
  * @param ctx The ROM context.
  * @param manifest Manifest of the ROM_EXT to boot.
  * @return Result of the operation.

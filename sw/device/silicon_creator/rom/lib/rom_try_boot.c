@@ -193,7 +193,10 @@ static inline uintptr_t rom_ext_vma_get(const manifest_t *manifest,
  * Performs consistency checks before booting a ROM_EXT.
  *
  * All of the checks in this function are expected to pass and any failures
- * result in shutdown.
+ * result in shutdown, so the only way this function returns is on success.
+ * On return, advances the global `sec_mmio_ctx.check_count`
+ * (sw/device/silicon_creator/lib/base/sec_mmio.c) by exactly 1 (one internal
+ * `sec_mmio_check_counters()` call, with no paired `sec_mmio_check_values()`).
  */
 static void rom_pre_boot_check(rom_ctx_t *ctx) {
   CFI_FUNC_COUNTER_INCREMENT(ctx->rom_counters, kCfiRomPreBootCheck, 1);
@@ -248,7 +251,13 @@ static void rom_pre_boot_check(rom_ctx_t *ctx) {
  * Boots a ROM_EXT.
  *
  * Note: This function should not return under normal conditions. Any returns
- * from this function must result in shutdown.
+ * from this function must result in shutdown, so it has no postcondition on
+ * `sec_mmio_ctx.check_count` (sw/device/silicon_creator/lib/base/sec_mmio.c)
+ * at return -- the exact value reached depends on where on the error path a
+ * failure occurred. On the path to a successful boot, before the final,
+ * non-returning jump into the ROM_EXT, it advances `check_count` by 7: 4 from
+ * `rom_attestation_init()`, 1 from `rom_pre_boot_check()`, and 2 from its own
+ * internal `sec_mmio_check_values()` + `sec_mmio_check_counters()` pair.
  *
  * @param manifest Manifest of the ROM_EXT to boot.
  * @param nvm_exec Value to write to the NVM EXEC register.
