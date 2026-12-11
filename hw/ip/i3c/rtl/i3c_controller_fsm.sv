@@ -43,6 +43,9 @@ module i3c_controller_fsm
   output                      aborted_o,           // Abort request handled.
   output                      transfer_aborted_o,  // One or more transfers aborted.
 
+  // Heart beat signal.
+  output                      heart_beat_o,
+
   // Configuration.
   input  i3c_reg2hw_t         reg2hw_i,
   input  hc_control_t         hc_control_i,  // Implemented as `hwext`.
@@ -54,6 +57,9 @@ module i3c_controller_fsm
   // Blocked device addresses.
   input                 [6:0] addr_blocked_i[NumBlocked],
   input                 [6:0] mask_blocked_i[NumBlocked],
+
+  // Interrupt signals.
+  output i3c_hc_intr_t        intr_hc_o,
 
   // Software writes to the DAT must update the DAT cache.
   input                 [1:0] sw_datc_we_i,
@@ -119,6 +125,9 @@ module i3c_controller_fsm
   // Timing parameters; target- and transfer-invariant.
   output         [TmCycW-1:0] tcas_d2_o,
   output         [TmCycW-1:0] tcbp_d2_o,
+
+  // Polling of Targets; Passive Hot-Join and unexpected disconnections.
+  input                       poll_now_i,
 
   // Retrying of NACked commands.
   output                      cmd_nacked_o,
@@ -1500,6 +1509,13 @@ module i3c_controller_fsm
     end
   end
 
+  // TODO(#31305): Error-related interrupts yet to be implemented.
+  assign intr_hc_o = '0;
+
+  // The heart beat signal must be pulsed sufficiently often to present a timeout expiring; it
+  // shall be held only in a steady state when the Controller logic is not enabled.
+  assign heart_beat_o = ~enable_i;  // TODO(#31307) So this is obviously temporary.
+
   // -------------------------------- Debug Extended Capability ------------------------------------
 
   // - translate our FSM state information into the HCI-defined states.
@@ -1541,6 +1557,9 @@ module i3c_controller_fsm
                          1'b0};
 
   // Signals that the logic does not use (yet).
+  // - polling is not yet implemented.
+  logic unused_poll;
+  assign unused_poll = poll_now_i;
   // - FIFO resets other than those of the IBI queues are handled elsewhere.
   logic unused_fifo_rst;
   always_comb begin

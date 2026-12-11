@@ -108,16 +108,21 @@ module i3c_target_trx
   // line directly.
   localparam bit UseTokens = 1'b1;
 
-  logic start_det, stop_det;
+  // SDR signaling events.
+  logic rep_start_det;  // Sr
+  logic start_det;      // S
+  logic stop_det;       // P
 
-  // Track whether we are currently in HDR-DDR mode.
+  // Track whether we are currently in HDR-DDR mode; SDR signaling events must be ignored...
   logic ddr_mode;
+  // ... and we must also avoid responding to our own SDA output traffic.
+  logic sda_driven;
 
   // SDR sto(P) detection.
   always_ff @(posedge sda0_clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       stop_det  <= 1'b0;
-    end else if (start_det) begin
+    end else if (start_det | rep_start_det) begin
       stop_det  <= 1'b0;
     end else if (!ddr_mode) begin
       stop_det  <= scl_i;
@@ -132,19 +137,18 @@ module i3c_target_trx
     if (!rst_ni) begin
       rep_start_pre <= 1'b0;
     end else if (!ddr_mode) begin
-      rep_start_pre <= !scl_i;
+      rep_start_pre <= !scl_i & !sda_driven;
     end
   end
 
   // SDR (S)tart and Repeated Start detection.
-  logic rep_start_det;
   always_ff @(posedge sda0_clk_ni or negedge rst_ni) begin
     if (!rst_ni) begin
       start_det     <= 1'b0;
       rep_start_det <= 1'b0;
     end else if (!ddr_mode) begin
-      start_det     <= scl_i & !rep_start_pre;
-      rep_start_det <= scl_i &  rep_start_pre;
+      start_det     <= scl_i & !rep_start_pre & !sda_driven;
+      rep_start_det <= scl_i &  rep_start_pre & !sda_driven;
     end
   end
   // The Target core needs informing of Repeated Starts too.
@@ -1155,7 +1159,6 @@ module i3c_target_trx
 
   // Detection of conflict on the SDA line; this detects arbitration loss or a driver conflict with
   // the Active Controller.
-  logic sda_driven;
   if (DrvSeparatedEn) begin : gen_sda_driven_sep_drv
     assign sda_driven = (bus_drv_o.sda_pp_en | bus_drv_o.sda_od_en);
   end else begin : gen_sda_driven_vod_drv

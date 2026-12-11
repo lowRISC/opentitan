@@ -46,6 +46,9 @@ module i3c_controller
   output       [DCTAddrW-1:0] dct_idx_o,
   output         hc_control_t hc_control_o,
 
+  // Heart beat signal from the Controller core.
+  output                      heart_beat_o,
+
   // Command Queue access.
   output                      cmd_desc_rready_o,
   input                       cmd_desc_rvalid_i,
@@ -122,6 +125,9 @@ module i3c_controller
   // Timing parameters; Target- and transfer-invariant.
   output         [TmCycW-1:0] tcas_d2_o,
   output         [TmCycW-1:0] tcbp_d2_o,
+
+  // Polling of Targets; Passive Hot-Join and unexpected disconnections.
+  input                       poll_now_i,
 
   // Retrying of NACKed commands.
   output                      cmd_nacked_o,
@@ -268,6 +274,9 @@ module i3c_controller
     .aborted_o         (aborted),
     .transfer_aborted_o(transfer_aborted),
 
+    // Heart beat signal.
+    .heart_beat_o      (heart_beat_o),
+
     // Configuration.
     .reg2hw_i          (reg2hw_i),
     .hc_control_i      (hc_control_o),
@@ -279,6 +288,9 @@ module i3c_controller
     // Blocked device addresses.
     .addr_blocked_i    (addr_blocked_i),
     .mask_blocked_i    (mask_blocked_i),
+
+    // Interrupt signals.
+    .intr_hc_o         (intr_hc_o),
 
     // Software writes to the DAT must update the DAT cache.
     .sw_datc_we_i      (sw_datc_we),
@@ -344,6 +356,9 @@ module i3c_controller
     // Timing parameterss; target- and transfer-invariant.
     .tcas_d2_o         (tcas_d2_o),
     .tcbp_d2_o         (tcbp_d2_o),
+
+    // Polling of Targets; Passive Hot-Join and unexpected disconnections.
+    .poll_now_i        (poll_now_i),
 
     // Retrying of NACKed commands.
     .cmd_nacked_o      (cmd_nacked_o),
@@ -465,8 +480,6 @@ module i3c_controller
 
   // Interrupt generation.
   always_comb begin
-    // TODO(#31305): Error-related interrupts yet to be implemented; no scheduled cmds.
-    intr_hc_o = '0;
     intr_pio_o = '0;
     intr_stby_cr_o = '0;  // TODO(#31308): Standby Controller role deferred.
 
