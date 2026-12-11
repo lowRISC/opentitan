@@ -4,8 +4,14 @@
 
 load("@bazel_skylib//lib:types.bzl", "types")
 load("@lowrisc_opentitan//rules/opentitan:providers.bzl", "OpenTitanBinaryInfo", "get_one_binary_file")
-load("@lowrisc_opentitan//rules/opentitan:util.bzl", "get_fallback", "get_files")
 load("@lowrisc_opentitan//rules/opentitan:transform.bzl", "rram_otp_image")
+load(
+    "@lowrisc_opentitan//rules/opentitan:util.bzl",
+    "PRIMARY_KEY_FIELDS",
+    "get_fallback",
+    "get_files",
+    "resolve_primary_keys",
+)
 load("//rules/opentitan:toolchain.bzl", "LOCALTOOLS_TOOLCHAIN")
 
 # ExecEnvInfo provider fields and whether the field is required.
@@ -17,6 +23,7 @@ _FIELDS = {
     "ecdsa_key": ("attr.ecdsa_key", False),
     "rsa_key": ("attr.rsa_key", False),
     "spx_key": ("attr.spx_key", False),
+    "mldsa_key": ("attr.mldsa_key", False),
     "manifest": ("attr.manifest", False),
     "rom": ("attr.rom", False),
     "rom_ext": ("attr.rom_ext", False),
@@ -89,15 +96,22 @@ def exec_env_as_dict(ctx):
     result = {
         "_opentitantool": tc.tools.opentitantool,
     }
+    resolved_primary_keys = resolve_primary_keys(
+        {p: getattr_path(ctx, _FIELDS[p][0]) for p in PRIMARY_KEY_FIELDS},
+        {p: getattr(base, p) for p in PRIMARY_KEY_FIELDS} if base else None,
+        ctx.attr.name,
+    )
     for field, (path, required) in _FIELDS.items():
         val = getattr_path(ctx, path)
-        if _NESTED_FIELDS.get(field, False) and base:
+        if field in resolved_primary_keys:
+            val = resolved_primary_keys[field]
+        elif _NESTED_FIELDS.get(field, False) and base:
             merged_val = dict(getattr(base, field) or {})
             merged_val.update(val or {})
             val = merged_val
         elif not val and base:
-            # If the value doesn't exist in the context object, get the value
-            # from the base provider (if present).
+            # If the value doesn't exist in the context object, get the
+            # value from the base provider (if present).
             val = getattr(base, field)
 
         if required and not val:
@@ -147,6 +161,11 @@ def exec_env_common_attrs(**kwargs):
             default = kwargs.get("spx_key", {}),
             allow_files = True,
             doc = "SPX key to sign images",
+        ),
+        "mldsa_key": attr.label_keyed_string_dict(
+            default = kwargs.get("mldsa_key", {}),
+            allow_files = True,
+            doc = "ML-DSA key to sign images",
         ),
         "manifest": attr.label(
             default = kwargs.get("manifest"),
