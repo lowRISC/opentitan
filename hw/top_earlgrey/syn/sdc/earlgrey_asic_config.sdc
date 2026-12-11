@@ -32,6 +32,8 @@
 # - SPI_DEV_HC_TCK
 # - SPI_DEV_SLOW_PASS_TCK
 # - SPI_DEV_FAST_PASS_TCK
+# - BUF_CLK_PIN
+#   - We need the technology dependent clock pin name of buffers. Used by SPI constraints.
 # Optional:
 # - CHIP_SDC_DIR: directory of these files, set by chip_earlgrey_asic.sdc (default: the directory
 #   of this file), used to find the OpenTitan scripts below

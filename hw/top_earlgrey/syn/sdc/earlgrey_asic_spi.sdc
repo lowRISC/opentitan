@@ -132,10 +132,10 @@ set_propagated_clock SPI_DEV_CLK
 
 create_generated_clock -name SPI_DEV_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}] -master_clock SPI_DEV_CLK -add
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${BUF_CLK_PIN}] -master_clock SPI_DEV_CLK -add
 create_generated_clock -name SPI_DEV_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}] -master_clock SPI_DEV_CLK -add
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${BUF_CLK_PIN}] -master_clock SPI_DEV_CLK -add
 
 # bidir ports
 set SPI_DEV_DATA_PORTS [get_ports {SPI_DEV_D0 SPI_DEV_D1 SPI_DEV_D2 SPI_DEV_D3}]
@@ -250,10 +250,10 @@ set_propagated_clock SPI_DEV_HC_CLK
 
 create_generated_clock -name SPI_DEV_HC_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${BUF_CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
 create_generated_clock -name SPI_DEV_HC_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${BUF_CLK_PIN}] -add -master_clock SPI_DEV_HC_CLK
 
 # bidir ports
 set SPI_DEV_DATA_PORTS [get_ports {SPI_DEV_D0 SPI_DEV_D1 SPI_DEV_D2 SPI_DEV_D3}]
@@ -386,11 +386,11 @@ set_propagated_clock SPI_TPM_CLK
 create_generated_clock -name SPI_TPM_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
     -master_clock SPI_TPM_CLK -add \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${BUF_CLK_PIN}]
 create_generated_clock -name SPI_TPM_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
     -master_clock SPI_TPM_CLK -add \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${BUF_CLK_PIN}]
 
 # bidir ports
 if {$spec_constr} {
@@ -581,11 +581,11 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks SPI_DEV_SLOW_PASS_C
 create_generated_clock -name SPI_DEV_SLOW_PASS_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
     -master_clock SPI_DEV_SLOW_PASS_CLK -add \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${BUF_CLK_PIN}]
 create_generated_clock -name SPI_DEV_SLOW_PASS_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
     -master_clock SPI_DEV_SLOW_PASS_CLK -add \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${BUF_CLK_PIN}]
 
 
 # clocks accounting for propagation delay to the other side
@@ -740,11 +740,11 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks SPI_DEV_FAST_PASS_C
 create_generated_clock -name SPI_DEV_FAST_PASS_IN_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 \
     -master_clock SPI_DEV_FAST_PASS_CLK -add \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_in_buf/${BUF_CLK_PIN}]
 create_generated_clock -name SPI_DEV_FAST_PASS_OUT_CLK \
     -source [get_ports ${SPI_DEV_CLK_PIN}] -divide_by 1 -invert \
     -master_clock SPI_DEV_FAST_PASS_CLK -add \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${CLK_PIN}]
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_clk_spi_out_buf/${BUF_CLK_PIN}]
 
 
 # clocks accounting for propagation delay to the other side
