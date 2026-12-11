@@ -92,6 +92,7 @@ The following parameters depend on the technology:
 | `output_load_pin` | from `LOAD_PAD_LIB`, `LOAD_PAD`, `LOAD_PAD_PIN` if set | Input pin (`<library>/<cell>/<pin>`) that loads the chip outputs |
 | `i3c_bus_load` | 50.0 | Load of the I3C pads in pF, replaces the load above for them |
 | `PAD_MACRO_PATTERN` | `*.u_pad` | Name pattern of the pad cells, which must not be touched |
+| `PAD_ATTR_DEFAULT` | fast slew rate, others free | Attributes of the muxed pads that `earlgrey_asic_io.sdc` does not pin individually. Attributes that are left free are timed in their slowest mode. |
 | `USB_PAD_CONSTRAINTS` | 1 | Set to 0 to skip the USB pad constraints, which need a real pad library |
 | `USB_PAD_OE_PINS`, `USB_PAD_OUT_PINS`, `USB_PAD_IN_PINS` | see `chip_earlgrey_asic.sdc` | Output enable, output data and input data pins of the `USB_P` and `USB_N` pad cells. To change them, set all three and `USB_PAD_CONSTRAINTS`, otherwise they are overwritten. |
 | `USB_DIFF_RX_CONSTRAINTS` | 1 | Set to 0 if there is no real differential receiver behind `prim_usb_diff_rx` |

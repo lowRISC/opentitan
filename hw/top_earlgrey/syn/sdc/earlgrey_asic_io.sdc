@@ -132,11 +132,28 @@ foreach entry ${PAD_ATTR_CASES} {
   lassign ${entry} pad sr ds0 ds1 is oe
   sdc_set_pad_attr ${pad} ${sr} ${ds0} ${ds1} ${is} ${oe}
 }
+# The attributes of all other MIO pads are free, so STA times them in their slowest mode. A
+# technology whose slow modes do not fit the IO budgets can pin the attributes of these pads with
+# PAD_ATTR_DEFAULT {slew_rate[0] drive_strength[0] drive_strength[1] schmitt_en oe}, - means not
+# constrained.
+# PAD_ATTR_DEFAULT must be set by the technology constraints that run before this file.
+if {[info exists PAD_ATTR_DEFAULT]} {
+  set PAD_ATTR_PINNED {}
+  foreach entry ${PAD_ATTR_CASES} {
+    lappend PAD_ATTR_PINNED [lindex ${entry} 0]
+  }
+  for {set pad 0} {${pad} < ${NUM_MIO_PADS}} {incr pad} {
+    if {${pad} ni ${PAD_ATTR_PINNED}} {
+      lassign ${PAD_ATTR_DEFAULT} sr ds0 ds1 is oe
+      sdc_set_pad_attr ${pad} ${sr} ${ds0} ${ds1} ${is} ${oe}
+    }
+  }
+}
 sdc_summary pad_attr
 
 # Approved by Ziv: no hold check on the falling output enable of the SPI host and device data pads
 # and of the SPI_HOST1 pads (IOB0-4, IOB6). The pad wrapper drives the OE pin of the pad cell from
-# oe_i.
+# oe_i (virtual open drain is pinned off in earlgrey_asic_exceptions.sdc).
 foreach pad {0 1 2 3 6 7 8 9 21 22 23 24 25 27} {
   set_false_path -hold -fall_through [get_pins "u_padring/gen_mio_pads\[${pad}\].u_mio_pad/oe_i"]
 }
