@@ -249,6 +249,17 @@ TEST_F(PinmuxTest, SleepStatus) {
   EXPECT_WRITE32(PINMUX_MIO_PAD_SLEEP_STATUS_0_REG_OFFSET, 0xffff7757u);
   EXPECT_DIF_OK(dif_pinmux_pad_sleep_clear_state(&dif_pinmux_, /*pad=*/5,
                                                  kDifPinmuxPadKindMio));
+
+  // Pads 32 to 63 are in the second status register.
+  EXPECT_READ32(PINMUX_MIO_PAD_SLEEP_STATUS_1_REG_OFFSET, 0x00000001u);
+  EXPECT_DIF_OK(dif_pinmux_pad_sleep_get_state(
+      &dif_pinmux_, /*pad=*/32, kDifPinmuxPadKindMio, &in_sleep_mode));
+  EXPECT_TRUE(in_sleep_mode);
+
+  EXPECT_READ32(PINMUX_MIO_PAD_SLEEP_STATUS_1_REG_OFFSET, 0x1fffffffu);
+  EXPECT_WRITE32(PINMUX_MIO_PAD_SLEEP_STATUS_1_REG_OFFSET, 0x1fffffdfu);
+  EXPECT_DIF_OK(dif_pinmux_pad_sleep_clear_state(&dif_pinmux_, /*pad=*/37,
+                                                 kDifPinmuxPadKindMio));
 }
 
 TEST_F(PinmuxTest, WakeupConfig) {
