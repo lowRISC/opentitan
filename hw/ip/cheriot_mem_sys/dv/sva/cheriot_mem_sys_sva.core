@@ -8,8 +8,14 @@ filesets:
   files_dv:
     depend:
       - lowrisc:tlul:headers
+      - lowrisc:dv:dv_fcov_macros
       - lowrisc:fpv:csr_assert_gen
+      # The bind file uses cheriot_mem_sys_reg_pkg: the RTL must come first in the file list
+      # (VCS needs a package before its use; Xcelium does not).
+      - lowrisc:ip:cheriot_mem_sys
     files:
+      - cheriot_mem_subsys_fcov.sv
+      - cheriot_trvk_fcov.sv
       - cheriot_mem_sys_bind.sv
     file_type: systemVerilogSource
 

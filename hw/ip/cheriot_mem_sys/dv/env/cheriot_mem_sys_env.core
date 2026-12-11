@@ -67,11 +67,13 @@ filesets:
       - seq_lib/cheriot_mem_sys_tbre_store_race_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_wtrc_handoffs_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_nvm_corners_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_core_matrix_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_revocation_causes_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_bitmap_boundaries_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_ambiguous_overlaps_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_invalidation_error_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_csr_byte_enable_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_toggle_sweeps_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:
