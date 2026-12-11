@@ -24,9 +24,10 @@ CONST = struct(
     BL0_SIZE_MIN = 1024,
     BL0_SIZE_MAX = 0x60000,
     DEFAULT_USAGE_CONSTRAINTS = 0xa5a5a5a5,
-    # Must match the definition in spx_verify.h
+    # Must match the definition in spx_verify.h / sigverify_otp_keys.h
     SPX_DISABLED = 0x8d6c8c17,
     SPX_SUCCESS = 0x8d6c8c17,
+    MLDSA_ONLY_ALLOW_GATE = 0x8d6c8c17,
     # SPX+ signature verification parameters are mapped to specific config IDs.
     # Must match the definitions in //sw/device/silicon_creator/lib/sigverify/spx_key.h
     SPX_CONFIG_ID = struct(
@@ -42,6 +43,12 @@ CONST = struct(
             TEST = 0x3ff0c819,
             DEV = 0x7a01a471,
             PROD = 0x43a839ad,
+            TEST_MLDSA_ONLY = 0x3368b341,
+            TEST_HYBRID = 0xe08f1e6a,
+            DEV_MLDSA_ONLY = 0x47b4df30,
+            DEV_HYBRID = 0xbf9fc275,
+            PROD_MLDSA_ONLY = 0x4f4e554e,
+            PROD_HYBRID = 0x1854fe8c,
         ),
         KEY_STATE = struct(
             BLANK = 0x0,

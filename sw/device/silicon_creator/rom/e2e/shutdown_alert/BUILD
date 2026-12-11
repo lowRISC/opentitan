@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load(
     "//rules:const.bzl",
     "CONST",
@@ -12,8 +12,8 @@ load(
 load("//hw/top_earlgrey/data/autogen:defs.bzl", "EARLGREY_ALERTS")
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
 load(
@@ -50,10 +50,6 @@ ALERT_LC_STATES = get_lc_items(
     opentitan_test(
         name = "alert_{}".format(lc_state),
         srcs = ["rom_e2e_alert_config_test.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
@@ -64,6 +60,10 @@ ALERT_LC_STATES = get_lc_items(
         local_defines = [
             "OTP_ALERT_DIGEST=OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_ALERT_DIGEST_{}_OFFSET".format(lc_state.upper()),
         ],
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
+        ),
         deps = [
             "//hw/top:otp_ctrl_c_regs",
             "//hw/top/dt",
@@ -169,16 +169,16 @@ otp_alert_digest(
     opentitan_test(
         name = "shutdown_alert_{}".format(lc_state),
         srcs = ["rom_e2e_shutdown_alert_config_test.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
         fpga = fpga_params(
             otp = ":otp_img_shutdown_alert_{}".format(lc_state),
             tags = maybe_skip_in_ci(lc_state_val),
+        ),
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
         ),
         deps = [
             "//hw/top:uart_c_regs",

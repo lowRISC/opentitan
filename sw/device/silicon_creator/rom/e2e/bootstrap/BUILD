@@ -4,11 +4,11 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load("//rules:const.bzl", "CONST")
 load(
     "//rules:otp.bzl",
@@ -67,10 +67,6 @@ otp_image(
 opentitan_test(
     name = "e2e_bootstrap_rma",
     srcs = ["rom_e2e_bootstrap_rma_test.c"],
-    ecdsa_key = ecdsa_key_for_lc_state(
-        ECDSA_ONLY_KEY_STRUCTS,
-        CONST.LCV.PROD,
-    ),
     exec_env = {
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
     },
@@ -78,6 +74,10 @@ opentitan_test(
         needs_jtag = True,
         otp = "otp_img_bootstrap_rma",
         test_harness = "//sw/host/tests/rom/e2e_bootstrap_rma",
+    ),
+    mldsa_key = mldsa_key_for_lc_state(
+        MLDSA_KEY_STRUCTS,
+        CONST.LCV.PROD,
     ),
     deps = [
         "//hw/top:top_lib",

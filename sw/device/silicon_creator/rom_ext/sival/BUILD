@@ -48,7 +48,9 @@ ROM_EXT_FEATURES = [
     opentitan_binary(
         name = "rom_ext_{}_fake_slot_{}".format(variation, slot),
         ecdsa_key = select({
-            "//signing:test_keys": {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
+            "//signing:test_keys": {},
+            # TODO: Replace temporary ECDSA placeholder once sival ML-DSA-87
+            # root keysets exist (Earl Grey ROM rejects ECDSA-only images).
             "//conditions:default": {"//hw/ip/otp_ctrl/data/earlgrey_skus/sival/keys:keyset": "sv00-earlgrey-a1-root-ecdsa-test-0"},
         }),
         exec_env = [
@@ -63,7 +65,11 @@ ROM_EXT_FEATURES = [
             "$(location //sw/device/lib/crt)",
         ],
         manifest = ":manifest_sival",
-        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
+        mldsa_key = select({
+            "//signing:test_keys": {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_2"},
+            "//conditions:default": {},
+        }),
+        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_0"},
         transitive_features = ROM_EXT_FEATURES,
         deps = [
             # The sival_owner C library is included only in the "fake" ROM_EXT,
@@ -115,10 +121,10 @@ offline_presigning_artifacts(
         for variation in ROM_EXT_VARIATIONS.keys()
         for slot in SLOTS
     ],
-    ecdsa_key = {
-        "//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0",
-    },
     manifest = ":manifest_sival",
+    mldsa_key = {
+        "//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0",
+    },
     tags = ["manual"],
 )
 
@@ -136,8 +142,8 @@ offline_signature_attach(
     srcs = [
         ":presigning",
     ],
-    ecdsa_signatures = [
-        "//sw/device/silicon_creator/rom_ext/sival/signatures:ecdsa_signatures",
+    mldsa_signatures = [
+        "//sw/device/silicon_creator/rom_ext/sival/signatures:mldsa_signatures",
     ],
     spx_signatures = [
         "//sw/device/silicon_creator/rom_ext/sival/signatures:spx_signatures",

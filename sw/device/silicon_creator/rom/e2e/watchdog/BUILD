@@ -4,13 +4,13 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_binary",
     "opentitan_test",
     "verilator_params",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load("//rules:const.bzl", "get_lc_items")
 load(
     "//rules:otp.bzl",
@@ -79,10 +79,6 @@ WATCHDOG_TEST_CASES = {
         name = "test_watchdog_{}_{}".format(watchdog_config, lc_state),
         testonly = True,
         srcs = ["watchdog_test.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = [
             "//hw/top_earlgrey:fpga_cw340",
             "//hw/top_earlgrey:sim_verilator",
@@ -92,6 +88,10 @@ WATCHDOG_TEST_CASES = {
             "WATCHDOG_BITE_THRESHOLD={}".format(WATCHDOG_BITE_THRESHOLD),
         ],
         manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
+        ),
         deps = [
             "//hw/top:aon_timer_c_regs",
             "//hw/top:top_lib",

@@ -73,7 +73,6 @@ rom_e2e_keymgr_dpe_init_configs = [
             otp = ":otp_img_keymgr_dpe_{}".format(config["name"]),
             rom = "//hw/top:rom",
         ),
-        ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
             "//hw/top_earlgrey:sim_dv": None,
@@ -84,6 +83,7 @@ rom_e2e_keymgr_dpe_init_configs = [
             otp = ":otp_img_keymgr_dpe_{}".format(config["name"]),
         ),
         manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+        mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
         qemu = qemu_params(
             globals = {
                 # Test uses rstmgr, keep running on fatal resets:

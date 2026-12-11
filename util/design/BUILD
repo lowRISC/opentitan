@@ -103,6 +103,17 @@ py_binary(
     ],
 )
 
+py_test(
+    name = "gen-otp-rot-auth-json-test",
+    srcs = ["test_gen_otp_rot_auth_json.py"],
+    data = ["gen-otp-rot-auth-json.py"],
+    main = "test_gen_otp_rot_auth_json.py",
+    deps = [
+        requirement("hjson"),
+        requirement("pycryptodome"),
+    ],
+)
+
 py_binary(
     name = "gen-otp-immutable-rom-ext-json",
     srcs = ["gen-otp-immutable-rom-ext-json.py"],

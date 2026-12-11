@@ -5,11 +5,11 @@
 load(
     "//rules/opentitan:defs.bzl",
     "DEFAULT_TEST_FAILURE_MSG",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load(
     "//rules:const.bzl",
     "CONST",
@@ -134,11 +134,6 @@ BOOT_DATA_RECOVERY_MANIFEST = manifest(
             case["default_boot_data"],
         ),
         srcs = ["//sw/device/silicon_creator/rom/e2e:empty_test"],
-        # PROD keys can sign binaries able to run across all life cycle states.
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            CONST.LCV.PROD,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
@@ -155,6 +150,11 @@ BOOT_DATA_RECOVERY_MANIFEST = manifest(
             )),
         ),
         manifest = BOOT_DATA_RECOVERY_MANIFEST,
+        # PROD keys can sign binaries able to run across all life cycle states.
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            CONST.LCV.PROD,
+        ),
         deps = [
             "//sw/device/lib/testing/test_framework:ottf_ld_silicon_creator_slot_a",
             "//sw/device/lib/testing/test_framework:ottf_main",

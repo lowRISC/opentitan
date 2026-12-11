@@ -88,10 +88,10 @@ opentitan_binary(
     name = "secret_page_setup",
     testonly = True,
     srcs = ["secret_page_setup.c"],
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     exec_env = [
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys",
     ],
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     deps = [
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/testing:keymgr_dpe_testutils",

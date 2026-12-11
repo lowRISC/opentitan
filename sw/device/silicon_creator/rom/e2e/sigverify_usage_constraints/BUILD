@@ -5,8 +5,8 @@
 load(
     "//rules/opentitan:defs.bzl",
     "DEFAULT_TEST_SUCCESS_MSG",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
 load(
@@ -17,7 +17,7 @@ load(
     "hex_digits",
     "lcv_hw_to_sw",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load("//rules:manifest.bzl", "manifest")
 load(
     "//rules:otp.bzl",
@@ -85,7 +85,7 @@ otp_json(
     for lc_state, _ in get_lc_items()
 ]
 
-_SIGVERIFY_FAIL_MSG = MSG_TEMPLATE_BFV.format(hex_digits(CONST.BFV.SIGVERIFY.BAD_ECDSA_SIGNATURE))
+_SIGVERIFY_FAIL_MSG = MSG_TEMPLATE_BFV.format(hex_digits(CONST.BFV.SIGVERIFY.BAD_MLDSA_SIGNATURE))
 
 device_id_test_cases = [
     {
@@ -264,10 +264,6 @@ test_cases = device_id_test_cases + lc_state_test_cases + manuf_state_test_cases
     opentitan_test(
         name = "sigverify_usage_constraint_{}".format(t["name"]),
         srcs = ["//sw/device/silicon_creator/rom/e2e:empty_test"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            t["lc_state_val"],
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
@@ -284,6 +280,10 @@ test_cases = device_id_test_cases + lc_state_test_cases + manuf_state_test_cases
                 address_translation = hex(CONST.HARDENED_FALSE),
                 identifier = hex(CONST.ROM_EXT),
             ),
+        ),
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            t["lc_state_val"],
         ),
         deps = [
             "//sw/device/lib/testing/test_framework:ottf_main",

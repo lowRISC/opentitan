@@ -4,7 +4,7 @@
 
 load("@rules_fuzzing//fuzzing:cc_defs.bzl", "cc_fuzz_test")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
-load("//rules:cross_platform.bzl", "dual_cc_library", "dual_inputs")
+load("//rules:cross_platform.bzl", "dual_cc_device_library_of", "dual_cc_library", "dual_inputs")
 load("//rules:files.bzl", "output_groups")
 load("//rules:linker.bzl", "ld_library")
 load("//hw/top:defs.bzl", "opentitan_require_ip", "opentitan_require_top", "opentitan_select_top")
@@ -224,8 +224,7 @@ cc_library(
         ":rom_common",
         ":rom_epmp",
         ":rom_state",
-        ":sigverify_keys_ecdsa_p256",
-        ":sigverify_keys_spx",
+        ":sigverify_keys_mldsa",
         ":sigverify_otp_keys",
         "//hw/top:hmac_c_regs",
         "//hw/top:otp_ctrl_c_regs",
@@ -236,6 +235,7 @@ cc_library(
         "//sw/device/lib/base:bitfield",
         "//sw/device/lib/base:csr",
         "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:stdasm",
@@ -247,13 +247,11 @@ cc_library(
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib:manifest",
         "//sw/device/silicon_creator/lib:nvm_ctrl",
-        "//sw/device/silicon_creator/lib:otbn_boot_services",
         "//sw/device/silicon_creator/lib:shutdown",
         "//sw/device/silicon_creator/lib:stack_utilization",
         "//sw/device/silicon_creator/lib/base:boot_measurements",
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/base:static_critical",
-        "//sw/device/silicon_creator/lib/base:util",
         "//sw/device/silicon_creator/lib/drivers:alert",
         "//sw/device/silicon_creator/lib/drivers:ast",
         "//sw/device/silicon_creator/lib/drivers:hmac",
@@ -261,6 +259,7 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
         "//sw/device/silicon_creator/lib/drivers:kmac",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
         "//sw/device/silicon_creator/lib/drivers:otp",
         "//sw/device/silicon_creator/lib/drivers:pinmux",
         "//sw/device/silicon_creator/lib/drivers:pwrmgr",
@@ -270,7 +269,12 @@ cc_library(
         "//sw/device/silicon_creator/lib/drivers:sensor_ctrl",
         "//sw/device/silicon_creator/lib/drivers:uart",
         "//sw/device/silicon_creator/lib/drivers:watchdog",
-        "//sw/device/silicon_creator/lib/sigverify",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_mu",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify",
+        "//sw/device/silicon_creator/lib/sigverify:spx_key",
+        "//sw/device/silicon_creator/lib/sigverify:spx_verify",
+        "//sw/device/silicon_creator/lib/sigverify:usage_constraints",
         "@rom_hooks",
     ],
     alwayslink = True,
@@ -303,13 +307,30 @@ opentitan_binary(
     ],
 )
 
-# 64-bit division is forbidden in the ROM (or needs to use udiv64_slow)
+# 64-bit division is forbidden in the ROM (or needs to use udiv64_slow).
+# Earl Grey Gen 2 Mask ROM also forbids ECDSA, legacy OTBN boot.s, and
+# pure / SHA-256 prehash SPHINCS+ verification code.
 check_elf_symbols_test(
     name = "rom_symbol_check",
     forbidden = [
         "__udivdi3",
         "__divdi3",
-    ],
+    ] + opentitan_select_top(
+        {
+            "earlgrey": [
+                "sigverify_ecdsa_p256_verify",
+                "sigverify_ecdsa_p256_start",
+                "sigverify_ecdsa_p256_finish",
+                "otbn_boot_app_load",
+                "otbn_boot_sigverify",
+                "_otbn_local_app_boot__imem_start",
+                "sigverify_spx_verify",
+                "kSpxVerifyPureDomainSep",
+                "kSpxVerifyPrehashDomainSep",
+            ],
+        },
+        [],
+    ),
     target = "//hw/top:rom",
 )
 
@@ -477,21 +498,58 @@ cc_fuzz_test(
     ],
 )
 
-cc_library(
+dual_cc_library(
     name = "sigverify_otp_keys",
-    srcs = ["sigverify_otp_keys.c"],
-    hdrs = ["sigverify_otp_keys.h"],
-    target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
+    srcs = dual_inputs(
+        device = ["sigverify_otp_keys.c"],
+        host = ["mock_sigverify_otp_keys.cc"],
+    ),
+    hdrs = dual_inputs(
+        host = ["mock_sigverify_otp_keys.h"],
+        shared = ["sigverify_otp_keys.h"],
+    ),
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = dual_inputs(
+        device = [
+            "//hw/top:otp_ctrl_c_regs",
+            "//hw/top/dt",
+            "//sw/device/lib/base:hardened",
+            "//sw/device/lib/base:hardened_memory",
+            "//sw/device/silicon_creator/lib/drivers:otp",
+            "//sw/device/silicon_creator/lib/drivers:rnd",
+            "//sw/device/silicon_creator/lib/sigverify:mldsa_commitment",
+        ],
+        host = [
+            "//sw/device/lib/base:global_mock",
+            "//sw/device/silicon_creator/testing:rom_test",
+            "@googletest//:gtest",
+        ],
+        shared = [
+            ":sigverify_key_types",
+            "//sw/device/lib/base:macros",
+            "//sw/device/silicon_creator/lib:error",
+            "//sw/device/silicon_creator/lib/drivers:hmac",
+            "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        ],
+    ),
+)
+
+cc_test(
+    name = "sigverify_otp_keys_unittest",
+    srcs = ["sigverify_otp_keys_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
+        dual_cc_device_library_of(":sigverify_otp_keys"),
         ":sigverify_key_types",
         "//hw/top:otp_ctrl_c_regs",
-        "//hw/top/dt",
-        "//sw/device/lib/base:macros",
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
         "//sw/device/silicon_creator/lib/drivers:otp",
         "//sw/device/silicon_creator/lib/drivers:rnd",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_commitment",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -500,47 +558,63 @@ cc_library(
     hdrs = ["sigverify_key_types.h"],
     deps = [
         "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
         "//sw/device/silicon_creator/lib/sigverify:rsa_key",
         "//sw/device/silicon_creator/lib/sigverify:spx_key",
     ],
 )
 
 cc_library(
-    name = "sigverify_keys_ecdsa_p256",
+    name = "sigverify_keys_mldsa",
     srcs = [
-        "sigverify_keys_ecdsa_p256.c",
+        "sigverify_keys_mldsa.c",
     ],
     hdrs = [
-        "sigverify_keys_ecdsa_p256.h",
+        "sigverify_keys_mldsa.h",
     ],
-    deps = [
-        ":sigverify_key_types",
-        ":sigverify_otp_keys",
-        "//sw/device/lib/base:macros",
-        "//sw/device/silicon_creator/lib:error",
-        "//sw/device/silicon_creator/lib/drivers:lifecycle",
-        "//sw/device/silicon_creator/lib/sigverify",
-        "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
-    ],
-)
-
-cc_library(
-    name = "sigverify_keys_spx",
-    srcs = [
-        "sigverify_keys_spx.c",
-    ],
-    hdrs = [
-        "sigverify_keys_spx.h",
-    ],
+    target_compatible_with = opentitan_require_top("earlgrey"),
     deps = [
         ":sigverify_key_types",
         ":sigverify_otp_keys",
         "//hw/top:otp_ctrl_c_regs",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/base:macros",
         "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
-        "//sw/device/silicon_creator/lib/sigverify",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/drivers:rnd",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_commitment",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_mu",
         "//sw/device/silicon_creator/lib/sigverify:spx_key",
+        "//sw/device/silicon_creator/lib/sigverify:spx_verify",
+    ],
+)
+
+cc_test(
+    name = "sigverify_keys_mldsa_unittest",
+    srcs = ["sigverify_keys_mldsa_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":sigverify_key_types",
+        ":sigverify_keys_mldsa",
+        ":sigverify_otp_keys",
+        "//hw/top:kmac_c_regs",
+        "//hw/top:otp_ctrl_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/base:abs_mmio",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_commitment",
+        "//sw/device/silicon_creator/lib/sigverify:spx_key",
+        "//sw/device/silicon_creator/lib/sigverify:spx_verify",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
     ],
 )
 

@@ -4,7 +4,7 @@
 
 load("//rules:const.bzl", "CONST", "get_lc_items")
 load("//rules:lc.bzl", "lc_raw_unlock_token")
-load("//rules/opentitan:keyutils.bzl", "ECDSA_SPX_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_SPX_KEY_STRUCTS")
 load("//rules/opentitan:cc.bzl", "opentitan_binary_assemble")
 load("//hw/top:defs.bzl", "opentitan_require_top")
 load(
@@ -14,8 +14,8 @@ load(
 )
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_binary",
     "opentitan_test",
     "silicon_params",
@@ -77,7 +77,6 @@ _MANUF_TEST_LOCKED_KEY = None
     opentitan_test(
         name = "manuf_scrap_functest_{}".format(lc_state.lower()),
         srcs = ["empty_functest.c"],
-        ecdsa_key = _MANUF_TEST_LOCKED_KEY if (lc_state, lc_val) in _TEST_LOCKED_LC_ITEMS else ecdsa_key_for_lc_state(ECDSA_SPX_KEY_STRUCTS, lc_val),
         exec_env = {
             "//hw/top_earlgrey:sim_dv": None,
             "//hw/top_earlgrey:fpga_cw340_sival": None,
@@ -91,6 +90,7 @@ _MANUF_TEST_LOCKED_KEY = None
             test_harness = "//sw/host/tests/manuf/manuf_scrap",
             testopt_bootstrap = str((lc_state, lc_val) not in _TEST_LOCKED_LC_ITEMS),
         ),
+        mldsa_key = _MANUF_TEST_LOCKED_KEY if (lc_state, lc_val) in _TEST_LOCKED_LC_ITEMS else mldsa_key_for_lc_state(MLDSA_SPX_KEY_STRUCTS, lc_val),
         deps = [
             "//sw/device/lib/runtime:log",
             "//sw/device/lib/testing/test_framework:ottf_main",
@@ -331,10 +331,6 @@ opentitan_binary(
         ),
         srcs = ["nvm_device_info_nvm_wr_functest.c"],
         # We select the PROD key since the SRAM test program does an LC transition to DEV.
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_SPX_KEY_STRUCTS,
-            CONST.LCV.PROD,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_sival": None,
         },
@@ -354,8 +350,12 @@ opentitan_binary(
             test_harness = "//sw/host/tests/manuf/manuf_cp_device_info_flash_wr",
             testopt_bootstrap = "False",
         ),
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_SPX_KEY_STRUCTS,
+            CONST.LCV.PROD,
+        ),
         spx_key = spx_key_for_lc_state(
-            ECDSA_SPX_KEY_STRUCTS,
+            MLDSA_SPX_KEY_STRUCTS,
             CONST.LCV.PROD,
         ),
         deps = [

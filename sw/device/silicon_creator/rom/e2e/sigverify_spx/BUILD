@@ -4,14 +4,14 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_binary",
     "opentitan_test",
     "spx_key_for_lc_state",
 )
 load("//rules:const.bzl", "CONST", "get_lc_items")
-load("//rules/opentitan:keyutils.bzl", "ECDSA_SPX_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_SPX_KEY_STRUCTS")
 load(
     "//rules:otp.bzl",
     "STD_OTP_OVERLAYS",
@@ -89,18 +89,18 @@ opentitan_binary(
     name = "empty_test_sigverify_spx",
     testonly = True,
     srcs = ["sigverify_spx_test.c"],
-    ecdsa_key = ecdsa_key_for_lc_state(
-        ECDSA_SPX_KEY_STRUCTS,
-        CONST.LCV.RMA,
-    ),
     exec_env = [
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys",
         "//hw/top_earlgrey:sim_dv",
         "//hw/top_earlgrey:sim_verilator",
     ],
     kind = "flash",
+    mldsa_key = mldsa_key_for_lc_state(
+        MLDSA_SPX_KEY_STRUCTS,
+        CONST.LCV.RMA,
+    ),
     spx_key = spx_key_for_lc_state(
-        ECDSA_SPX_KEY_STRUCTS,
+        MLDSA_SPX_KEY_STRUCTS,
         CONST.LCV.RMA,
     ),
     deps = [
@@ -151,10 +151,6 @@ opentitan_binary(
             t["name"],
         ),
         srcs = ["sigverify_spx_test.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_SPX_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
@@ -166,8 +162,12 @@ opentitan_binary(
             ),
             tags = maybe_skip_in_ci(lc_state_val),
         ),
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_SPX_KEY_STRUCTS,
+            lc_state_val,
+        ),
         spx_key = spx_key_for_lc_state(
-            ECDSA_SPX_KEY_STRUCTS,
+            MLDSA_SPX_KEY_STRUCTS,
             lc_state_val,
         ),
         deps = [
@@ -199,17 +199,17 @@ test_suite(
 opentitan_test(
     name = "sigverify_spx_prehashed_test",
     srcs = ["sigverify_spx_test.c"],
-    ecdsa_key = {
-        "//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_1",
-    },
     exec_env = {
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
     },
     fpga = fpga_params(
         otp = ":otp_img_sigverify_spx_prod_enabled_true",
     ),
+    mldsa_key = {
+        "//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_3",
+    },
     spx_key = {
-        "//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_1",
+        "//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_1",
     },
     deps = [
         "//hw/top:otp_ctrl_c_regs",

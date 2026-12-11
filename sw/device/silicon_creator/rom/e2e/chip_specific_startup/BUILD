@@ -4,11 +4,11 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load("//rules:const.bzl", "get_lc_items")
 load("//rules:rom_e2e.bzl", "maybe_skip_in_ci")
 
@@ -18,10 +18,6 @@ package(default_visibility = ["//visibility:public"])
     opentitan_test(
         name = "e2e_chip_specific_startup_{}".format(lc_state),
         srcs = ["chip_specific_startup.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
@@ -33,6 +29,10 @@ package(default_visibility = ["//visibility:public"])
                 --otp-unprogrammed
             """,
             test_harness = "//sw/host/tests/rom/e2e_chip_specific_startup",
+        ),
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
         ),
         deps = [
             "//hw/top:csrng_c_regs",

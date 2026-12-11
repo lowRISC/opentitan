@@ -13,6 +13,14 @@ filegroup(
 )
 
 filegroup(
+    name = "mldsa_signatures",
+    srcs = glob(
+        ["*.mldsa_sig"],
+        allow_empty = True,
+    ),
+)
+
+filegroup(
     name = "spx_signatures",
     srcs = glob(
         ["*.spx_sig"],

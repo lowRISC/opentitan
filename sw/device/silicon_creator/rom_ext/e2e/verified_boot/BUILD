@@ -540,6 +540,35 @@ opentitan_test(
     manifest = None,
 )
 
+otp_image(
+    name = "otp_img_secret2_locked_prod",
+    src = "//hw/top_earlgrey/data/otp:otp_json_prod",
+    overlays = STD_OTP_OVERLAYS + [
+        "//sw/device/silicon_creator/rom_ext/e2e:otp_json_secret2_locked",
+    ],
+)
+
+# Full ROM -> ROM_EXT -> BL0 ML-DSA-87 boot with SECRET2 locked and keymgr_dpe
+# Available check in BL0.
+opentitan_test(
+    name = "mldsa_secret2_cdi1_e2e_test",
+    srcs = [":boot_test"],
+    defines = ["WITH_KEYMGR_DPE"],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+    },
+    fpga = fpga_params(
+        exit_failure = "((FAIL|FAULT).*\\n)|(BFV:[0-9a-f]{8})",
+        exit_success = "keymgr dpe state = Available[\\s\\S]*PASS!\\r\\n",
+        otp = ":otp_img_secret2_locked_prod",
+    ),
+    mldsa_key = {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_prod_0"},
+    deps = _BOOT_TEST_DEPS + [
+        "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+        "//sw/device/lib/dif:keymgr_dpe",
+    ],
+)
+
 test_suite(
     name = "mldsa_verified_boot_tests",
     tags = ["manual"],
@@ -551,6 +580,7 @@ test_suite(
         "key_prod_hybrid_mldsa87_slh_dsa",
         "key_prod_mldsa87",
         "key_unauthorized_mldsa",
+        "mldsa_secret2_cdi1_e2e_test",
         "mldsa_slot_a_bad_sig_slot_b_fallback_test",
         "stripped_mldsa_all_ext_test",
         "stripped_mldsa_sig_ext_test",

@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "sw/device/silicon_creator/lib/sigverify/ecdsa_p256_key.h"
+#include "sw/device/silicon_creator/lib/sigverify/mldsa87_key.h"
 #include "sw/device/silicon_creator/lib/sigverify/rsa_key.h"
 #include "sw/device/silicon_creator/lib/sigverify/spx_key.h"
 
@@ -50,6 +51,24 @@ typedef enum sigverify_key_type {
    * Keys of this type can be used only in the DEV life cycle state.
    */
   kSigverifyKeyTypeDev = 0x7a01a471,
+  /**
+   * Unified (life cycle, slot mode) key types for Earl Grey Gen 2 OTP slots.
+   *
+   * Encoding generated with:
+   * $ ./bazelisk.sh run //util/design:sparse-fsm-encode -- -d 14 -m 6 -n 32 \
+   *     -s 2026121601 --language=c
+   *
+   * Minimum Hamming distance: 15
+   * Maximum Hamming distance: 20
+   * Minimum Hamming weight: 14
+   * Maximum Hamming weight: 21
+   */
+  kSigverifyKeyTypeTestMldsaOnly = 0x3368b341,
+  kSigverifyKeyTypeTestHybrid = 0xe08f1e6a,
+  kSigverifyKeyTypeDevMldsaOnly = 0x47b4df30,
+  kSigverifyKeyTypeDevHybrid = 0xbf9fc275,
+  kSigverifyKeyTypeProdMldsaOnly = 0x4f4e554e,
+  kSigverifyKeyTypeProdHybrid = 0x1854fe8c,
 } sigverify_key_type_t;
 
 /**
@@ -262,6 +281,54 @@ typedef union sigverify_rom_spx_key {
 static_assert(
     sizeof(sigverify_rom_spx_key_entry_t) == sizeof(sigverify_rom_spx_key_t),
     "Size of an SPX public key entry must be equal to the size of a key");
+
+/**
+ * A root key commitment (ML-DSA-87-only or Hybrid ML-DSA-87 + SLH-DSA) pinned
+ * in OTP.
+ *
+ * This struct must start with the common initial sequence
+ * `sigverify_rom_key_header_t`.
+ */
+typedef struct sigverify_rom_mldsa_key_entry {
+  /**
+   * Type of the key (encodes both life cycle eligibility and slot mode).
+   */
+  sigverify_key_type_t key_type;
+  /**
+   * Big-endian 48-byte SHA-384 `"OT-ROOT-v1"` key commitment.
+   */
+  sigverify_mldsa87_key_digest_t key;
+} sigverify_rom_mldsa_key_entry_t;
+
+OT_ASSERT_MEMBER_OFFSET(sigverify_rom_mldsa_key_entry_t, key_type, 0);
+OT_ASSERT_MEMBER_OFFSET(sigverify_rom_mldsa_key_entry_t, key.digest[0], 4);
+OT_ASSERT_SIZE(sigverify_rom_mldsa_key_entry_t, 52);
+static_assert(offsetof(sigverify_rom_key_header_t, key_type) ==
+                  offsetof(sigverify_rom_mldsa_key_entry_t, key_type),
+              "Invalid key_type offset.");
+static_assert(offsetof(sigverify_rom_key_header_t, key_id) ==
+                  offsetof(sigverify_rom_mldsa_key_entry_t, key.digest[0]),
+              "Invalid key_id offset.");
+
+/**
+ * Union type to inspect the common initial sequence of ML-DSA-87 public key
+ * pins stored in OTP.
+ */
+typedef union sigverify_rom_mldsa_key {
+  /**
+   * Common initial sequence.
+   */
+  sigverify_rom_key_header_t key_header;
+  /**
+   * Actual ML-DSA-87 public key pin entry.
+   */
+  sigverify_rom_mldsa_key_entry_t entry;
+} sigverify_rom_mldsa_key_t;
+
+static_assert(
+    sizeof(sigverify_rom_mldsa_key_entry_t) ==
+        sizeof(sigverify_rom_mldsa_key_t),
+    "Size of an ML-DSA public key entry must be equal to the size of a key");
 
 #ifdef __cplusplus
 }  // extern "C"

@@ -359,19 +359,21 @@ signature_test(
     srcs = [
         "//sw/device/silicon_creator/rom/e2e:empty_test_slot_a_corrupted_fpga_cw340_rom_with_fake_keys.prod_key_0.signed.bin",
     ],
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     negative_test = True,
 )
 
 signature_test(
-    name = "wrong_ecdsa_key_test",
+    name = "wrong_rom_ext_mldsa_key_test",
     srcs = ["//sw/device/silicon_creator/rom_ext:signed_spx_binaries"],
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "dev_key_0"},
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "dev_key_0"},
     negative_test = True,
 )
 
 signature_test(
     name = "wrong_spx_key_test",
     srcs = ["//sw/device/silicon_creator/rom_ext:signed_spx_binaries"],
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     negative_test = True,
     spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "dev_key_0"},
 )
@@ -381,7 +383,7 @@ signature_test(
     srcs = [
         "//sw/device/silicon_creator/rom_ext:signed_spx_binaries",
     ],
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     negative_test = True,
     spx_domain = "PrehashedSha256",  # "Pure", "PrehashedSha256"
     spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
