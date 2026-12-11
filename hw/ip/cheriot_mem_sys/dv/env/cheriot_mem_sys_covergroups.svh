@@ -15,8 +15,8 @@
     }
     cp_aligned: coverpoint (it.addr[2:0] == 0);
     cp_tag: coverpoint it.tag;
-    // Cast away the enum type: Xcelium otherwise prunes all non-enumerator
-    // values (OBINVE), even though mode_gating drives all 16 bit encodings.
+    // Keep the invalid encodings visible. Xcelium otherwise prunes
+    // non-enumerator values (OBINVE) from the coverage report.
     cp_mode: coverpoint mode_bits_t'(it.ena) {
       bins cheriot = {prim_mubi_pkg::MuBi4True};
       bins epmp    = {prim_mubi_pkg::MuBi4False};
