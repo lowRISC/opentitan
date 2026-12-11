@@ -7,8 +7,9 @@
 ##########################################################
 # This is to be used with earlgrey_asic_config.sdc (see there for the file order).
 
-# assume a value of 0 for the open drain pad attribute
+# assume a value of 0 for the (virtual) open drain pad attribute
 set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?od_en*]
+set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?virt_od_en*]
 
 # SPI propagation through flop.
 #
@@ -23,12 +24,12 @@ set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?od_en*]
 set STRAPS ${PINMUX_INSTANCE}/u_pinmux_strap_sampling
 set FLOP_Q $::sdc_cfg(flop_q_pin)
 
-set_sense -stop_propagation \
-    [get_pins ${SPI_DEVICE_INSTANCE}/u_reg/u_control_mode/q*]
-set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/dio_pad_attr_q_reg*invert*/${FLOP_Q}]
-# Covers both the mio and the dio retention registers.
+set_sense -stop_propagation [get_pins ${SPI_DEVICE_INSTANCE}/u_reg/u_control_mode/q*]
+
+# Invert pad attribute, retention, and sleep status registers of both the MIO and the DIO pads.
+set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/*io_pad_attr_q_reg*invert*/${FLOP_Q}]
 set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/*io_out_retreg_q_reg*/${FLOP_Q}]
-set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/u_reg/u_dio_pad_sleep_status_en*/q*]
+set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/u_reg/u_*io_pad_sleep_status*/q*]
 
 # A hierarchical clock pin is not a timing startpoint, so start from the sequential cells themselves.
 # Which leaf cells those are depends on the prim mapping, hence the filter rather than a hard-coded path.
@@ -38,12 +39,11 @@ set_false_path -to [get_ports IO*] -from [get_cells -filter "@is_sequential" \
     ${STRAPS}/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops.u_prim_flop/u_secure_anchor_flop/*]
 set_false_path -to [get_ports IO*] -from [get_cells ${STRAPS}/tap_strap_q_reg*]
 
-# Disable timing arcs through invert and input disable pad attributes.
-set_false_path -to [get_ports {IO* SPI_HOST_* SPI_DEV_*}] \
-    -from [get_cells ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*invert*]
-set_false_path -to [get_ports {IO* SPI_HOST_* SPI_DEV_*}] \
-    -from [get_cells ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*input_disable*]
-set_false_path -to [get_ports IO*] -from [get_cells ${PINMUX_INSTANCE}/dio_pad_attr_q_reg*input_disable*]
+# Disable timing from the invert and input disable pad attributes of the MIO and DIO pads to the
+# chip ports. Their paths into the CSR readback and the peripherals stay timed (the latter unless
+# more specific case analysis constraints disable them).
+set_false_path -to [all_outputs] -from [get_cells ${PINMUX_INSTANCE}/*io_pad_attr_q_reg*invert*]
+set_false_path -to [all_outputs] -from [get_cells ${PINMUX_INSTANCE}/*io_pad_attr_q_reg*input_disable*]
 
 if { $synopsys_program_name  == "pt_shell" } {
   # The USB flops are addressed through the boundary pins of their prims, as in

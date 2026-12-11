@@ -157,7 +157,10 @@ set IO_OUT_DEL_FRACTION 0.40
 set IO_DIV4_IN_DEL    [expr ${IO_IN_DEL_FRACTION} * ${IO_TCK_PERIOD} * 4.0]
 set IO_DIV4_OUT_DEL   [expr ${IO_OUT_DEL_FRACTION} * ${IO_TCK_PERIOD} * 4.0]
 
-set_input_delay ${IO_DIV4_IN_DEL}   ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
+# The AST external clock and JTAG TCK ports carry clocks of their own, no IO_DIV4_CLK data.
+set IO_BANKS_DATA [remove_from_collection ${IO_BANKS} \
+    [get_ports "${AST_EXT_CLK_PIN} ${JTAG_CLK_PIN}"]]
+set_input_delay ${IO_DIV4_IN_DEL}   ${IO_BANKS_DATA} -clock IO_DIV4_CLK -add_delay
 set_output_delay ${IO_DIV4_OUT_DEL} ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
 
 #####################

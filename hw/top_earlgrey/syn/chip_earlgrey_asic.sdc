@@ -138,6 +138,14 @@ if {! [info exists USB_PAD_CONSTRAINTS]} {
   }
 }
 
+# Attributes for all MIO pads that earlgrey_asic_io.sdc does not pin through PAD_ATTR_CASES.
+# Pin slew_rate[0] to 0 which selects the fast slew mode.
+# Entries are {slew_rate[0] drive_strength[0] drive_strength[1] schmitt_en oe}; '-' means not
+# constrained.
+if {! [info exists PAD_ATTR_DEFAULT]} {
+  set PAD_ATTR_DEFAULT {0 - - - -}
+}
+
 #########
 # Files #
 #########

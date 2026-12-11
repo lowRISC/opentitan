@@ -47,6 +47,8 @@
 #   outputs of the AST, see below)
 # - PAD_MACRO_PATTERN: name pattern of the pad cells in the technology pad wrappers, (default:
 #   *.u_pad), used for set_dont_touch in earlgrey_asic_io.sdc
+# - PAD_ATTR_DEFAULT: attribute pin values used for all MIO pads without fixed attributes, see
+#   earlgrey_asic_io.sdc (default: all free)
 # - pad_input_transition, pad_output_load: board-level input transition (ns) and output load (pF)
 #   of the pads (earlgrey_asic_io.sdc). Default: 1.0ns and 10.0pF, unless the technology gives a
 #   driver and load in their place:
@@ -90,6 +92,9 @@ if {! [info exists CLK_PERIOD_FACTOR]} {
 if {! [info exists MAIN_TCK_FACTOR]} {
   set MAIN_TCK_FACTOR 0.85
 }
+
+# MioPadCount (must match top_earlgrey_pkg)
+set NUM_MIO_PADS 61
 
 # Variables abstracting absolute paths
 # Note: The clock sdc part defines additional hard coded paths. Adapt when RTL changes.
