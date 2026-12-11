@@ -90,13 +90,19 @@ module mbx_imbx #(
   // Advance the write pointer when the valid write command is granted by the tlul_adapter_host
   assign advance_write_ptr = hostif_sram_write_req_o & hostif_sram_write_gnt_i;
 
+  // The SRAM address of the next write. The first DWORD of a request always goes to the base
+  // address, as the write pointer can still hold its value from before a firmware-initiated reset
+  // or from before the memory ranges became valid.
+  logic [CfgSramAddrWidth-1:0] sram_write_addr;
+  assign sram_write_addr = mbx_empty ? hostif_base_i : sram_write_ptr_q;
+
   always_comb begin
     sram_write_ptr_d = sram_write_ptr_q;
 
     if (load_write_ptr) begin
       sram_write_ptr_d = hostif_base_i;
     end else if (advance_write_ptr) begin
-      sram_write_ptr_d = sram_write_ptr_q + LCFG_SRM_ADDRINC;
+      sram_write_ptr_d = sram_write_addr + LCFG_SRM_ADDRINC;
     end
   end
 
@@ -109,7 +115,7 @@ module mbx_imbx #(
     .d_i   ( sram_write_ptr_d                   ),
     .q_o   ( sram_write_ptr_q                   )
   );
-  assign hostif_sram_write_ptr_o = sram_write_ptr_q;
+  assign hostif_sram_write_ptr_o = sram_write_addr;
 
   // Backpressure the next write data until the current write data is granted by the TL-UL adapter
   logic set_pending, clear_pending;
@@ -183,24 +189,13 @@ module mbx_imbx #(
 
   // Don't write to the mailbox if it is full
   `ASSERT_NEVER(NeverWriteMbxIfFull_A, hostif_sram_write_req_o &
-                (sram_write_ptr_q > hostif_limit_i))
+                (sram_write_addr > hostif_limit_i))
 
-`ifdef INC_ASSERT
-  logic[CfgSramAddrWidth-1:0] sram_write_ptr_assert_q;
-  prim_flop #(
-    .Width(CfgSramAddrWidth)
-  ) u_sram_write_ptr_assert (
-    .clk_i ( clk_i             ),
-    .rst_ni( rst_ni            ),
-    .d_i   ( sram_write_ptr_d        ),
-    .q_o   ( sram_write_ptr_assert_q )
-  );
-  // A granted write by the host adapter must advance the write pointer unless it's being reloaded
-  // because an abort request has been processed.
+  // A granted write by the host adapter must advance the write pointer past the address it wrote,
+  // unless it's being reloaded because an abort request has been processed.
   `ASSERT_IF(GntMustAdvanceWritePtr_A, (advance_write_ptr &
-             (sram_write_ptr_d == sram_write_ptr_assert_q + LCFG_SRM_ADDRINC)) | host_clear_abort,
+             (sram_write_ptr_d == sram_write_addr + LCFG_SRM_ADDRINC)) | host_clear_abort,
              hostif_sram_write_gnt_i)
-`endif
 
   // Ready IRQ to core should not be asserted whilst there is still pending write traffic
   `ASSERT_NEVER(WrEverythingBeforeReadyIRQ, imbx_irq_ready_o &
