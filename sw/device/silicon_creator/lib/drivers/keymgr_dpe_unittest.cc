@@ -152,6 +152,9 @@ class KeymgrDpeTest : public rom_test::RomTest {
    * start of the operation.
    */
   void ExpectLoadUdsStart(uint32_t dst_slot) {
+    ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                      KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                      /*err_code=*/0u);
     // The destination slot has to be empty.
     ExpectGetMetadata(dst_slot, /*max_key_version=*/0, /*valid=*/false,
                       kScKeymgrDPEBootStageCreator, policy_empty_);
@@ -173,6 +176,21 @@ class KeymgrDpeTest : public rom_test::RomTest {
     // The slot has to hold the UDS afterwards.
     ExpectGetMetadata(dst_slot, max_key_version_uds_, /*valid=*/true,
                       kScKeymgrDPEBootStageCreator, policy_uds_);
+  }
+
+  /**
+   * Expects the sideload clear, the state read and the disable writes of
+   * `sc_keymgr_dpe_disable()`.
+   */
+  void ExpectDisableLockdown(uint32_t state) {
+    EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_SIDELOAD_CLEAR_REG_OFFSET,
+                       std::numeric_limits<uint32_t>::max());
+    EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET, state);
+    ExpectControlRegSet(/*sw_binding_only=*/true,
+                        KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_DISABLE,
+                        KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE,
+                        /*src_slot=*/0, /*dst_slot=*/0);
+    ExpectStartOperation();
   }
 
   /**
@@ -623,6 +641,22 @@ TEST_F(KeymgrDpeTest, LoadUds) {
   EXPECT_EQ(sc_keymgr_dpe_load_uds(/*sel_dst_slot=*/1), kErrorOk);
 }
 
+TEST_F(KeymgrDpeTest, LoadUdsWaitsForOngoingOperation) {
+  // The load must not start while a previous operation is still running,
+  // because the CONTROL and START writes would be dropped.
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectLoadUds(/*dst_slot=*/1);
+  EXPECT_EQ(sc_keymgr_dpe_load_uds(/*sel_dst_slot=*/1), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, LoadUdsBadState) {
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED,
+                    /*err_code=*/0u);
+  EXPECT_EQ(sc_keymgr_dpe_load_uds(/*sel_dst_slot=*/1), kErrorKeymgrInternal);
+}
+
 TEST_F(KeymgrDpeTest, LoadUdsError) {
   ExpectLoadUdsStart(/*dst_slot=*/1);
   // Loading the UDS while locked reports an error.
@@ -633,13 +667,19 @@ TEST_F(KeymgrDpeTest, LoadUdsError) {
 }
 
 TEST_F(KeymgrDpeTest, LoadUdsSlotNotEmpty) {
-  // The destination slot already holds a DPE context: nothing is written.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  // The destination slot already holds a DPE context: the load is not started.
   ExpectGetMetadata(/*slot=*/1, max_key_version_uds_, /*valid=*/true,
                     kScKeymgrDPEBootStageCreator, policy_uds_);
   EXPECT_EQ(sc_keymgr_dpe_load_uds(/*sel_dst_slot=*/1), kErrorKeymgrInternal);
 }
 
 TEST_F(KeymgrDpeTest, LoadUdsBadSlot) {
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
   EXPECT_EQ(sc_keymgr_dpe_load_uds(KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT),
             kErrorKeymgrInternal);
 }
@@ -1031,6 +1071,9 @@ TEST_F(KeymgrDpeTest, AdvanceOwnerBadSlots) {
 }
 
 TEST_F(KeymgrDpeTest, EraseSlot) {
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
   ExpectControlRegSet(/*sw_binding_only=*/false,
                       KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_ERASE_SLOT,
                       KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE,
@@ -1045,7 +1088,31 @@ TEST_F(KeymgrDpeTest, EraseSlot) {
   EXPECT_EQ(sc_keymgr_dpe_erase_slot(/*sel_dst_slot=*/2), kErrorOk);
 }
 
+TEST_F(KeymgrDpeTest, EraseSlotWaitsForOngoingOperation) {
+  // The erase must not start while a previous operation is still running,
+  // because the CONTROL and START writes would be dropped.
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectControlRegSet(/*sw_binding_only=*/false,
+                      KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_ERASE_SLOT,
+                      KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE,
+                      /*src_slot=*/0, /*dst_slot=*/2);
+  ExpectStartOperation();
+  ExpectWaitUntilDone(/*busy_cycles=*/1,
+                      KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectGetMetadata(/*slot=*/2, /*max_key_version=*/0, /*valid=*/false,
+                    kScKeymgrDPEBootStageCreator, policy_empty_);
+
+  EXPECT_EQ(sc_keymgr_dpe_erase_slot(/*sel_dst_slot=*/2), kErrorOk);
+}
+
 TEST_F(KeymgrDpeTest, EraseSlotStillValid) {
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
   ExpectControlRegSet(/*sw_binding_only=*/false,
                       KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_ERASE_SLOT,
                       KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE,
@@ -1057,6 +1124,14 @@ TEST_F(KeymgrDpeTest, EraseSlotStillValid) {
   ExpectGetMetadata(/*slot=*/2, /*max_key_version=*/0xA5A5A5A5, /*valid=*/true,
                     kScKeymgrDPEBootStageOwner, policy_erase_parent_);
 
+  EXPECT_EQ(sc_keymgr_dpe_erase_slot(/*sel_dst_slot=*/2), kErrorKeymgrInternal);
+}
+
+TEST_F(KeymgrDpeTest, EraseSlotAfterFailedOperation) {
+  // A failed previous operation is reported instead of starting the erase.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_ERROR,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    1 << KEYMGR_DPE_ERR_CODE_INVALID_OP_BIT);
   EXPECT_EQ(sc_keymgr_dpe_erase_slot(/*sel_dst_slot=*/2), kErrorKeymgrInternal);
 }
 
@@ -1195,6 +1270,8 @@ TEST_F(KeymgrDpeTest, Disable) {
   // An invalid destination enables continuous clearing of all destinations.
   EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_SIDELOAD_CLEAR_REG_OFFSET,
                      std::numeric_limits<uint32_t>::max());
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE);
   ExpectControlRegSet(/*sw_binding_only=*/true,
                       KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_DISABLE,
                       KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE,
@@ -1204,6 +1281,68 @@ TEST_F(KeymgrDpeTest, Disable) {
   // of the disable operation.
   ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
   ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED,
+                    /*err_code=*/0u);
+
+  EXPECT_EQ(sc_keymgr_dpe_disable(), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, DisableAfterFailedOperation) {
+  // A stale error must not skip the lockdown. The first status check clears
+  // it, and the disable operation still runs.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_ERROR,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    1 << KEYMGR_DPE_ERR_CODE_INVALID_OP_BIT);
+  ExpectDisableLockdown(KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE);
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED,
+                    /*err_code=*/0u);
+
+  EXPECT_EQ(sc_keymgr_dpe_disable(), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, DisableWithIdleShadowUpdateError) {
+  // A shadow register update error can be pending while the block is idle.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    1 << KEYMGR_DPE_ERR_CODE_INVALID_SHADOW_UPDATE_BIT);
+  ExpectDisableLockdown(KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE);
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED,
+                    /*err_code=*/0u);
+
+  EXPECT_EQ(sc_keymgr_dpe_disable(), kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, DisableInResetFails) {
+  // The lockdown is still attempted, but the hardware rejects the disable in
+  // the Reset state and the function must report it.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_RESET,
+                    /*err_code=*/0u);
+  ExpectDisableLockdown(KEYMGR_DPE_WORKING_STATE_STATE_VALUE_RESET);
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_ERROR,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_RESET,
+                    1 << KEYMGR_DPE_ERR_CODE_INVALID_OP_BIT);
+
+  EXPECT_EQ(sc_keymgr_dpe_disable(), kErrorKeymgrInternal);
+}
+
+TEST_F(KeymgrDpeTest, DisableWhenDisabled) {
+  // The hardware rejects a disable in the Disabled state, so the function must
+  // only clear the sideload keys and check the state.
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED,
+                    /*err_code=*/0u);
+  EXPECT_ABS_WRITE32(base_ + KEYMGR_DPE_SIDELOAD_CLEAR_REG_OFFSET,
+                     std::numeric_limits<uint32_t>::max());
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_WORKING_STATE_REG_OFFSET,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED);
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED,
                     /*err_code=*/0u);
