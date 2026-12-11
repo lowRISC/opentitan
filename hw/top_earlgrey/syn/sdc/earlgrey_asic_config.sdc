@@ -44,6 +44,8 @@
 #   (default: MAIN_CLK), used by the clock groups in earlgrey_asic_cdc.sdc
 # - PAD_MACRO_PATTERN: name pattern of the pad cells in the technology pad wrappers, matched
 #   hierarchically (default: *.u_pad), they get set_dont_touch in earlgrey_asic_io.sdc
+# - PAD_ATTR_DEFAULT: attributes pinned on the MIO pads without fixed attributes, see
+#   earlgrey_asic_io.sdc (default: all free)
 # - pad_input_transition, pad_output_load: board-level input transition (ns) and output load (pF)
 #   of the pads (earlgrey_asic_io.sdc). Default: 1.0ns and 10.0pF, unless the technology gives a
 #   driver and load in their place:

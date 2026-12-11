@@ -937,7 +937,9 @@ set IO_OUT_DEL_FRACTION 0.4
 set IO_DIV4_IN_DEL    [expr ${IO_IN_DEL_FRACTION} * ${IO_TCK_PERIOD} * 4.0]
 set IO_DIV4_OUT_DEL   [expr ${IO_OUT_DEL_FRACTION} * ${IO_TCK_PERIOD} * 4.0]
 
-set_input_delay ${IO_DIV4_IN_DEL}   ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
+set IO_BANKS_DATA [remove_from_collection ${IO_BANKS} \
+    [get_ports "${AST_EXT_CLK_PIN} ${JTAG_CLK_PIN}"]]
+set_input_delay ${IO_DIV4_IN_DEL}   ${IO_BANKS_DATA} -clock IO_DIV4_CLK -add_delay
 set_output_delay ${IO_DIV4_OUT_DEL} ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
 
 # 2. Create the generated clocks for SPI_HOST1, input and output delays, and multi-cycle paths just like SPI_HOST0. Place these after the SPI_HOST0 constraints.
@@ -1037,6 +1039,19 @@ set_false_path -from [get_clocks IO_CLK] -through ${SPI_HOST1_PINS} \
     -through [get_ports ${SPI_HOST1_LOOPBACK_PORTS}] -to [get_clocks IO_CLK]
 set_false_path -from [get_clocks SPI_HOST1_INTERNAL_CLK] -through ${SPI_HOST1_PINS} \
     -through [get_ports IOR1] -to [get_clocks IO_CLK]
+
+
+# SPI_HOST1 sits on muxed pads, which sysrst_ctrl reaches in both directions.
+# Its I/O delays have no meaning through sysrst_ctrl.
+set_false_path -from [get_clocks {SPI_HOST1_CLK SPI_HOST1_INTERNAL_CLK}] -through ${SYSRST_CTRL_PINS}
+set_false_path -to   [get_clocks {SPI_HOST1_CLK SPI_HOST1_INTERNAL_CLK}] -through ${SYSRST_CTRL_PINS}
+
+# The SCK output select is not pinned, so SPI_HOST1's clock reaches every muxed pad.
+# Each bidir pad loops its output back to its input, and those timing paths cannot be
+# easily disabled for the generic prim_pad_wrapper.
+set_sense -stop_propagation -clocks [get_clocks {SPI_HOST1_CLK SPI_HOST1_INTERNAL_CLK}] \
+    [get_pins ${PINMUX_INSTANCE}/mio_in_i*]
+
 
 ## begin: SPI Host 1 constraints for PrimeTime
 

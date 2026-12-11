@@ -7,8 +7,9 @@
 ##########################################################
 # This is to be used with earlgrey_asic_config.sdc (see there for the file order).
 
-# assume a value of 0 for the open drain pad attribute
+# assume a value of 0 for the (virtual) open drain pad attribute
 set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?od_en*]
+set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?virt_od_en*]
 
 # SPI propagation through flop.
 #

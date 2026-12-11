@@ -126,6 +126,12 @@ foreach cell ${USB_PAD_CELLS} {
 # Only enable this when the real library files for prim_usb_diff_rx are available
 set USB_DIFF_RX_CONSTRAINTS 1
 
+# Attributes for all MIO pads that earlgrey_asic_io.sdc does not pin through PAD_ATTR_CASES.
+# Pin slew_rate[0] to 0 which selects the fast slew mode.
+# Entries are {slew_rate[0] drive_strength[0] drive_strength[1] schmitt_en oe}; '-' means not
+# constrained.
+set PAD_ATTR_DEFAULT {0 - - - -}
+
 #########
 # Files #
 #########
