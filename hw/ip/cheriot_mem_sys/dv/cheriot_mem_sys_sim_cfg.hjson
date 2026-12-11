@@ -321,6 +321,122 @@
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
       reseed: 1
     }
+    {
+      name: cheriot_mem_sys_cap_load_hint_corrupt_load_tag
+      uvm_test_seq: cheriot_mem_sys_cap_load_hint_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=load_tag"
+        "+cheriot_mem_sys_corrupt_at=7"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_cap_load_hint_corrupt_sticky_tag
+      uvm_test_seq: cheriot_mem_sys_cap_load_hint_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=sticky_tag"
+        "+cheriot_mem_sys_corrupt_at=7"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_tbre_sweep_corrupt_sweep
+      uvm_test_seq: cheriot_mem_sys_tbre_sweep_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=sweep"
+        "+cheriot_mem_sys_corrupt_at=11"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_access_check_corrupt_revbm
+      uvm_test_seq: cheriot_mem_sys_access_check_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=revbm"
+        "+cheriot_mem_sys_corrupt_at=3"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_access_check_corrupt_err
+      uvm_test_seq: cheriot_mem_sys_access_check_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=err"
+        "+cheriot_mem_sys_corrupt_at=5"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_tag_store_load_corrupt_data
+      uvm_test_seq: cheriot_mem_sys_tag_store_load_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=data"
+        "+cheriot_mem_sys_corrupt_at=9"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_tbre_store_race_corrupt_race
+      uvm_test_seq: cheriot_mem_sys_tbre_store_race_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=race"
+        "+cheriot_mem_sys_corrupt_at=5"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_tbre_epoch_corrupt_epoch
+      uvm_test_seq: cheriot_mem_sys_tbre_epoch_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=epoch"
+        "+cheriot_mem_sys_corrupt_at=2"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_cmodel_random_inject_fail
+      uvm_test_seq: cheriot_mem_sys_cmodel_random_vseq
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+cheriot_mem_sys_cmodel_corrupt=50"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_latency_corrupt_latency
+      uvm_test_seq: cheriot_mem_sys_latency_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=latency"
+        "+cheriot_mem_sys_corrupt_at=1"
+      ]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_trvk_backpressure_corrupt_backpressure
+      uvm_test_seq: cheriot_mem_sys_trvk_backpressure_vseq
+      build_mode: "cms_map"
+      run_opts: [
+        "+cheriot_mem_sys_cmodel=1"
+        "+cheriot_mem_sys_corrupt=backpressure"
+        "+cheriot_mem_sys_corrupt_at=1"
+      ]
+      reseed: 1
+    }
   ]
 
   // List of regressions.
@@ -377,6 +493,7 @@
         "cheriot_mem_sys_tbre_epoch"
         "cheriot_mem_sys_tbre_intr"
         "cheriot_mem_sys_cmodel_random"
+        "cheriot_mem_sys_cmodel_random_inject_fail"
         "cheriot_mem_sys_reset"
         "cheriot_mem_sys_tbre_store_race"
         "cheriot_mem_sys_random_long"
@@ -387,6 +504,21 @@
       tests: [
         "cheriot_mem_sys_latency"
         "cheriot_mem_sys_trvk_backpressure"
+      ]
+    }
+    {
+      name: checker_negative
+      tests: [
+        "cheriot_mem_sys_cap_load_hint_corrupt_load_tag"
+        "cheriot_mem_sys_cap_load_hint_corrupt_sticky_tag"
+        "cheriot_mem_sys_tbre_sweep_corrupt_sweep"
+        "cheriot_mem_sys_access_check_corrupt_revbm"
+        "cheriot_mem_sys_access_check_corrupt_err"
+        "cheriot_mem_sys_tag_store_load_corrupt_data"
+        "cheriot_mem_sys_tbre_store_race_corrupt_race"
+        "cheriot_mem_sys_tbre_epoch_corrupt_epoch"
+        "cheriot_mem_sys_latency_corrupt_latency"
+        "cheriot_mem_sys_trvk_backpressure_corrupt_backpressure"
       ]
     }
   ]
