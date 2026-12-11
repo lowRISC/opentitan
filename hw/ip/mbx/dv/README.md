@@ -257,7 +257,7 @@ It compares each SRAM access, each register read, the core interrupt pins and th
 ### End-of-test checks
 
 At the end of the test the scoreboard reports any DWORD still waiting to reach the SRAM, any Outbox DWORD the requester never read, and any core interrupt it expected but did not see.
-`en_scb_eot_chk` turns these checks off, and the scoreboard then reports what it found as a warning that names the knob.
+`en_scb_eot_chk` turns these checks off, and the scoreboard then only logs what it found, in a message that names the knob.
 A top-level test turns them off, since it may end in the middle of a transfer.
 
 ## Reuse at top level

@@ -269,10 +269,13 @@ class mbx_predictor extends uvm_component;
   // doe_intr_en_o at time t, which excludes any write at t
   extern function bit [1:0] doe_en_exp(realtime t = $realtime);
 
-  // The request DWORDs that have not reached the SRAM, and the response DWORDs that the requester
-  // has not read
+  // The request DWORDs that have not reached the SRAM, including one that an error or a SoC abort
+  // left on its way there, and the response DWORDs that the requester has not acknowledged
   extern function int unsigned ib_words_pending();
   extern function int unsigned ob_words_pending();
+
+  // Whether mbx_ready is due for a request presented with GO, once its DWORDs reach the SRAM
+  extern function bit ib_ready_irq_pending();
 
   // Write a field as an event of the current time step does
   extern local function void field_write(ref timed_field_t f, input bit value);
@@ -493,12 +496,16 @@ function bit [1:0] mbx_predictor::doe_en_exp(realtime t = $realtime);
 endfunction : doe_en_exp
 
 function int unsigned mbx_predictor::ib_words_pending();
-  return m_ib_data_q.size();
+  return m_ib_data_q.size() + (m_ib_inflight_valid && !m_ib_inflight_fw_reset);
 endfunction : ib_words_pending
 
 function int unsigned mbx_predictor::ob_words_pending();
   return m_ob_data_q.size();
 endfunction : ob_words_pending
+
+function bit mbx_predictor::ib_ready_irq_pending();
+  return m_ib_ready_irq_pending;
+endfunction : ib_ready_irq_pending
 
 function void mbx_predictor::field_write(ref timed_field_t f, input bit value);
   if (f.t != $realtime) begin

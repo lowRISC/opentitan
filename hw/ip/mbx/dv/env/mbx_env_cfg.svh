@@ -19,8 +19,14 @@ class mbx_env_cfg extends cip_base_env_cfg #(
 
   virtual pins_if #(NUM_MAX_INTERRUPTS) intr_soc_vif;
 
+  // True if the end-of-test checks of the scoreboard report what they find as errors, whatever
+  // en_scb says. A test that may end in the middle of a transfer clears it, and the checks then
+  // only log what they find.
+  bit en_scb_eot_chk = 1'b1;
+
   `uvm_object_utils_begin(mbx_env_cfg)
     `uvm_field_object(m_tl_agent_sram_cfg, UVM_DEFAULT)
+    `uvm_field_int(en_scb_eot_chk, UVM_DEFAULT)
   `uvm_object_utils_end
 
   // Standard SV/UVM methods

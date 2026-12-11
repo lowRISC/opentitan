@@ -84,6 +84,10 @@ class mbx_scoreboard extends cip_base_scoreboard #(
 
   // Return the model to its state after a reset
   extern virtual function void reset(string kind = "HARD");
+
+  // Report what an end-of-test check found, as an error when en_scb_eot_chk is set, and otherwise
+  // only log it in a message that names the knob
+  extern local function void report_eot(string msg);
 endclass : mbx_scoreboard
 
 
@@ -308,14 +312,24 @@ endfunction : reset
 
 function void mbx_scoreboard::check_phase(uvm_phase phase);
   super.check_phase(phase);
-  if (!cfg.en_scb) begin
-    return;
-  end
-  // post test checks - ensure that all local fifos and queues are empty
+  // A transfer left unfinished at the end of the test
   if (m_predictor.ib_words_pending() > 0) begin
-    `uvm_error(`gfn, $sformatf("m_ib_data_q is not empty(%0d)", m_predictor.ib_words_pending()))
+    report_eot($sformatf("%0d request DWORDs have not reached the SRAM",
+                         m_predictor.ib_words_pending()));
   end
   if (m_predictor.ob_words_pending() > 0) begin
-    `uvm_error(`gfn, $sformatf("m_ob_data_q is not empty(%0d)", m_predictor.ob_words_pending()))
+    report_eot($sformatf("The requester has not acknowledged %0d response DWORDs",
+                         m_predictor.ob_words_pending()));
+  end
+  if (m_predictor.ib_ready_irq_pending()) begin
+    report_eot("mbx_ready is still due for the request presented with GO");
   end
 endfunction : check_phase
+
+function void mbx_scoreboard::report_eot(string msg);
+  if (cfg.en_scb_eot_chk) begin
+    `uvm_error("eot_chk", msg)
+  end else begin
+    `uvm_info("eot_chk", {msg, ". Not an error, since en_scb_eot_chk is clear."}, UVM_LOW)
+  end
+endfunction : report_eot
