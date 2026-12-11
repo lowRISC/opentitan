@@ -263,6 +263,26 @@
       uvm_test_seq: cheriot_mem_sys_csr_byte_enable_vseq
       run_opts: ["+cheriot_mem_sys_cmodel=1"]
     }
+    {
+      name: cheriot_mem_sys_mixed_random
+      uvm_test_seq: cheriot_mem_sys_mixed_random_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 20
+    }
+    {
+      name: cheriot_mem_sys_random_long
+      uvm_test_seq: cheriot_mem_sys_mixed_random_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+num_ops=40000"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_cmodel_random
+      uvm_test_seq: cheriot_mem_sys_cmodel_random_vseq
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 10
+    }
   ]
 
   // List of regressions.
@@ -305,6 +325,7 @@
         "cheriot_mem_sys_tbre_csr"
         "cheriot_mem_sys_tbre_concurrent"
         "cheriot_mem_sys_tbre_snoop_window"
+        "cheriot_mem_sys_mixed_random"
         "cheriot_mem_sys_alert_test_reg"
         "cheriot_mem_sys_err_data_path"
         "cheriot_mem_sys_err_meta_intg"
@@ -314,8 +335,10 @@
         "cheriot_mem_sys_nvm_cap_store"
         "cheriot_mem_sys_tbre_epoch"
         "cheriot_mem_sys_tbre_intr"
+        "cheriot_mem_sys_cmodel_random"
         "cheriot_mem_sys_reset"
         "cheriot_mem_sys_tbre_store_race"
+        "cheriot_mem_sys_random_long"
       ]
     }
   ]
