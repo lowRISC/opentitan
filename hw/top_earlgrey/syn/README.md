@@ -82,15 +82,16 @@ Watch out for the following points:
 
 ### What to Provide
 
-The following parameters depend on the technology and have no default:
+The following parameters depend on the technology.
+Those without a default must always be set.
 
-| Parameter | Description |
-|-----------|-------------|
-| `FOUNDRY_ROOT` | Path to foundry root directory. If empty, the USB pad constraints are skipped, as they need a real pad library. Set by the dvsim flow. |
-| `CLK_PIN` | Output pin of the clock buffers (`prim_clock_buf`) on which the SPI device clocks are created |
-| `CLK_DST_PIN` | Output pin of the clock divider on which `IO_DIV4_CLK` is created |
-| `DRIVING_PAD`, `DRIVING_PAD_PIN` | Library cell and output pin that drive the chip inputs |
-| `LOAD_PAD_LIB`, `LOAD_PAD`, `LOAD_PAD_PIN` | Library, cell and input pin that load the chip outputs |
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `FOUNDRY_ROOT` | none | Path to foundry root directory. If empty, the USB pad constraints are skipped, as they need a real pad library. Set by the dvsim flow. |
+| `BUF_CLK_PIN` | `CLK_PIN` if set, else `clk_o` | Output pin of the clock buffers (`prim_clock_buf`) on which the SPI device clocks are created |
+| `CLK_DST_PIN` | none | Output pin of the clock divider on which `IO_DIV4_CLK` is created |
+| `DRIVING_PAD`, `DRIVING_PAD_PIN` | none | Library cell and output pin that drive the chip inputs |
+| `LOAD_PAD_LIB`, `LOAD_PAD`, `LOAD_PAD_PIN` | none | Library, cell and input pin that load the chip outputs |
 
 If the flow preserves the hierarchy, the two clock pins can be the ports of the primitives (`clk_o`, as in `ot.sdc_setup.tcl`) instead of pins of technology cells.
 

@@ -32,6 +32,8 @@
 # - SPI_DEV_HC_TCK
 # - SPI_DEV_SLOW_PASS_TCK
 # - SPI_DEV_FAST_PASS_TCK
+# - BUF_CLK_PIN
+#   - We need the technology dependent clock pin name of buffers (used by the SPI constraints).
 #
 # Optional:
 # - synopsys_program_name: the Synopsys tool, several constraints differ for pt_shell, dc_shell
