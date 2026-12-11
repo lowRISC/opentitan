@@ -11,6 +11,15 @@ class cheriot_mem_sys_mode_gating_vseq extends cheriot_mem_sys_feature_vseq;
     bit [31:0]   w0, w1;
     bit          t, e;
     tl_seq_item  rsp;
+    // Plain core accesses pass directly to the external host in ePMP. The driver matches
+    // the response by its source ID and the independent scoreboard checks the transaction.
+    for (int id_bit = 5; id_bit < top_pkg::TL_AIW; id_bit++) begin
+      cheriot_mem_sys_core_item it = core_item(tlul_pkg::Get, UntaggedBase);
+      it.use_fixed_source = 1;
+      it.source = top_pkg::TL_AIW'(1 << id_bit);
+      core_access(it);
+      `DV_CHECK_EQ(it.err, 0)
+    end
     make_cap(MainSramBase, 0, PermsMemRw, w0, w1);
     begin
       for (int unsigned i = 0; i < 8; i++) core_load_cap(MainSramBase + 8 * i, t);
