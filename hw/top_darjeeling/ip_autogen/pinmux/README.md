@@ -20,10 +20,16 @@ For example, the sleep behavior of each pad can be programmed individually, and 
 
 - Programmable mapping from top-level inputs to peripheral inputs
 
-- Programmable control of chip pad attributes like output drive-strength, pull-up, pull-down and virtual open-drain
+- Sparse muxing matrix, the top-level configuration defines which pads each peripheral IO can be muxed to
 
-- Programmable pattern detectors to detect wakeup conditions during sleep mode
+- Default muxing defined by the top-level configuration
+
+- Programmable control of chip pad attributes like output drive-strength, pull-up, pull-down and virtual open-drain, with reset values defined by the top-level configuration
+
+- Programmable pattern detectors to detect wakeup conditions during sleep mode on the wakeup capable IOs
 
 - Programmable sleep mode behavior
+
+- Split into a primary and a secondary partition, which can be placed in different power domains
 
 - Support for life-cycle-based JTAG (TAP) isolation and muxing
