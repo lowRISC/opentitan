@@ -16,3 +16,8 @@
 `include "cheriot_mem_sys_tag_store_load_vseq.sv"
 `include "cheriot_mem_sys_tag_clear_subword_vseq.sv"
 `include "cheriot_mem_sys_cap_load_hint_vseq.sv"
+`include "cheriot_mem_sys_access_check_vseq.sv"
+`include "cheriot_mem_sys_mode_gating_vseq.sv"
+`include "cheriot_mem_sys_rmw_same_word_vseq.sv"
+`include "cheriot_mem_sys_rmw_core_tbre_same_word_vseq.sv"
+`include "cheriot_mem_sys_bitmap_boundaries_vseq.sv"
