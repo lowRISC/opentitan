@@ -8,6 +8,39 @@ class cheriot_mem_sys_core_matrix_vseq extends cheriot_mem_sys_feature_vseq;
   `uvm_object_utils(cheriot_mem_sys_core_matrix_vseq)
   `uvm_object_new
 
+  // The tag filter forwards an ordinary data access to the external responder.
+  // Keep the low address bits equal and write all four words before reading any
+  // back, so losing an upper address bit cannot pass a write/read round trip.
+  protected task check_untagged_addresses();
+    int unsigned banks[$] = '{0, 1, 2, 3};
+    bit [31:0] addr, payload[4], data;
+    bit tag, err;
+    repeat (8) begin
+      `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(addr,
+          addr inside {[UntaggedBase:DataErrBase - 4]};
+          addr[2:0] == 0;)
+      banks.shuffle();
+      foreach (banks[i]) begin
+        int unsigned bank = banks[i];
+        addr[31:30] = bank[1:0];
+        payload[bank] = $urandom;
+        payload[bank][1:0] = bank[1:0];
+        core_store(addr, 2, payload[bank], err);
+        `DV_CHECK_EQ_FATAL(err, 0, "untagged word write must succeed")
+      end
+      banks.shuffle();
+      foreach (banks[i]) begin
+        int unsigned bank = banks[i];
+        addr[31:30] = bank[1:0];
+        core_load(addr, 2, 0, data, tag, err);
+        `DV_CHECK_EQ_FATAL(err, 0, "untagged word read must succeed")
+        `DV_CHECK_EQ_FATAL(data, payload[bank], "read must return the word at the full address")
+        `DV_CHECK_EQ_FATAL(tag, 0, "ordinary granule-aligned read must be untagged")
+      end
+    end
+    `uvm_info(`gfn, "32 untagged address readbacks checked", UVM_LOW)
+  endtask
+
   virtual task body();
     bit [31:0] addr[4] = '{MainSramBase + 32'h100, NvmBase + 32'h100,
                            UntaggedBase + 32'h100, DataErrBase};
@@ -16,8 +49,12 @@ class cheriot_mem_sys_core_matrix_vseq extends cheriot_mem_sys_feature_vseq;
                                   tlul_pkg::PutPartialData};
     foreach (modes[m]) begin
       wait_quiet();
-      if (m == 0) cheriot_on();
-      else do_reset(.restore_mode(0));
+      if (m == 0) begin
+        cheriot_on();
+        check_untagged_addresses();
+      end else begin
+        do_reset(.restore_mode(0));
+      end
       foreach (addr[r]) begin
         foreach (ops[o]) begin
           for (int size = 0; size < 3; size++) begin

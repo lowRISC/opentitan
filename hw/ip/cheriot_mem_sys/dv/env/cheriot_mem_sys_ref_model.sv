@@ -575,8 +575,10 @@ class cheriot_mem_sys_ref_model extends uvm_component;
   // A register read that shows the engine idle: TBRE_STATUS.busy or TBRE_EPOCH bit 0 clear, or
   // TBRE_REGWEN set.
   protected function bit read_shows_idle(bit [31:0] off, bit [31:0] data);
-    return (off inside {cms_cmodel_pkg::CmsTbreStatus, cms_cmodel_pkg::CmsTbreEpoch} && !data[0]) ||
-           (off == cms_cmodel_pkg::CmsTbreRegwen && data[0]);
+    if (off == cfg.ral.tbre_status.get_offset() || off == cfg.ral.tbre_epoch.get_offset()) begin
+      return !data[0];
+    end
+    return off == cfg.ral.tbre_regwen.get_offset() && data[0];
   endfunction
 
   `include "cheriot_mem_sys_ref_cov.svh"

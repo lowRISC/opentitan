@@ -8,7 +8,8 @@
 // it; TBRE_STATUS.sweep_err is set by an error during a sweep and, like start_err, stays set until
 // written 1 (registers.md, TBRE_EPOCH and TBRE_STATUS; theory_of_operation.md, "Revocation
 // Engine"; programmers_guide.md, "Tracking Completed Sweeps" and "Errors").
-// The scoreboard compares every register read with the C model; the test only drives.
+// The scoreboard checks register reads against the model. The sequence also checks the public
+// epoch against its count of completed sweeps.
 class cheriot_mem_sys_tbre_epoch_vseq extends cheriot_mem_sys_feature_vseq;
   `uvm_object_utils(cheriot_mem_sys_tbre_epoch_vseq)
   `uvm_object_new
@@ -18,7 +19,7 @@ class cheriot_mem_sys_tbre_epoch_vseq extends cheriot_mem_sys_feature_vseq;
 
   virtual task body();
     bit [31:0]   d, epoch, b, a, cb, w0, w1;
-    int unsigned k;
+    int unsigned k, short_sweeps;
     cheriot_on();
     randomize_timing(0);
     fill_caps(MainSramBase, 128);
@@ -40,6 +41,22 @@ class cheriot_mem_sys_tbre_epoch_vseq extends cheriot_mem_sys_feature_vseq;
       csr_rd(.ptr(ral.tbre_epoch), .value(d));
     end
     wait_quiet();
+
+    // Cross multiple carries with ordinary short sweeps. A random length and aligned
+    // window in either tagged region keep the traffic independent of the counter value.
+    `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(short_sweeps, short_sweeps inside {[512:543]};)
+    repeat (short_sweeps) begin
+      int unsigned caps = $urandom_range(4, 1);
+      bit nvm = rbit();
+      bit [31:0] base = nvm ? NvmBase : MainSramBase;
+      bit [31:0] top = nvm ? NvmTop : MainSramTop;
+      tbre_sweep(rand_granule(base, top - 8 * (caps - 1)), caps);
+      epoch += 2;
+      csr_rd(.ptr(ral.tbre_epoch), .value(d));
+      `DV_CHECK_EQ_FATAL(d, epoch, "completed sweep must advance TBRE_EPOCH by two")
+    end
+    `uvm_info(`gfn, $sformatf("%0d random short sweeps checked, epoch=0x%08x",
+                              short_sweeps, epoch), UVM_LOW)
 
     // A start while the engine is active, and ignored starts, leave the epoch alone
     tbre_sweep(MainSramBase, SramCaps, 1'b0);
