@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use num_bigint_dig::BigUint;
 use num_traits::FromPrimitive;
 
@@ -424,6 +424,22 @@ impl X509 {
         )
     }
 
+    fn push_mldsa_bytes<B: Builder>(
+        builder: &mut B,
+        name: &str,
+        value: &Value<Vec<u8>>,
+        expected_len: usize,
+    ) -> Result<()> {
+        if let Value::Literal(bytes) = value {
+            ensure!(
+                bytes.len() == expected_len,
+                "{name} literal length {} does not match expected {expected_len} bytes",
+                bytes.len()
+            );
+        }
+        builder.push_byte_array(Some(name.into()), value)
+    }
+
     pub fn push_public_key<B: Builder>(
         builder: &mut B,
         pubkey_info: &SubjectPublicKeyInfo,
@@ -432,10 +448,14 @@ impl X509 {
             SubjectPublicKeyInfo::EcPublicKey(ec_pubkey) => {
                 Self::push_ec_public_key(builder, ec_pubkey)
             }
-            SubjectPublicKeyInfo::Mldsa44(mldsa_pubkey)
-            | SubjectPublicKeyInfo::Mldsa65(mldsa_pubkey)
-            | SubjectPublicKeyInfo::Mldsa87(mldsa_pubkey) => {
-                builder.push_byte_array(Some("pubkey_mldsa".into()), &mldsa_pubkey.public_key)
+            SubjectPublicKeyInfo::Mldsa44(mldsa_pubkey) => {
+                Self::push_mldsa_bytes(builder, "pubkey_mldsa", &mldsa_pubkey.public_key, 1312)
+            }
+            SubjectPublicKeyInfo::Mldsa65(mldsa_pubkey) => {
+                Self::push_mldsa_bytes(builder, "pubkey_mldsa", &mldsa_pubkey.public_key, 1952)
+            }
+            SubjectPublicKeyInfo::Mldsa87(mldsa_pubkey) => {
+                Self::push_mldsa_bytes(builder, "pubkey_mldsa", &mldsa_pubkey.public_key, 2592)
             }
         }
     }
@@ -539,13 +559,31 @@ impl X509 {
                 };
                 Self::push_ecdsa_sig(builder, value.as_ref().unwrap_or(&empty_ecdsa))
             }
-            Signature::Mldsa44 { value }
-            | Signature::Mldsa65 { value }
-            | Signature::Mldsa87 { value } => {
-                let empty_sig = Value::Literal(Vec::new());
-                builder.push_byte_array(
-                    Some("sig_mldsa_value".into()),
+            Signature::Mldsa44 { value } => {
+                let empty_sig = Value::Literal(vec![0u8; 2420]);
+                Self::push_mldsa_bytes(
+                    builder,
+                    "sig_mldsa_value",
                     value.as_ref().unwrap_or(&empty_sig),
+                    2420,
+                )
+            }
+            Signature::Mldsa65 { value } => {
+                let empty_sig = Value::Literal(vec![0u8; 3309]);
+                Self::push_mldsa_bytes(
+                    builder,
+                    "sig_mldsa_value",
+                    value.as_ref().unwrap_or(&empty_sig),
+                    3309,
+                )
+            }
+            Signature::Mldsa87 { value } => {
+                let empty_sig = Value::Literal(vec![0u8; 4627]);
+                Self::push_mldsa_bytes(
+                    builder,
+                    "sig_mldsa_value",
+                    value.as_ref().unwrap_or(&empty_sig),
+                    4627,
                 )
             }
         }
