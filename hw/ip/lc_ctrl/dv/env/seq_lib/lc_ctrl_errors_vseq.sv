@@ -91,7 +91,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     foreach (invalid_lc_state_lvl[i]) {
       invalid_lc_state_lvl[i] <= LcLvlOne;
     }
-    !(invalid_lc_state_lvl inside {ValidLcStatesLvl});
+    foreach (ValidLcStatesLvl[j]) {
+      invalid_lc_state_lvl != ValidLcStatesLvl[j];
+    }
     !(invalid_lc_count_bin inside {ValidLcCountsBin});
     !(invalid_next_state inside {ValidDecodedStates});
   }
