@@ -36,6 +36,55 @@ See that document for integration overview within the broader top level system.
   The host must command to resume the execution.
 * A URND control interface to save and restore the underlying PRNG state for deterministic URND values.
 
+## Supported Parameter Sets
+
+A top can set the following parameters of OTBN.
+
+| Parameter                  | Default     | Description                                                                                                                   |
+|:---------------------------|:------------|:------------------------------------------------------------------------------------------------------------------------------|
+| `Stub`                     | 0           | If 1, OTBN is stubbed out and held in reset.                                                                                  |
+| `RegFile`                  | `RegFileFF` | `RegFileFF` builds the register files from flip-flops. `RegFileFPGA` lets FPGA synthesis tools infer RAM primitives for them. |
+| `SecFixMaiOpSeq`           | 0           | If 1, the MAI does not randomize the operand start indices.                                                                   |
+| `SecFixMacOpSeq`           | 0           | If 1, the BN MAC does not randomize the order in which it processes the vector elements.                                      |
+| `SecSkipUrndReseedAtStart` | 0           | If 1, OTBN does not reseed URND at the start of an operation.                                                                 |
+| `FeatStubMai`              | 0           | If 1, the MAI is not present and any write to an MAI CSR or WSR raises a `MAI_SOFTWARE_ERROR`.                                |
+
+Earl Grey and Darjeeling instantiate OTBN with the default value of every parameter.
+This is the only parameter set that is verified.
+The block-level testbench and the chip-level testbenches use it.
+
+The Earl Grey FPGA target for the CW340 sets `RegFile` to `RegFileFPGA` and keeps the default of every other parameter.
+This parameter set is only tested on the FPGA.
+
+For side-channel analysis, `SecFixMaiOpSeq`, `SecFixMacOpSeq` and `SecSkipUrndReseedAtStart` can be set to 1.
+They remove randomization, which makes measurements easier to align and repeat.
+They weaken the side-channel countermeasures of OTBN and must be 0 in a production design.
+Parameter sets that set any of them are not verified.
+
+`Stub` and `FeatStubMai` reduce the resources OTBN needs on resource-bound targets.
+
+## Random Netlist Constants
+
+OTBN has the following random netlist constants.
+
+| Parameter              | Description                                                                          |
+|:-----------------------|:-------------------------------------------------------------------------------------|
+| `RndCnstUrndPrngSeed`  | Default seed of the URND PRNG.                                                       |
+| `RndCnstUrndPerm`      | Permutation applied to the URND output before it is distributed to the rest of OTBN. |
+| `RndCnstBnMacUrndPerm` | Permutation of the URND bits used in the BN MAC.                                     |
+| `RndCnstMaiUrndPerm`   | Permutation of the URND bits used in the MAI.                                        |
+| `RndCnstOtbnKey`       | Reset value of the IMEM and DMEM scrambling key.                                     |
+| `RndCnstOtbnNonce`     | Reset value of the IMEM and DMEM scrambling nonce.                                   |
+
+The default values in `otbn_pkg` are public and must not be used in a production netlist.
+The testing seeds in the repository are public as well.
+See [Random Netlist Constants Generation for Tapeout](../../../util/topgen/README.md#random-netlist-constants-generation-for-tapeout) for how to generate the constants for a tapeout.
+
+## Synthesis Requirements
+
+OTBN relies on hardened primitives for its side-channel and fault countermeasures, such as the blanking of the bignum data paths and the masked gadgets of the masking accelerator.
+Synthesis must preserve them as described in [Important synthesis constraints to keep important redundant constructs](../prim/README.md#important-synthesis-constraints-to-keep-important-redundant-constructs).
+
 ## Description
 
 OTBN is a processor, specialized for the execution of security-sensitive asymmetric (public-key) cryptography code, such as RSA or ECC.
