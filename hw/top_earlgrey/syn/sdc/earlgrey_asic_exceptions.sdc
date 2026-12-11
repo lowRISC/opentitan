@@ -44,6 +44,8 @@ set_false_path -to [get_ports {IO* SPI_HOST_* SPI_DEV_*}] \
 set_false_path -to [get_ports IO*] -from [get_pins ${PINMUX_INSTANCE}/dio_pad_attr_q_reg*input_disable*/clk]
 
 if { $synopsys_program_name  == "pt_shell" } {
+  # Flop of the technology prim_flop in the mapped netlist
+  set FLOP_PATH gen_*u_impl*/gen_flops?0?*?u_size_only_reg
   set_max_delay 5 -from [get_pins ${USB_INSTANCE}/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx/u_*_flop/${FLOP_PATH}/Q] \
                   -to   [get_ports USB_*] -probe
   set_max_delay 5 -from [get_ports USB_*] \

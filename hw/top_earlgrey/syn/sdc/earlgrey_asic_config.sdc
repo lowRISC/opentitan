@@ -42,6 +42,15 @@
 # - CLK_PERIOD_FACTOR, MAIN_TCK_FACTOR: overconstraining factors (defaults below)
 # - MAIN_GROUP_CLOCKS: MAIN_CLK and the clocks derived from it that are synchronous to it
 #   (default: MAIN_CLK), used by the clock groups in earlgrey_asic_cdc.sdc
+# - PAD_MACRO_PATTERN: name pattern of the pad cells in the technology pad wrappers, matched
+#   hierarchically (default: *.u_pad), they get set_dont_touch in earlgrey_asic_io.sdc
+# - pad_input_transition, pad_output_load: board-level input transition (ns) and output load (pF)
+#   of the pads (earlgrey_asic_io.sdc). Default: 1.0ns and 10.0pF, unless the technology gives a
+#   driver and load in their place:
+#   - input_driving_cell, output_load_pin: pad or standard cell driver and load
+#   - input_driving_pin: output pin of input_driving_cell (default: chosen by the tool)
+# - i3c_bus_load: load of the I3C pads in pF, replaces the load above for them (default: 50.0 as
+#   per the I3C Basic specification)
 # - CHIP_SDC_DIR: directory of these files, set by chip_earlgrey_asic.sdc (default: the directory
 #   of this file), used to find the OpenTitan scripts below
 #

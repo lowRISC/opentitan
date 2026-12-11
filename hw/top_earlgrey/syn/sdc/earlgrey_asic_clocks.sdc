@@ -55,19 +55,21 @@ set USB_CLOCK_UNCERTAINTY [expr $USB_TCK_PERIOD * .0025]
 create_clock -name USB_CLK -period ${USB_TCK_PERIOD} [get_pins ${USB_CLK_PIN}] -add
 set_clock_uncertainty ${USB_CLOCK_UNCERTAINTY} [get_clocks USB_CLK]
 
-# This requires knowledge of actual pin names, hence we only run this if we're compiling against
-# real libs (i.e., not GTECH mode).
-if {$FOUNDRY_ROOT != ""} {
+# The USB pad constraints need the pad cell pins, which only the technology pad wrappers have. A
+# technology SDC file read before this one can enable them through USB_PAD_CONSTRAINTS and lists
+# the pins of the USB_P and USB_N pad cells:
+# - USB_PAD_OE_PINS:  output enable of the pad drivers
+# - USB_PAD_OUT_PINS: output data of the pad drivers
+# - USB_PAD_IN_PINS:  output of the pad receivers
+# The flops are addressed through the boundary pins of their prims (q_o, d_i), which do not depend
+# on the prim library. Paths are selected with -from USB_CLK -through <prim pin>, since some tools
+# do not take hierarchical pins as startpoints.
+if {! [info exists USB_PAD_CONSTRAINTS]} {
+  set USB_PAD_CONSTRAINTS 0
+}
+if {$USB_PAD_CONSTRAINTS} {
   set USB_TX ${USB_INSTANCE}/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx
-  set USB_PAD_MACRO_PINS "full_name =~ *u_dio_pad*usb_pad_wrap/u_pad_macro_PBIDIR_*"
-
-  # generic constraints to make sure all reg <-> pad paths have a constraint.
-  # specific constraints to minimize skew are further below.
-  set FLOP_PATH gen_*u_impl*/gen_flops?0?*?u_size_only_reg
-  set_max_delay 5 -from [get_pins ${USB_TX}/u_*_flop/${FLOP_PATH}/Q] \
-                  -to   [get_ports USB_*]
-  set_max_delay 5 -from [get_ports USB_*] \
-                  -to   [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/gen_generic_u_impl_generic/u_sync_1/${FLOP_PATH}/D]
+  set USB_RX_SYNC [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/u_sync_1/d_i*]
 
   # The USB 2.0 spec specifies that full-speed driver rise/fall times can be 4ns to 20ns, and that
   # differential edges should be within +-10% to minimize skew. Assuming the fastest rise/fall time
@@ -77,16 +79,16 @@ if {$FOUNDRY_ROOT != ""} {
   set MAX_USB_DELAY 0.35
 
   # output enable timing
-  set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/u_oe_flop/${FLOP_PATH}/Q*] \
-                                 -to [get_pins -hierarchical -filter "${USB_PAD_MACRO_PINS}/OE"]
+  set_max_delay ${MAX_USB_DELAY} -from [get_clocks USB_CLK] \
+                                 -through [get_pins ${USB_TX}/u_oe_flop/q_o*] \
+                                 -to [get_pins ${USB_PAD_OE_PINS}]
   # dp and dn output timing
   # note that there is a path to the OE as well due to virtual open drain emulation in the pad
   # wrapper (although it is likely not being used for USB).
   foreach flop {u_usb_dp_o_flop u_usb_dn_o_flop} {
-    foreach pin {OE A} {
-      set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_TX}/${flop}/${FLOP_PATH}/Q*] \
-                                     -to [get_pins -hierarchical -filter "${USB_PAD_MACRO_PINS}/${pin}"]
-    }
+    set_max_delay ${MAX_USB_DELAY} -from [get_clocks USB_CLK] \
+                                   -through [get_pins ${USB_TX}/${flop}/q_o*] \
+                                   -to [get_pins [concat ${USB_PAD_OE_PINS} ${USB_PAD_OUT_PINS}]]
   }
 
   # We reuse the same set_max_delay constraints as for the driver paths to stay on the safe side
@@ -98,16 +100,25 @@ if {$FOUNDRY_ROOT != ""} {
   # For the latter, we need to constrain the skew up to the flop inputs.
 
   # dp/dn input timing to the differential receiver: up to the leaf input pins on its pad nets.
-  foreach {port rx_pin} {USB_P input_pi USB_N input_ni} {
-    set_max_delay ${MAX_USB_DELAY} -from [get_ports ${port}] \
-                                   -to [get_pins -leaf -filter {@pin_direction == in} -of_objects \
-                                          [get_nets -segments -of_objects \
-                                            [get_pins u_prim_usb_diff_rx/${rx_pin}]]]
+  # Only meaningful for a real (analog) receiver; a technology file without one sets
+  # USB_DIFF_RX_CONSTRAINTS to 0.
+  if {! [info exists USB_DIFF_RX_CONSTRAINTS]} {
+    set USB_DIFF_RX_CONSTRAINTS 1
+  }
+  if {${USB_DIFF_RX_CONSTRAINTS}} {
+    foreach {port rx_pin} {USB_P input_pi USB_N input_ni} {
+      set RX_LOADS [get_pins -quiet -leaf -filter {@pin_direction == in} -of_objects \
+                        [get_nets -segments -of_objects [get_pins u_prim_usb_diff_rx/${rx_pin}]]]
+      if {[llength ${RX_LOADS}] > 0} {
+        set_max_delay ${MAX_USB_DELAY} -from [get_ports ${port}] -to ${RX_LOADS}
+      } else {
+        puts "INFO: no leaf loads on u_prim_usb_diff_rx/${rx_pin}, skipping its input skew constraint"
+      }
+    }
   }
 
   # dp/dn input timing to regular regs
-  set_max_delay ${MAX_USB_DELAY} -from [get_pins -hierarchical -filter "${USB_PAD_MACRO_PINS}/Y"] \
-                                 -to   [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/gen_generic_u_impl_generic/u_sync_1/${FLOP_PATH}/D]
+  set_max_delay ${MAX_USB_DELAY} -from [get_pins ${USB_PAD_IN_PINS}] -through ${USB_RX_SYNC}
 }
 
 #####################

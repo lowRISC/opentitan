@@ -90,6 +90,42 @@ if {! [info exists BUF_CLK_PIN]} {
   }
 }
 
+######
+# IO #
+######
+
+# Pad driver and load of the IO constraints, from the names of the OpenTitan technology setups
+# (DRIVING_PAD, DRIVING_PAD_PIN, LOAD_PAD_LIB, LOAD_PAD, LOAD_PAD_PIN). CDC and RDC runs
+# (IS_CDC_RUN) do not need them.
+if {! [info exists input_driving_cell] && [info exists DRIVING_PAD]} {
+  set input_driving_cell ${DRIVING_PAD}
+  if {[info exists DRIVING_PAD_PIN]} {
+    set input_driving_pin ${DRIVING_PAD_PIN}
+  }
+}
+if {! [info exists output_load_pin] && [info exists LOAD_PAD]} {
+  set output_load_pin ${LOAD_PAD_LIB}/${LOAD_PAD}/${LOAD_PAD_PIN}
+}
+
+# USB pad settings
+
+# Enable USB pad timing (earlgrey_asic_clocks.sdc): USB_P is DIO pad 2, USB_N is DIO pad 3
+set USB_PAD_CONSTRAINTS 1
+set USB_PAD_CELLS {
+  {u_padring/gen_dio_pads[2].u_dio_pad/*.u_pad}
+  {u_padring/gen_dio_pads[3].u_dio_pad/*.u_pad}
+}
+set USB_PAD_OE_PINS  {}
+set USB_PAD_OUT_PINS {}
+set USB_PAD_IN_PINS  {}
+foreach cell ${USB_PAD_CELLS} {
+  lappend USB_PAD_OE_PINS  "${cell}/OE"
+  lappend USB_PAD_OUT_PINS "${cell}/A"
+  lappend USB_PAD_IN_PINS  "${cell}/Y"
+}
+# Only enable this when the real library files for prim_usb_diff_rx are available
+set USB_DIFF_RX_CONSTRAINTS 1
+
 #########
 # Files #
 #########
