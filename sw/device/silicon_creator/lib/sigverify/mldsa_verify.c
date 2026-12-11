@@ -78,20 +78,21 @@ static rom_error_t cleanup_otbn_dmem(void) {
  */
 OT_WARN_UNUSED_RESULT
 static rom_error_t read_verify_pass(
-    uint32_t *ok1, uint32_t *ok2, uint32_t c_tilde_prime[kMldsa87CTildeWords]) {
+    const mldsa87_otbn_desc_t *desc, uint32_t *ok1, uint32_t *ok2,
+    uint32_t c_tilde_prime[kMldsa87CTildeWords]) {
   rom_error_t err = sc_otbn_execute_finish();
   if (launder32(err) != kErrorOk) {
     return err;
   }
   HARDENED_CHECK_EQ(err, kErrorOk);
 
-  err = sc_otbn_dmem_read(1, kMldsaVerifyOtbnResOk, ok1);
+  err = sc_otbn_dmem_read(1, desc->sym_verify_res_ok, ok1);
   if (launder32(err) != kErrorOk) {
     return err;
   }
   HARDENED_CHECK_EQ(err, kErrorOk);
 
-  err = sc_otbn_dmem_read(1, kMldsaVerifyOtbnResOk, ok2);
+  err = sc_otbn_dmem_read(1, desc->sym_verify_res_ok, ok2);
   if (launder32(err) != kErrorOk) {
     return err;
   }
@@ -104,8 +105,8 @@ static rom_error_t read_verify_pass(
   HARDENED_CHECK_EQ(*ok1, kMldsa87StatusOk);
   HARDENED_CHECK_EQ(*ok2, kMldsa87StatusOk);
 
-  err = sc_otbn_dmem_read(kMldsa87CTildeWords, kMldsaVerifyOtbnResCTildePrime,
-                          c_tilde_prime);
+  err = sc_otbn_dmem_read(kMldsa87CTildeWords,
+                          desc->sym_verify_res_c_tilde_prime, c_tilde_prime);
   if (launder32(err) != kErrorOk) {
     return err;
   }
@@ -144,34 +145,40 @@ rom_error_t sigverify_mldsa87_verify_start(
   }
   HARDENED_RETURN_IF_ERROR(check_sig_padding_zero(sig));
 
-  rom_error_t err = sc_otbn_load_app(kMldsaVerifyOtbnApp);
+  const mldsa87_otbn_desc_t *desc = NULL;
+  HARDENED_RETURN_IF_ERROR(mldsa_otbn_app_resolve(&desc));
+  if (desc == NULL) {
+    return kErrorSigverifyBadMldsaOtbnDesc;
+  }
+
+  rom_error_t err = sc_otbn_load_app(desc->app);
   if (launder32(err) != kErrorOk) {
     goto cleanup;
   }
   HARDENED_CHECK_EQ(err, kErrorOk);
 
   uint32_t mode = kMldsa87ModeVerify;
-  err = sc_otbn_dmem_write_public(1, &mode, kMldsaVerifyOtbnMode);
+  err = sc_otbn_dmem_write_public(1, &mode, desc->sym_mode);
   if (launder32(err) != kErrorOk) {
     goto cleanup;
   }
   HARDENED_CHECK_EQ(err, kErrorOk);
 
   err = sc_otbn_dmem_write_public(kSigverifyMldsa87PkWords, key->data,
-                                  kMldsaVerifyOtbnPk);
+                                  desc->sym_pk_rho);
   if (launder32(err) != kErrorOk) {
     goto cleanup;
   }
   HARDENED_CHECK_EQ(err, kErrorOk);
 
   err = sc_otbn_dmem_write_public(kSigverifyMldsa87SigWords, sig->data,
-                                  kMldsaVerifyOtbnSig);
+                                  desc->sym_sig_c_tilde);
   if (launder32(err) != kErrorOk) {
     goto cleanup;
   }
   HARDENED_CHECK_EQ(err, kErrorOk);
 
-  err = sc_otbn_dmem_write_public(kMldsa87MuWords, mu, kMldsaVerifyOtbnMu);
+  err = sc_otbn_dmem_write_public(kMldsa87MuWords, mu, desc->sym_mu);
   if (launder32(err) != kErrorOk) {
     goto cleanup;
   }
@@ -229,7 +236,18 @@ rom_error_t sigverify_mldsa87_verify_finish(
 
   uint32_t passes = 0;
   hardened_bool_t pass2_mmio_counted = kHardenedBoolFalse;
-  rom_error_t err = read_verify_pass(&ok1, &ok2, c_tilde_prime_1);
+  const mldsa87_otbn_desc_t *desc = NULL;
+  rom_error_t err = mldsa_otbn_app_resolve(&desc);
+  if (launder32(err) != kErrorOk) {
+    goto cleanup;
+  }
+  HARDENED_CHECK_EQ(err, kErrorOk);
+  if (desc == NULL) {
+    err = kErrorSigverifyBadMldsaOtbnDesc;
+    goto cleanup;
+  }
+
+  err = read_verify_pass(desc, &ok1, &ok2, c_tilde_prime_1);
   if (launder32(err) != kErrorOk) {
     goto cleanup;
   }
@@ -242,14 +260,14 @@ rom_error_t sigverify_mldsa87_verify_finish(
     // Poison DMEM outputs before Pass 2 so a skipped or early-failing second
     // run cannot replay stale Pass 1 outputs.
     uint32_t fail_status = kMldsa87StatusFail;
-    err = sc_otbn_dmem_write_public(1, &fail_status, kMldsaVerifyOtbnResOk);
+    err = sc_otbn_dmem_write_public(1, &fail_status, desc->sym_verify_res_ok);
     if (launder32(err) != kErrorOk) {
       goto cleanup;
     }
     HARDENED_CHECK_EQ(err, kErrorOk);
 
     err = sc_otbn_dmem_write_public(kMldsa87CTildeWords, c_tilde_prime_2,
-                                    kMldsaVerifyOtbnResCTildePrime);
+                                    desc->sym_verify_res_c_tilde_prime);
     if (launder32(err) != kErrorOk) {
       goto cleanup;
     }
@@ -260,14 +278,14 @@ rom_error_t sigverify_mldsa87_verify_finish(
     // `mldsa87_mem.s` are overwritten during `compute_w_approx` and
     // `use_hint`).
     uint32_t mode = kMldsa87ModeVerify;
-    err = sc_otbn_dmem_write_public(1, &mode, kMldsaVerifyOtbnMode);
+    err = sc_otbn_dmem_write_public(1, &mode, desc->sym_mode);
     if (launder32(err) != kErrorOk) {
       goto cleanup;
     }
     HARDENED_CHECK_EQ(err, kErrorOk);
 
     err = sc_otbn_dmem_write_public(kSigverifyMldsa87SigWords, sig->data,
-                                    kMldsaVerifyOtbnSig);
+                                    desc->sym_sig_c_tilde);
     if (launder32(err) != kErrorOk) {
       goto cleanup;
     }
@@ -281,7 +299,7 @@ rom_error_t sigverify_mldsa87_verify_finish(
     SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExecute);
     pass2_mmio_counted = kHardenedBoolTrue;
 
-    err = read_verify_pass(&ok1_2, &ok2_2, c_tilde_prime_2);
+    err = read_verify_pass(desc, &ok1_2, &ok2_2, c_tilde_prime_2);
     if (launder32(err) != kErrorOk) {
       goto cleanup;
     }

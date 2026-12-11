@@ -358,20 +358,37 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "mldsa_verify_otbn_app_api",
+    hdrs = ["mldsa_verify_otbn_app.h"],
+    deps = [
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+    ],
+)
+
 dual_cc_library(
     name = "mldsa_verify_otbn_app",
     srcs = dual_inputs(
         device = ["mldsa_verify_otbn_app.c"],
         host = ["mock_mldsa_verify_otbn_app.cc"],
     ),
-    hdrs = ["mldsa_verify_otbn_app.h"],
+    hdrs = dual_inputs(
+        host = ["mock_mldsa_verify_otbn_app.h"],
+    ),
     target_compatible_with = dual_inputs(device = [OPENTITAN_CPU]),
     deps = dual_inputs(
         device = [
             "//sw/otbn/crypto/mldsa87:run_mldsa87",
         ],
+        host = [
+            "//sw/device/lib/base:global_mock",
+            "//sw/device/silicon_creator/testing:rom_test",
+            "@googletest//:gtest",
+        ],
         shared = [
-            "//sw/device/silicon_creator/lib/drivers:otbn",
+            ":mldsa_verify_otbn_app_api",
         ],
     ),
 )
@@ -389,13 +406,13 @@ cc_library(
 )
 
 cc_library(
-    name = "mldsa_verify",
+    name = "mldsa_verify_no_app",
     srcs = ["mldsa_verify.c"],
     deps = [
         ":flash_exec",
         ":mldsa87_key",
         ":mldsa_verify_headers",
-        ":mldsa_verify_otbn_app",
+        ":mldsa_verify_otbn_app_api",
         ":spx_verify_headers",
         "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:hardened_memory",
@@ -404,6 +421,14 @@ cc_library(
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/drivers:otbn",
+    ],
+)
+
+cc_library(
+    name = "mldsa_verify",
+    deps = [
+        ":mldsa_verify_no_app",
+        ":mldsa_verify_otbn_app",
     ],
 )
 
