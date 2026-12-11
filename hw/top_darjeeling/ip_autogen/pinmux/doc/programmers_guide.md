@@ -6,6 +6,7 @@ Software should determine and program the pad attributes at startup, or reprogra
 
 This can be achieved by writing to the [`MIO_PAD_ATTR_0`](registers.md#mio_pad_attr) and [`DIO_PAD_ATTR_0`](registers.md#dio_pad_attr) registers.
 Note that the IO attributes should be configured before enabling muxed IOs going through the `pinmux` matrix in order to avoid undesired electrical behavior and/or contention at the pads.
+The top-level configuration can define the reset values of these registers for individual pads.
 
 The pad attributes configuration can be locked down individually for each pad via the [`MIO_PAD_ATTR_REGWEN_0`](registers.md#mio_pad_attr_regwen) and [`DIO_PAD_ATTR_REGWEN_0`](registers.md#dio_pad_attr_regwen) registers.
 The configuration can then not be altered anymore until the next system reset.
@@ -21,8 +22,9 @@ ATTR Bits | Description                                   | Access
 4         | Keeper enable                                 | WARL
 5         | Schmitt trigger enable                        | WARL
 6         | Open drain enable                             | WARL
-8:7       | Slew rate (0x0: slowest, 0x3: fastest)        | WARL
-12:9      | Drive strength (0x0: weakest, 0xf: strongest) | WARL
+7         | Input disable                                 | WARL
+17:16     | Slew rate (0x0: slowest, 0x3: fastest)        | WARL
+23:20     | Drive strength (0x0: weakest, 0xf: strongest) | WARL
 
 Since some of the pad attributes may not be implemented, SW can probe this capability by writing the CSRs and read them back to determine whether the value was legal.
 This behavior is also referred to as "writes-any-reads-legal" or "WARL" in the RISC-V world.
@@ -52,16 +54,28 @@ The global default at reset is `0`, but the default of individual signals can be
 
 The global default at reset is `2`, but the default of individual signals can be overridden at design time, if needed.
 
-If the top-level defines a sparse muxing matrix, select values that are not legal for a peripheral input or pad can still be written.
+The muxing matrix can be sparse, i.e., each muxed peripheral input can only select some of the pads, and each pad can only select some of the peripheral outputs.
+The `pinmux` signals in the top-level configuration (`hw/top_*/data/top_*.hjson`) list the legal pads of each muxed peripheral IO.
+Select values that are not legal for a peripheral input or pad can still be written and read back.
 An illegal `periph_insel` value ties the peripheral input to zero, and an illegal `mio_outsel` value puts the pad into high-Z state.
+The constant options are always legal.
 
 Note that the `pinmux` configuration should be sequenced after any IO attribute-specific configuration in the [`MIO_PAD_ATTR_0`](registers.md#mio_pad_attr) and [`DIO_PAD_ATTR_0`](registers.md#dio_pad_attr) registers to avoid any unwanted electric behavior and/or contention.
 If needed, each select signal can be individually locked down via [`MIO_PERIPH_INSEL_REGWEN_0`](registers.md#mio_periph_insel_regwen) or [`MIO_OUTSEL_REGWEN_0`](registers.md#mio_outsel_regwen).
 The configuration can then not be altered anymore until the next system reset.
 
+## Followers
+
+Some muxed peripheral inputs are followers of another input.
+A follower always receives the same value as the input it follows, and it has no [`MIO_PERIPH_INSEL_0`](registers.md#mio_periph_insel) register and no peripheral input index of its own.
+Software configures the input that is followed, which also selects the pad for the follower.
+For example, the reset detector inputs of an I3C peripheral follow its SCL and SDA inputs, so software only selects the pads of SCL and SDA.
+The followers are defined by the `follower` key of the `pinmux` signals in the top-level configuration.
+
 ## Sleep Features
 
-The sleep behavior of each individual MIO or DIO can be defined via the (registers.md#mio_pad_sleep_en), [`DIO_PAD_SLEEP_EN_0`](registers.md#dio_pad_sleep_en), [`MIO_PAD_SLEEP_MODE_0`](registers.md#mio_pad_sleep_mode) and [`DIO_PAD_SLEEP_MODE_0`](registers.md#dio_pad_sleep_mode)) registers.
+The retention logic defines the behavior of each MIO and DIO output during sleep.
+It is located after the `pinmux` matrix, hence the sleep configuration is per MIO pad and not per MIO peripheral.
 Available sleep behaviors are:
 
 `dio/mio_pad_sleep_en` Value  | `dio/mio_pad_sleep_mode` Value | Sleep Behavior
@@ -72,17 +86,22 @@ Available sleep behaviors are:
 1                             | 2                              | High-Z
 1                             | 3                              | Keep last value
 
-Note that if the behavior is set to "Drive", the sleep mode will not be activated upon sleep entry.
+If the behavior is set to "Drive", the sleep behavior is not activated upon sleep entry.
 Rather, the retention logic continues to drive the value coming from the peripheral side.
-Also note that the sleep logic is located after the `pinmux` matrix, hence the sleep configuration is per MIO pad and not per MIO peripheral.
+This is useful for pads driven by peripherals that stay powered and active during sleep.
 
-Before sleep entry, SW should configure the appropriate sleep behavior of all MIOs/DIOs via [`MIO_PAD_SLEEP_MODE_0`](registers.md#mio_pad_sleep_mode), [`DIO_PAD_SLEEP_MODE_0`](registers.md#dio_pad_sleep_mode).
-This configuration can be optionally locked down, in which case it cannot be modified again until POR.
-The configured behavior is then activated for all pads that have sleep mode set to enabled (registers.md#mio_pad_sleep_en) and [`DIO_PAD_SLEEP_EN_0`](registers.md#dio_pad_sleep_en)) at once by the power manager during the sleep entry sequence.
+A typical sequence looks as follows:
 
-When exiting sleep, the task of disabling the sleep behavior is however up to SW.
-I.e., it must clear the per-pad sleep status bits in registers [`MIO_PAD_SLEEP_STATUS_0`](registers.md#mio_pad_sleep_status) and [`DIO_PAD_SLEEP_STATUS_0`](registers.md#dio_pad_sleep_status) that have been set upon sleep entry.
-The rationale for this is that it may not be desirable to disable sleep behavior on all pads at once due to some additional book keeping / re-initialization that needs to be performed while exiting sleep.
+1. Before sleep entry, SW configures the sleep behavior of the MIOs and DIOs via [`MIO_PAD_SLEEP_MODE_0`](registers.md#mio_pad_sleep_mode) and [`DIO_PAD_SLEEP_MODE_0`](registers.md#dio_pad_sleep_mode), and enables it via [`MIO_PAD_SLEEP_EN_0`](registers.md#mio_pad_sleep_en) and [`DIO_PAD_SLEEP_EN_0`](registers.md#dio_pad_sleep_en).
+   This configuration can be optionally locked down via [`MIO_PAD_SLEEP_REGWEN_0`](registers.md#mio_pad_sleep_regwen) and [`DIO_PAD_SLEEP_REGWEN_0`](registers.md#dio_pad_sleep_regwen), in which case it cannot be modified again until the next system reset.
+
+2. On each low power entry, the power manager activates the sleep behavior of all enabled pads at once.
+   This also happens if the power manager aborts the low power entry, for example because an interrupt is pending.
+   The bits of the activated pads are set in [`MIO_PAD_SLEEP_STATUS_0`](registers.md#mio_pad_sleep_status) and [`DIO_PAD_SLEEP_STATUS_0`](registers.md#dio_pad_sleep_status).
+   The "Keep last value" behavior captures the value of the pad at this point.
+
+3. After wakeup, the pads keep their sleep behavior until SW clears their bits in [`MIO_PAD_SLEEP_STATUS_0`](registers.md#mio_pad_sleep_status) and [`DIO_PAD_SLEEP_STATUS_0`](registers.md#dio_pad_sleep_status).
+   The rationale for this is that it may not be desirable to disable sleep behavior on all pads at once due to some additional book keeping / re-initialization that needs to be performed while exiting sleep.
 
 ## Wakeup Features
 

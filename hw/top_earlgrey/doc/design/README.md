@@ -288,7 +288,8 @@ See that specification for generic details on this scheme.
 ##### Pin Multiplexor Module (`pinmux`)
 
 The pin multiplexor's purpose is to route between peripherals and the available multiplexable IO of the chip.
-At this time, the pin multiplexor is provided, but it is not used to its full potential.
+The muxing matrix is sparse, each peripheral IO can only be connected to the chip IOs listed in the top-level configuration.
+The pin multiplexor is split into a primary partition in the `Aon` power domain and a secondary partition in the `Main` power domain.
 In addition, the multiplexor device manages control or pad attributes like drive strength, technology (OD, OS, etc), pull up, pull down, etc., of the chip's external IO.
 It is notable that there are many differences between an FPGA implementation of Earl Grey and an ASIC version when it comes to pins and pads.
 Some pad attributes with analog characteristics like drive strength, slew rate and Open Drain technology are not supported on all platforms.
@@ -299,14 +300,14 @@ See the [pinmux specification](../../ip_autogen/pinmux/README.md) for how to con
 ##### UART
 
 The chip contains four UART peripherals (`uart0` to `uart3`), each of which implements single-lane duplex UART functionality.
-The outputs and inputs can be configured to any chip IO via the [pinmux](../../ip_autogen/pinmux/README.md).
+The outputs and inputs can be connected to a set of chip IOs via the [pinmux](../../ip_autogen/pinmux/README.md).
 
 See the [UART specification](../../../ip/uart/README.md) for more details on this peripheral.
 
 ##### GPIO
 
 The chip contains two GPIO peripherals (`gpio0` and `gpio1`) that each create 32 bits of bidirectional communication with the outside world via the pinmux.
-Via pinmux any of the 32 pins of either GPIO can be connected to any of the 47 MIO chip pins, in any direction.
+Via pinmux each of the 32 pins of either GPIO can be connected to one MIO chip pin, in any direction.
 See the [GPIO specification](../../ip_autogen/gpio/README.md) for more details on this peripheral.
 See the [pinmux specification](../../ip_autogen/pinmux/README.md) for how to connect peripheral IO to chip IO.
 
@@ -347,7 +348,7 @@ They support Standard-mode (100 kbaud), Fast-mode (400 kbaud) and Fast-mode Plus
 In controller mode, they support clock stretching and multi-controller operation with clock synchronization and bus arbitration.
 In target mode, they stretch the clock automatically and support programmable automatic ACK control.
 
-The SCL and SDA signals of each I2C peripheral can be connected to any of the multiplexable IO (MIO) of the chip via the [pinmux](../../ip_autogen/pinmux/README.md).
+The SCL and SDA signals of each I2C peripheral can be connected to a set of the multiplexable IO (MIO) of the chip via the [pinmux](../../ip_autogen/pinmux/README.md).
 The I2C peripherals drive SCL and SDA as a virtual open drain: they only pull the lines low and otherwise release them.
 The bus must not be pulled up above the supply voltage of the pad bank (see [Virtual open drain](#virtual-open-drain)).
 Each I2C peripheral has its own reset, which software can assert through the [reset manager](../../ip_autogen/rstmgr/README.md).
