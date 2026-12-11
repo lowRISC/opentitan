@@ -727,6 +727,8 @@ module keymgr_dpe
     .KmacEnMasking(KmacEnMasking),
     .NumRomDigestInputs(NumRomDigestInputs)
   ) u_checks (
+    .clk_i,
+    .rst_ni,
     .rom_digest_i,
     // In keymgr_dpe, key version comparison is handled by the ctrl logic.
     .cur_max_key_version_i('0),
