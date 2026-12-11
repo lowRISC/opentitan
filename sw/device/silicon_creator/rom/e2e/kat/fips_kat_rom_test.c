@@ -1803,6 +1803,21 @@ static void stop_sha3_conditioner(dif_entropy_src_t *entropy_src) {
   } while (op_result == kDifIpFifoFull);
 }
 
+/**
+ * Stops the entropy complex and waits until the entropy_src main FSM is idle.
+ */
+static void stop_entropy_complex_and_wait_idle(void) {
+  const uint32_t es_base = dt_entropy_src_primary_reg_block(kDtEntropySrc);
+  CHECK_STATUS_OK(entropy_testutils_stop_all());
+  uint32_t idle_wait = 100000;
+  while (!bitfield_bit32_read(
+             abs_mmio_read32(es_base + ENTROPY_SRC_DEBUG_STATUS_REG_OFFSET),
+             ENTROPY_SRC_DEBUG_STATUS_MAIN_SM_IDLE_BIT) &&
+         --idle_wait > 0) {
+  }
+  CHECK(idle_wait > 0, "entropy_src did not reach idle");
+}
+
 static void flush_sha3_conditioner(dif_entropy_src_t *entropy_src) {
   CHECK_DIF_OK(dif_entropy_src_conditioner_start(entropy_src));
   stop_sha3_conditioner(entropy_src);
@@ -1835,7 +1850,7 @@ static status_t test_entropy_src_kat(const fips_kat_descriptor_table_t *table) {
   dif_entropy_src_t entropy_src;
   CHECK_DIF_OK(dif_entropy_src_init_from_dt(kDtEntropySrc, &entropy_src));
 
-  CHECK_STATUS_OK(entropy_testutils_stop_all());
+  stop_entropy_complex_and_wait_idle();
   CHECK_STATUS_OK(entropy_src_testutils_fw_override_enable(
       &entropy_src, /*buffer_threshold=*/12, /*route_to_firmware=*/true,
       /*bypass_conditioner=*/false));
@@ -1879,14 +1894,7 @@ static status_t test_entropy_src_kat(const fips_kat_descriptor_table_t *table) {
   // restoring FIPS continuous auto mode (dif_entropy_src_stop does not clear
   // FW_OV_CONTROL).
   const uint32_t kEsBase = dt_entropy_src_primary_reg_block(kDtEntropySrc);
-  CHECK_STATUS_OK(entropy_testutils_stop_all());
-  uint32_t idle_wait = 100000;
-  while (!bitfield_bit32_read(
-             abs_mmio_read32(kEsBase + ENTROPY_SRC_DEBUG_STATUS_REG_OFFSET),
-             ENTROPY_SRC_DEBUG_STATUS_MAIN_SM_IDLE_BIT) &&
-         --idle_wait > 0) {
-  }
-  CHECK(idle_wait > 0, "entropy_src did not reach idle");
+  stop_entropy_complex_and_wait_idle();
   CHECK_DIF_OK(dif_entropy_src_fw_override_configure(
       &entropy_src,
       (dif_entropy_src_fw_override_config_t){
