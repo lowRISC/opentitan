@@ -111,13 +111,27 @@ DOE mailbox control register visible to OpenTitan
 {"reg": [{"name": "abort", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "error", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 1}, {"name": "sys_async_msg", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 28}], "config": {"lanes": 1, "fontsize": 10, "vspace": 150}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name          | Description                                                                                                                                                                                                    |
-|:------:|:------:|:-------:|:--------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:4  |        |         |               | Reserved                                                                                                                                                                                                       |
-|   3    |   wo   |   0x0   | sys_async_msg | Indicates an async message request                                                                                                                                                                             |
-|   2    |        |         |               | Reserved                                                                                                                                                                                                       |
-|   1    |   rw   |   0x0   | error         | Set by firmware to signal an error, e.g. unable to provide a response to request. Set by hardware when SYS.WDATA is written with the inbound memory full. Cleared by the hardware when SYS sets CONTROL.ABORT. |
-|   0    |   rw   |   0x0   | abort         | Alias of the DoE mailbox abort bit                                                                                                                                                                             |
+|  Bits  |  Type  |  Reset  | Name                                     |
+|:------:|:------:|:-------:|:-----------------------------------------|
+|  31:4  |        |         | Reserved                                 |
+|   3    |   wo   |   0x0   | [sys_async_msg](#control--sys_async_msg) |
+|   2    |        |         | Reserved                                 |
+|   1    |   rw   |   0x0   | [error](#control--error)                 |
+|   0    |   rw   |   0x0   | [abort](#control--abort)                 |
+
+### CONTROL . sys_async_msg
+Write 1 to signal an asynchronous message to the requester, which sets SOC_STATUS.doe_async_msg_status.
+The write has no effect while the requester has not set SOC_CONTROL.doe_async_msg_en.
+Write 0 to withdraw the message, which clears SOC_STATUS.doe_async_msg_status.
+Every write to this register writes this bit, so a write that sets error also withdraws a pending message unless it writes 1 here.
+
+### CONTROL . error
+Set by firmware to signal an error, e.g. unable to provide a response to request.
+Set by hardware when SYS.WDATA is written with the inbound memory full.
+Cleared by the hardware when SYS sets CONTROL.ABORT.
+
+### CONTROL . abort
+Alias of the DoE mailbox abort bit
 
 ## STATUS
 DOE mailbox status register visible to OpenTitan
@@ -422,7 +436,8 @@ It clears, together with busy, when the requester writes RDATA to acknowledge th
 ### SOC_STATUS . doe_async_msg_status
 This bit, when Set, indicates the DOE instance has one or more asynchronous messages to transfer.
 The transition of this bit from Clear to Set is an interrupt-triggering event.
-This bit is set when an interrupt event occurs.
+The RoT firmware can set it only while doe_async_msg_en is Set.
+It clears when the RoT firmware withdraws the message, on a SoC abort and on a firmware-initiated reset, whether doe_async_msg_en is Set or not.
 
 ### SOC_STATUS . error
 When Set, this bit indicates that there has been an internal error associated with data object received, or that a data object has been received for which the DOE instance is unable to provide a response.

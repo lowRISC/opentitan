@@ -128,7 +128,12 @@
             hwqe: "true"
           }
           { name: "sys_async_msg"
-            desc: "Indicates an async message request"
+            desc: '''
+                  Write 1 to signal an asynchronous message to the requester, which sets SOC_STATUS.doe_async_msg_status.
+                  The write has no effect while the requester has not set SOC_CONTROL.doe_async_msg_en.
+                  Write 0 to withdraw the message, which clears SOC_STATUS.doe_async_msg_status.
+                  Every write to this register writes this bit, so a write that sets error also withdraws a pending message unless it writes 1 here.
+                  '''
             bits: "3"
             resval: "0x0"
             swaccess: "wo"
@@ -440,7 +445,8 @@
             desc: '''
                   This bit, when Set, indicates the DOE instance has one or more asynchronous messages to transfer.
                   The transition of this bit from Clear to Set is an interrupt-triggering event.
-                  This bit is set when an interrupt event occurs.
+                  The RoT firmware can set it only while doe_async_msg_en is Set.
+                  It clears when the RoT firmware withdraws the message, on a SoC abort and on a firmware-initiated reset, whether doe_async_msg_en is Set or not.
                   '''
             bits: "3"
             resval: "0x0"
