@@ -65,7 +65,7 @@ module otbn_rf_bignum_ff
       end
     end
 
-  `ASSERT(BlankingBignumRegWData_A, !(|we_onehot[i]) |-> wr_data_blanked inside {'0, 'x})
+  `ASSERT(BlankingBignumRegWData_A, !rf_bignum_predec_i.rf_we[i] |-> wr_data_blanked == '0)
   end
 
   // SEC_CM: DATA_REG_SW.SCA
