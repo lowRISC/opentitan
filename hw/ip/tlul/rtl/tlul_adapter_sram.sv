@@ -276,9 +276,11 @@ module tlul_adapter_sram
     .tl_o
   );
 
+  localparam bit SramByteEnableIntg = ByteAccess & EnableDataIntgPt & !ErrOnWrite;
+
   // byte handling for integrity
   tlul_sram_byte #(
-    .EnableIntg(ByteAccess & EnableDataIntgPt & !ErrOnWrite),
+    .EnableIntg(SramByteEnableIntg),
     .Outstanding(Outstanding),
     .EnableReadback(EnableReadback),
     .EnableRmwIntgChk(EnableRmwIntgChk)
@@ -471,6 +473,8 @@ module tlul_adapter_sram
   // a_ready depends on the FIFO full condition and grant from SRAM (or SRAM arbiter)
   // assemble response, including read response, write response, and error for unsupported stuff
 
+  logic [SramAw-1:0] addr_int;
+
   // Output to SRAM:
   //    Generate request only when no internal error occurs. If error occurs, the request should be
   //    dropped and returned error response to the host. So, error to be pushed to reqfifo.
@@ -478,7 +482,7 @@ module tlul_adapter_sram
   assign req_o       = tl_i_int.a_valid & reqfifo_wready & ~error_internal;
   assign req_type_o  = tl_i_int.a_user.instr_type;
   assign we_o        = tl_i_int.a_valid & (tl_i_int.a_opcode inside {PutFullData, PutPartialData});
-  assign addr_o      = (tl_i_int.a_valid) ? tl_i_int.a_address[DataBitWidth+:SramAw] : '0;
+  assign addr_o      = (tl_i_int.a_valid) ? addr_int : '0;
   assign user_rsvd_o = (tl_i_int.a_valid) ? tl_i_int.a_user.rsvd : '0;
 
   // Support SRAMs wider than the TL-UL word width by mapping the parts of the
@@ -576,7 +580,35 @@ module tlul_adapter_sram
 
   assign rspfifo_wvalid = rvalid_i & reqfifo_rvalid;
 
-  assign sram_addr_wdata = tl_i_int.a_address[DataBitWidth+:SramBusBankAW];
+  // SEC_CM: MEM.ADDR_INFECTION
+  // When DataXorAddr is enabled, we are XORing the address into the read data and removing it
+  // later on. For this to be secure, both addresses should be independent from each other.
+  // We achieve this in the code below by taking the XOR address from two separately buffered
+  // branches of the integrity checked tl_i input port. A fault before the branch
+  // point is detected by u_cmd_intg_chk. A fault on one branch only affects a single address,
+  // which is then detected by the DataXorAddr countermeasure.
+  //
+  // This approach only works if tl_i_int is a copy of tl_i. When tlul_sram_byte changes the
+  // request (SramByteEnableIntg), the address on tl_i can already belong to the next request, so
+  // both copies need to be taken from tl_i_int.
+  if (DataXorAddr && !SramByteEnableIntg) begin : gen_addr_split
+    prim_buf #(
+      .Width(SramAw)
+    ) u_addr_buf (
+      .in_i (tl_i.a_address[DataBitWidth+:SramAw]),
+      .out_o(addr_int)
+    );
+
+    prim_buf #(
+      .Width(SramBusBankAW)
+    ) u_xor_addr_buf (
+      .in_i (tl_i.a_address[DataBitWidth+:SramBusBankAW]),
+      .out_o(sram_addr_wdata)
+    );
+  end else begin : gen_no_addr_split
+    assign addr_int        = tl_i_int.a_address[DataBitWidth+:SramAw];
+    assign sram_addr_wdata = tl_i_int.a_address[DataBitWidth+:SramBusBankAW];
+  end
 
   // Make sure only requested bytes are forwarded
   logic [WidthMult-1:0][DataWidth-1:0] rdata_reshaped;
@@ -812,6 +844,12 @@ module tlul_adapter_sram
 
   // These parameter options cannot both be true at the same time
   `ASSERT_INIT(DataIntgOptions_A, ~(EnableDataIntgGen & EnableDataIntgPt))
+
+  // gen_addr_split takes the memory address and the XOR address from tl_i, which is only correct
+  // while tl_i_int is a plain copy of tl_i.
+  if (DataXorAddr && !SramByteEnableIntg) begin : gen_addr_split_asserts
+    `ASSERT(AddrSplitTlIntIsCopy_A, tl_i.a_valid |-> tl_i_int.a_address == tl_i.a_address)
+  end
 
   // Make sure that outputs are defined (a special case for tl_o is explained separately below)
   `ASSERT_KNOWN(ReqOutKnown_A,   req_o  )
