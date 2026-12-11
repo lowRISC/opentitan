@@ -628,7 +628,7 @@
       desc: '''
         During an in-place advance, the parent key is overwritten with randomness before the
         child is stored in the same slot.
-        The slot operand used in StAdvVerify is blanked outside of the verify
+        The slot operand used in StAdvVerifySlot is blanked outside of the verify
         cycle, so the parent and the child never meet in the comparator.
       '''
     }
