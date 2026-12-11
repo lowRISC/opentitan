@@ -593,6 +593,8 @@ static hardened_bool_t rom_secret2_locked(void) {
   uint32_t digest_hi =
       sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_1_REG_OFFSET);
   if (launder32(digest_lo) == 0 && launder32(digest_hi) == 0) {
+    HARDENED_CHECK_EQ(digest_lo, 0);
+    HARDENED_CHECK_EQ(digest_hi, 0);
     return kHardenedBoolFalse;
   }
   HARDENED_CHECK_NE(digest_lo | digest_hi, 0);
@@ -699,6 +701,7 @@ static rom_error_t rom_boot(const manifest_t *manifest,
   // creator root key, which results in a fatal error if the keymgr dpe
   // invokes any derivation operation. Thus leave the keymgr_dpe in reset and
   // let the next stage run.
+  secret2_locked = rom_secret2_locked();
   if (launder32(secret2_locked) == kHardenedBoolTrue) {
     HARDENED_CHECK_EQ(secret2_locked, kHardenedBoolTrue);
 

@@ -34,6 +34,8 @@ static hardened_bool_t imm_section_secret2_locked(void) {
   uint32_t digest_hi =
       sec_mmio_read32(base + OTP_CTRL_SECRET2_DIGEST_1_REG_OFFSET);
   if (launder32(digest_lo) == 0 && launder32(digest_hi) == 0) {
+    HARDENED_CHECK_EQ(digest_lo, 0);
+    HARDENED_CHECK_EQ(digest_hi, 0);
     return kHardenedBoolFalse;
   }
   HARDENED_CHECK_NE(digest_lo | digest_hi, 0);
