@@ -105,10 +105,56 @@ cc_library(
         "IMM_SECTION_MAJOR_VERSION={}".format(IMM_SECTION_MAJOR_VERSION),
         "IMM_SECTION_MINOR_VERSION={}".format(IMM_SECTION_MINOR_VERSION),
     ],
+    target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":imm_section_version",
     ],
     alwayslink = True,
+)
+
+cc_library(
+    name = "imm_mldsa87_otbn_desc_def",
+    srcs = ["imm_mldsa87_otbn_desc_def.c"],
+    target_compatible_with = [OPENTITAN_CPU] +
+                             opentitan_require_top("earlgrey"),
+    deps = [
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app_api",
+        "//sw/otbn/crypto/mldsa87:run_mldsa87",
+    ],
+    alwayslink = True,
+)
+
+cc_library(
+    name = "mldsa_verify_otbn_app_imm_desc",
+    srcs = ["imm_mldsa87_otbn_desc.c"],
+    hdrs = ["imm_mldsa87_otbn_desc.h"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":imm_section_version",
+        "//hw/top:otbn_c_regs",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app_api",
+    ],
+)
+
+cc_test(
+    name = "imm_mldsa87_otbn_desc_unittest",
+    srcs = ["imm_mldsa87_otbn_desc_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":imm_section_version",
+        ":mldsa_verify_otbn_app_imm_desc",
+        "//hw/top:otbn_c_regs",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app_api",
+        "@googletest//:gtest_main",
+    ],
 )
 
 cc_library(

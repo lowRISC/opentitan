@@ -76,41 +76,40 @@ static rom_error_t cleanup_otbn_dmem(void) {
  */
 OT_WARN_UNUSED_RESULT
 static rom_error_t mldsa_verify_pass(
-    const sigverify_mldsa87_key_t *key,
+    const mldsa87_otbn_desc_t *desc, const sigverify_mldsa87_key_t *key,
     const sigverify_mldsa87_signature_t *sig, const uint32_t *mu, uint32_t *ok,
     uint32_t c_tilde_prime[kMldsa87CTildeWords]) {
-  HARDENED_RETURN_IF_ERROR(sc_otbn_load_app(kMldsaVerifyOtbnApp));
+  HARDENED_RETURN_IF_ERROR(sc_otbn_load_app(desc->app));
 
   uint32_t mode = kMldsa87ModeVerify;
-  HARDENED_RETURN_IF_ERROR(
-      sc_otbn_dmem_write_public(1, &mode, kMldsaVerifyOtbnMode));
+  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(1, &mode, desc->sym_mode));
   HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
-      kSigverifyMldsa87PkWords, key->data, kMldsaVerifyOtbnPk));
+      kSigverifyMldsa87PkWords, key->data, desc->sym_pk_rho));
   HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_write_public(
-      kSigverifyMldsa87SigWords, sig->data, kMldsaVerifyOtbnSig));
+      kSigverifyMldsa87SigWords, sig->data, desc->sym_sig_c_tilde));
   HARDENED_RETURN_IF_ERROR(
-      sc_otbn_dmem_write_public(kMldsa87MuWords, mu, kMldsaVerifyOtbnMu));
+      sc_otbn_dmem_write_public(kMldsa87MuWords, mu, desc->sym_mu));
 
   HARDENED_RETURN_IF_ERROR(sc_otbn_execute_start());
   SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExecute);
   HARDENED_RETURN_IF_ERROR(sc_otbn_execute_finish());
 
   // Read the status flag twice to match `otbn_boot_sigverify_finish()`.
-  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_read(1, kMldsaVerifyOtbnResOk, ok));
+  HARDENED_RETURN_IF_ERROR(sc_otbn_dmem_read(1, desc->sym_verify_res_ok, ok));
   if (launder32(*ok) != kMldsa87StatusOk) {
     return kErrorSigverifyBadMldsaSignature;
   }
   uint32_t ok_check = 0;
   HARDENED_RETURN_IF_ERROR(
-      sc_otbn_dmem_read(1, kMldsaVerifyOtbnResOk, &ok_check));
+      sc_otbn_dmem_read(1, desc->sym_verify_res_ok, &ok_check));
   if (launder32(ok_check) != kMldsa87StatusOk) {
     return kErrorSigverifyBadMldsaSignature;
   }
   HARDENED_CHECK_EQ(*ok, kMldsa87StatusOk);
   HARDENED_CHECK_EQ(ok_check, kMldsa87StatusOk);
 
-  return sc_otbn_dmem_read(kMldsa87CTildeWords, kMldsaVerifyOtbnResCTildePrime,
-                           c_tilde_prime);
+  return sc_otbn_dmem_read(kMldsa87CTildeWords,
+                           desc->sym_verify_res_c_tilde_prime, c_tilde_prime);
 }
 
 /**
@@ -118,13 +117,13 @@ static rom_error_t mldsa_verify_pass(
  */
 OT_WARN_UNUSED_RESULT
 static rom_error_t mldsa_verify_double(
-    const sigverify_mldsa87_key_t *key,
+    const mldsa87_otbn_desc_t *desc, const sigverify_mldsa87_key_t *key,
     const sigverify_mldsa87_signature_t *sig, const uint32_t *mu, uint32_t *ok1,
     uint32_t *ok2, uint32_t c_tilde_prime_1[kMldsa87CTildeWords],
     uint32_t c_tilde_prime_2[kMldsa87CTildeWords]) {
   HARDENED_RETURN_IF_ERROR(
-      mldsa_verify_pass(key, sig, mu, ok1, c_tilde_prime_1));
-  return mldsa_verify_pass(key, sig, mu, ok2, c_tilde_prime_2);
+      mldsa_verify_pass(desc, key, sig, mu, ok1, c_tilde_prime_1));
+  return mldsa_verify_pass(desc, key, sig, mu, ok2, c_tilde_prime_2);
 }
 
 /**
@@ -202,6 +201,14 @@ rom_error_t sigverify_mldsa87_verify(const sigverify_mldsa87_key_t *key,
   }
   HARDENED_CHECK_EQ(pad_err, kErrorOk);
 
+  const mldsa87_otbn_desc_t *desc = NULL;
+  rom_error_t desc_err = mldsa_otbn_app_resolve(&desc);
+  if (launder32(desc_err) != kErrorOk) {
+    *flash_exec ^= UINT32_MAX;
+    return desc_err;
+  }
+  HARDENED_CHECK_EQ(desc_err, kErrorOk);
+
   // Initialize stack buffers to non-matching values (with non-zero XOR sum for
   // `c_tilde_prime_1`) so a fault skipping a pass cannot match `sig`.
   uint32_t ok1 = 0;
@@ -213,7 +220,7 @@ rom_error_t sigverify_mldsa87_verify(const sigverify_mldsa87_key_t *key,
     c_tilde_prime_2[k] = sig->data[k] ^ 0xa5a55a5au;
   }
 
-  rom_error_t err = mldsa_verify_double(key, sig, mu, &ok1, &ok2,
+  rom_error_t err = mldsa_verify_double(desc, key, sig, mu, &ok1, &ok2,
                                         c_tilde_prime_1, c_tilde_prime_2);
   rom_error_t cleanup_err = cleanup_otbn_dmem();
   if (launder32(err) != kErrorOk) {
