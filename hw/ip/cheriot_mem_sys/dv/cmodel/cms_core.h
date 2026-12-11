@@ -79,6 +79,35 @@ class Model {
     msgs_.clear();
   }
 
+  // The subsystem's reset: registers, the sweep, the WTRC and the captured tag
+  // back to their reset values; the memories (the meta SRAM and the data behind
+  // the crossbar) keep their contents.
+  void dut_reset() {
+    // A sweep cut short: each tag it would have cleared may or may not be
+    // cleared yet.
+    if (active_)
+      settle_sweep(true);
+    fatal_ = false;  // latched until reset
+    intr_state_ = intr_enable_ = false;
+    alert_test_regwen_ = true;
+    shadow_staged_[0] = shadow_staged_[1] = shadow_update_err_ = false;
+    base_ = num_ = 0;
+    start_err_ = sweep_err_ = sweep_err_open_ = sweep_err_clr_ = false;
+    epoch_ = 0;
+    epochs_ = {0};
+    optional_sweep_fault_ = false;
+    active_ = false;
+    wtrc_open_ = false;
+    captured_known_ =
+        false;  // the reset value of the captured tag is not documented
+    observed_capture_known_ = false;
+    observed_tags_.clear();
+    watched_.clear();
+    skipped_.clear();
+    forced_revoke_.clear();
+    revbm_changed_.clear();
+    dont_care_.clear();
+  }
   // A tag the bench cannot know (a write in flight at a reset may or may not
   // have reached the meta SRAM): either value. Observations constrain
   // consistency across reads, not this state.
@@ -392,6 +421,253 @@ class Model {
     return n_ - n0;
   }
 
+  // ---- The registers [REGS], [PG] ----
+  // The model has no clock: it learns that a sweep has ended when software
+  // would, from a read of TBRE_STATUS.busy or TBRE_EPOCH.active at 0, or
+  // TBRE_REGWEN at 1 (sync_sweep_end, before the read is predicted).
+  void sync_sweep_end(uint32_t off, uint32_t rdata) {
+    if (active_ && ((off == kTbreStatus && !(rdata & 1)) ||
+                    (off == kTbreEpoch && !(rdata & 1)) ||
+                    (off == kTbreRegwen && (rdata & 1)))) {
+      sweep_end();
+    }
+  }
+
+  CsrExp predict_csr_read(uint32_t off) const {
+    CsrExp e{csr_value(off), 0xffffffff};
+    // sweep_err: a fault in the running sweep sets it when it hits, which the
+    // bench does not see; one cleared during that sweep may or may not be set
+    // again at its end (until a read shows it).
+    if (off == kTbreStatus &&
+        ((active_ && (sweep_err_now_ || optional_sweep_fault_)) ||
+         sweep_err_open_)) {
+      e.rdata_care &= ~(1u << 9);
+    }
+    // Counter alternatives are checked as a set by csr_read_allowed, never
+    // learned from reads.
+    if (off == kTbreEpoch && epochs_.size() > 1)
+      e.rdata_care = 1;
+    return e;
+  }
+
+  bool csr_read_allowed(uint32_t off, uint32_t value) const {
+    if (off == kTbreEpoch)
+      return (value & 1) == unsigned(active_) && epochs_.count(value >> 1);
+    CsrExp e = predict_csr_read(off);
+    return (value & e.rdata_care) == (e.rdata & e.rdata_care);
+  }
+
+  // A register write. Reads change nothing: a sweep_err left open by a race
+  // stays open until software clears it.
+  void update_csr_write(uint32_t off, uint32_t wdata) { csr_write(off, wdata); }
+
+  int csr(bool write, uint32_t off, uint32_t wdata, uint32_t rdata) {
+    int n0 = n_;
+    if (!write) {
+      CsrExp e = predict_csr_read(off);
+      if (!csr_read_allowed(off, rdata)) {
+        char s[120];
+        std::snprintf(s, sizeof s, "csr read 0x%02x: 0x%08x, expected 0x%08x",
+                      off, rdata, e.rdata);
+        fail(s);
+      }
+      csr_read_event(off);
+    }
+    if (write)
+      update_csr_write(off, wdata);
+    return n_ - n0;
+  }
+
+  // ---- The revocation engine [ToO] "Revocation Engine" ----
+  // Faults the bench injected into a sweep ([ToO] "Error Handling"): an error
+  // answer to a word read leaves that capability alone and sets sweep_err
+  // (REQ_TBRE_32); any other error or integrity fault also raises fatal_fault
+  // (REQ_TBRE_33); a failed bitmap lookup revokes (REQ_TBRE_34). What a test
+  // declares about faults it injects into a running sweep (the bench's
+  // scoreboard gets the same): a capability kept (a read of it failed), revoked
+  // (a failed bitmap lookup), either; and that the sweep ends with sweep_err
+  // (alert: a fault, not a refused read).
+  void sweep_keep(uint32_t addr) { skipped_.insert(m_.granule(addr)); }
+  void sweep_revoke(uint32_t addr) { forced_revoke_.insert(m_.granule(addr)); }
+  void sweep_dont_care(uint32_t addr) { dont_care_.insert(m_.granule(addr)); }
+  void sweep_error(bool alert) {
+    sweep_err_now_ = true;
+    if (alert)
+      raise_fatal();
+  }
+  void sweep_read_error(uint32_t addr) {
+    sweep_err_now_ = true;
+    skipped_.insert(m_.granule(addr));
+  }
+  void sweep_fault(bool on_bitmap_lookup, uint32_t addr) {
+    sweep_err_now_ = true;
+    raise_fatal();
+    if (on_bitmap_lookup)
+      forced_revoke_.insert(m_.granule(addr));
+  }
+  // Candidate membership comes only from independent model data, the programmed
+  // sweep and the external memory word address. Source IDs of DUT-internal
+  // sockets are never decoded.
+  bool sweep_may_access_meta(uint32_t word_off) const {
+    if (!active_)
+      return false;
+    uint32_t first = m_.granule(base_), caps = sweep_caps();
+    for (uint32_t g = first; g < first + caps; ++g) {
+      if (word_off >= m_.nvm_tag_off()) {
+        if (m_.tag_word_off(g) == word_off)
+          return true;
+      } else {
+        uint32_t a = m_.granule_addr(g), w0 = get_data(a), w1 = get_data(a + 4);
+        uint32_t base = cap_base(w0, w1);
+        if ((tag_of(g) & kTag1) && !cap_sealing(w1) && m_.in_sram(base) &&
+            ((base - m_.sram_base) >> 8) * 4 == word_off)
+          return true;
+      }
+    }
+    return false;
+  }
+  void sweep_meta_fault(uint32_t word_off, bool optional) {
+    bool old_error = sweep_err_now_;
+    // These routines join affected tag outcomes. Alert policy is decided
+    // separately from external candidates (a bitmap window fault is allowed,
+    // not required, to alert).
+    bool old_fatal = fatal_;
+    unsigned old_alerts = alerts_;
+    if (word_off >= m_.nvm_tag_off())
+      sweep_tag_fault(word_off);
+    else
+      sweep_lookup_fault(word_off, optional);
+    fatal_ = old_fatal;
+    alerts_ = old_alerts;
+    if (optional) {
+      sweep_err_now_ = old_error;
+      optional_sweep_fault_ = true;
+      sweep_err_open_ = true;
+    }
+  }
+
+  // A fault on the engine's bitmap lookup, seen on the meta port at bitmap word
+  // `word_off`: the capability whose lookup it was counts as revoked
+  // (REQ_TBRE_34). The bench cannot see which capability that was: if only one
+  // capability of the sweep has its base in that word, it is revoked; otherwise
+  // each of them may or may not be.
+  void sweep_lookup_fault(uint32_t word_off, bool optional = false) {
+    sweep_err_now_ = true;
+    raise_fatal();
+    std::vector<uint32_t> cand;
+    uint32_t first = m_.granule(base_), caps = sweep_caps();
+    for (uint32_t g = first; g < first + caps; g++) {
+      if (!(tag_of(g) & kTag1))
+        continue;
+      uint32_t a = m_.granule_addr(g), w0 = get_data(a), w1 = get_data(a + 4);
+      if (cap_sealing(w1))
+        continue;
+      uint32_t base = cap_base(w0, w1);
+      if (!m_.in_sram(base))
+        continue;
+      if (((base - m_.sram_base) >> 8) * 4 == word_off)
+        cand.push_back(g);
+    }
+    if (!optional && cand.size() == 1)
+      forced_revoke_.insert(cand[0]);
+    else
+      for (uint32_t g : cand)
+        dont_care_.insert(g);
+  }
+  // A fault on the engine's access to a tag word (`word_off` in the meta SRAM):
+  // each capability of the sweep in that word may keep its tag or lose it
+  // (REQ_TBRE_33).
+  void sweep_tag_fault(uint32_t word_off) {
+    sweep_err_now_ = true;
+    raise_fatal();
+    uint32_t first = m_.granule(base_), caps = sweep_caps();
+    for (uint32_t g = first; g < first + caps; g++) {
+      if (m_.tag_word_off(g) == word_off)
+        dont_care_.insert(g);
+    }
+  }
+
+  // The end of a sweep, as the bench sees it (TBRE_STATUS.busy falls, or the
+  // interrupt): the tags the sweep leaves (REQ_TBRE_19, 20, 38, 39), the epoch
+  // (REQ_TBRE_10) and the interrupt (REQ_TBRE_28).
+  void sweep_end() {
+    if (!active_)
+      return;
+    settle_sweep(false);
+    if (sweep_err_now_) {
+      sweep_err_ = true;
+      sweep_err_open_ = sweep_err_clr_;
+    } else {
+      // With ambiguous ownership the sweep may have succeeded or failed. Keep
+      // both counter outcomes, including across later sweeps, independently of
+      // any observed CSR value.
+      std::set<uint32_t> next;
+      for (uint32_t epoch : epochs_)
+        next.insert((epoch + 1) & 0x7fffffff);
+      if (optional_sweep_fault_) {
+        next.insert(epochs_.begin(), epochs_.end());
+        sweep_err_open_ = true;
+      }
+      epochs_ = next;
+      epoch_ = *epochs_.begin();
+    }
+    optional_sweep_fault_ = false;
+    sweep_err_clr_ = false;
+    active_ = false;
+    intr_state_ = true;
+    watched_.clear();
+    skipped_.clear();
+    forced_revoke_.clear();
+    revbm_changed_.clear();
+    dont_care_.clear();
+  }
+  // The tags a sweep leaves: every tag it clears becomes 0, or, for a sweep a
+  // reset cut short (partial), either value, since the bench does not know how
+  // far it got.
+  void settle_sweep(bool partial) {
+    const TagSet cleared = partial ? kTagAny : kTag0;
+    uint32_t first = m_.granule(base_), caps = sweep_caps();
+    for (uint32_t g = first; g < first + caps; g++) {
+      if (dont_care_.count(g)) {
+        set_tag(g, kTagAny);
+        continue;
+      }
+      if (skipped_.count(g))
+        continue;  // its read failed: kept
+      if (forced_revoke_.count(g)) {
+        set_tag(g, cleared);
+        continue;
+      }
+      if (watched_.count(g)) {
+        // The core rewrote it during the sweep: the watch keeps what it wrote
+        // if the write came after the engine's read; before, the engine judged
+        // the new value. The bench does not see the engine's reads, so a
+        // revocable new value may end either way.
+        if ((tag_of(g) & kTag1) && may_revoke(g))
+          set_tag(g, kTagAny);
+        continue;
+      }
+      TagSet t = tag_of(g);
+      if (!(t & kTag1))
+        continue;  // untagged: nothing to clear
+      uint32_t a = m_.granule_addr(g), w0 = get_data(a), w1 = get_data(a + 4);
+      if (cap_sealing(w1))
+        continue;  // never revoked
+      uint32_t base = cap_base(w0, w1);
+      if (!m_.in_sram(base))
+        continue;  // no lookup outside main SRAM (reading Q18)
+      uint32_t bit = (base - m_.sram_base) >> 3;
+      bool rev = revbm_[bit / 32] >> (bit % 32) & 1;
+      bool open = (revbm_open_[bit / 32] >> (bit % 32) & 1) ||
+                  (revbm_changed_.count(bit / 32) &&
+                   (revbm_changed_[bit / 32] >> (bit % 32) & 1));
+      if (open)
+        set_tag(g, kTagAny);  // the lookup may have seen either value
+      else if (rev)
+        set_tag(g, cleared);
+    }
+  }
+
   // Whether the sweep may clear granule g: a non-sealing capability whose
   // base's bitmap bit is set, or changed during the sweep (the engine may have
   // read either value), or a forced revoke.
@@ -408,6 +684,55 @@ class Model {
     auto ch = revbm_changed_.find(bit / 32);
     return ((revbm_[bit / 32] | revbm_open_[bit / 32]) >> (bit % 32) & 1) ||
            (ch != revbm_changed_.end() && (ch->second >> (bit % 32) & 1));
+  }
+
+  // Read-only coverage snapshots. Consumers may sample them; no prediction
+  // reads coverage.
+  enum class CovField {
+    Data,
+    TagSet,
+    Base,
+    Num,
+    Caps,
+    FailedSet,
+    IntrEnable,
+    WtrcOpen,
+    WtrcAddr,
+    WtrcW0Ok,
+    BitmapSet
+  };
+  uint32_t coverage(CovField field, uint32_t addr = 0) const {
+    switch (field) {
+      case CovField::Data:
+        return get_data(addr);
+      case CovField::TagSet:
+        return tag(addr);
+      case CovField::Base:
+        return base_;
+      case CovField::Num:
+        return num_;
+      case CovField::Caps:
+        return m_.tagged(base_) ? sweep_caps() : 0;
+      case CovField::FailedSet:
+        return sweep_err_now_ ? kTag1 : optional_sweep_fault_ ? kTagAny : kTag0;
+      case CovField::IntrEnable:
+        return intr_enable_;
+      case CovField::WtrcOpen:
+        return wtrc_open_;
+      case CovField::WtrcAddr:
+        return m_.granule_addr(wtrc_g_);
+      case CovField::WtrcW0Ok:
+        return wtrc_w0_ok_;
+      case CovField::BitmapSet: {
+        if (!m_.in_sram(addr))
+          return kTag0;
+        uint32_t bit = (addr - m_.sram_base) >> 3;
+        if ((revbm_open_[bit / 32] >> (bit % 32)) & 1)
+          return kTagAny;
+        return ((revbm_[bit / 32] >> (bit % 32)) & 1) ? kTag1 : kTag0;
+      }
+    }
+    return 0;
   }
 
   // ---- Observable state ----
@@ -434,6 +759,27 @@ class Model {
   bool sweep_reads_word(uint32_t addr) const {
     return active_ && (addr & 3) == 0 && m_.tagged(addr) &&
            in_sweep(m_.granule(addr));
+  }
+  // reggen: a read of a shadowed register cancels a first write waiting for its
+  // second.
+  void csr_read_event(uint32_t off) {
+    if (off == kTbreBase)
+      shadow_staged_[0] = false;
+    if (off == kTbreNum)
+      shadow_staged_[1] = false;
+  }
+  void shadow_write(unsigned i, uint32_t v, uint32_t &reg) {
+    if (!shadow_staged_[i]) {
+      shadow_staged_[i] = true;
+      shadow_stage_[i] = v;
+      return;
+    }
+    shadow_staged_[i] = false;
+    if (shadow_stage_[i] == v)
+      reg = v;
+    else
+      shadow_update_err_ =
+          true;  // and the recoverable alert, which the CIP tests check
   }
   TagSet tag(uint32_t addr) const {
     return m_.tagged(addr) ? tag_of(m_.granule(addr)) : kTag0;
@@ -523,6 +869,99 @@ class Model {
 
   static std::string tagset_str(TagSet s) {
     return s == kTag0 ? "0" : s == kTag1 ? "1" : "0 or 1";
+  }
+
+  void csr_write(uint32_t off, uint32_t v) {
+    switch (off) {
+      case kIntrState:
+        if (v & 1)
+          intr_state_ = false;
+        break;  // rw1c (REQ_TBRE_29)
+      case kIntrEnable:
+        intr_enable_ = v & 1;
+        break;
+      case kIntrTest:
+        if (v & 1)
+          intr_state_ = true;
+        break;  // REQ_TBRE_28
+      case kAlertTest:
+        if ((v & 1) && alert_test_regwen_) {
+          alerts_++;
+          alert_tests_++;
+        }  // REQ_ALT_02
+        if (!(v >> 31 & 1))
+          alert_test_regwen_ = false;  // rw0c (REQ_ALT_03)
+        break;
+      // While the engine is active, writes to BASE_ADDR, NUM_CAPS and START
+      // have no effect (REQ_TBRE_05); a start then is dropped before any check,
+      // so no start_err (reading Q46). BASE_ADDR and NUM_CAPS are shadowed: the
+      // second of two equal writes commits; two different writes set
+      // RECOV_ERR_CODE.shadow_update_err and keep the old value.
+      case kTbreBase:
+        if (!active_)
+          shadow_write(0, v & ~7u, base_);
+        break;  // bits 2:0 read 0 (REQ_TBRE_06)
+      case kTbreNum:
+        if (!active_)
+          shadow_write(1, v & 0x7fffffff, num_);
+        break;
+      case kRecovErrCode:
+        if (v & 1)
+          shadow_update_err_ = false;
+        break;  // rw1c
+      case kTbreStart:
+        if ((v & 1) && !active_)
+          start();
+        break;
+      case kTbreStatus:  // rw1c (REQ_TBRE_04b, 36b)
+        if (v >> 8 & 1)
+          start_err_ = false;
+        if (v >> 9 & 1) {
+          sweep_err_ = sweep_err_open_ = false;
+          if (active_ && (sweep_err_now_ || optional_sweep_fault_))
+            sweep_err_clr_ = true;  // the fault may have hit before
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  uint32_t csr_value(uint32_t off) const {
+    switch (off) {
+      case kIntrState:
+        return intr_state_;
+      case kIntrEnable:
+        return intr_enable_;
+      case kAlertTest:
+        return uint32_t(alert_test_regwen_) << 31;
+      case kTbreRegwen:
+        return !active_;  // REQ_TBRE_07
+      case kRecovErrCode:
+        return shadow_update_err_;
+      case kTbreBase:
+        return base_;
+      case kTbreNum:
+        return num_;
+      case kTbreStatus:
+        return uint32_t(active_) | uint32_t(start_err_) << 8 |
+               uint32_t(sweep_err_) << 9;
+      case kTbreEpoch:
+        return epoch_ << 1 | uint32_t(active_);  // REQ_TBRE_09
+      default:
+        return 0;
+    }
+  }
+  // A start: ignored, with start_err, outside CHERIoT mode, with NUM_CAPS zero
+  // or a base outside the tagged regions ([REGS] TBRE_STATUS.start_err,
+  // REQ_TBRE_02, 03). The mode is the bench's (set_mode), as it was when the
+  // register write was taken.
+  void start() {
+    if (mode_ != kMuBi4True || num_ == 0 || !m_.tagged(base_)) {
+      start_err_ = true;
+      return;
+    }
+    active_ = true;
+    sweep_err_now_ = sweep_err_clr_ = optional_sweep_fault_ = false;
   }
 
  public:
