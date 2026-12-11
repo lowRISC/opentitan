@@ -59,7 +59,7 @@ set PD_AON               top_earlgrey/earlgrey_pd_aon
 set MAIN_CLK_PIN         ${PD_MAIN}/u_ast_part_primary/clk_src_sys_o
 set MAIN_RST_PIN         POR_N
 set IO_CLK_PIN           ${PD_MAIN}/u_ast_part_primary/clk_src_io_o
-set IO_DIV4_CLK_PATH     ${PD_MAIN}/u_clkmgr_part_primary/u_no_scan_io_div4_div/${CLK_DST_PIN}
+set IO_DIV4_CLK_PATH     ${PD_MAIN}/u_clkmgr_part_primary/u_no_scan_io_div4_div/clk_o
 set USB_CLK_PIN          ${PD_MAIN}/u_ast_part_primary/clk_src_usb_o
 set USB_INSTANCE         ${PD_MAIN}/u_usbdev
 set SYSRST_CTRL_INSTANCE ${PD_AON}/u_sysrst_ctrl
