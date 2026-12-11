@@ -61,6 +61,8 @@ filesets:
       - seq_lib/cheriot_mem_sys_err_tag_path_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_err_tbre_read_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_err_tbre_revbm_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_mixed_random_vseq.sv: {is_include_file: true}
+      - seq_lib/cheriot_mem_sys_cmodel_random_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_reset_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_tbre_store_race_vseq.sv: {is_include_file: true}
       - seq_lib/cheriot_mem_sys_wtrc_handoffs_vseq.sv: {is_include_file: true}

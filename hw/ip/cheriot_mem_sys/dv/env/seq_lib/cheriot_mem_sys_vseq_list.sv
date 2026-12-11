@@ -34,6 +34,8 @@
 `include "cheriot_mem_sys_err_tag_path_vseq.sv"
 `include "cheriot_mem_sys_err_tbre_read_vseq.sv"
 `include "cheriot_mem_sys_err_tbre_revbm_vseq.sv"
+`include "cheriot_mem_sys_mixed_random_vseq.sv"
+`include "cheriot_mem_sys_cmodel_random_vseq.sv"
 `include "cheriot_mem_sys_reset_vseq.sv"
 `include "cheriot_mem_sys_tbre_store_race_vseq.sv"
 `include "cheriot_mem_sys_wtrc_handoffs_vseq.sv"
