@@ -398,8 +398,21 @@ void ottf_external_isr(uint32_t *exc_info) {
   if (peripheral_id == dt_spi_device_instance_id(kSpiDeviceDt)) {
     dt_spi_device_irq_t irq =
         dt_spi_device_irq_from_plic_id(kSpiDeviceDt, plic_irq_id);
-    CHECK(irq == kDtSpiDeviceIrqUploadCmdfifoNotEmpty);
-    spi_device_isr();
+    CHECK(kUploadWriteCommands != 0,
+          "Unexpected SPI device interrupt with upload disabled");
+    if (irq == kDtSpiDeviceIrqUploadCmdfifoNotEmpty) {
+      spi_device_isr();
+    } else {
+      // The main loop handles the payload together with its command.
+      CHECK(irq == kDtSpiDeviceIrqUploadPayloadNotEmpty);
+      bool payload_irq_pending;
+      CHECK_DIF_OK(dif_spi_device_irq_is_pending(
+          &spi_device.dev, kDifSpiDeviceIrqUploadPayloadNotEmpty,
+          &payload_irq_pending));
+      CHECK(payload_irq_pending);
+      CHECK_DIF_OK(dif_spi_device_irq_acknowledge(
+          &spi_device.dev, kDifSpiDeviceIrqUploadPayloadNotEmpty));
+    }
   }
 
   // Complete the IRQ at PLIC.
@@ -503,6 +516,9 @@ bool test_main(void) {
         &cmdfifo_not_empty_irq_pending));
     if (!cmdfifo_not_empty_irq_pending) {
       wait_for_interrupt();
+      // WFI may return for a payload event; check the command FIFO again.
+      irq_global_ctrl(/*en=*/true);
+      continue;
     }
     irq_global_ctrl(/*en=*/true);
     spi_device_process_upload_fifo();
