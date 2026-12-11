@@ -16,6 +16,9 @@ virtual task run_shadow_reg_errors(int num_times, bit en_csr_rw_seq = 0);
   // Add exclusions for in csr_rw sequence:
   // 1) alert_test register because it can also trigger alert
   // 2) shadow regs and their status regs, because they will affect the shadow_reg thread
+  // 3) writable regwen fields that lock shadow regs, because a lock taken between the two writes
+  //    of an update leaves the shadow reg in its second phase, where storage errors are not
+  //    detected
   if (en_csr_rw_seq) begin
     // Only exclude `alert_test` register if the block has alerts.
     if (cfg.list_of_alerts.size() > 0) begin
@@ -43,6 +46,27 @@ virtual task run_shadow_reg_errors(int num_times, bit en_csr_rw_seq = 0);
       dv_base_reg status_reg = status_field.get_dv_base_reg_parent();
       csr_excl_item csr_excl = get_excl_item(status_reg);
       csr_excl.add_excl(status_reg.get_full_name(), CsrExclAll, CsrRwTest);
+    end
+
+    foreach (cfg.ral_models[i]) begin
+      dv_base_reg csrs[$];
+      cfg.ral_models[i].get_dv_base_regs(csrs);
+      foreach (csrs[j]) begin
+        dv_base_reg_field flds[$];
+        csrs[j].get_dv_base_reg_fields(flds);
+        foreach (flds[k]) begin
+          dv_base_reg_field lockable_flds[$];
+          if (flds[k].get_original_access() == "RO") continue;
+          flds[k].get_lockable_flds(lockable_flds);
+          foreach (lockable_flds[l]) begin
+            if (lockable_flds[l].get_dv_base_reg_parent().get_is_shadowed()) begin
+              csr_excl_item csr_excl = get_excl_item(flds[k]);
+              csr_excl.add_excl(flds[k].get_full_name(), CsrExclWrite, CsrRwTest);
+              break;
+            end
+          end
+        end
+      end
     end
   end
 
