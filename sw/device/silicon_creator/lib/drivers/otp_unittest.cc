@@ -207,7 +207,8 @@ TEST_P(OtpDaiReadTest, ReadLenN32bitWords) {
   }
 
   uint32_t data[kMaxOtpWordsToRead] = {0};
-  otp_dai_read(kOtpPartitionOwnerSwCfg, 0, data, num_words_to_read);
+  EXPECT_EQ(otp_dai_read(kOtpPartitionOwnerSwCfg, 0, data, num_words_to_read),
+            kErrorOk);
   for (size_t i = 0; i < num_words_to_read; ++i) {
     EXPECT_EQ(data[i], 0x01020300 + i);
   }
@@ -215,6 +216,50 @@ TEST_P(OtpDaiReadTest, ReadLenN32bitWords) {
 
 INSTANTIATE_TEST_SUITE_P(Read32bitWordArrays, OtpDaiReadTest,
                          testing::Range(0, kMaxOtpWordsToRead));
+
+class OtpDaiReadErrorTest : public OtpReadTest {
+ protected:
+  void ExpectReadCmd(uint32_t relative_address) {
+    ExpectDaiIdleCheck(true);
+    EXPECT_ABS_WRITE32(base_ + OTP_CTRL_DIRECT_ACCESS_ADDRESS_REG_OFFSET,
+                       OTP_CTRL_PARAM_OWNER_SW_CFG_OFFSET + relative_address);
+    EXPECT_ABS_WRITE32(base_ + OTP_CTRL_DIRECT_ACCESS_CMD_REG_OFFSET, 0x1);
+  }
+  void ExpectDaiError(uint32_t error) {
+    EXPECT_ABS_READ32(base_ + OTP_CTRL_STATUS_REG_OFFSET,
+                      {{OTP_CTRL_STATUS_DAI_ERROR_BIT, true},
+                       {OTP_CTRL_STATUS_DAI_IDLE_BIT, true}});
+    // The last two ERR_CODE registers belong to the DAI and the LCI.
+    EXPECT_ABS_READ32(
+        base_ + OTP_CTRL_ERR_CODE_0_REG_OFFSET +
+            (OTP_CTRL_PARAM_NUM_ERROR_ENTRIES - 2) * sizeof(uint32_t),
+        error);
+  }
+};
+
+TEST_F(OtpDaiReadErrorTest, AccessErrorOnSecondWord) {
+  ExpectReadCmd(0);
+  ExpectDaiIdleCheck(true);
+  EXPECT_ABS_READ32(base_ + OTP_CTRL_DIRECT_ACCESS_RDATA_0_REG_OFFSET,
+                    0x01020300);
+  ExpectReadCmd(sizeof(uint32_t));
+  ExpectDaiError(OTP_CTRL_ERR_CODE_0_ERR_CODE_0_VALUE_ACCESS_ERROR);
+
+  uint32_t data[2] = {0};
+  EXPECT_EQ(otp_dai_read(kOtpPartitionOwnerSwCfg, 0, data, 2),
+            kErrorOtpDaiRead);
+}
+
+TEST_F(OtpDaiReadErrorTest, CorrectedEccError) {
+  ExpectReadCmd(0);
+  ExpectDaiError(OTP_CTRL_ERR_CODE_0_ERR_CODE_0_VALUE_MACRO_ECC_CORR_ERROR);
+  EXPECT_ABS_READ32(base_ + OTP_CTRL_DIRECT_ACCESS_RDATA_0_REG_OFFSET,
+                    0x01020300);
+
+  uint32_t data = 0;
+  EXPECT_EQ(otp_dai_read(kOtpPartitionOwnerSwCfg, 0, &data, 1), kErrorOk);
+  EXPECT_EQ(data, 0x01020300);
+}
 
 }  // namespace
 }  // namespace otp_unittest
