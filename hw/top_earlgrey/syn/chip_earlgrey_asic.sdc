@@ -4,6 +4,24 @@
 #
 # Design constraints for the Earlgrey 2 ASIC (chip_earlgrey_asic)
 #
+# Sets the parameters of the constraint set to sensible defaults and reads its files, in
+# this order:
+# - earlgrey_asic_config.sdc:     Defines paths and global parameters, sources util.tcl
+# - earlgrey_asic_clocks.sdc:     All clock definitions
+# - earlgrey_asic_spi.sdc:        SPI specific top level constraints
+# - earlgrey_asic_i3c.sdc:        I3C specific top level constraints
+# - earlgrey_asic_cdc.sdc:        CDC related constraints
+# - earlgrey_asic_io.sdc:         IO drive/load constraints
+# - earlgrey_asic_exceptions.sdc: Case analysis for quasi-static signals, false paths, etc.
+#
+# earlgrey_asic_config.sdc lists most parameters used in the set.
+# Each parameter value below is only a default: A value set before this file gets loaded, e.g.,
+# in a technology setup file, takes precedence. Technology-specific constraints that only add to
+# this set can be read after this file.
+# However, a flow that has to add constraints between the individual files of this set, e.g.,
+# clocks that join the clock groups of earlgrey_asic_cdc.sdc, must read the files directly
+# instead of through the loop at the end of this file.
+#
 # Note that we do not fix hold timing in this flow.
 
 #########
@@ -19,10 +37,36 @@ if {! [info exists synopsys_program_name]} {
 # Clocks #
 ##########
 
-if { $synopsys_program_name eq "pt_shell" } {
-set SETUP_CLOCK_UNCERTAINTY 0.05
-} else {
-set SETUP_CLOCK_UNCERTAINTY 0.5
+if {! [info exists SETUP_CLOCK_UNCERTAINTY]} {
+  if {${synopsys_program_name} eq "pt_shell"} {
+    set SETUP_CLOCK_UNCERTAINTY 0.05
+  } else {
+    set SETUP_CLOCK_UNCERTAINTY 0.5
+  }
+}
+
+# Target periods in ns. The clocks of earlgrey_asic_clocks.sdc are overconstrained by
+# MAIN_TCK_FACTOR (MAIN_CLK) and CLK_PERIOD_FACTOR (the others), see earlgrey_asic_config.sdc:
+# - MAIN 100 MHz, USB 48 MHz, IO 96 MHz, AON 200 kHz, JTAG 30 MHz
+# The SPI device periods are used as they are, already overconstrained:
+# - 50 MHz with full-cycle sampling (target 48 MHz), 25 MHz with half-cycle sampling (target
+#   24 MHz), passthrough 25 MHz (slow) and 40 MHz (fast)
+# - SYSRST_MAXDELAY: maximum delay of the sysrst_ctrl paths between pads
+foreach {CHIP_SDC_PARAM CHIP_SDC_VALUE} {
+  MAIN_TCK_TARGET_PERIOD 10.0
+  USB_TCK_TARGET_PERIOD  20.8
+  IO_TCK_TARGET_PERIOD   10.416
+  AON_TCK_TARGET_PERIOD  5000.0
+  JTAG_TCK_TARGET_PERIOD 33.3
+  SPI_DEV_TCK            20.0
+  SPI_DEV_HC_TCK         40.0
+  SPI_DEV_SLOW_PASS_TCK  40.0
+  SPI_DEV_FAST_PASS_TCK  25.0
+  SYSRST_MAXDELAY        70.0
+} {
+  if {! [info exists ${CHIP_SDC_PARAM}]} {
+    set ${CHIP_SDC_PARAM} ${CHIP_SDC_VALUE}
+  }
 }
 
 #########
