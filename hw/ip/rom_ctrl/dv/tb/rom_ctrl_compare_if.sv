@@ -33,11 +33,15 @@ interface rom_ctrl_compare_if (
 );
   import uvm_pkg::*;
 
-  // Wait until the next negedge of clk_i, returning early if rst_ni becomes false.
-  task automatic wait_clk_n_or_rst();
+  clocking cbn @(negedge clk_i);
+    input addr_q = addr_q_i;
+  endclocking
+
+  // Wait for count negedges of clk_i, returning early if rst_ni becomes false.
+  task automatic wait_clk_n_or_rst(int unsigned count);
     fork : isolation_fork begin
       fork
-        @(negedge clk_i);
+        repeat (count) @(cbn);
         wait(!rst_ni);
       join_any
       disable fork;
@@ -69,7 +73,7 @@ interface rom_ctrl_compare_if (
 
     desired_addr_q_o = value;
     force_addr_q_o = 1;
-    wait_clk_n_or_rst();
+    wait_clk_n_or_rst(1);
     force_addr_q_o = 0;
 
     // Dropping force_addr_q_o will cause rom_ctrl_bound_if to release the force on addr_q. To avoid
@@ -81,11 +85,16 @@ interface rom_ctrl_compare_if (
     #0;
   endtask
 
-  // Wait until addr_q becomes the given value, then return on the next negedge or reset (mainly so
-  // that it's easy to see what's going on in the waveforms)
+  // Wait until the first negedge where addr_q has the given value. Return early if reset is
+  // asserted.
   task automatic wait_addr_q(int unsigned value);
-    wait(addr_q_i == value);
-    wait_clk_n_or_rst();
+    fork : isolation_fork begin
+      fork
+        @(cbn iff cbn.addr_q == value);
+        wait(!rst_ni);
+      join_any
+      disable fork;
+    end join
   endtask
 
   // Override the FSM's state_d for a single cycle, releasing the signal and returning on the next
@@ -97,7 +106,7 @@ interface rom_ctrl_compare_if (
 
     desired_state_d_o = desired_state_d;
     force_state_d_o = 1;
-    wait_clk_n_or_rst();
+    wait_clk_n_or_rst(1);
     force_state_d_o = 0;
   endtask
 
