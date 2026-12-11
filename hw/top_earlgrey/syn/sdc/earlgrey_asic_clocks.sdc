@@ -29,10 +29,10 @@ if {!$IS_CDC_RUN} {
 # main clock        #
 #####################
 set MAIN_CLK_PIN $MAIN_CLK_PIN
-# target is 100MHz, overconstrain by factor
-set MAIN_TCK_TARGET_PERIOD  10
+
+# Overconstrain by factor
 set MAIN_TCK_FACTOR $MAIN_TCK_FACTOR
-set MAIN_TCK_PERIOD [expr $MAIN_TCK_TARGET_PERIOD*$MAIN_TCK_FACTOR] ;# over constraining
+set MAIN_TCK_PERIOD [expr $MAIN_TCK_TARGET_PERIOD*$MAIN_TCK_FACTOR]
 # For now we remove this as clock is, by default, ideal. Reset, we'll try w/o ideal_network.
 #set_ideal_network [get_pins ${MAIN_CLK_PIN}]
 #set_ideal_network [get_ports ${MAIN_RST_PIN}]
@@ -44,9 +44,10 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks MAIN_CLK]
 # USB clock         #
 #####################
 set USB_CLK_PIN $USB_CLK_PIN
-# target is 48MHz, overconstrain by 5%
-set USB_TCK_TARGET_PERIOD 20.8
+
+# Overconstrain by factor
 set USB_TCK_PERIOD [expr $USB_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
+
 # USB clock uncertainty needs to be within 2500ppm
 set USB_CLOCK_UNCERTAINTY [expr $USB_TCK_PERIOD * .0025]
 create_clock -name USB_CLK -period ${USB_TCK_PERIOD} [get_pins ${USB_CLK_PIN}] -add
@@ -119,8 +120,8 @@ if {$FOUNDRY_ROOT != ""} {
 # IO clk            #
 #####################
 set IO_CLK_PIN $IO_CLK_PIN
-# target is 96MHz, overconstrain by factor
-set IO_TCK_TARGET_PERIOD 10.416
+
+# Overconstrain by factor
 set IO_TCK_PERIOD [expr $IO_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
 
 create_clock -name IO_CLK -period ${IO_TCK_PERIOD} [get_pins ${IO_CLK_PIN}] -add
@@ -160,15 +161,14 @@ set_output_delay ${IO_DIV4_OUT_DEL} ${IO_BANKS} -clock IO_DIV4_CLK -add_delay
 #####################
 
 # MIO paths that go into sysrst_ctrl and fan out into MIOs or dedicated sysrst_ctrl outputs are async in nature, hence we constrain them using a max delay.
-set SYSRST_MAXDELAY 70.0
 set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_cells ${SYSRST_CTRL_INSTANCE}/*] ${SYSRST_MAXDELAY}
 
 #####################
 # AON clk           #
 #####################
 set AON_CLK_PIN $AON_CLK_PIN
-# target is 200KHz, overconstrain by factor
-set AON_TCK_TARGET_PERIOD 5000.0
+
+# Overconstrain by factor
 set AON_TCK_PERIOD [expr $AON_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
 #set_ideal_network [get_pins ${AON_CLK_PIN}]
 
@@ -178,8 +178,7 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks AON_CLK]
 #####################
 # JTAG clock        #
 #####################
-# target is 30MHz, overconstrain by factor
-set JTAG_TCK_TARGET_PERIOD 33.3
+# Overconstrain by factor
 set JTAG_TCK_PERIOD [expr $JTAG_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
 
 create_clock -name JTAG_TCK -period $JTAG_TCK_PERIOD [get_ports $JTAG_CLK_PIN] -add
@@ -260,7 +259,7 @@ set_false_path -hold -from [get_clocks JTAG_TCK] \
 # AST clock        #
 #####################
 
-# target is 48MHz, overconstrain by factor
+# Overconstrain by factor
 set AST_EXT_TCK_TARGET_PERIOD [expr $IO_TCK_TARGET_PERIOD*2]
 set AST_EXT_TCK_PERIOD [expr $AST_EXT_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
 

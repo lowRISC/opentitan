@@ -108,8 +108,7 @@ set spi_slow_pass_soc_out_min      -2
 # The SPI DEV section is for all non-passthrough modes with full-cycle sampling.
 # The full-cycle sampling target frequency is 48 MHz.
 set SPI_DEV_CLK_PIN SPI_DEV_CLK
-# Target is 48 MHz. Overconstrain to 50 MHz.
-set SPI_DEV_TCK 20.0
+# Overconstrain to 50 MHz.
 set SPI_DEV_TCK_HALF [expr ${SPI_DEV_TCK} / 2]
 #set_ideal_network ${SPI_DEV_CLK_PIN}
 
@@ -236,8 +235,7 @@ set_false_path -from [get_clocks SPI_DEV_CSB_CLK] \
 # half-cycle sampling.
 # The half-cycle sampling target frequency is 24 MHz.
 set SPI_DEV_CLK_PIN SPI_DEV_CLK
-# Target is 24 MHz. Overconstrain to 25 MHz.
-set SPI_DEV_HC_TCK 40.0
+# Overconstrain to 25 MHz.
 set SPI_DEV_HC_TCK_HALF [expr ${SPI_DEV_HC_TCK} / 2]
 
 create_clock -name SPI_DEV_HC_CLK -period ${SPI_DEV_HC_TCK} [get_ports ${SPI_DEV_CLK_PIN}] -add
@@ -598,7 +596,6 @@ set_output_delay -max $spi_host_out_val_max \
 # of the incoming passthrough clock, relate the host side pins to this clock in both input/output
 # directions.
 
-set SPI_DEV_SLOW_PASS_TCK 40.0
 set SPI_DEV_SLOW_PASS_TCK_HALF [expr ${SPI_DEV_SLOW_PASS_TCK} / 2]
 create_clock -name SPI_DEV_SLOW_PASS_CLK -period ${SPI_DEV_SLOW_PASS_TCK} \
     [get_ports ${SPI_DEV_CLK_PIN}] -add
@@ -757,7 +754,6 @@ set_false_path -from [get_clocks SPI_DEV_SLOW_PASS_CSB_CLK] \
 # of the incoming passthrough clock, relate the host side pins to this clock in both input/output
 # directions.
 
-set SPI_DEV_FAST_PASS_TCK 25.0
 set SPI_DEV_FAST_PASS_TCK_HALF [expr ${SPI_DEV_FAST_PASS_TCK} / 2]
 create_clock -name SPI_DEV_FAST_PASS_CLK -period ${SPI_DEV_FAST_PASS_TCK} \
     [get_ports ${SPI_DEV_CLK_PIN}] -add

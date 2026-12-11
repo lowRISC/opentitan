@@ -14,8 +14,24 @@
 # - earlgrey_asic_io.sdc:         IO drive/load constraints
 # - earlgrey_asic_exceptions.sdc: Case analysis for quasi-static signals, false paths, etc.
 #
-# The files are read in this order by chip_earlgrey_asic.sdc.
+# The files are read in this order. chip_earlgrey_asic.sdc sets the parameters below to the
+# OpenTitan defaults and reads the files. A flow can also read the files directly, e.g. to add
+# technology specific constraints in between, as long as clocks that must be in the clock groups
+# of earlgrey_asic_cdc.sdc exist before it.
 #
+# The following parameters must get set before this file is sourced (e.g., in chip_earlgrey_asic.sdc
+# or a technology specific SDC file). Note that we do not fix hold timing in this flow.
+# - SETUP_CLOCK_UNCERTAINTY
+# - MAIN_TCK_TARGET_PERIOD
+# - USB_TCK_TARGET_PERIOD
+# - IO_TCK_TARGET_PERIOD
+# - SYSRST_MAXDELAY
+# - AON_TCK_TARGET_PERIOD
+# - JTAG_TCK_TARGET_PERIOD
+# - SPI_DEV_TCK
+# - SPI_DEV_HC_TCK
+# - SPI_DEV_SLOW_PASS_TCK
+# - SPI_DEV_FAST_PASS_TCK
 # Optional:
 # - CHIP_SDC_DIR: directory of these files, set by chip_earlgrey_asic.sdc (default: the directory
 #   of this file), used to find the OpenTitan scripts below
