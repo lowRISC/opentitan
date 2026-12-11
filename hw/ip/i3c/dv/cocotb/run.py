@@ -1,0 +1,178 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+"""Resolve the upstream RTL with FuseSoC, then build/run it with cocotb."""
+import argparse
+from collections import Counter
+import fcntl
+import hashlib
+from importlib import metadata
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from datetime import datetime, timezone
+import xml.etree.ElementTree as ET
+
+import yaml
+from cocotb.runner import get_runner
+from cocotbext_i3c import common
+
+ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[4]
+MODEL = Path(common.__file__).resolve().parents[2]
+SMOKE_TESTS = (
+    "smoke_registers", "smoke_sdr_write", "smoke_sdr_read",
+    "smoke_wrong_address", "smoke_reset_recovery",
+)
+
+
+def checkout_info():
+    if not (REPO / ".git").exists():
+        return {"revision": None, "dirty": None}
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "--no-optional-locks", *args], cwd=REPO, text=True
+        ).strip()
+
+    return {"revision": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+
+
+def sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_results(path, module, selected):
+    tests = list(ET.parse(path).iter("testcase"))
+    expected = Counter((module, name) for name in selected)
+    actual = Counter((t.get("classname", ""), t.get("name", "")) for t in tests)
+    failures = sum(t.find("failure") is not None or t.find("error") is not None for t in tests)
+    skipped = sum(t.find("skipped") is not None for t in tests)
+    if actual != expected:
+        print(f"JUnit mismatch: missing {expected - actual}, unexpected {actual - expected}",
+              file=sys.stderr)
+    passed = bool(expected) and actual == expected and not failures and not skipped
+    return {
+        "status": "pass" if passed else "fail",
+        "tests": len(tests), "failures": failures, "skipped": skipped,
+        "actual_tests": [f"{m}.{n}" for m, n in actual.elements()],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", choices=SMOKE_TESTS, help="Run one named smoke test")
+    parser.add_argument("--waves", action="store_true")
+    parser.add_argument("--jobs", type=int, default=4)
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error("Enable Python assertions to run the smoke tests")
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
+    build = REPO / "build/i3c-cocotb"
+    build.mkdir(exist_ok=True)
+    # The simulator and JUnit writer share paths within one working directory.
+    with (build / "run.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            parser.error(f"Another simulation is using {build}")
+        run_simulation(args, build)
+
+
+def run_simulation(args, build):
+    results = build / "results.xml"
+    manifest_path = build / "run.json"
+    results.unlink(missing_ok=True)
+    manifest_path.unlink(missing_ok=True)
+    module = "test_smoke"
+    selected = (args.test,) if args.test else SMOKE_TESTS
+    packages = {dist.metadata["Name"].lower(): dist.version for dist in metadata.distributions()}
+    os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]
+    os.environ.setdefault("CCACHE_DIR", str(build / "ccache"))
+    os.environ["MAKEFLAGS"] = f"-j{args.jobs}"
+    with (build / "fusesoc.log").open("w") as log:
+        subprocess.run([
+            "fusesoc", "--cores-root=" + str(REPO),
+            "run", "--target=sim",
+            "--tool=verilator", "--setup", "--build-root=" + str(build / "fusesoc"),
+            "--mapping=lowrisc:prim_generic:all:0.1",
+            "--mapping=lowrisc:systems:top_earlgrey:0.1", "lowrisc:dv:i3c_cocotb:0.1",
+        ], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
+    core = "lowrisc_dv_i3c_cocotb_0.1"
+    edam_path = build / "fusesoc" / core / "sim-verilator" / f"{core}.eda.yml"
+    edam = yaml.safe_load(edam_path.read_text())
+    if edam["toplevel"] != "i3c_smoke":
+        raise ValueError(f"Unexpected toplevel in {edam_path}")
+    sources, includes, waivers, fingerprints = [], set(), [], {}
+    for entry in edam["files"]:
+        path = (edam_path.parent / entry["name"]).resolve()
+        fingerprints[os.path.relpath(path, REPO)] = sha256(path)
+        if entry.get("is_include_file"):
+            includes.add(path.parent)
+        elif entry.get("file_type") in ("systemVerilogSource", "verilogSource"):
+            sources.append(path)
+        elif entry.get("file_type") == "vlt":
+            waivers.append(str(path))
+    runner = get_runner("verilator")
+    build_args = ["--timing", "--assert", "-Wno-fatal", "-j", str(args.jobs)] + waivers
+    fingerprint = {
+        "files": fingerprints, "arguments": build_args, "waves": args.waves,
+        "timescale": ["1ns", "1ps"], "python": sys.version,
+        "packages": packages,
+        "edam_sha256": sha256(edam_path),
+        "verilator": subprocess.check_output(["verilator", "--version"], text=True).strip(),
+    }
+    stamp = build / "compile-fingerprint.json"
+    if (not (build / "sim/i3c_smoke").exists() or not stamp.exists()
+            or json.loads(stamp.read_text()) != fingerprint):
+        stamp.unlink(missing_ok=True)
+        runner.build(
+            verilog_sources=sources, includes=sorted(includes), hdl_toplevel="i3c_smoke",
+            build_dir=build / "sim", waves=args.waves, build_args=build_args,
+            timescale=("1ns", "1ps"), log_file=build / "compile.log",
+        )
+        stamp.write_text(json.dumps(fingerprint, indent=2) + "\n")
+    else:
+        print("Reusing compiled RTL: source contents and build settings are unchanged.")
+    manifest = {
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+        "status": "running", "seed": 1, "waves": args.waves,
+        "expected_tests": [f"{module}.{name}" for name in selected],
+        "opentitan": checkout_info(), "packages": packages,
+        "model_revision": MODEL.name,
+        "model_files": {str(p.relative_to(MODEL)): sha256(p)
+                        for p in sorted((MODEL / "src").rglob("*.py"))},
+        "test_files": {str(p.relative_to(ROOT)): sha256(p)
+                       for p in sorted((ROOT / "tests").glob("*.py"))},
+        "harness_files": {name: sha256(ROOT / name) for name in
+                          ("run.py", "Makefile", "requirements.txt", "i3c_cocotb.core")},
+        "registers_sha256": sha256(ROOT.parents[1] / "data/i3c.hjson"),
+        "verilator": fingerprint["verilator"], "python": sys.version,
+        "compile_fingerprint_sha256": sha256(stamp),
+    }
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    try:
+        runner.test(
+            hdl_toplevel="i3c_smoke", hdl_toplevel_lang="verilog",
+            test_module=module, testcase=args.test,
+            build_dir=build / "sim", test_dir=build, results_xml=results, waves=args.waves,
+            seed=1, log_file=build / "simulation.log",
+        )
+        manifest.update(check_results(results, module, selected))
+    except (Exception, SystemExit) as error:
+        manifest.update(status="error", error=str(error))
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+        raise
+    print(f"{manifest['tests']} tests; {manifest['failures']} failures; "
+          f"{manifest['skipped']} skipped. Results: {results}")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    if manifest["status"] != "pass":
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

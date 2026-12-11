@@ -1,0 +1,117 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+"""Software view of the OpenTitan target for short private transfers."""
+from dataclasses import dataclass
+
+from cocotb.triggers import ClockCycles
+
+# Port indices in hw/ip/i3c/rtl/i3c_pkg.sv (tti_port_e).
+RX_DESC = 0
+RX_DATA = 1
+TX0_DESC = 5
+TX0_DATA = 9
+
+
+@dataclass(frozen=True)
+class RxDescriptor:
+    start: bool
+    complete: bool
+    status: int
+    targets: int
+    address: int
+    is_group: bool
+    length: int
+
+    @classmethod
+    def decode(cls, word):
+        # hw/ip/i3c/rtl/i3c_tti_pkg.sv, i3c_tti_rx_desc_t
+        return cls(
+            start=bool(word & (1 << 31)),
+            complete=bool(word & (1 << 30)),
+            status=(word >> 27) & 7,
+            targets=(word >> 23) & 0xF,
+            address=(word >> 16) & 0x7F,
+            is_group=bool(word & (1 << 15)),
+            length=word & 0x3FFF,
+        )
+
+
+@dataclass(frozen=True)
+class RxTransfer:
+    descriptors: tuple[RxDescriptor, ...]
+    data: bytes
+
+
+class Target:
+    """Configure virtual target 0 and service its software-visible queues."""
+
+    ADDRESS = 0x1B
+
+    def __init__(self, tl, reg, clk):
+        self.tl = tl
+        self.reg = reg
+        self.clk = clk
+
+    async def levels(self):
+        descriptors = await self.tl.read(self.reg.TARG_QUEUE_STATUS_LEVEL)
+        words = await self.tl.read(self.reg.TARG_BUF_STATUS_LEVEL)
+        return descriptors & 0xFF, words & 0xFFF
+
+    async def wait_pending(self, descriptors, words, attempts=200):
+        for _ in range(attempts):
+            count, used = await self.levels()
+            if count >= descriptors and used >= words:
+                return count, used
+        raise AssertionError(
+            f"RX timeout waiting for {descriptors} descriptors and {words} words, "
+            f"found {count} descriptors and {used} words"
+        )
+
+    async def receive(self):
+        """Consume one transfer, leaving later descriptors and data queued."""
+        descriptors = []
+        while True:
+            await self.wait_pending(1, 0)
+            desc = RxDescriptor.decode(await self.tl.read(self.reg.TTI_PORTS + RX_DESC * 4))
+            assert desc.start == (not descriptors), f"Unexpected RX Start flag: {desc}"
+            descriptors.append(desc)
+            if desc.complete:
+                break
+
+        # Length counts bytes per segment. The final word is padded at transfer end.
+        length = sum(d.length for d in descriptors)
+        words = (length + 3) // 4
+        await self.wait_pending(0, words)
+        data = bytearray()
+        for _ in range(words):
+            word = await self.tl.read(self.reg.TTI_PORTS + RX_DATA * 4)
+            data.extend(word.to_bytes(4, "little"))
+        return RxTransfer(tuple(descriptors), bytes(data[:length]))
+
+    async def poll(self, address, mask, expected, attempts=2000):
+        for _ in range(attempts):
+            value = await self.tl.read(address)
+            if value & mask == expected:
+                return value
+        raise AssertionError(
+            f"Poll timeout at {address:#x}: {value:#x}, expected {expected:#x}/{mask:#x}"
+        )
+
+    async def enable(self):
+        r = self.reg
+        await self.tl.write(r.TARG_ADDR_0, 0x80000000 | self.ADDRESS << 16)
+        await self.tl.write(r.TARG_CHAR_0, 0x3E5A1234)
+        await self.tl.write(r.TARG_CONTROL, 1)
+        await self.tl.write(r.TARG_ENABLE, 1)
+        # CONNECTED follows synchronization of configuration into the SCL domain.
+        await self.poll(r.TARG_STATUS, 1 << 29, 1 << 29)
+
+    async def queue_transmit(self, payload):
+        # TTI port indices are defined by upstream i3c_pkg.sv.
+        for pos in range(0, len(payload), 4):
+            word = int.from_bytes(payload[pos:pos + 4].ljust(4, b"\0"), "little")
+            await self.tl.write(self.reg.TTI_PORTS + TX0_DATA * 4, word)
+        await self.tl.write(self.reg.TTI_PORTS + TX0_DESC * 4, len(payload))
+        await ClockCycles(self.clk, 20)
