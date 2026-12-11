@@ -549,7 +549,7 @@
       desc: "The life cycle check bypass signal is multibit encoded."
     }
     { name: "LC_ESCALATE_EN.INTERSIG.MUBI",
-      desc: "The life cycle check bypass signal is multibit encoded."
+      desc: "The life cycle escalation enable signal is multibit encoded."
     }
   % if enable_rram_tap:
     { name: "LC_NVM_DEBUG_EN.INTERSIG.MUBI",
@@ -947,6 +947,11 @@
                   ]
                 }
     },
+<%
+  n_sleep_regs = (n_mio_pads + 31) // 32
+  mio_sleep_status = (" / ".join(f"!!MIO_PAD_SLEEP_STATUS_{i}" for i in range(n_sleep_regs))
+                      if n_sleep_regs > 1 else "!!MIO_PAD_SLEEP_STATUS")
+%>\
     { multireg: { name:         "MIO_PAD_SLEEP_EN",
                   desc:         '''Enables the sleep mode of the corresponding muxed pad.
                                 '''
@@ -965,9 +970,9 @@
                             Deep sleep mode enable.
                             If this bit is set to 1 the corresponding pad will enable the sleep behavior
                             specified in !!MIO_PAD_SLEEP_MODE upon deep sleep entry, and the corresponding bit
-                            in !!MIO_PAD_SLEEP_STATUS will be set to 1.
+                            in ${mio_sleep_status} will be set to 1.
                             The pad remains in deep sleep mode until the corresponding bit in
-                            !!MIO_PAD_SLEEP_STATUS is cleared by SW.
+                            ${mio_sleep_status} is cleared by SW.
                             Note that if an always on peripheral is connected to a specific MIO pad,
                             the corresponding !!MIO_PAD_SLEEP_EN bit should be set to 0.
                             '''
@@ -1030,7 +1035,7 @@
                       name:   "EN",
                       desc:   '''
                               This register is set to 1 if the deep sleep mode of the corresponding
-                              pad has been enabled (!!DIO_PAD_SLEEP_MODE) upon deep sleep entry.
+                              pad has been enabled (!!DIO_PAD_SLEEP_EN) upon deep sleep entry.
                               The sleep mode of the corresponding pad will remain active until SW
                               clears this bit.
                               ''',
@@ -1196,7 +1201,7 @@
                                 The first write access always completes immediately.
                                 However, read/write accesses following a write will block until that write has completed.
 
-                                Note that the wkup detector should be disabled by setting !!WKUP_DETECTOR_EN_0 before changing the detection mode.
+                                Note that the wkup detector should be disabled by clearing !!WKUP_DETECTOR_EN before changing the detection mode.
                                 The reason for that is that the pulse width counter is NOT cleared upon a mode change while the detector is enabled.
                                 '''
                   count:        "NWkupDetect",
