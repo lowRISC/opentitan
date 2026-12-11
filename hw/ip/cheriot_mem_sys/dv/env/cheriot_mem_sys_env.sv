@@ -32,7 +32,7 @@ class cheriot_mem_sys_env extends cip_base_env #(
     if (cfg.negative_test()) begin
       cheriot_mem_sys_negcheck_catcher catcher = new("negcheck_catcher");
       catcher.cfg = cfg;
-      uvm_report_cb::add(scoreboard, catcher);
+      uvm_report_cb::add(null, catcher);
     end
 `ifdef CHERIOT_MEM_SYS_MUTATION
     if (cfg.en_cov) `uvm_fatal(`gfn, "RTL mutation runs must not contribute coverage")
