@@ -190,6 +190,11 @@ However, since the ON / OFF encoding above has been chosen such that **all bits 
 
 In other words, since each bit in the encoding flips exactly once upon an OFF -> ON or ON -> OFF transition, we can guarantee that there are no transient patterns toggling back and forth between enabling and disabling a function.
 It is crucial however that the design follows the guidance above and interprets all undefined values as either ON or OFF in order to avoid issues due to staggered bits after synchronization.
+The synchronized value can therefore be invalid for one cycle.
+Consumers must decode it with the functions above and must not latch or compare the raw value, or treat an invalid value as an error.
+Where a consumer needs a value that is always ON or OFF, `prim_lc_sync` can be instantiated with `StabilityCheck` set to 1.
+This adds a third flop stage and outputs OFF while the last two samples differ or the value is invalid.
+It must not be used for ESCALATE_EN and HW_DEBUG_CLR, because for these signals invalid values must be interpreted as ON.
 
 Note that even though synchronization can be achieved with a simple two-stage synchronizer, designs **must** use the `prim_lc_sync` primitive.
 This primitive has additional LC-specific assertions and provides a parametric amount of separately buffered copies of the life cycle signal to prevent logic optimization by the synthesis tool (buffers have a 'size_only' constraint in synthesis).
