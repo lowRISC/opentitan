@@ -139,9 +139,9 @@ fn check_crc(json_str: &str, crc_str: &str) -> Result<()> {
     let crc = crc_str.parse::<u32>()?;
     let actual_crc = Crc::<u32>::new(&CRC_32_ISO_HDLC).checksum(json_str.as_bytes());
     if crc != actual_crc {
-        return Err(
-            ConsoleError::GenericError("CRC didn't match received json body.".into()).into(),
-        );
+        return Err(ConsoleError::GenericError(format!(
+            "CRC didn't match received json body: expected {actual_crc}, got {crc}, body = {json_str:?}"
+        )).into());
     }
     Ok(())
 }

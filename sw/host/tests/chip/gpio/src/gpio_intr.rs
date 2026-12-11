@@ -52,6 +52,7 @@ static CONFIG: LazyLock<HashMap<&'static str, Vec<PinmuxMioOut>>> = LazyLock::ne
         "hyper310" => fpga_pads::cw340_pads(),
         "hyper340" => fpga_pads::cw340_pads(),
         "teacup" => fpga_pads::cw340_pads(),
+        "verilator" => fpga_pads::cw340_pads(),
     }
 });
 

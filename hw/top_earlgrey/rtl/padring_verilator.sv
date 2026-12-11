@@ -53,6 +53,10 @@ module padring_verilator
   logic [31:0] cio_gpio_en_d2p;
   logic [31:0] cio_gpio_pull_en;
   logic [31:0] cio_gpio_pull_select;
+  logic [31:0] cio_gpio_pad;
+  logic [31:0] cio_gpio_out;
+  logic [31:0] cio_gpio_in;
+  logic [31:0] cio_gpio_invert;
 
   // UART
   logic cio_uart_rx_p2d;
@@ -110,17 +114,32 @@ module padring_verilator
   // Multiplexed I/O mapping                                              //
   //////////////////////////////////////////////////////////////////////////
 
+  // While the chip drives a pad it reads back its own value, and otherwise it
+  // sees whatever the DPI host drives. This is needed so a test that drives a
+  // pad from the chip can see the result as well (e.g. gpio_intr_test).
+  assign cio_gpio_pad = (cio_gpio_en_d2p & cio_gpio_d2p) |
+                        (~cio_gpio_en_d2p & cio_gpio_p2d);
+
+  // Model the pad inversion that prim_pad_wrapper performs. The inversion
+  // applies to the value the chip drives out as well as to the value it reads
+  // back in.
+  assign cio_gpio_d2p = cio_gpio_out ^ cio_gpio_invert;
+  assign cio_gpio_in  = cio_gpio_pad ^ cio_gpio_invert;
+
   always_comb begin : assign_mio_in
     mio_in_o = '0;
-    // 14 generic GPIOs
-    mio_in_o[MioPadIob12:MioPadIob6] = cio_gpio_p2d[6:0];
-    mio_in_o[MioPadIor7:MioPadIor5] = cio_gpio_p2d[9:7];
-    mio_in_o[MioPadIor13:MioPadIor10] = cio_gpio_p2d[13:10];
+    // 22 generic GPIOs
+    mio_in_o[MioPadIob12:MioPadIob6] = cio_gpio_in[6:0];
+    mio_in_o[MioPadIor7:MioPadIor5] = cio_gpio_in[9:7];
+    mio_in_o[MioPadIor13:MioPadIor10] = cio_gpio_in[13:10];
+    mio_in_o[MioPadIoa3:MioPadIoa2] = cio_gpio_in[15:14];
+    mio_in_o[MioPadIoc12:MioPadIoc10] = cio_gpio_in[18:16];
+    mio_in_o[MioPadIor2:MioPadIor0] = cio_gpio_in[21:19];
     // SW straps
-    mio_in_o[MioPadIoc2:MioPadIoc0] = cio_gpio_p2d[24:22];
+    mio_in_o[MioPadIoc2:MioPadIoc0] = cio_gpio_in[24:22];
     // TAP straps
-    mio_in_o[MioPadIoc5] = cio_gpio_p2d[27];
-    mio_in_o[MioPadIoc8] = cio_gpio_p2d[30];
+    mio_in_o[MioPadIoc5] = cio_gpio_in[27];
+    mio_in_o[MioPadIoc8] = cio_gpio_in[30];
     // UART RX
     mio_in_o[MioPadIoc3] = cio_uart_rx_p2d;
     // SPI device
@@ -131,29 +150,71 @@ module padring_verilator
     mio_in_o[MioPadIoc7] = cio_usbdev_sense_p2d;
   end
 
-  // 14 generic GPIOs
-  assign cio_gpio_d2p[6:0]        = mio_out_i[MioPadIob12:MioPadIob6];
+  // 22 generic GPIOs
+  assign cio_gpio_out[6:0]        = mio_out_i[MioPadIob12:MioPadIob6];
   assign cio_gpio_en_d2p[6:0]     = mio_oe_i[MioPadIob12:MioPadIob6];
-  assign cio_gpio_d2p[9:7]        = mio_out_i[MioPadIor7:MioPadIor5];
+  assign cio_gpio_out[9:7]        = mio_out_i[MioPadIor7:MioPadIor5];
   assign cio_gpio_en_d2p[9:7]     = mio_oe_i[MioPadIor7:MioPadIor5];
-  assign cio_gpio_d2p[13:10]      = mio_out_i[MioPadIor13:MioPadIor10];
+  assign cio_gpio_out[13:10]      = mio_out_i[MioPadIor13:MioPadIor10];
   assign cio_gpio_en_d2p[13:10]   = mio_oe_i[MioPadIor13:MioPadIor10];
-  assign cio_gpio_d2p[21:14]      = '0;
-  assign cio_gpio_en_d2p[21:14]   = '0;
+  assign cio_gpio_out[15:14]      = mio_out_i[MioPadIoa3:MioPadIoa2];
+  assign cio_gpio_en_d2p[15:14]   = mio_oe_i[MioPadIoa3:MioPadIoa2];
+  assign cio_gpio_out[18:16]      = mio_out_i[MioPadIoc12:MioPadIoc10];
+  assign cio_gpio_en_d2p[18:16]   = mio_oe_i[MioPadIoc12:MioPadIoc10];
+  assign cio_gpio_out[21:19]      = mio_out_i[MioPadIor2:MioPadIor0];
+  assign cio_gpio_en_d2p[21:19]   = mio_oe_i[MioPadIor2:MioPadIor0];
   // SW straps
-  assign cio_gpio_d2p[24:22]      = mio_out_i[MioPadIoc2:MioPadIoc0];
+  assign cio_gpio_out[24:22]      = mio_out_i[MioPadIoc2:MioPadIoc0];
   assign cio_gpio_en_d2p[24:22]   = mio_oe_i[MioPadIoc2:MioPadIoc0];
-  assign cio_gpio_d2p[26:25]      = '0;
+  assign cio_gpio_out[26:25]      = '0;
   assign cio_gpio_en_d2p[26:25]   = '0;
   // TAP straps
-  assign cio_gpio_d2p[27]         = mio_out_i[MioPadIoc5];
+  assign cio_gpio_out[27]         = mio_out_i[MioPadIoc5];
   assign cio_gpio_en_d2p[27]      = mio_oe_i[MioPadIoc5];
-  assign cio_gpio_d2p[29:28]      = '0;
+  assign cio_gpio_out[29:28]      = '0;
   assign cio_gpio_en_d2p[29:28]   = '0;
-  assign cio_gpio_d2p[30]         = mio_out_i[MioPadIoc8];
+  assign cio_gpio_out[30]         = mio_out_i[MioPadIoc8];
   assign cio_gpio_en_d2p[30]      = mio_oe_i[MioPadIoc8];
-  assign cio_gpio_d2p[31]         = '0;
+  assign cio_gpio_out[31]         = '0;
   assign cio_gpio_en_d2p[31]      = '0;
+
+  // Pad inversion for 22 generic GPIOs. Unlike the pull_en and pull_select
+  // vectors below this one is not handed to the DPI model: inversion is a
+  // property of the pad itself, so it is applied here.
+  assign cio_gpio_invert[0] = mio_attr_i[MioPadIob6].invert;
+  assign cio_gpio_invert[1] = mio_attr_i[MioPadIob7].invert;
+  assign cio_gpio_invert[2] = mio_attr_i[MioPadIob8].invert;
+  assign cio_gpio_invert[3] = mio_attr_i[MioPadIob9].invert;
+  assign cio_gpio_invert[4] = mio_attr_i[MioPadIob10].invert;
+  assign cio_gpio_invert[5] = mio_attr_i[MioPadIob11].invert;
+  assign cio_gpio_invert[6] = mio_attr_i[MioPadIob12].invert;
+  assign cio_gpio_invert[7] = mio_attr_i[MioPadIor5].invert;
+  assign cio_gpio_invert[8] = mio_attr_i[MioPadIor6].invert;
+  assign cio_gpio_invert[9] = mio_attr_i[MioPadIor7].invert;
+  assign cio_gpio_invert[10] = mio_attr_i[MioPadIor10].invert;
+  assign cio_gpio_invert[11] = mio_attr_i[MioPadIor11].invert;
+  assign cio_gpio_invert[12] = mio_attr_i[MioPadIor12].invert;
+  assign cio_gpio_invert[13] = mio_attr_i[MioPadIor13].invert;
+  assign cio_gpio_invert[14] = mio_attr_i[MioPadIoa2].invert;
+  assign cio_gpio_invert[15] = mio_attr_i[MioPadIoa3].invert;
+  assign cio_gpio_invert[16] = mio_attr_i[MioPadIoc10].invert;
+  assign cio_gpio_invert[17] = mio_attr_i[MioPadIoc11].invert;
+  assign cio_gpio_invert[18] = mio_attr_i[MioPadIoc12].invert;
+  assign cio_gpio_invert[19] = mio_attr_i[MioPadIor0].invert;
+  assign cio_gpio_invert[20] = mio_attr_i[MioPadIor1].invert;
+  assign cio_gpio_invert[21] = mio_attr_i[MioPadIor2].invert;
+
+  // Pad inversion for SW STRAPs
+  assign cio_gpio_invert[22] = mio_attr_i[MioPadIoc0].invert;
+  assign cio_gpio_invert[23] = mio_attr_i[MioPadIoc1].invert;
+  assign cio_gpio_invert[24] = mio_attr_i[MioPadIoc2].invert;
+
+  // Pad inversion for TAP STRAPs
+  assign cio_gpio_invert[26:25] = '0;
+  assign cio_gpio_invert[27] = mio_attr_i[MioPadIoc5].invert;
+  assign cio_gpio_invert[29:28] = '0;
+  assign cio_gpio_invert[30] = mio_attr_i[MioPadIoc8].invert;
+  assign cio_gpio_invert[31] = '0;
 
   assign cio_uart_tx_d2p    = mio_out_i[MioPadIoc4];
   assign cio_uart_tx_en_d2p = mio_oe_i[MioPadIoc4];
@@ -164,7 +225,7 @@ module padring_verilator
   // must have the same ordering as cio_gpio_d2p.
   // See gpiodpi.c to see how weak/strong inputs work.
 
-  // Pull enable for 14 generic GPIOs
+  // Pull enable for 22 generic GPIOs
   assign cio_gpio_pull_en[0] = mio_attr_i[MioPadIob6].pull_en;
   assign cio_gpio_pull_en[1] = mio_attr_i[MioPadIob7].pull_en;
   assign cio_gpio_pull_en[2] = mio_attr_i[MioPadIob8].pull_en;
@@ -179,7 +240,14 @@ module padring_verilator
   assign cio_gpio_pull_en[11] = mio_attr_i[MioPadIor11].pull_en;
   assign cio_gpio_pull_en[12] = mio_attr_i[MioPadIor12].pull_en;
   assign cio_gpio_pull_en[13] = mio_attr_i[MioPadIor13].pull_en;
-  assign cio_gpio_pull_en[21:14] = '0;
+  assign cio_gpio_pull_en[14] = mio_attr_i[MioPadIoa2].pull_en;
+  assign cio_gpio_pull_en[15] = mio_attr_i[MioPadIoa3].pull_en;
+  assign cio_gpio_pull_en[16] = mio_attr_i[MioPadIoc10].pull_en;
+  assign cio_gpio_pull_en[17] = mio_attr_i[MioPadIoc11].pull_en;
+  assign cio_gpio_pull_en[18] = mio_attr_i[MioPadIoc12].pull_en;
+  assign cio_gpio_pull_en[19] = mio_attr_i[MioPadIor0].pull_en;
+  assign cio_gpio_pull_en[20] = mio_attr_i[MioPadIor1].pull_en;
+  assign cio_gpio_pull_en[21] = mio_attr_i[MioPadIor2].pull_en;
 
   // Pull enable for SW STRAPs
   assign cio_gpio_pull_en[22] = mio_attr_i[MioPadIoc0].pull_en;
@@ -193,7 +261,7 @@ module padring_verilator
   assign cio_gpio_pull_en[30] = mio_attr_i[MioPadIoc8].pull_en;
   assign cio_gpio_pull_en[31] = '0;
 
-  // Pull select for 14 generic GPIOs
+  // Pull select for 22 generic GPIOs
   assign cio_gpio_pull_select[0] = mio_attr_i[MioPadIob6].pull_select;
   assign cio_gpio_pull_select[1] = mio_attr_i[MioPadIob7].pull_select;
   assign cio_gpio_pull_select[2] = mio_attr_i[MioPadIob8].pull_select;
@@ -208,7 +276,14 @@ module padring_verilator
   assign cio_gpio_pull_select[11] = mio_attr_i[MioPadIor11].pull_select;
   assign cio_gpio_pull_select[12] = mio_attr_i[MioPadIor12].pull_select;
   assign cio_gpio_pull_select[13] = mio_attr_i[MioPadIor13].pull_select;
-  assign cio_gpio_pull_select[21:14] = '0;
+  assign cio_gpio_pull_select[14] = mio_attr_i[MioPadIoa2].pull_select;
+  assign cio_gpio_pull_select[15] = mio_attr_i[MioPadIoa3].pull_select;
+  assign cio_gpio_pull_select[16] = mio_attr_i[MioPadIoc10].pull_select;
+  assign cio_gpio_pull_select[17] = mio_attr_i[MioPadIoc11].pull_select;
+  assign cio_gpio_pull_select[18] = mio_attr_i[MioPadIoc12].pull_select;
+  assign cio_gpio_pull_select[19] = mio_attr_i[MioPadIor0].pull_select;
+  assign cio_gpio_pull_select[20] = mio_attr_i[MioPadIor1].pull_select;
+  assign cio_gpio_pull_select[21] = mio_attr_i[MioPadIor2].pull_select;
 
   // Pull select for SW STRAPs
   assign cio_gpio_pull_select[22] = mio_attr_i[MioPadIoc0].pull_select;
