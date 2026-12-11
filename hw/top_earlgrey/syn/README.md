@@ -89,11 +89,10 @@ Those without a default must always be set.
 |-----------|---------|-------------|
 | `FOUNDRY_ROOT` | none | Path to foundry root directory. If empty, the USB pad constraints are skipped, as they need a real pad library. Set by the dvsim flow. |
 | `BUF_CLK_PIN` | `CLK_PIN` if set, else `clk_o` | Output pin of the clock buffers (`prim_clock_buf`) on which the SPI device clocks are created |
-| `CLK_DST_PIN` | none | Output pin of the clock divider on which `IO_DIV4_CLK` is created |
 | `DRIVING_PAD`, `DRIVING_PAD_PIN` | none | Library cell and output pin that drive the chip inputs |
 | `LOAD_PAD_LIB`, `LOAD_PAD`, `LOAD_PAD_PIN` | none | Library, cell and input pin that load the chip outputs |
 
-If the flow preserves the hierarchy, the two clock pins can be the ports of the primitives (`clk_o`, as in `ot.sdc_setup.tcl`) instead of pins of technology cells.
+If the flow preserves the hierarchy, `BUF_CLK_PIN` can be the port of the primitive (`clk_o`) instead of a pin of a technology cell.
 
 The I3C procedures have their own configuration, `::i3c_cfg`, documented in `i3c_constraints.tcl`.
 Set `::i3c_cfg(buf_in_pin)` if the input pin of the clock buffer cells is not called `A`, and `::i3c_cfg(prim_flop)` if the flops inside the flop primitives do not match the default pattern.

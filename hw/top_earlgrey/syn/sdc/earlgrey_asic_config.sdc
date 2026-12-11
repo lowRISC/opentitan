@@ -86,7 +86,7 @@ if {! [info exists MAIN_TCK_FACTOR]} {
 set PD_MAIN              top_earlgrey/earlgrey_pd_main
 set PD_AON               top_earlgrey/earlgrey_pd_aon
 set MAIN_RST_PINS        {POR_N PORA_N}
-set IO_DIV4_CLK_PATH     ${PD_MAIN}/u_clkmgr_part_primary/u_no_scan_io_div4_div/${CLK_DST_PIN}
+set IO_DIV4_CLK_PATH     ${PD_MAIN}/u_clkmgr_part_primary/u_no_scan_io_div4_div/clk_o
 set USB_INSTANCE         ${PD_MAIN}/u_usbdev
 set SYSRST_CTRL_INSTANCE ${PD_AON}/u_sysrst_ctrl
 # JTAG TCK is strapped onto IOA5 (MioPadIoa5 = 17)
