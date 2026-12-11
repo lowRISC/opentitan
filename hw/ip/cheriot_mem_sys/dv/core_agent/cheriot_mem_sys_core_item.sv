@@ -18,6 +18,24 @@ class cheriot_mem_sys_core_item extends uvm_sequence_item;
   // Sent with a broken command or data integrity (the monitor finds them from the integrity bits).
   bit bad_cmd_intg, bad_data_intg;
 
+  // ---- Driver controls, set by a test ----
+  // Withdraw the request if it is not taken within this many cycles (0: hold it until taken), as
+  // the lifecycle gate in front of the core port can; `withdrawn` then marks it.
+  int unsigned withdraw_after;
+  bit withdrawn;
+  // Present the request even when cfg.max_outstanding requests are in flight, to check that the
+  // subsystem then holds a_ready low (wtrc_handoffs).
+  bit present_when_full;
+  // Release a held d_ready (cfg.hold_d_ready) in the cycle this request is presented, so that a
+  // response and the next request meet in one cycle (wtrc_handoffs).
+  bit release_d_ready;
+  // Use `source` as set, waiting until no request in flight has it (toggle_sweeps).
+  bit use_fixed_source;
+
+  // ---- Driver state, for a test to wait on ----
+  bit presented;  // a_valid is up
+  bit accepted;   // taken (a_ready seen)
+
   // Response
   bit [31:0]               rdata;
   bit                      rtag;
@@ -29,6 +47,10 @@ class cheriot_mem_sys_core_item extends uvm_sequence_item;
   // Seen by the monitor at the request's handshake
   bit [top_pkg::TL_AIW-1:0] source;
   prim_mubi_pkg::mubi4_t    ena;
+
+  // Set by the driver when the response is in, or when a reset dropped the access (aborted).
+  bit                       done;
+  bit                       aborted;
 
   constraint opcode_c { opcode inside {tlul_pkg::Get, tlul_pkg::PutFullData,
                                        tlul_pkg::PutPartialData}; }
@@ -58,6 +80,7 @@ class cheriot_mem_sys_core_item extends uvm_sequence_item;
     `uvm_field_int (d_user,  UVM_DEFAULT)
     `uvm_field_int (source,  UVM_DEFAULT)
     `uvm_field_enum(prim_mubi_pkg::mubi4_t, ena, UVM_DEFAULT)
+    `uvm_field_int (aborted, UVM_DEFAULT)
   `uvm_object_utils_end
 
   `uvm_object_new
