@@ -47,6 +47,9 @@ set STORAGE_OUT_DEL_MAX 9
 # For Earlgrey-PROD, both sets of constraints (spec_constr "true" and "false") have been verified.
 # In the future, those can ideally be merged together.
 
+# TODO: Which ones do we want?
+set spec_constr false
+
 if { $synopsys_program_name eq "pt_shell" } {
     set out_val 0
 } else {
@@ -223,11 +226,12 @@ set_false_path -hold -from [get_clocks SPI_DEV_IN_CLK] \
                  [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
 # Remove scan paths for timing analysis
-set_sense -stop_propagation -clocks SPI_DEV_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
-set_false_path -from [get_clocks SPI_DEV_CSB_CLK] \
-    -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets -segments -of_objects \
-            [get_pins u_ast/u_scan_rst_n/in_i*]]]
+# TODO Those don't exist in the design
+# set_sense -stop_propagation -clocks SPI_DEV_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
+# set_false_path -from [get_clocks SPI_DEV_CSB_CLK] \
+#     -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
+#         [get_nets -segments -of_objects \
+#             [get_pins u_ast/u_scan_rst_n/in_i*]]]
 
 
 ############################
@@ -332,12 +336,13 @@ set_false_path -hold -from [get_clocks SPI_DEV_HC_IN_CLK] \
                [get_nets -segments -of_objects \
                  [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
+# TODO Those don't exist in the design
 # Remove scan paths for timing analysis
-set_sense -stop_propagation -clocks SPI_DEV_HC_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
-set_false_path -from [get_clocks SPI_DEV_HC_CSB_CLK] \
-    -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets -segments -of_objects \
-            [get_pins u_ast/u_scan_rst_n/in_i*]]]
+# set_sense -stop_propagation -clocks SPI_DEV_HC_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
+# set_false_path -from [get_clocks SPI_DEV_HC_CSB_CLK] \
+#     -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
+#         [get_nets -segments -of_objects \
+#             [get_pins u_ast/u_scan_rst_n/in_i*]]]
 
 # false path from spi_cmdparse to the ports on SPI_DEV_HC_CLK
 set_false_path -hold -from [get_clocks SPI_DEV_HC_IN_CLK] \
@@ -439,8 +444,8 @@ set_multicycle_path -hold -end 1 -from [get_ports ${TPM_CSB_PORT}] \
 # modes used for these constraints. However, it would be an okay outcome if the
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_TPM_CLK] \
-    -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
+  -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
+      [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 # Remove paths originating from flash logic. Entries are {launch clock, spi_device pin}.
 foreach {clk pin} {
@@ -480,7 +485,8 @@ set_false_path -hold -from [get_clocks SPI_TPM_IN_CLK] \
                  [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
 # Remove scan paths for timing analysis
-set_sense -stop_propagation -clocks SPI_TPM_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
+# TODO Those don't exist in the design
+# set_sense -stop_propagation -clocks SPI_TPM_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
 
 set_false_path -hold -from [get_clocks SPI_TPM_IN_CLK] \
     -to [get_clocks SPI_TPM_CLK] \
@@ -678,8 +684,8 @@ set_multicycle_path -hold -end -from [get_clocks SPI_DEV_SLOW_PASS_CSB_CLK] \
 # modes used for these constraints. However, it would be an okay outcome if the
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_DEV_SLOW_PASS_CLK] \
-    -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
+   -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
+       [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -700,12 +706,13 @@ set_false_path -hold -from [get_clocks SPI_DEV_SLOW_PASS_IN_CLK] \
                [get_nets -segments -of_objects \
                  [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
+# TODO Those don't exist in the design
 # Remove scan paths for timing analysis
-set_sense -stop_propagation -clocks SPI_DEV_SLOW_PASS_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
-set_false_path -from [get_clocks SPI_DEV_SLOW_PASS_CSB_CLK] \
-    -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets -segments -of_objects \
-            [get_pins u_ast/u_scan_rst_n/in_i*]]]
+# set_sense -stop_propagation -clocks SPI_DEV_SLOW_PASS_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
+# set_false_path -from [get_clocks SPI_DEV_SLOW_PASS_CSB_CLK] \
+#     -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
+#         [get_nets -segments -of_objects \
+#             [get_pins u_ast/u_scan_rst_n/in_i*]]]
 
 ##########################################
 # SPI DEV FAST clock Passthru Operation  #
@@ -847,8 +854,8 @@ set_multicycle_path -hold -end -from [get_clocks SPI_DEV_FAST_PASS_CSB_CLK] \
 # modes used for these constraints. However, it would be an okay outcome if the
 # filter result reached the gate before even the 7th clock edge got out.
 set_multicycle_path -hold -end 1 -from [get_clocks SPI_DEV_FAST_PASS_CLK] \
-    -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
+  -to [get_pins -leaf -filter "@pin_direction == in" -of_objects \
+      [get_nets ${SPI_DEVICE_INSTANCE}/u_passthrough/sck_gate_en]]
 
 ##
 # Remove hold analysis from the following paths to ports. Even though the pins
@@ -869,12 +876,13 @@ set_false_path -hold -from [get_clocks SPI_DEV_FAST_PASS_IN_CLK] \
                [get_nets -segments -of_objects \
                  [get_pins ${SPI_DEVICE_INSTANCE}/u_spi_tpm/miso_o]]]
 
+# TODO Those don't exist in the design
 # Remove scan paths for timing analysis
-set_sense -stop_propagation -clocks SPI_DEV_FAST_PASS_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
-set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CSB_CLK] \
-    -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
-        [get_nets -segments -of_objects \
-            [get_pins u_ast/u_scan_rst_n/in_i*]]]
+# set_sense -stop_propagation -clocks SPI_DEV_FAST_PASS_CLK [get_pins -leaf -filter "@pin_direction == in" -of_objects [get_nets -segments -of_objects [get_pins u_ast/u_scan_clk/in_i*]]]
+# set_false_path -from [get_clocks SPI_DEV_FAST_PASS_CSB_CLK] \
+#     -through [get_pins -leaf -filter "@pin_direction == in" -of_objects \
+#         [get_nets -segments -of_objects \
+#             [get_pins u_ast/u_scan_rst_n/in_i*]]]
 
 # Alex Williams SPI_TPM constraints
 set_false_path -from [get_clocks SPI_TPM_CLK] -through [get_pins -leaf -filter "@pin_direction == out" -of_objects [get_nets -segments -of_objects  [get_pins ${SPI_DEVICE_INSTANCE}/u_s2p/data_valid_o]]]
@@ -1066,7 +1074,8 @@ foreach clks {SPI_DEV_CSB_CLK SPI_DEV_*PASS_CSB_CLK} {
       ]
 }
 #leonids updated constraints probided by Alex do not prevent repot - Temp use of the next set_disable_clock_gating_check
-set_disable_clock_gating_check [get_cells -of_objects [gpo ${SPI_DEVICE_INSTANCE}/u_passthrough/passthrough_o_csb]]
+# TODO: What does `gpo` here refer to?
+# set_disable_clock_gating_check [get_cells -of_objects [gpo ${SPI_DEVICE_INSTANCE}/u_passthrough/passthrough_o_csb]]
 
 # SPI slew rate, drive strength and Schmitt trigger: set in earlgrey_asic_io.sdc (Pad attributes).
 

@@ -26,7 +26,7 @@ if {!$IS_CDC_RUN} {
   # sequential cells by the tool, hence stopping automatic propagation
   # of ideal network attributes. therefore, we go through the design and
   # declare all architectural CG outputs as ideal.
-  set_ideal_network [get_pins -hier u_clkgate/Q]
+  # set_ideal_network [get_pins -hierarchical u_clkgate/Q] # TODO: Doesn't exist in design
 }
 
 #####################
@@ -172,6 +172,7 @@ set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks AON_CLK]
 set JTAG_TCK_PERIOD [expr $JTAG_TCK_TARGET_PERIOD*$CLK_PERIOD_FACTOR]
 create_clock -name JTAG_TCK -period $JTAG_TCK_PERIOD [get_ports $JTAG_CLK_PIN] -add
 set_clock_uncertainty ${SETUP_CLOCK_UNCERTAINTY} [get_clocks JTAG_TCK]
+# TODO: Not supported by all tools
 set_propagated_clock JTAG_TCK
 
 set JTAG_LC_TCK_PATH ${PINMUX_INSTANCE}/u_pinmux_strap_sampling/u_pinmux_jtag_buf_lc/prim_clock_buf_tck/clk_o
