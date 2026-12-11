@@ -46,10 +46,14 @@ set_false_path -to [get_ports {IO* SPI_HOST_* SPI_DEV_*}] \
 set_false_path -to [get_ports IO*] -from [get_cells ${PINMUX_INSTANCE}/dio_pad_attr_q_reg*input_disable*]
 
 if { $synopsys_program_name  == "pt_shell" } {
-  set_max_delay 5 -from [get_pins ${USB_INSTANCE}/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx/u_*_flop/${FLOP_PATH}/Q] \
+  # The USB flops are addressed through the boundary pins of their prims, as in
+  # earlgrey_asic_clocks.sdc: the level below differs between the prim mappings, and a
+  # hierarchical pin is not a startpoint, hence -from USB_CLK -through the prim output.
+  set_max_delay 5 -from [get_clocks USB_CLK] \
+                  -through [get_pins ${USB_INSTANCE}/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx/u_*_flop/q_o*] \
                   -to   [get_ports USB_*] -probe
   set_max_delay 5 -from [get_ports USB_*] \
-                  -to   [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/gen_generic.u_impl_generic/u_sync_1/gen_generic.u_impl_generic/q_o*/clk] -probe
+                  -to   [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/u_sync_1/d_i*] -probe
   set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_pins ${SYSRST_CTRL_INSTANCE}/*] ${SYSRST_MAXDELAY} -probe
 }
 

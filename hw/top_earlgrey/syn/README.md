@@ -82,15 +82,19 @@ Watch out for the following points:
 
 ### What to Provide
 
-The following parameters depend on the technology.
-Those without a default must always be set.
+The following parameters depend on the technology:
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `FOUNDRY_ROOT` | none | Path to foundry root directory. If empty, the USB pad constraints are skipped, as they need a real pad library. Set by the dvsim flow. |
 | `BUF_CLK_PIN` | `CLK_PIN` if set, else `clk_o` | Output pin of the clock buffers (`prim_clock_buf`) on which the SPI device clocks are created |
-| `DRIVING_PAD`, `DRIVING_PAD_PIN` | none | Library cell and output pin that drive the chip inputs |
-| `LOAD_PAD_LIB`, `LOAD_PAD`, `LOAD_PAD_PIN` | none | Library, cell and input pin that load the chip outputs |
+| `pad_input_transition`, `pad_output_load` | 1.0, 10.0, unless the cells below are given | Input transition in ns and output load in pF of the chip ports. If set, they take precedence over the cells below. |
+| `input_driving_cell`, `input_driving_pin` | `DRIVING_PAD`, `DRIVING_PAD_PIN` if set | Library cell and output pin that drive the chip inputs |
+| `output_load_pin` | from `LOAD_PAD_LIB`, `LOAD_PAD`, `LOAD_PAD_PIN` if set | Input pin (`<library>/<cell>/<pin>`) that loads the chip outputs |
+| `i3c_bus_load` | 50.0 | Load of the I3C pads in pF, replaces the load above for them |
+| `PAD_MACRO_PATTERN` | `*.u_pad` | Name pattern of the pad cells, which must not be touched |
+| `USB_PAD_CONSTRAINTS` | 1 | Set to 0 to skip the USB pad constraints, which need a real pad library |
+| `USB_PAD_OE_PINS`, `USB_PAD_OUT_PINS`, `USB_PAD_IN_PINS` | see `chip_earlgrey_asic.sdc` | Output enable, output data and input data pins of the `USB_P` and `USB_N` pad cells. To change them, set all three and `USB_PAD_CONSTRAINTS`, otherwise they are overwritten. |
+| `USB_DIFF_RX_CONSTRAINTS` | 1 | Set to 0 if there is no real differential receiver behind `prim_usb_diff_rx` |
 
 If the flow preserves the hierarchy, `BUF_CLK_PIN` can be the port of the primitive (`clk_o`) instead of a pin of a technology cell.
 
@@ -114,11 +118,9 @@ The constraint set is not fully parametrized, yet.
 The following constraints refer to objects whose names depend on the technology primitives, or on how the tool names objects in the netlist.
 Check them against the netlist of your flow:
 
-- `earlgrey_asic_io.sdc`: name patterns of the pad and size-only cells.
+- `earlgrey_asic_io.sdc`: name pattern of the size-only cells.
   The pad attributes (slew rate, drive strength, Schmitt trigger) are pinned at the inputs of `prim_pad_wrapper`, independent of the pad cells.
   Their values must select a mode of the pad cells that is fast enough for each interface.
-- `earlgrey_asic_clocks.sdc`: pins of the USB pad cells and of the flops in `usbdev` that connect to them.
-- `earlgrey_asic_exceptions.sdc`: pins of the flops in `usbdev` (PrimeTime only).
 - `chip_earlgrey_asic_check_only.sdc`: data pins of the synchronizer flops.
 
 Some values depend on the package and the board instead of the technology.
