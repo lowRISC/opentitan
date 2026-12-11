@@ -528,6 +528,7 @@ impl Template {
         var_name: &str,
         expected_size: usize,
         field_name: &str,
+        require_byte_array: bool,
     ) -> Result<()> {
         let var_type = self.variables.get(var_name).with_context(|| {
             format!(
@@ -537,24 +538,30 @@ impl Template {
         })?;
 
         match var_type {
-            VariableType::Boolean => bail!(
-                "variable '{}' used in {} is a Boolean, but must be a ByteArray or Integer",
+            VariableType::ByteArray { .. } => {}
+            VariableType::Integer { .. } if !require_byte_array => {}
+            _ => bail!(
+                "variable '{}' used in {} has unsupported type {:?}, expected {}",
                 var_name,
-                field_name
+                field_name,
+                var_type,
+                if require_byte_array {
+                    "ByteArray"
+                } else {
+                    "ByteArray or Integer"
+                }
             ),
-            _ => {
-                let (min_size, max_size) = var_type.array_size();
-                ensure!(
-                    min_size == expected_size && max_size == expected_size,
-                    "variable '{}' used in {} must have exact-size {}, but has range [{}, {}]",
-                    var_name,
-                    field_name,
-                    expected_size,
-                    min_size,
-                    max_size
-                );
-            }
         }
+        let (min_size, max_size) = var_type.array_size();
+        ensure!(
+            min_size == expected_size && max_size == expected_size,
+            "variable '{}' used in {} must have exact-size {}, but has range [{}, {}]",
+            var_name,
+            field_name,
+            expected_size,
+            min_size,
+            max_size
+        );
         Ok(())
     }
 
@@ -569,6 +576,7 @@ impl Template {
                         &var.name,
                         expected_size,
                         "public key X coordinate",
+                        false,
                     )?;
                 }
                 if let Value::Variable(var) = &ec.public_key.y {
@@ -576,12 +584,13 @@ impl Template {
                         &var.name,
                         expected_size,
                         "public key Y coordinate",
+                        false,
                     )?;
                 }
             }
             SubjectPublicKeyInfo::Mldsa44(mldsa) => {
                 if let Value::Variable(var) = &mldsa.public_key {
-                    self.validate_variable_size(&var.name, 1312, "ML-DSA-44 public key")?;
+                    self.validate_variable_size(&var.name, 1312, "ML-DSA-44 public key", true)?;
                 } else if let Value::Literal(bytes) = &mldsa.public_key {
                     ensure!(
                         bytes.len() == 1312,
@@ -592,7 +601,7 @@ impl Template {
             }
             SubjectPublicKeyInfo::Mldsa65(mldsa) => {
                 if let Value::Variable(var) = &mldsa.public_key {
-                    self.validate_variable_size(&var.name, 1952, "ML-DSA-65 public key")?;
+                    self.validate_variable_size(&var.name, 1952, "ML-DSA-65 public key", true)?;
                 } else if let Value::Literal(bytes) = &mldsa.public_key {
                     ensure!(
                         bytes.len() == 1952,
@@ -603,7 +612,7 @@ impl Template {
             }
             SubjectPublicKeyInfo::Mldsa87(mldsa) => {
                 if let Value::Variable(var) = &mldsa.public_key {
-                    self.validate_variable_size(&var.name, 2592, "ML-DSA-87 public key")?;
+                    self.validate_variable_size(&var.name, 2592, "ML-DSA-87 public key", true)?;
                 } else if let Value::Literal(bytes) = &mldsa.public_key {
                     ensure!(
                         bytes.len() == 2592,
@@ -620,42 +629,40 @@ impl Template {
         match &self.certificate.signature {
             Signature::EcdsaWithSha256 { value } => {
                 if let Some(sig) = value {
-                    if let Value::Variable(var) = &sig.r {
-                        let var_type = self.variables.get(&var.name).with_context(|| {
-                            format!(
-                                "variable '{}' used in signature R is not declared",
-                                var.name
-                            )
-                        })?;
-                        let (_, max_size) = var_type.array_size();
-                        ensure!(
-                            max_size <= 32,
-                            "variable '{}' used in signature R must have max size <= 32, got {}",
-                            var.name,
-                            max_size
-                        );
-                    }
-                    if let Value::Variable(var) = &sig.s {
-                        let var_type = self.variables.get(&var.name).with_context(|| {
-                            format!(
-                                "variable '{}' used in signature S is not declared",
-                                var.name
-                            )
-                        })?;
-                        let (_, max_size) = var_type.array_size();
-                        ensure!(
-                            max_size <= 32,
-                            "variable '{}' used in signature S must have max size <= 32, got {}",
-                            var.name,
-                            max_size
-                        );
+                    for (coord, field_name) in [(&sig.r, "signature R"), (&sig.s, "signature S")] {
+                        if let Value::Variable(var) = coord {
+                            let var_type = self.variables.get(&var.name).with_context(|| {
+                                format!(
+                                    "variable '{}' used in {} is not declared",
+                                    var.name, field_name
+                                )
+                            })?;
+                            ensure!(
+                                matches!(
+                                    var_type,
+                                    VariableType::ByteArray { .. } | VariableType::Integer { .. }
+                                ),
+                                "variable '{}' used in {} has unsupported type {:?}, expected ByteArray or Integer",
+                                var.name,
+                                field_name,
+                                var_type
+                            );
+                            let (_, max_size) = var_type.array_size();
+                            ensure!(
+                                max_size <= 32,
+                                "variable '{}' used in {} must have max size <= 32, got {}",
+                                var.name,
+                                field_name,
+                                max_size
+                            );
+                        }
                     }
                 }
             }
             Signature::Mldsa44 { value } => {
                 if let Some(val) = value {
                     if let Value::Variable(var) = val {
-                        self.validate_variable_size(&var.name, 2420, "ML-DSA-44 signature")?;
+                        self.validate_variable_size(&var.name, 2420, "ML-DSA-44 signature", true)?;
                     } else if let Value::Literal(bytes) = val {
                         ensure!(
                             bytes.len() == 2420,
@@ -668,11 +675,11 @@ impl Template {
             Signature::Mldsa65 { value } => {
                 if let Some(val) = value {
                     if let Value::Variable(var) = val {
-                        self.validate_variable_size(&var.name, 3300, "ML-DSA-65 signature")?;
+                        self.validate_variable_size(&var.name, 3309, "ML-DSA-65 signature", true)?;
                     } else if let Value::Literal(bytes) = val {
                         ensure!(
-                            bytes.len() == 3300,
-                            "ML-DSA-65 literal signature must be 3300 bytes, got {}",
+                            bytes.len() == 3309,
+                            "ML-DSA-65 literal signature must be 3309 bytes, got {}",
                             bytes.len()
                         );
                     }
@@ -681,7 +688,7 @@ impl Template {
             Signature::Mldsa87 { value } => {
                 if let Some(val) = value {
                     if let Value::Variable(var) = val {
-                        self.validate_variable_size(&var.name, 4627, "ML-DSA-87 signature")?;
+                        self.validate_variable_size(&var.name, 4627, "ML-DSA-87 signature", true)?;
                     } else if let Value::Literal(bytes) = val {
                         ensure!(
                             bytes.len() == 4627,

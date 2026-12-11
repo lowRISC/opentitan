@@ -76,10 +76,10 @@ impl SubstValue {
             VariableType::Boolean => self.parse_as_boolean(),
         }?;
 
-        if var_type.use_msb_tweak() {
-            if let SubstValue::ByteArray(bytes) = parsed {
-                return Ok(SubstValue::TweakedByteArray(bytes));
-            }
+        if var_type.use_msb_tweak()
+            && let SubstValue::ByteArray(bytes) = parsed
+        {
+            return Ok(SubstValue::TweakedByteArray(bytes));
         }
         Ok(parsed)
     }
@@ -248,7 +248,7 @@ impl ConvertValue<Vec<u8>> for SubstValue {
             convert.is_none(),
             "substitution of a byte-array field with a byte-array value cannot specify a conversion"
         );
-        Ok(bytes.clone())
+        Ok(bytes)
     }
 
     fn unconvert(val: &Vec<u8>) -> Result<SubstValue> {
@@ -886,5 +886,38 @@ mod tests {
         assert_eq!(conv_none.unwrap(), b);
         assert!(conv_lowercase.is_err());
         assert!(conv_bigendian.is_err());
+    }
+
+    /// Test `tweak-msb: true` parsing and conversions (`TweakedByteArray`).
+    #[test]
+    fn tweak_msb_conversions() {
+        let raw = vec![0x01, 0x23, 0x45, 0x67];
+        let parsed = SubstValue::ByteArray(raw.clone())
+            .parse(&VariableType::ByteArray {
+                size: SizeRange::ExactSize(4),
+                tweak_msb: Some(true),
+            })
+            .unwrap();
+        assert_eq!(parsed, SubstValue::TweakedByteArray(raw.clone()));
+
+        // Byte-array and lowercase-hex string conversions preserve the untweaked MSB.
+        let as_bytes: Vec<u8> = parsed.convert(&None).unwrap();
+        assert_eq!(as_bytes, raw);
+        let as_hex: String = parsed.convert(&Some(Conversion::LowercaseHex)).unwrap();
+        assert_eq!(as_hex, "01234567");
+
+        // Integer conversions set bit 0x80 on the leading byte and reject LowercaseHex.
+        let expected_tweaked = BigUint::from_bytes_be(&[0x81, 0x23, 0x45, 0x67]);
+        let as_int_none: BigUint = parsed.convert(&None).unwrap();
+        let as_int_be: BigUint = parsed.convert(&Some(Conversion::BigEndian)).unwrap();
+        let as_int_hex: Result<BigUint> = parsed.convert(&Some(Conversion::LowercaseHex));
+        assert_eq!(as_int_none, expected_tweaked);
+        assert_eq!(as_int_be, expected_tweaked);
+        assert!(as_int_hex.is_err());
+
+        // Empty TweakedByteArray converts to zero without panicking.
+        let empty_tweaked = SubstValue::TweakedByteArray(vec![]);
+        let empty_int: BigUint = empty_tweaked.convert(&None).unwrap();
+        assert_eq!(empty_int, BigUint::from(0u32));
     }
 }
