@@ -152,6 +152,25 @@ cc_library(
 )
 
 cc_library(
+    name = "imm_cdi0_handoff",
+    srcs = ["imm_cdi0_handoff.c"],
+    hdrs = ["imm_cdi0_handoff.h"],
+    deps = [
+        "//sw/device/lib/base:macros",
+    ],
+    # This library provides a special symbol placed in the NOLOAD
+    # .imm_cdi0_handoff linker section.
+    alwayslink = True,
+)
+
+ld_library(
+    name = "imm_cdi0_handoff_sections",
+    includes = [
+        "imm_cdi0_handoff.ld",
+    ],
+)
+
+cc_library(
     name = "chip",
     hdrs = ["chip.h"],
     deps = ["//hw/top:top_lib"],
