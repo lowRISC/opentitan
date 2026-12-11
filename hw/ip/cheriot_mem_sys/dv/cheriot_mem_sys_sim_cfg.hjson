@@ -105,6 +105,13 @@
       reseed: 3
     }
     {
+      name: cheriot_mem_sys_bitmap_pipeline
+      uvm_test_seq: cheriot_mem_sys_bitmap_pipeline_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 3
+    }
+    {
       name: cheriot_mem_sys_mode_gating
       uvm_test_seq: cheriot_mem_sys_mode_gating_vseq
       build_mode: "cms_map"
@@ -487,6 +494,7 @@
         "cheriot_mem_sys_tag_clear_subword"
         "cheriot_mem_sys_cap_load_hint"
         "cheriot_mem_sys_access_check"
+        "cheriot_mem_sys_bitmap_pipeline"
         "cheriot_mem_sys_mode_gating"
         "cheriot_mem_sys_rmw_same_word"
         "cheriot_mem_sys_rmw_core_tbre_same_word"

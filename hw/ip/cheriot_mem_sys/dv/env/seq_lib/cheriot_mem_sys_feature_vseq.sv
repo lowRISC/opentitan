@@ -443,7 +443,8 @@ class cheriot_mem_sys_feature_vseq extends cheriot_mem_sys_base_vseq;
 
   protected task tl_host_access(tl_sequencer sqr, tlul_pkg::tl_a_op_e op, bit [31:0] addr,
                                 bit [1:0] size, bit [31:0] data, bit [3:0] mask,
-                                bit bad_cmd_intg, output tl_seq_item rsp, input int fixed_source = -1);
+                                bit bad_cmd_intg, output tl_seq_item rsp, input int fixed_source = -1,
+                                input bit instruction = 0);
     cheriot_mem_sys_tl_host_seq seq = cheriot_mem_sys_tl_host_seq::type_id::create("tl_host_seq");
     bit [3:0] m = (mask != 0) ? mask : cheriot_mem_sys_core_item::lanes(addr, size);
     if (fixed_source >= 0) begin
@@ -455,6 +456,7 @@ class cheriot_mem_sys_feature_vseq extends cheriot_mem_sys_base_vseq;
     seq.control_rand_size      = 1'b1;
     seq.control_rand_opcode    = 1'b1;
     `DV_CHECK_RANDOMIZE_WITH_FATAL(seq,
+        instr_type == (local::instruction ? prim_mubi_pkg::MuBi4True : prim_mubi_pkg::MuBi4False);
         addr   == local::addr;
         write  == (local::op != tlul_pkg::Get);
         opcode == local::op;

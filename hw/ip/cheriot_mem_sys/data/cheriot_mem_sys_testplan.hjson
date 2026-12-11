@@ -82,10 +82,12 @@
       name: access_check
       desc: '''
             The bitmap window and the core's TRVK port reach only the revocation bitmap, with
-            full-word, word-aligned Get and PutFullData. The tag regions are not mapped. No alert.
+            full-word, word-aligned Get and PutFullData. Check pipelined bitmap read data and source
+            IDs on each port, and the error data for rejected instruction and data reads.
+            The tag regions are not mapped. No alert.
             '''
       stage: V2
-      tests: ["cheriot_mem_sys_access_check"]
+      tests: ["cheriot_mem_sys_access_check", "cheriot_mem_sys_bitmap_pipeline"]
     }
     {
       name: mode_gating
