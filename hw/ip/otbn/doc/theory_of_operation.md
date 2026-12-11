@@ -362,12 +362,19 @@ This way, no alert is generated without setting an error code somewhere.
     <tr>
       <td><code>BAD_DATA_ADDR</code></td>
       <td>software</td>
-      <td>A data memory access occurred with an out of bounds or unaligned access.</td>
+      <td>
+        A data memory access occurred with an out of bounds or unaligned access.
+        Not raised if the address comes from <code>x1</code> while the call stack is empty, since the address is then undefined.
+        A <code>CALL_STACK</code> error is raised instead.
+      </td>
     </tr>
     <tr>
       <td><code>BAD_INSN_ADDR</code></td>
       <td>software</td>
-      <td>An instruction memory access occurred with an out of bounds or unaligned access.</td>
+      <td>
+        An instruction memory access occurred with an out of bounds or unaligned access.
+        Not raised if the current instruction causes another software error, since the next instruction is then not fetched.
+      </td>
     </tr>
     <tr>
       <td><code>CALL_STACK</code></td>
