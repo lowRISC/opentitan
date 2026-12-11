@@ -241,8 +241,10 @@ class OTBNState:
         return self.pc + 4
 
     def set_next_pc(self, next_pc: int) -> None:
-        '''Overwrite the next program counter, e.g. as result of a jump.'''
-        assert (self.is_pc_valid(next_pc))
+        '''Overwrite the next program counter, e.g. as result of a jump.
+
+        An invalid next_pc raises BAD_INSN_ADDR in post_insn.
+        '''
         self._pc_next_override = next_pc
 
     def edn_urnd_step(self, urnd_data: int) -> None:
@@ -593,14 +595,12 @@ class OTBNState:
             self.pending_halt = True
 
         # Check that the next PC is valid, but only if we're not stopping
-        # anyway. This handles the case where we have a straight-line
-        # instruction at the top of memory. Jumps and branches to invalid
-        # addresses are handled in the instruction definition.
+        # anyway. This covers straight-line instructions at the top of memory
+        # as well as jumps and branches to invalid addresses.
         #
-        # This check is squashed if we're already halting, which avoids a
-        # problem when you have an ECALL instruction at the top of memory (the
-        # next address is bogus, but we don't care because we're stopping
-        # anyway).
+        # This check is squashed if we're already halting, because the next
+        # instruction is then not fetched. This covers an ECALL at the top of
+        # memory and instructions that cause another error.
         if not self.is_pc_valid(self.get_next_pc()) and not self.pending_halt:
             self._err_bits |= ErrBits.BAD_INSN_ADDR
             self.pending_halt = True
