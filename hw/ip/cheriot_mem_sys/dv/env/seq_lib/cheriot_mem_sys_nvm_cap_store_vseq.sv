@@ -22,11 +22,9 @@ class cheriot_mem_sys_nvm_cap_store_vseq extends cheriot_mem_sys_feature_vseq;
   } bad_store_e;
 
   virtual task body();
-    bad_store_e bad_stores[] = '{PartialW0, HalfwordW0, W1Alone, LoadDuringW1};
     cheriot_on();
     directed_stores();
     random_stores();
-    foreach (bad_stores[i]) store_core_cannot_produce(bad_stores[i]);
   endtask
 
   // The answer to each word, and what each store does to the tag.
@@ -134,7 +132,12 @@ class cheriot_mem_sys_nvm_cap_store_vseq extends cheriot_mem_sys_feature_vseq;
         core_issue(core_item(tlul_pkg::PutFullData, g, .size(1), .data(w0), .tag(1)));
         core_access(it1);
       end
-      W1Alone: core_access(it1);
+      W1Alone: begin
+        core_access(it1);
+        `DV_CHECK_EQ(it1.err, 1, "unpaired upper word must be rejected")
+        core_load_cap(g, t);
+        `DV_CHECK_EQ(t, 1, "rejected upper word must preserve the existing tag")
+      end
       LoadDuringW1: begin
         // A verified capability store, the meta SRAM holding W1's tag write back for 100 cycles,
         // and a load of untagged memory presented right after W1 is taken: out of sequence, so
@@ -159,4 +162,17 @@ class cheriot_mem_sys_nvm_cap_store_vseq extends cheriot_mem_sys_feature_vseq;
     do_reset();
   endtask
 
+endclass
+
+// Register the ordering scenarios independently from NVM responder integrity and latency.
+// Each scenario checks the documented error response and the scoreboard checks the alert.
+class cheriot_mem_sys_nvm_order_vseq extends cheriot_mem_sys_nvm_cap_store_vseq;
+  `uvm_object_utils(cheriot_mem_sys_nvm_order_vseq)
+  `uvm_object_new
+
+  virtual task body();
+    bad_store_e bad_stores[] = '{PartialW0, HalfwordW0, W1Alone, LoadDuringW1};
+    cheriot_on();
+    foreach (bad_stores[i]) store_core_cannot_produce(bad_stores[i]);
+  endtask
 endclass

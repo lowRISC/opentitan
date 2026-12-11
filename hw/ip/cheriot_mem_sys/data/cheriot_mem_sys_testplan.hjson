@@ -137,7 +137,8 @@
             and after a successful compare.
             '''
       stage: V2
-      tests: ["cheriot_mem_sys_wtrc_handoffs", "cheriot_mem_sys_nvm_corners"]
+      tests: ["cheriot_mem_sys_wtrc_handoffs", "cheriot_mem_sys_nvm_corners",
+              "cheriot_mem_sys_nvm_order"]
     }
     {
       name: tbre_sweep

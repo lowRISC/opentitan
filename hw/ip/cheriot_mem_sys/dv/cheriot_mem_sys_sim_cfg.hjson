@@ -206,6 +206,12 @@
       reseed: 5
     }
     {
+      name: cheriot_mem_sys_nvm_order
+      uvm_test_seq: cheriot_mem_sys_nvm_order_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+    }
+    {
       name: cheriot_mem_sys_nvm_corners
       uvm_test_seq: cheriot_mem_sys_nvm_corners_vseq
       build_mode: "cms_map"
