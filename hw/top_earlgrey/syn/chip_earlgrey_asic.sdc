@@ -71,6 +71,16 @@ foreach {CHIP_SDC_PARAM CHIP_SDC_VALUE} {
   }
 }
 
+# Output pin of the clock buffers (prim_clock_buf), on which the SPI constraints create clocks.
+# CLK_PIN can be set in a technology-specific setup file.
+if {! [info exists BUF_CLK_PIN]} {
+  if {[info exists CLK_PIN]} {
+    set BUF_CLK_PIN ${CLK_PIN}
+  } else {
+    set BUF_CLK_PIN clk_o
+  }
+}
+
 #########
 # Files #
 #########
