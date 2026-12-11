@@ -1,0 +1,43 @@
+CAPI=2:
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+name: "lowrisc:dv:cheriot_mem_sys_core_agent:0.1"
+description: "The core on the CHERIoT memory subsystem's data port: TL-UL with the tag sideband"
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:dv:dv_utils
+      - lowrisc:tlul:headers
+      - lowrisc:prim:mubi_pkg
+    files:
+      - cheriot_mem_sys_core_if.sv
+      - cheriot_mem_sys_core_agent_pkg.sv
+      - cheriot_mem_sys_core_item.sv: {is_include_file: true}
+    file_type: systemVerilogSource
+
+  files_test:
+    files:
+      - cheriot_mem_sys_core_if_test.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
+  test:
+    filesets: [files_dv, files_test]
+    toplevel: cheriot_mem_sys_core_if_test
+    default_tool: xcelium
+    tools:
+      xcelium:
+        xrun_options:
+          - -64bit
+          - -uvmhome CDNS-1.2
+          - -timescale 1ns/1ps
+          - +define+UVM
+          - +define+XCELIUM
+          - +define+SIMULATION
+          - +define+UVM_NO_DEPRECATED
+          - +define+UVM_REGEX_NO_DPI
+          - -ALLOWREDEFINITION
