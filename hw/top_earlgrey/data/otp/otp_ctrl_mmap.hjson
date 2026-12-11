@@ -453,6 +453,28 @@
                     '''
                 }
                 {
+                   name: "CREATOR_SW_CFG_ROM_FEATURE_AB_EN",
+                   size: "4",
+                   desc: '''
+                   Generic ROM feature enablement flag. Feature A is controlled
+                   by bits [15:0] while Feature B is controlled by bits [31:16].
+                   Values of kHardenedBoolTrue enable the features, while all
+                   other values disable them. This is useful to de-risk bring-up
+                   and provisioning tests.
+                   '''
+                }
+                {
+                   name: "CREATOR_SW_CFG_ROM_FEATURE_CD_EN",
+                   size: "4",
+                   desc: '''
+                   Generic ROM feature enablement flag. Feature C is controlled
+                   by bits [15:0] while Feature D is controlled by bits [31:16].
+                   Values of kHardenedBoolTrue enable the features, while all
+                   other values disable them. This is useful to de-risk bring-up
+                   and provisioning tests.
+                   '''
+                }
+                {
                     name: "CREATOR_SW_CFG_IMMUTABLE_ROM_EXT_EN",
                     size: "4",
                     desc: '''
