@@ -22,12 +22,22 @@ inputs:
 runs:
   using: composite
   steps:
+    # Upstream Nix, at the version this release of the action bundles: 2.36.0
+    # for v32.1.0. It only changes when the action is bumped, and the action
+    # checks the installer's SHA-256 before running it.
+    #
+    # Not DeterminateSystems/nix-installer-action: since v3 its installer always
+    # installs Determinate Nix from a moving `stable` channel, and Determinate
+    # Nix 3.25.0 added a column to the store database's ValidPaths table that
+    # cache-nix-action's merge script doesn't handle, so every cache restore
+    # failed. cache-nix-action is written and tested against upstream Nix.
     - name: Install Nix
-      uses: DeterminateSystems/nix-installer-action@v16
+      uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       with:
         # `accept-flake-config` lets the flake's own nixConfig (the lowRISC
         # substituter + key, declared in flake.nix) apply without prompting.
-        extra-conf: |
+        # The action enables the nix-command and flakes features itself.
+        extra_nix_config: |
           accept-flake-config = true
           extra-substituters = https://nix-cache.lowrisc.org/public/
           extra-trusted-public-keys = nix-cache.lowrisc.org-public-1:O6JLD0yXzaJDPiQW1meVu32JIDViuaPtGDfjlOopU7o=
@@ -37,17 +47,15 @@ runs:
           http-connections = 50
           max-substitution-jobs = 32
 
-    # nix-installer-action installs whatever its `stable` channel currently
-    # points at, so the Nix version can change without any change in this
-    # repository. The cache holds a copy of the store database as well as the
-    # store paths, and cache-nix-action merges that copy into the database the
-    # fresh install created. The merge fails if the two Nix versions use
-    # different database schemas, so the cache key has to include the version.
+    # The cache holds a copy of the store database as well as the store paths,
+    # and cache-nix-action merges that copy into the database the fresh install
+    # created. The merge can fail if the two Nix versions use different
+    # database schemas, so the cache key includes the version.
     - name: Get the Nix version
       id: nix-version
       shell: bash
       run: |
-        # e.g. "nix (Determinate Nix 3.x.y) 2.x.y" -> "nix-Determinate-Nix-3.x.y-2.x.y"
+        # e.g. "nix (Nix) 2.36.0" -> "nix-Nix-2.36.0"
         version="$(nix --version | head -n1 | tr -cs 'A-Za-z0-9.' '-' | sed 's/-*$//')"
         echo "Nix version for the store cache key: $version"
         echo "version=$version" >> "$GITHUB_OUTPUT"
