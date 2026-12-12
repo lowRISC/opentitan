@@ -10,12 +10,12 @@
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/base/mock_abs_mmio.h"
 #include "sw/device/silicon_creator/lib/base/chip.h"
-#include "sw/device/silicon_creator/lib/base/mock_csr.h"
 #include "sw/device/silicon_creator/lib/drivers/mock_otp.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
 #include "hw/top/otp_ctrl_regs.h"
 #include "hw/top/pinmux_regs.h"
+#include "hw/top/rv_timer_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 namespace pinmux_unittest {
@@ -27,7 +27,6 @@ class PinmuxTest : public rom_test::RomTest {
   uint32_t base_ = TOP_EARLGREY_PINMUX_BASE_ADDR;
   rom_test::MockAbsMmio mmio_;
   rom_test::MockOtp otp_;
-  mock_csr::MockCsr csr_;
 };
 
 class InitTest : public PinmuxTest {
@@ -75,9 +74,9 @@ class InitTest : public PinmuxTest {
 };
 
 TEST_F(InitTest, PadAttrPropagationDelay) {
-  const uint64_t kCpuClockPeriodNs = 1'000'000'000 / kClockFreqCpuHz;
-  const uint64_t kCpuCyclesIn5Micros = 5000 / kCpuClockPeriodNs;
-  EXPECT_EQ(PINMUX_PAD_ATTR_PROP_CYCLES, kCpuCyclesIn5Micros);
+  const uint64_t kPeripheralCyclesIn20Micros =
+      (20 * kClockFreqPeripheralHz) / 1'000'000;
+  EXPECT_EQ(PINMUX_PAD_ATTR_PROP_CYCLES, kPeripheralCyclesIn20Micros);
 }
 
 TEST_F(InitTest, WithBootstrap) {
@@ -91,10 +90,23 @@ TEST_F(InitTest, WithBootstrap) {
                      {{PINMUX_MIO_PAD_ATTR_0_PULL_EN_0_BIT, 1}});
   EXPECT_ABS_WRITE32(RegPadAttr(kTopEarlgreyMuxedPadsIoc2),
                      {{PINMUX_MIO_PAD_ATTR_0_PULL_EN_0_BIT, 1}});
-  EXPECT_CSR_WRITE(CSR_REG_MCYCLE, 0);
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CTRL_REG_OFFSET,
+                     0);
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CFG0_REG_OFFSET,
+                     1u << RV_TIMER_CFG0_STEP_OFFSET);
+  EXPECT_ABS_WRITE32(
+      TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_TIMER_V_LOWER0_REG_OFFSET, 0);
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CTRL_REG_OFFSET,
+                     1u << RV_TIMER_CTRL_ACTIVE_0_BIT);
   for (size_t i = 0; i < 6; ++i) {
-    EXPECT_CSR_READ(CSR_REG_MCYCLE, i * 100);
+    EXPECT_ABS_READ32(
+        TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_TIMER_V_LOWER0_REG_OFFSET,
+        i * 100);
   }
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CTRL_REG_OFFSET,
+                     0);
+  EXPECT_ABS_WRITE32(
+      TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_TIMER_V_LOWER0_REG_OFFSET, 0);
   EXPECT_ABS_WRITE32(RegInSel(kTopEarlgreyPinmuxPeripheralInGpio1Gpio2),
                      kTopEarlgreyPinmuxInselIoc0)
   EXPECT_ABS_WRITE32(RegInSel(kTopEarlgreyPinmuxPeripheralInGpio1Gpio3),

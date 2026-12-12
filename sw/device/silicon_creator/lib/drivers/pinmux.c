@@ -5,7 +5,6 @@
 #include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 
 #include "sw/device/lib/base/abs_mmio.h"
-#include "sw/device/lib/base/csr.h"
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/silicon_creator/lib/base/chip.h"
@@ -14,6 +13,7 @@
 #include "hw/top/gpio_regs.h"
 #include "hw/top/otp_ctrl_regs.h"
 #include "hw/top/pinmux_regs.h"
+#include "hw/top/rv_timer_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 enum {
@@ -136,12 +136,25 @@ void pinmux_enable_pull(uint32_t pad, bool enable, bool up) {
  * pull-up/down values.
  */
 static void pinmux_prop_delay(void) {
-  // Wait for pull downs to propagate to the physical pads.
-  CSR_WRITE(CSR_REG_MCYCLE, 0);
-  uint32_t mcycle;
+  // Wait for pull-up/down changes to propagate to the physical pads using
+  // rv_timer (clocked by io_div4).
+  abs_mmio_write32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CTRL_REG_OFFSET,
+                   0);
+  abs_mmio_write32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CFG0_REG_OFFSET,
+                   1u << RV_TIMER_CFG0_STEP_OFFSET);
+  abs_mmio_write32(
+      TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_TIMER_V_LOWER0_REG_OFFSET, 0);
+  abs_mmio_write32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CTRL_REG_OFFSET,
+                   1u << RV_TIMER_CTRL_ACTIVE_0_BIT);
+  uint32_t ticks;
   do {
-    CSR_READ(CSR_REG_MCYCLE, &mcycle);
-  } while (mcycle < PINMUX_PAD_ATTR_PROP_CYCLES);
+    ticks = abs_mmio_read32(TOP_EARLGREY_RV_TIMER_BASE_ADDR +
+                            RV_TIMER_TIMER_V_LOWER0_REG_OFFSET);
+  } while (ticks < PINMUX_PAD_ATTR_PROP_CYCLES);
+  abs_mmio_write32(TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_CTRL_REG_OFFSET,
+                   0);
+  abs_mmio_write32(
+      TOP_EARLGREY_RV_TIMER_BASE_ADDR + RV_TIMER_TIMER_V_LOWER0_REG_OFFSET, 0);
 }
 
 /**

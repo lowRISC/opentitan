@@ -174,6 +174,7 @@ cc_library(
         "//hw/top:pwrmgr_c_regs",
         "//hw/top:rstmgr_c_regs",
         "//hw/top:rv_core_ibex_c_regs",
+        "//hw/top:rv_timer_c_regs",
         "//hw/top:sensor_ctrl_c_regs",
         "//hw/top:sram_ctrl_c_regs",
         "//hw/top:top_lib",
