@@ -170,6 +170,8 @@ After selecting the RRAM TAP, reset it through Test-Logic-Reset by holding TMS h
 Unlike the RISC-V TAP, the RRAM TAP is not cut off during a life cycle transition.
 It must not be used while a life cycle transition is in progress.
 
+When the RISC-V or DFT TAP is deselected, or its life cycle enable (`lc_hw_debug_en` or `lc_dft_en`) is no longer On, TMS and TDI drop to 0 in the clock cycle in which the `pinmux` sees the change, and TCK and TRST_N one clock cycle later: the TAP enables that gate TCK and TRST_N are registered, so that a change of the TAP straps cannot glitch them.
+
 Note that the tool-inserted DFT controller may assert the `dft_hold_tap_sel_i` during a test (e.g. boundary scan) in which case the `pinmux` will temporarily pause sampling of the TAP selection straps.
 
 It should be noted that the TAP straps are muxed with MIOs and that the pad attributes will take effect even in life cycles states that

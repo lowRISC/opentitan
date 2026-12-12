@@ -147,6 +147,8 @@ TAP strap 1 | TAP strap 0  | Life Cycle State         | Selected TAP
 1           | 0            | TEST_UNLOCKED*, RMA, DEV | RISC-V
 1           | 1            | TEST_UNLOCKED*, RMA      | DFT
 
+When the RISC-V or DFT TAP is deselected, or its life cycle enable (`lc_hw_debug_en` or `lc_dft_en`) is no longer On, TMS and TDI drop to 0 in the clock cycle in which the `pinmux` sees the change, and TCK and TRST_N one clock cycle later: the TAP enables that gate TCK and TRST_N are registered, so that a change of the TAP straps cannot glitch them.
+
 Note that the tool-inserted DFT controller may assert the `dft_hold_tap_sel_i` during a test (e.g. boundary scan) in which case the `pinmux` will temporarily pause sampling of the TAP selection straps.
 
 It should be noted that the TAP straps are muxed with MIOs and that the pad attributes will take effect even in life cycles states that
