@@ -222,9 +222,10 @@ static dif_result_t sha3_msg_start(dif_kmac_mode_sha3_t mode) {
   kmac_operation_state.squeezing = false;
   kmac_operation_state.append_d = false;
 
-  // Configure SHA-3 mode with the given strength.
+  // Configure SHA-3 mode with the given strength and disable KMAC mode.
   uint32_t cfg_reg =
       mmio_region_read32(kmac.base_addr, KMAC_CFG_SHADOWED_REG_OFFSET);
+  cfg_reg = bitfield_bit32_write(cfg_reg, KMAC_CFG_SHADOWED_KMAC_EN_BIT, false);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_KSTRENGTH_FIELD,
                                    kstrength);
   cfg_reg = bitfield_field32_write(cfg_reg, KMAC_CFG_SHADOWED_MODE_FIELD,
