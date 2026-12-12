@@ -336,7 +336,7 @@ class i2c_scoreboard extends cip_base_scoreboard #(
 
       "timing0": begin
         cov.thigh_cg.sample(`gmv(ral.timing0.thigh));
-        cov.tlow_cg.sample(`gmv(ral.timing0.thigh));
+        cov.tlow_cg.sample(`gmv(ral.timing0.tlow));
       end
       "timing1": begin
         cov.t_r_cg.sample(`gmv(ral.timing1.t_r));
@@ -409,7 +409,7 @@ class i2c_scoreboard extends cip_base_scoreboard #(
       "acqdata": begin
         cov.acq_fifo_cg.sample(.abyte(data[7:1]),
                                .rw_ack_nack(data[0]),
-                               .signal(data[9:8]));
+                               .signal(i2c_acq_byte_id_e'(data[10:8])));
       end
 
       "ovrd": begin
