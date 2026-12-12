@@ -10,7 +10,8 @@
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/dif/dif_flash_ctrl.h"
 
-#include "ast_regs.h"  // Generated.
+#include "ast_regs.h"       // Generated.
+#include "otp_ctrl_regs.h"  // Generated.
 
 typedef struct flash_info_field {
   uint32_t partition;
@@ -54,10 +55,15 @@ enum {
    * AST Calibration Data Start / Size - Bank 0, Page 0
    *
    * Number of AST calibration words that will be stored in flash / OTP.
+   *
+   * The data is copied to CREATOR_SW_CFG_AST_CFG as is, so its size is the
+   * size of that OTP item, not the size of the AST register map: the ROM
+   * reads the AST configuration from OTP and writes it to the AST registers
+   * (`ast_trim_apply()`), so the two need not match.
    */
   kFlashInfoFieldAstCalibrationDataStartOffset = 128,
   kFlashInfoAstCalibrationDataSizeInBytes =
-      AST_REGAL_REG_OFFSET + sizeof(uint32_t),
+      OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_SIZE,
   kFlashInfoAstCalibrationDataSizeIn32BitWords =
       kFlashInfoAstCalibrationDataSizeInBytes / sizeof(uint32_t),
 

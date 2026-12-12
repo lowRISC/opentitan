@@ -153,6 +153,21 @@ OT_WARN_UNUSED_RESULT
 static rom_error_t rom_init(void) {
   CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomInit, 1);
   sec_mmio_init();
+
+  // Apply the AST configuration from OTP as early as possible, before the
+  // clocks, sensors and flash that depend on it are used (UART, watchdog,
+  // sensor_ctrl, shutdown policy, flash_ctrl). `otp_read32()` needs
+  // `sec_mmio_init()` first. Writing REGAL at the end sets AST_INIT_DONE,
+  // which `ast_check()` below relies on. The trim registers are written
+  // through sec_mmio and checked with the other sec_mmio registers below.
+  // `ast_trim_apply()` also compares the applied fields with OTP and fails
+  // before writing REGAL if they differ.
+  if (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_INIT_EN_OFFSET) ==
+      kMultiBitBool4True) {
+    HARDENED_RETURN_IF_ERROR(ast_trim_apply());
+    SEC_MMIO_WRITE_INCREMENT(kAstSecMmioTrimApply);
+  }
+
   uint32_t reset_reasons = rstmgr_reason_get();
   reset_reason_check =
       reset_reasons ^

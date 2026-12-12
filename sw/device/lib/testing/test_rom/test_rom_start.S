@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "hw/top_earlgrey/ip/ast/data/ast_trim.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey_memory.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/multibits_asm.h"
@@ -13,6 +14,13 @@
 #include "otp_ctrl_regs.h"
 #include "sensor_ctrl_regs.h"
 #include "sram_ctrl_regs.h"
+
+// Tops that split the AST into several bus windows name the register window
+// TOP_EARLGREY_AST_CORE_BASE_ADDR; tops with a single window name it
+// TOP_EARLGREY_AST_BASE_ADDR.
+#ifndef TOP_EARLGREY_AST_CORE_BASE_ADDR
+#define TOP_EARLGREY_AST_CORE_BASE_ADDR TOP_EARLGREY_AST_BASE_ADDR
+#endif
 
 /**
  * Test ROM interrupt vectors.
@@ -154,33 +162,36 @@ _start:
   li   t1, MULTIBIT_ASM_BOOL4_TRUE
   bne  t0, t1, .L_ast_init_skip
 
-  // Copy the AST configuration from OTP.
-  li   a0, (TOP_EARLGREY_AST_BASE_ADDR)
-  li   a1, (TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET + 4)
-  li   a2, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
+  // As in the ROM, most of the AST configuration is applied from OTP by
+  // `ast_trim_apply()`, called from `rom_test_main()`, which also enables the
+  // jittery clock. Only the early fields of the AST configuration map
+  // (ast_trim.h) are applied here, because they must be in place before
+  // `entropy_src` is enabled below. See rom_start.S.
+#if AST_TRIM_EARLY_FIELD_COUNT != 2
+#error "test_rom_start.S applies exactly two early AST configuration fields"
+#endif
+  li   a0, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET + \
             OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET)
-  call crt_section_copy
+  lw   t0, (AST_TRIM_GROUP_VALID_WORD * 4)(a0)
+  srli t0, t0, AST_TRIM_EARLY_GROUP
+  andi t0, t0, 1
+  beqz t0, .L_ast_init_skip
 
-  // Wait for AST initialization to complete.
-  li   a0, TOP_EARLGREY_SENSOR_CTRL_AON_BASE_ADDR
-.L_ast_done_loop:
-  lw   t0, SENSOR_CTRL_STATUS_REG_OFFSET(a0)
-  srli t0, t0, SENSOR_CTRL_STATUS_AST_INIT_DONE_BIT // no-op as bit index is currently 0
-  andi t0, t0, 0x1
-  beqz t0, .L_ast_done_loop
-
-  // Enable jittery clock if not strictly disabled in OTP.
-  // Use hardcoded MULTIBIT_ASM_BOOL4_TRUE as the enable word to reduce all
-  // other possible OTP values to true.
-  li   a0, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
-            OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
-  lw   t0, OTP_CTRL_PARAM_CREATOR_SW_CFG_JITTER_EN_OFFSET(a0)
-  li   t1, MULTIBIT_ASM_BOOL4_FALSE
-  beq  t0, t1, .L_ast_init_skip
-  li   a0, TOP_EARLGREY_CLKMGR_AON_BASE_ADDR
-  li   t1, MULTIBIT_ASM_BOOL4_TRUE
-  sw   t1, CLKMGR_JITTER_ENABLE_REG_OFFSET(a0)
+  lw   t1, (AST_TRIM_EARLY_OTP_WORD * 4)(a0)
+  srli t2, t1, AST_TRIM_EARLY_F0_SRC_LSB
+  andi t2, t2, AST_TRIM_EARLY_F0_MASK
+  slli t2, t2, AST_TRIM_EARLY_F0_DST_LSB
+  srli t3, t1, AST_TRIM_EARLY_F1_SRC_LSB
+  andi t3, t3, AST_TRIM_EARLY_F1_MASK
+  slli t3, t3, AST_TRIM_EARLY_F1_DST_LSB
+  or   t2, t2, t3
+  li   a1, TOP_EARLGREY_AST_CORE_BASE_ADDR
+  lw   t3, (AST_TRIM_EARLY_REG_IDX * 4)(a1)
+  li   t4, AST_TRIM_EARLY_KEEP_MASK
+  and  t3, t3, t4
+  or   t3, t3, t2
+  sw   t3, (AST_TRIM_EARLY_REG_IDX * 4)(a1)
 
 .L_ast_init_skip:
   // The following sequence enables the minimum level of entropy required to

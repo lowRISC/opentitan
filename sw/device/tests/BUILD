@@ -1694,6 +1694,30 @@ opentitan_test(
 )
 
 opentitan_test(
+    name = "ast_trim_otp_test",
+    srcs = ["ast_trim_otp_test.c"],
+    # Relies on the OTP debug pattern preloaded by the DV environment, see
+    # `chip_sw_ast_cfg_otp_debug` in chip_sim_cfg.hjson.
+    exec_env = {
+        "//hw/top_earlgrey:sim_dv": None,
+    },
+    deps = [
+        "//hw/ip/otp_ctrl/data:otp_ctrl_c_regs",
+        "//hw/top_earlgrey/ip/ast/data:ast_trim",
+        "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+        "//sw/device/lib/base:abs_mmio",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:ast",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+    ],
+)
+
+opentitan_test(
     name = "example_test_from_rom",
     srcs = ["example_test_from_rom.c"],
     exec_env = {
