@@ -48,6 +48,10 @@ class keymgr_dpe_base_vseq extends cip_base_vseq #(
   rand bit const_decoy;
   rand bit const_decoy_ones;
 
+  // Sequencer used to start keymgr_dpe_base_seq in rand_inputs(), which is called from
+  // post_apply_reset().
+  local keymgr_dpe_sequencer m_sqr;
+
   constraint is_key_version_err_c {
     is_key_version_err == 0;
   }
@@ -73,10 +77,42 @@ class keymgr_dpe_base_vseq extends cip_base_vseq #(
 
   `uvm_object_new
 
+  // Sets m_sqr.
+  function void set_local_sqr();
+    // The keymgr_dpe_base_test::configure_sequence() calls p_sequencer.set_sequencer() which will
+    // set the keymgr_dpe_sequencer in keymgr_dpe_virtual_sequencer. Pass it down here to set m_sqr.
+    m_sqr = p_sequencer.get_sequencer();
+  endfunction
+
   // callback task before LC enables keymgr
   virtual task pre_start();
+    // Set the m_sqr first.
+    set_local_sqr();
+
+    // The chain of supplying the m_sqr handle here starts from the keymgr_dpe_agent::build_phase to
+    // keymgr_dpe_base_test::configure_sequence. Check that it exists.
+    if (m_sqr == null) `uvm_fatal("Null handle", "m_sqr not configured.")
+
     sema_update_control_csr = new(1);
     super.pre_start();
+  endtask
+
+  // Randomize keymgr_dpe_base_seq and start it on the agent sequencer, which drives the HW inputs
+  // to the DUT.
+  local task rand_inputs();
+    keymgr_dpe_base_seq seq = keymgr_dpe_base_seq::type_id::create("seq");
+
+    if (!seq.randomize()) `uvm_fatal("Randomization failed", "Failed to randomize seq!")
+
+    seq.start(m_sqr);
+  endtask
+
+  virtual task post_apply_reset(string reset_kind = "HARD");
+    super.post_apply_reset(reset_kind);
+
+    // The base class is done applying reset to the DUT at this point. Randomize the seq only once
+    // here after every reset, as the HW inputs it drives are quasi-static.
+    rand_inputs();
   endtask
 
   virtual task dut_init(string reset_kind = "HARD");

@@ -21,6 +21,7 @@ package keymgr_dpe_env_pkg;
   import keymgr_dpe_pkg::WideHwKeyWidth;
   import keymgr_dpe_pkg::SeedWidth;
   import keymgr_dpe_pkg::SwBindingWidth;
+  import keymgr_dpe_agent_pkg::*;
 
   // macro includes
   `include "uvm_macros.svh"
