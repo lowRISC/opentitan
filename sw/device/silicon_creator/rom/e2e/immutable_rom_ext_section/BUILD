@@ -241,6 +241,94 @@ IMMUTABLE_PARTITION_TEST_CASES = [
     for t in IMMUTABLE_PARTITION_TEST_CASES
 ]
 
+# Negative test cases that flip a single bit in the valid SHA-384 digest:
+# once in the upper 16 bytes (word 11, leaving the lower 32 bytes valid) and
+# once in the lower 32 bytes (word 0, leaving the upper 16 bytes valid).
+HASH_BITFLIP_TEST_CASES = [
+    {
+        "name": "exec_enabled_hash_invalid_upper_bitflip",
+        "bit": 383,
+    },
+    {
+        "name": "exec_enabled_hash_invalid_lower_bitflip",
+        "bit": 0,
+    },
+]
+
+py_binary(
+    name = "flip_otp_hash_bit",
+    testonly = True,
+    srcs = ["flip_otp_hash_bit.py"],
+    visibility = ["//visibility:private"],
+)
+
+[
+    genrule(
+        name = "otp_json_immutable_rom_ext_{}_{}".format(
+            t["name"],
+            s["name"],
+        ),
+        testonly = True,
+        srcs = [":otp_json_immutable_rom_ext_exec_enabled_hash_valid_{}".format(s["name"])],
+        outs = ["otp_json_immutable_rom_ext_{}_{}.json".format(
+            t["name"],
+            s["name"],
+        )],
+        cmd = "$(location :flip_otp_hash_bit) $< $@ {}".format(t["bit"]),
+        tools = [":flip_otp_hash_bit"],
+        visibility = ["//visibility:private"],
+    )
+    for s in ROM_EXT_SLOTS
+    for t in HASH_BITFLIP_TEST_CASES
+]
+
+[
+    otp_image(
+        name = "otp_img_immutable_rom_ext_{}_{}".format(
+            t["name"],
+            s["name"],
+        ),
+        testonly = True,
+        src = "//hw/top_earlgrey/data/otp:otp_json_prod",
+        overlays = STD_OTP_OVERLAYS + [
+            ":otp_json_immutable_rom_ext_{}_{}".format(
+                t["name"],
+                s["name"],
+            ),
+        ],
+        visibility = ["//visibility:private"],
+    )
+    for s in ROM_EXT_SLOTS
+    for t in HASH_BITFLIP_TEST_CASES
+]
+
+[
+    opentitan_test(
+        name = "immutable_section_{}_{}".format(
+            t["name"],
+            s["name"],
+        ),
+        exec_env = {
+            "//hw/top_earlgrey:fpga_cw340_sival": None,
+        },
+        fpga = fpga_params(
+            assemble = "{firmware}@{offset}",
+            binaries = {
+                ":immutable_rom_ext_section_test_{}".format(s["name"]): "firmware",
+            },
+            exit_failure = DEFAULT_TEST_SUCCESS_MSG,
+            exit_success = MSG_TEMPLATE_BFV.format(hex_digits(CONST.BFV.ROM.IMM_SECTION)),
+            offset = s["offset"],
+            otp = ":otp_img_immutable_rom_ext_{}_{}".format(
+                t["name"],
+                s["name"],
+            ),
+        ),
+    )
+    for s in ROM_EXT_SLOTS
+    for t in HASH_BITFLIP_TEST_CASES
+]
+
 test_suite(
     name = "immutable_rom_ext_section",
     tags = ["manual"],
@@ -250,7 +338,7 @@ test_suite(
             s["name"],
         )
         for s in ROM_EXT_SLOTS
-        for t in IMMUTABLE_PARTITION_TEST_CASES
+        for t in IMMUTABLE_PARTITION_TEST_CASES + HASH_BITFLIP_TEST_CASES
     ],
 )
 

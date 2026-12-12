@@ -8,6 +8,7 @@
 
 #include "sw/device/lib/arch/device.h"
 #include "sw/device/lib/base/macros.h"
+#include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/runtime/hart.h"
@@ -29,6 +30,8 @@ static alignas(uint32_t) const char kGettysburgPrelude[] =
 enum {
   kSha256BlockBits = 512,
   kSha256BlockBytes = kSha256BlockBits / 8,
+  kSha384BlockBits = 1024,
+  kSha384BlockBytes = kSha384BlockBits / 8,
   kGettysburgPreludeSize = sizeof(kGettysburgPrelude),
 };
 
@@ -58,6 +61,16 @@ static const uint32_t kGettysburgDigest[] = {
 static const char kGettysburgDigestBigEndian[] =
     "1e6fd4030f9034cd775708a396c324ed420ec587eb3dd433e29f6ac08b8cc7ba";
 
+// The following shell command produces the SHA-384 digest in natural
+// FIPS 180-4 big-endian byte order:
+//
+// $ echo -n "Four score and seven years ago our fathers brought forth on this \
+// continent, a new nation, conceived in Liberty, and dedicated to the \
+// proposition that all men are created equal." | sha384sum -
+static const char kGettysburgSha384DigestBigEndian[] =
+    "e374353ec80a030059ff409f94615e3a08d91c90b43efbd1"
+    "95875a2b1176711931527cfa83edf30384b22e3da6ca566d";
+
 /**
  * @brief Prints a single word comparison between a computed digest and the
  * expected digest.
@@ -68,7 +81,7 @@ static const char kGettysburgDigestBigEndian[] =
 static void print_digest_word_mismatch(int index, uint32_t computed_word,
                                        uint32_t expected_word) {
   LOG_INFO("word[%d] = 0x%08x, exp. digest word[%d] = 0x%08x", index,
-           computed_word, expected_word);
+           computed_word, index, expected_word);
 }
 
 rom_error_t hmac_sha256_test(void) {
@@ -334,6 +347,65 @@ rom_error_t hmac_save_restore_repeated_test(void) {
   return kErrorOk;
 }
 
+static rom_error_t verify_sha384_gettysburg_digest(
+    const hmac_sha384_digest_t *digest) {
+  uint32_t expected[kHmacSha384DigestNumWords];
+  if (!status_ok(hexstr_decode(&expected, sizeof(expected),
+                               kGettysburgSha384DigestBigEndian))) {
+    return kErrorUnknown;
+  }
+
+  const size_t len = ARRAYSIZE(digest->digest);
+  for (size_t i = 0; i < len; ++i) {
+    if (digest->digest[i] != expected[i]) {
+      print_digest_word_mismatch((int)i, digest->digest[i], expected[i]);
+      return kErrorUnknown;
+    }
+  }
+  return kErrorOk;
+}
+
+rom_error_t hmac_sha384_test(void) {
+  hmac_sha384_digest_t digest;
+  hmac_sha384(kGettysburgPrelude, sizeof(kGettysburgPrelude) - 1, &digest);
+  return verify_sha384_gettysburg_digest(&digest);
+}
+
+static_assert(sizeof(kGettysburgPrelude) - 1 > kSha384BlockBytes,
+              "Test assumes that the test message is longer than a SHA-384 "
+              "message block.");
+rom_error_t hmac_sha384_streaming_test(void) {
+  enum {
+    kFirstChunkWords = 16,
+    kFirstChunkBytes = kFirstChunkWords * sizeof(uint32_t),
+    kSecondChunkBytes = 70,
+  };
+  static_assert(
+      kFirstChunkBytes + kSecondChunkBytes > kSha384BlockBytes &&
+          kFirstChunkBytes + kSecondChunkBytes < sizeof(kGettysburgPrelude) - 1,
+      "Streaming chunks must cross a SHA-384 block boundary.");
+
+  uint32_t first_chunk[kFirstChunkWords];
+  memcpy(first_chunk, kGettysburgPrelude, sizeof(first_chunk));
+
+  hmac_sha384_digest_t digest;
+  hmac_sha384_init();
+  hmac_sha384_update_words(first_chunk, kFirstChunkWords);
+  hmac_sha384_update(kGettysburgPreludeUnaligned.payload + kFirstChunkBytes,
+                     kSecondChunkBytes);
+  hmac_sha384_update(
+      kGettysburgPrelude + kFirstChunkBytes + kSecondChunkBytes,
+      sizeof(kGettysburgPrelude) - 1 - kFirstChunkBytes - kSecondChunkBytes);
+  hmac_sha384_process();
+  hmac_sha384_final(&digest);
+  return verify_sha384_gettysburg_digest(&digest);
+}
+
+rom_error_t hmac_sha384_to_sha256_test(void) {
+  RETURN_IF_ERROR(hmac_sha384_test());
+  return hmac_sha256_test();
+}
+
 OTTF_DEFINE_TEST_CONFIG();
 
 bool test_main(void) {
@@ -348,5 +420,8 @@ bool test_main(void) {
   EXECUTE_TEST(result, hmac_bigendian_truncated_test);
   EXECUTE_TEST(result, hmac_save_restore_test);
   EXECUTE_TEST(result, hmac_save_restore_repeated_test);
+  EXECUTE_TEST(result, hmac_sha384_test);
+  EXECUTE_TEST(result, hmac_sha384_streaming_test);
+  EXECUTE_TEST(result, hmac_sha384_to_sha256_test);
   return status_ok(result);
 }

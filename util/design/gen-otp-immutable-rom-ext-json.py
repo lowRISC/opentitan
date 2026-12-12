@@ -66,7 +66,7 @@ class RomExtImmutableSectionOtpFields(ImmutableSectionProcessor):
         self.insert_key_value(_START_OFFSET_FIELD_NAME,
                               f"{hex(self.start_offset)}")
         self.insert_key_value(_SIZE_FIELD_NAME, f"{hex(self.size_in_bytes)}")
-        self.insert_key_value(_HASH_FIELD_NAME, f"0x{self.hash.hex()}")
+        self.insert_key_value(_HASH_FIELD_NAME, self.otp_hash_hex())
 
     def immutable_rom_ext_enable(self) -> bool:
         """Checks if immutable ROM extension is enabled.
