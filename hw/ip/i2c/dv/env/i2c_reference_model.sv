@@ -131,6 +131,8 @@ class i2c_reference_model extends uvm_component;
 
   bit [6:0] target_addr0;  // Target Address 0
   bit [6:0] target_addr1;  // Target Address 1
+  bit [6:0] target_mask0;  // Target Address Mask 0
+  bit [6:0] target_mask1;  // Target Address Mask 1
 
   `uvm_component_new
 
@@ -255,9 +257,11 @@ class i2c_reference_model extends uvm_component;
     case (csr.get_name())
 
       "target_id": begin
-        // Update the model's addresses
+        // Update the model's addresses and masks
         target_addr0 = get_field_val(ral.target_id.address0, data);
         target_addr1 = get_field_val(ral.target_id.address1, data);
+        target_mask0 = get_field_val(ral.target_id.mask0, data);
+        target_mask1 = get_field_val(ral.target_id.mask1, data);
         // If we write new addresses into the DUT, also update the agent's configuration
         // with the same value(s).
         // TODO(#23920) Remove knowledge of the DUT Addresses from the i2c_agent
@@ -274,11 +278,28 @@ class i2c_reference_model extends uvm_component;
       end
 
       "fifo_ctrl": begin
-        bit rxrst_val = get_field_val(ral.fifo_ctrl.rxrst, data);
+        bit fmtrst_val = get_field_val(ral.fifo_ctrl.fmtrst, data);
+        bit rxrst_val  = get_field_val(ral.fifo_ctrl.rxrst,  data);
+        bit acqrst_val = get_field_val(ral.fifo_ctrl.acqrst, data);
+        bit txrst_val  = get_field_val(ral.fifo_ctrl.txrst,  data);
+        if (fmtrst_val) begin
+          exp_controller_mode_txn_q = {};
+          prev_item = {};
+          exp_wr_item.clear_all();
+          exp_rd_item.clear_all();
+          rd_pending_q = {};
+        end
         if (rxrst_val) begin
           rd_pending_q = {};
           rd_pending_item.clear_all();
           exp_rd_item.clear_all();
+          rdata_cnt = 0;
+        end
+        if (acqrst_val) begin
+          acqdata_rd = {};
+        end
+        if (txrst_val) begin
+          txdata_wr = {};
         end
       end
 
@@ -697,7 +718,8 @@ class i2c_reference_model extends uvm_component;
 
 
   function bit is_target_addr(bit [6:0] addr);
-    return (addr == target_addr0 || addr == target_addr1);
+    return (((addr & target_mask0) == target_addr0 && target_mask0 != '0) ||
+            ((addr & target_mask1) == target_addr1 && target_mask1 != '0));
   endfunction
 
 
