@@ -4,15 +4,15 @@
 
 use anyhow::Result;
 use hex::FromHex;
+use num_bigint_dig::BigUint;
 use serde::{Deserialize, Serialize};
 use std::cmp::min;
 use std::time::Duration;
 
 use cryptotest_commands::commands::CryptotestCommand;
 use cryptotest_commands::rsa_commands::{
-    CryptotestRsaKeygen, CryptotestRsaKeygenAcvp, CryptotestRsaKeygenAcvpResp,
-    CryptotestRsaKeygenResp, CryptotestRsaSign, CryptotestRsaSignResp, CryptotestRsaVerify,
-    CryptotestRsaVerifyResp, RsaSubcommand,
+    CryptotestRsaKeygen, CryptotestRsaKeygenResp, CryptotestRsaSign, CryptotestRsaSignResp,
+    CryptotestRsaVerify, CryptotestRsaVerifyResp, RsaSubcommand,
 };
 
 use opentitanlib::console::spi::SpiConsoleDevice;
@@ -698,37 +698,106 @@ pub struct RsaKeyGenResultVectorSet {
     pub test_groups: Vec<RsaKeyGenResultGroup>,
 }
 
+fn biguint_gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
+    let zero = BigUint::from(0u32);
+    while b != zero {
+        let r = &a % &b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+fn biguint_to_fixed_be(val: &BigUint, len: usize) -> Result<Vec<u8>> {
+    let raw = val.to_bytes_be();
+    if raw.len() > len {
+        return Err(std::io::Error::other(format!(
+            "BigUint length {} exceeds expected {} bytes",
+            raw.len(),
+            len
+        ))
+        .into());
+    }
+    let mut out = vec![0u8; len];
+    out[len - raw.len()..].copy_from_slice(&raw);
+    Ok(out)
+}
+
+/// Recovers the unique RSA prime factors `(p, q)` from `(n, e, d)` using
+/// NIST SP 800-56B Rev 2, Appendix C.1, returning big-endian byte arrays of
+/// length `n_le.len() / 2` with `p >= q`.
+fn recover_rsa_primes(n_le: &[u8], e: u32, d_le: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
+    let n = BigUint::from_bytes_le(n_le);
+    let d = BigUint::from_bytes_le(d_le);
+    let zero = BigUint::from(0u32);
+    let one = BigUint::from(1u32);
+    let two = BigUint::from(2u32);
+    let n_minus_1 = &n - &one;
+
+    // k = e * d - 1 = 2^t * r with r odd.
+    let mut r = BigUint::from(e) * &d - &one;
+    let mut t = 0usize;
+    while (&r & &one) == zero {
+        r >>= 1;
+        t += 1;
+    }
+    if t == 0 {
+        return Err(std::io::Error::other("Invalid RSA key: e*d - 1 is odd").into());
+    }
+
+    for g_u32 in 2u32..1000u32 {
+        let g = BigUint::from(g_u32);
+        let mut x = g.modpow(&r, &n);
+        if x == one || x == n_minus_1 {
+            continue;
+        }
+        for _ in 0..t {
+            let y = x.modpow(&two, &n);
+            if y == one {
+                let p = biguint_gcd(&x - &one, n.clone());
+                if p > one && p < n {
+                    let q = &n / &p;
+                    if &p * &q == n {
+                        let prime_bytes = n_le.len() / 2;
+                        let (hi, lo) = if p >= q { (p, q) } else { (q, p) };
+                        return Ok((
+                            biguint_to_fixed_be(&hi, prime_bytes)?,
+                            biguint_to_fixed_be(&lo, prime_bytes)?,
+                        ));
+                    }
+                }
+                break;
+            }
+            if y == n_minus_1 {
+                break;
+            }
+            x = y;
+        }
+    }
+
+    Err(std::io::Error::other("Failed to recover RSA primes (p, q) from (n, e, d)").into())
+}
+
 fn run_rsa_keygen_acvp_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
     security_level: usize,
     tc: &RsaKeyGenTestCase,
 ) -> Result<RsaKeyGenResultCase> {
-    CryptotestCommand::Rsa.send(spi_console)?;
-    RsaSubcommand::RsaKeygenAcvp.send(spi_console)?;
+    // Use the approved `otcrypto_rsa_keygen` path (`RsaKeygen`) on device and
+    // recover the unique prime factors (p, q) from (n, e, d) on the host.
+    let (n_le, d_le, e) = run_rsa_keygen(timeout, spi_console, security_level, PADDING_PKCS)?;
+    let (p_be, q_be) = recover_rsa_primes(&n_le, e, &d_le)?;
 
-    CryptotestRsaKeygenAcvp { security_level }.send(spi_console)?;
-
-    let resp = CryptotestRsaKeygenAcvpResp::recv(spi_console, timeout, false, false)?;
-
-    let n_le = resp.n.as_slice()[..resp.n_len].to_vec();
-    let d_le = resp.d.as_slice()[..resp.d_len].to_vec();
-    let p_le = resp.p.as_slice()[..resp.p_len].to_vec();
-    let q_le = resp.q.as_slice()[..resp.q_len].to_vec();
-
-    // Convert from little-endian to big-endian hex for ACVP output.
+    // Convert n and d from little-endian to big-endian hex for ACVP output.
     let mut n_be = n_le;
     n_be.reverse();
     let mut d_be = d_le;
     d_be.reverse();
-    let mut p_be = p_le;
-    p_be.reverse();
-    let mut q_be = q_le;
-    q_be.reverse();
 
     Ok(RsaKeyGenResultCase {
         tc_id: tc.tc_id,
-        e: u32_to_be_hex(resp.e),
+        e: u32_to_be_hex(e),
         p: hex::encode_upper(&p_be),
         q: hex::encode_upper(&q_be),
         n: hex::encode_upper(&n_be),
