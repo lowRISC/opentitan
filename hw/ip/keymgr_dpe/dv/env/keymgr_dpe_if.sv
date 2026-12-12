@@ -15,15 +15,32 @@ interface keymgr_dpe_if(input clk, input rst_n);
   // Status can't be directly changed from SideLoadClear to SideLoadAvail.
   // When status is SideLoadClear due to SIDELOAD_CLEAR programmed, need to write CSR to 0 to reset
   // it so that status is changed to SideLoadNotAvail, then we may set it to SideLoadAvail again
-  lc_ctrl_pkg::lc_tx_t                                  keymgr_dpe_en;
-  lc_ctrl_pkg::lc_keymgr_div_t                          keymgr_dpe_div;
-  keymgr_dpe_pkg::keymgr_dpe_device_id_t                otp_device_id;
-  keymgr_dpe_pkg::keymgr_dpe_creator_root_key_t         creator_root_key;
-  keymgr_dpe_pkg::keymgr_dpe_creator_root_key_t         secondary_root_key;
-  keymgr_dpe_pkg::keymgr_dpe_creator_seed_t             creator_seed;
-  keymgr_dpe_pkg::keymgr_dpe_owner_seed_t               owner_seed;
-  keymgr_dpe_pkg::keymgr_dpe_field_entropy_t            field_entropy;
-  rom_ctrl_pkg::keymgr_data_t[NUM_ROM_DIGESTS-1:0] rom_digests;
+  wire lc_ctrl_pkg::lc_tx_t                             keymgr_dpe_en;
+  wire lc_ctrl_pkg::lc_keymgr_div_t                     keymgr_dpe_div;
+  wire keymgr_dpe_pkg::keymgr_dpe_device_id_t           otp_device_id;
+  wire keymgr_dpe_pkg::keymgr_dpe_creator_root_key_t    creator_root_key;
+  wire keymgr_dpe_pkg::keymgr_dpe_creator_root_key_t    secondary_root_key;
+  wire keymgr_dpe_pkg::keymgr_dpe_creator_seed_t        creator_seed;
+  wire keymgr_dpe_pkg::keymgr_dpe_owner_seed_t          owner_seed;
+  wire keymgr_dpe_pkg::keymgr_dpe_field_entropy_t       field_entropy;
+  wire rom_ctrl_pkg::keymgr_data_t[NUM_ROM_DIGESTS-1:0] rom_digests;
+
+  // TODO: Remove in a smoke test refactoring PR. This is a hacky way to wire up and use the
+  // keymgr_dpe_agent instead of driving the DUT inputs through the init() function.
+  lc_ctrl_pkg::lc_tx_t                             keymgr_dpe_en_int;
+  lc_ctrl_pkg::lc_keymgr_div_t                     keymgr_dpe_div_int;
+  keymgr_dpe_pkg::keymgr_dpe_device_id_t           otp_device_id_int;
+  keymgr_dpe_pkg::keymgr_dpe_creator_root_key_t    creator_root_key_int;
+  keymgr_dpe_pkg::keymgr_dpe_creator_root_key_t    secondary_root_key_int;
+  keymgr_dpe_pkg::keymgr_dpe_creator_seed_t        creator_seed_int;
+  keymgr_dpe_pkg::keymgr_dpe_owner_seed_t          owner_seed_int;
+  keymgr_dpe_pkg::keymgr_dpe_field_entropy_t       field_entropy_int;
+  rom_ctrl_pkg::keymgr_data_t[NUM_ROM_DIGESTS-1:0] rom_digests_int;
+
+  // TODO: Remove in a smoke test refactoring PR.
+  //
+  // If true, the inputs to the DUT are driven by keymgr_dpe_agent.
+  bit use_agent_if;
 
   keymgr_dpe_pkg::hw_key_req_t kmac_key;
   keymgr_dpe_pkg::hw_key_req_t aes_key;
@@ -131,6 +148,27 @@ interface keymgr_dpe_if(input clk, input rst_n);
   // (tracked in #32188).
   kmac_app_if u_otbn_app_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
 
+  // Used by keymgr_dpe_agent to drive the inputs to the keymgr_dpe DUT and monitor the inputs and
+  // sideload keys.
+  keymgr_dpe_agent_if u_agent_if (.clk_i(clk), .rst_ni(rst_n));
+
+  assign use_agent_if = u_agent_if.is_active;
+
+  // No agent drives u_otbn_app_if yet, so otbn_rsp would float. Tie it to its default value until
+  // the HKDF agent exists (#32188).
+  assign otbn_rsp = kmac_pkg::APP_RSP_DEFAULT;
+
+  assign keymgr_dpe_en      = (use_agent_if)? u_agent_if.lc_keymgr_en : keymgr_dpe_en_int;
+  assign keymgr_dpe_div     = (use_agent_if)? u_agent_if.lc_keymgr_div : keymgr_dpe_div_int;
+  assign creator_root_key   = (use_agent_if)? u_agent_if.creator_root_key : creator_root_key_int;
+  assign secondary_root_key = (use_agent_if)? u_agent_if.secondary_root_key :
+                                              secondary_root_key_int;
+  assign creator_seed       = (use_agent_if)? u_agent_if.creator_seed : creator_seed_int;
+  assign owner_seed         = (use_agent_if)? u_agent_if.owner_seed : owner_seed_int;
+  assign otp_device_id      = (use_agent_if)? u_agent_if.device_id : otp_device_id_int;
+  assign field_entropy      = (use_agent_if)? u_agent_if.field_entropy : field_entropy_int;
+  assign rom_digests        = (use_agent_if)? u_agent_if.rom_digest : rom_digests_int;
+
   task automatic init(bit rand_otp_key, bit invalid_otp_key, bit rand_secondary_root_key,
                       bit invalid_secondary_root_key, bit rand_field_entropy,
                       bit unprovisioned_field_entropy);
@@ -142,19 +180,19 @@ interface keymgr_dpe_if(input clk, input rst_n);
 
     // async delay as these signals are from different clock domain
     #($urandom_range(1000, 0) * 1ns);
-    keymgr_dpe_en = lc_ctrl_pkg::On;
-    keymgr_dpe_div = 64'h5CFBD765CE33F34E;
-    otp_device_id = 'hF0F0;
+    keymgr_dpe_en_int = lc_ctrl_pkg::On;
+    keymgr_dpe_div_int = 64'h5CFBD765CE33F34E;
+    otp_device_id_int = 'hF0F0;
     for (int i = 0; i < NUM_ROM_DIGESTS; ++i) begin
-      rom_digests[i].data = 256'hA20A046CF42E6EAC560A3F82BFA76285B5C1D4AEA7C915E49A32D1C89BE0F507;
-      rom_digests[i].valid = '1;
+      rom_digests_int[i].data = 256'hA20A046CF42E6EAC560A3F82BFA76285B5C1D4AEA7C915E49A32D1C89BE0F507;
+      rom_digests_int[i].valid = '1;
     end
     // Load the default value for all seed's
     local_creator_root_key = keymgr_dpe_pkg::KEYMGR_DPE_CREATOR_ROOT_KEY_DEFAULT;
     local_secondary_root_key = keymgr_dpe_pkg::KEYMGR_DPE_SECONDARY_ROOT_KEY_DEFAULT;
     local_field_entropy = keymgr_dpe_pkg::KEYMGR_DPE_FIELD_ENTROPY_DEFAULT;
-    creator_seed = keymgr_dpe_pkg::KEYMGR_DPE_CREATOR_SEED_DEFAULT;
-    owner_seed = keymgr_dpe_pkg::KEYMGR_DPE_OWNER_SEED_DEFAULT;
+    creator_seed_int = keymgr_dpe_pkg::KEYMGR_DPE_CREATOR_SEED_DEFAULT;
+    owner_seed_int = keymgr_dpe_pkg::KEYMGR_DPE_OWNER_SEED_DEFAULT;
     // If requested randomize the creator_root_key
     if (rand_otp_key) begin
       `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(local_creator_root_key,
@@ -168,7 +206,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
       local_creator_root_key.share0_valid = 0;
       local_creator_root_key.share1_valid = 0;
     end
-    creator_root_key = local_creator_root_key;
+    creator_root_key_int = local_creator_root_key;
 
     // If requested randomize the secondary_root_key
     local_secondary_root_key.share0_valid = 1'b1;
@@ -185,7 +223,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
       local_secondary_root_key.share0_valid = 0;
       local_secondary_root_key.share1_valid = 0;
     end
-    secondary_root_key = local_secondary_root_key;
+    secondary_root_key_int = local_secondary_root_key;
 
     // If requested randomize the field_entropy.
     if (rand_field_entropy) begin
@@ -197,12 +235,12 @@ interface keymgr_dpe_if(input clk, input rst_n);
     if (unprovisioned_field_entropy) begin
       local_field_entropy.secret_valid = 0;
     end
-    field_entropy = local_field_entropy;
+    field_entropy_int = local_field_entropy;
   endtask
 
   // reset local exp variables when reset is issued
   function automatic void reset();
-    keymgr_dpe_en = lc_ctrl_pkg::lc_tx_t'($urandom);
+    keymgr_dpe_en_int = lc_ctrl_pkg::lc_tx_t'($urandom);
     kmac_key_exp = '0;
     aes_key_exp  = '0;
     otbn_key_exp = '0;
@@ -225,7 +263,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
   function automatic void set_random_keymgr_dpe_div(bit is_invalid);
     `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(keymgr_dpe_div, !(keymgr_dpe_div inside {0, '1});, , msg_id)
     if (is_invalid) begin
-      keymgr_dpe_div = ($urandom & 1) ? '0 : '1;
+      keymgr_dpe_div_int = ($urandom & 1) ? '0 : '1;
     end
   endfunction
 
@@ -234,7 +272,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
   function automatic void set_random_otp_device_id(bit is_invalid);
     `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(otp_device_id, !(otp_device_id inside {0, '1});, , msg_id)
     if (is_invalid) begin
-      otp_device_id = ($urandom & 1) ? '0 : '1;
+      otp_device_id_int = ($urandom & 1) ? '0 : '1;
     end
   endfunction
 
@@ -243,11 +281,11 @@ interface keymgr_dpe_if(input clk, input rst_n);
   function automatic void set_random_rom_digest(int i, bit bad_data, bit bad_valid);
     bit [255:0] data;
     `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(data, !(data inside {0, '1});, , msg_id)
-    rom_digests[i].data = data;
+    rom_digests_int[i].data = data;
     if (bad_data) begin
-      rom_digests[i].data  = ($urandom & 1) ? '0 : '1;
+      rom_digests_int[i].data  = ($urandom & 1) ? '0 : '1;
     end
-    rom_digests[i].valid = !bad_valid;
+    rom_digests_int[i].valid = !bad_valid;
   endfunction
 
   // randomize lc and input data
