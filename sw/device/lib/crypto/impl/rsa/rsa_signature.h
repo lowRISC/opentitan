@@ -126,13 +126,14 @@ status_t rsa_signature_verify_start(rsa_size_t size,
  *
  * @param message_digest Message digest to verify the signature against.
  * @param padding_mode Signature padding mode.
+ * @param[out] num_words_out Optional inferred modulus length in 32-bit words.
  * @param[out] verification_result Whether verification succeeded or failed.
  * @return Result of the operation (OK or error).
  */
 OT_WARN_UNUSED_RESULT
 status_t rsa_signature_verify_finalize(
     const otcrypto_hash_digest_t message_digest,
-    const rsa_signature_padding_t padding_mode,
+    const rsa_signature_padding_t padding_mode, size_t *num_words_out,
     hardened_bool_t *verification_result);
 
 #ifdef __cplusplus
