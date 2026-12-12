@@ -41,6 +41,7 @@ rust_binary(
         "@crate_index//:hex",
         "@crate_index//:humantime",
         "@crate_index//:log",
+        "@crate_index//:num-bigint-dig",
         "@crate_index//:rand",
         "@crate_index//:rand_chacha",
         "@crate_index//:serde",
