@@ -133,7 +133,7 @@ In some use cases, it may be desirable for software to lock down the entropy con
 To lock the entropy configuration, software should:
 
 1. Ensure the proper configuration is set in  [`ENTROPY_CFG_SHADOWED`](registers.md#entropy_cfg_shadowed).
-   In particular, if software wants to prevent further reseed operations, [`ENTROPY_CFG_SHADOWED.edn_mode_refresh_threshold`](registers.md#entropy_cfg_shadowed--edn_mode_refresh_threshold) must be set to 0 to disable automatic reseed operations in EDN Mode and [`ENTROPY_CFG_SHADOWED.ignore_cmd_entropy_req`](registers.md#entropy_cfg_shadowed--ignore_cmd_entropy_req) must be set to 0 to ignore manual reseed requests in both EDN and Software Mode.
+   In particular, if software wants to prevent further reseed operations, [`ENTROPY_CFG_SHADOWED.edn_mode_refresh_threshold`](registers.md#entropy_cfg_shadowed--edn_mode_refresh_threshold) must be set to 0 to disable automatic reseed operations in EDN Mode and [`ENTROPY_CFG_SHADOWED.ignore_cmd_entropy_req`](registers.md#entropy_cfg_shadowed--ignore_cmd_entropy_req) must be set to 1 to ignore manual reseed requests in both EDN and Software Mode.
 2. Set the [`ENTROPY_CFG_LOCK`](registers.md#entropy_cfg_lock) register to 1.
 
 After that point, the entropy configuration is locked until the next reset.
