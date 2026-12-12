@@ -519,6 +519,8 @@ cc_library(
     hdrs = ["sram_ctrl_testutils.h"],
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
+        "//hw/top/dt",
+        "//sw/device/lib/arch:device",
         "//sw/device/lib/base:mmio",
         "//sw/device/lib/dif:sram_ctrl",
         "//sw/device/lib/runtime:ibex",

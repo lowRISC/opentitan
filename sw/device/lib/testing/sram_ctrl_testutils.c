@@ -4,6 +4,8 @@
 
 #include "sw/device/lib/testing/sram_ctrl_testutils.h"
 
+#include "hw/top/dt/sram_ctrl.h"
+#include "sw/device/lib/arch/device.h"
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/dif/dif_sram_ctrl.h"
 #include "sw/device/lib/runtime/ibex.h"
@@ -61,9 +63,23 @@ status_t sram_ctrl_testutils_scramble(const dif_sram_ctrl_t *sram_ctrl) {
 
 status_t sram_ctrl_testutils_wipe(const dif_sram_ctrl_t *sram_ctrl) {
   CHECK_DIF_OK(dif_sram_ctrl_wipe(sram_ctrl));
-  // The timeout calculation is the same as the scramble timeout.
-  uint32_t usec = (uint32_t)udiv64_slow(
-      1000000, udiv64_slow(kClockFreqCpuHz, 850, NULL) + 1, NULL);
+  // Poll with a timeout until the SRAM is wiped.
+  // A wipe writes one word per cycle to the SRAM.
+  // Since we do not know the size of the SRAM controlled by `sram_ctrl`,
+  // use the size of the largest SRAM on the system for calculating the
+  // timeout, and provide some margin.
+  uint32_t max_words = 0;
+  for (size_t i = 0; i < kDtSramCtrlCount; ++i) {
+    uint32_t words =
+        dt_sram_ctrl_memory_size((dt_sram_ctrl_t)i, kDtSramCtrlMemoryRam) /
+        sizeof(uint32_t);
+    max_words = MAX(max_words, words);
+  }
+  uint32_t usec = (uint32_t)udiv64_slow((uint64_t)max_words * 1000000,
+                                        kClockFreqPeripheralHz, NULL);
+  // Provide some margin.
+  usec *= 2;
+  usec += 10;
   LOG_INFO("Waiting for SRAM wipe to finish");
   IBEX_SPIN_FOR(check_finished(sram_ctrl, kDifSramCtrlStatusInitDone), usec);
   return OK_STATUS();
