@@ -8,6 +8,8 @@ interface keymgr_dpe_if(input clk, input rst_n);
   import uvm_pkg::*;
   import keymgr_dpe_env_pkg::*;
 
+  import cip_base_pkg::EDN_DATA_WIDTH;
+
   // Represents the keymgr_dpe sideload state for each sideload interface.
   //
   // The initial status is SideLoadNotAvail. After the sideload key is generated, it becomes
@@ -23,7 +25,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
   keymgr_dpe_pkg::keymgr_dpe_creator_seed_t             creator_seed;
   keymgr_dpe_pkg::keymgr_dpe_owner_seed_t               owner_seed;
   keymgr_dpe_pkg::keymgr_dpe_field_entropy_t            field_entropy;
-  rom_ctrl_pkg::keymgr_data_t[DvNumRomDigestInputs-1:0] rom_digests;
+  rom_ctrl_pkg::keymgr_data_t[NUM_ROM_DIGESTS-1:0] rom_digests;
 
   keymgr_dpe_pkg::hw_key_req_t kmac_key;
   keymgr_dpe_pkg::hw_key_req_t aes_key;
@@ -39,8 +41,12 @@ interface keymgr_dpe_if(input clk, input rst_n);
   wire kmac_pkg::app_req_t kmac_data_req;
   wire kmac_pkg::app_rsp_t kmac_data_rsp;
 
+  // Connect to the OTBN HKDF request/response interface.
+  wire kmac_pkg::app_req_t otbn_req;
+  wire kmac_pkg::app_rsp_t otbn_rsp;
+
   // connect EDN for assertion check
-  wire edn_clk, edn_rst_n, edn_req, edn_ack;
+  wire edn_req, edn_ack;
 
   // connect to PRNG to track PRNG updates for EDN assertion
   wire lfsr_en;
@@ -105,9 +111,27 @@ interface keymgr_dpe_if(input clk, input rst_n);
 
   int edn_tolerance_upd = 20;
 
+  // Instantiate the EDN clock/reset interface and the req/ack interface, and register them in the
+  // config DB.
+  `DV_EDN_IF_CONNECT
+
+  assign edn_req = edn_if[0].req;
+  assign edn_ack = edn_if[0].ack;
+
   // assigned from the keymgr_dpe.keymgr_dpe_ctrl.key_slots_q signal, which should hold the
   // current value of the keyslots in the dut.
-  keymgr_dpe_pkg::keymgr_dpe_slot_t [DvNumInstHwSlot-1:0] internal_key_slots;
+  keymgr_dpe_pkg::keymgr_dpe_slot_t [NUM_HW_SLOTS-1:0] internal_key_slots;
+
+  // KMAC app's req/rsp interface. The request carries the message used in the key derivation
+  // function by KMAC. The response carries the derived child key.
+  kmac_app_if u_kmac_app_if (.clk_i(clk), .rst_ni(rst_n), .req(kmac_data_req), .rsp(kmac_data_rsp));
+
+  // OTBN app's req/rsp interface. The request carries the message used in the HMAC-based key
+  // derivation function run by OTBN firmware. The response carries the derived child key.
+  //
+  // For now, instantiate the KMAC interface in place of the OTBN one until we get a new HKDF agent
+  // (tracked in #32188).
+  kmac_app_if u_otbn_app_if (.clk_i(clk), .rst_ni(rst_n), .req(otbn_req), .rsp(otbn_rsp));
 
   task automatic init(bit rand_otp_key, bit invalid_otp_key, bit rand_secondary_root_key,
                       bit invalid_secondary_root_key, bit rand_field_entropy,
@@ -123,7 +147,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
     keymgr_dpe_en = lc_ctrl_pkg::On;
     keymgr_dpe_div = 64'h5CFBD765CE33F34E;
     otp_device_id = 'hF0F0;
-    for (int i = 0; i < DvNumRomDigestInputs; ++i) begin
+    for (int i = 0; i < NUM_ROM_DIGESTS; ++i) begin
       rom_digests[i].data = 256'hA20A046CF42E6EAC560A3F82BFA76285B5C1D4AEA7C915E49A32D1C89BE0F507;
       rom_digests[i].valid = '1;
     end
@@ -234,14 +258,14 @@ interface keymgr_dpe_if(input clk, input rst_n);
     // as a set of flags / counters.
     bit bad_keymgr_dpe_div = 1'b0;
     bit bad_otp_device_id = 1'b0;
-    bit [DvNumRomDigestInputs-1:0] bad_rom_data = '0, bad_rom_valid = '0;
+    bit [NUM_ROM_DIGESTS-1:0] bad_rom_data = '0, bad_rom_valid = '0;
 
     repeat (num_invalid_input) begin
       randcase
         1: bad_keymgr_dpe_div = 1'b1;
         1: bad_otp_device_id = 1'b1;
-        1: bad_rom_data[$urandom % DvNumRomDigestInputs] = 1'b1;
-        1: bad_rom_valid[$urandom % DvNumRomDigestInputs] = 1'b1;
+        1: bad_rom_data[$urandom % NUM_ROM_DIGESTS] = 1'b1;
+        1: bad_rom_valid[$urandom % NUM_ROM_DIGESTS] = 1'b1;
       endcase
     end
 
@@ -262,7 +286,7 @@ interface keymgr_dpe_if(input clk, input rst_n);
 
       // rom_digests
       begin
-        for (int i = 0; i < DvNumRomDigestInputs; i++)
+        for (int i = 0; i < NUM_ROM_DIGESTS; i++)
           fork
             automatic int local_i = i;
             #($urandom_range(1000, 0) * 1ns);
@@ -510,9 +534,9 @@ interface keymgr_dpe_if(input clk, input rst_n);
         `DV_CHECK_STD_RANDOMIZE_FATAL(invalid_kmac_rsp, , msg_id)
         // set rsp_valid to 1, force the other fields to a random value to avoid X propagation
         invalid_kmac_rsp.rsp_valid = 1;
-        force tb.kmac_if.rsp = invalid_kmac_rsp;
+        force u_kmac_app_if.rsp = invalid_kmac_rsp;
         @(negedge clk);
-        release tb.kmac_if.rsp;
+        release u_kmac_app_if.rsp;
       end
       FaultSideloadNotConsistent: begin
         pre_sideload_valids = tb.dut.u_sideload_ctrl.valids;
