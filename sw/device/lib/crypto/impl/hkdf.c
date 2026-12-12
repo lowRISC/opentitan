@@ -66,6 +66,77 @@ static status_t digest_num_words_from_key_mode(otcrypto_key_mode_t key_mode,
   return OTCRYPTO_OK;
 }
 
+/**
+ * HMAC context cleanup guard.
+ */
+OT_USED static void hmac_ctx_shred(otcrypto_hmac_context_t *ctx) {
+  hardened_memshred(ctx->data, kOtcryptoHmacCtxStructWords);
+}
+
+/**
+ * Cleanup guard for one block buffer (tag, previous tag, mask or share).
+ */
+OT_USED static void key_block_shred(uint32_t (*block)[kHmacMaxDigestWords]) {
+  hardened_memshred(*block, kHmacMaxDigestWords);
+}
+
+/**
+ * Pseudo-random key blob cleanup guard.
+ */
+OT_USED static void prk_keyblob_shred(
+    uint32_t (*keyblob)[kHmacMaxDigestWords * 2]) {
+  hardened_memshred(*keyblob, kHmacMaxDigestWords * 2);
+}
+
+/**
+ * Unmasked input key cleanup guard.
+ */
+OT_USED static void ikm_shred(uint32_t (*ikm)[kHkdfMaxIkmWords]) {
+  hardened_memshred(*ikm, kHkdfMaxIkmWords);
+}
+
+/**
+ * Runs HKDF-Extract into a pseudo-random key (PRK) blob on the stack, then
+ * HKDF-Expand from it.
+ *
+ * Its cleanup guard wipes the PRK key blob before it returns. It is not
+ * inlined, so that the caller checks its status after the wipe.
+ *
+ * @param ikm Blinded input key material.
+ * @param salt Salt value.
+ * @param info Context-specific string.
+ * @param digest_bytelen Digest length in bytes, which is the PRK length.
+ * @param[out] okm Blinded output keying material.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_extract_expand(
+    const otcrypto_blinded_key_t *ikm, const otcrypto_const_byte_buf_t *salt,
+    const otcrypto_const_byte_buf_t *info, size_t digest_bytelen,
+    otcrypto_blinded_key_t *okm) {
+  // Construct a blinded key struct for the intermediate key.
+  otcrypto_key_config_t prk_config = {
+      .version = otcrypto_lib_version(),
+      .key_mode = ikm->config.key_mode,
+      .key_length = digest_bytelen,
+      .hw_backed = kHardenedBoolFalse,
+      .exportable = kHardenedBoolFalse,
+      .security_level = ikm->config.security_level,
+  };
+  size_t keyblob_wordlen = keyblob_num_words(prk_config);
+  uint32_t keyblob[kHmacMaxDigestWords * 2]
+      __attribute__((cleanup(prk_keyblob_shred)));
+  otcrypto_blinded_key_t prk = {
+      .config = prk_config,
+      .keyblob = keyblob,
+      .keyblob_length = keyblob_wordlen * sizeof(uint32_t),
+  };
+
+  // Call extract and expand.
+  HARDENED_TRY(otcrypto_hkdf_extract(ikm, salt, &prk));
+  HARDENED_TRY(otcrypto_hkdf_expand(&prk, info, okm));
+  return OTCRYPTO_OK;
+}
+
 otcrypto_status_t otcrypto_hkdf(const otcrypto_blinded_key_t *ikm,
                                 const otcrypto_const_byte_buf_t *salt,
                                 const otcrypto_const_byte_buf_t *info,
@@ -83,26 +154,7 @@ otcrypto_status_t otcrypto_hkdf(const otcrypto_blinded_key_t *ikm,
       digest_num_words_from_key_mode(ikm->config.key_mode, &digest_wordlen));
   size_t digest_bytelen = digest_wordlen * sizeof(uint32_t);
 
-  // Construct a blinded key struct for the intermediate key.
-  otcrypto_key_config_t prk_config = {
-      .version = otcrypto_lib_version(),
-      .key_mode = ikm->config.key_mode,
-      .key_length = digest_bytelen,
-      .hw_backed = kHardenedBoolFalse,
-      .exportable = kHardenedBoolFalse,
-      .security_level = ikm->config.security_level,
-  };
-  size_t keyblob_wordlen = keyblob_num_words(prk_config);
-  uint32_t keyblob[kHmacMaxDigestWords * 2];
-  otcrypto_blinded_key_t prk = {
-      .config = prk_config,
-      .keyblob = keyblob,
-      .keyblob_length = keyblob_wordlen * sizeof(uint32_t),
-  };
-
-  // Call extract and expand.
-  HARDENED_TRY(otcrypto_hkdf_extract(ikm, salt, &prk));
-  HARDENED_TRY(otcrypto_hkdf_expand(&prk, info, okm));
+  HARDENED_TRY(hkdf_extract_expand(ikm, salt, info, digest_bytelen, okm));
   otcrypto_cmvp_end_service();
   return OTCRYPTO_OK;
 }
@@ -145,6 +197,96 @@ static status_t hkdf_check_prk(size_t digest_words,
   // Ensure that the PRK is a symmetric key masked with XOR and is not supposed
   // to be hardware-backed.
   return keyblob_ensure_xor_masked(prk->config);
+}
+
+/**
+ * Computes HMAC(salt, IKM), the unmasked PRK.
+ *
+ * Its cleanup guard wipes the unmasked input key before it returns. It is not
+ * inlined, so that the caller checks its status after the wipe.
+ *
+ * @param ikm Blinded input key material.
+ * @param unmasked_ikm_wordlen Length of one IKM share in 32-bit words.
+ * @param salt_aligned_data Salt, zero-padded to whole words.
+ * @param salt_bytelen Salt length in bytes.
+ * @param salt_wordlen Salt length in 32-bit words.
+ * @param[out] tag Destination for the HMAC tag.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_extract_tag(
+    const otcrypto_blinded_key_t *ikm, size_t unmasked_ikm_wordlen,
+    const uint32_t *salt_aligned_data, size_t salt_bytelen, size_t salt_wordlen,
+    otcrypto_word32_buf_t *tag) {
+  // Unmask the input key.
+  uint32_t unmasked_ikm_data[kHkdfMaxIkmWords]
+      __attribute__((cleanup(ikm_shred)));
+  HARDENED_TRY(
+      keyblob_key_unmask(ikm, unmasked_ikm_wordlen, unmasked_ikm_data));
+  otcrypto_const_byte_buf_t unmasked_ikm = OTCRYPTO_MAKE_BUF(
+      otcrypto_const_byte_buf_t, (unsigned char *)unmasked_ikm_data,
+      ikm->config.key_length);
+
+  // Package the salt value in a blinded key, using an all-zero mask because
+  // the salt is not actually secret.
+  uint32_t salt_mask[kHkdfMaxSaltWords];
+  memset(salt_mask, 0, salt_wordlen * sizeof(uint32_t));
+  otcrypto_key_config_t salt_key_config = {
+      .version = otcrypto_lib_version(),
+      .key_mode = ikm->config.key_mode,
+      .key_length = salt_bytelen,
+      .hw_backed = kHardenedBoolFalse,
+      .exportable = kHardenedBoolFalse,
+      .security_level = ikm->config.security_level,
+  };
+  uint32_t salt_keyblob[keyblob_num_words(salt_key_config)];
+  HARDENED_TRY(keyblob_from_key_and_mask(salt_aligned_data, salt_mask,
+                                         salt_key_config, salt_keyblob));
+  otcrypto_blinded_key_t salt_key = {
+      .config = salt_key_config,
+      .keyblob = salt_keyblob,
+      .keyblob_length = sizeof(salt_keyblob),
+  };
+  salt_key.checksum = otcrypto_integrity_blinded_checksum(&salt_key);
+
+  // Call HMAC(salt, IKM).
+  HARDENED_TRY(otcrypto_hmac(&salt_key, &unmasked_ikm, tag));
+  return OTCRYPTO_OK;
+}
+
+/**
+ * Computes the PRK and writes it, masked, to the PRK key blob.
+ *
+ * Its cleanup guards wipe the tag and the mask before it returns. It is not
+ * inlined, so that the caller checks its status after the wipes.
+ *
+ * @param ikm Blinded input key material.
+ * @param unmasked_ikm_wordlen Length of one IKM share in 32-bit words.
+ * @param salt_aligned_data Salt, zero-padded to whole words.
+ * @param salt_bytelen Salt length in bytes.
+ * @param salt_wordlen Salt length in 32-bit words.
+ * @param digest_words Length of the hash digest in 32-bit words.
+ * @param[out] prk Pseudo-random key whose key blob receives the result.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_extract_prk(
+    const otcrypto_blinded_key_t *ikm, size_t unmasked_ikm_wordlen,
+    const uint32_t *salt_aligned_data, size_t salt_bytelen, size_t salt_wordlen,
+    size_t digest_words, otcrypto_blinded_key_t *prk) {
+  uint32_t tag_data[kHmacMaxDigestWords]
+      __attribute__((cleanup(key_block_shred)));
+  uint32_t prk_mask[kHmacMaxDigestWords]
+      __attribute__((cleanup(key_block_shred)));
+
+  otcrypto_word32_buf_t tag =
+      OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
+  HARDENED_TRY(hkdf_extract_tag(ikm, unmasked_ikm_wordlen, salt_aligned_data,
+                                salt_bytelen, salt_wordlen, &tag));
+
+  // Mask the PRK
+  hardened_memshred(prk_mask, digest_words);
+  HARDENED_TRY(
+      keyblob_from_key_and_mask(tag_data, prk_mask, prk->config, prk->keyblob));
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_hkdf_extract(const otcrypto_blinded_key_t *ikm,
@@ -205,61 +347,91 @@ otcrypto_status_t otcrypto_hkdf_extract(const otcrypto_blinded_key_t *ikm,
   // The extract stage uses `salt` as the key and the input key as the message.
   // We therefore need to unmask the key and package the salt in a blinded key
   // struct.
-
-  // Unmask the input key.
   size_t unmasked_ikm_wordlen = keyblob_share_num_words(ikm->config);
   if (unmasked_ikm_wordlen > kHkdfMaxIkmWords) {
     // COVERAGE (MISSING) Oversized IKM is not covered.
     return OTCRYPTO_BAD_ARGS;
   }
-  uint32_t unmasked_ikm_data[kHkdfMaxIkmWords];
-  HARDENED_TRY(
-      keyblob_key_unmask(ikm, unmasked_ikm_wordlen, unmasked_ikm_data));
-  otcrypto_const_byte_buf_t unmasked_ikm = OTCRYPTO_MAKE_BUF(
-      otcrypto_const_byte_buf_t, (unsigned char *)unmasked_ikm_data,
-      ikm->config.key_length);
-
-  // Package the salt value in a blinded key, using an all-zero mask because
-  // the salt is not actually secret.
-  uint32_t salt_mask[kHkdfMaxSaltWords];
-  memset(salt_mask, 0, salt_wordlen * sizeof(uint32_t));
-  otcrypto_key_config_t salt_key_config = {
-      .version = otcrypto_lib_version(),
-      .key_mode = ikm->config.key_mode,
-      .key_length = salt_bytelen,
-      .hw_backed = kHardenedBoolFalse,
-      .exportable = kHardenedBoolFalse,
-      .security_level = ikm->config.security_level,
-  };
-  uint32_t salt_keyblob[keyblob_num_words(salt_key_config)];
-  HARDENED_TRY(keyblob_from_key_and_mask(salt_aligned_data, salt_mask,
-                                         salt_key_config, salt_keyblob));
-  otcrypto_blinded_key_t salt_key = {
-      .config = salt_key_config,
-      .keyblob = salt_keyblob,
-      .keyblob_length = sizeof(salt_keyblob),
-  };
-  salt_key.checksum = otcrypto_integrity_blinded_checksum(&salt_key);
-
-  // Call HMAC(salt, IKM).
-  uint32_t tag_data[kHmacMaxDigestWords];
-  otcrypto_word32_buf_t tag =
-      OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
-  HARDENED_TRY(otcrypto_hmac(&salt_key, &unmasked_ikm, &tag));
-
-  // Mask the PRK
-  uint32_t prk_mask[kHmacMaxDigestWords];
-  hardened_memshred(prk_mask, digest_words);
-
-  HARDENED_TRY(
-      keyblob_from_key_and_mask(tag_data, prk_mask, prk->config, prk->keyblob));
-
-  // Wipe the sensitive buffers
-  hardened_memshred(unmasked_ikm_data, unmasked_ikm_wordlen);
-  hardened_memshred(tag_data, digest_words);
+  HARDENED_TRY(hkdf_extract_prk(ikm, unmasked_ikm_wordlen, salt_aligned_data,
+                                salt_bytelen, salt_wordlen, digest_words, prk));
 
   prk->checksum = otcrypto_integrity_blinded_checksum(prk);
   return otcrypto_eval_exit(OTCRYPTO_OK);
+}
+
+/**
+ * Computes the HKDF-Expand blocks T(1), T(2), ... and writes them, masked, to
+ * the derived key blob.
+ *
+ * Its cleanup guards wipe the HMAC context and the block buffers before it
+ * returns. It is not inlined, so that the caller checks its status after the
+ * wipes.
+ *
+ * @param prk Pseudo-random key.
+ * @param info Context and application-specific information.
+ * @param digest_words Length of the hash digest in 32-bit words.
+ * @param num_iterations Number of blocks.
+ * @param okm_wordlen Length of one derived key share in 32-bit words.
+ * @param[out] okm Derived key whose key blob receives the result.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_expand_blocks(
+    const otcrypto_blinded_key_t *prk, const otcrypto_const_byte_buf_t *info,
+    size_t digest_words, size_t num_iterations, size_t okm_wordlen,
+    otcrypto_blinded_key_t *okm) {
+  otcrypto_hmac_context_t ctx __attribute__((cleanup(hmac_ctx_shred)));
+
+  // Arrays to hold T(i) and per-iteration intermediates.
+  uint32_t prev_t[kHmacMaxDigestWords]
+      __attribute__((cleanup(key_block_shred)));
+  uint32_t tag_data[kHmacMaxDigestWords]
+      __attribute__((cleanup(key_block_shred)));
+  uint32_t mask_data[kHmacMaxDigestWords]
+      __attribute__((cleanup(key_block_shred)));
+  uint32_t share0_data[kHmacMaxDigestWords]
+      __attribute__((cleanup(key_block_shred)));
+
+  size_t words_written = 0;
+  for (size_t i = 0; i < num_iterations; i++) {
+    HARDENED_TRY(otcrypto_hmac_init(&ctx, prk));
+    if (launder32(i) != 0) {
+      otcrypto_const_byte_buf_t t_bytes =
+          OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, (unsigned char *)prev_t,
+                            digest_words * sizeof(uint32_t));
+      HARDENED_TRY(otcrypto_hmac_update(&ctx, &t_bytes));
+    }
+
+    HARDENED_TRY(otcrypto_hmac_update(&ctx, info));
+
+    uint8_t counter_val = (uint8_t)(i + 1);
+    otcrypto_const_byte_buf_t counter_buf =
+        OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, &counter_val, 1);
+    HARDENED_TRY(otcrypto_hmac_update(&ctx, &counter_buf));
+
+    otcrypto_word32_buf_t t_words =
+        OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
+    HARDENED_TRY(otcrypto_hmac_final(&ctx, &t_words));
+
+    memcpy(prev_t, tag_data, digest_words * sizeof(uint32_t));
+
+    size_t words_to_copy = digest_words;
+    if (words_written + digest_words > okm_wordlen) {
+      words_to_copy = okm_wordlen - words_written;
+    }
+
+    hardened_memshred(mask_data, words_to_copy);
+
+    HARDENED_TRY(hardened_xor(tag_data, mask_data, words_to_copy, share0_data));
+
+    HARDENED_TRY(keyblob_write_shares(share0_data, mask_data, words_written,
+                                      words_to_copy, okm->config,
+                                      okm->keyblob));
+
+    words_written += words_to_copy;
+  }
+  HARDENED_CHECK_EQ(words_written, okm_wordlen);
+  HARDENED_CHECK_GT(words_written, 0);
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otcrypto_hkdf_expand(const otcrypto_blinded_key_t *prk,
@@ -319,58 +491,8 @@ otcrypto_status_t otcrypto_hkdf_expand(const otcrypto_blinded_key_t *prk,
 
   // Repeatedly call HMAC to generate the derived key (see RFC 5869,
   // section 2.3).
-  size_t words_written = 0;
-
-  // Arrays to hold T(i) and per-iteration intermediates.
-  uint32_t prev_t[kHmacMaxDigestWords];
-  uint32_t tag_data[kHmacMaxDigestWords];
-  uint32_t share0_data[kHmacMaxDigestWords];
-
-  for (size_t i = 0; i < num_iterations; i++) {
-    otcrypto_hmac_context_t ctx;
-    HARDENED_TRY(otcrypto_hmac_init(&ctx, prk));
-    if (launder32(i) != 0) {
-      otcrypto_const_byte_buf_t t_bytes =
-          OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, (unsigned char *)prev_t,
-                            digest_words * sizeof(uint32_t));
-      HARDENED_TRY(otcrypto_hmac_update(&ctx, &t_bytes));
-    }
-
-    HARDENED_TRY(otcrypto_hmac_update(&ctx, info));
-
-    uint8_t counter_val = (uint8_t)(i + 1);
-    otcrypto_const_byte_buf_t counter_buf =
-        OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, &counter_val, 1);
-    HARDENED_TRY(otcrypto_hmac_update(&ctx, &counter_buf));
-
-    otcrypto_word32_buf_t t_words =
-        OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_data, digest_words);
-    HARDENED_TRY(otcrypto_hmac_final(&ctx, &t_words));
-
-    memcpy(prev_t, tag_data, digest_words * sizeof(uint32_t));
-
-    size_t words_to_copy = digest_words;
-    if (words_written + digest_words > okm_wordlen) {
-      words_to_copy = okm_wordlen - words_written;
-    }
-
-    uint32_t mask_data[kHmacMaxDigestWords];
-    hardened_memshred(mask_data, words_to_copy);
-
-    HARDENED_TRY(hardened_xor(tag_data, mask_data, words_to_copy, share0_data));
-
-    HARDENED_TRY(keyblob_write_shares(share0_data, mask_data, words_written,
-                                      words_to_copy, okm->config,
-                                      okm->keyblob));
-
-    words_written += words_to_copy;
-  }
-  HARDENED_CHECK_EQ(words_written, okm_wordlen);
-  HARDENED_CHECK_GT(words_written, 0);
-
-  hardened_memshred(prev_t, digest_words);
-  hardened_memshred(tag_data, digest_words);
-  hardened_memshred(share0_data, digest_words);
+  HARDENED_TRY(hkdf_expand_blocks(prk, info, digest_words, num_iterations,
+                                  okm_wordlen, okm));
 
   // Manually compute and assign the checksum
   okm->checksum = otcrypto_integrity_blinded_checksum(okm);
