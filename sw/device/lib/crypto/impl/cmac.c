@@ -94,6 +94,20 @@ OT_USED static void cmac_ctx_shred(cmac_ctx_t *ctx) {
 }
 
 /**
+ * AES block cleanup guard.
+ */
+OT_USED static void aes_block_shred(aes_block_t *block) {
+  hardened_memshred(block->data, kAesBlockNumWords);
+}
+
+/**
+ * Word buffer cleanup guard for one AES block.
+ */
+OT_USED static void block_words_shred(uint32_t (*block)[kAesBlockNumWords]) {
+  hardened_memshred(*block, kAesBlockNumWords);
+}
+
+/**
  * Checks for NULL pointers or invalid settings in the blinded key.
  */
 static status_t check_key(const otcrypto_blinded_key_t *key) {
@@ -197,10 +211,16 @@ static status_t cmac_key_construct(const otcrypto_blinded_key_t *key,
 
 /**
  * Subkey generation per NIST SP 800-38B.
+ *
+ * Its cleanup guards wipe the block buffers before it returns. It is not
+ * inlined, so that the caller checks its status after the wipes.
  */
-static status_t generate_subkey(const aes_block_t *in, aes_block_t *out) {
-  uint32_t in_buf[kAesBlockNumWords];
-  uint32_t out_buf[kAesBlockNumWords];
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t generate_subkey(
+    const aes_block_t *in, aes_block_t *out) {
+  uint32_t in_buf[kAesBlockNumWords]
+      __attribute__((cleanup(block_words_shred)));
+  uint32_t out_buf[kAesBlockNumWords]
+      __attribute__((cleanup(block_words_shred)));
 
   HARDENED_TRY(hardened_memcpy(in_buf, in->data, kAesBlockNumWords));
 
@@ -223,15 +243,21 @@ static status_t generate_subkey(const aes_block_t *in, aes_block_t *out) {
 }
 
 /**
- * Core init operation.
+ * Computes L, the encrypted zero block, and stores it as two shares.
+ *
+ * Returns the status of the share split unchecked, so that the caller checks
+ * it after the cleanup guard has wiped L. It is not inlined for the same
+ * reason.
+ *
+ * @param aes_key AES key.
+ * @param ctx CMAC context whose `k1` and `k2` receive the shares.
+ * @return Result of the operation.
  */
-static status_t cmac_init_core(cmac_ctx_t *ctx) {
-  aes_key_t aes_key;
-  HARDENED_TRY(build_aes_key(ctx, &aes_key));
-
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t cmac_l_shares(
+    const aes_key_t aes_key, cmac_ctx_t *ctx) {
   aes_block_t zero_iv = {0};
   aes_block_t zero_block = {0};
-  aes_block_t L;
+  aes_block_t L __attribute__((cleanup(aes_block_shred)));
 
   HARDENED_TRY(aes_encrypt_begin(aes_key, &zero_iv));
   HARDENED_TRY(aes_update(NULL, &zero_block));
@@ -239,9 +265,16 @@ static status_t cmac_init_core(cmac_ctx_t *ctx) {
   HARDENED_TRY(aes_end(NULL));
 
   hardened_memshred(ctx->k1.data, kAesBlockNumWords);
-  HARDENED_TRY(
-      hardened_xor(L.data, ctx->k1.data, kAesBlockNumWords, ctx->k2.data));
-  hardened_memshred(L.data, ARRAYSIZE(L.data));
+  return hardened_xor(L.data, ctx->k1.data, kAesBlockNumWords, ctx->k2.data);
+}
+
+/**
+ * Core init operation.
+ */
+static status_t cmac_init_core(cmac_ctx_t *ctx) {
+  aes_key_t aes_key;
+  HARDENED_TRY(build_aes_key(ctx, &aes_key));
+  HARDENED_TRY(cmac_l_shares(aes_key, ctx));
 
   size_t i;
   uint32_t *iv_words = ctx->iv.data;
@@ -251,6 +284,72 @@ static status_t cmac_init_core(cmac_ctx_t *ctx) {
   HARDENED_CHECK_EQ(i, kAesBlockNumWords);
   ctx->partial_block_len = 0;
 
+  return OTCRYPTO_OK;
+}
+
+/**
+ * Encrypts the full message blocks of an update, except the last block.
+ *
+ * Completes and encrypts the buffered partial block first if the message
+ * extends beyond it. Its cleanup guards wipe the block buffers before it
+ * returns. It is not inlined, so that the caller checks its status after the
+ * wipes.
+ *
+ * @param ctx CMAC context.
+ * @param input_message Input message.
+ * @param[out] consumed Bytes consumed from `input_message`. Unchanged on error.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t cmac_update_blocks(
+    cmac_ctx_t *ctx, const otcrypto_const_byte_buf_t *input_message,
+    size_t *consumed) {
+  aes_block_t block_in __attribute__((cleanup(aes_block_shred)));
+  aes_block_t block_out __attribute__((cleanup(aes_block_shred)));
+
+  size_t offset = 0;
+  uint8_t *partial_bytes = (uint8_t *)ctx->partial_block;
+
+  if (launder32(ctx->partial_block_len) > 0 &&
+      (launder32(input_message->len) >
+       kAesBlockNumBytes - ctx->partial_block_len)) {
+    HARDENED_CHECK_GT(ctx->partial_block_len, 0);
+    HARDENED_CHECK_GT(input_message->len,
+                      kAesBlockNumBytes - ctx->partial_block_len);
+
+    size_t copy_len = kAesBlockNumBytes - ctx->partial_block_len;
+    HARDENED_TRY(randomized_bytecopy(partial_bytes + ctx->partial_block_len,
+                                     input_message->data, copy_len));
+
+    HARDENED_TRY(
+        hardened_memcpy(block_in.data, ctx->partial_block, kAesBlockNumWords));
+
+    HARDENED_TRY(aes_update(NULL, &block_in));
+    HARDENED_TRY(aes_update(&block_out, NULL));
+
+    ctx->partial_block_len = 0;
+    offset += copy_len;
+  }
+
+  // Ensure input_message->len is not smaller than offset to prevent underflow
+  if (launder32(input_message->len) < launder32(offset)) {
+    // COVERAGE (FI CM) Unreachable unless fault injection corrupted offset or
+    // input_message->len.
+    return OTCRYPTO_FATAL_ERR;
+  }
+  HARDENED_CHECK_GE(input_message->len, offset);
+
+  while (launder32(input_message->len - offset) > kAesBlockNumBytes) {
+    HARDENED_CHECK_GT(input_message->len - offset, kAesBlockNumBytes);
+    HARDENED_TRY(randomized_bytecopy((uint8_t *)block_in.data,
+                                     input_message->data + offset,
+                                     kAesBlockNumBytes));
+
+    HARDENED_TRY(aes_update(NULL, &block_in));
+    HARDENED_TRY(aes_update(&block_out, NULL));
+    offset += kAesBlockNumBytes;
+  }
+  HARDENED_CHECK_LE(input_message->len - offset, kAesBlockNumBytes);
+  *consumed = offset;
   return OTCRYPTO_OK;
 }
 
@@ -273,51 +372,9 @@ static status_t cmac_update_core(
   HARDENED_TRY(aes_encrypt_begin(aes_key, &ctx->iv));
 
   size_t offset = 0;
+  HARDENED_TRY(cmac_update_blocks(ctx, input_message, &offset));
+
   uint8_t *partial_bytes = (uint8_t *)ctx->partial_block;
-
-  if (launder32(ctx->partial_block_len) > 0 &&
-      (launder32(input_message->len) >
-       kAesBlockNumBytes - ctx->partial_block_len)) {
-    HARDENED_CHECK_GT(ctx->partial_block_len, 0);
-    HARDENED_CHECK_GT(input_message->len,
-                      kAesBlockNumBytes - ctx->partial_block_len);
-
-    size_t copy_len = kAesBlockNumBytes - ctx->partial_block_len;
-    HARDENED_TRY(randomized_bytecopy(partial_bytes + ctx->partial_block_len,
-                                     input_message->data, copy_len));
-
-    aes_block_t block_in, block_out;
-    HARDENED_TRY(
-        hardened_memcpy(block_in.data, ctx->partial_block, kAesBlockNumWords));
-
-    HARDENED_TRY(aes_update(NULL, &block_in));
-    HARDENED_TRY(aes_update(&block_out, NULL));
-
-    ctx->partial_block_len = 0;
-    offset += copy_len;
-  }
-
-  // Ensure input_message->len is not smaller than offset to prevent underflow
-  if (launder32(input_message->len) < launder32(offset)) {
-    // COVERAGE (FI CM) Unreachable unless fault injection corrupted offset or
-    // input_message->len.
-    return OTCRYPTO_FATAL_ERR;
-  }
-  HARDENED_CHECK_GE(input_message->len, offset);
-
-  while (launder32(input_message->len - offset) > kAesBlockNumBytes) {
-    HARDENED_CHECK_GT(input_message->len - offset, kAesBlockNumBytes);
-    aes_block_t block_in, block_out;
-
-    HARDENED_TRY(randomized_bytecopy((uint8_t *)block_in.data,
-                                     input_message->data + offset,
-                                     kAesBlockNumBytes));
-
-    HARDENED_TRY(aes_update(NULL, &block_in));
-    HARDENED_TRY(aes_update(&block_out, NULL));
-    offset += kAesBlockNumBytes;
-  }
-
   size_t remaining = input_message->len - offset;
   if (launder32(remaining) > 0) {
     HARDENED_CHECK_GT(remaining, 0);
@@ -333,8 +390,13 @@ static status_t cmac_update_core(
 
 /**
  * Core final operation.
+ *
+ * Its cleanup guards wipe the block buffers and the subkey shares before it
+ * returns. It is not inlined, so that the caller checks its status after the
+ * wipes.
  */
-static status_t cmac_final_core(cmac_ctx_t *ctx, otcrypto_word32_buf_t *tag) {
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t cmac_final_core(
+    cmac_ctx_t *ctx, otcrypto_word32_buf_t *tag) {
   if (launder32(ctx->partial_block_len) > kAesBlockNumBytes) {
     return OTCRYPTO_BAD_ARGS;
   }
@@ -344,14 +406,16 @@ static status_t cmac_final_core(cmac_ctx_t *ctx, otcrypto_word32_buf_t *tag) {
   HARDENED_TRY(build_aes_key(ctx, &aes_key));
   HARDENED_TRY(aes_encrypt_begin(aes_key, &ctx->iv));
 
-  aes_block_t block_in, block_out;
+  aes_block_t block_in __attribute__((cleanup(aes_block_shred)));
+  aes_block_t block_out __attribute__((cleanup(aes_block_shred)));
 
-  uint32_t final_block_words[kAesBlockNumWords];
+  uint32_t final_block_words[kAesBlockNumWords]
+      __attribute__((cleanup(block_words_shred)));
   uint8_t *final_block = (uint8_t *)final_block_words;
   uint8_t *partial_bytes = (uint8_t *)ctx->partial_block;
 
-  aes_block_t subkey_share0;
-  aes_block_t subkey_share1;
+  aes_block_t subkey_share0 __attribute__((cleanup(aes_block_shred)));
+  aes_block_t subkey_share1 __attribute__((cleanup(aes_block_shred)));
   HARDENED_TRY(generate_subkey(&ctx->k1, &subkey_share0));
   HARDENED_TRY(generate_subkey(&ctx->k2, &subkey_share1));
 
@@ -451,7 +515,13 @@ otcrypto_status_t otcrypto_cmac(const otcrypto_blinded_key_t *key,
                       kOtcryptoKeySecurityLevelLow);
     HARDENED_TRY(cmac_init_core(&primary_ctx));
     HARDENED_TRY(cmac_update_core(&primary_ctx, input_message));
-    return otcrypto_eval_exit(cmac_final_core(&primary_ctx, tag));
+    // Errors go through the exit checks. Any other non-OK value is rejected.
+    status_t final_status = cmac_final_core(&primary_ctx, tag);
+    if ((int32_t)launder32(OT_UNSIGNED(final_status.value)) < 0) {
+      return otcrypto_eval_exit(final_status);
+    }
+    HARDENED_TRY(final_status);
+    return otcrypto_eval_exit(OTCRYPTO_OK);
 
   } else if (launder32(key->config.security_level) ==
              kOtcryptoKeySecurityLevelMedium) {
@@ -476,6 +546,7 @@ otcrypto_status_t otcrypto_cmac(const otcrypto_blinded_key_t *key,
     HARDENED_CHECK_EQ(
         hardened_memeq(&tag->data[0], &tag_redundant.data[0], tag->len),
         kHardenedBoolTrue);
+    hardened_memshred(tag_redundant_data, ARRAYSIZE(tag_redundant_data));
     return otcrypto_eval_exit(OTCRYPTO_OK);
 
   } else {
@@ -497,6 +568,7 @@ otcrypto_status_t otcrypto_cmac(const otcrypto_blinded_key_t *key,
     HARDENED_CHECK_EQ(
         hardened_memeq(&tag->data[0], &tag_redundant.data[0], tag->len),
         kHardenedBoolTrue);
+    hardened_memshred(tag_redundant_data, ARRAYSIZE(tag_redundant_data));
     return otcrypto_eval_exit(OTCRYPTO_OK);
   }
 
@@ -715,6 +787,7 @@ otcrypto_status_t otcrypto_cmac_final(otcrypto_cmac_context_t *const ctx,
 
   HARDENED_CHECK_EQ(hardened_memeq(tag->data, tag_redundant.data, tag->len),
                     kHardenedBoolTrue);
+  hardened_memshred(tag_redundant_data, ARRAYSIZE(tag_redundant_data));
   hardened_memshred(ctx->data, ARRAYSIZE(ctx->data));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
