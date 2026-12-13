@@ -340,9 +340,10 @@ def _get_iflow(program: OTBNProgram, graph: ControlGraph, start_pc: int,
     last_insn_used_constants, last_insn_iflow = _build_iflow_insn(
         last_insn, last_op_vals, section.end, constants)
 
-    # Update used constants to include last instruction
-    used_constants.update(
-        last_insn_iflow.sources_for_any(last_insn_used_constants))
+    # Update used constants to include last instruction. It uses the values
+    # from before the last instruction, so trace them back to the start of the
+    # section through the information flow of the preceding instructions.
+    used_constants.update(iflow.sources_for_any(last_insn_used_constants))
 
     # Update control_deps to include last instruction
     last_insn_control_deps = {
