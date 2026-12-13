@@ -14,7 +14,8 @@
   Reset Manager controls the on-chip reset.
   It receives one root power-on reset signal for each power domain from AST and feeds one reset signal for each on-chip reset domain to the OpenTitan hardware blocks.
   Resets can be requested by Power Manager, which internally arbitrates peripheral resets, e.g., from AON Timer and Alert Handler, RISC-V Debug Module, and to a limited extent by software.
-  Through always-on registers, software can get information on the reset cause, as well as alert and CPU status prior to a triggered reset (crash dump).
+  Through registers kept in the always-on power domain, software can get information on the reset cause.
+  Software can also get the alert and CPU status prior to a triggered reset (crash dump), which a deep sleep clears.
   To deter fault injection (FI) attacks, several countermeasures are implemented, including consistency checks of leaf resets and support for shadow resets.
   '''
   // Unique comportable IP identifier defined under KNOWN_CIP_IDS in the regtool.
@@ -273,8 +274,8 @@
       partition: "secondary",
       width:   "2"
       desc:    '''
-        Root power on reset signals from ast.
-        There is one root reset signal for each core power domain.
+        Secondary partition: from the AST, the POR of each power domain, indexed by DomainAonSel
+        and DomainMainSel.
       '''
     },
 
@@ -284,8 +285,9 @@
       act:     "rsp",
       partition: "secondary",
       desc:    '''
-         Reset request signals from power manager.
-         Power manager can request for specific domains of the lc/sys reset tree to assert.
+        Secondary partition: from the power manager, the requests of the life cycle and system
+        resets of each power domain, their cause and the hardware reset requests, and to it, the
+        state of the life cycle and system roots of each power domain.
       '''
     },
 
@@ -296,7 +298,7 @@
       partition: "primary",
       package: "rstmgr_pkg", // Origin package (only needs for the req)
       desc:    '''
-        Leaf resets fed to the system.
+        Primary partition: the Main variants of the resets that it outputs.
       '''
     },
 
@@ -307,7 +309,8 @@
       partition: "secondary",
       package: "rstmgr_pkg", // Origin package (only needs for the req)
       desc:    '''
-        Leaf resets fed to the system.
+        Secondary partition: the Aon variants of the resets, and the Main variants that it outputs
+        for modules in Aon.
       '''
     },
 
@@ -318,7 +321,7 @@
       partition: "primary",
       package: "rstmgr_pkg", // Origin package (only needs for the req)
       desc:    '''
-        Low-power-group outputs used by alert handler.
+        Primary partition: the reset asserted indications of the resets of both partitions.
       '''
     },
 
@@ -328,7 +331,8 @@
       act:     "rcv",
       package: "alert_handler_pkg",
       desc:    '''
-        Alert handler crash dump information.
+        Primary partition: from the alert handler, its crash dump information, which the primary
+        partition stores.
       '''
     },
 
@@ -338,7 +342,8 @@
       act:     "rcv",
       package: "rv_core_ibex_pkg",
       desc:    '''
-        Main processing element crash dump information.
+        Primary partition: from the main processing element, its crash dump information, which the
+        primary partition stores.
       '''
     },
 
@@ -349,7 +354,7 @@
       package: "prim_mubi_pkg",
       partition: "secondary",
       desc:    '''
-        Software requested system reset to pwrmgr.
+        Secondary partition: to the power manager, the software reset request of RESET_REQ.
       '''
     },
 
@@ -361,7 +366,11 @@
       act:       "req",
       package:   "rstmgr_pkg",
       partition: "secondary",
-      desc:      "Secondary-to-primary partition communication",
+      desc:      '''
+        Secondary partition: to the primary partition, the roots, the registers kept in Aon, the
+        dump captures, the record of ERR_CODE, the reset asserted indications of the secondary
+        partition, and the scan signals.
+      ''',
     },
     { struct:    "intraip_s2p",
       type:      "uni",
@@ -369,7 +378,10 @@
       act:       "rcv",
       package:   "rstmgr_pkg",
       partition: "primary",
-      desc:      "Secondary-to-primary partition communication",
+      desc:      '''
+        Primary partition: receives `intraip_s2p` from the secondary partition. See the `req` end of
+        `intraip_s2p` for its content.
+      ''',
     },
     { struct:    "intraip_p2s",
       type:      "uni",
@@ -377,7 +389,11 @@
       act:       "req",
       package:   "rstmgr_pkg",
       partition: "primary",
-      desc:      "Primary-to-secondary partition communication",
+      desc:      '''
+        Primary partition: to the secondary partition, the clocks, the software writes to the
+        registers kept in Aon, the errors of the primary partition, and the resets that cross to
+        Aon.
+      ''',
     },
     { struct:    "intraip_p2s",
       type:      "uni",
@@ -385,7 +401,10 @@
       act:       "rcv",
       package:   "rstmgr_pkg",
       partition: "secondary",
-      desc:      "Primary-to-secondary partition communication",
+      desc:      '''
+        Secondary partition: receives `intraip_p2s` from the primary partition. See the `req` end of
+        `intraip_p2s` for its content.
+      ''',
     },
 
     // Exported resets

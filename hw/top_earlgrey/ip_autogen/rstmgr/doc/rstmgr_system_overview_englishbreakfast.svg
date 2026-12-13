@@ -1,0 +1,245 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1000 1515" width="1000" height="1515">
+<defs>
+<pattern id="g_main" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c9daf8"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#6d9eeb"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_usb" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f4cccc"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io_div4" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#d9ead3"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_aon" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fce5cd"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="10" refY="5"
+        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker>
+<style>
+  text { font-family: "Open Sans", "DejaVu Sans", Arial, sans-serif; font-size: 18px;
+         fill: #000000; }
+  .mono { font-family: "Inconsolata", "DejaVu Sans Mono", "Courier New", monospace; }
+  .b { font-weight: bold; }
+  .c { text-anchor: middle; }
+  .e { text-anchor: end; }
+  .s { font-size: 15px; }
+  .t { font-size: 21px; }
+  .red { fill: #ff0000; font-weight: bold; font-size: 21px; }
+  .halo { stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+  .top { fill: #efefef; stroke: #000000; stroke-width: 1; }
+  .dom { fill: #d9d9d9; stroke: #000000; stroke-width: 1; }
+  .blk, .chip { stroke: #000000; stroke-width: 1; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1; }
+  .grp { stroke: #5e35b1; stroke-width: 2; }
+  .w { stroke: #000000; stroke-width: 1; fill: none; }
+  .case { stroke: #000000; stroke-width: 6; fill: none; stroke-linejoin: round; }
+  .clk { stroke-width: 4; fill: none; stroke-linejoin: round; }
+  .head { stroke: #000000; stroke-width: 1; stroke-linejoin: miter; }
+</style>
+</defs>
+<rect x="0" y="0" width="1000" height="1515" fill="#ffffff"/>
+<style>.dash { stroke-dasharray: 5 3; } .inset { fill: none; stroke: #000000; stroke-width: 1; }</style>
+<rect class="top" x="190" y="10" width="800" height="1495"/>
+<text class="mono b t" x="205" y="38">top_englishbreakfast</text>
+<rect class="dom" x="205" y="50" width="770" height="950"/>
+<text class="mono b t" x="220" y="78">englishbreakfast_pd_aon</text>
+<text class="red" x="220" y="104">Always-On Power Domain</text>
+<rect class="dom" x="205" y="1030" width="770" height="460"/>
+<text class="mono b t" x="220" y="1474">englishbreakfast_pd_main</text>
+<rect class="blk" x="235" y="130" width="720" height="100" fill="#fce5cd" rx="4"/>
+<text class="b" x="249" y="157">Reset Manager</text>
+<text class="s" x="249" y="179">secondary partition</text>
+<rect class="blk" x="235" y="600" width="720" height="100" fill="#d9ead3" rx="4"/>
+<text class="b" x="249" y="627">Reset Manager</text>
+<text class="s" x="249" y="649">primary partition</text>
+<path class="w" d="M391 230 L391 290" marker-end="url(#ah)"/>
+<rect class="grp" x="285" y="290" width="213" height="260" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="295" y="312">por</text>
+<rect class="chip" x="295" y="320" width="109" height="24" fill="#d9ead3" rx="3"/>
+<text class="mono c s" x="349" y="337">por_io_div4</text>
+<rect class="chip" x="410" y="320" width="74" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="447" y="337">por_aon</text>
+<rect class="chip dash" x="295" y="350" width="74" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="332" y="367">por_aon</text>
+<rect class="box" x="293" y="384" width="197" height="158"/>
+<text class="" x="303" y="408">pwrmgr</text>
+<rect class="chip" x="469" y="396" width="11" height="11" fill="#fce5cd"/>
+<rect class="chip" x="456" y="396" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="303" y="432">rstmgr secondary</text>
+<rect class="chip" x="469" y="444" width="11" height="11" fill="#fce5cd"/>
+<text class="" x="303" y="480">clkmgr primary</text>
+<rect class="chip dash" x="469" y="468" width="11" height="11" fill="#fce5cd"/>
+<text class="" x="303" y="504">clkmgr secondary</text>
+<rect class="chip" x="469" y="516" width="11" height="11" fill="#fce5cd"/>
+<path class="w" d="M620 230 L620 290" marker-end="url(#ah)"/>
+<rect class="grp" x="514" y="290" width="213" height="110" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="524" y="312">lc</text>
+<rect class="chip" x="524" y="320" width="100" height="24" fill="#d9ead3" rx="3"/>
+<text class="mono c s" x="574" y="337">lc_io_div4</text>
+<rect class="box" x="522" y="354" width="197" height="38"/>
+<text class="" x="532" y="378">pwrmgr</text>
+<rect class="chip" x="698" y="366" width="11" height="11" fill="#d9ead3"/>
+<path class="w" d="M848 230 L848 290" marker-end="url(#ah)"/>
+<rect class="grp" x="742" y="290" width="213" height="110" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="752" y="312">sys</text>
+<rect class="chip" x="752" y="320" width="109" height="24" fill="#d9ead3" rx="3"/>
+<text class="mono c s" x="806" y="337">sys_io_div4</text>
+<rect class="chip" x="867" y="320" width="74" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="904" y="337">sys_aon</text>
+<rect class="box" x="750" y="354" width="197" height="38"/>
+<text class="" x="760" y="378">aon_timer</text>
+<rect class="chip" x="926" y="366" width="11" height="11" fill="#fce5cd"/>
+<rect class="chip" x="913" y="366" width="11" height="11" fill="#d9ead3"/>
+<path class="w" d="M332 700 L332 760" marker-end="url(#ah)"/>
+<rect class="grp" x="220" y="760" width="224" height="218" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="230" y="782">por</text>
+<rect class="chip dash" x="230" y="790" width="40" height="24" fill="#c9daf8" rx="3"/>
+<text class="mono c s" x="250" y="807">por</text>
+<rect class="chip dash" x="276" y="790" width="66" height="24" fill="#6d9eeb" rx="3"/>
+<text class="mono c s" x="309" y="807">por_io</text>
+<rect class="chip dash" x="348" y="790" width="74" height="24" fill="#f4cccc" rx="3"/>
+<text class="mono c s" x="385" y="807">por_usb</text>
+<rect class="chip dash" x="230" y="820" width="109" height="24" fill="#d9ead3" rx="3"/>
+<text class="mono c s" x="284" y="837">por_io_div4</text>
+<rect class="chip dash" x="230" y="850" width="109" height="24" fill="#d9ead3" rx="3"/>
+<rect class="inset" x="233" y="853" width="103" height="18" rx="2"/>
+<text class="mono c s" x="284" y="867">por_io_div4</text>
+<rect class="box" x="228" y="884" width="208" height="86"/>
+<text class="" x="238" y="908">rstmgr primary</text>
+<rect class="chip dash" x="415" y="896" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="238" y="932">clkmgr primary</text>
+<rect class="chip dash" x="415" y="944" width="11" height="11" fill="#d9ead3"/>
+<rect class="inset" x="418" y="947" width="5" height="5"/>
+<rect class="chip dash" x="402" y="944" width="11" height="11" fill="#d9ead3"/>
+<rect class="chip dash" x="389" y="944" width="11" height="11" fill="#f4cccc"/>
+<rect class="chip dash" x="376" y="944" width="11" height="11" fill="#6d9eeb"/>
+<rect class="chip dash" x="363" y="944" width="11" height="11" fill="#c9daf8"/>
+<path class="w" d="M450 700 L450 1041 L332 1041 L332 1055" marker-end="url(#ah)"/>
+<rect class="grp" x="220" y="1055" width="224" height="278" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="230" y="1077">lc</text>
+<rect class="chip" x="230" y="1085" width="31" height="24" fill="#c9daf8" rx="3"/>
+<text class="mono c s" x="245" y="1102">lc</text>
+<rect class="chip" x="267" y="1085" width="31" height="24" fill="#c9daf8" rx="3"/>
+<rect class="inset" x="270" y="1088" width="25" height="18" rx="2"/>
+<text class="mono c s" x="282" y="1102">lc</text>
+<rect class="chip" x="304" y="1085" width="100" height="24" fill="#d9ead3" rx="3"/>
+<text class="mono c s" x="354" y="1102">lc_io_div4</text>
+<rect class="box" x="228" y="1119" width="208" height="206"/>
+<text class="" x="238" y="1143">pinmux primary</text>
+<rect class="chip" x="415" y="1131" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="238" y="1167">pinmux secondary</text>
+<rect class="chip" x="415" y="1155" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="238" y="1191">Ibex</text>
+<rect class="chip" x="415" y="1179" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="238" y="1215">SRAMs</text>
+<rect class="chip" x="415" y="1203" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="238" y="1239">flash</text>
+<rect class="chip" x="415" y="1227" width="11" height="11" fill="#d9ead3"/>
+<rect class="chip" x="402" y="1227" width="11" height="11" fill="#c9daf8"/>
+<rect class="inset" x="405" y="1230" width="5" height="5"/>
+<rect class="chip" x="389" y="1227" width="11" height="11" fill="#c9daf8"/>
+<text class="" x="238" y="1263">UART0</text>
+<rect class="chip" x="415" y="1251" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="238" y="1287">UART1</text>
+<rect class="chip" x="415" y="1275" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="238" y="1311">AST</text>
+<rect class="chip" x="415" y="1299" width="11" height="11" fill="#d9ead3"/>
+<path class="w" d="M582 700 L582 760" marker-end="url(#ah)"/>
+<rect class="grp" x="470" y="760" width="224" height="110" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="480" y="782">lc</text>
+<rect class="chip dash" x="480" y="790" width="100" height="24" fill="#d9ead3" rx="3"/>
+<text class="mono c s" x="530" y="807">lc_io_div4</text>
+<rect class="box" x="478" y="824" width="208" height="38"/>
+<text class="" x="488" y="848">rstmgr primary</text>
+<rect class="chip dash" x="665" y="836" width="11" height="11" fill="#d9ead3"/>
+<path class="w" d="M700 700 L700 1041 L582 1041 L582 1055" marker-end="url(#ah)"/>
+<rect class="grp" x="470" y="1055" width="224" height="380" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="480" y="1077">sys</text>
+<rect class="chip" x="480" y="1085" width="40" height="24" fill="#c9daf8" rx="3"/>
+<text class="mono c s" x="500" y="1102">sys</text>
+<rect class="chip" x="526" y="1085" width="40" height="24" fill="#c9daf8" rx="3"/>
+<rect class="inset" x="529" y="1088" width="34" height="18" rx="2"/>
+<text class="mono c s" x="546" y="1102">sys</text>
+<rect class="chip" x="572" y="1085" width="109" height="24" fill="#d9ead3" rx="3"/>
+<text class="mono c s" x="626" y="1102">sys_io_div4</text>
+<rect class="chip" x="480" y="1115" width="74" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="517" y="1132">sys_aon</text>
+<rect class="box" x="478" y="1149" width="208" height="278"/>
+<text class="" x="488" y="1173">pinmux primary</text>
+<rect class="chip" x="665" y="1161" width="11" height="11" fill="#fce5cd"/>
+<rect class="chip" x="652" y="1161" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="488" y="1197">crossbars</text>
+<rect class="chip" x="665" y="1185" width="11" height="11" fill="#d9ead3"/>
+<rect class="chip" x="652" y="1185" width="11" height="11" fill="#c9daf8"/>
+<text class="" x="488" y="1221">Ibex</text>
+<rect class="chip" x="665" y="1209" width="11" height="11" fill="#c9daf8"/>
+<text class="" x="488" y="1245">ROM</text>
+<rect class="chip" x="665" y="1233" width="11" height="11" fill="#c9daf8"/>
+<text class="" x="488" y="1269">SRAMs</text>
+<rect class="chip" x="665" y="1257" width="11" height="11" fill="#c9daf8"/>
+<text class="" x="488" y="1293">PLIC</text>
+<rect class="chip" x="665" y="1281" width="11" height="11" fill="#c9daf8"/>
+<text class="" x="488" y="1317">rv_timer</text>
+<rect class="chip" x="665" y="1305" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="488" y="1341">AES</text>
+<rect class="chip" x="665" y="1329" width="11" height="11" fill="#c9daf8"/>
+<rect class="inset" x="668" y="1332" width="5" height="5"/>
+<rect class="chip" x="652" y="1329" width="11" height="11" fill="#c9daf8"/>
+<text class="" x="488" y="1365">GPIO0</text>
+<rect class="chip" x="665" y="1353" width="11" height="11" fill="#d9ead3"/>
+<text class="" x="488" y="1389">USB</text>
+<rect class="chip" x="665" y="1377" width="11" height="11" fill="#fce5cd"/>
+<text class="" x="488" y="1413">AST</text>
+<rect class="chip" x="665" y="1401" width="11" height="11" fill="#fce5cd"/>
+<rect class="chip" x="652" y="1401" width="11" height="11" fill="#c9daf8"/>
+<path class="w" d="M838 700 L838 1055" marker-end="url(#ah)"/>
+<rect class="grp" x="721" y="1055" width="234" height="236" fill="#ede7f6" rx="6"/>
+<text class="mono b" x="731" y="1077">module</text>
+<rect class="chip" x="731" y="1085" width="91" height="24" fill="url(#g_io)" rx="3"/>
+<text class="mono c s halo" x="776" y="1102">spi_host0</text>
+<rect class="chip" x="828" y="1085" width="40" height="24" fill="url(#g_usb)" rx="3"/>
+<text class="mono c s halo" x="848" y="1102">usb</text>
+<rect class="chip" x="731" y="1115" width="100" height="24" fill="url(#g_io_div4)" rx="3"/>
+<text class="mono c s halo" x="781" y="1132">spi_device</text>
+<rect class="box" x="729" y="1149" width="218" height="134"/>
+<text class="" x="739" y="1173">crossbars</text>
+<rect class="chip" x="926" y="1161" width="11" height="11" fill="url(#g_usb)"/>
+<rect class="chip" x="913" y="1161" width="11" height="11" fill="url(#g_io)"/>
+<text class="" x="739" y="1197">SPI device</text>
+<rect class="chip" x="926" y="1185" width="11" height="11" fill="url(#g_io_div4)"/>
+<text class="" x="739" y="1221">SPI host 0</text>
+<rect class="chip" x="926" y="1209" width="11" height="11" fill="url(#g_io)"/>
+<text class="" x="739" y="1245">USB</text>
+<rect class="chip" x="926" y="1233" width="11" height="11" fill="url(#g_usb)"/>
+<text class="" x="739" y="1269">AST</text>
+<rect class="chip" x="926" y="1257" width="11" height="11" fill="url(#g_usb)"/>
+<path class="w" d="M250 230 L250 600" marker-end="url(#ah)"/>
+<path class="w" d="M270 600 L270 230" marker-end="url(#ah)"/>
+<text class="mono s e" x="242" y="409">s2p</text>
+<text class="mono s e" x="242" y="427">p2s</text>
+<rect class="blk" x="20" y="130" width="140" height="100" fill="#d9ead3" rx="4"/>
+<text class="b c t" x="90" y="157">AST</text>
+<text class="s c" x="90" y="177">chip level</text>
+<text class="s e mono" x="148" y="201">por_n</text>
+<path class="w" d="M160 208 L235 208" marker-end="url(#ah)"/>
+<rect class="chip" x="20" y="270" width="160" height="38" fill="#c9daf8"/>
+<text class="c s" x="100" y="295">main 100 MHz</text>
+<rect class="chip" x="20" y="322" width="160" height="38" fill="#6d9eeb"/>
+<text class="c s" x="100" y="347">io 96 MHz</text>
+<rect class="chip" x="20" y="366" width="160" height="38" fill="url(#g_io)"/>
+<rect class="chip" x="44" y="374" width="112" height="22" fill="#ffffff" rx="3"/>
+<text class="c s" x="100" y="391">io, sw reset</text>
+<rect class="chip" x="20" y="418" width="160" height="38" fill="#f4cccc"/>
+<text class="c s" x="100" y="443">usb 48 MHz</text>
+<rect class="chip" x="20" y="462" width="160" height="38" fill="url(#g_usb)"/>
+<rect class="chip" x="40" y="470" width="120" height="22" fill="#ffffff" rx="3"/>
+<text class="c s" x="100" y="487">usb, sw reset</text>
+<rect class="chip" x="20" y="514" width="160" height="38" fill="#d9ead3"/>
+<text class="c s" x="100" y="539">io_div4 24 MHz</text>
+<rect class="chip" x="20" y="558" width="160" height="38" fill="url(#g_io_div4)"/>
+<rect class="chip" x="26" y="566" width="148" height="22" fill="#ffffff" rx="3"/>
+<text class="c s" x="100" y="583">io_div4, sw reset</text>
+<rect class="chip" x="20" y="610" width="160" height="38" fill="#fce5cd"/>
+<text class="c s" x="100" y="635">aon 200 kHz</text>
+<rect class="chip" x="20" y="666" width="34" height="30" fill="#ffffff" rx="3"/>
+<rect class="inset" x="23" y="669" width="28" height="24" rx="2"/>
+<text class="s" x="64" y="687">shadowed copy</text>
+<rect class="chip dash" x="20" y="710" width="34" height="30" fill="#ffffff" rx="3"/>
+<text class="s" x="64" y="731">Main variant</text>
+<rect class="grp" x="20" y="750" width="160" height="38" fill="#ede7f6" rx="6"/>
+<text class="mono b c s" x="100" y="775">reset tree</text>
+</svg>

@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1000 1205" width="1000" height="1205">
+<defs>
+<pattern id="g_main" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c9daf8"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#6d9eeb"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_usb" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f4cccc"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io_div4" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#d9ead3"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_aon" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fce5cd"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="10" refY="5"
+        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker>
+<style>
+  text { font-family: "Open Sans", "DejaVu Sans", Arial, sans-serif; font-size: 18px;
+         fill: #000000; }
+  .mono { font-family: "Inconsolata", "DejaVu Sans Mono", "Courier New", monospace; }
+  .b { font-weight: bold; }
+  .c { text-anchor: middle; }
+  .e { text-anchor: end; }
+  .s { font-size: 15px; }
+  .t { font-size: 21px; }
+  .red { fill: #ff0000; font-weight: bold; font-size: 21px; }
+  .halo { stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+  .top { fill: #efefef; stroke: #000000; stroke-width: 1; }
+  .dom { fill: #d9d9d9; stroke: #000000; stroke-width: 1; }
+  .blk, .chip { stroke: #000000; stroke-width: 1; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1; }
+  .grp { stroke: #5e35b1; stroke-width: 2; }
+  .w { stroke: #000000; stroke-width: 1; fill: none; }
+  .case { stroke: #000000; stroke-width: 6; fill: none; stroke-linejoin: round; }
+  .clk { stroke-width: 4; fill: none; stroke-linejoin: round; }
+  .head { stroke: #000000; stroke-width: 1; stroke-linejoin: miter; }
+</style>
+</defs>
+<rect x="0" y="0" width="1000" height="1205" fill="#ffffff"/>
+<defs><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5"
+  markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker></defs>
+<style>.bus { stroke: #000000; stroke-width: 3.5; fill: none; }
+.xs { font-size: 13px; }
+.grpd { fill: none; stroke: #808080; stroke-width: 1.5; stroke-dasharray: 6 4; }</style>
+<rect class="top" x="10" y="10" width="980" height="1105"/>
+<text class="mono b t" x="25" y="38">top_earlgrey</text>
+<rect class="dom" x="25" y="50" width="950" height="430"/>
+<text class="mono b t" x="40" y="78">earlgrey_pd_aon</text>
+<text class="red" x="40" y="104">Always-On Power Domain</text>
+<rect class="dom" x="25" y="570" width="950" height="530"/>
+<text class="mono b t" x="40" y="1084">earlgrey_pd_main</text>
+<rect class="blk" x="185" y="130" width="562" height="325" fill="#fce5cd" rx="4"/>
+<text class="b" x="235" y="157">Reset Manager</text>
+<text class="s" x="235" y="179">secondary partition</text>
+<rect class="blk" x="185" y="595" width="562" height="305" fill="#d9ead3" rx="4"/>
+<text class="b" x="235" y="622">Reset Manager</text>
+<text class="s" x="235" y="644">primary partition</text>
+<rect class="box" x="235" y="200" width="490" height="80" fill="#ffffff" rx="3"/>
+<text class="b c" x="480" y="228">roots</text>
+<text class="c xs" x="480" y="249">por, lc and sys</text>
+<text class="c xs" x="480" y="266">of each power domain</text>
+<rect class="box" x="235" y="330" width="200" height="100" fill="#ffffff" rx="3"/>
+<text class="b c" x="335" y="368">leaves</text>
+<text class="c xs" x="335" y="389">Aon variants,</text>
+<text class="c xs" x="335" y="406">with checks</text>
+<rect class="box" x="555" y="330" width="170" height="100" fill="#ffffff" rx="3"/>
+<text class="b c" x="640" y="359">registers</text>
+<text class="c xs" x="640" y="380">RESET_REQ, RESET_INFO,</text>
+<text class="c xs" x="640" y="397">ERR_CODE,</text>
+<text class="c xs" x="640" y="414">the dump controls</text>
+<path class="bus" d="M325 280 L325 330" marker-end="url(#ahb)"/>
+<path class="w" d="M435 352 L555 352" marker-end="url(#ah)"/>
+<text class="mono xs c" x="495" y="344">errors</text>
+<rect class="blk" x="30" y="170" width="130" height="120" fill="#d9ead3" rx="4"/>
+<text class="b c t" x="95" y="194">AST</text>
+<text class="s c" x="95" y="214">secondary</text>
+<path class="w" d="M160 240 L235 240" marker-end="url(#ah)"/>
+<text class="mono xs e" x="152" y="234">por_n</text>
+<path class="w" d="M160 260 L235 260" marker-end="url(#ah)"/>
+<text class="mono xs e" x="152" y="254">scanmode</text>
+<path class="w" d="M199 260 L199 735 L235 735" marker-end="url(#ah)"/>
+<rect class="blk" x="30" y="635" width="130" height="120" fill="#d9ead3" rx="4"/>
+<text class="b c t" x="95" y="659">AST</text>
+<text class="s c" x="95" y="679">primary</text>
+<rect class="box" x="865" y="190" width="95" height="240" fill="#ffffff" rx="3"/>
+<text class="b c" x="912" y="321">pwrmgr</text>
+<path class="bus" d="M865 224 L725 224" marker-end="url(#ahb)"/>
+<text class="mono xs e" x="857" y="199">rst_lc_req</text>
+<text class="mono xs e" x="857" y="214">rst_sys_req</text>
+<path class="bus" d="M725 266 L865 266" marker-end="url(#ahb)"/>
+<text class="mono xs e" x="857" y="241">rst_lc_src_n</text>
+<text class="mono xs e" x="857" y="256">rst_sys_src_n</text>
+<path class="bus" d="M865 360 L725 360" marker-end="url(#ahb)"/>
+<text class="mono xs e" x="857" y="335">reset_cause</text>
+<text class="mono xs e" x="857" y="350">rstreqs</text>
+<path class="w" d="M725 400 L865 400" marker-end="url(#ah)"/>
+<text class="mono xs e" x="857" y="391">sw_rst_req</text>
+<rect class="box" x="235" y="665" width="200" height="100" fill="#ffffff" rx="3"/>
+<text class="b c" x="335" y="703">leaves</text>
+<text class="c xs" x="335" y="724">Main variants,</text>
+<text class="c xs" x="335" y="741">with checks</text>
+<rect class="box" x="555" y="665" width="170" height="100" fill="#ffffff" rx="3"/>
+<text class="b c" x="640" y="712">CSRs</text>
+<text class="c xs" x="640" y="733">register file</text>
+<rect class="box" x="585" y="815" width="140" height="60" fill="#ffffff" rx="3"/>
+<text class="b c" x="655" y="851">crash dumps</text>
+<path class="bus" d="M655 815 L655 765" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs e" x="645" y="795">dumps</text>
+<rect class="box" x="260" y="815" width="175" height="60" fill="#ffffff" rx="3"/>
+<text class="b c" x="348" y="851">alert senders</text>
+<path class="w" d="M555 740 L435 740" marker-end="url(#ah)"/>
+<text class="mono xs c" x="495" y="732">SW_RST_CTRL_N</text>
+<path class="w" d="M570 765 L570 845 L435 845" marker-end="url(#ah)"/>
+<text class="mono xs c" x="499" y="836">error record</text>
+<path class="bus" d="M725 695 L960 695" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs" x="759" y="685">TL-UL</text>
+<path class="bus" d="M235 272 L217 272 L217 695 L235 695" marker-end="url(#ahb)"/>
+<path class="bus" d="M410 430 L410 665" marker-end="url(#ahb)"/>
+<path class="bus" d="M675 430 L675 665" marker-end="url(#ahb)"/>
+<path class="w" d="M435 680 L451 680 L451 412 L435 412" marker-end="url(#ah)"/>
+<path class="bus" d="M435 705 L495 705 L495 390 L555 390" marker-end="url(#ahb)"/>
+<path class="bus" d="M600 665 L600 430" marker-end="url(#ahb)"/>
+<rect class="grpd" x="189" y="467" width="241" height="116" rx="8"/>
+<text class="mono s c" x="323" y="530">s2p</text>
+<text class="mono xs c" transform="translate(212,525) rotate(-90)">scanmode</text>
+<text class="mono xs c" transform="translate(230,525) rotate(-90)">roots</text>
+<text class="mono xs c" transform="translate(423,525) rotate(-90)">rst_en</text>
+<rect class="grpd" x="441" y="467" width="181" height="116" rx="8"/>
+<text class="mono s c" x="555" y="530">p2s</text>
+<text class="mono xs c" transform="translate(464,525) rotate(-90)">lc_io_div4</text>
+<text class="mono xs c" transform="translate(508,525) rotate(-90)">errors</text>
+<text class="mono xs c" transform="translate(613,525) rotate(-90)">writes</text>
+<rect class="grpd" x="665" y="467" width="32" height="116" rx="8"/>
+<text class="mono s" x="703" y="530">s2p</text>
+<text class="mono xs c" transform="translate(688,525) rotate(-90)">state</text>
+<rect class="box" x="200" y="975" width="425" height="60" fill="#ffffff" rx="3"/>
+<text class="b c" x="442" y="1011">alert_handler</text>
+<rect class="box" x="645" y="975" width="315" height="60" fill="#ffffff" rx="3"/>
+<text class="b c" x="802" y="1011">rv_core_ibex</text>
+<path class="bus" d="M235 753 L225 753 L225 975" marker-end="url(#ahb)"/>
+<text class="mono xs" x="234" y="961">rst_en</text>
+<path class="bus" d="M347 875 L347 975" marker-end="url(#ahb)"/>
+<text class="mono xs" x="356" y="961">alerts</text>
+<path class="bus" d="M600 975 L600 875" marker-end="url(#ahb)"/>
+<text class="mono xs" x="609" y="961">alert_dump</text>
+<path class="bus" d="M705 975 L705 875" marker-end="url(#ahb)"/>
+<text class="mono xs" x="714" y="961">cpu_dump</text>
+<path class="w" d="M20 1140 L80 1140" marker-end="url(#ah)"/>
+<text class="s" x="92" y="1146">signal</text>
+<path class="bus" d="M20 1176 L80 1176" marker-end="url(#ahb)"/>
+<text class="s" x="92" y="1182">bus: signal bundle</text>
+<rect class="grpd" x="300" y="1128" width="60" height="60" rx="8"/>
+<text class="s" x="372" y="1146">s2p: secondary to primary (intraip_s2p)</text>
+<text class="s" x="372" y="1182">p2s: primary to secondary (intraip_p2s)</text>
+</svg>
