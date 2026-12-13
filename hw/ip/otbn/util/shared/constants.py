@@ -108,7 +108,11 @@ class ConstantContext:
                     inc_op = op.name[:-(len('_inc'))]
                     inc_name = get_op_val_str(insn, op_vals, inc_op)
                     if inc_name in self.values:
-                        new_values[inc_name] = self.values[inc_name] + 1
+                        # bn.lid / bn.sid add WLEN / 8 = 32 to grs1 (a DMEM
+                        # address); every other increment adds 1.
+                        step = 32 if (inc_op == 'grs1' and insn.mnemonic in
+                                      ('bn.lid', 'bn.sid')) else 1
+                        new_values[inc_name] = self.values[inc_name] + step
 
         # If the instruction's information-flow graph indicates that we updated
         # any constant register other than the ones handled above, the value of
