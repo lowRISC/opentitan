@@ -60,9 +60,14 @@ async def smoke_sdr_read(dut):
     env = await setup(dut)
     for payload in (b"\x69", bytes.fromhex("fedcba9876543210aa5501")):
         await env.target.queue_transmit(payload)
-        result = await env.bus.i3c_read(env.target.ADDRESS, len(payload))
+        # Leave room for one extra byte so only the target can end the read
+        # at the expected length by driving the final T-bit low.
+        result = await env.bus.i3c_read(env.target.ADDRESS, len(payload) + 1)
         assert not result.nack
         actual = bytes(result.data)
+        assert len(actual) == len(payload), (
+            f"Expected target to end read at byte {len(payload)}, received {len(actual)}"
+        )
         assert actual == payload, f"TX payload: {actual.hex()} != {payload.hex()}"
     env.check_idle()
 
