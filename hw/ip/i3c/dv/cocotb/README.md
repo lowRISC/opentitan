@@ -65,7 +65,7 @@ make waves ARGS="--test smoke_sdr_write"
 |---|---|
 | `smoke_registers` | HCI version, control reset value, address readback and reset |
 | `smoke_sdr_write` | Two private writes before software service, descriptor fields and payload order |
-| `smoke_sdr_read` | Private reads return the bytes queued over TL-UL |
+| `smoke_sdr_read` | Target ends each read on the final T-bit and returns the bytes queued over TL-UL |
 | `smoke_wrong_address` | NACK, empty receive queues and a subsequent valid write |
 | `smoke_reset_recovery` | Block reset with pending receive data, empty queues and successful reconfiguration |
 
@@ -95,6 +95,11 @@ The firmware helper in [tti.py](tests/tti.py) reads one transfer at a time and r
 The external controller is [Antmicro cocotbext-i3c](https://github.com/antmicro/cocotbext-i3c/tree/fcb59cf73580ee170b19e0bc34dff16883567a89), at the revision selected by [CHIPS Alliance i3c-core](https://github.com/chipsalliance/i3c-core/tree/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb).
 [controller.py](tests/controller.py) adapts the Apache-2.0 address ACK method.
 It preserves the configured 6 ns SDA hold time after SCL falls while keeping the total low period unchanged.
+It also checks that the enabled target ACKs the `0x7e/W` broadcast header, even when the following private address is unconfigured.
+
+The read test allows one byte beyond the queued length.
+This lets the target signal the end of the transfer before the controller reaches its limit.
+An early or late end fails the length check.
 
 Software configures virtual target 0 (VT0) at dynamic address `0x1b`.
 The IP clock is 50 MHz, the always-on clock is 5 MHz and the controller drives 12.5 MHz SDR.
