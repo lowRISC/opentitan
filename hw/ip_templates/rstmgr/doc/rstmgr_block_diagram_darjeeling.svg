@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1000 1322" width="1000" height="1322">
+<defs>
+<pattern id="g_main" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c9daf8"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#6d9eeb"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_aon" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fce5cd"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g__root" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#bfbfbf"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="10" refY="5"
+        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker>
+<style>
+  text { font-family: "Open Sans", "DejaVu Sans", Arial, sans-serif; font-size: 18px;
+         fill: #000000; }
+  .mono { font-family: "Inconsolata", "DejaVu Sans Mono", "Courier New", monospace; }
+  .b { font-weight: bold; }
+  .c { text-anchor: middle; }
+  .e { text-anchor: end; }
+  .s { font-size: 15px; }
+  .t { font-size: 21px; }
+  .red { fill: #ff0000; font-weight: bold; font-size: 21px; }
+  .halo { stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+  .top { fill: #efefef; stroke: #000000; stroke-width: 1; }
+  .dom { fill: #d9d9d9; stroke: #000000; stroke-width: 1; }
+  .blk, .chip { stroke: #000000; stroke-width: 1; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1; }
+  .grp { stroke: #5e35b1; stroke-width: 2; }
+  .w { stroke: #000000; stroke-width: 1; fill: none; }
+  .case { stroke: #000000; stroke-width: 6; fill: none; stroke-linejoin: round; }
+  .clk { stroke-width: 4; fill: none; stroke-linejoin: round; }
+  .head { stroke: #000000; stroke-width: 1; stroke-linejoin: miter; }
+</style>
+</defs>
+<rect x="0" y="0" width="1000" height="1322" fill="#ffffff"/>
+<style>.dash { stroke-dasharray: 5 3; } .inset { fill: none; stroke: #000000; stroke-width: 1; } .grpd { fill: none; stroke: #808080; stroke-width: 1.5; stroke-dasharray: 6 4; }</style>
+<rect class="top" x="180" y="10" width="810" height="1084"/>
+<text class="mono b t" x="195" y="38">top_darjeeling</text>
+<rect class="dom" x="195" y="50" width="780" height="934"/>
+<text class="mono b t" x="210" y="78">darjeeling_pd_aon</text>
+<text class="red" x="210" y="104">Always-On Power Domain</text>
+<rect class="dom" x="195" y="1009" width="780" height="70"/>
+<text class="mono b t" x="210" y="1063">darjeeling_pd_main</text>
+<rect class="blk" x="210" y="130" width="750" height="446" fill="#fce5cd" rx="4"/>
+<text class="b" x="224" y="157">Reset Manager</text>
+<text class="s" x="224" y="179">secondary partition</text>
+<rect class="blk" x="210" y="686" width="750" height="276" fill="#6d9eeb" rx="4"/>
+<text class="b" x="224" y="713">Reset Manager</text>
+<text class="s" x="224" y="735">primary partition</text>
+<rect class="blk" x="20" y="130" width="130" height="394" fill="#6d9eeb" rx="4"/>
+<text class="b c t" x="85" y="157">AST</text>
+<text class="s c" x="85" y="177">chip level</text>
+<text class="mono s e" x="140" y="202">por_n[Aon]</text>
+<text class="mono s e" x="140" y="476">por_n[Main]</text>
+<path class="w" d="M150 210 L240 210" marker-end="url(#ah)"/>
+<path class="w" d="M150 484 L240 484" marker-end="url(#ah)"/>
+<rect class="chip" x="879" y="242" width="66" height="24" fill="#6d9eeb" rx="3"/>
+<text class="mono c s" x="912" y="259">por_io</text>
+<rect class="chip" x="753" y="286" width="57" height="24" fill="#6d9eeb" rx="3"/>
+<text class="mono c s" x="781" y="303">lc_io</text>
+<rect class="chip" x="816" y="286" width="57" height="24" fill="#6d9eeb" rx="3"/>
+<rect class="inset" x="819" y="289" width="51" height="18" rx="2"/>
+<text class="mono c s" x="844" y="303">lc_io</text>
+<rect class="chip" x="879" y="286" width="66" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="912" y="303">lc_aon</text>
+<path class="case" d="M320 210  L858.0 210.0"/>
+<path class="case" d="M342 210 L342 254 L497.0 254.0"/>
+<path class="case" d="M590 254  L866.0 254.0"/>
+<path class="case" d="M342 210 L342 298 L377.0 298.0"/>
+<path class="case" d="M470 298  L497.0 298.0"/>
+<path class="case" d="M590 298  L740.0 298.0"/>
+<path class="case" d="M280 223  L280.0 458.0"/>
+<path class="case" d="M320 484 L360 484 L360 396 L858.0 396.0"/>
+<path class="case" d="M360 484 L360 440 L377.0 440.0"/>
+<path class="case" d="M360 484 L360 528 L377.0 528.0"/>
+<path class="case" d="M470 440 L530 440 L530 647 L460 647 L460 766 L477.0 766.0"/>
+<path class="case" d="M470 440 L530 440 L530 647 L460 647 L460 810 L477.0 810.0"/>
+<path class="case" d="M360 484 L512 484 L512 631 L442 631 L442 854 L477.0 854.0"/>
+<path class="case" d="M470 528 L494 528 L494 615 L424 615 L424 898 L477.0 898.0"/>
+<path class="clk" d="M320 210  L858.0 210.0" stroke="#bfbfbf"/>
+<path class="head" d="M871.0 210.0 L858.0 218.0 L858.0 202.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M342 210 L342 254 L497.0 254.0" stroke="#bfbfbf"/>
+<path class="head" d="M510.0 254.0 L497.0 262.0 L497.0 246.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M590 254  L866.0 254.0" stroke="#bfbfbf"/>
+<path class="head" d="M879.0 254.0 L866.0 262.0 L866.0 246.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M342 210 L342 298 L377.0 298.0" stroke="#bfbfbf"/>
+<path class="head" d="M390.0 298.0 L377.0 306.0 L377.0 290.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M470 298  L497.0 298.0" stroke="#bfbfbf"/>
+<path class="head" d="M510.0 298.0 L497.0 306.0 L497.0 290.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M590 298  L740.0 298.0" stroke="#bfbfbf"/>
+<path class="head" d="M753.0 298.0 L740.0 306.0 L740.0 290.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M280 223  L280.0 458.0" stroke="#bfbfbf"/>
+<path class="head" d="M280.0 471.0 L272.0 458.0 L288.0 458.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M320 484 L360 484 L360 396 L858.0 396.0" stroke="#bfbfbf"/>
+<path class="head" d="M871.0 396.0 L858.0 404.0 L858.0 388.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M360 484 L360 440 L377.0 440.0" stroke="#bfbfbf"/>
+<path class="head" d="M390.0 440.0 L377.0 448.0 L377.0 432.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M360 484 L360 528 L377.0 528.0" stroke="#bfbfbf"/>
+<path class="head" d="M390.0 528.0 L377.0 536.0 L377.0 520.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M470 440 L530 440 L530 647 L460 647 L460 766 L477.0 766.0" stroke="#bfbfbf"/>
+<path class="head" d="M490.0 766.0 L477.0 774.0 L477.0 758.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M470 440 L530 440 L530 647 L460 647 L460 810 L477.0 810.0" stroke="#bfbfbf"/>
+<path class="head" d="M490.0 810.0 L477.0 818.0 L477.0 802.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M360 484 L512 484 L512 631 L442 631 L442 854 L477.0 854.0" stroke="#bfbfbf"/>
+<path class="head" d="M490.0 854.0 L477.0 862.0 L477.0 846.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M470 528 L494 528 L494 615 L424 615 L424 898 L477.0 898.0" stroke="#bfbfbf"/>
+<path class="head" d="M490.0 898.0 L477.0 906.0 L477.0 890.0 z" fill="#bfbfbf"/>
+<rect class="box" x="240" y="197" width="80" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="280" y="215">POR</text>
+<rect class="box" x="240" y="471" width="90" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="285" y="489">Main root</text>
+<rect class="box" x="510" y="241" width="80" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="550" y="259">leaf</text>
+<rect class="box" x="390" y="285" width="80" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="430" y="303">lc src</text>
+<rect class="box" x="510" y="285" width="80" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="550" y="303">leaf x3</text>
+<rect class="box" x="390" y="427" width="80" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="430" y="445">lc src</text>
+<rect class="box" x="390" y="515" width="80" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="430" y="533">sys src</text>
+<rect class="chip" x="871" y="198" width="74" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="908" y="215">por_aon</text>
+<rect class="chip dash" x="871" y="384" width="74" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="908" y="401">por_aon</text>
+<rect class="box" x="490" y="753" width="100" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="540" y="771">leaf x5</text>
+<rect class="chip dash" x="679" y="754" width="31" height="24" fill="#c9daf8" rx="3"/>
+<text class="mono c s" x="694" y="771">lc</text>
+<rect class="chip dash" x="716" y="754" width="31" height="24" fill="#c9daf8" rx="3"/>
+<rect class="inset" x="719" y="757" width="25" height="18" rx="2"/>
+<text class="mono c s" x="731" y="771">lc</text>
+<rect class="chip dash" x="753" y="754" width="57" height="24" fill="#6d9eeb" rx="3"/>
+<text class="mono c s" x="781" y="771">lc_io</text>
+<rect class="chip dash" x="816" y="754" width="57" height="24" fill="#6d9eeb" rx="3"/>
+<rect class="inset" x="819" y="757" width="51" height="18" rx="2"/>
+<text class="mono c s" x="844" y="771">lc_io</text>
+<rect class="chip dash" x="879" y="754" width="66" height="24" fill="#fce5cd" rx="3"/>
+<text class="mono c s" x="912" y="771">lc_aon</text>
+<rect class="box" x="490" y="797" width="100" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="540" y="815">SW RST x3</text>
+<rect class="chip dash" x="694" y="798" width="48" height="24" fill="url(#g_io)" rx="3"/>
+<text class="mono c s halo" x="718" y="815">i2c0</text>
+<rect class="chip dash" x="748" y="798" width="100" height="24" fill="url(#g_io)" rx="3"/>
+<text class="mono c s halo" x="798" y="815">spi_device</text>
+<rect class="chip dash" x="854" y="798" width="91" height="24" fill="url(#g_io)" rx="3"/>
+<text class="mono c s halo" x="899" y="815">spi_host0</text>
+<rect class="box" x="490" y="841" width="100" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="540" y="859">leaf x2</text>
+<rect class="chip dash" x="833" y="842" width="40" height="24" fill="#c9daf8" rx="3"/>
+<text class="mono c s" x="853" y="859">por</text>
+<rect class="chip dash" x="879" y="842" width="66" height="24" fill="#6d9eeb" rx="3"/>
+<text class="mono c s" x="912" y="859">por_io</text>
+<rect class="box" x="490" y="885" width="100" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="540" y="903">leaf</text>
+<rect class="chip dash" x="905" y="886" width="40" height="24" fill="#c9daf8" rx="3"/>
+<text class="mono c s" x="925" y="903">sys</text>
+<path class="case" d="M590 766  L666.0 766.0"/>
+<path class="case" d="M590 810  L681.0 810.0"/>
+<path class="case" d="M590 854  L820.0 854.0"/>
+<path class="case" d="M590 898  L892.0 898.0"/>
+<path class="clk" d="M590 766  L666.0 766.0" stroke="#bfbfbf"/>
+<path class="head" d="M679.0 766.0 L666.0 774.0 L666.0 758.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M590 810  L681.0 810.0" stroke="#bfbfbf"/>
+<path class="head" d="M694.0 810.0 L681.0 818.0 L681.0 802.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M590 854  L820.0 854.0" stroke="#bfbfbf"/>
+<path class="head" d="M833.0 854.0 L820.0 862.0 L820.0 846.0 z" fill="#bfbfbf"/>
+<path class="clk" d="M590 898  L892.0 898.0" stroke="#bfbfbf"/>
+<path class="head" d="M905.0 898.0 L892.0 906.0 L892.0 890.0 z" fill="#bfbfbf"/>
+<rect class="grpd" x="410" y="584" width="134" height="94" rx="8"/>
+<text class="mono s e" x="404" y="636">s2p</text>
+<rect class="chip" x="10" y="1114" width="174" height="38" fill="#c9daf8"/>
+<text class="c" x="97" y="1139">main 1 GHz</text>
+<rect class="chip" x="198" y="1114" width="155" height="38" fill="#6d9eeb"/>
+<text class="c" x="275" y="1139">io 250 MHz</text>
+<rect class="chip" x="198" y="1160" width="155" height="38" fill="url(#g_io)"/>
+<rect class="chip" x="210" y="1168" width="131" height="22" fill="#ffffff" rx="3"/>
+<text class="c" x="275" y="1185">io, sw reset</text>
+<rect class="chip" x="367" y="1114" width="165" height="38" fill="#fce5cd"/>
+<text class="c" x="449" y="1139">aon 62.5 MHz</text>
+<rect class="box" x="10" y="1206" width="46" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="33" y="1224">POR</text>
+<text class="s" x="64" y="1224">stretched POR</text>
+<rect class="box" x="197" y="1206" width="97" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="245" y="1224">Main root</text>
+<text class="s" x="302" y="1224">POR of Main</text>
+<rect class="box" x="418" y="1206" width="72" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="454" y="1224">lc src</text>
+<text class="s" x="498" y="1224">power manager</text>
+<rect class="box" x="631" y="1206" width="54" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="658" y="1224">leaf</text>
+<text class="s" x="693" y="1224">sync and check</text>
+<rect class="box" x="10" y="1244" width="72" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="46" y="1262">SW RST</text>
+<text class="s" x="90" y="1262">SW_RST_CTRL_N</text>
+<rect class="chip" x="10" y="1282" width="34" height="26" fill="#ffffff" rx="3"/>
+<rect class="inset" x="13" y="1285" width="28" height="20" rx="2"/>
+<text class="s" x="54" y="1300">shadowed copy</text>
+<rect class="chip dash" x="190" y="1282" width="34" height="26" fill="#ffffff" rx="3"/>
+<text class="s" x="234" y="1300">Main variant, in Aon</text>
+<text class="s" x="480" y="1300">reset root</text>
+<path class="case" d="M410 1295  L457.0 1295.0"/>
+<path class="clk" d="M410 1295  L457.0 1295.0" stroke="#bfbfbf"/>
+<path class="head" d="M470.0 1295.0 L457.0 1303.0 L457.0 1287.0 z" fill="#bfbfbf"/>
+</svg>
