@@ -287,6 +287,8 @@
   iflow:
     - to: [acc, wrd]
       from: [wrs1, wrs2]
+    - to: [wrd]
+      from: [wrd]
     - test:
         - zero_acc == 0
         - wrd_hwsel == 0
