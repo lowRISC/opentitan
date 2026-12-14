@@ -1,0 +1,13 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name = "otbn_hkdf"
+version = "0.1.0"
+defaultTargets = ["OtbnHkdf", "OtbnHkdf384"]
+
+[[lean_lib]]
+name = "OtbnHkdf"
+
+[[lean_lib]]
+name = "OtbnHkdf384"
