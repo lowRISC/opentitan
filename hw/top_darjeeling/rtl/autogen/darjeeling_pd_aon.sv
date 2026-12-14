@@ -191,7 +191,7 @@ module darjeeling_pd_aon #(
     .rst_ni(rstmgr_resets_secondary.rst_por_io_n),
     .rst_main_ni(rstmgr_resets_secondary.rst_por_aon_n[rstmgr_pkg::DomainMainSel]),
     .rst_lc_ni(rstmgr_resets_secondary.rst_lc_io_n),
-    .rst_esc_ni(rstmgr_resets_secondary.rst_lc_io_n),
+    .rst_esc_ni(rstmgr_resets.rst_lc_io_n),
     .rst_slow_ni(rstmgr_resets_secondary.rst_por_aon_n[rstmgr_pkg::DomainAonSel]),
 
     // Interrupts
