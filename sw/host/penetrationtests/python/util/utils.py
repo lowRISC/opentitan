@@ -235,3 +235,12 @@ def get_selected_test_argv(
         return [sys.argv[0], f"{test_class.__name__}.{matched}"]
 
     return [sys.argv[0]]
+
+
+def resolve_runfile(r, path):
+    """Resolve a Bazel short_path (including external '../' paths) via Runfiles."""
+    if not path:
+        return None
+    if path.startswith("../"):
+        return r.Rlocation(path[3:])
+    return r.Rlocation("lowrisc_opentitan/" + path)
