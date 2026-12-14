@@ -280,6 +280,6 @@ arithmetic_to_boolean_mod:
      if zero flag is set, otherwise return the reduced
      A2B computation (first result). */
   bn.sel    w20, w25, w26, FG0.Z
-  bn.sel    w31, w31, w31, FG0.Z  /* dummy instruction to clear flags */
+  bn.cmp    w31, w31  /* dummy instruction to clear flags */
 
   ret
