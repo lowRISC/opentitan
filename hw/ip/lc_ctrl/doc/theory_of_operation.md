@@ -173,9 +173,10 @@ Note that the life cycle controller enters the POST_TRANSITION state after both 
 
 INIT_DONE (the `lc_init_done_o` output) indicates that the life cycle controller has completed initialization and that its other broadcast signals are valid, i.e., they are based on the life cycle state read from OTP.
 
-INIT_DONE is OFF while the life cycle controller is in reset and until it has read a valid life cycle state from OTP (see [Power Up Sequence](#power-up-sequence)).
+INIT_DONE is OFF while the life cycle controller is in reset and until it has read a valid life cycle state from OTP (see [Power Up Sequence](#power-up-sequence)), escalates, or detects an error.
 Once ON, INIT_DONE stays ON until the life cycle controller is reset, including in the SCRAP, INVALID, POST_TRANSITION and ESCALATION states.
-If the life cycle controller escalates or detects an error before it has read a valid life cycle state, INIT_DONE stays OFF until reset, while ESCALATE_EN and [HW_DEBUG_CLR](#hw_debug_clr) are ON.
+If the life cycle controller escalates or detects an error before it has read a valid life cycle state, INIT_DONE turns ON together with ESCALATE_EN and [HW_DEBUG_CLR](#hw_debug_clr).
+The other broadcast signals are then those of the ESCALATION or INVALID state rather than of a state read from OTP.
 
 Modules that keep a copy of a life cycle signal while the life cycle controller is in reset can use INIT_DONE to decide when to discard that copy and follow the live signal again.
 For example, the debug module latches HW_DEBUG_EN when it requests a non-debug-module (NDM) reset, which also resets the life cycle controller, and clears that latch once INIT_DONE is ON (see the [`rv_dm` documentation](../../rv_dm/doc/theory_of_operation.md#non-debug-module-reset-support)).
