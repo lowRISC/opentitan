@@ -242,7 +242,7 @@ module otbn_core
   logic [1:0]            mac_bignum_shuffle_offset;
 
   ispr_e                       ispr_addr;
-  logic [31:0]                 ispr_base_wdata;
+  logic [BaseIntgWidth-1:0]    ispr_base_wdata_intg;
   logic [BaseWordsPerWLEN-1:0] ispr_base_wr_en;
   logic [ExtWLEN-1:0]          ispr_bignum_wdata_intg;
   logic                        ispr_bignum_wr_en;
@@ -688,7 +688,7 @@ module otbn_core
 
     // Isprs read/write (base and bignum)
     .ispr_addr_o             (ispr_addr),
-    .ispr_base_wdata_o       (ispr_base_wdata),
+    .ispr_base_wdata_intg_o  (ispr_base_wdata_intg),
     .ispr_base_wr_en_o       (ispr_base_wr_en),
     .ispr_bignum_wdata_intg_o(ispr_bignum_wdata_intg),
     .ispr_bignum_wr_en_o     (ispr_bignum_wr_en),
@@ -1057,7 +1057,7 @@ module otbn_core
     .ispr_bignum_predec_i(ispr_bignum_predec),
 
     .ispr_addr_i             (ispr_addr),
-    .ispr_base_wdata_i       (ispr_base_wdata),
+    .ispr_base_wdata_intg_i  (ispr_base_wdata_intg),
     .ispr_base_wr_en_i       (ispr_base_wr_en),
     .ispr_bignum_wdata_intg_i(ispr_bignum_wdata_intg),
     .ispr_bignum_wr_en_i     (ispr_bignum_wr_en),

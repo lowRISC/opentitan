@@ -119,7 +119,7 @@ module otbn_alu_bignum
   input  ispr_bignum_predec_t ispr_bignum_predec_i,
 
   input  ispr_e                       ispr_addr_i,
-  input  logic [31:0]                 ispr_base_wdata_i,
+  input  logic [BaseIntgWidth-1:0]    ispr_base_wdata_intg_i,
   input  logic [BaseWordsPerWLEN-1:0] ispr_base_wr_en_i,
   input  logic [ExtWLEN-1:0]          ispr_bignum_wdata_intg_i,
   input  logic                        ispr_bignum_wr_en_i,
@@ -252,6 +252,9 @@ module otbn_alu_bignum
   logic [NFlagGroups-1:0] expected_flags_logic_update;
   logic [NFlagGroups-1:0] expected_flags_mac_update;
   logic [NFlagGroups-1:0] expected_flags_ispr_wr;
+
+  logic [31:0] ispr_base_wdata;
+  assign ispr_base_wdata = ispr_base_wdata_intg_i[31:0];
 
   /////////////////////
   // Flags Selection //
@@ -402,7 +405,7 @@ module otbn_alu_bignum
 
     // For ISPR writes, we get the full write data from the base ALU and will select the relevant
     // parts using the blankers and one-hot muxes below.
-    assign ispr_update_flags[i_fg] = ispr_base_wdata_i[i_fg*FlagsWidth+:FlagsWidth];
+    assign ispr_update_flags[i_fg] = ispr_base_wdata[i_fg*FlagsWidth+:FlagsWidth];
   end
 
   localparam int NFlagsSrcs = 5;
@@ -506,10 +509,7 @@ module otbn_alu_bignum
 
       unique case (1'b1)
         ispr_init_i: mod_intg_d[i_word*39+:39] = EccZeroWord;
-        ispr_base_wr_en_i[i_word]: begin
-          mod_no_intg_d[i_word*32+:32] = ispr_base_wdata_i;
-          mod_intg_d[i_word*39+:39]    = mod_intg_calc[i_word*39+:39];
-        end
+        ispr_base_wr_en_i[i_word]: mod_intg_d[i_word*39+:39] = ispr_base_wdata_intg_i;
         default: ;
       endcase
     end
@@ -614,7 +614,7 @@ module otbn_alu_bignum
 
   // This does not require a blanker as the data is never secret.
   assign ispr_mai_ctrl_wr_o    = ispr_bignum_predec_i.ispr_wr_en[IsprMaiCtrl];
-  assign ispr_mai_ctrl_wdata_o = ispr_base_wdata_i;
+  assign ispr_mai_ctrl_wdata_o = ispr_base_wdata;
 
   ////////////////
   // KMAC Write //
@@ -622,16 +622,16 @@ module otbn_alu_bignum
 
   // The following 4 CSRs do not require a blanker as the data is never secret.
   assign ispr_kmac_status_wr_o    = ispr_bignum_predec_i.ispr_wr_en[IsprKmacStatus];
-  assign ispr_kmac_status_wdata_o = ispr_base_wdata_i;
+  assign ispr_kmac_status_wdata_o = ispr_base_wdata;
 
   assign ispr_kmac_ctrl_wr_o    = ispr_bignum_predec_i.ispr_wr_en[IsprKmacCtrl];
-  assign ispr_kmac_ctrl_wdata_o = ispr_base_wdata_i;
+  assign ispr_kmac_ctrl_wdata_o = ispr_base_wdata;
 
   assign ispr_kmac_cfg_wr_o    = ispr_bignum_predec_i.ispr_wr_en[IsprKmacCfg];
-  assign ispr_kmac_cfg_wdata_o = ispr_base_wdata_i;
+  assign ispr_kmac_cfg_wdata_o = ispr_base_wdata;
 
   assign ispr_kmac_strb_wr_o    = ispr_bignum_predec_i.ispr_wr_en[IsprKmacStrb];
-  assign ispr_kmac_strb_wdata_o = ispr_base_wdata_i;
+  assign ispr_kmac_strb_wdata_o = ispr_base_wdata;
 
   assign ispr_kmac_data_s0_wr_o = ispr_bignum_predec_i.ispr_wr_en[IsprKmacDataS0];
   // SEC_CM: DATA_REG_SW.SCA
@@ -658,7 +658,7 @@ module otbn_alu_bignum
 
   // This CSR does not require a blanker as the data is never secret.
   assign ispr_keymgr_ctrl_wr_o    = ispr_bignum_predec_i.ispr_wr_en[IsprKeymgrCtrl];
-  assign ispr_keymgr_ctrl_wdata_o = ispr_base_wdata_i;
+  assign ispr_keymgr_ctrl_wdata_o = ispr_base_wdata;
 
   assign ispr_keymgr_msg_s0_l_wr_o = ispr_bignum_predec_i.ispr_wr_en[IsprKeymgrMsgS0L];
   // SEC_CM: DATA_REG_SW.SCA
@@ -700,7 +700,7 @@ module otbn_alu_bignum
   // No blanker is required in front of a register holding known control values when writing values
   // from base registers.
   assign ispr_urnd_ctrl_wr_o = ispr_bignum_predec_i.ispr_wr_en[IsprUrndCtrl];
-  assign ispr_urnd_ctrl_wdata_o = ispr_base_wdata_i;
+  assign ispr_urnd_ctrl_wdata_o = ispr_base_wdata;
 
   // We drop the integrity towards the rnd module. SW can verify the update by reading back the
   // state.
