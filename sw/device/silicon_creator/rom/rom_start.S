@@ -457,9 +457,10 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
 #if ((MULTIBIT_ASM_BOOL4_TRUE ^ 0xf) != MULTIBIT_ASM_BOOL4_FALSE)
 #error "kMultiBitBool4False must be the bitwise inverse of kMultiBitBool4True"
 #endif
-#if (AST_TRIM_RNG_FIPS_DEFAULT != MULTIBIT_ASM_BOOL4_TRUE) && \
-    (AST_TRIM_RNG_FIPS_DEFAULT != MULTIBIT_ASM_BOOL4_FALSE)
+#if AST_TRIM_RNG_FIPS_DEFAULT != MULTIBIT_ASM_BOOL4_TRUE
+#if AST_TRIM_RNG_FIPS_DEFAULT != MULTIBIT_ASM_BOOL4_FALSE
 #error "AST_TRIM_RNG_FIPS_DEFAULT must be a valid multi-bit boolean"
+#endif
 #endif
   li   a1, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
