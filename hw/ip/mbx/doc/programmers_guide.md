@@ -26,11 +26,11 @@ Clearing the 'write enable' register in this manner prevents any further changes
 The lock must therefore come after the ranges are declared valid: a lock taken before leaves the BUSY bit set until the next reset.
 
 Until the address ranges are declared valid, the BUSY bit in [`soc_status`](registers.md#soc_status) reads 1, so the SoC side cannot start a request.
-Declaring the ranges valid clears it.
+Declaring the ranges valid clears it, unless a SoC abort waits for its acknowledgement, which keeps BUSY set until the acknowledgement.
 
 Each limit must be at or above its base, and the Inbox and Outbox ranges must not overlap.
-A transfer is in progress from the first `WDATA` write of a request until the acknowledgement of the final DWORD of its response.
-During a transfer, and while a SoC abort waits for its acknowledgement, the firmware must not write the base and limit registers or [`address_range_valid`](registers.md#address_range_valid).
+A transfer is in progress from the first `WDATA` write of a request until the acknowledgement of the final DWORD of its response or of a SoC abort, or until a firmware-initiated reset.
+During a transfer the firmware must not write the base and limit registers or [`address_range_valid`](registers.md#address_range_valid), and while a SoC abort waits for its acknowledgement it must not write the base and limit registers.
 The mailbox checks none of these rules, and the result of breaking one is undefined.
 A [firmware-initiated reset](#firmware-initiated-reset) with a valid configuration returns the mailbox to a defined state.
 

@@ -392,7 +392,7 @@
                         mbx_regs#address_range_valid
                         mbx_regs#soc_status
                         '''
-                    Description: Until ADDRESS_RANGE_VALID is set, SOC_STATUS.BUSY reads 1, WDATA writes are discarded and GO is ignored. Setting it clears BUSY.
+                    Description: Until ADDRESS_RANGE_VALID is set, SOC_STATUS.BUSY reads 1, WDATA writes are discarded and GO is ignored. Setting it clears BUSY, unless a SoC abort waits for its acknowledgement or arrives on the same clock edge, which keeps BUSY set until the acknowledgement.
                     Node_Type: metric
                     Milestone: V2
                     Priority: 1
@@ -649,6 +649,7 @@
                     [
                         functional:mbx_env_pkg::mbx_soc_control_cg.cp_abort
                         assert:mbx.u_imbx.SocAbortReachesFw_A
+                        assert:mbx.u_imbx.SysAbortKeepsBusy_A
                     ]
                 }
                 abort_points:
