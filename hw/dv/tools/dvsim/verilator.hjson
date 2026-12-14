@@ -16,6 +16,7 @@
   import_cfgs:      ["{proj_root}/hw/data/common_project_cfg.hjson",
                      "{dv_root}/tools/dvsim/common_modes.hjson",
                      "{dv_root}/tools/dvsim/fusesoc.hjson",
+                     "{dv_root}/tools/dvsim/bazel.hjson",
                      ]
 
   // Default directory structure for the output
@@ -114,6 +115,12 @@
       run_opts: []
     }
     {
+      name: verilator_gui_debug
+      is_sim_mode: 1
+      build_opts: []
+      run_opts: []
+    }
+    {
       name: verilator_waves
       is_sim_mode: 1
       // build_opts: ["--trace",
@@ -123,6 +130,12 @@
       //              "-CFLAGS \"-DVM_TRACE_FMT_FST\"",
       //              ]
       run_opts: ["--trace"]
+    }
+    {
+      name: verilator_waves_off
+      is_sim_mode: 1
+      build_opts: []
+      run_opts: []
     }
     // TODO: These need to be fine-tuned.
     {
