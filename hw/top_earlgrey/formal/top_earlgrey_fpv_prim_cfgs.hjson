@@ -35,6 +35,15 @@
               after_load: ["{proj_root}/hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/ping_after_load.tcl"]
              }
              {
+               name: otbn_kmac_if_fpv
+               dut: otbn_kmac_if_tb
+               fusesoc_core: lowrisc:fpv:otbn_kmac_if_fpv
+               import_cfgs: ["{proj_root}/hw/formal/tools/dvsim/common_fpv_cfg.hjson"]
+               rel_path: "hw/ip/otbn/{sub_flow}/{tool}"
+               defines: "FPV_ALERT_NO_SIGINT_ERR"
+               cov: true
+             }
+             {
                name: prim_alert_rxtx_fpv
                dut: prim_alert_rxtx_tb
                fusesoc_core: lowrisc:fpv:prim_alert_rxtx_fpv
