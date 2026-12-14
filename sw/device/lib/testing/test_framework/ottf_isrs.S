@@ -157,6 +157,7 @@
 /**
  * OTTF Interrupt Vector.
  */
+#if !defined(__CHERIOT__)
   .section .vectors, "ax"
   .option push
   .balign 256
@@ -239,6 +240,75 @@ _ottf_interrupt_vector:
   .size _ottf_interrupt_vector, .-_ottf_interrupt_vector
 
   .option pop
+#endif  // !defined(__CHERIOT__)
+
+// -----------------------------------------------------------------------------
+
+/**
+ * CHERIoT OTTF exception and interrupt handler.
+ */
+#if defined(__CHERIOT__)
+  .section .vectors, "ax"
+  .option push
+  .balign 256
+  .global _ottf_interrupt_vector_cheriot
+  .type _ottf_interrupt_vector_cheriot, @function
+_ottf_interrupt_vector_cheriot:
+  /**
+   * `_ottf_interrupt_vector_cheriot` is an ibex-compatible exception and
+   * interrupt handler for CHERIoT.
+   *
+   * CHERIoT only defines direct mode trap handling. This routine is
+   * responsible for checking the trap cause and dispatching to the
+   * corresponding exception or interrupt handler in C.
+   */
+
+  save_trapframe_except_mepc
+
+  csrr t0, mcause
+  // If the MSb in `mcause` is set, an exception has occured,
+  // otherwise this is an interrupt.
+  bltz t0, .L_cheriot_irq
+
+  // Fallthrough: Exception.
+  cjal cra, compute_mepc_on_synchronous_irq
+  csc ct0, OTTF_TRAPFRAME_OFFSET_MEPC(csp)
+  cmove ca0, csp
+  ccall ottf_exception_handler
+  j ottf_isr_exit
+
+.L_cheriot_irq:
+  asynchronous_save_mepc
+  csrr t0, mcause
+  andi t0, t0, 0x1f
+  cmove ca0, csp
+
+  li t1, 3
+  beq t0, t1, .L_cheriot_irq_software
+  li t1, 7
+  beq t0, t1, .L_cheriot_irq_timer
+  li t1, 11
+  beq t0, t1, .L_cheriot_irq_external
+  li t1, 31
+  beq t0, t1, .L_cheriot_irq_internal
+  unimp
+
+.L_cheriot_irq_software:
+  ccall ottf_software_isr
+  j ottf_isr_exit
+.L_cheriot_irq_timer:
+  ccall ottf_timer_isr
+  j ottf_isr_exit
+.L_cheriot_irq_external:
+  ccall ottf_external_isr
+  j ottf_isr_exit
+.L_cheriot_irq_internal:
+  ccall ottf_internal_isr
+  j ottf_isr_exit
+  .size _ottf_interrupt_vector_cheriot, .-_ottf_interrupt_vector_cheriot
+
+  .option pop
+#endif  // defined(__CHERIOT__)
 
 // -----------------------------------------------------------------------------
 
@@ -310,6 +380,7 @@ compute_mepc_on_synchronous_irq:
    * FreeRTOS TCB pointer (pxCurrentTCB) will be NULL, which will result in an
    * exception, if we attempt to perform a store to said address.
    */
+#if !defined(__CHERIOT__)
   .balign 4
   .type save_current_sp_to_tcb, @function
 save_current_sp_to_tcb:
@@ -321,12 +392,17 @@ save_current_sp_to_tcb:
 .L_skip_sp_save:
   ret
   .size save_current_sp_to_tcb, .-save_current_sp_to_tcb
+#endif  // !defined(__CHERIOT__)
 
 // -----------------------------------------------------------------------------
 
   /**
    * Exception handler.
+   *
+   * In CHERIoT, all traps are direct to `_ottf_interrupt_vector_cheriot`,
+   * so this vector table entry is unused.
    */
+#if !defined(__CHERIOT__)
   .balign 4
   .global handler_exception
   .type handler_exception, @function
@@ -349,12 +425,17 @@ handler_exception:
   // Return from ISR.
   j ottf_isr_exit
   .size handler_exception, .-handler_exception
+#endif  // !defined(__CHERIOT__)
 
 // -----------------------------------------------------------------------------
 
   /**
    * Software IRQ handler.
+   *
+   * In CHERIoT, all traps are direct to `_ottf_interrupt_vector_cheriot`,
+   * so this vector table entry is unused.
    */
+#if !defined(__CHERIOT__)
   .balign 4
   .global handler_irq_software
   .type handler_irq_software, @function
@@ -376,12 +457,17 @@ handler_irq_software:
   // Return from ISR.
   j ottf_isr_exit
   .size handler_irq_software, .-handler_irq_software
+#endif  // !defined(__CHERIOT__)
 
 // -----------------------------------------------------------------------------
 
   /**
    * Timer IRQ handler.
+   *
+   * In CHERIoT, all traps are direct to `_ottf_interrupt_vector_cheriot`,
+   * so this vector table entry is unused.
    */
+#if !defined(__CHERIOT__)
   .balign 4
   .global handler_irq_timer
   .type handler_irq_timer, @function
@@ -403,12 +489,17 @@ handler_irq_timer:
   // Return from ISR.
   j ottf_isr_exit
   .size handler_irq_timer, .-handler_irq_timer
+#endif  // !defined(__CHERIOT__)
 
 // -----------------------------------------------------------------------------
 
   /**
    * External IRQ handler.
+   *
+   * In CHERIoT, all traps are direct to `_ottf_interrupt_vector_cheriot`,
+   * so this vector table entry is unused.
    */
+#if !defined(__CHERIOT__)
   .balign 4
   .global handler_irq_external
   .type handler_irq_external, @function
@@ -430,12 +521,17 @@ handler_irq_external:
   // Return from ISR.
   j ottf_isr_exit
   .size handler_irq_external, .-handler_irq_external
+#endif  // !defined(__CHERIOT__)
 
 // -----------------------------------------------------------------------------
 
   /**
    * Internal IRQ handler.
+   *
+   * In CHERIoT, all traps are direct to `_ottf_interrupt_vector_cheriot`,
+   * so this vector table entry is unused.
    */
+#if !defined(__CHERIOT__)
   .balign 4
   .global handler_irq_internal
   .type handler_irq_internal, @function
@@ -457,6 +553,7 @@ handler_irq_internal:
   // Return from ISR.
   j ottf_isr_exit
   .size handler_irq_internal, .-handler_irq_internal
+#endif  // !defined(__CHERIOT__)
 
 // -----------------------------------------------------------------------------
 
@@ -472,11 +569,14 @@ ottf_isr_exit:
   // meaning a test is run as a FreeRTOS task, where each task maintains its own
   // stack. Otherwise, the test is run on bare-metal, and there is no TCB, and
   // only a single stack/stack pointer.
+  // CHERIoT OTTF does not yet support FreeRTOS tasks.
+#if !defined(__CHERIOT__)
   la t0, kOttfTestConfig
   lb t1, 0(t0)
   beqz t1, .L_skip_sp_restore
   lw  t2, pxCurrentTCB
   lw  sp, 0(t2)
+#endif  // !defined(__CHERIOT__)
 .L_skip_sp_restore:
 
   restore_trapframe
