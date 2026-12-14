@@ -74,30 +74,41 @@ class IterationTimeout:
 
 
 def read_uart_output():
-    # Read the output from the chip
-    response = target.read_all(max_tries=200)
-    return response
+    return target.read_all(max_tries=200, stop_markers=("Running",))
 
 
 def reset_target_and_gdb(gdb, jump_address, print_output=False):
-    # Fast path: if OpenOCD direct session is alive, reset target to halt state and set PC
-    if gdb and getattr(gdb, "use_ocd_direct", False):
+    # Fast path: if GDB session is alive, reset target to halt state and set PC
+    if (
+        gdb
+        and not getattr(gdb, "needs_restart", False)
+        and getattr(gdb, "gdb_process", None)
+        and gdb.gdb_process.poll() is None
+    ):
         try:
+            gdb.cleanup_skip()
             gdb.reset_target(halt=True)
             gdb.send_command(f"set $pc={jump_address}")
-            target.dump_all()
-            gdb.cleanup_skip()
-            return gdb
-        except Exception:
-            pass
+            if gdb.get_program_counter() is not None:
+                target.flush_uart()
+                return gdb
+        except Exception as e:
+            if "Iteration timed out" in str(e):
+                raise
 
     if gdb:
-        gdb.close_gdb()
-    target.start_openocd(startup_delay=0.3, print_output=False)
+        try:
+            gdb.close_gdb()
+        except Exception as e:
+            if "Iteration timed out" in str(e):
+                raise
+    target.reset_target()
+    time.sleep(0.05)
+    target.start_openocd(startup_delay=1.0, print_output=False)
     gdb = GDBController(gdb_path=GDB_PATH, gdb_port=GDB_PORT, elf_file=rom_elf_path)
     gdb.reset_target(halt=True)
     gdb.send_command(f"set $pc={jump_address}")
-    target.dump_all()
+    target.flush_uart()
     return gdb
 
 
@@ -138,6 +149,10 @@ class RomFiSim(unittest.TestCase):
 
                 # Functions where we can get GDB to jump over
                 upsert_register_address = rom_parser.get_function_start_address("upsert_register")
+                hmac_update_address = rom_parser.get_function_start_address(
+                    "hmac_sha256_update"
+                )
+                skip_addrs = [a for a in [upsert_register_address, hmac_update_address] if a]
 
                 # We start from sigverify_ecdsa_p256_key_id_get since we want to skip the
                 # loading of the first app in OTBN for efficiency purposes
@@ -147,8 +162,9 @@ class RomFiSim(unittest.TestCase):
 
                 # We stop tracing when we execute the p256 verify in the otbn
                 trace_end_address = (
-                    rom_parser.get_function_start_address("sc_otbn_cmd_run") or
-                    rom_parser.get_function_start_address("sc_otbn_execute_finish")
+                    rom_parser.get_function_start_address("sc_otbn_cmd_run")
+                    or rom_parser.get_function_start_address("sc_otbn_execute_finish")
+                    or rom_parser.get_function_start_address("sc_otbn_cmd_finish")
                 )
 
                 print(
@@ -169,7 +185,7 @@ class RomFiSim(unittest.TestCase):
                     pc_trace_file_1,
                     trace_start_address,
                     trace_end_address,
-                    skip_addrs=[upsert_register_address],
+                    skip_addrs=skip_addrs,
                 )
                 gdb.send_command("c", check_response=False)
                 start_time = time.time()
@@ -179,8 +195,10 @@ class RomFiSim(unittest.TestCase):
                 # Run the tracing to get the trace log
                 while time.time() - start_time < initial_timeout:
                     output = gdb.read_output()
-                    if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                    if "breakpoint " in output.lower() or "PC trace complete" in output:
                         initial_timeout_stopped = True
+                        if "PC trace complete" in output:
+                            total_timeout_stopped = True
                         break
                 if not initial_timeout_stopped:
                     print(
@@ -193,14 +211,16 @@ class RomFiSim(unittest.TestCase):
                         pc_trace_file_1,
                         trace_start_address,
                         trace_end_address,
-                        skip_addrs=[upsert_register_address],
+                        skip_addrs=skip_addrs,
                     )
                     gdb.send_command("c", check_response=False)
                     start_time = time.time()
                     while time.time() - start_time < initial_timeout:
                         output = gdb.read_output()
-                        if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                        if "breakpoint " in output.lower() or "PC trace complete" in output:
                             initial_timeout_stopped = True
+                            if "PC trace complete" in output:
+                                total_timeout_stopped = True
                             break
                 if not initial_timeout_stopped:
                     print("No initial break point found, can be a misfire, try again", flush=True)
@@ -210,7 +230,7 @@ class RomFiSim(unittest.TestCase):
                         print("GDB PC:", gdb.get_program_counter(), flush=True)
                         print("GDB Backtrace:", gdb.send_command("bt"), flush=True)
                     sys.exit(1)
-                while time.time() - start_time < total_timeout:
+                while not total_timeout_stopped and time.time() - start_time < total_timeout:
                     output = gdb.read_output()
                     if "PC trace complete" in output:
                         print("\nTrace complete")
@@ -249,7 +269,7 @@ class RomFiSim(unittest.TestCase):
                     pc_trace_file_2,
                     trace_start_address,
                     trace_end_address,
-                    skip_addrs=[upsert_register_address],
+                    skip_addrs=skip_addrs,
                 )
                 gdb.send_command("c", check_response=False)
                 start_time = time.time()
@@ -259,8 +279,10 @@ class RomFiSim(unittest.TestCase):
                 # Run the tracing to get the trace log
                 while time.time() - start_time < initial_timeout:
                     output = gdb.read_output()
-                    if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                    if "breakpoint " in output.lower() or "PC trace complete" in output:
                         initial_timeout_stopped = True
+                        if "PC trace complete" in output:
+                            total_timeout_stopped = True
                         break
                 if not initial_timeout_stopped:
                     print(
@@ -273,14 +295,16 @@ class RomFiSim(unittest.TestCase):
                         pc_trace_file_2,
                         trace_start_address,
                         trace_end_address,
-                        skip_addrs=[upsert_register_address],
+                        skip_addrs=skip_addrs,
                     )
                     gdb.send_command("c", check_response=False)
                     start_time = time.time()
                     while time.time() - start_time < initial_timeout:
                         output = gdb.read_output()
-                        if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                        if "breakpoint " in output.lower() or "PC trace complete" in output:
                             initial_timeout_stopped = True
+                            if "PC trace complete" in output:
+                                total_timeout_stopped = True
                             break
                 if not initial_timeout_stopped:
                     print("No initial break point found, can be a misfire, try again", flush=True)
@@ -290,7 +314,7 @@ class RomFiSim(unittest.TestCase):
                         print("GDB PC:", gdb.get_program_counter(), flush=True)
                         print("GDB Backtrace:", gdb.send_command("bt"), flush=True)
                     sys.exit(1)
-                while time.time() - start_time < total_timeout:
+                while not total_timeout_stopped and time.time() - start_time < total_timeout:
                     output = gdb.read_output()
                     if "PC trace complete" in output:
                         print("\nTrace complete")
@@ -328,8 +352,10 @@ class RomFiSim(unittest.TestCase):
                                 )
                                 gdb.send_command("c", check_response=False)
 
+                                gdb_response = gdb.wait_for_skip(timeout=3.0)
                                 response = read_uart_output()
-                                gdb_response = gdb.read_output()
+                                if "instruction skip applied" not in gdb_response:
+                                    gdb_response += gdb.read_output()
 
                                 if "instruction skip applied" in gdb_response:
                                     total_attacks += 1
@@ -392,16 +418,10 @@ if __name__ == "__main__":
     GDB_PATH = r.Rlocation("lowrisc_rv32imcb_toolchain/bin/riscv32-unknown-elf-gdb")
     GDB_PORT = 3333
     # Program the bitstream for FPGAs.
-    bitstream_path = None
-    if BITSTREAM:
-        bitstream_path = r.Rlocation("lowrisc_opentitan/" + BITSTREAM)
+    bitstream_path = utils.resolve_runfile(r, BITSTREAM)
     # Load the ROM/OTP memories for FPGAs.
-    rom_path = None
-    if ROM_VMEM:
-        rom_path = r.Rlocation("lowrisc_opentitan/" + ROM_VMEM)
-    otp_path = None
-    if OTP_VMEM:
-        otp_path = r.Rlocation("lowrisc_opentitan/" + OTP_VMEM)
+    rom_path = utils.resolve_runfile(r, ROM_VMEM)
+    otp_path = utils.resolve_runfile(r, OTP_VMEM)
     # Get the test result path
     log_dir = os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR") or "/tmp"
     # Get the firmware path.
@@ -409,7 +429,7 @@ if __name__ == "__main__":
     # Get the rom path.
     rom_path = r.Rlocation("lowrisc_opentitan/" + ROM)
     # Get the disassembly path.
-    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis")
+    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis").replace(".elf", ".dis")
     # And the path for the elf.
     rom_elf_path = rom_path.replace(".39.scr.vmem", ".elf")
 

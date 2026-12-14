@@ -31,6 +31,7 @@ RSTMGR_RESET_INFO_POR_BIT = 0
 # Read in the extra arguments from the opentitan_test.
 parser = argparse.ArgumentParser()
 parser.add_argument("--bitstream", type=str)
+parser.add_argument("--otp", type=str)
 parser.add_argument("--bootstrap", type=str)
 parser.add_argument("--rom_ext", type=str)
 parser.add_argument("--rom", type=str)
@@ -39,6 +40,7 @@ utils.add_test_selection_args(parser)
 args, config_args = parser.parse_known_args()
 
 BITSTREAM = args.bitstream
+OTP_VMEM = args.otp
 BOOTSTRAP = args.bootstrap
 ROM_EXT = args.rom_ext
 ROM = args.rom
@@ -61,9 +63,10 @@ class IterationTimeout:
 
 
 def read_uart_output():
-    # Read the output from the chip
-    response = target.read_all(max_tries=2000)
-    return response
+    return target.read_all(
+        max_tries=2000,
+        stop_markers=("BL0 Slot B (sec_ver=0) booted!", "boot_data min_sec_ver_bl0 upgraded to 2"),
+    )
 
 
 def is_qemu_available():
@@ -84,21 +87,45 @@ def reset_preserving_retram(gdb, jump_address, clear_por=True):
 
 
 def reset_target_and_gdb(gdb, jump_address, print_output=False):
+    # Fast path: if GDB session is alive, reset target to halt state and set PC
+    if (
+        gdb
+        and not getattr(gdb, "needs_restart", False)
+        and getattr(gdb, "gdb_process", None)
+        and gdb.gdb_process.poll() is None
+    ):
+        try:
+            gdb.cleanup_skip()
+            reset_preserving_retram(gdb, jump_address)
+            if gdb.get_program_counter() is not None:
+                target.flush_uart()
+                return gdb
+        except Exception as e:
+            if "Iteration timed out" in str(e):
+                raise
+
     # Close GDB and restart OpenOCD if needed
     if gdb:
-        gdb.close_gdb()
-    target.start_openocd(startup_delay=0.3, print_output=False)
+        try:
+            gdb.close_gdb()
+        except Exception as e:
+            if "Iteration timed out" in str(e):
+                raise
+    target.reset_target()
+    time.sleep(0.05)
+    target.start_openocd(startup_delay=1.0, print_output=False)
     gdb = GDBController(
         gdb_path=GDB_PATH, gdb_port=GDB_PORT, elf_file=rom_ext_elf_path
     )
     reset_preserving_retram(gdb, jump_address)
-    target.dump_all()
+    target.flush_uart()
     return gdb
 
 
 def re_initialize(gdb, jump_address, print_output=False):
     if gdb:
         gdb.close_gdb()
+    target.close_openocd()
     target.initialize_target(print_output=print_output)
 
     response = ""
@@ -122,7 +149,7 @@ def re_initialize(gdb, jump_address, print_output=False):
 
     # Reset the device and halt it immediately
     reset_preserving_retram(gdb, jump_address)
-    target.dump_all()
+    target.flush_uart()
     return gdb
 
 
@@ -198,8 +225,14 @@ class FiSimRomExtFlashRollback(unittest.TestCase):
                     rom_ext_parser.get_inlined_function_address("boot_svc_handler")
                 )
                 trace_end_address = (
-                    rom_ext_parser.get_function_start_address("hmac_sha256_init") or
-                    rom_ext_parser.get_inlined_function_address("hmac_sha256_init")
+                    rom_ext_parser.get_function_start_address("hmac_sha256_init")
+                    or rom_ext_parser.get_inlined_function_address("hmac_sha256_init")
+                    or rom_ext_parser.get_function_start_address(
+                        "sigverify_usage_constraints_get"
+                    )
+                    or rom_ext_parser.get_inlined_function_address(
+                        "sigverify_usage_constraints_get"
+                    )
                 )
 
                 print(
@@ -230,8 +263,10 @@ class FiSimRomExtFlashRollback(unittest.TestCase):
                 # Run the tracing to get the trace log
                 while time.time() - start_time < initial_timeout:
                     output = gdb.read_output()
-                    if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                    if "breakpoint " in output.lower() or "PC trace complete" in output:
                         initial_timeout_stopped = True
+                        if "PC trace complete" in output:
+                            total_timeout_stopped = True
                         break
                 if not initial_timeout_stopped:
                     print(
@@ -252,8 +287,10 @@ class FiSimRomExtFlashRollback(unittest.TestCase):
                     start_time = time.time()
                     while time.time() - start_time < initial_timeout:
                         output = gdb.read_output()
-                        if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                        if "breakpoint " in output.lower() or "PC trace complete" in output:
                             initial_timeout_stopped = True
+                            if "PC trace complete" in output:
+                                total_timeout_stopped = True
                             break
                 if not initial_timeout_stopped:
                     print(
@@ -266,7 +303,7 @@ class FiSimRomExtFlashRollback(unittest.TestCase):
                         print("GDB PC:", gdb.get_program_counter(), flush=True)
                         print("GDB Backtrace:", gdb.send_command("bt"), flush=True)
                     sys.exit(1)
-                while time.time() - start_time < total_timeout:
+                while not total_timeout_stopped and time.time() - start_time < total_timeout:
                     output = gdb.read_output()
                     if "PC trace complete" in output:
                         print("\nTrace complete")
@@ -310,8 +347,10 @@ class FiSimRomExtFlashRollback(unittest.TestCase):
                                 )
                                 gdb.send_command("c", check_response=False)
 
+                                gdb_response = gdb.wait_for_skip(timeout=3.0)
                                 response = read_uart_output()
-                                gdb_response = gdb.read_output()
+                                if "instruction skip applied" not in gdb_response:
+                                    gdb_response += gdb.read_output()
 
                                 if "instruction skip applied" in gdb_response:
                                     total_attacks += 1
@@ -400,21 +439,20 @@ if __name__ == "__main__":
     GDB_PATH = r.Rlocation("lowrisc_rv32imcb_toolchain/bin/riscv32-unknown-elf-gdb")
     GDB_PORT = 3333
     # Program the bitstream for FPGAs.
-    bitstream_path = None
-    if BITSTREAM:
-        bitstream_path = r.Rlocation("lowrisc_opentitan/" + BITSTREAM)
+    bitstream_path = utils.resolve_runfile(r, BITSTREAM)
+    otp_path = utils.resolve_runfile(r, OTP_VMEM)
     # Get the test result path
     log_dir = os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR") or "/tmp"
     # Get the firmware path.
-    firmware_path = r.Rlocation("lowrisc_opentitan/" + BOOTSTRAP)
+    firmware_path = utils.resolve_runfile(r, BOOTSTRAP)
     # Get the rom path.
-    rom_path = r.Rlocation("lowrisc_opentitan/" + ROM)
+    rom_path = utils.resolve_runfile(r, ROM)
     # Get the disassembly path.
-    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis")
+    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis").replace(".elf", ".dis")
     # And the path for the elf.
     rom_elf_path = rom_path.replace(".39.scr.vmem", ".elf")
     # Get the rom_ext path.
-    rom_ext_path = r.Rlocation("lowrisc_opentitan/" + ROM_EXT)
+    rom_ext_path = utils.resolve_runfile(r, ROM_EXT)
     # Get the disassembly path.
     rom_ext_dis_path = rom_ext_path.replace(
         ".prod_key_0.prod_key_0.signed.bin", ".dis"
@@ -435,6 +473,8 @@ if __name__ == "__main__":
         fw_bin=firmware_path,
         opentitantool=opentitantool_path,
         bitstream=bitstream_path,
+        rom_vmem=rom_path,
+        otp_vmem=otp_path,
         tool_args=config_args,
         openocd=openocd_path,
         openocd_chip_config=CONFIG_FILE_CHIP,

@@ -3,12 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import time
-from subprocess import Popen, run, PIPE, CalledProcessError, TimeoutExpired
-import select
+from subprocess import DEVNULL, Popen, run, PIPE, CalledProcessError, TimeoutExpired
+import tempfile
 import signal
 import serial
 import sys
-import os
 import socket
 from serial.tools.list_ports import comports
 
@@ -42,6 +41,8 @@ class HyperDebug:
         self.openocd_chip_config = openocd_chip_config
         self.openocd_design_config = openocd_design_config
         self.openocd_process = None
+        self._openocd_stderr_file = None
+        self._openocd_stderr_pos = 0
 
     def initialize_target(self, print_output=True):
         # Programming the bitstream via the opentitantool seems to block
@@ -132,13 +133,14 @@ class HyperDebug:
             raise RuntimeError("OpenOCD binary not provided for programming ROM/OTP to FPGA.")
 
         # List of FPGA target memories to clear for each test to make sure state does not persist.
-        # This encompasses Retention SRAM and Flash (both info & data pages).
-        clear_targets = (
-            "AON", "RRDA", "RRIN"
-        )
+        # Match rules/opentitan/fpga.bzl. Only clear RRDA when rewriting OTP so callers passing
+        # rom_vmem alone do not wipe the OTP image previously loaded into RRDA.
+        clear_targets = ["AON", "SRAM", "SRM2", "META", "RRIN"]
+        if otp_vmem:
+            clear_targets.append("RRDA")
         backdoor_writes = " ".join(f"--clear {target}=ALL" for target in clear_targets)
         if rom_vmem:
-            backdoor_writes += f" --write ROM={rom_vmem}"
+            backdoor_writes += f" --write ROM={rom_vmem} --check-memory-hash ROM"
         if otp_vmem:
             # There is no standalone "OTP" bkdr_loader target anymore: OTP lives inside the RRAM
             # data array, so it's written via the "RRDA" target.
@@ -222,7 +224,7 @@ class HyperDebug:
             ]
         )
         try:
-            run(tap_process, check=True, capture_output=True, text=True)
+            run(tap_process, check=True, capture_output=True, text=True, timeout=60)
         except CalledProcessError:
             print("Error: Failed to set tap straps.")
             raise
@@ -251,27 +253,26 @@ class HyperDebug:
         if print_output:
             print("Starting OpenOCD", flush=True)
 
-        self.openocd_process = Popen(command, stdin=PIPE, stdout=PIPE, stderr=PIPE)
+        # Write OpenOCD stderr to a temporary file rather than a PIPE so long-running
+        # GDB campaigns cannot deadlock when OpenOCD output exceeds the 64 KiB pipe
+        # buffer.
+        self._openocd_stderr_file = tempfile.TemporaryFile()
+        self._openocd_stderr_pos = 0
+        self.openocd_process = Popen(
+            command,
+            stdin=PIPE,
+            stdout=DEVNULL,
+            stderr=self._openocd_stderr_file,
+        )
 
-        # OpenOCD provides its status data via the error output
-        openocd_stderr = self.openocd_process.stderr.fileno()
-        os.set_blocking(openocd_stderr, False)
-        # Wait until the openocd is set up (this process will remain in the background)
+        # Wait until openocd is set up (this process will remain in the background)
         time.sleep(startup_delay)
-        readable, _, _ = select.select([openocd_stderr], [], [], 0.1)
-        if readable:
-            try:
-                data_after_wait = os.read(openocd_stderr, 1024 * 1024).decode(
-                    "utf-8", errors="ignore"
-                )
-                if print_output:
-                    print(data_after_wait, flush=True)
-                if "Error:" in data_after_wait:
-                    print("Error detected in starting openocd")
-
-            except BlockingIOError:
-                print("Error reading the openocd output")
-                pass
+        data_after_wait = self.read_openocd()
+        if data_after_wait:
+            if print_output:
+                print(data_after_wait, flush=True)
+            if "Error:" in data_after_wait:
+                print("Error detected in starting openocd")
 
     def close_openocd(self, timeout=10):
         if not self.openocd_process or self.openocd_process.poll() is not None:
@@ -285,19 +286,24 @@ class HyperDebug:
             self.openocd_process.communicate()
         finally:
             self.openocd_process = None
+            if self._openocd_stderr_file is not None:
+                try:
+                    self._openocd_stderr_file.close()
+                except Exception:
+                    pass
+                self._openocd_stderr_file = None
+                self._openocd_stderr_pos = 0
 
     def read_openocd(self):
-        if self.openocd_process:
-            openocd_stderr = self.openocd_process.stderr.fileno()
-            readable, _, _ = select.select([openocd_stderr], [], [], 0.1)
-            if readable:
-                try:
-                    data = os.read(openocd_stderr, 1024 * 1024).decode("utf-8", errors="ignore")
-                    return data
-
-                except BlockingIOError:
-                    print("Error reading the OpenOCD output")
-                    pass
+        if self._openocd_stderr_file is not None:
+            try:
+                self._openocd_stderr_file.seek(self._openocd_stderr_pos)
+                raw = self._openocd_stderr_file.read()
+                self._openocd_stderr_pos = self._openocd_stderr_file.tell()
+                if raw:
+                    return raw.decode("utf-8", errors="ignore")
+            except Exception:
+                pass
         return None
 
     def send_openocd_command(self, command, timeout=1.0, port=6666):

@@ -38,6 +38,7 @@ MAX_SKIPS_PER_LOOP = 2
 # Read in the extra arguments from the opentitan_test.
 parser = argparse.ArgumentParser()
 parser.add_argument("--bitstream", type=str)
+parser.add_argument("--otp", type=str)
 parser.add_argument("--bootstrap", type=str)
 parser.add_argument(
     "--force-trace",
@@ -51,6 +52,7 @@ utils.add_test_selection_args(parser)
 args, config_args = parser.parse_known_args()
 
 BITSTREAM = args.bitstream
+OTP_VMEM = args.otp
 BOOTSTRAP = args.bootstrap
 ROM_EXT = args.rom_ext
 ROM = args.rom
@@ -75,56 +77,71 @@ class IterationTimeout:
 
 
 def read_uart_output():
-    # Read the output from the chip
-    response = target.read_all(max_tries=2000)
-    return response
+    return target.read_all(
+        max_tries=2000,
+        stop_markers=("owner_page_1 erased and written", "Upgrading owner_page_0"),
+    )
 
 
 def reset_target_and_gdb(gdb, jump_address, print_output=False):
+    # Fast path: if GDB session is alive, reset target to halt state and set PC
+    if (
+        gdb
+        and not getattr(gdb, "needs_restart", False)
+        and getattr(gdb, "gdb_process", None)
+        and gdb.gdb_process.poll() is None
+    ):
+        try:
+            gdb.cleanup_skip()
+            gdb.reset_target(halt=True)
+            gdb.send_command(f"set $pc={jump_address}")
+            if gdb.get_program_counter() is not None:
+                target.flush_uart()
+                return gdb
+        except Exception as e:
+            if "Iteration timed out" in str(e):
+                raise
+
     if gdb:
         try:
             gdb.close_gdb()
-        except Exception:
-            pass
-    target.start_openocd(startup_delay=0.3, print_output=False)
+        except Exception as e:
+            if "Iteration timed out" in str(e):
+                raise
+    target.reset_target()
+    time.sleep(0.05)
+    target.start_openocd(startup_delay=1.0, print_output=False)
     gdb = GDBController(gdb_path=GDB_PATH, gdb_port=GDB_PORT, elf_file=rom_ext_elf_path)
-    gdb.reset_target()
+    gdb.reset_target(halt=True)
     gdb.send_command(f"set $pc={jump_address}")
-    target.dump_all()
+    target.flush_uart()
     return gdb
 
 
 # Only called when we encounter an issue where we want to re-flash everything
 def re_initialize(gdb, jump_address, print_output=False):
-    gdb.close_gdb()
+    if gdb:
+        gdb.close_gdb()
     target.close_openocd()
-    target.clear_bitstream()
-
     target.initialize_target(print_output=print_output)
 
+    gdb = GDBController(
+        gdb_path=GDB_PATH, gdb_port=GDB_PORT, elf_file=rom_ext_elf_path
+    )
     response = ""
-    timeout = 2
-
     while "owner_page_1 erased and written" not in response:
-        gdb = GDBController(
-            gdb_path=GDB_PATH, gdb_port=GDB_PORT, elf_file=rom_ext_elf_path
-        )
-        gdb.reset_target()
+        gdb.cleanup_skip()
+        gdb.reset_target(halt=True)
         gdb.send_command(f"set $pc={jump_address}")
+        target.flush_uart()
         gdb.send_command("c", check_response=False)
-        time.sleep(timeout)
-        timeout += 1
-        gdb.close_gdb()
         response = read_uart_output()
 
-    # Connect to GDB
-    gdb = GDBController(gdb_path=GDB_PATH, gdb_port=GDB_PORT, elf_file=rom_ext_elf_path)
-
     # Reset the device and halt it immediately
-    gdb.reset_target()
+    gdb.cleanup_skip()
+    gdb.reset_target(halt=True)
     gdb.send_command(f"set $pc={jump_address}")
-
-    target.dump_all()
+    target.flush_uart()
     return gdb
 
 
@@ -149,7 +166,6 @@ class FiSimOwnerRollback(unittest.TestCase):
             sys.stdout = campaign
             try:
                 # Program the bitstream, flash the target, and set up OpenOCD
-                target.clear_bitstream()
                 target.initialize_target()
 
                 # We set the RMA spin cycles to a long timeout to be able to halt before ROM starts.
@@ -159,9 +175,16 @@ class FiSimOwnerRollback(unittest.TestCase):
                 )
 
                 # Functions to skip tracing
-                upsert_register_address = rom_ext_parser.get_function_start_address(
-                    "upsert_register"
-                )
+                skip_addrs = [
+                    a
+                    for fn in (
+                        "upsert_register", "hmac_sha256_update",
+                        "kmac_shake256_absorb", "read", "write_aligned",
+                        "memcpy", "memset", "sc_otbn_dmem_write_public",
+                        "dbg_printf", "uart_putchar",
+                    )
+                    if (a := rom_ext_parser.get_function_start_address(fn))
+                ]
 
                 # Reset and let the flashing continue
                 response = ""
@@ -189,11 +212,14 @@ class FiSimOwnerRollback(unittest.TestCase):
                 gdb.send_command(f"set $pc={jump_address}")
 
                 # We perform unbiased PC tracing over the full ownership_init function range
-                trace_start_address = rom_ext_parser.get_function_start_address(
-                    "ownership_init"
+                trace_start_address = (
+                    rom_ext_parser.get_function_start_address("ownership_init")
+                    or rom_ext_parser.get_inlined_function_address("ownership_init")
                 )
-                trace_end_address = rom_ext_parser.get_function_end_address(
-                    "ownership_init"
+                trace_end_address = (
+                    rom_ext_parser.get_function_end_address("ownership_init")
+                    or rom_ext_parser.get_function_start_address("rom_ext_sram_exec")
+                    or rom_ext_parser.get_inlined_function_address("rom_ext_sram_exec")
                 )
 
                 print(
@@ -214,9 +240,7 @@ class FiSimOwnerRollback(unittest.TestCase):
                     pc_trace_file,
                     trace_start_address,
                     trace_end_address,
-                    skip_addrs=[
-                        upsert_register_address,
-                    ],
+                    skip_addrs=skip_addrs,
                 )
                 gdb.send_command("c", check_response=False)
                 start_time = time.time()
@@ -226,8 +250,10 @@ class FiSimOwnerRollback(unittest.TestCase):
                 # Run the tracing to get the trace log
                 while time.time() - start_time < initial_timeout:
                     output = gdb.read_output()
-                    if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                    if "breakpoint " in output.lower() or "PC trace complete" in output:
                         initial_timeout_stopped = True
+                        if "PC trace complete" in output:
+                            total_timeout_stopped = True
                         break
                 if not initial_timeout_stopped:
                     print(
@@ -240,16 +266,16 @@ class FiSimOwnerRollback(unittest.TestCase):
                         pc_trace_file,
                         trace_start_address,
                         trace_end_address,
-                        skip_addrs=[
-                            upsert_register_address,
-                        ],
+                        skip_addrs=skip_addrs,
                     )
                     gdb.send_command("c", check_response=False)
                     start_time = time.time()
                     while time.time() - start_time < initial_timeout:
                         output = gdb.read_output()
-                        if "breakpoint 1, " in output or "Breakpoint 1" in output:
+                        if "breakpoint " in output.lower() or "PC trace complete" in output:
                             initial_timeout_stopped = True
+                            if "PC trace complete" in output:
+                                total_timeout_stopped = True
                             break
                 if not initial_timeout_stopped:
                     print(
@@ -262,7 +288,7 @@ class FiSimOwnerRollback(unittest.TestCase):
                         print("GDB PC:", gdb.get_program_counter(), flush=True)
                         print("GDB Backtrace:", gdb.send_command("bt"), flush=True)
                     sys.exit(1)
-                while time.time() - start_time < total_timeout:
+                while not total_timeout_stopped and time.time() - start_time < total_timeout:
                     output = gdb.read_output()
                     if "PC trace complete" in output:
                         print("\nTrace complete")
@@ -306,8 +332,10 @@ class FiSimOwnerRollback(unittest.TestCase):
                                 )
                                 gdb.send_command("c", check_response=False)
 
+                                gdb_response = gdb.wait_for_skip(timeout=3.0)
                                 response = read_uart_output()
-                                gdb_response = gdb.read_output()
+                                if "instruction skip applied" not in gdb_response:
+                                    gdb_response += gdb.read_output()
 
                                 if "instruction skip applied" in gdb_response:
                                     total_attacks += 1
@@ -346,12 +374,10 @@ class FiSimOwnerRollback(unittest.TestCase):
                                             print("Timeout, reflashing", flush=True)
                                             gdb = re_initialize(gdb, jump_address)
                                 else:
-                                    print(
-                                        "No break point found, something went wrong",
-                                        flush=True,
-                                    )
-                                    # Just to be safe that nothing went into flash, we reflash
-                                    gdb = re_initialize(gdb, jump_address)
+                                    if "saved" in response:
+                                        gdb = re_initialize(gdb, jump_address)
+                                    else:
+                                        gdb = reset_target_and_gdb(gdb, jump_address)
 
                         except (TimeoutError, serial.SerialException) as e:
                             print("Timeout error, retrying", flush=True)
@@ -374,6 +400,13 @@ class FiSimOwnerRollback(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    unittest_argv = utils.get_selected_test_argv(
+        FiSimOwnerRollback,
+        requested_name=args.test,
+        config_args=config_args,
+        list_tests=args.list_tests,
+    )
+
     r = Runfiles.Create()
     # Get the openocd path.
     openocd_path = r.Rlocation(
@@ -394,25 +427,28 @@ if __name__ == "__main__":
     GDB_PATH = r.Rlocation("lowrisc_rv32imcb_toolchain/bin/riscv32-unknown-elf-gdb")
     GDB_PORT = 3333
     # Program the bitstream for FPGAs.
-    bitstream_path = None
-    if BITSTREAM:
-        bitstream_path = r.Rlocation("lowrisc_opentitan/" + BITSTREAM)
+    bitstream_path = utils.resolve_runfile(r, BITSTREAM)
+    otp_path = utils.resolve_runfile(r, OTP_VMEM)
     # Get the test result path
     log_dir = os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR") or "/tmp"
     # Get the firmware path.
-    firmware_path = r.Rlocation("lowrisc_opentitan/" + BOOTSTRAP)
+    firmware_path = utils.resolve_runfile(r, BOOTSTRAP)
     # Get the rom path.
-    rom_path = r.Rlocation("lowrisc_opentitan/" + ROM)
+    rom_path = utils.resolve_runfile(r, ROM)
     # Get the disassembly path.
-    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis")
+    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis").replace(".elf", ".dis")
     # And the path for the elf.
     rom_elf_path = rom_path.replace(".39.scr.vmem", ".elf")
     # Get the rom_ext path.
-    rom_ext_path = r.Rlocation("lowrisc_opentitan/" + ROM_EXT)
+    rom_ext_path = utils.resolve_runfile(r, ROM_EXT)
     # Get the disassembly path.
-    rom_ext_dis_path = rom_ext_path.replace(".prod_key_0.signed.bin", ".dis")
+    rom_ext_dis_path = rom_ext_path.replace(
+        ".prod_key_0.prod_key_0.signed.bin", ".dis"
+    ).replace(".prod_key_0.signed.bin", ".dis")
     # And the path for the elf.
-    rom_ext_elf_path = rom_ext_path.replace(".prod_key_0.signed.bin", ".elf")
+    rom_ext_elf_path = rom_ext_path.replace(
+        ".prod_key_0.prod_key_0.signed.bin", ".elf"
+    ).replace(".prod_key_0.signed.bin", ".elf")
 
     if "fpga" in BOOTSTRAP:
         target_type = "fpga"
@@ -425,6 +461,8 @@ if __name__ == "__main__":
         fw_bin=firmware_path,
         opentitantool=opentitantool_path,
         bitstream=bitstream_path,
+        rom_vmem=rom_path,
+        otp_vmem=otp_path,
         tool_args=config_args,
         openocd=openocd_path,
         openocd_chip_config=CONFIG_FILE_CHIP,
@@ -434,13 +472,6 @@ if __name__ == "__main__":
     target = targets.Target(target_cfg)
     rom_ext_parser = DisParser(rom_ext_dis_path)
     rom_parser = DisParser(rom_dis_path)
-
-    unittest_argv = utils.get_selected_test_argv(
-        FiSimOwnerRollback,
-        requested_name=args.test,
-        config_args=config_args,
-        list_tests=args.list_tests,
-    )
 
     print("ROM disassembly is found in ", rom_dis_path, flush=True)
     print("ROM_EXT disassembly is found in ", rom_ext_dis_path, flush=True)

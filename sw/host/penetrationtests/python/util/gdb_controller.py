@@ -45,6 +45,8 @@ class GDBController:
         self._observations = {}
         self._ocd_sock = None
         self.gdb_process = None
+        self.needs_restart = False
+        self._err_tail = ""
 
         # Standard GDB connection to OpenOCD gdb_port (3333)
         self.use_ocd_direct = False
@@ -201,19 +203,36 @@ class GDBController:
         if self.gdb_process.stderr:
             readable_pipes.append(self.gdb_process.stderr.fileno())
 
-        try:
-            readable, _, _ = select.select(readable_pipes, [], [], timeout)
+        got_any = False
+        while True:
+            try:
+                current_timeout = timeout if not got_any else 0
+                readable, _, _ = select.select(readable_pipes, [], [], current_timeout)
+                if not readable:
+                    break
 
-            for fd in readable:
-                if fd == self.gdb_process.stdout.fileno():
-                    data = os.read(fd, 4096).decode("utf-8", errors="ignore")
-                    output += data
-                elif fd == self.gdb_process.stderr.fileno():
-                    err_data = os.read(fd, 4096).decode("utf-8", errors="ignore")
-                    if err_data.strip() and print_errors:
-                        print(f"[GDB Stderr]: {repr(err_data)}")
-        except Exception as e:
-            print(f"Error reading GDB output: {e}")
+                data_read = False
+                for fd in readable:
+                    chunk = os.read(fd, 4096).decode("utf-8", errors="ignore")
+                    if not chunk:
+                        continue
+                    data_read = True
+                    self._err_tail = (self._err_tail + chunk)[-256:]
+                    if (
+                        "unable to resume hart" in self._err_tail
+                        or "only supports Debug Module" in self._err_tail
+                    ):
+                        self.needs_restart = True
+                    if fd == self.gdb_process.stdout.fileno():
+                        output += chunk
+                    elif chunk.strip() and print_errors:
+                        print(f"[GDB Stderr]: {repr(chunk)}")
+                if not data_read:
+                    break
+                got_any = True
+            except Exception as e:
+                print(f"Error reading GDB output: {e}")
+                break
 
         return output
 
@@ -265,7 +284,7 @@ class GDBController:
             raise RuntimeError("GDB process not started or stdin not available.")
 
         if check_response:
-            self.dump_output(timeout=0.01)
+            self.dump_output(timeout=0)
             self.cmd_seq = getattr(self, "cmd_seq", 0) + 1
             token = f"__SENTINEL_{self.cmd_seq}__"
             cmd_body = mi_command.strip()
@@ -296,7 +315,7 @@ class GDBController:
         else:
             return None
 
-    def reset_target(self, halt=False, reset_delay=0.005):
+    def reset_target(self, halt=True, reset_delay=0.005):
         """Resets the target device."""
         if self.use_ocd_direct:
             if halt:
@@ -306,11 +325,14 @@ class GDBController:
             time.sleep(reset_delay)
         else:
             if halt:
-                self.send_command("monitor reset halt", check_response=False)
+                self.send_command("monitor reset halt", timeout=5.0, check_response=True)
+                self.send_command(
+                    "maintenance flush register-cache", timeout=2.0, check_response=True
+                )
             else:
-                self.send_command("monitor reset run", check_response=False)
+                self.send_command("monitor reset run", timeout=5.0, check_response=True)
             time.sleep(reset_delay)
-            self.dump_output()
+            self.dump_output(timeout=0)
 
     def close_gdb(self, timeout=1):
         """Gracefully closes debugger and OpenOCD sockets."""
@@ -374,16 +396,34 @@ class GDBController:
             return None
 
     _active_marker_bounds = None
+    _trace_file_bounds = {}
+    _pc_marker_bounds = {}
+    _campaign_started = False
 
     def setup_pc_trace(
         self, file_name, trace_start_addr, trace_end_addr, skip_addrs=None
     ):
         """Configures GDB step-based instruction tracing."""
+        if GDBController._campaign_started:
+            GDBController._trace_file_bounds.clear()
+            GDBController._pc_marker_bounds.clear()
+            GDBController._campaign_started = False
         GDBController._active_marker_bounds = (trace_start_addr, trace_end_addr)
+        GDBController._trace_file_bounds[file_name] = (
+            trace_start_addr,
+            trace_end_addr,
+        )
         self.n_brkp = 1
+        try:
+            self.send_command("set logging enabled off")
+        except Exception:
+            pass
         self.send_command(f"set logging file {file_name}")
         self.send_command("set logging overwrite on")
         self.send_command("set pagination off")
+        self.send_command("set print frame-arguments none")
+        self.send_command("set print frame-info short-location")
+        self.send_command("set print elements 0")
         try:
             self.send_command("set logging enabled on")
         except Exception:
@@ -396,7 +436,7 @@ class GDBController:
                     continue
                 step_logic = f"""
                 if $pc == {addr}
-                    tbreak *$ra
+                    thbreak *$ra
                     c
                 else
                     {step_logic}
@@ -410,11 +450,12 @@ class GDBController:
                 {step_logic}
             end
             printf "PC trace complete.\\n"
+            set logging enabled off
         end
         """
 
         self.send_command(traceloop_definition)
-        bp_resp = self.send_command(f"tb *({trace_start_addr})")
+        bp_resp = self.send_command(f"thbreak *({trace_start_addr})")
         m = re.search(
             r"(?:Temporary breakpoint|Breakpoint|Hardware assisted breakpoint)\s+(\d+)",
             bp_resp or "",
@@ -440,6 +481,16 @@ class GDBController:
         except Exception as e:
             print(f"Error reading or parsing trace file: {e}")
 
+        bounds = GDBController._trace_file_bounds.get(file_path)
+        if bounds:
+            for pc in pc_list:
+                pc_int = int(pc, 16)
+                existing = GDBController._pc_marker_bounds.get(pc_int)
+                if existing is None:
+                    GDBController._pc_marker_bounds[pc_int] = bounds
+                elif existing != bounds:
+                    GDBController._pc_marker_bounds[pc_int] = (existing[0], bounds[1])
+
         return pc_list
 
     def interrupt(self, timeout=2.0):
@@ -460,7 +511,7 @@ class GDBController:
                 buf += chunk
                 if buf.strip().endswith("(gdb)"):
                     break
-        self.dump_output(timeout=0.02)
+        self.dump_output(timeout=0)
 
     def apply_instruction_skip(self, pc_address, next_pc_address, count=1):
         """Arms a single instruction skip at pc_address redirecting to next_pc_address."""
@@ -528,10 +579,13 @@ class GDBController:
         self.last_bp_pc = pc_address
         self.n_brkp = brk_num + 1
 
-        bounds = getattr(GDBController, "_active_marker_bounds", None)
+        GDBController._campaign_started = True
+        pc_int = int(pc_address, 16) if isinstance(pc_address, str) else int(pc_address)
+        bounds = GDBController._pc_marker_bounds.get(
+            pc_int, getattr(GDBController, "_active_marker_bounds", None)
+        )
         if bounds and bounds[0]:
             start_addr, end_addr = bounds
-            pc_int = int(pc_address, 16) if isinstance(pc_address, str) else int(pc_address)
             start_int = int(start_addr, 16) if isinstance(start_addr, str) else int(start_addr)
             if pc_int != start_int:
                 self.send_command(f"disable {brk_num}")
@@ -603,6 +657,18 @@ class GDBController:
             except Exception:
                 pass
             self._observations = {}
+
+    def wait_for_skip(self, timeout=3.0):
+        """Waits until an armed instruction skip fires or timeout expires."""
+        output = ""
+        start_time = time.time()
+        while time.time() - start_time < timeout:
+            chunk = self.read_output(timeout=0.05)
+            if chunk:
+                output += chunk
+                if "instruction skip applied" in output:
+                    break
+        return output
 
     def is_skip_hit(self) -> bool:
         """Returns True if the armed instruction skip was executed."""

@@ -108,19 +108,31 @@ class Target:
                 pass
             it += 1
 
-    def read_all(self, max_tries=50):
+    def read_all(self, max_tries=50, stop_markers=None):
         it = 0
         response = ""
         while it != max_tries:
             try:
-                read_line = str(self.readline().decode().strip())
+                read_line = self.readline().decode(errors="ignore").strip()
                 if len(read_line) > 0:
                     response += read_line
+                    if stop_markers and (
+                        ("BFV:" in response and "VER:" in response)
+                        or any(m in response for m in stop_markers)
+                    ):
+                        return response
                 else:
                     return response
             except UnicodeDecodeError:
                 pass
             it += 1
+        return response
+
+    def flush_uart(self):
+        if hasattr(self.com_interface, "reset_input_buffer"):
+            self.com_interface.reset_input_buffer()
+        else:
+            self.dump_all()
 
     def dump_all(self, max_tries=50):
         it = 0
