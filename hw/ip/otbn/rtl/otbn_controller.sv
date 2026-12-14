@@ -127,7 +127,7 @@ module otbn_controller
 
   // Internal Special-Purpose Registers (ISPRs)
   output ispr_e                       ispr_addr_o,
-  output logic [31:0]                 ispr_base_wdata_o,
+  output logic [BaseIntgWidth-1:0]    ispr_base_wdata_intg_o,
   output logic [BaseWordsPerWLEN-1:0] ispr_base_wr_en_o,
   output logic [ExtWLEN-1:0]          ispr_bignum_wdata_intg_o,
   output logic                        ispr_bignum_wr_en_o,
@@ -231,6 +231,8 @@ module otbn_controller
   logic [BaseWordsPerWLEN-1:0]         csr_rdata_mux [32];
   logic [31:0]                         csr_wdata_raw;
   logic [31:0]                         csr_wdata;
+  logic [BaseIntgWidth-1:0]            csr_wdata_intg_calc;
+  logic                                csr_wdata_is_rs1;
 
   wsr_e                                wsr_addr;
 
@@ -946,12 +948,6 @@ module otbn_controller
   assign rf_base_rd_data_a_no_intg = rf_base_rd_data_a_intg_i[31:0];
   assign rf_base_rd_data_b_no_intg = rf_base_rd_data_b_intg_i[31:0];
 
-  logic unused_rf_base_rd_a_intg_bits;
-
-  // TODO(#18266): Implement GPR to ISPR end to end integrity path (ISPR writes from GPR take data
-  // from base RF port A)
-  assign unused_rf_base_rd_a_intg_bits = |rf_base_rd_data_a_intg_i[38:32];
-
   // Base register file write MUX. Depending on the data source, integrity bits do or don't have to
   // be appended:
   // - Data sources that require appending integrity bits go into `rf_base_wr_data_no_intg_o` and
@@ -1418,8 +1414,8 @@ module otbn_controller
   //
   //   (2) This instruction consumes the data by selecting a word from an ISPR and then writing it
   //       back. This happens for things like CSRRS instructions, where the data flows to the base
-  //       register file through rf_base_wr_data_no_intg_o and back to the ISPR through
-  //       ispr_base_wdata_o. The word used is given by the onehot ispr_word_sel_base mask.
+  //       register file and back to the ISPR through ispr_base_wdata_intg_o. The word used is
+  //       given by the onehot ispr_word_sel_base mask.
   //
   // In both cases, there's a special case for the RND_PREFETCH register, which doesn't actually
   // have any backing data. It reads as zero with invalid integrity bits which we want to ignore.
@@ -1573,7 +1569,17 @@ module otbn_controller
 
   assign ispr_addr_o         = insn_dec_shared_i.subset == InsnSubsetBase ? ispr_addr_base :
                                                                             ispr_addr_bignum;
-  assign ispr_base_wdata_o   = csr_wdata;
+
+  prim_secded_inv_39_32_enc u_csr_wdata_intg_enc (
+    .data_i(csr_wdata),
+    .data_o(csr_wdata_intg_calc)
+  );
+
+  // CSRRW to any CSR but FG0/FG1 writes rs1 unchanged, so its integrity bits are reused.
+  assign csr_wdata_is_rs1 = ~insn_dec_shared_i.ispr_rs_insn & (csr_addr != CsrFg0) &
+                            (csr_addr != CsrFg1);
+
+  assign ispr_base_wdata_intg_o = csr_wdata_is_rs1 ? rf_base_rd_data_a_intg_i : csr_wdata_intg_calc;
   assign ispr_base_wr_en_o   = {BaseWordsPerWLEN{ispr_wr_base_insn & insn_valid_i}} &
                                ispr_word_sel_base;
 
