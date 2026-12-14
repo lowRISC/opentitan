@@ -19,10 +19,8 @@ class i2c_host_rx_oversample_vseq extends i2c_rx_tx_vseq;
     tsu_dat == 1;
     thd_dat == 1;
 
-    t_buf > thd_dat + 1;
-
     solve t_r, tsu_dat, thd_dat before tlow;
-    solve t_r                   before t_buf;
+    solve tsu_sta, t_r          before t_buf;
     solve t_f, thigh            before t_sda_unstable, t_sda_interference;
     if (program_incorrect_regs) {
       // force derived timing parameters to be negative (incorrect DUT config)
@@ -34,13 +32,15 @@ class i2c_host_rx_oversample_vseq extends i2c_rx_tx_vseq;
       t_scl_interference == 0;
     } else {
       tsu_sta inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
+      t_buf > thd_dat + 1;
       // force derived timing parameters to be positive (correct DUT config)
       // This should be tied to 'get_timing_values' in i2c_base_vseq.sv
       // To avoid tClockLow 'min tlow should be greater than 5
       tlow    inside {[(t_r + tsu_dat + thd_dat + 2) :
                        (t_r + tsu_dat + thd_dat + 2) + cfg.seq_cfg.i2c_time_range]};
-      t_buf   inside {[(tsu_sta - t_r + 1) :
-                       (tsu_sta - t_r + 1) + cfg.seq_cfg.i2c_time_range]};
+      int'(t_buf) + int'(t_r) >= int'(tsu_sta) + 1;
+      int'(t_buf) + int'(t_r) <= int'(tsu_sta) + 1 + int'(cfg.seq_cfg.i2c_time_range);
+      t_buf <= cfg.seq_cfg.i2c_max_timing + cfg.seq_cfg.i2c_time_range;
       t_sda_unstable     inside {[0 : t_r + thigh + t_f - 1]};
       t_sda_interference inside {[0 : t_r + thigh + t_f - 1]};
       t_scl_interference inside {[0 : t_r + thigh + t_f - 1]};
