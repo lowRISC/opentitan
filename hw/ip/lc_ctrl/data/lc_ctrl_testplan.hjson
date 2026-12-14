@@ -257,9 +257,9 @@
               into a terminal state.
 
             **Checks**:
-            - lc_init_done_o is Off until lc_ctrl initializes with otp_lc_data_i.valid high.
-            - lc_init_done_o stays Off until reset if lc_ctrl escalates or hits an error before
-              that.
+            - lc_init_done_o is Off until lc_ctrl initializes with otp_lc_data_i.valid high,
+              escalates, or hits an error.
+            - lc_init_done_o turns On if lc_ctrl escalates or hits an error before initializing.
             - lc_init_done_o turns On together with the other broadcast outputs, for any LC state.
             - Once On, lc_init_done_o stays On until the next reset, even if the LC state becomes
               invalid.
