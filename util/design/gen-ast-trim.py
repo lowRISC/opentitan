@@ -8,6 +8,10 @@ The map (hw/top_earlgrey/ip/ast/data/ast_trim.hjson) says which bit-field of
 CREATOR_SW_CFG_AST_CFG goes to which AST register bit-field, and in which
 order the ROM writes them. The generated header only contains preprocessor
 definitions, so that both C and assembly files can include it.
+
+Each field and each phase is packed into one 32-bit word, so that the tables
+stay small: rom_start.S reads them from the part of the ROM that the ePMP
+allows at reset.
 """
 import argparse
 import sys
@@ -21,13 +25,25 @@ DEFAULT_OUT = REPO_TOP / "hw/top_earlgrey/ip/ast/data/ast_trim.h"
 
 # The ROM addresses REGAn with a 6-bit index (two 32-bit deny masks).
 MAX_REGS = 64
-# CREATOR_SW_CFG_AST_CFG is read as an array of words; the C code checks the
-# largest word index against its size.
+# A field entry holds the OTP word index in 6 bits; the C code also checks
+# the largest word index against the size of CREATOR_SW_CFG_AST_CFG.
+MAX_OTP_WORDS = 64
 MAX_GROUPS = 32
 # `andi` takes a 12-bit sign-extended immediate.
 MAX_ASM_MASK = 0x7ff
-# rom_start.S applies exactly this many early fields.
-EARLY_FIELD_COUNT = 2
+# A phase entry holds the index of its end in 8 bits and its wait in the
+# bits above PHASE_SETTLE_SHIFT.
+MAX_FIELDS = 255
+PHASE_JITTER_BIT = 8
+PHASE_SETTLE_SHIFT = 9
+MAX_SETTLE_CYCLES = (1 << (32 - PHASE_SETTLE_SHIFT)) - 1
+
+# Bit positions of a packed field entry, see HEADER_TPL.
+FIELD_OTP_WORD_SHIFT = 6
+FIELD_SRC_LSB_SHIFT = 12
+FIELD_DST_LSB_SHIFT = 17
+FIELD_WIDTH_SHIFT = 22
+FIELD_GROUP_SHIFT = 27
 
 MUBI4_TRUE = 0x6
 MUBI4_FALSE = 0x9
@@ -73,36 +89,28 @@ HEADER_TPL = """\
 
 // clang-format off
 
-// A field entry is
-// {{otp_word, reg_idx, src_lsb, dst_lsb, width, group}}:
-//   otp_word: word index in CREATOR_SW_CFG_AST_CFG.
-//   reg_idx:  AST register index n (REGAn, offset n * 4).
-//   src_lsb:  LSB of the field in the OTP word.
-//   dst_lsb:  LSB of the field in the AST register.
-//   width:    field width in bits.
-//   group:    bit in the group valid word that enables the field.
+// A field entry is one 32-bit word:
+//   [5:0]   reg_idx:   AST register index n (REGAn, offset n * 4).
+//   [11:6]  otp_word:  word index in CREATOR_SW_CFG_AST_CFG.
+//   [16:12] src_lsb:   LSB of the field in the OTP word.
+//   [21:17] dst_lsb:   LSB of the field in the AST register.
+//   [26:22] width - 1: field width in bits, minus one.
+//   [31:27] group:     bit in the group valid word that enables the field.
+#define AST_TRIM_FIELD_REG_MASK 0x3f
+#define AST_TRIM_FIELD_OTP_WORD_SHIFT {otp_word_shift}
+#define AST_TRIM_FIELD_OTP_WORD_MASK 0x3f
+#define AST_TRIM_FIELD_SRC_LSB_SHIFT {src_lsb_shift}
+#define AST_TRIM_FIELD_DST_LSB_SHIFT {dst_lsb_shift}
+#define AST_TRIM_FIELD_WIDTH_SHIFT {width_shift}
+#define AST_TRIM_FIELD_GROUP_SHIFT {group_shift}
+// Mask of src_lsb, dst_lsb and width - 1 after the shift.
+#define AST_TRIM_FIELD_BITS_MASK 0x1f
 
 // AST_CFG word that holds the group valid mask.
 #define AST_TRIM_GROUP_VALID_WORD {group_valid_word}
 
 // Largest AST_CFG word index used by the map.
 #define AST_TRIM_MAX_OTP_WORD {max_otp_word}
-
-// Early fields, written in rom_start.S before entropy_src is enabled.
-#define AST_TRIM_EARLY_REG_IDX {early_reg}
-#define AST_TRIM_EARLY_GROUP {early_group}
-#define AST_TRIM_EARLY_OTP_WORD {early_word}
-#define AST_TRIM_EARLY_F0_SRC_LSB {e0_src}
-#define AST_TRIM_EARLY_F0_MASK {e0_mask}
-#define AST_TRIM_EARLY_F0_DST_LSB {e0_dst}
-#define AST_TRIM_EARLY_F1_SRC_LSB {e1_src}
-#define AST_TRIM_EARLY_F1_MASK {e1_mask}
-#define AST_TRIM_EARLY_F1_DST_LSB {e1_dst}
-// Bits of the early register that keep their value.
-#define AST_TRIM_EARLY_KEEP_MASK {early_keep}
-#define AST_TRIM_EARLY_FIELD_COUNT {early_count}
-#define AST_TRIM_EARLY_FIELDS \\
-{early_fields}
 
 // entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field selects
 // it if its group is valid (0 for kMultiBitBool4False, any other value for
@@ -114,23 +122,26 @@ HEADER_TPL = """\
 #define AST_TRIM_RNG_FIPS_MASK {rng_mask}
 #define AST_TRIM_RNG_FIPS_GROUP {rng_group}
 
-// Fields written by ast_trim_apply(), in order. The fields of one register
-// are adjacent within a phase.
+// Fields written by rom_start.S before entropy_src is enabled, in order.
+// The fields of one register are adjacent within a phase.
 #define AST_TRIM_FIELD_COUNT {field_count}
 #define AST_TRIM_FIELDS \\
 {fields}
 
-// Phase n covers the fields up to (excluding) AST_TRIM_PHASE_ENDS[n] and is
-// followed by a wait of AST_TRIM_PHASE_SETTLE_CYCLES[n] CPU cycles.
+// A phase entry is one 32-bit word:
+//   [7:0]   end:    index of the first field after the phase.
+//   [8]     jitter: the jittery clock is enabled after the wait.
+//   [31:9]  settle: wait after the phase, in CPU cycles.
+#define AST_TRIM_PHASE_END_MASK 0xff
+#define AST_TRIM_PHASE_JITTER_BIT {jitter_bit}
+#define AST_TRIM_PHASE_SETTLE_SHIFT {settle_shift}
 #define AST_TRIM_PHASE_COUNT {phase_count}
-#define AST_TRIM_PHASE_ENDS {{{phase_ends}}}
-#define AST_TRIM_PHASE_SETTLE_CYCLES {{{phase_settle}}}
+#define AST_TRIM_PHASES \\
+{phases}
 
-// The jittery clock is enabled after the wait that follows this phase.
-#define AST_TRIM_JITTER_AFTER_PHASE {jitter_after_phase}
-
-// Registers written by the phases, one sec_mmio write each per phase.
-#define AST_TRIM_SEC_MMIO_WRITES {sec_mmio_writes}
+// Registers written by the phases: bit n of LO / HI is REGAn / REGAn+32.
+#define AST_TRIM_REGS_LO {regs_lo}
+#define AST_TRIM_REGS_HI {regs_hi}
 
 // Wait after REGAL is written, in CPU cycles.
 #define AST_TRIM_FINAL_SETTLE_CYCLES {final_settle}
@@ -445,15 +456,43 @@ def _check_field(f: dict, where: str) -> None:
         raise MapError(f"{where}: register index must be < {MAX_REGS}")
     if f["group"] >= MAX_GROUPS:
         raise MapError(f"{where}: group must be < {MAX_GROUPS}")
+    if f["otp_word"] >= MAX_OTP_WORDS:
+        raise MapError(f"{where}: OTP word index must be < {MAX_OTP_WORDS}")
 
 
-def _entry(f: dict) -> str:
-    return "{{{otp_word}, {reg}, {src_lsb}, {dst_lsb}, {width}, {group}}}".format(
-        **f)
+def pack_field(f: dict) -> int:
+    """Packs a field into the 32-bit entry read by rom_start.S and ast.c."""
+    return (f["reg"] |
+            f["otp_word"] << FIELD_OTP_WORD_SHIFT |
+            f["src_lsb"] << FIELD_SRC_LSB_SHIFT |
+            f["dst_lsb"] << FIELD_DST_LSB_SHIFT |
+            (f["width"] - 1) << FIELD_WIDTH_SHIFT |
+            f["group"] << FIELD_GROUP_SHIFT)
 
 
-def _entries(fields: list) -> str:
-    return " \\\n".join(f"  {_entry(f)}," for f in fields)
+def unpack_field(e: int) -> dict:
+    return {
+        "reg": e & 0x3f,
+        "otp_word": (e >> FIELD_OTP_WORD_SHIFT) & 0x3f,
+        "src_lsb": (e >> FIELD_SRC_LSB_SHIFT) & 0x1f,
+        "dst_lsb": (e >> FIELD_DST_LSB_SHIFT) & 0x1f,
+        "width": ((e >> FIELD_WIDTH_SHIFT) & 0x1f) + 1,
+        "group": e >> FIELD_GROUP_SHIFT,
+    }
+
+
+def _field_entries(fields: list) -> str:
+    lines = []
+    for f in fields:
+        e = pack_field(f)
+        if unpack_field(e) != {k: f[k] for k in unpack_field(e)}:
+            raise MapError("field entry does not round-trip")
+        msb = f["dst_lsb"] + f["width"] - 1
+        src_msb = f["src_lsb"] + f["width"] - 1
+        lines.append(f"  {e:#010x}, /* REGA{f['reg']}[{msb}:{f['dst_lsb']}] = "
+                     f"word {f['otp_word']}[{src_msb}:{f['src_lsb']}], "
+                     f"group {f['group']} */")
+    return " \\\n".join(lines)
 
 
 def generate(cfg: dict) -> str:
@@ -466,26 +505,6 @@ def generate(cfg: dict) -> str:
             raise MapError(f"{where}: overlaps another field of REGA{f['reg']}")
         owned[f["reg"]] = owned.get(f["reg"], 0) | bits
 
-    # Early fields.
-    early = cfg["early"]
-    early_fields = []
-    for i, ef in enumerate(early["fields"]):
-        f = dict(ef, reg=early["reg"], group=early["group"])
-        where = f"early field {i}"
-        _check_field(f, where)
-        if f["width"] > MAX_ASM_MASK.bit_length():
-            raise MapError(f"{where}: too wide for rom_start.S")
-        claim(f, where)
-        early_fields.append(f)
-    if len(early_fields) != EARLY_FIELD_COUNT:
-        raise MapError(f"rom_start.S applies exactly {EARLY_FIELD_COUNT} "
-                       "early fields")
-    if len({f["otp_word"] for f in early_fields}) != 1:
-        raise MapError("early fields must come from the same OTP word")
-    early_bits = 0
-    for f in early_fields:
-        early_bits |= _field_mask(f["width"]) << f["dst_lsb"]
-
     # RNG_FIPS selection.
     rng = cfg["rng_fips"]
     rng_check = dict(rng, reg=0, dst_lsb=0)
@@ -494,11 +513,16 @@ def generate(cfg: dict) -> str:
         raise MapError("rng_fips: too wide for rom_start.S")
 
     # Phases.
+    jitter_after = cfg["jitter_after_phase"]
+    if not 0 <= jitter_after < len(cfg["phases"]):
+        raise MapError("jitter_after_phase must name a phase")
     fields = []
-    phase_ends = []
-    phase_settle = []
-    sec_mmio_writes = 0
+    phases = []
+    regs = 0
     for p, phase in enumerate(cfg["phases"]):
+        # rom_start.S writes at least one register in every phase.
+        if not phase["fields"]:
+            raise MapError(f"phase {p} has no field")
         # Keep the order of the first field of each register, and merge the
         # fields of one register.
         by_reg = {}
@@ -507,19 +531,24 @@ def generate(cfg: dict) -> str:
             _check_field(f, where)
             claim(f, where)
             by_reg.setdefault(f["reg"], []).append(f)
+            regs |= 1 << f["reg"]
         for reg_fields in by_reg.values():
             fields.extend(reg_fields)
-        sec_mmio_writes += len(by_reg)
-        phase_ends.append(len(fields))
-        phase_settle.append(phase["settle_us"] * cpu_mhz)
-    if len(fields) >= 256:
-        raise MapError("too many fields")
+        if len(fields) > MAX_FIELDS:
+            raise MapError(f"at most {MAX_FIELDS} fields")
+        settle = phase["settle_us"] * cpu_mhz
+        if settle > MAX_SETTLE_CYCLES:
+            raise MapError(f"phase {p}: settle_us too large")
+        jitter = 1 if p == jitter_after else 0
+        entry = (settle << PHASE_SETTLE_SHIFT |
+                 jitter << PHASE_JITTER_BIT | len(fields))
+        phases.append(f"  {entry:#010x}, /* phase {p}: up to field "
+                      f"{len(fields)}, {phase['settle_us']} us"
+                      f"{', then jitter' if jitter else ''} */")
+    if not fields:
+        raise MapError("the map has no field")
 
-    jitter_after = cfg["jitter_after_phase"]
-    if not 0 <= jitter_after < len(cfg["phases"]):
-        raise MapError("jitter_after_phase must name a phase")
-
-    if cfg["group_valid_word"] in {f["otp_word"] for f in fields + early_fields}:
+    if cfg["group_valid_word"] in {f["otp_word"] for f in fields}:
         raise MapError("the group valid word must not hold fields")
 
     patch = cfg["patch"]
@@ -552,38 +581,32 @@ def generate(cfg: dict) -> str:
     if cfg["group_valid_word"] in seq_words:
         raise MapError("seq: the group valid word must not hold values")
 
-    max_word = max(f["otp_word"]
-                   for f in fields + early_fields + [rng_check])
+    max_word = max(f["otp_word"] for f in fields + [rng_check])
     max_word = max(max_word, cfg["group_valid_word"], *seq_words)
+    if max_word >= MAX_OTP_WORDS:
+        raise MapError(f"OTP word index must be < {MAX_OTP_WORDS}")
 
-    e0, e1 = early_fields
     return HEADER_TPL.format(
+        otp_word_shift=FIELD_OTP_WORD_SHIFT,
+        src_lsb_shift=FIELD_SRC_LSB_SHIFT,
+        dst_lsb_shift=FIELD_DST_LSB_SHIFT,
+        width_shift=FIELD_WIDTH_SHIFT,
+        group_shift=FIELD_GROUP_SHIFT,
         group_valid_word=cfg["group_valid_word"],
         max_otp_word=max_word,
-        early_reg=early["reg"],
-        early_group=early["group"],
-        early_word=e0["otp_word"],
-        e0_src=e0["src_lsb"],
-        e0_mask=hex(_field_mask(e0["width"])),
-        e0_dst=e0["dst_lsb"],
-        e1_src=e1["src_lsb"],
-        e1_mask=hex(_field_mask(e1["width"])),
-        e1_dst=e1["dst_lsb"],
-        early_keep=hex(~early_bits & 0xffffffff),
-        early_count=len(early_fields),
-        early_fields=_entries(early_fields),
         rng_default=hex(MUBI4_TRUE if rng["default"] else MUBI4_FALSE),
         rng_word=rng["otp_word"],
         rng_src=rng["src_lsb"],
         rng_mask=hex(_field_mask(rng["width"])),
         rng_group=rng["group"],
         field_count=len(fields),
-        fields=_entries(fields),
-        phase_count=len(cfg["phases"]),
-        phase_ends=", ".join(str(e) for e in phase_ends),
-        phase_settle=", ".join(str(s) for s in phase_settle),
-        jitter_after_phase=jitter_after,
-        sec_mmio_writes=sec_mmio_writes,
+        fields=_field_entries(fields),
+        jitter_bit=PHASE_JITTER_BIT,
+        settle_shift=PHASE_SETTLE_SHIFT,
+        phase_count=len(phases),
+        phases=" \\\n".join(phases),
+        regs_lo=hex(regs & 0xffffffff),
+        regs_hi=hex(regs >> 32),
         final_settle=cfg["final_settle_us"] * cpu_mhz,
         patch_first_group=patch["first_group"],
         deny_lo=hex(deny_lo),

@@ -13,37 +13,28 @@
 
 // clang-format off
 
-// A field entry is
-// {otp_word, reg_idx, src_lsb, dst_lsb, width, group}:
-//   otp_word: word index in CREATOR_SW_CFG_AST_CFG.
-//   reg_idx:  AST register index n (REGAn, offset n * 4).
-//   src_lsb:  LSB of the field in the OTP word.
-//   dst_lsb:  LSB of the field in the AST register.
-//   width:    field width in bits.
-//   group:    bit in the group valid word that enables the field.
+// A field entry is one 32-bit word:
+//   [5:0]   reg_idx:   AST register index n (REGAn, offset n * 4).
+//   [11:6]  otp_word:  word index in CREATOR_SW_CFG_AST_CFG.
+//   [16:12] src_lsb:   LSB of the field in the OTP word.
+//   [21:17] dst_lsb:   LSB of the field in the AST register.
+//   [26:22] width - 1: field width in bits, minus one.
+//   [31:27] group:     bit in the group valid word that enables the field.
+#define AST_TRIM_FIELD_REG_MASK 0x3f
+#define AST_TRIM_FIELD_OTP_WORD_SHIFT 6
+#define AST_TRIM_FIELD_OTP_WORD_MASK 0x3f
+#define AST_TRIM_FIELD_SRC_LSB_SHIFT 12
+#define AST_TRIM_FIELD_DST_LSB_SHIFT 17
+#define AST_TRIM_FIELD_WIDTH_SHIFT 22
+#define AST_TRIM_FIELD_GROUP_SHIFT 27
+// Mask of src_lsb, dst_lsb and width - 1 after the shift.
+#define AST_TRIM_FIELD_BITS_MASK 0x1f
 
 // AST_CFG word that holds the group valid mask.
 #define AST_TRIM_GROUP_VALID_WORD 36
 
 // Largest AST_CFG word index used by the map.
 #define AST_TRIM_MAX_OTP_WORD 37
-
-// Early fields, written in rom_start.S before entropy_src is enabled.
-#define AST_TRIM_EARLY_REG_IDX 9
-#define AST_TRIM_EARLY_GROUP 18
-#define AST_TRIM_EARLY_OTP_WORD 35
-#define AST_TRIM_EARLY_F0_SRC_LSB 7
-#define AST_TRIM_EARLY_F0_MASK 0xff
-#define AST_TRIM_EARLY_F0_DST_LSB 4
-#define AST_TRIM_EARLY_F1_SRC_LSB 4
-#define AST_TRIM_EARLY_F1_MASK 0x7
-#define AST_TRIM_EARLY_F1_DST_LSB 12
-// Bits of the early register that keep their value.
-#define AST_TRIM_EARLY_KEEP_MASK 0xffff800f
-#define AST_TRIM_EARLY_FIELD_COUNT 2
-#define AST_TRIM_EARLY_FIELDS \
-  {35, 9, 7, 4, 8, 18}, \
-  {35, 9, 4, 12, 3, 18},
 
 // entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field selects
 // it if its group is valid (0 for kMultiBitBool4False, any other value for
@@ -55,49 +46,58 @@
 #define AST_TRIM_RNG_FIPS_MASK 0xf
 #define AST_TRIM_RNG_FIPS_GROUP 18
 
-// Fields written by ast_trim_apply(), in order. The fields of one register
-// are adjacent within a phase.
-#define AST_TRIM_FIELD_COUNT 27
+// Fields written by rom_start.S before entropy_src is enabled, in order.
+// The fields of one register are adjacent within a phase.
+#define AST_TRIM_FIELD_COUNT 29
 #define AST_TRIM_FIELDS \
-  {29, 15, 3, 3, 3, 12}, \
-  {29, 15, 0, 0, 3, 12}, \
-  {28, 16, 16, 9, 3, 17}, \
-  {28, 19, 5, 4, 2, 16}, \
-  {28, 19, 0, 6, 5, 16}, \
-  {29, 15, 22, 6, 7, 9}, \
-  {29, 15, 16, 24, 6, 10}, \
-  {30, 0, 7, 7, 3, 7}, \
-  {30, 0, 5, 25, 2, 7}, \
-  {30, 0, 2, 29, 3, 7}, \
-  {30, 0, 0, 27, 2, 8}, \
-  {24, 1, 19, 0, 4, 1}, \
-  {24, 1, 18, 14, 1, 1}, \
-  {24, 1, 7, 11, 3, 3}, \
-  {24, 2, 16, 3, 2, 2}, \
-  {24, 2, 5, 6, 2, 3}, \
-  {24, 2, 2, 11, 3, 3}, \
-  {24, 2, 0, 9, 2, 3}, \
-  {25, 10, 0, 19, 2, 4}, \
-  {27, 10, 0, 0, 19, 6}, \
-  {26, 11, 0, 0, 27, 5}, \
-  {29, 15, 6, 21, 3, 11}, \
-  {31, 25, 0, 2, 29, 13}, \
-  {32, 26, 0, 3, 22, 13}, \
-  {34, 26, 20, 25, 1, 14}, \
-  {34, 27, 16, 0, 4, 15}, \
-  {33, 29, 0, 0, 24, 13},
+  0x91c878c9, /* REGA9[11:4] = word 35[14:7], group 18 */ \
+  0x909848c9, /* REGA9[14:12] = word 35[6:4], group 18 */ \
+  0x6086374f, /* REGA15[5:3] = word 29[5:3], group 12 */ \
+  0x6080074f, /* REGA15[2:0] = word 29[2:0], group 12 */ \
+  0x88930710, /* REGA16[11:9] = word 28[18:16], group 17 */ \
+  0x80485713, /* REGA19[5:4] = word 28[6:5], group 16 */ \
+  0x810c0713, /* REGA19[10:6] = word 28[4:0], group 16 */ \
+  0x498d674f, /* REGA15[12:6] = word 29[28:22], group 9 */ \
+  0x5171074f, /* REGA15[29:24] = word 29[21:16], group 10 */ \
+  0x388e7780, /* REGA0[9:7] = word 30[9:7], group 7 */ \
+  0x38725780, /* REGA0[26:25] = word 30[6:5], group 7 */ \
+  0x38ba2780, /* REGA0[31:29] = word 30[4:2], group 7 */ \
+  0x40760780, /* REGA0[28:27] = word 30[1:0], group 8 */ \
+  0x08c13601, /* REGA1[3:0] = word 24[22:19], group 1 */ \
+  0x081d2601, /* REGA1[14:14] = word 24[18:18], group 1 */ \
+  0x18967601, /* REGA1[13:11] = word 24[9:7], group 3 */ \
+  0x10470602, /* REGA2[4:3] = word 24[17:16], group 2 */ \
+  0x184c5602, /* REGA2[7:6] = word 24[6:5], group 3 */ \
+  0x18962602, /* REGA2[13:11] = word 24[4:2], group 3 */ \
+  0x18520602, /* REGA2[10:9] = word 24[1:0], group 3 */ \
+  0x2066064a, /* REGA10[20:19] = word 25[1:0], group 4 */ \
+  0x348006ca, /* REGA10[18:0] = word 27[18:0], group 6 */ \
+  0x2e80068b, /* REGA11[26:0] = word 26[26:0], group 5 */ \
+  0x58aa674f, /* REGA15[23:21] = word 29[8:6], group 11 */ \
+  0x6f0407d9, /* REGA25[30:2] = word 31[28:0], group 13 */ \
+  0x6d46081a, /* REGA26[24:3] = word 32[21:0], group 13 */ \
+  0x7033489a, /* REGA26[25:25] = word 34[20:20], group 14 */ \
+  0x78c1089b, /* REGA27[3:0] = word 34[19:16], group 15 */ \
+  0x6dc0085d, /* REGA29[23:0] = word 33[23:0], group 13 */
 
-// Phase n covers the fields up to (excluding) AST_TRIM_PHASE_ENDS[n] and is
-// followed by a wait of AST_TRIM_PHASE_SETTLE_CYCLES[n] CPU cycles.
-#define AST_TRIM_PHASE_COUNT 4
-#define AST_TRIM_PHASE_ENDS {2, 5, 14, 27}
-#define AST_TRIM_PHASE_SETTLE_CYCLES {10000, 400000, 20000, 0}
+// A phase entry is one 32-bit word:
+//   [7:0]   end:    index of the first field after the phase.
+//   [8]     jitter: the jittery clock is enabled after the wait.
+//   [31:9]  settle: wait after the phase, in CPU cycles.
+#define AST_TRIM_PHASE_END_MASK 0xff
+#define AST_TRIM_PHASE_JITTER_BIT 8
+#define AST_TRIM_PHASE_SETTLE_SHIFT 9
+#define AST_TRIM_PHASE_COUNT 5
+#define AST_TRIM_PHASES \
+  0x00000002, /* phase 0: up to field 2, 0 us */ \
+  0x004e2004, /* phase 1: up to field 4, 50 us */ \
+  0x0c350007, /* phase 2: up to field 7, 2000 us */ \
+  0x009c4110, /* phase 3: up to field 16, 100 us, then jitter */ \
+  0x0000001d, /* phase 4: up to field 29, 0 us */
 
-// The jittery clock is enabled after the wait that follows this phase.
-#define AST_TRIM_JITTER_AFTER_PHASE 2
-
-// Registers written by the phases, one sec_mmio write each per phase.
-#define AST_TRIM_SEC_MMIO_WRITES 14
+// Registers written by the phases: bit n of LO / HI is REGAn / REGAn+32.
+#define AST_TRIM_REGS_LO 0x2e098e07
+#define AST_TRIM_REGS_HI 0x0
 
 // Wait after REGAL is written, in CPU cycles.
 #define AST_TRIM_FINAL_SETTLE_CYCLES 20000

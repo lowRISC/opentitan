@@ -86,6 +86,8 @@ SECTIONS {
     /* Pad with zeros. */
     FILL(0x0000)
     KEEP(*(.crt))
+    /* Tables of the AST configuration map, read by rom_start.S. */
+    *(.crt.ast_trim)
     /* .crt must fit in the ePMP RX region at reset. */
     ASSERT(
         SIZEOF(.vectors) + SIZEOF(.crt) <= _epmp_reset_rx_size,

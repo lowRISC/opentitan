@@ -102,15 +102,14 @@ bool rom_test_main(void) {
   sec_mmio_init();
 
 #if !OT_IS_ENGLISH_BREAKFAST
-  // Apply the AST configuration from OTP, as the ROM does in `rom_init()`.
-  // test_rom_start.S only applies the early fields. Writing REGAL at the end
-  // of `ast_trim_apply()` sets AST_INIT_DONE.
+  // Complete the AST configuration, as the ROM does in `rom_init()`.
+  // test_rom_start.S has already applied the fields of the configuration map.
+  // Writing REGAL at the end of `ast_trim_apply()` sets AST_INIT_DONE.
   if (abs_mmio_read32(TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR +
                       OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET +
                       OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_INIT_EN_OFFSET) ==
       kMultiBitBool4True) {
     CHECK(ast_trim_apply() == kErrorOk, "AST configuration differs from OTP");
-    SEC_MMIO_WRITE_INCREMENT(kAstSecMmioTrimApply);
     while (ast_init_done() != kHardenedBoolTrue) {
     }
   }

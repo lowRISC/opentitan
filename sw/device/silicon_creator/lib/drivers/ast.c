@@ -15,7 +15,6 @@
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 
 #include "ast_regs.h"
-#include "clkmgr_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 #include "otp_ctrl_regs.h"
 #include "sensor_ctrl_regs.h"
@@ -37,7 +36,6 @@ enum {
   kBaseAst = TOP_EARLGREY_AST_CORE_BASE_ADDR,
   // REGA0 .. REGAn are the registers below REGAL, which is the last one.
   kAstRegaCount = AST_REGAL_REG_OFFSET / sizeof(uint32_t),
-  kBaseClkmgr = TOP_EARLGREY_CLKMGR_AON_BASE_ADDR,
   kAstCfgWords = OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_SIZE / sizeof(uint32_t),
 };
 
@@ -143,120 +141,58 @@ rom_error_t ast_check(lifecycle_state_t lc_state) {
   return res;
 }
 
-/**
- * One OTP bit-field -> one AST register bit-field.
- *
- * All members are bytes, so the table packs to 6 bytes per entry with no
- * padding and no misaligned access.
- */
-typedef struct ast_trim_field {
-  /** Word index inside CREATOR_SW_CFG_AST_CFG. */
-  uint8_t otp_word;
-  /** AST REGAn index, register offset = n * 4. */
-  uint8_t reg_idx;
-  /** Field LSB in the OTP word. */
-  uint8_t src_lsb;
-  /** Field LSB in the AST register. */
-  uint8_t dst_lsb;
-  /** Field width in bits, 1..32. */
-  uint8_t width;
-  /** Bit index into the group valid word. */
-  uint8_t group;
-} ast_trim_field_t;
-
 /*
  * The AST configuration map of this top, generated from
- * hw/top_earlgrey/ip/ast/data/ast_trim.hjson. The fields are written phase by
- * phase, each phase followed by its settling wait. Within a phase, the fields
- * of one register are adjacent, so each register is read-modify-written once
- * per phase. The early fields are written by rom_start.S before entropy_src
- * is enabled, and only checked here.
+ * hw/top_earlgrey/ip/ast/data/ast_trim.hjson; see ast_trim.h for the packing
+ * of the entries. rom_start.S applies the fields phase by phase, each phase
+ * followed by its settling wait, before entropy_src is enabled.
+ * `ast_trim_apply()` only compares them with OTP.
+ *
+ * The tables are placed in the .crt output section (rom.ld, test_rom.ld) so
+ * that rom_start.S can read them in the ROM region that the ePMP allows at
+ * reset.
  */
-static const ast_trim_field_t kAstTrimFields[] = {AST_TRIM_FIELDS};
-static const ast_trim_field_t kAstTrimEarlyFields[] = {AST_TRIM_EARLY_FIELDS};
-static const uint8_t kAstTrimPhaseEnds[] = AST_TRIM_PHASE_ENDS;
-static const uint32_t kAstTrimPhaseSettleCycles[] =
-    AST_TRIM_PHASE_SETTLE_CYCLES;
+OT_SECTION(".crt.ast_trim")
+const uint32_t kAstTrimFields[] = {AST_TRIM_FIELDS};
+OT_SECTION(".crt.ast_trim")
+const uint32_t kAstTrimPhases[] = {AST_TRIM_PHASES};
 
 static_assert(ARRAYSIZE(kAstTrimFields) == AST_TRIM_FIELD_COUNT,
               "Unexpected number of AST configuration fields");
-static_assert(ARRAYSIZE(kAstTrimEarlyFields) == AST_TRIM_EARLY_FIELD_COUNT,
-              "Unexpected number of early AST configuration fields");
-static_assert(ARRAYSIZE(kAstTrimPhaseEnds) == AST_TRIM_PHASE_COUNT &&
-                  ARRAYSIZE(kAstTrimPhaseSettleCycles) == AST_TRIM_PHASE_COUNT,
+static_assert(ARRAYSIZE(kAstTrimPhases) == AST_TRIM_PHASE_COUNT,
               "Unexpected number of AST configuration phases");
-static_assert(AST_TRIM_JITTER_AFTER_PHASE < AST_TRIM_PHASE_COUNT,
-              "The jittery clock must be enabled after one of the phases");
 
-/*
- * `sec_mmio` writes in `ast_trim_apply()`: one per register in each phase.
- * The final write is not counted, so the count is the same when
- * `ast_trim_apply()` returns an error before it.
- */
-SEC_MMIO_ASSERT_WRITE_INCREMENT(kAstSecMmioTrimApply, AST_TRIM_SEC_MMIO_WRITES);
-
-/**
- * Applies one phase of trim fields: merges every valid-group field that
- * targets the same register and writes that register once.
- *
- * Every register is written through `sec_mmio`, which reads the value back
- * and keeps it for `sec_mmio_check_values()`. A register whose fields are all
- * gated off gets its current value written back, so the number of writes
- * does not depend on OTP. This needs every register in the map to read back
- * what was written and to have no hardware-written field.
- *
- * @param fields Fields of this phase.
- * @param count Number of entries in `fields`.
- * @param otp CREATOR_SW_CFG_AST_CFG words.
- * @param valid_mask Group valid word.
- * @param[in,out] written Bit n of word n / 32 is set for each REGAn written.
- */
-static void ast_trim_fields_apply(const ast_trim_field_t *fields, size_t count,
-                                  const uint32_t *otp, uint32_t valid_mask,
-                                  uint32_t written[2]) {
-  size_t i = 0;
-  while (i < count) {
-    uint8_t reg_idx = fields[i].reg_idx;
-    uint32_t addr = kBaseAst + ((uint32_t)reg_idx << 2);
-    uint32_t reg = abs_mmio_read32(addr);
-    for (; i < count && fields[i].reg_idx == reg_idx; ++i) {
-      const ast_trim_field_t *f = &fields[i];
-      if (!bitfield_bit32_read(valid_mask, f->group)) {
-        continue;
-      }
-      uint32_t mask = UINT32_MAX >> (32 - f->width);
-      reg &= ~(mask << f->dst_lsb);
-      reg |= ((otp[f->otp_word] >> f->src_lsb) & mask) << f->dst_lsb;
-    }
-    sec_mmio_write32(addr, reg);
-    written[reg_idx >> 5] |= 1u << (reg_idx & 31);
-  }
-}
+/** REGAn written by rom_start.S: bit n of word n / 32. */
+static const uint32_t kAstTrimRegs[2] = {AST_TRIM_REGS_LO, AST_TRIM_REGS_HI};
 
 /**
  * Compares every valid-group field in the AST registers with OTP.
  *
- * @param fields Fields to compare.
- * @param count Number of entries in `fields`.
  * @param otp CREATOR_SW_CFG_AST_CFG words.
  * @param valid_mask Group valid word.
  * @return The bitwise OR of the differences: zero if every field matches.
  */
-static uint32_t ast_trim_fields_diff(const ast_trim_field_t *fields,
-                                     size_t count, const uint32_t *otp,
-                                     uint32_t valid_mask) {
+static uint32_t ast_trim_fields_diff(const uint32_t *otp, uint32_t valid_mask) {
   uint32_t diff = 0;
   uint32_t i = 0;
-  for (; launder32(i) < count; ++i) {
-    const ast_trim_field_t *f = &fields[i];
-    if (!bitfield_bit32_read(valid_mask, f->group)) {
+  for (; launder32(i) < AST_TRIM_FIELD_COUNT; ++i) {
+    uint32_t e = kAstTrimFields[i];
+    if (!bitfield_bit32_read(valid_mask, e >> AST_TRIM_FIELD_GROUP_SHIFT)) {
       continue;
     }
-    uint32_t mask = UINT32_MAX >> (32 - f->width);
-    uint32_t reg = abs_mmio_read32(kBaseAst + ((uint32_t)f->reg_idx << 2));
-    diff |= ((reg >> f->dst_lsb) ^ (otp[f->otp_word] >> f->src_lsb)) & mask;
+    uint32_t reg_idx = e & AST_TRIM_FIELD_REG_MASK;
+    uint32_t otp_word =
+        (e >> AST_TRIM_FIELD_OTP_WORD_SHIFT) & AST_TRIM_FIELD_OTP_WORD_MASK;
+    uint32_t src_lsb =
+        (e >> AST_TRIM_FIELD_SRC_LSB_SHIFT) & AST_TRIM_FIELD_BITS_MASK;
+    uint32_t dst_lsb =
+        (e >> AST_TRIM_FIELD_DST_LSB_SHIFT) & AST_TRIM_FIELD_BITS_MASK;
+    uint32_t mask = UINT32_MAX >> (31 - ((e >> AST_TRIM_FIELD_WIDTH_SHIFT) &
+                                         AST_TRIM_FIELD_BITS_MASK));
+    uint32_t reg = abs_mmio_read32(kBaseAst + (reg_idx << 2));
+    diff |= ((reg >> dst_lsb) ^ (otp[otp_word] >> src_lsb)) & mask;
   }
-  HARDENED_CHECK_EQ(i, count);
+  HARDENED_CHECK_EQ(i, AST_TRIM_FIELD_COUNT);
   return diff;
 }
 
@@ -267,24 +203,6 @@ static void ast_trim_settle(uint32_t cpu_cycles) {
   do {
     CSR_READ(CSR_REG_MCYCLE, &mcycle);
   } while (mcycle < cpu_cycles);
-}
-
-/**
- * Enables the jittery clock if not strictly disabled in OTP, and then locks
- * the setting so that later firmware cannot turn it off.
- *
- * Use hardcoded kMultiBitBool4True as the enable word to reduce all other
- * possible OTP values to true.
- */
-static void ast_jitter_enable(void) {
-  if (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_JITTER_EN_OFFSET) !=
-      kMultiBitBool4False) {
-    abs_mmio_write32(kBaseClkmgr + CLKMGR_JITTER_ENABLE_REG_OFFSET,
-                     kMultiBitBool4True);
-#ifdef CLKMGR_JITTER_REGWEN_REG_OFFSET
-    abs_mmio_write32(kBaseClkmgr + CLKMGR_JITTER_REGWEN_REG_OFFSET, 0);
-#endif
-  }
 }
 
 enum {
@@ -313,44 +231,26 @@ rom_error_t ast_trim_apply(void) {
   otp_read(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET, otp, kAstCfgWords);
   uint32_t valid_mask = otp[AST_TRIM_GROUP_VALID_WORD];
 
-  // REGAn registered with sec_mmio by the phases, see
-  // `ast_trim_fields_apply()`.
-  uint32_t trim_regs[2] = {0, 0};
-
-  uint32_t begin = 0;
-  uint32_t phase = 0;
-  for (; launder32(phase) < AST_TRIM_PHASE_COUNT; ++phase) {
-    uint32_t end = kAstTrimPhaseEnds[phase];
-    ast_trim_fields_apply(&kAstTrimFields[begin], end - begin, otp, valid_mask,
-                          trim_regs);
-    if (kAstTrimPhaseSettleCycles[phase] != 0) {
-      ast_trim_settle(kAstTrimPhaseSettleCycles[phase]);
-    }
-    if (phase == AST_TRIM_JITTER_AFTER_PHASE) {
-      ast_jitter_enable();
-    }
-    begin = end;
-  }
-  HARDENED_CHECK_EQ(phase, AST_TRIM_PHASE_COUNT);
-  HARDENED_CHECK_EQ(begin, AST_TRIM_FIELD_COUNT);
-
-  // Read the configuration from OTP again and compare every field that was
-  // applied, including the early fields written by rom_start.S, with the AST
-  // registers. This catches a write that was skipped and a value that was
-  // computed wrongly: sec_mmio only checks that a register still holds the
-  // value that was written. It runs before the generic patch entries, which
-  // may change these fields and are checked one by one below.
-  otp_read(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET, otp, kAstCfgWords);
-  valid_mask = otp[AST_TRIM_GROUP_VALID_WORD];
-  uint32_t diff =
-      ast_trim_fields_diff(kAstTrimEarlyFields, ARRAYSIZE(kAstTrimEarlyFields),
-                           otp, valid_mask) |
-      ast_trim_fields_diff(kAstTrimFields, ARRAYSIZE(kAstTrimFields), otp,
-                           valid_mask);
+  // Compare every field that rom_start.S applied with OTP. This catches a
+  // write that was skipped or glitched and a value that was computed wrongly.
+  // It runs before the generic patch entries, which may change these fields
+  // and are checked one by one below.
+  uint32_t diff = ast_trim_fields_diff(otp, valid_mask);
   if (launder32(diff) != 0) {
     return kErrorAstTrimMismatch;
   }
   HARDENED_CHECK_EQ(diff, 0);
+
+  // Register every REGAn written by rom_start.S with sec_mmio, so that
+  // `sec_mmio_check_values()` checks them later in the ROM and in ROM_EXT.
+  // `sec_mmio_read32()` counts no write, so the sec_mmio write count does not
+  // depend on OTP. This needs every register in the map to keep the value
+  // that was written and to have no hardware-written field.
+  for (uint32_t reg_idx = 0; reg_idx < 2 * 32; ++reg_idx) {
+    if (bitfield_bit32_read(kAstTrimRegs[reg_idx >> 5], reg_idx & 31)) {
+      OT_DISCARD(sec_mmio_read32(kBaseAst + (reg_idx << 2)));
+    }
+  }
 
   // Generic AST register patch, CREATOR_SW_CFG_RESERVED words 0~6: up to 4
   // independent (reg_idx, dst_lsb, width, value) entries, each a
@@ -358,10 +258,13 @@ rom_error_t ast_trim_apply(void) {
   // AST_TRIM_PATCH_FIRST_GROUP + i of the group valid word. The table is kept
   // out of CREATOR_SW_CFG_AST_CFG so that item keeps its size: it is written
   // from the OTP image (one value per SKU, not per chip) and, unlike AST_CFG,
-  // it is part of the CREATOR_SW_CFG measurement. Applied after all phases so
-  // that a patch can override a field of the map if needed. A patch is
-  // written without the phase order and settling waits above, so it must not
-  // be used for fields of a phase that is followed by a wait.
+  // it is part of the CREATOR_SW_CFG measurement. Applied after the fields of
+  // the map so that a patch can override one of them if needed.
+  //
+  // The patch entries are applied after entropy_src is enabled, without the
+  // phase order and settling waits of rom_start.S. They must only change
+  // settings that do not affect the entropy source and need no settling
+  // wait.
   //
   // Registers with write side effects (AST_TRIM_PATCH_DENY_LO/HI) are never
   // patched: the entry is skipped and the register is neither read nor
@@ -394,13 +297,13 @@ rom_error_t ast_trim_apply(void) {
     reg &= ~(mask << dst_lsb);
     reg |= (value & mask) << dst_lsb;
     abs_mmio_write32(addr, reg);
-    // A patch of a register written by the phases changes a value that
+    // A patch of a register written by rom_start.S changes a value that
     // sec_mmio already holds: check the new value and update sec_mmio with
     // it, so that `sec_mmio_check_values()` compares against the patched
     // value. A patch of any other register is not registered, because the
     // register may have hardware-written fields. No write is counted, so the
     // sec_mmio write count does not depend on OTP.
-    if (bitfield_bit32_read(trim_regs[reg_idx >> 5], reg_idx & 31)) {
+    if (bitfield_bit32_read(kAstTrimRegs[reg_idx >> 5], reg_idx & 31)) {
       uint32_t readback = sec_mmio_read32(addr);
       HARDENED_CHECK_EQ(readback, reg);
     }

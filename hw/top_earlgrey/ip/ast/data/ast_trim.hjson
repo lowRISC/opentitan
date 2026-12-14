@@ -26,18 +26,6 @@
   // only makes a wait longer.
   cpu_mhz_max: 200
 
-  // Fields written in rom_start.S, before entropy_src is enabled. They must
-  // all target the same register, come from the same OTP word and belong to
-  // the same group.
-  early: {
-    reg: 9
-    group: 18
-    fields: [
-      { otp_word: 35, src_lsb: 7, dst_lsb: 4,  width: 8 }
-      { otp_word: 35, src_lsb: 4, dst_lsb: 12, width: 3 }
-    ]
-  }
-
   // entropy_src CONF.RNG_FIPS, written in rom_start.S. If AST_INIT_EN is not
   // true, it is false, as without the AST configuration. Otherwise, if
   // `group` is valid, the OTP field selects it: 0 for false, any other value
@@ -50,10 +38,19 @@
     group: 18
   }
 
-  // Fields written by ast_trim_apply(), one phase after the other. Each phase
-  // is followed by a wait of `settle_us` microseconds. Within a phase, the
-  // fields of one register are merged and the register is written once.
+  // Fields written by rom_start.S, one phase after the other, before
+  // entropy_src is enabled. Each phase is followed by a wait of `settle_us`
+  // microseconds. Within a phase, the fields of one register are merged and
+  // the register is written once. ast_trim_apply() later compares every
+  // field with OTP.
   phases: [
+    {
+      settle_us: 0
+      fields: [
+        { otp_word: 35, src_lsb: 7,  reg: 9,  dst_lsb: 4,  width: 8,  group: 18 }
+        { otp_word: 35, src_lsb: 4,  reg: 9,  dst_lsb: 12, width: 3,  group: 18 }
+      ]
+    }
     {
       settle_us: 50
       fields: [
@@ -105,12 +102,17 @@
 
   // The jittery clock is enabled after the wait that follows this phase
   // (0-based), before the next phase.
-  jitter_after_phase: 2
+  jitter_after_phase: 3
 
   // Generic patch entries in CREATOR_SW_CFG_RESERVED: entry i is enabled by
   // group `first_group` + i. Entries that target a register in `deny_regs`
   // are skipped: those registers have write side effects that a
   // read-modify-write would trigger.
+  //
+  // ast_trim_apply() applies the entries after entropy_src is enabled,
+  // without the order and the waits of the phases. They must only change
+  // settings that do not affect the entropy source and need no settling
+  // wait.
   patch: {
     first_group: 19
     deny_regs: [23, 37, 38]

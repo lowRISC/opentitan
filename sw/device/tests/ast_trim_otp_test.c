@@ -33,33 +33,21 @@
  * ROM does not apply them itself.
  *
  * 1. Read back every CREATOR_SW_CFG_AST_CFG word from OTP and log it.
- * 2. Apply the early fields, as rom_start.S does.
- * 3. Apply the configuration with `ast_trim_apply()`, which also compares the
- *    AST registers with OTP.
- * 4. Check the sec_mmio values and write count, as the ROM does.
+ * 2. Apply the fields of the configuration map, as rom_start.S does.
+ * 3. Complete the configuration with `ast_trim_apply()`, which also compares
+ *    the AST registers with OTP and registers them with sec_mmio.
+ * 4. Check the sec_mmio values, as the ROM does.
  * 5. Read back the AST registers of the configuration map and log them.
  *
- * Steps 3 and 4 fail the test if a field differs from OTP, if a register
- * written through sec_mmio no longer holds the written value, or if the write
- * count is not `kAstSecMmioTrimApply`. The logged values are compared against
- * the backdoor pattern in the simulation log or waveform.
+ * Steps 3 and 4 fail the test if a field differs from OTP or if a register
+ * registered with sec_mmio no longer holds its value. The logged values are
+ * compared against the backdoor pattern in the simulation log or waveform.
  */
 OTTF_DEFINE_TEST_CONFIG();
 
 enum {
   kAstCfgWords = OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_SIZE / sizeof(uint32_t),
 };
-
-typedef struct field {
-  uint8_t otp_word;
-  uint8_t reg_idx;
-  uint8_t src_lsb;
-  uint8_t dst_lsb;
-  uint8_t width;
-  uint8_t group;
-} field_t;
-
-static const field_t kFields[] = {AST_TRIM_FIELDS};
 
 static uint32_t ast_cfg_read(uint32_t word) {
   return otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET +
@@ -71,24 +59,35 @@ static uint32_t rega_read(uint32_t idx) {
                          idx * sizeof(uint32_t));
 }
 
+static uint32_t field_get(uint32_t entry, uint32_t shift) {
+  return (entry >> shift) & AST_TRIM_FIELD_BITS_MASK;
+}
+
 /**
- * The test ROM skips the early fields because AST_INIT_EN is cleared. Apply
- * them as rom_start.S does, so that `ast_trim_apply()` finds them in place.
+ * The test ROM skips the configuration map because AST_INIT_EN is cleared.
+ * Apply its fields in the order of rom_start.S, one read-modify-write each
+ * and without the settling waits, so that `ast_trim_apply()` finds them in
+ * place.
  */
-static void early_fields_apply(void) {
+static void fields_apply(void) {
   uint32_t valid = ast_cfg_read(AST_TRIM_GROUP_VALID_WORD);
-  if (!bitfield_bit32_read(valid, AST_TRIM_EARLY_GROUP)) {
-    return;
+  for (size_t i = 0; i < AST_TRIM_FIELD_COUNT; ++i) {
+    uint32_t e = kAstTrimFields[i];
+    if (!bitfield_bit32_read(valid, e >> AST_TRIM_FIELD_GROUP_SHIFT)) {
+      continue;
+    }
+    uint32_t idx = e & AST_TRIM_FIELD_REG_MASK;
+    uint32_t word = ast_cfg_read((e >> AST_TRIM_FIELD_OTP_WORD_SHIFT) &
+                                 AST_TRIM_FIELD_OTP_WORD_MASK);
+    uint32_t src_lsb = field_get(e, AST_TRIM_FIELD_SRC_LSB_SHIFT);
+    uint32_t dst_lsb = field_get(e, AST_TRIM_FIELD_DST_LSB_SHIFT);
+    uint32_t mask =
+        UINT32_MAX >> (31 - field_get(e, AST_TRIM_FIELD_WIDTH_SHIFT));
+    uint32_t reg = rega_read(idx) & ~(mask << dst_lsb);
+    reg |= ((word >> src_lsb) & mask) << dst_lsb;
+    abs_mmio_write32(TOP_EARLGREY_AST_CORE_BASE_ADDR + idx * sizeof(uint32_t),
+                     reg);
   }
-  uint32_t word = ast_cfg_read(AST_TRIM_EARLY_OTP_WORD);
-  uint32_t reg = rega_read(AST_TRIM_EARLY_REG_IDX) & AST_TRIM_EARLY_KEEP_MASK;
-  reg |= ((word >> AST_TRIM_EARLY_F0_SRC_LSB) & AST_TRIM_EARLY_F0_MASK)
-         << AST_TRIM_EARLY_F0_DST_LSB;
-  reg |= ((word >> AST_TRIM_EARLY_F1_SRC_LSB) & AST_TRIM_EARLY_F1_MASK)
-         << AST_TRIM_EARLY_F1_DST_LSB;
-  abs_mmio_write32(TOP_EARLGREY_AST_CORE_BASE_ADDR +
-                       AST_TRIM_EARLY_REG_IDX * sizeof(uint32_t),
-                   reg);
 }
 
 bool test_main(void) {
@@ -99,25 +98,19 @@ bool test_main(void) {
     LOG_INFO("AST_CFG word %d = 0x%08x", i, ast_cfg_read(i));
   }
 
-  early_fields_apply();
+  fields_apply();
   CHECK(ast_trim_apply() == kErrorOk, "AST configuration differs from OTP");
-  SEC_MMIO_WRITE_INCREMENT(kAstSecMmioTrimApply);
   sec_mmio_check_values(/*rnd_offset=*/0);
   sec_mmio_check_counters(/*expected_check_count=*/1);
   LOG_INFO("sec_mmio check passed");
 
   // Log each register of the map once.
-  uint32_t logged[2] = {0, 0};
-  for (size_t i = 0; i < ARRAYSIZE(kFields); ++i) {
-    uint32_t idx = kFields[i].reg_idx;
-    if (bitfield_bit32_read(logged[idx >> 5], idx & 31)) {
-      continue;
+  const uint32_t regs[2] = {AST_TRIM_REGS_LO, AST_TRIM_REGS_HI};
+  for (uint32_t idx = 0; idx < 2 * 32; ++idx) {
+    if (bitfield_bit32_read(regs[idx >> 5], idx & 31)) {
+      LOG_INFO("REGA%d = 0x%08x", idx, rega_read(idx));
     }
-    logged[idx >> 5] |= 1u << (idx & 31);
-    LOG_INFO("REGA%d = 0x%08x", idx, rega_read(idx));
   }
-  LOG_INFO("REGA%d = 0x%08x", AST_TRIM_EARLY_REG_IDX,
-           rega_read(AST_TRIM_EARLY_REG_IDX));
 #ifdef AST_TRIM_FINAL_WRITE_REG_OFFSET
   LOG_INFO("final write register = 0x%08x",
            abs_mmio_read32(TOP_EARLGREY_AST_CORE_BASE_ADDR +

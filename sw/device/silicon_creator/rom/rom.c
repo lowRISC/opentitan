@@ -154,14 +154,15 @@ static rom_error_t rom_init(void) {
   CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomInit, 1);
   sec_mmio_init();
 
-  // Apply the AST configuration from OTP as early as possible, before the
-  // clocks, sensors and flash that depend on it are used (UART, watchdog,
-  // sensor_ctrl, shutdown policy, flash_ctrl). `otp_read32()` needs
-  // `sec_mmio_init()` first. Writing REGAL at the end sets AST_INIT_DONE,
-  // which `ast_check()` below relies on. The trim registers are written
-  // through sec_mmio and checked with the other sec_mmio registers below.
-  // `ast_trim_apply()` also compares the applied fields with OTP and fails
-  // before the last write if they differ.
+  // Complete the AST configuration as early as possible, before the clocks,
+  // sensors and flash that depend on it are used (UART, watchdog,
+  // sensor_ctrl, shutdown policy, flash_ctrl). rom_start.S has already
+  // applied the fields of the configuration map. `ast_trim_apply()` compares
+  // them with OTP and fails before the last write if they differ, registers
+  // the trim registers with sec_mmio, which checks them with the other
+  // sec_mmio registers below, and writes REGAL, which sets AST_INIT_DONE that
+  // `ast_check()` below relies on. `otp_read32()` needs `sec_mmio_init()`
+  // first.
   //
   // An error is not returned here. Like an AST that is not initialized, it is
   // handled by `ast_check()` according to the life cycle state: the boot stops
@@ -170,7 +171,6 @@ static rom_error_t rom_init(void) {
   if (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_INIT_EN_OFFSET) ==
       kMultiBitBool4True) {
     OT_DISCARD(ast_trim_apply());
-    SEC_MMIO_WRITE_INCREMENT(kAstSecMmioTrimApply);
   }
 
   uint32_t reset_reasons = rstmgr_reason_get();
