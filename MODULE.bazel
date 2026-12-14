@@ -287,6 +287,9 @@ use_repo(bindgen_llvm, "bindgen_llvm")
 shellcheck = use_extension("//third_party/shellcheck:extensions.bzl", "shellcheck")
 use_repo(shellcheck, "shellcheck")
 
+lean = use_extension("//third_party/lean:extensions.bzl", "lean")
+use_repo(lean, "lean4")
+
 openocd = use_extension("//third_party/openocd:extensions.bzl", "openocd")
 use_repo(openocd, "openocd")
 
