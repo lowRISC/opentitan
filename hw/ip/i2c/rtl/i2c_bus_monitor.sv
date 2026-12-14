@@ -260,6 +260,8 @@ module i2c_bus_monitor import i2c_pkg::*;
 
         if (!scl_i || !sda_i) begin
           state_d = StBusBusyLow;
+          bus_release_cnt_load = 1'b1;
+          bus_release_cnt_sel = bus_active_timeout_i;
         end else if (bus_release_cnt == 30'd1) begin
           state_d = StBusFree;
         end
