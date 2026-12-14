@@ -150,32 +150,15 @@ mlkem1024_decaps:
   bn.xor w11, w29, w30                /* w11 = K_fail */
   jal  x1, xof_finish
 
-  /* Constant-time select:
-     OR all 8 32-bit words of w12 together into x20
-  */
-  la   x2, poly_slot0
-  li   x25, 12
-  bn.sid x25, 0(x2)
-
-  lw    x20, 0(x2)
-  addi  x3, x2, 4
-  loopi 7, 3
-    lw   x21, 0(x3)
-    or   x20, x20, x21
-    addi x3,  x3, 4
-    /* End of loop */
-
   /* Read K_bar' from _seed_buf[32..63] into w10 */
   la   x2, _seed_buf
   addi x2, x2, 32
   li   x25, 10
   bn.lid x25, 0(x2)                   /* w10 = K_bar' */
 
-  /* Select: if x20 == 0 (match), select w10 (K_bar'); else select w11 (K_fail) */
-  bn.mov w0, w10
-  beq   x20, x0, _decaps_select_done
-  bn.mov w0, w11
-_decaps_select_done:
+  /* Constant-time select: if w12 == 0 (match), select w10 (K_bar'); else select w11 (K_fail) */
+  bn.cmp w12, w31
+  bn.sel w0, w10, w11, FG0.Z
 
   /* Store final shared secret K into mlkem1024_decaps_ss */
   la x3, mlkem1024_decaps_ss
