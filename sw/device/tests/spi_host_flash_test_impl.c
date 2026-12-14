@@ -50,6 +50,7 @@ status_t test_software_reset(dif_spi_host_t *spi) {
                  .width = kDifSpiHostWidthStandard}};
   TRY(dif_spi_host_transaction(spi, /*cs_id=*/0, &op, 1));
 
+  op.opcode.opcode = kSpiDeviceFlashOpReset;
   TRY(dif_spi_host_transaction(spi, /*cs_id=*/0, &op, 1));
   return OK_STATUS();
 }
