@@ -1100,7 +1100,7 @@ module rram_ctrl
   );
 
   // The power manager needs to know when it is safe to turn the power off.
-  // This is the case when no write operation is in progress.
+  // This is the case when no write operation is in progress, including one still collecting data.
   logic rram_idle_q;
   assign pwrmgr_o.nvm_idle = rram_idle_q;
 
@@ -1108,7 +1108,7 @@ module rram_ctrl
     if (!rst_ni) begin
       rram_idle_q <= 1'b0;
     end else begin
-      rram_idle_q <= ~phy_wr_busy;
+      rram_idle_q <= ~(wr_op_start | phy_wr_busy);
     end
   end
 
