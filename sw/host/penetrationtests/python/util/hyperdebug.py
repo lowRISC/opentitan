@@ -132,13 +132,14 @@ class HyperDebug:
             raise RuntimeError("OpenOCD binary not provided for programming ROM/OTP to FPGA.")
 
         # List of FPGA target memories to clear for each test to make sure state does not persist.
-        # This encompasses Retention SRAM and Flash (both info & data pages).
-        clear_targets = (
-            "AON", "RRDA", "RRIN"
-        )
+        # Match rules/opentitan/fpga.bzl. Only clear RRDA when rewriting OTP so callers passing
+        # rom_vmem alone do not wipe the OTP image previously loaded into RRDA.
+        clear_targets = ["AON", "SRAM", "SRM2", "META", "RRIN"]
+        if otp_vmem:
+            clear_targets.append("RRDA")
         backdoor_writes = " ".join(f"--clear {target}=ALL" for target in clear_targets)
         if rom_vmem:
-            backdoor_writes += f" --write ROM={rom_vmem}"
+            backdoor_writes += f" --write ROM={rom_vmem} --check-memory-hash ROM"
         if otp_vmem:
             # There is no standalone "OTP" bkdr_loader target anymore: OTP lives inside the RRAM
             # data array, so it's written via the "RRDA" target.

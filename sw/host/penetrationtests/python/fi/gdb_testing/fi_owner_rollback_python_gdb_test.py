@@ -38,6 +38,7 @@ MAX_SKIPS_PER_LOOP = 2
 # Read in the extra arguments from the opentitan_test.
 parser = argparse.ArgumentParser()
 parser.add_argument("--bitstream", type=str)
+parser.add_argument("--otp", type=str)
 parser.add_argument("--bootstrap", type=str)
 parser.add_argument(
     "--force-trace",
@@ -51,6 +52,7 @@ utils.add_test_selection_args(parser)
 args, config_args = parser.parse_known_args()
 
 BITSTREAM = args.bitstream
+OTP_VMEM = args.otp
 BOOTSTRAP = args.bootstrap
 ROM_EXT = args.rom_ext
 ROM = args.rom
@@ -189,11 +191,14 @@ class FiSimOwnerRollback(unittest.TestCase):
                 gdb.send_command(f"set $pc={jump_address}")
 
                 # We perform unbiased PC tracing over the full ownership_init function range
-                trace_start_address = rom_ext_parser.get_function_start_address(
-                    "ownership_init"
+                trace_start_address = (
+                    rom_ext_parser.get_function_start_address("ownership_init")
+                    or rom_ext_parser.get_inlined_function_address("ownership_init")
                 )
-                trace_end_address = rom_ext_parser.get_function_end_address(
-                    "ownership_init"
+                trace_end_address = (
+                    rom_ext_parser.get_function_end_address("ownership_init")
+                    or rom_ext_parser.get_function_start_address("rom_ext_sram_exec")
+                    or rom_ext_parser.get_inlined_function_address("rom_ext_sram_exec")
                 )
 
                 print(
@@ -374,6 +379,13 @@ class FiSimOwnerRollback(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    unittest_argv = utils.get_selected_test_argv(
+        FiSimOwnerRollback,
+        requested_name=args.test,
+        config_args=config_args,
+        list_tests=args.list_tests,
+    )
+
     r = Runfiles.Create()
     # Get the openocd path.
     openocd_path = r.Rlocation(
@@ -394,25 +406,28 @@ if __name__ == "__main__":
     GDB_PATH = r.Rlocation("lowrisc_rv32imcb_toolchain/bin/riscv32-unknown-elf-gdb")
     GDB_PORT = 3333
     # Program the bitstream for FPGAs.
-    bitstream_path = None
-    if BITSTREAM:
-        bitstream_path = r.Rlocation("lowrisc_opentitan/" + BITSTREAM)
+    bitstream_path = utils.resolve_runfile(r, BITSTREAM)
+    otp_path = utils.resolve_runfile(r, OTP_VMEM)
     # Get the test result path
     log_dir = os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR") or "/tmp"
     # Get the firmware path.
-    firmware_path = r.Rlocation("lowrisc_opentitan/" + BOOTSTRAP)
+    firmware_path = utils.resolve_runfile(r, BOOTSTRAP)
     # Get the rom path.
-    rom_path = r.Rlocation("lowrisc_opentitan/" + ROM)
+    rom_path = utils.resolve_runfile(r, ROM)
     # Get the disassembly path.
-    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis")
+    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis").replace(".elf", ".dis")
     # And the path for the elf.
     rom_elf_path = rom_path.replace(".39.scr.vmem", ".elf")
     # Get the rom_ext path.
-    rom_ext_path = r.Rlocation("lowrisc_opentitan/" + ROM_EXT)
+    rom_ext_path = utils.resolve_runfile(r, ROM_EXT)
     # Get the disassembly path.
-    rom_ext_dis_path = rom_ext_path.replace(".prod_key_0.signed.bin", ".dis")
+    rom_ext_dis_path = rom_ext_path.replace(
+        ".prod_key_0.prod_key_0.signed.bin", ".dis"
+    ).replace(".prod_key_0.signed.bin", ".dis")
     # And the path for the elf.
-    rom_ext_elf_path = rom_ext_path.replace(".prod_key_0.signed.bin", ".elf")
+    rom_ext_elf_path = rom_ext_path.replace(
+        ".prod_key_0.prod_key_0.signed.bin", ".elf"
+    ).replace(".prod_key_0.signed.bin", ".elf")
 
     if "fpga" in BOOTSTRAP:
         target_type = "fpga"
@@ -425,6 +440,8 @@ if __name__ == "__main__":
         fw_bin=firmware_path,
         opentitantool=opentitantool_path,
         bitstream=bitstream_path,
+        rom_vmem=rom_path,
+        otp_vmem=otp_path,
         tool_args=config_args,
         openocd=openocd_path,
         openocd_chip_config=CONFIG_FILE_CHIP,
@@ -434,13 +451,6 @@ if __name__ == "__main__":
     target = targets.Target(target_cfg)
     rom_ext_parser = DisParser(rom_ext_dis_path)
     rom_parser = DisParser(rom_dis_path)
-
-    unittest_argv = utils.get_selected_test_argv(
-        FiSimOwnerRollback,
-        requested_name=args.test,
-        config_args=config_args,
-        list_tests=args.list_tests,
-    )
 
     print("ROM disassembly is found in ", rom_dis_path, flush=True)
     print("ROM_EXT disassembly is found in ", rom_ext_dis_path, flush=True)
