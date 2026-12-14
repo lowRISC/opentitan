@@ -5,6 +5,8 @@
 // The secondary partition of pinmux. This partition can be powered off in deep sleep, so it only
 // contains muxing logic for signals only used/driven by peripherals which are in the same domain.
 
+`include "prim_assert.sv"
+
 module pinmux_part_secondary
   import pinmux_pkg::*;
   import pinmux_reg_pkg::*;
@@ -226,5 +228,19 @@ module pinmux_part_secondary
     p2s_i.reg2hw.wkup_detector_padsel,
     p2s_i.reg2hw.wkup_cause
   };
+
+  ////////////////
+  // Assertions //
+  ////////////////
+
+  // mio_to_periph_o and dio_to_periph_o are muxed pad signals, which simulation can drive to X.
+  // So we cannot enforce known values for these.
+  `ASSERT_KNOWN(S2pPeriphOeKnownO_A, s2p_o.periph_oe)
+  `ASSERT_KNOWN(S2pPadOeKnownO_A, s2p_o.pad_oe)
+  `ASSERT_KNOWN(S2pPeriphToDioOeKnownO_A, s2p_o.periph_to_dio_oe)
+  `ASSERT_KNOWN(S2pBsBypassEnKnownO_A, s2p_o.bs_bypass_en)
+  `ASSERT_KNOWN(S2pBsBypassOutKnownO_A, s2p_o.bs_bypass_out)
+  `ASSERT_KNOWN(S2pBsBypassOeKnownO_A, s2p_o.bs_bypass_oe)
+  `ASSERT_KNOWN(S2pBsBypassAttrKnownO_A, s2p_o.bs_bypass_attr)
 
 endmodule

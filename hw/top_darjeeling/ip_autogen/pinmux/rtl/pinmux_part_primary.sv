@@ -637,6 +637,14 @@ module pinmux_part_primary
   `ASSERT_KNOWN(MioKnownO_A, mio_attr_o)
   `ASSERT_KNOWN(DioKnownO_A, dio_attr_o)
 
+  // p2s_o:
+  // - The mio_in and dio_to_periph are the raw pad signals, which can be X depending on how the pad
+  //   is forced so we don't require known values.
+  // - Not all fields of reg2hw are always known (the q of hwext registers is the TL write data and
+  //   only valid with qe), so we check only the fields the secondary partition uses.
+  `ASSERT_KNOWN(P2sMioPeriphInselKnownO_A, p2s_o.reg2hw.mio_periph_insel)
+  `ASSERT_KNOWN(P2sMioOutselKnownO_A, p2s_o.reg2hw.mio_outsel)
+
   // running on slow AON clock
   `ASSERT_KNOWN(AonWkupReqKnownO_A, pin_wkup_req_o, clk_aon_i, !rst_aon_ni)
 
