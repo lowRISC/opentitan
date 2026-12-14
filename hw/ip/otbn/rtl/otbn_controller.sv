@@ -228,7 +228,9 @@ module otbn_controller
   logic [$clog2(BaseWordsPerWLEN)-1:0] csr_sub_addr;
   logic [31:0]                         csr_rdata_raw;
   logic [31:0]                         csr_rdata;
-  logic [BaseWordsPerWLEN-1:0]         csr_rdata_mux [32];
+  logic [BaseWordsPerWLEN-1:0]         csr_rdata_mux [BaseIntgWidth];
+  logic [BaseIntgWidth-1:0]            csr_rdata_intg;
+  logic                                csr_rdata_has_intg;
   logic [31:0]                         csr_wdata_raw;
   logic [31:0]                         csr_wdata;
   logic [BaseIntgWidth-1:0]            csr_wdata_intg_calc;
@@ -968,6 +970,8 @@ module otbn_controller
       end
       RfWdSelIspr: begin
         rf_base_wr_data_no_intg_o  = csr_rdata;
+        rf_base_wr_data_intg_sel_o = csr_rdata_has_intg;
+        rf_base_wr_data_intg_o     = csr_rdata_intg;
       end
       RfWdSelIncr: begin
         rf_base_wr_data_no_intg_o  = increment_out;
@@ -1385,7 +1389,6 @@ module otbn_controller
   end
 
   // Decode wide ISPR read data.
-  logic [WLEN-1:0]                ispr_rdata;
   logic [2*BaseWordsPerWLEN-1:0]  ispr_rdata_intg_err_wide;
   logic [BaseWordsPerWLEN-1:0]    ispr_rdata_intg_err_narrow;
   for (genvar i_word = 0; i_word < BaseWordsPerWLEN; i_word++) begin : g_ispr_rdata_dec
@@ -1395,7 +1398,6 @@ module otbn_controller
       .syndrome_o (/* unused */),
       .err_o      (ispr_rdata_intg_err_wide[i_word*2+:2])
     );
-    assign ispr_rdata[i_word*32+:32] = ispr_rdata_intg_i[i_word*39+:32];
     assign ispr_rdata_intg_err_narrow[i_word] = |(ispr_rdata_intg_err_wide[i_word*2+:2]);
   end
 
@@ -1449,24 +1451,37 @@ module otbn_controller
 
   `ASSERT_KNOWN(IsprRdataIntgErrKnown_A, ispr_rdata_intg_err)
 
-  for (genvar i_bit = 0; i_bit < 32; i_bit++) begin : g_csr_rdata_mux
+  for (genvar i_bit = 0; i_bit < BaseIntgWidth; i_bit++) begin : g_csr_rdata_mux
     for (genvar i_word = 0; i_word < BaseWordsPerWLEN; i_word++) begin : g_csr_rdata_mux_inner
       assign csr_rdata_mux[i_bit][i_word] =
-          ispr_rdata[i_word*32 + i_bit] & ispr_word_sel_base[i_word];
+          ispr_rdata_intg_i[i_word*BaseIntgWidth + i_bit] & ispr_word_sel_base[i_word];
     end
 
-    assign csr_rdata_raw[i_bit] = |csr_rdata_mux[i_bit];
+    assign csr_rdata_intg[i_bit] = |csr_rdata_mux[i_bit];
   end
 
-  // Specialised read data handling for CSR reads where raw read data needs modification.
+  assign csr_rdata_raw = csr_rdata_intg[31:0];
+
+  // Specialised read data handling for CSR reads where raw read data needs modification. Modified
+  // read data cannot reuse the ISPR integrity bits.
   always_comb begin
-    csr_rdata = csr_rdata_raw;
+    csr_rdata          = csr_rdata_raw;
+    csr_rdata_has_intg = 1'b1;
 
     unique case (csr_addr)
       // For FG0/FG1 select out appropriate bits from FLAGS ISPR and pad the rest with zeros.
-      CsrFg0:         csr_rdata = {28'b0, csr_rdata_raw[3:0]};
-      CsrFg1:         csr_rdata = {28'b0, csr_rdata_raw[7:4]};
-      CsrRndPrefetch: csr_rdata = '0;
+      CsrFg0: begin
+        csr_rdata          = {28'b0, csr_rdata_raw[3:0]};
+        csr_rdata_has_intg = 1'b0;
+      end
+      CsrFg1: begin
+        csr_rdata          = {28'b0, csr_rdata_raw[7:4]};
+        csr_rdata_has_intg = 1'b0;
+      end
+      CsrRndPrefetch: begin
+        csr_rdata          = '0;
+        csr_rdata_has_intg = 1'b0;
+      end
       default: ;
     endcase
   end
