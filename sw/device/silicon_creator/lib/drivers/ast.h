@@ -19,14 +19,11 @@ extern "C" {
 
 /**
  * Number of `sec_mmio` writes in `ast_trim_apply()`; the caller adds it
- * with `SEC_MMIO_WRITE_INCREMENT()`. It does not depend on OTP.
+ * with `SEC_MMIO_WRITE_INCREMENT()`. It depends neither on OTP nor on whether
+ * `ast_trim_apply()` returns an error.
  */
 enum {
-#ifdef AST_TRIM_FINAL_WRITE_REG_OFFSET
-  kAstSecMmioTrimApply = AST_TRIM_SEC_MMIO_WRITES + 1,
-#else
   kAstSecMmioTrimApply = AST_TRIM_SEC_MMIO_WRITES,
-#endif
 };
 
 /**
@@ -78,6 +75,11 @@ hardened_bool_t ast_init_done(void);
  * `kErrorAstTrimMismatch` before REGAL is written, so AST_INIT_DONE stays
  * clear.
  *
+ * Every error is returned before the last write of the map (REGAL, or the
+ * final write if the map has one). The caller does not need to stop the boot
+ * on an error: `ast_check()` then fails in DEV, PROD and PROD_END, and passes
+ * in TEST and RMA so that the chip can still be debugged.
+ *
  * The generic patch entries from CREATOR_SW_CFG_RESERVED are then applied,
  * REGAL is written, which sets AST_INIT_DONE, and the final settling wait of
  * the map follows. When the top has the bus windows of the register
@@ -92,11 +94,12 @@ hardened_bool_t ast_init_done(void);
  * CREATOR_SW_CFG_AST_CFG (read twice into the same buffer) and the 7-word
  * patch table; the map itself is in ROM.
  *
- * The registers of the phases and the final write go through `sec_mmio`:
- * each write is read back, and the values are kept for
- * `sec_mmio_check_values()`. Every register of a phase is written once per
- * phase, even when OTP gates all its fields off, so the write count is always
- * `kAstSecMmioTrimApply`. A generic patch entry that targets one of these
+ * The registers of the phases go through `sec_mmio`: each write is read
+ * back, and the values are kept for `sec_mmio_check_values()`. Every register
+ * of a phase is written once per phase, even when OTP gates all its fields
+ * off, so the write count is always `kAstSecMmioTrimApply`. The final write is
+ * not counted, but its committed value is also kept for
+ * `sec_mmio_check_values()`. A generic patch entry that targets one of these
  * registers updates the value kept by `sec_mmio`.
  *
  * @return `kErrorOk`, `kErrorAstTrimMismatch` if a field in the AST

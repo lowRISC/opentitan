@@ -189,15 +189,11 @@ static_assert(AST_TRIM_JITTER_AFTER_PHASE < AST_TRIM_PHASE_COUNT,
               "The jittery clock must be enabled after one of the phases");
 
 /*
- * `sec_mmio` writes in `ast_trim_apply()`: one per register in each phase,
- * plus the final write.
+ * `sec_mmio` writes in `ast_trim_apply()`: one per register in each phase.
+ * The final write is not counted, so the count is the same when
+ * `ast_trim_apply()` returns an error before it.
  */
-#ifdef AST_TRIM_FINAL_WRITE_REG_OFFSET
-SEC_MMIO_ASSERT_WRITE_INCREMENT(kAstSecMmioTrimApply,
-                                AST_TRIM_SEC_MMIO_WRITES + 1);
-#else
 SEC_MMIO_ASSERT_WRITE_INCREMENT(kAstSecMmioTrimApply, AST_TRIM_SEC_MMIO_WRITES);
-#endif
 
 /**
  * Applies one phase of trim fields: merges every valid-group field that
@@ -428,14 +424,17 @@ rom_error_t ast_trim_apply(void) {
   // configuration map requires. The register is shadowed: it commits only
   // after two consecutive writes of the same value, and a read resets the
   // write phase. The first read puts the register in a known phase;
-  // `sec_mmio_write32_shadowed()` then writes twice with no access in between,
-  // reads the committed value back and keeps it for `sec_mmio_check_values()`.
-  // Register bits outside AST_TRIM_FINAL_WRITE_MASK must read as 0.
-  // `ast_check()` also reads the value back. Done on every boot: a deep sleep
-  // resets the AST registers.
+  // `abs_mmio_write32_shadowed()` then writes twice with no access in between.
+  // `sec_mmio_read32()` keeps the committed value for
+  // `sec_mmio_check_values()` without counting a write, so the sec_mmio write
+  // count does not depend on whether this function gets here. Register bits
+  // outside AST_TRIM_FINAL_WRITE_MASK must read as 0. `ast_check()` reads the
+  // value back and fails in DEV, PROD and PROD_END if it was not committed.
+  // Done on every boot: a deep sleep resets the AST registers.
   OT_DISCARD(abs_mmio_read32(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET));
-  sec_mmio_write32_shadowed(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET,
+  abs_mmio_write32_shadowed(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET,
                             AST_TRIM_FINAL_WRITE_VALUE);
+  OT_DISCARD(sec_mmio_read32(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET));
 #endif
   return kErrorOk;
 }

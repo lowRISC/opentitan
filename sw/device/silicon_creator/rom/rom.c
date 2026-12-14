@@ -161,10 +161,15 @@ static rom_error_t rom_init(void) {
   // which `ast_check()` below relies on. The trim registers are written
   // through sec_mmio and checked with the other sec_mmio registers below.
   // `ast_trim_apply()` also compares the applied fields with OTP and fails
-  // before writing REGAL if they differ.
+  // before the last write if they differ.
+  //
+  // An error is not returned here. Like an AST that is not initialized, it is
+  // handled by `ast_check()` according to the life cycle state: the boot stops
+  // in DEV, PROD and PROD_END, after the UART is set up so that the error is
+  // reported, and continues in TEST and RMA so that the chip can be debugged.
   if (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_INIT_EN_OFFSET) ==
       kMultiBitBool4True) {
-    HARDENED_RETURN_IF_ERROR(ast_trim_apply());
+    OT_DISCARD(ast_trim_apply());
     SEC_MMIO_WRITE_INCREMENT(kAstSecMmioTrimApply);
   }
 
