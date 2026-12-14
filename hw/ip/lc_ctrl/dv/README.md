@@ -101,9 +101,10 @@ It also updates the UVM register model.
 ## Building and running tests
 The [dvsim](https://github.com/lowRISC/dvsim) tool is used for building and running our tests and regressions.
 Please take a look at the link for detailed information on the usage, capabilities, features and known issues.
+There is one sim cfg for each verified parameter set: `lc_ctrl_{,dmi_}volatile_unlock_{disabled,enabled}_sim_cfg.hjson`.
 Here's how to run a smoke test for the LC_CTRL variant with volatile RAW unlock disabled:
 ```console
-$ dvsim $REPO_TOP/hw/ip/lc_ctrl/dv/lc_ctrl_volatile_unlock_disabled_sim.hjson -i lc_ctrl_smoke
+$ dvsim $REPO_TOP/hw/ip/lc_ctrl/dv/lc_ctrl_volatile_unlock_disabled_sim_cfg.hjson -i lc_ctrl_smoke
 ```
 
 ## Testplan
