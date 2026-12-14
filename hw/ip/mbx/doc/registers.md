@@ -190,7 +190,7 @@ Used to mark the inbound/outbound base/limit configuration registers to have a v
 |  Bits  |  Type  |  Reset  | Name        | Description                                                                                                                                                                                                                      |
 |:------:|:------:|:-------:|:------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 |  31:1  |        |         |             | Reserved                                                                                                                                                                                                                         |
-|   0    |   rw   |   0x0   | range_valid | Once set the mailbox inbound/outbound base/limit registers are valid. Firmware must not write it while a transfer is in progress or a SoC abort waits for its acknowledgement, see the initialization in the programmer's guide. |
+|   0    |   rw   |   0x0   | range_valid | Once set the mailbox inbound/outbound base/limit registers are valid. Firmware must not write it while a transfer is in progress, and the result of such a write is undefined, see the initialization in the programmer's guide. |
 
 ## INBOUND_BASE_ADDRESS
 Base address of SRAM region, which is used to back up the inbound mailbox data.
@@ -470,7 +470,7 @@ The mailbox drives doe_intr_o high while this bit is Set, and the bit never sets
 ### SOC_STATUS . busy
 When Set, this bit indicates the DOE instance is temporarily unable to receive a new data object through the DOE Write Data Mailbox register.
 This bit is also set by the DOE instance when processing an abort command and remains set until abort handling is complete.
-It reads 1 until the RoT firmware declares the address ranges valid.
+It reads 1 until the RoT firmware declares the address ranges valid, and a declaration while a SoC abort waits for its acknowledgement leaves it set until the acknowledgement.
 It is set when the requester writes Go, and clears, together with ready, when the requester writes RDATA to acknowledge the final DWORD of the response.
 An error leaves it as it was.
 A firmware-initiated reset clears it while the address ranges are valid.
