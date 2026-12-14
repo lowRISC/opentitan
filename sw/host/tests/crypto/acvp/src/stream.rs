@@ -15,9 +15,10 @@ use std::time::Duration;
 use cryptotest_commands::commands::CryptotestCommand;
 use cryptotest_commands::stream_commands::{
     CryptotestStreamAck, CryptotestStreamAesInit, CryptotestStreamAesMode, CryptotestStreamChunk,
+    CryptotestStreamCshakeInit, CryptotestStreamCshakeMctInput, CryptotestStreamCshakeMctOutput,
     CryptotestStreamGcmFinalInput, CryptotestStreamGcmFinalOutput, CryptotestStreamGcmInit,
-    CryptotestStreamHashDigest, CryptotestStreamHashMode, CryptotestStreamOperation,
-    CryptotestStreamSubcommand,
+    CryptotestStreamHashDigest, CryptotestStreamHashMode, CryptotestStreamKmacInit,
+    CryptotestStreamOperation, CryptotestStreamReadOutputReq, CryptotestStreamSubcommand,
 };
 
 use opentitanlib::console::spi::SpiConsoleDevice;
@@ -27,6 +28,9 @@ use opentitanlib::test_utils::rpc::{ConsoleRecv, ConsoleSend};
 /// block size so every non-final chunk is block aligned.
 pub const STREAM_CHUNK_BYTES: usize = 1024;
 const STREAM_CMD_MAX_KEY_BYTES: usize = 32;
+const STREAM_CMD_MAX_KMAC_KEY_BYTES: usize = 64;
+const STREAM_CMD_MAX_PREFIX_BYTES: usize = 36;
+const STREAM_CMD_MCT_MSG_BYTES: usize = 32;
 const STREAM_CMD_AES_BLOCK_BYTES: usize = 16;
 const STREAM_CMD_MAX_TAG_BYTES: usize = 16;
 
@@ -179,5 +183,153 @@ pub fn gcm(
         output,
         tag: fin.tag[..fin.tag_len as usize].to_vec(),
         tag_valid: fin.tag_valid,
+    })
+}
+
+fn read_output(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+    total_len: usize,
+) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(total_len);
+    let mut offset = 0usize;
+    while offset < total_len {
+        let len = (total_len - offset).min(STREAM_CHUNK_BYTES);
+        send_subcommand(spi_console, CryptotestStreamSubcommand::ReadOutput)?;
+        CryptotestStreamReadOutputReq {
+            offset: offset as u32,
+            len: len as u32,
+        }
+        .send(spi_console)?;
+        let chunk = CryptotestStreamChunk::recv(spi_console, timeout, false, false)?;
+        out.extend_from_slice(&chunk.data[..chunk.data_len as usize]);
+        offset += chunk.data_len as usize;
+    }
+    Ok(out)
+}
+
+/// Runs KMAC-128/256 via approved `otcrypto_kmac` with chunked input/output.
+pub fn kmac(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+    is_kmac256: bool,
+    key: &[u8],
+    msg: &[u8],
+    cust: &[u8],
+    out_len: usize,
+) -> Result<Vec<u8>> {
+    send_subcommand(spi_console, CryptotestStreamSubcommand::KmacInit)?;
+    let mut key_arr: ArrayVec<u8, STREAM_CMD_MAX_KMAC_KEY_BYTES> = ArrayVec::new();
+    key_arr.try_extend_from_slice(key)?;
+    let mut cust_arr: ArrayVec<u8, STREAM_CMD_MAX_PREFIX_BYTES> = ArrayVec::new();
+    cust_arr.try_extend_from_slice(cust)?;
+    CryptotestStreamKmacInit {
+        is_kmac256,
+        key: key_arr,
+        key_len: key.len() as u32,
+        cust: cust_arr,
+        cust_len: cust.len() as u32,
+        out_len: out_len as u32,
+    }
+    .send(spi_console)?;
+    CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+
+    for chunk in msg.chunks(STREAM_CHUNK_BYTES) {
+        send_subcommand(spi_console, CryptotestStreamSubcommand::KmacUpdate)?;
+        send_chunk(spi_console, chunk)?;
+        CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+    }
+
+    send_subcommand(spi_console, CryptotestStreamSubcommand::KmacFinal)?;
+    let ack = CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+    read_output(timeout, spi_console, ack.total_len as usize)
+}
+
+/// Runs cSHAKE-128/256 via approved `otcrypto_cshake{128,256}` with chunked I/O.
+pub fn cshake(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+    is_cshake256: bool,
+    msg: &[u8],
+    func_name: &[u8],
+    cust: &[u8],
+    out_len: usize,
+) -> Result<Vec<u8>> {
+    send_subcommand(spi_console, CryptotestStreamSubcommand::CshakeInit)?;
+    let mut fn_arr: ArrayVec<u8, STREAM_CMD_MAX_PREFIX_BYTES> = ArrayVec::new();
+    fn_arr.try_extend_from_slice(func_name)?;
+    let mut cust_arr: ArrayVec<u8, STREAM_CMD_MAX_PREFIX_BYTES> = ArrayVec::new();
+    cust_arr.try_extend_from_slice(cust)?;
+    CryptotestStreamCshakeInit {
+        is_cshake256,
+        func_name: fn_arr,
+        func_name_len: func_name.len() as u32,
+        cust: cust_arr,
+        cust_len: cust.len() as u32,
+        out_len: out_len as u32,
+    }
+    .send(spi_console)?;
+    CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+
+    for chunk in msg.chunks(STREAM_CHUNK_BYTES) {
+        send_subcommand(spi_console, CryptotestStreamSubcommand::CshakeUpdate)?;
+        send_chunk(spi_console, chunk)?;
+        CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+    }
+
+    send_subcommand(spi_console, CryptotestStreamSubcommand::CshakeFinal)?;
+    let ack = CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+    read_output(timeout, spi_console, ack.total_len as usize)
+}
+
+/// Result of one outer cSHAKE MCT iteration: the last digest and the inputs
+/// for the next iteration.
+pub struct CshakeMctIter {
+    pub digest: Vec<u8>,
+    pub next_output_len: u32,
+    pub next_msg: Vec<u8>,
+    pub next_cust: Vec<u8>,
+}
+
+/// Runs one outer iteration (1000 inner rounds) of ACVP cSHAKE MCT on device.
+#[allow(clippy::too_many_arguments)]
+pub fn cshake_mct_iter(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+    is_cshake256: bool,
+    hex_customization: bool,
+    min_out_len: u32,
+    max_out_len: u32,
+    out_len_increment: u32,
+    output_len: u32,
+    msg: &[u8],
+    cust: &[u8],
+) -> Result<CshakeMctIter> {
+    let mct_timeout = timeout.max(Duration::from_secs(600));
+    send_subcommand(spi_console, CryptotestStreamSubcommand::CshakeMctIter)?;
+    let mut msg_arr: ArrayVec<u8, STREAM_CMD_MCT_MSG_BYTES> = ArrayVec::new();
+    msg_arr.try_extend_from_slice(msg)?;
+    let mut cust_arr: ArrayVec<u8, STREAM_CMD_MAX_PREFIX_BYTES> = ArrayVec::new();
+    cust_arr.try_extend_from_slice(cust)?;
+    CryptotestStreamCshakeMctInput {
+        is_cshake256,
+        hex_customization,
+        min_out_len,
+        max_out_len,
+        out_len_increment,
+        output_len,
+        msg: msg_arr,
+        msg_len: msg.len() as u32,
+        cust: cust_arr,
+        cust_len: cust.len() as u32,
+    }
+    .send(spi_console)?;
+    let out = CryptotestStreamCshakeMctOutput::recv(spi_console, mct_timeout, false, false)?;
+    let digest = read_output(timeout, spi_console, out.digest_len as usize)?;
+    Ok(CshakeMctIter {
+        digest,
+        next_output_len: out.next_output_len,
+        next_msg: out.next_msg.to_vec(),
+        next_cust: out.next_cust[..out.next_cust_len as usize].to_vec(),
     })
 }

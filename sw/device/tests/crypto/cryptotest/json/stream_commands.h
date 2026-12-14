@@ -41,6 +41,10 @@ extern "C" {
 #define STREAM_CMD_MAX_BUFFERED_HASH_BYTES 8192
 #define STREAM_CMD_MAX_DIGEST_BYTES 64  // 512 / 8
 #define STREAM_CMD_MAX_KEY_BYTES 32     // 256 / 8
+#define STREAM_CMD_MAX_KMAC_KEY_BYTES 64
+#define STREAM_CMD_MAX_PREFIX_BYTES 36
+#define STREAM_CMD_MAX_XOF_OUT_BYTES 8192
+#define STREAM_CMD_MCT_MSG_BYTES 32
 #define STREAM_CMD_AES_BLOCK_BYTES 16
 #define STREAM_CMD_MAX_TAG_BYTES 16
 
@@ -56,7 +60,15 @@ extern "C" {
     value(_, GcmInit) \
     value(_, GcmUpdateAad) \
     value(_, GcmUpdate) \
-    value(_, GcmFinal)
+    value(_, GcmFinal) \
+    value(_, KmacInit) \
+    value(_, KmacUpdate) \
+    value(_, KmacFinal) \
+    value(_, CshakeInit) \
+    value(_, CshakeUpdate) \
+    value(_, CshakeFinal) \
+    value(_, CshakeMctIter) \
+    value(_, ReadOutput)
 UJSON_SERDE_ENUM(CryptotestStreamSubcommand, cryptotest_stream_subcommand_t, STREAM_SUBCOMMAND);
 
 // Generic data chunk, used for both inputs and outputs.
@@ -130,6 +142,51 @@ UJSON_SERDE_STRUCT(CryptotestStreamGcmFinalInput, cryptotest_stream_gcm_final_in
     field(tag_len, uint32_t) \
     field(tag_valid, bool)
 UJSON_SERDE_STRUCT(CryptotestStreamGcmFinalOutput, cryptotest_stream_gcm_final_output_t, STREAM_GCM_FINAL_OUTPUT);
+
+// --- KMAC / cSHAKE (chunked input + chunked output) ---
+#define STREAM_KMAC_INIT(field, string) \
+    field(is_kmac256, bool) \
+    field(key, uint8_t, STREAM_CMD_MAX_KMAC_KEY_BYTES) \
+    field(key_len, uint32_t) \
+    field(cust, uint8_t, STREAM_CMD_MAX_PREFIX_BYTES) \
+    field(cust_len, uint32_t) \
+    field(out_len, uint32_t)
+UJSON_SERDE_STRUCT(CryptotestStreamKmacInit, cryptotest_stream_kmac_init_t, STREAM_KMAC_INIT);
+
+#define STREAM_CSHAKE_INIT(field, string) \
+    field(is_cshake256, bool) \
+    field(func_name, uint8_t, STREAM_CMD_MAX_PREFIX_BYTES) \
+    field(func_name_len, uint32_t) \
+    field(cust, uint8_t, STREAM_CMD_MAX_PREFIX_BYTES) \
+    field(cust_len, uint32_t) \
+    field(out_len, uint32_t)
+UJSON_SERDE_STRUCT(CryptotestStreamCshakeInit, cryptotest_stream_cshake_init_t, STREAM_CSHAKE_INIT);
+
+#define STREAM_CSHAKE_MCT_INPUT(field, string) \
+    field(is_cshake256, bool) \
+    field(hex_customization, bool) \
+    field(min_out_len, uint32_t) \
+    field(max_out_len, uint32_t) \
+    field(out_len_increment, uint32_t) \
+    field(output_len, uint32_t) \
+    field(msg, uint8_t, STREAM_CMD_MCT_MSG_BYTES) \
+    field(msg_len, uint32_t) \
+    field(cust, uint8_t, STREAM_CMD_MAX_PREFIX_BYTES) \
+    field(cust_len, uint32_t)
+UJSON_SERDE_STRUCT(CryptotestStreamCshakeMctInput, cryptotest_stream_cshake_mct_input_t, STREAM_CSHAKE_MCT_INPUT);
+
+#define STREAM_CSHAKE_MCT_OUTPUT(field, string) \
+    field(digest_len, uint32_t) \
+    field(next_output_len, uint32_t) \
+    field(next_msg, uint8_t, STREAM_CMD_AES_BLOCK_BYTES) \
+    field(next_cust, uint8_t, STREAM_CMD_MAX_PREFIX_BYTES) \
+    field(next_cust_len, uint32_t)
+UJSON_SERDE_STRUCT(CryptotestStreamCshakeMctOutput, cryptotest_stream_cshake_mct_output_t, STREAM_CSHAKE_MCT_OUTPUT);
+
+#define STREAM_READ_OUTPUT_REQ(field, string) \
+    field(offset, uint32_t) \
+    field(len, uint32_t)
+UJSON_SERDE_STRUCT(CryptotestStreamReadOutputReq, cryptotest_stream_read_output_req_t, STREAM_READ_OUTPUT_REQ);
 
 // clang-format on
 
