@@ -10467,8 +10467,8 @@
             expose: true
             name_top: KeymgrDpeNumRomDigestInputs
           }
-          default: rom_ctrl_pkg::KEYMGR_DATA_DEFAULT
           inst_name: keymgr_dpe
+          default: ""
           domain: Main
           top_signame: rom_ctrl_keymgr_data
           index: -1
@@ -33143,8 +33143,8 @@
           expose: true
           name_top: KeymgrDpeNumRomDigestInputs
         }
-        default: rom_ctrl_pkg::KEYMGR_DATA_DEFAULT
         inst_name: keymgr_dpe
+        default: ""
         domain: Main
         top_signame: rom_ctrl_keymgr_data
         index: -1

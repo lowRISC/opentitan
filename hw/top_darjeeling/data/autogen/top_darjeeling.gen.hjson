@@ -6595,8 +6595,8 @@
             expose: true
             name_top: KeymgrDpeNumRomDigestInputs
           }
-          default: rom_ctrl_pkg::KEYMGR_DATA_DEFAULT
           inst_name: keymgr_dpe
+          default: ""
           end_idx: -1
           top_type: one-to-N
           top_signame: keymgr_dpe_rom_digest
@@ -27612,8 +27612,8 @@
           expose: true
           name_top: KeymgrDpeNumRomDigestInputs
         }
-        default: rom_ctrl_pkg::KEYMGR_DATA_DEFAULT
         inst_name: keymgr_dpe
+        default: ""
         end_idx: -1
         top_type: one-to-N
         top_signame: keymgr_dpe_rom_digest
@@ -36156,7 +36156,7 @@
         end_idx: -1
         act: rcv
         suffix: ""
-        default: rom_ctrl_pkg::KEYMGR_DATA_DEFAULT
+        default: "{KeymgrDpeNumRomDigestInputs{rom_ctrl_pkg::KEYMGR_DATA_DEFAULT}}"
       }
       {
         package: lc_ctrl_pkg
