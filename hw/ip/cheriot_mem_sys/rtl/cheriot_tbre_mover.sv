@@ -579,6 +579,9 @@ module cheriot_tbre_mover #(
           track_granule_q[track_rptr] == waddr_fifo_out[AddrW-1:CapOffsetW])
 
 `ifdef INC_ASSERT
+  // Questa 2025.3 crashes on package-qualified width casts in these assertions.
+  localparam int unsigned TlSourceW = top_pkg::TL_AIW;
+
   // Responses are paired with requests by order: each port's responses carry the source IDs of its
   // requests in the order they were issued.
   logic [SourceW-1:0] read_rsp_source_d, read_rsp_source_q;
@@ -610,9 +613,9 @@ module cheriot_tbre_mover #(
   end
 
   `ASSERT(ReadRspInOrder_A, tl_r_i.d_valid |->
-          tl_r_i.d_source == top_pkg::TL_AIW'(read_rsp_source_q))
+          tl_r_i.d_source == TlSourceW'(read_rsp_source_q))
   `ASSERT(WriteRspInOrder_A, tl_w_i.d_valid |->
-          tl_w_i.d_source == top_pkg::TL_AIW'(write_rsp_source_q))
+          tl_w_i.d_source == TlSourceW'(write_rsp_source_q))
 `endif
 
 endmodule
