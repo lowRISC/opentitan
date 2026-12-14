@@ -672,6 +672,13 @@
         The metadata of each key slot, together with its slot index, is protected with ECC.
       '''
     }
+    { name: "DST_ADDRESS.CTRL.REDUN",
+      desc: '''
+        The destination field from the control register is duplicated when an advance operation
+        starts. The duplicated signal is used to verify that the KDF digest was written into the
+        correct slot. A single FI cannot fault both the write and read address.
+      '''
+    }
   ]
 
   regwidth: "32",

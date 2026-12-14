@@ -220,6 +220,19 @@ module keymgr_dpe_ctrl
 
   assign op_fault_err = |{sync_fault, async_fault};
 
+  // Follow the register interface until a advance operation starts
+  // SEC_CM: DST_ADDRESS.CTRL.REDUN
+  logic [NumInstHwSlotWidth-1:0] slot_dst_sel_verify_q, slot_dst_sel_verify_d;
+  assign slot_dst_sel_verify_d = adv_req ? slot_dst_sel_verify_q : slot_dst_sel_i;
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      slot_dst_sel_verify_q <= '0;
+    end else begin
+      slot_dst_sel_verify_q <= slot_dst_sel_verify_d;
+    end
+  end
+
   ///////////////////////////
   //  key update controls
   ///////////////////////////
@@ -322,12 +335,12 @@ module keymgr_dpe_ctrl
       SlotLoadRoot,
       SlotLoadSecondaryRoot,
       SlotLoadFromKmac: begin
-        ecc_metadata_d[slot_dst_sel_i] = ecc_selected_slot;
+        ecc_metadata_d[slot_dst_sel_verify_q] = ecc_selected_slot;
       end
 
       // Erased slot is invalid and thus not ECC-checked. A later load writes a fresh ECC.
       SlotErase: begin
-        ecc_metadata_d[slot_dst_sel_i] = '0;
+        ecc_metadata_d[slot_dst_sel_verify_q] = '0;
       end
 
       // All slots are invalidated and the FSM ends in Disabled/Invalid, so no slot is ever
@@ -614,7 +627,7 @@ module keymgr_dpe_ctrl
   prim_blanker #(
     .Width($bits(slot_verify_t))
   ) u_dst_slot_blanker (
-    .in_i (get_slot_verify(key_slots_q[slot_dst_sel_i])),
+    .in_i (get_slot_verify(key_slots_q[slot_dst_sel_verify_q])),
     .en_i (slot_written_q),
     .out_o(blank_dst_slot)
   );
