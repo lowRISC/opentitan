@@ -7,9 +7,8 @@ pub mod jtag;
 pub mod monitor;
 pub mod spi;
 pub mod uart;
-pub mod usbdev;
 
-use std::cell::{Ref, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -26,13 +25,13 @@ use crate::io::usb::UsbContext;
 use crate::transport::Bus;
 use crate::transport::Target;
 use crate::transport::common::uart::SerialPortUart;
+use crate::transport::common::usb::RusbContext;
 use crate::transport::proxy::Proxy;
 use crate::transport::qemu::i2c::QemuI2c;
 use crate::transport::qemu::jtag::QemuJtag;
 use crate::transport::qemu::monitor::{Chardev, ChardevKind, Monitor};
 use crate::transport::qemu::spi::QemuSpi;
 use crate::transport::qemu::uart::QemuUart;
-use crate::transport::qemu::usbdev::QemuUsbHost;
 use crate::transport::{
     Capabilities, Capability, Transport, TransportError, TransportInterfaceType,
 };
@@ -58,12 +57,6 @@ pub struct Qemu {
 
     /// Proxy client connected to QEMU Pad Ring socket for GPIO and monitoring.
     proxy: Option<Rc<Proxy>>,
-
-    /// USB host TTY port name (`usbdev-host` chardev).
-    usb_host_tty: Option<String>,
-
-    /// USB host.
-    usb_host: RefCell<Option<Rc<dyn UsbContext>>>,
 
     /// QEMU log modelled as a UART.
     log: Option<Rc<dyn Uart>>,
@@ -132,15 +125,9 @@ impl Qemu {
         }
 
         // USBDEV host:
-        let usb_host_tty = match find_chardev(&chardevs, "usbdev-host") {
-            Some(ChardevKind::Pty { path }) => {
-                Some(path.to_str().context("TTY path not UTF8")?.to_string())
-            }
-            _ => {
-                log::info!("could not find pty chardev with id=usbdev-host, skipping USBDEV");
-                None
-            }
-        };
+        if Self::usb_sock_env().is_some() {
+            log::info!("using QEMU in-process USB host (OT_QEMU_USB_SOCK)");
+        }
 
         // QEMU log, not really a UART but modelled as one:
         let log = match find_chardev(&chardevs, "log") {
@@ -254,8 +241,6 @@ impl Qemu {
         Ok(Qemu {
             monitor,
             uarts,
-            usb_host_tty,
-            usb_host: RefCell::new(None),
             log,
             spi,
             i2cs,
@@ -263,6 +248,10 @@ impl Qemu {
             jtag_rv_dm_sock,
             jtag_lc_ctrl_sock,
         })
+    }
+
+    fn usb_sock_env() -> Option<std::ffi::OsString> {
+        std::env::var_os("OT_QEMU_USB_SOCK").filter(|v| !v.is_empty())
     }
 }
 
@@ -285,7 +274,7 @@ impl Transport for Qemu {
             cap |= Capability::I2C;
         }
 
-        if self.usb_host_tty.is_some() {
+        if Self::usb_sock_env().is_some() {
             cap |= Capability::USB;
         }
 
@@ -354,21 +343,14 @@ impl Transport for Qemu {
     }
 
     fn usb(&self) -> anyhow::Result<Rc<dyn UsbContext>> {
-        if self.usb_host.borrow().is_none() {
-            let tty = serialport::new(
-                self.usb_host_tty
-                    .as_ref()
-                    .context("USB is not supported (no usbdev-host chardev found)")?,
-                CONSOLE_BAUDRATE,
-            )
-            .open_native()
-            .context("failed to open QEMU usbdev-host PTY")?;
-
-            let usb_host: Rc<dyn UsbContext> = Rc::new(QemuUsbHost::new(tty));
-            self.usb_host.replace(Some(usb_host));
-        }
-        let usb_host = self.usb_host.borrow();
-        let usb_host = Ref::map(usb_host, |d| d.as_ref().expect("usb host"));
-        Ok(usb_host.clone())
+        anyhow::ensure!(
+            Self::usb_sock_env().is_some(),
+            "USB is not supported (OT_QEMU_USB_SOCK is not set)"
+        );
+        anyhow::ensure!(
+            rusb::version().rc() == Some("-ot-qemu"),
+            "OT_QEMU_USB_SOCK is set but libot_libusb_shim.so is not loaded via LD_PRELOAD"
+        );
+        Ok(Rc::new(RusbContext::new()))
     }
 }

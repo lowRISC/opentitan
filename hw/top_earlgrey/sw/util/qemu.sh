@@ -24,6 +24,7 @@
 #   - QEMU_PROXY: The path to use for the QEMU Proxy Socket.
 #   - QEMU_RV_DM_JTAG: The path to use for the RV_DM JTAG TAP Ctrl Socket.
 #   - QEMU_LC_JTAG: The path to use for the LC_CTRL JTAG TAP Ctrl Socket.
+#   - QEMU_USB_HOST: The path to use for QEMU's in-process USB host socket.
 
 set -e
 
@@ -45,6 +46,7 @@ QEMU_MONITOR="${QEMU_MONITOR:-qemu-monitor}"
 QEMU_PROXY="${QEMU_PROXY:-${QEMU_GPIO:-qemu-proxy.sock}}"
 QEMU_RV_DM_JTAG="${QEMU_RV_DM_JTAG:-qemu-jtag.sock}"
 QEMU_LC_JTAG="${QEMU_LC_JTAG:-qemu-jtag-lc-ctrl.sock}"
+QEMU_USB_HOST="${QEMU_USB_HOST:-qemu-usb.sock}"
 
 # Construct a list of arguments to provide to QEMU
 qemu_args=(
@@ -165,8 +167,8 @@ qemu_args+=(
   "-chardev" "socket,id=proxy,path=${QEMU_PROXY},server=on,wait=off"
   "-global" "ot-proxy.chardev=proxy"
 
-  # Connect USB protocol interface to PTY.
-  "-chardev" "pty,id=usbdev-host"
+  # Connect in-process USB host to a socket.
+  "-global" "ot-usbdev.libusb-sock=${QEMU_USB_HOST}"
 
   # Connect JTAG remote bit-bang for RV_DM & LC_CTRL TAPs to sockets.
   "-chardev" "socket,id=taprbb,path=${QEMU_RV_DM_JTAG},server=on,wait=off"

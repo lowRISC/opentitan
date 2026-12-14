@@ -4561,6 +4561,13 @@ opentitan_test(
         EARLGREY_TEST_ENVS,
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --no-wait-for-usb-device
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -4640,6 +4647,13 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --no-wait-for-usb-device
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -4705,6 +4719,13 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --no-wait-for-usb-device
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -4750,6 +4771,13 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/usb:usbdev_aon_wake",
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --wake=reset
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_aon_wake",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -4787,9 +4815,8 @@ opentitan_test(
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
     ),
     qemu = qemu_params(
-        # Require the PHY_PINS_SENSE register.
-        tags = ["broken"],
         test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
             --no-wait-for-usb-device
         """,
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
@@ -4877,6 +4904,16 @@ opentitan_test(
         tags = ["manual"],
         test_harness = "//sw/host/tests/chip/usb:usbdev_smoketest",
     ),
+    qemu = qemu_params(
+        tags = [
+            "broken",
+            "usb",
+        ],
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_smoketest",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -4937,6 +4974,13 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --exec=$(rootpath :usbdev_stream_host_harness)
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -4973,6 +5017,13 @@ opentitan_test(
     ),
     fpga = fpga_params(
         test_cmd = """
+            --exec=$(rootpath :usbdev_stream_host_harness)
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
+    ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
             --exec=$(rootpath :usbdev_stream_host_harness)
         """,
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
@@ -5017,6 +5068,13 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --exec=$(rootpath :usbdev_stream_host_harness)
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -5054,6 +5112,13 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/usb:usb_harness",
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --no-wait-for-usb-device
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -5078,6 +5143,7 @@ opentitan_test(
     name = "usbdev_logging_test",
     srcs = ["usbdev_logging_test.c"],
     exec_env = {
+        "//hw/top_earlgrey:sim_qemu_rom_with_fake_keys": None,
         "//hw/top_earlgrey:fpga_cw310_test_rom": None,
         "//hw/top_earlgrey:sim_dv": None,
         "//hw/top_earlgrey:sim_verilator": None,
@@ -5085,6 +5151,18 @@ opentitan_test(
     fpga = fpga_params(
         timeout = "eternal",
         tags = ["manual"],
+    ),
+    qemu = qemu_params(
+        rom = "//sw/device/lib/testing/test_rom:test_rom",
+        # Requires USB/IP to expose /dev/ttyUSB* logging streams to the host.
+        tags = [
+            "broken",
+            "usb",
+        ],
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usb_harness",
     ),
     verilator = verilator_params(
         timeout = "long",
@@ -5156,6 +5234,15 @@ opentitan_test(
     fpga = fpga_params(
         tags = ["coverage_broken"],  # RAM exhausted in coverage mode.
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --fin-phase=suspend
+            --init-phase=suspend
+            --logging-duration=0s
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_suspend",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -5197,6 +5284,14 @@ opentitan_test(
     ),
     fpga = fpga_params(
         tags = ["coverage_broken"],  # RAM exhausted in coverage mode.
+    ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --fin-phase=sleep-resume
+            --init-phase=sleep-resume
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_suspend",
     ),
     silicon = silicon_params(
         test_cmd = """
@@ -5242,6 +5337,14 @@ opentitan_test(
     fpga = fpga_params(
         tags = ["coverage_broken"],  # RAM exhausted in coverage mode.
     ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --fin-phase=sleep-reset
+            --init-phase=sleep-resume
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_suspend",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -5282,6 +5385,15 @@ opentitan_test(
             "//hw/top_earlgrey:fpga_cw310_test_rom": None,
             "//hw/top_earlgrey:sim_dv": None,
         },
+    ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --vbus-sense-wait=10ms
+            --fin-phase=deep-resume
+            --init-phase=sleep-disconnect
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_suspend",
     ),
     silicon = silicon_params(
         test_cmd = """
@@ -5326,6 +5438,14 @@ opentitan_test(
     ),
     fpga = fpga_params(
         tags = ["coverage_broken"],  # RAM exhausted in coverage mode.
+    ),
+    qemu = qemu_params(
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --fin-phase=deep-resume
+            --init-phase=deep-resume
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_suspend",
     ),
     silicon = silicon_params(
         test_cmd = """
@@ -5372,6 +5492,15 @@ opentitan_test(
     fpga = fpga_params(
         tags = ["coverage_broken"],  # RAM exhausted in coverage mode.
     ),
+    qemu = qemu_params(
+        tags = ["broken"],
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --fin-phase=deep-reset
+            --init-phase=deep-resume
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_suspend",
+    ),
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
@@ -5416,6 +5545,16 @@ opentitan_test(
     ),
     fpga = fpga_params(
         test_cmd = """
+            --fin-phase=shutdown
+            --init-phase=deep-disconnect
+        """,
+        test_harness = "//sw/host/tests/chip/usb:usbdev_suspend",
+    ),
+    qemu = qemu_params(
+        tags = ["broken"],
+        test_cmd = """
+            --vbus-sense-en=VBUS_SENSE_EN
+            --vbus-sense-wait=10ms
             --fin-phase=shutdown
             --init-phase=deep-disconnect
         """,
