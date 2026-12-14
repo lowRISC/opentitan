@@ -233,7 +233,6 @@ module otbn_controller
   logic [31:0]                         csr_wdata;
 
   wsr_e                                wsr_addr;
-  logic [WLEN-1:0]                     wsr_wdata;
 
   ispr_e                               ispr_addr_base;
   logic [$clog2(BaseWordsPerWLEN)-1:0] ispr_word_addr_base;
@@ -1553,9 +1552,6 @@ module otbn_controller
     end
   end
 
-  assign wsr_wdata = insn_dec_shared_i.ispr_rs_insn ? ispr_rdata | rf_bignum_rd_data_a_no_intg :
-                                                      rf_bignum_rd_data_a_no_intg;
-
   assign ispr_illegal_addr = insn_dec_shared_i.subset == InsnSubsetBase ? csr_illegal_addr :
                                                                           wsr_illegal_addr;
 
@@ -1581,12 +1577,7 @@ module otbn_controller
   assign ispr_base_wr_en_o   = {BaseWordsPerWLEN{ispr_wr_base_insn & insn_valid_i}} &
                                ispr_word_sel_base;
 
-  for (genvar i_word = 0; i_word < BaseWordsPerWLEN; i_word++) begin : g_ispr_bignum_wdata_enc
-    prim_secded_inv_39_32_enc i_secded_enc (
-      .data_i(wsr_wdata[i_word*32+:32]),
-      .data_o(ispr_bignum_wdata_intg_o[i_word*39+:39])
-    );
-  end
+  assign ispr_bignum_wdata_intg_o = rf_bignum_rd_data_a_intg_i;
   assign ispr_bignum_wr_en_o = ispr_wr_bignum_insn & insn_valid_i;
 
   assign ispr_wr_commit_o = ispr_wr_insn & insn_executing;
