@@ -447,10 +447,10 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // CONF.RNG_FIPS drives the noise source `rng_fips` input:
   // - AST_INIT_EN not kMultiBitBool4True: kMultiBitBool4False, as without the
   //   AST configuration.
-  // - Otherwise AST_TRIM_RNG_FIPS_DEFAULT from the AST configuration map,
-  //   unless group AST_TRIM_RNG_FIPS_GROUP is valid in the group valid word
-  //   and the AST_TRIM_RNG_FIPS_* field of AST_CFG is 0, which selects the
-  //   opposite value.
+  // - Otherwise, if group AST_TRIM_RNG_FIPS_GROUP is valid in the group valid
+  //   word, the AST_TRIM_RNG_FIPS_* field of AST_CFG selects the value: 0
+  //   selects kMultiBitBool4False, any other value kMultiBitBool4True.
+  // - Otherwise AST_TRIM_RNG_FIPS_DEFAULT from the AST configuration map.
   // The selection is computed without branches so the coverage marks are
   // unchanged; t1 ends up as the mask that flips the RNG_FIPS field from
   // kMultiBitBool4False to the selected value.
@@ -467,25 +467,29 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   lw   t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_INIT_EN_OFFSET(a1)
   li   t2, MULTIBIT_ASM_BOOL4_TRUE
   xor  t1, t1, t2
+  // t1: 1 if AST_INIT_EN is kMultiBitBool4True.
   seqz t1, t1
-  // t3: kMultiBitBool4False -> AST_TRIM_RNG_FIPS_DEFAULT if AST_INIT_EN.
-  neg  t3, t1
-  andi t3, t3, (MULTIBIT_ASM_BOOL4_FALSE ^ AST_TRIM_RNG_FIPS_DEFAULT)
   li   a1, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET + \
             OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET)
+  // t2: bit 0 is the group valid bit; the other bits are cleared below.
   lw   t2, (AST_TRIM_GROUP_VALID_WORD * 4)(a1)
   srli t2, t2, AST_TRIM_RNG_FIPS_GROUP
-  and  t1, t1, t2
-  lw   t2, (AST_TRIM_RNG_FIPS_OTP_WORD * 4)(a1)
-  srli t2, t2, AST_TRIM_RNG_FIPS_SRC_LSB
-  andi t2, t2, AST_TRIM_RNG_FIPS_MASK
-  seqz t2, t2
-  and  t1, t1, t2
-  // t1: default -> opposite if the group is valid and the field is 0.
+  lw   t3, (AST_TRIM_RNG_FIPS_OTP_WORD * 4)(a1)
+  srli t3, t3, AST_TRIM_RNG_FIPS_SRC_LSB
+  andi t3, t3, AST_TRIM_RNG_FIPS_MASK
+  snez t3, t3
+  // t3: 1 if the group is valid and the field is not 0.
+  and  t3, t3, t2
+#if AST_TRIM_RNG_FIPS_DEFAULT == MULTIBIT_ASM_BOOL4_TRUE
+  // Or the group is not valid and the default is kMultiBitBool4True.
+  xori t2, t2, 1
+  or   t3, t3, t2
+#endif
+  // t1: 1 if kMultiBitBool4True is selected (bit 0 only).
+  and  t1, t1, t3
   neg  t1, t1
   andi t1, t1, 0xf
-  xor  t1, t1, t3
   slli t1, t1, ENTROPY_SRC_CONF_RNG_FIPS_OFFSET
 
   // Note for BOOT_ROM initialization the FIPS_ENABLE bit is set to kMultiBitBool4False

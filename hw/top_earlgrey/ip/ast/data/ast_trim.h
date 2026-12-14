@@ -45,10 +45,11 @@
   {35, 9, 7, 4, 8, 18}, \
   {35, 9, 4, 12, 3, 18},
 
-// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: default value
-// (multi-bit boolean) and the OTP field that selects the opposite value when
-// it is 0. Without AST_INIT_EN it is kMultiBitBool4False.
-#define AST_TRIM_RNG_FIPS_DEFAULT 0x6
+// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field selects
+// it if its group is valid (0 for kMultiBitBool4False, any other value for
+// kMultiBitBool4True), otherwise the default value (multi-bit boolean).
+// Without AST_INIT_EN it is kMultiBitBool4False.
+#define AST_TRIM_RNG_FIPS_DEFAULT 0x9
 #define AST_TRIM_RNG_FIPS_OTP_WORD 35
 #define AST_TRIM_RNG_FIPS_SRC_LSB 0
 #define AST_TRIM_RNG_FIPS_MASK 0xf

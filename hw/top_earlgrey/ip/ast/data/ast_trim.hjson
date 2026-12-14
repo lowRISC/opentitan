@@ -39,11 +39,11 @@
   }
 
   // entropy_src CONF.RNG_FIPS, written in rom_start.S. If AST_INIT_EN is not
-  // true, it is false, as without the AST configuration. Otherwise it is
-  // `default` (true or false), unless `group` is valid and the OTP field is
-  // 0, which selects the opposite value.
+  // true, it is false, as without the AST configuration. Otherwise, if
+  // `group` is valid, the OTP field selects it: 0 for false, any other value
+  // for true. If `group` is not valid, it is `default` (true or false).
   rng_fips: {
-    default: true
+    default: false
     otp_word: 35
     src_lsb: 0
     width: 4
