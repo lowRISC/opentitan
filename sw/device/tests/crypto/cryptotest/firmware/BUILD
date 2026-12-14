@@ -404,6 +404,7 @@ cc_library(
     srcs = ["stream.c"],
     hdrs = ["stream.h"],
     deps = [
+        "//sw/device/lib/base:math",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
         "//sw/device/lib/crypto",
