@@ -293,6 +293,7 @@
               "lc_ctrl_jtag_smoke",
               "lc_ctrl_jtag_state_post_trans",
               "lc_ctrl_jtag_errors",
+              "lc_ctrl_jtag_state_failure",
               "lc_ctrl_jtag_prog_failure",
               "lc_ctrl_jtag_regwen_during_op",
               "lc_ctrl_jtag_csr_hw_reset",
