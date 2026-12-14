@@ -84,6 +84,12 @@ TEST_OWNER_CONFIGS = {
         "rescue_module": ["//sw/device/silicon_creator/lib/rescue:rescue_xmodem"],
         "owner_defines": [],
     },
+    "on_demand_dice_mldsa87": {
+        "dice_variation": "dice_mldsa",
+        "manifest": ":manifest_on_demand_mldsa87",
+        "rescue_module": ["//sw/device/silicon_creator/lib/rescue:rescue_xmodem"],
+        "owner_defines": [],
+    },
     "dice_mldsa87": {
         "dice_variation": "dice_mldsa",
         "manifest": ":manifest_mldsa87",

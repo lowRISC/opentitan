@@ -326,6 +326,9 @@ DEBUG_MODE_TESTCASES = [
 opentitan_test(
     name = "on_demand_refresh_test",
     srcs = ["on_demand_refresh_test.c"],
+    defines = [
+        "TEST_EXPECTED_UDS_PUB_LEN=1312",
+    ],
     exec_env = {
         "//hw/top_earlgrey:fpga_cw310_rom_ext": None,
         "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
@@ -341,6 +344,43 @@ opentitan_test(
     slot_spec = ROM_EXT_VARIATIONS["dice_mldsa"].slot_spec,
     deps = [
         "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+        "//sw/device/lib/base:crc32",
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_alerts",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib/cert:ram_msg",
+        "//sw/device/silicon_creator/lib/drivers:flash_ctrl",
+        "//sw/device/silicon_creator/lib/drivers:retention_sram",
+        "//sw/device/silicon_creator/lib/drivers:rstmgr",
+    ],
+)
+
+opentitan_test(
+    name = "mldsa87_refresh_test",
+    srcs = ["on_demand_refresh_test.c"],
+    defines = [
+        "TEST_EXPECTED_UDS_PUB_LEN=2592",
+    ],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw310_rom_ext": None,
+        "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
+        "//hw/top_earlgrey:sim_qemu_rom_ext": None,
+    },
+    fpga = fpga_params(
+        rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_on_demand_dice_mldsa87",
+        testopt_clear_before_test = "True",
+    ),
+    qemu = qemu_params(
+        rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_on_demand_dice_mldsa87",
+    ),
+    slot_spec = ROM_EXT_VARIATIONS["dice_mldsa"].slot_spec,
+    deps = [
+        "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+        "//sw/device/lib/base:crc32",
+        "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/testing/test_framework:check",

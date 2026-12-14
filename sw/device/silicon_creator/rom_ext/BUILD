@@ -516,6 +516,17 @@ manifest(d = {
 })
 
 manifest(d = {
+    "name": "manifest_on_demand_mldsa87",
+    "identifier": hex(CONST.ROM_EXT),
+    "visibility": ["//visibility:public"],
+    "version_major": ROM_EXT_VERSION.MAJOR,
+    "version_minor": ROM_EXT_VERSION.MINOR,
+    "security_version": ROM_EXT_VERSION.SECURITY,
+    "dice_alg": hex(CONST.DICE.ALG_P256_MLDSA87),
+    "on_demand_dice": "0x739",
+})
+
+manifest(d = {
     "name": "manifest_mldsa_on_flash",
     "identifier": hex(CONST.ROM_EXT),
     "visibility": ["//visibility:public"],
