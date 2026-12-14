@@ -125,10 +125,17 @@
     {
       name: security_escalation
       desc: '''
-            This test checks two security escalation responses:
-            - wipe secrets: permanently asserts lc_escalate_en signal
-            - scrap state: lc_ctrl moves to escalation state, check the state will be cleared up
-               upon next power cycle
+            This test checks the security escalation response.
+
+            **Stimulus**:
+            - Assert one or both escalation inputs while the FSM is in any state other than
+              ESCALATE or INVALID.
+
+            **Checks**:
+            - Check that lc_escalate_en and the other broadcast outputs match the ESCALATE state.
+            - Check that LC_STATE reads ESCALATE until the next reset.
+            - Check that after reset LC_STATE is read from OTP again, as ESCALATE is not programmed
+              into OTP.
             '''
       stage: V2
       tests: ["lc_ctrl_security_escalation",
