@@ -41,3 +41,10 @@ bind rv_dm tlul_assert #(.EndpointType("Host")) tlul_assert_sba_i (
 bind rv_dm rv_dm_regs_csr_assert_fpv csr_assert_regs_i (
   .clk_i, .rst_ni, .h2d(regs_tl_d_i), .d2h(regs_tl_d_o)
 );
+
+// The block DV binds its enable checker (dv/sva/rv_dm_enable_checker.sv) as well, but it is not
+// bound in V1. It compares each debug request, SBA request and debug memory answer with the
+// enables in the same cycle, while rv_dm acts on the enables a few cycles after they change, and
+// it does not need lc_init_done On, which clears the latch rv_dm keeps for an NDM reset. The smoke
+// checks in rv_dm_assert_fpv cover the same rules with both allowed for, and the V2 testpoint
+// en_closed checks them in full.

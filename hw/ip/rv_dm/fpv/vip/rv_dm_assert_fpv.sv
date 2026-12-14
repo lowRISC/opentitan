@@ -4,8 +4,9 @@
 
 // Formal testbench for rv_dm (Earl Grey configuration), bound in by rv_dm_bind_fpv.sv.
 //
-// For now this holds only the environment: the rules that keep rv_dm's free inputs legal, so that
-// the design's own assertions and the TL-UL protocol checks (tlul_assert)
+// This holds the environment, the rules that keep rv_dm's free inputs legal, so that the design's
+// own assertions and the TL-UL protocol checks (tlul_assert) hold, and a small set of V1 smoke
+// checks of the debug gating and the alert.
 
 
 `include "prim_assert.sv"
@@ -131,5 +132,60 @@ module rv_dm_assert_fpv
   // Sanity, requests and responses still happen under these rules.
   `COVER(Env_DmiReqTaken_C, dmi_req_fire)
   `COVER(Env_DmiRspTaken_C, dmi_rsp_fire)
+
+  //////////////////
+  // Smoke checks //
+  //////////////////
+
+  // Testpoint en_closed, the part V1 can check: the bus side is closed once neither
+  // lc_hw_debug_en nor lc_dft_en is On and lc_init_done is On, which clears the latch rv_dm keeps
+  // for an NDM reset, for ClosedCycles cycles in a row. It then raises neither debug_req nor
+  // ndmreset_req and sends nothing on sba_tl_h. The checks hold only before the first NDM reset,
+  // as the latch may keep the bus side open through one. The V2 testpoints en_closed and
+  // ndm_latch check the rest, with the closing time the documents leave open.
+  localparam int unsigned ClosedCycles = 8;
+
+  // An NDM reset has happened since the start, rst_lc_ni low after the initial reset.
+  logic ndm_reset_seen_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      ndm_reset_seen_q <= 1'b0;
+    end else if (!rst_lc_ni) begin
+      ndm_reset_seen_q <= 1'b1;
+    end
+  end
+
+  // Cycles in a row with the bus side enables off and lc_init_done On, up to ClosedCycles.
+  logic enables_off;
+  assign enables_off = lc_hw_debug_en_i != lc_ctrl_pkg::On && lc_dft_en_i != lc_ctrl_pkg::On &&
+                       lc_init_done_i == lc_ctrl_pkg::On;
+  logic [3:0] enables_off_cnt_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      enables_off_cnt_q <= '0;
+    end else if (!enables_off) begin
+      enables_off_cnt_q <= '0;
+    end else if (enables_off_cnt_q < ClosedCycles) begin
+      enables_off_cnt_q <= enables_off_cnt_q + 1'b1;
+    end
+  end
+
+  logic bus_closed;
+  assign bus_closed = enables_off_cnt_q == ClosedCycles && !ndm_reset_seen_q && rst_lc_ni;
+
+  `ASSERT(EnClosed_NoDebugReq_A, bus_closed |-> debug_req_o == '0 && !ndmreset_req_o)
+  `ASSERT(EnClosed_NoSbaRequest_A, bus_closed |-> !sba_tl_h_o.a_valid)
+  `COVER(EnClosed_Reached_C, bus_closed)
+
+  // Testpoint alt, the part V1 can check: the alert leaves differentially encoded, as the alert
+  // handler's theory of operation describes alert_tx, once the alert handler's pairs have been
+  // differential for four cycles. Under FPV_ALERT_NO_SIGINT_ERR the alert sender's own
+  // assumptions model the alert handler.
+  for (genvar i = 0; i < NumAlerts; i++) begin : g_alert_tx
+    `ASSERT(Alerts_TxDifferential_A,
+            ((alert_rx_i[i].ack_p ^ alert_rx_i[i].ack_n) &&
+             (alert_rx_i[i].ping_p ^ alert_rx_i[i].ping_n)) [*4] |->
+            alert_tx_o[i].alert_p ^ alert_tx_o[i].alert_n)
+  end
 
 endmodule
