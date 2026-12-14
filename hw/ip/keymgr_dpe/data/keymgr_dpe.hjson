@@ -229,7 +229,6 @@
       act:     "rcv"
       package: "rom_ctrl_pkg"
       width:   "NumRomDigestInputs"
-      default: "rom_ctrl_pkg::KEYMGR_DATA_DEFAULT"
       desc:    '''
         `NumRomDigestInputs` 256-bit digests calculated over the ROM code provided by the
         rom_ctrl instance(s). The digests are concatenated into the KDF message.
