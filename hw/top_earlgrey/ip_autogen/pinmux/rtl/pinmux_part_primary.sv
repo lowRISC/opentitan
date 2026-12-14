@@ -848,6 +848,14 @@ module pinmux_part_primary
   `ASSERT_KNOWN(MioKnownO_A, mio_attr_o)
   `ASSERT_KNOWN(DioKnownO_A, dio_attr_o)
 
+  // p2s_o:
+  // - The mio_in and dio_to_periph are the raw pad signals, which can be X depending on how the pad
+  //   is forced so we don't require known values.
+  // - Not all fields of reg2hw are always known (the q of hwext registers is the TL write data and
+  //   only valid with qe), so we check only the fields the secondary partition uses.
+  `ASSERT_KNOWN(P2sMioPeriphInselKnownO_A, p2s_o.reg2hw.mio_periph_insel)
+  `ASSERT_KNOWN(P2sMioOutselKnownO_A, p2s_o.reg2hw.mio_outsel)
+
   `ASSERT_KNOWN(LcJtagTckKnown_A, lc_jtag_o.tck)
   `ASSERT_KNOWN(LcJtagTrstKnown_A, lc_jtag_o.trst_n)
   `ASSERT_KNOWN(LcJtagTmsKnown_A, lc_jtag_o.tms)
@@ -870,6 +878,11 @@ module pinmux_part_primary
   `ASSERT_KNOWN(AonWkupReqKnownO_A, pin_wkup_req_o, clk_aon_i, !rst_aon_ni)
   `ASSERT_KNOWN(UsbWkupReqKnownO_A, usb_wkup_req_o, clk_aon_i, !rst_aon_ni)
   `ASSERT_KNOWN(UsbWakeDetectActiveKnownO_A, usbdev_wake_detect_active_o, clk_aon_i, !rst_aon_ni)
+  `ASSERT_KNOWN(UsbDpPullupEnKnownO_A, usb_dppullup_en_o, clk_aon_i, !rst_aon_ni)
+  `ASSERT_KNOWN(UsbDnPullupEnKnownO_A, usb_dnpullup_en_o, clk_aon_i, !rst_aon_ni)
+  `ASSERT_KNOWN(UsbBusNotIdleKnownO_A, usbdev_bus_not_idle_o, clk_aon_i, !rst_aon_ni)
+  `ASSERT_KNOWN(UsbBusResetKnownO_A, usbdev_bus_reset_o, clk_aon_i, !rst_aon_ni)
+  `ASSERT_KNOWN(UsbSenseLostKnownO_A, usbdev_sense_lost_o, clk_aon_i, !rst_aon_ni)
 
   // The wakeup signal is not latched in the pwrmgr so must be held until acked by software
   `ASSUME(PinmuxWkupStable_A, pin_wkup_req_o |=> pin_wkup_req_o ||
