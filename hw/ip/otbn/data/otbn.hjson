@@ -362,6 +362,18 @@
     { name: "SCRAMBLE_CTRL.FSM.SPARSE",
       desc: "The scramble control FSM uses a sparse state encoding."
     }
+    { name: "OP_CTRL.FSM.GLOBAL_ESC",
+      desc: "The operation control FSM moves to a terminal locked state upon global escalation."
+    }
+    { name: "OP_CTRL.FSM.LOCAL_ESC",
+      desc: '''
+        The operation control FSM moves to a terminal locked state upon local escalation.
+        Can be triggered by OP_CTRL.FSM.SPARSE.
+      '''
+    }
+    { name: "OP_CTRL.FSM.SPARSE",
+      desc: "The operation control FSM uses a sparse state encoding."
+    }
     { name: "START_STOP_CTRL.FSM.GLOBAL_ESC",
       desc: "The start-stop control FSM moves to a terminal error state upon global escalation."
     }
@@ -437,7 +449,8 @@
     { name: "DATA.MEM.SEC_WIPE"
       desc: '''
         Rotate the scrambling key, effectively wiping the dmem.
-        Initiated on command, upon fatal errors and before RMA entry.
+        Initiated on command, at the end of an execution started with a sensitive key, upon fatal
+        errors and before RMA entry.
       '''
     }
     { name: "INSTRUCTION.MEM.SEC_WIPE"
@@ -449,7 +462,7 @@
     { name: "DATA_REG_SW.SEC_WIPE"
       desc: '''
         Securely wipe programmer visible OTBN register (GPRs, WDRs, CSRs, WSRs) state with random data.
-        Initiated after reset, at the end of any OTBN operation, upon recoverable and fatal errors, and before RMA entry.
+        Initiated after reset, at the end of any OTBN operation, upon recoverable errors, and upon fatal errors or before RMA entry if OTBN is executing or paused.
       '''
     }
     { name: "WRITE.MEM.INTEGRITY"
@@ -470,6 +483,18 @@
     }
     { name: "KEY.SIDELOAD"
       desc: "Keys can be sideloaded without exposing them to the CPU"
+    }
+    { name: "SENSITIVE_KEY.INTERSIG.MUBI"
+      desc: '''
+        The sensitive key indicator from the keymgr is multi-bit encoded.
+        An invalid encoding raises a fatal error.
+      '''
+    }
+    { name: "SENSITIVE_KEY.CTRL.CONSISTENCY"
+      desc: '''
+        A sensitive key indicated during an execution that was started without one raises a
+        fatal error.
+      '''
     }
     { name: "TLUL_FIFO.CTR.REDUN",
       desc: "The TL-UL response FIFO pointers are implemented with duplicate counters."
@@ -954,9 +979,9 @@
           The instruction memory may only be accessed through this window
           while OTBN is idle.
 
-          If OTBN is busy or locked, read accesses return 0 and write accesses
-          are ignored.
-          If OTBN is busy, any access additionally triggers an
+          If OTBN is busy, paused or locked, read accesses return 0 and write
+          accesses are ignored.
+          If OTBN is busy or paused, any access additionally triggers an
           ILLEGAL_BUS_ACCESS fatal error.
         '''
       }
@@ -976,7 +1001,7 @@
           Data Memory Access
 
           The data memory may only be accessed through this window while OTBN
-          is idle.
+          is idle or paused.
 
           If OTBN is busy or locked, read accesses return 0 and write accesses
           are ignored.

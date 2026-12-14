@@ -431,9 +431,9 @@ Instruction Memory Access
 The instruction memory may only be accessed through this window
 while OTBN is idle.
 
-If OTBN is busy or locked, read accesses return 0 and write accesses
-are ignored.
-If OTBN is busy, any access additionally triggers an
+If OTBN is busy, paused or locked, read accesses return 0 and write
+accesses are ignored.
+If OTBN is busy or paused, any access additionally triggers an
 ILLEGAL_BUS_ACCESS fatal error.
 
 - Word Aligned Offset Range: `0x4000`to`0x7ffc`
@@ -445,7 +445,7 @@ ILLEGAL_BUS_ACCESS fatal error.
 Data Memory Access
 
 The data memory may only be accessed through this window while OTBN
-is idle.
+is idle or paused.
 
 If OTBN is busy or locked, read accesses return 0 and write accesses
 are ignored.
