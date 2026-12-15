@@ -313,6 +313,18 @@ bn.xor   w7, w7, w8
 Prefer `bn.mov <wrd>, <wrs>` to `bn.addi <wrd>, <wrs>, 0` when copying data between registers.
 Because `bn.addi` passes data through the ALU, it will strip off integrity protection, while `bn.mov` will copy the integrity protection bits.
 
+### Moving data through CSRs and WSRs
+
+Not every CSR and WSR stores the [integrity protection bits](../../../hw/ip/otbn/doc/theory_of_operation.md#data-integrity-protection) together with its data.
+Registers that hold operands or results, such as `MOD` and `ACC`, do.
+Control, status, flag, random number and sideloaded key registers do not.
+
+Data moved between a GPR or WDR and a register that stores the bits keeps its integrity protection.
+Data read from any other register is only protected from the read onwards, and data written to it loses its protection.
+
+Prefer `csrrw` to `csrrs` when writing data.
+`csrrs` combines the CSR value with the source register before the integrity protection bits are added again.
+
 ### Constant time code
 
 ***In cryptographic code, subroutines should always document whether they run in constant or variable time.***

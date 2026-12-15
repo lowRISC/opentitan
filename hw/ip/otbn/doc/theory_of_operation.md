@@ -430,7 +430,7 @@ This way, no alert is generated without setting an error code somewhere.
     <tr>
       <td><code>REG_INTG_VIOLATION</code></td>
       <td>fatal</td>
-      <td>Data read from a GPR or WDR failed the integrity checks.</td>
+      <td>Data read from a GPR, WDR, CSR or WSR failed the integrity checks.</td>
     </tr>
     <tr>
       <td><code>BUS_INTG_VIOLATION</code></td>
@@ -545,15 +545,14 @@ Whenever possible the Integrity Protection Code is preserved from its source and
 * Data coming from the data memory (DMEM) through the load-store unit to a GPR or WDR.
 * Data copied between WDRs using the {{#otbn-insn-ref BN.MOV}} or {{#otbn-insn-ref BN.MOVR}} instructions.
 * Data conditionally copied between WDRs using the {{#otbn-insn-ref BN.SEL}} instruction.
-* Data copied between the `ACC` and `MOD` WSRs and a WDR.
+* Data copied between the WSRs `ACC`, `MOD`, `KMAC_*`, `KEYMGR_*`, `MAI_*` and a WDR.
 * Data copied between any of the `MOD0` to `MOD7` CSRs and a GPR.
-  (TODO: Not yet implemented.)
 
 In all other cases the register files add the Integrity Protection Code to the incoming data before storing the data word.
 
 The integrity protection bits are checked on every read from the register files, even if the integrity protection is not removed from the data.
 
-Detected integrity violations in a register file raise a fatal `reg_error`.
+Detected integrity violations in a register file raise a fatal `REG_INTG_VIOLATION` error.
 
 #### Data Memory (DMEM) Integrity Protection
 
