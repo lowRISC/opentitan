@@ -254,13 +254,6 @@ module pinmux_part_secondary
     p2s_i.reg2hw.wkup_detector_padsel,
     p2s_i.reg2hw.wkup_cause
   };
-% if not enable_boundary_scan_bypass:
-
-  logic unused_clk;
-  logic unused_rst_n;
-  assign unused_clk   = clk_i;
-  assign unused_rst_n = rst_ni;
-% endif
 
   ////////////////
   // Assertions //
