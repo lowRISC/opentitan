@@ -283,6 +283,7 @@
       type:    "req_rsp",
       name:    "pwr",        // resets_o (req), resets_i (rsp)
       act:     "rsp",
+      package: "pwrmgr_pkg",
       partition: "secondary",
       desc:    '''
         Secondary partition: from the power manager, the requests of the life cycle and system
