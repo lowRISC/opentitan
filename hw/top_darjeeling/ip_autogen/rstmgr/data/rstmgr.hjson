@@ -238,6 +238,7 @@
       type:    "req_rsp",
       name:    "pwr",        // resets_o (req), resets_i (rsp)
       act:     "rsp",
+      package: "pwrmgr_pkg",
       partition: "secondary",
       desc:    '''
          Reset request signals from power manager.

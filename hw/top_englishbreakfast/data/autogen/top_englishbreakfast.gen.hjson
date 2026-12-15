@@ -1919,13 +1919,13 @@
             Power manager can request for specific domains of the lc/sys reset tree to assert.
             '''
           struct: pwr_rst
+          package: pwrmgr_pkg
           type: req_rsp
           act: rsp
           width: 1
           partition: secondary
           inst_name: rstmgr
           default: ""
-          package: pwrmgr_pkg
           domain: Aon
           top_signame: pwrmgr_pwr_rst
           index: -1
@@ -2563,13 +2563,13 @@
             that is not always-on, and to it, the status of each of their root gates.
             '''
           struct: pwr_clk
+          package: pwrmgr_pkg
           type: req_rsp
           act: rsp
           width: 1
           partition: secondary
           inst_name: clkmgr
           default: ""
-          package: pwrmgr_pkg
           domain: Aon
           top_signame: pwrmgr_pwr_clk
           index: -1
@@ -11693,13 +11693,13 @@
           Power manager can request for specific domains of the lc/sys reset tree to assert.
           '''
         struct: pwr_rst
+        package: pwrmgr_pkg
         type: req_rsp
         act: rsp
         width: 1
         partition: secondary
         inst_name: rstmgr
         default: ""
-        package: pwrmgr_pkg
         domain: Aon
         top_signame: pwrmgr_pwr_rst
         index: -1
@@ -12207,13 +12207,13 @@
           that is not always-on, and to it, the status of each of their root gates.
           '''
         struct: pwr_clk
+        package: pwrmgr_pkg
         type: req_rsp
         act: rsp
         width: 1
         partition: secondary
         inst_name: clkmgr
         default: ""
-        package: pwrmgr_pkg
         domain: Aon
         top_signame: pwrmgr_pwr_clk
         index: -1
