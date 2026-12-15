@@ -7,7 +7,7 @@ They also cover test and debug access.
 % endif
 
 The [formal property verification (FPV) plan][fpv-plan] defines the proof boundary and assumptions.
-The environment testplan maps each testpoint to the requirements it checks.
+The [environment testplan](../../data/pinmux_env_fpv_testplan.hjson) maps each testpoint to the requirements it checks.
 
 The [source tables](#sources-of-each-requirement) cite register descriptions, design documents, top configurations, and implementation sources.
 The (RTL) tag marks a requirement or detail derived from the cited RTL.

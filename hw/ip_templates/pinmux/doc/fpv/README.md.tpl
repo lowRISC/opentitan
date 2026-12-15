@@ -27,7 +27,7 @@ alert_doc = (
 # Pinmux FPV plan
 
 This plan scopes block-level formal property verification (FPV) of the complete [pinmux][], including its register banks.
-The companion [requirements][r-requirements] and testplan will define the expected behavior and map each requirement to its checks.
+The [requirements][r-requirements] define the expected behavior, and the [environment FPV testplan](../../data/pinmux_env_fpv_testplan.hjson) maps each requirement to its checks.
 
 ${"##"} Verification boundary
 
