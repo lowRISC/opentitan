@@ -283,6 +283,7 @@ package ibex_pkg;
     PC_JUMP,
     PC_EXC,
     PC_ERET,
+    PC_MNRET,
     PC_DRET,
     PC_BP
   } pc_sel_e;
@@ -482,6 +483,12 @@ package ibex_pkg;
 
     CSR_SCONTEXT  = 12'h5A8,
 
+    // Resumable NMIs (Smrnmi)
+    CSR_MNSCRATCH = 12'h740,
+    CSR_MNEPC     = 12'h741,
+    CSR_MNCAUSE   = 12'h742,
+    CSR_MNSTATUS  = 12'h744,
+
     // ePMP control
     CSR_MSECCFG   = 12'h747,
     CSR_MSECCFGH  = 12'h757,
@@ -662,7 +669,9 @@ package ibex_pkg;
     CSR_HPMCOUNTER30H  = 12'hC9E,
     CSR_HPMCOUNTER31H  = 12'hC9F,
     CSR_CPUCTRLSTS     = 12'h7C0,
-    CSR_SECURESEED     = 12'h7C1
+    CSR_SECURESEED     = 12'h7C1,
+    // Custom read-only CSR with the fault address of the internal NMI
+    CSR_MNVAL          = 12'hFC0
   } csr_num_e;
 
   // CSR pmp-related offsets
@@ -676,6 +685,11 @@ package ibex_pkg;
   parameter int unsigned CSR_MSTATUS_MPP_BIT_HIGH = 12;
   parameter int unsigned CSR_MSTATUS_MPRV_BIT     = 17;
   parameter int unsigned CSR_MSTATUS_TW_BIT       = 21;
+
+  // CSR resumable NMI status bits
+  parameter int unsigned CSR_MNSTATUS_NMIE_BIT      = 3;
+  parameter int unsigned CSR_MNSTATUS_MNPP_BIT_LOW  = 11;
+  parameter int unsigned CSR_MNSTATUS_MNPP_BIT_HIGH = 12;
 
   // CSR machine ISA
   parameter logic [1:0] CSR_MISA_MXL = 2'd1; // M-XLEN: XLEN in M-Mode for RV32

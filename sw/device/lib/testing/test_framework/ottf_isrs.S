@@ -2,7 +2,42 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/lib/base/csr_registers.h"
 #include "sw/device/lib/testing/test_framework/ottf_macros.h"
+
+  /**
+   * Restores all registers from the context on the stack.
+   */
+  .macro RESTORE_REGS
+  lw   ra,  1 * OTTF_WORD_SIZE(sp)
+  lw   t0,  2 * OTTF_WORD_SIZE(sp)
+  lw   t1,  3 * OTTF_WORD_SIZE(sp)
+  lw   t2,  4 * OTTF_WORD_SIZE(sp)
+  lw   s0,  5 * OTTF_WORD_SIZE(sp)
+  lw   s1,  6 * OTTF_WORD_SIZE(sp)
+  lw   a0,  7 * OTTF_WORD_SIZE(sp)
+  lw   a1,  8 * OTTF_WORD_SIZE(sp)
+  lw   a2,  9 * OTTF_WORD_SIZE(sp)
+  lw   a3, 10 * OTTF_WORD_SIZE(sp)
+  lw   a4, 11 * OTTF_WORD_SIZE(sp)
+  lw   a5, 12 * OTTF_WORD_SIZE(sp)
+  lw   a6, 13 * OTTF_WORD_SIZE(sp)
+  lw   a7, 14 * OTTF_WORD_SIZE(sp)
+  lw   s2, 15 * OTTF_WORD_SIZE(sp)
+  lw   s3, 16 * OTTF_WORD_SIZE(sp)
+  lw   s4, 17 * OTTF_WORD_SIZE(sp)
+  lw   s5, 18 * OTTF_WORD_SIZE(sp)
+  lw   s6, 19 * OTTF_WORD_SIZE(sp)
+  lw   s7, 20 * OTTF_WORD_SIZE(sp)
+  lw   s8, 21 * OTTF_WORD_SIZE(sp)
+  lw   s9, 22 * OTTF_WORD_SIZE(sp)
+  lw  s10, 23 * OTTF_WORD_SIZE(sp)
+  lw  s11, 24 * OTTF_WORD_SIZE(sp)
+  lw   t3, 25 * OTTF_WORD_SIZE(sp)
+  lw   t4, 26 * OTTF_WORD_SIZE(sp)
+  lw   t5, 27 * OTTF_WORD_SIZE(sp)
+  lw   t6, 28 * OTTF_WORD_SIZE(sp)
+  .endm
 
 // -----------------------------------------------------------------------------
 
@@ -314,14 +349,19 @@ handler_irq_external:
 // -----------------------------------------------------------------------------
 
   /**
-   * Internal IRQ handler.
+   * NMI handler.
+   *
+   * Ibex takes NMIs as Smrnmi resumable NMIs, so this handler can interrupt the
+   * other handlers in this file. It saves and restores the regular trap CSRs,
+   * as an exception inside it overwrites them, and it returns to the code it
+   * interrupted without a task switch.
    */
   .balign 4
   .global handler_irq_internal
   .type handler_irq_internal, @function
 handler_irq_internal:
   // Save all registers to the stack.
-  addi sp, sp, -OTTF_CONTEXT_SIZE
+  addi sp, sp, -OTTF_NMI_CONTEXT_SIZE
   sw   ra,  1 * OTTF_WORD_SIZE(sp)
   sw   t0,  2 * OTTF_WORD_SIZE(sp)
   sw   t1,  3 * OTTF_WORD_SIZE(sp)
@@ -351,25 +391,43 @@ handler_irq_internal:
   sw   t5, 27 * OTTF_WORD_SIZE(sp)
   sw   t6, 28 * OTTF_WORD_SIZE(sp)
 
-  // Save MSTATUS for the MPIE bit.
+  // Save the regular trap CSRs.
   csrr t0, mstatus
   sw t0, 29 * OTTF_WORD_SIZE(sp)
-
-  // Save MEPC to the stack.
-  // NOTE: this IRQ is asynchronous, therefore, we do not need to modify MEPC.
   csrr t0, mepc
-  sw t0, 0(sp)
+  sw t0, 30 * OTTF_WORD_SIZE(sp)
+  csrr t0, mcause
+  sw t0, 31 * OTTF_WORD_SIZE(sp)
+  csrr t0, mtval
+  sw t0, 32 * OTTF_WORD_SIZE(sp)
 
-  // Store stack pointer to current TCB (only if concurrency is enabled, i.e.,
-  // the test that triggers this is running as a FreeRTOS task).
-  jal save_current_sp_to_tcb
+  // Save MNEPC to the stack, where the other handlers save MEPC.
+  csrr t0, mnepc
+  sw t0, 0(sp)
 
   // Jump to the internal ISR.
   mv a0, sp
   jal ottf_internal_isr
 
-  // Return from ISR.
-  j ottf_isr_exit
+  // Load the MNEPC to return to.
+  lw t0, 0(sp)
+  csrw mnepc, t0
+
+  // Restore the regular trap CSRs.
+  lw t0, 32 * OTTF_WORD_SIZE(sp)
+  csrw mtval, t0
+  lw t0, 31 * OTTF_WORD_SIZE(sp)
+  csrw mcause, t0
+  lw t0, 30 * OTTF_WORD_SIZE(sp)
+  csrw mepc, t0
+  lw t0, 29 * OTTF_WORD_SIZE(sp)
+  csrw mstatus, t0
+
+  // Restore all registers from the stack.
+  RESTORE_REGS
+  addi sp, sp, OTTF_NMI_CONTEXT_SIZE
+
+  MNRET
   .size handler_irq_internal, .-handler_irq_internal
 
 // -----------------------------------------------------------------------------
@@ -402,34 +460,7 @@ ottf_isr_exit:
   csrw mstatus, t0
 
   // Restore all registers from the stack.
-  lw   ra,  1 * OTTF_WORD_SIZE(sp)
-  lw   t0,  2 * OTTF_WORD_SIZE(sp)
-  lw   t1,  3 * OTTF_WORD_SIZE(sp)
-  lw   t2,  4 * OTTF_WORD_SIZE(sp)
-  lw   s0,  5 * OTTF_WORD_SIZE(sp)
-  lw   s1,  6 * OTTF_WORD_SIZE(sp)
-  lw   a0,  7 * OTTF_WORD_SIZE(sp)
-  lw   a1,  8 * OTTF_WORD_SIZE(sp)
-  lw   a2,  9 * OTTF_WORD_SIZE(sp)
-  lw   a3, 10 * OTTF_WORD_SIZE(sp)
-  lw   a4, 11 * OTTF_WORD_SIZE(sp)
-  lw   a5, 12 * OTTF_WORD_SIZE(sp)
-  lw   a6, 13 * OTTF_WORD_SIZE(sp)
-  lw   a7, 14 * OTTF_WORD_SIZE(sp)
-  lw   s2, 15 * OTTF_WORD_SIZE(sp)
-  lw   s3, 16 * OTTF_WORD_SIZE(sp)
-  lw   s4, 17 * OTTF_WORD_SIZE(sp)
-  lw   s5, 18 * OTTF_WORD_SIZE(sp)
-  lw   s6, 19 * OTTF_WORD_SIZE(sp)
-  lw   s7, 20 * OTTF_WORD_SIZE(sp)
-  lw   s8, 21 * OTTF_WORD_SIZE(sp)
-  lw   s9, 22 * OTTF_WORD_SIZE(sp)
-  lw  s10, 23 * OTTF_WORD_SIZE(sp)
-  lw  s11, 24 * OTTF_WORD_SIZE(sp)
-  lw   t3, 25 * OTTF_WORD_SIZE(sp)
-  lw   t4, 26 * OTTF_WORD_SIZE(sp)
-  lw   t5, 27 * OTTF_WORD_SIZE(sp)
-  lw   t6, 28 * OTTF_WORD_SIZE(sp)
+  RESTORE_REGS
   addi sp, sp, OTTF_CONTEXT_SIZE
 
   // This exits the ISR completely, and does not return control flow to the ISR

@@ -112,6 +112,52 @@ def add_configs_and_handwritten_directed_tests():
     DbgTriggerEn: 1
   sim_opts: +enable_debug_seq=1
 
+- test: smrnmi_test
+  desc: >
+    Resumable NMIs: no interrupt before NMIE is set, NMIE is set-only, an
+    NMI inside a trap handler keeps the trap state, an exception inside
+    the NMI handler returns into it, an NMI from U mode returns with
+    MNRET, and MPRV is ignored while NMIE is clear. The bench checks the
+    crash dump after each trap.
+  iterations: 1
+  test_srcs: smrnmi_test/smrnmi_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_nmi_directed_test
+  rtl_params:
+    PMPEnable: 1
+  sim_opts: +enable_irq_nmi_seq=1
+
+- test: smrnmi_internal_nmi_test
+  desc: >
+    smrnmi_test, followed by an internal NMI from a load with bad
+    integrity: mnval holds the load address, and 0 again after an external
+    NMI.
+  iterations: 1
+  test_srcs: smrnmi_test/smrnmi_test.S
+  config: riscv-tests
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -I../../../vendor/riscv-test-env/
+            -I../../../vendor/riscv-test-env/p/
+            -I../../../vendor/riscv-tests/isa/macros/scalar/
+            -DINTERNAL_NMI
+  rtl_test: core_ibex_nmi_directed_test
+  rtl_params:
+    PMPEnable: 1
+    SecureIbex: 1
+  sim_opts: +enable_irq_nmi_seq=1 +expect_intg_err=1
+
+- test: smrnmi_debug_test
+  desc: >
+    dcsr.nmip reports a pending NMI. An NMI is taken neither in debug mode
+    nor during a single step, even once NMIE is set.
+  iterations: 1
+  test_srcs: smrnmi_test/smrnmi_debug_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_nmi_directed_test
+  rtl_params:
+    PMPEnable: 1
+  sim_opts: +enable_irq_nmi_seq=1 +enable_debug_seq=1
+
 - test: zcmp_reserved_test
   desc: >
     Reserved Zcmp encodings trap as illegal instructions and are not

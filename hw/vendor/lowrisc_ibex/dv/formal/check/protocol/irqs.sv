@@ -12,6 +12,13 @@ The following give the protocol that IRQs must follow.
 NoNMI: assume property (~irq_nm_i);
 NoFastIRQ: assume property (~(|irq_fast_i));
 
+// TODO: The Sail model has no Smrnmi (see https://github.com/riscv/sail-riscv/pull/396). Until it
+// does, resumable NMIs stay excluded: no NMI is raised (NoNMI above), MNRET is not executed and the
+// Smrnmi CSRs are not checked (see ex_is_checkable_csr). mnstatus.NMIE resets to 0, which Ibex
+// treats as MPRV = 0, so MPRV must not be set before NMIE.
+NoMNRET: assume property (~`IDC.mnret_insn);
+NoMPRVWithoutNMIE: assume property (`CSR.mstatus_q.mprv |-> `CSR.mnstatus_q.nmie);
+
 // IRQs must remain active until they are cleared by some MMIO memory request
 // The alternative is that IRQs disappear after just one cycle or something
 MIPFair: assume property (

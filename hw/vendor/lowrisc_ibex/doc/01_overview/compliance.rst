@@ -11,6 +11,7 @@ It follows these specifications:
 * `RISC-V Bit-Manipulation Extension, version 1.0.0 <https://github.com/riscv/riscv-bitmanip/releases/download/1.0.0/bitmanip-1.0.0-38-g865e7a7.pdf>`_ (Zba, Zbb, Zbc, Zbs sub-extensions)
 * `RISC-V Scalar Cryptography Extension, version 1.0.1 <https://github.com/riscv/riscv-crypto/releases/download/v1.0.1-scalar/riscv-crypto-spec-scalar-v1.0.1.pdf>`_ (Zbkb, Zbkx sub-extensions only)
 * `PMP Enhancements for memory access and execution prevention on Machine mode (Smepmp) version 1.0 <https://github.com/riscv/riscv-tee/blob/191b563b08b31cc2974d604a3b670d8666a2e093/Smepmp/Smepmp.pdf>`_
+* Resumable Non-Maskable Interrupts (Smrnmi), version 1.0, as ratified in the `RISC-V Instruction Set Manual, Volume II: Privileged Architecture <https://github.com/riscv/riscv-isa-manual/releases>`_
 * `CHERIoT Architecture specification - Version 1.0 <https://github.com/microsoft/cheriot-sail/releases/>`_
 
 Many features in the RISC-V specification are optional, and Ibex can be parametrized to enable or disable some of them.
@@ -78,6 +79,11 @@ In addition, the following instruction set extensions are available.
    * - **Smepmp** - PMP Enhancements for memory access and execution prevention on Machine mode
      - 1.0
      - always enabled in configurations with PMP see :ref:`PMP Enhancements<pmp-enhancements>`
+
+   * - **Smrnmi** - Resumable Non-Maskable Interrupts
+     - 1.0
+     - always enabled, see :ref:`Resumable Non-Maskable Interrupts<resumable-nmi>`.
+       ``mnstatus``.NMIE resets to 0 and masks all interrupts until software sets it.
 
    * - **CHERIoT** - Capability Hardware Extension to RISC-V for Internet of Things
      - 1.0

@@ -1100,7 +1100,13 @@ package riscv_instr_pkg;
     VLENB           = 'hC22,  // VLEN/8 (vector register length in bytes)
     // Ibex Registers
     CPUCTRLSTS      = 'h7C0,  // CPU Control and Status (Ibex Specific)
-    SECURESEED      = 'h7C1   // Secure Seed (Ibex Specific)
+    SECURESEED      = 'h7C1,  // Secure Seed (Ibex Specific)
+    MNVAL           = 'hFC0,  // Fault address of the internal NMI (Ibex Specific)
+    // Resumable NMI Registers (Smrnmi)
+    MNSCRATCH       = 'h740,  // Resumable NMI scratch register
+    MNEPC           = 'h741,  // Resumable NMI program counter
+    MNCAUSE         = 'h742,  // Resumable NMI cause
+    MNSTATUS        = 'h744   // Resumable NMI status
   } privileged_reg_t;
 
   typedef enum bit [5:0] {

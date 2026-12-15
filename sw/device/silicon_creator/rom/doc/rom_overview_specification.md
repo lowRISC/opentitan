@@ -89,6 +89,8 @@ ID labels are assigned to each step for reference.
 *   Zero all cpu registers.
 *   Enable the watchdog bark NMI in `rv_core_ibex`.
     The ROM does not lock `NMI_ENABLE_REGWEN` and leaves that to later boot stages.
+*   Set `mnstatus.NMIE` and check that it is set, as no interrupt is taken before.
+    It stays set for all later boot stages, whose vector tables need a valid NMI handler in slot 31.
 
 See the [[startup]]() specification for details.
 
