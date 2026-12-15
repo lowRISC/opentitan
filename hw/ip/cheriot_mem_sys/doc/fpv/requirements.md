@@ -6,7 +6,7 @@ The read-modify-write (RMW) filter reads and updates tags for main SRAM and non-
 
 The [formal property verification (FPV) plan](README.md) defines the proof boundary and assumptions.
 
-The FPV testplan lists the requirements checked by each testpoint.
+The [FPV testplan](../../data/cheriot_mem_sys_fpv_testplan.hjson) lists the requirements checked by each testpoint.
 The (*RTL*) tag marks behavior taken from the implementation.
 
 ## Requirements by feature
@@ -68,7 +68,7 @@ If a faulty lock sequence or corrupted switch state puts the switch in its termi
 The enable reaches the tag filter, [write-to-read-and-compare filter (WTRC)](#nvm-capability-store-wtrc-requirements), meta SRAM access checkers and revocation engine through buffers with no added flops.
 The revocation engine uses it to gate [sweep starts](#revocation-engine-requirements).
 
-Testpoints: `ena_mode`.
+Testpoints: [`ena_mode`](../../data/cheriot_mem_sys_fpv_testplan.hjson#ena_mode).
 
 **Requirements**
 
@@ -108,7 +108,7 @@ The filter records the access kind and lookup decision in a metadata FIFO so it 
 Request and response beats can pass through without a register stage.
 The [revocation engine](#revocation-engine-requirements) has its own tag filter.
 
-Testpoints: `tf_forward`, `tf_lookup`, `tf_tag`, `tf_join`.
+Testpoints: [`tf_forward`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_forward), [`tf_lookup`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_lookup), [`tf_tag`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_tag), [`tf_join`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_join).
 
 **Requirements**
 
@@ -208,7 +208,7 @@ It waits for W1's answer before sending another request.
 The WTRC tracks that order and holds each word's data and data integrity in its expect FIFO until the read returns.
 A mismatch returns a bus error and leaves the tag unchanged.
 
-Testpoints: `wtrc_store`, `wtrc_faults`.
+Testpoints: [`wtrc_store`](../../data/cheriot_mem_sys_fpv_testplan.hjson#wtrc_store), [`wtrc_faults`](../../data/cheriot_mem_sys_fpv_testplan.hjson#wtrc_faults).
 
 **Requirements**
 
@@ -304,7 +304,7 @@ The WTRC reports faulty words and other out-of-sequence requests to the `fatal_f
 The tag arbiter lets the core and revocation engine tag filters share one RMW filter through their meta ports.
 It uses `cheriot_socket_m1`, an adaptation of the TL-UL M:1 socket `tlul_socket_m1` that carries the tag and bit-select sidebands.
 
-Testpoints: `arb_forward`, `arb_return`.
+Testpoints: [`arb_forward`](../../data/cheriot_mem_sys_fpv_testplan.hjson#arb_forward), [`arb_return`](../../data/cheriot_mem_sys_fpv_testplan.hjson#arb_return).
 
 **Requirements**
 
@@ -353,7 +353,7 @@ The read-modify-write (RMW) filter reads or updates one tag bit per [arbitrated 
 The request's `a_address` selects the [meta word](#terms-used-in-the-tag-filter-requirements).
 For an update, the filter reads the whole word and writes it back only if the selected tag changes.
 
-Testpoints: `rmw_read`, `rmw_write`, `rmw_integrity`.
+Testpoints: [`rmw_read`](../../data/cheriot_mem_sys_fpv_testplan.hjson#rmw_read), [`rmw_write`](../../data/cheriot_mem_sys_fpv_testplan.hjson#rmw_write), [`rmw_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#rmw_integrity).
 
 **Requirements**
 
@@ -432,7 +432,7 @@ Testpoints: `rmw_read`, `rmw_write`, `rmw_integrity`.
 An access checker on each [meta SRAM requester port](#terms-used-in-the-meta-sram-access-requirements) forwards legal requests and returns a local TL-UL error for illegal requests.
 The `tlul_socket_m1` arbitrates the four checked streams onto `meta_sram_tl`.
 
-Testpoints: `meta_access`, `meta_path`, `meta_integrity`.
+Testpoints: [`meta_access`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_access), [`meta_path`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_path), [`meta_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_integrity).
 
 **Requirements**
 
@@ -513,7 +513,7 @@ While the engine is [active](#terms-used-in-the-revocation-engine-requirements),
 The [control and status register (CSR) checker](README.md#csr-checker) checks the generated registers.
 The subsystem checker checks which configuration the engine uses and how shadow errors reach status fields and alerts.
 
-Testpoints: `swp_regs`, `swp_shadow`.
+Testpoints: [`swp_regs`](../../data/cheriot_mem_sys_fpv_testplan.hjson#swp_regs), [`swp_shadow`](../../data/cheriot_mem_sys_fpv_testplan.hjson#swp_shadow).
 
 **Requirements**
 
@@ -599,7 +599,7 @@ The TRVK filter checks the revocation bitmap.
 The engine sends tag clears through the 2:1 tag arbiter to the RMW filter.
 The subsystem tracks core writes so a clear cannot overwrite a tag the core writes while the engine resolves the capability.
 
-Testpoints: `tbre_start`, `tbre_done`, `tbre_sweep`, `tbre_revoke`, `tbre_watch`, `tbre_errors`.
+Testpoints: [`tbre_start`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_start), [`tbre_done`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_done), [`tbre_sweep`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_sweep), [`tbre_revoke`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_revoke), [`tbre_watch`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_watch), [`tbre_errors`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_errors).
 
 **Requirements**
 
@@ -770,7 +770,7 @@ The block checks request integrity and rejects illegal accesses.
 The [CSR checker](README.md#csr-checker) checks access rules, stored fields and hardware-external fields in the generated block.
 The [sweep configuration requirements](#sweep-configuration-register-requirements) cover the two shadowed registers.
 
-Testpoints: `reg_bus`, `reg_integrity`, `reg_fields`.
+Testpoints: [`reg_bus`](../../data/cheriot_mem_sys_fpv_testplan.hjson#reg_bus), [`reg_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#reg_integrity), [`reg_fields`](../../data/cheriot_mem_sys_fpv_testplan.hjson#reg_fields).
 
 **Requirements**
 
@@ -863,7 +863,7 @@ The subsystem uses separate `prim_alert_sender` instances for `fatal_fault` and 
 Each sender drives its own `alert_tx_o` entry and receives pings and acknowledgments on the matching `alert_rx_i` entry.
 The fatal sender latches a fatal request and [repeats the alert until reset](#the-alert-senders).
 
-Testpoints: `alert_sender`, `alert_causes`.
+Testpoints: [`alert_sender`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_sender), [`alert_causes`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_causes).
 
 **Requirements**
 
@@ -940,7 +940,7 @@ The RMW filter reads and writes meta SRAM tag words through the meta access chec
 
 These requirements apply in [CHERIoT mode](#terms-used-in-the-enable-and-mode-switch-requirements) from the [mode switch](#terms-used-in-the-enable-and-mode-switch-requirements).
 
-Testpoints: `e2e_subsystem`.
+Testpoints: [`e2e_subsystem`](../../data/cheriot_mem_sys_fpv_testplan.hjson#e2e_subsystem).
 
 **Requirements**
 

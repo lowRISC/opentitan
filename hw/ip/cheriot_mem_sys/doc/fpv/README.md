@@ -1,7 +1,7 @@
 # CHERIoT memory subsystem FPV plan
 
 This plan covers block-level formal property verification (FPV) of the [CHERIoT memory subsystem](../theory_of_operation.md) in Earl Grey.
-The [requirements](requirements.md) state the expected behavior, and the testplan maps them to checks.
+The [requirements](requirements.md) state the expected behavior, and the [testplan](../../data/cheriot_mem_sys_fpv_testplan.hjson) maps them to checks.
 
 ## Verification boundary
 
@@ -27,17 +27,17 @@ The checks also observe interfaces between submodules.
 
 | Feature requirements | Testpoints |
 |---|---|
-| [Enable and mode switch](requirements.md#enable-and-mode-switch-requirements) | `ena_mode` |
-| [Tag filter](requirements.md#tag-filter-requirements) | `tf_forward`, `tf_lookup`, `tf_tag`, `tf_join` |
-| [Capability stores to the NVM (WTRC)](requirements.md#nvm-capability-store-wtrc-requirements) | `wtrc_store`, `wtrc_faults` |
-| [Tag arbiter](requirements.md#tag-arbiter-requirements) | `arb_forward`, `arb_return` |
-| [RMW filter](requirements.md#rmw-filter-requirements) | `rmw_read`, `rmw_write`, `rmw_integrity` |
-| [Meta SRAM access](requirements.md#meta-sram-access-requirements) | `meta_access`, `meta_path`, `meta_integrity` |
-| [Sweep configuration registers](requirements.md#sweep-configuration-register-requirements) | `swp_regs`, `swp_shadow` |
-| [Revocation engine](requirements.md#revocation-engine-requirements) | `tbre_start`, `tbre_done`, `tbre_sweep`, `tbre_revoke`, `tbre_watch`, `tbre_errors` |
-| [Register block and bus](requirements.md#register-block-and-bus-requirements) | `reg_bus`, `reg_integrity`, `reg_fields` |
-| [Alerts](requirements.md#alert-requirements) | `alert_sender`, `alert_causes` |
-| [End to end](requirements.md#end-to-end-requirements) | `e2e_subsystem` |
+| [Enable and mode switch](requirements.md#enable-and-mode-switch-requirements) | [`ena_mode`](../../data/cheriot_mem_sys_fpv_testplan.hjson#ena_mode) |
+| [Tag filter](requirements.md#tag-filter-requirements) | [`tf_forward`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_forward), [`tf_lookup`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_lookup), [`tf_tag`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_tag), [`tf_join`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_join) |
+| [Capability stores to the NVM (WTRC)](requirements.md#nvm-capability-store-wtrc-requirements) | [`wtrc_store`](../../data/cheriot_mem_sys_fpv_testplan.hjson#wtrc_store), [`wtrc_faults`](../../data/cheriot_mem_sys_fpv_testplan.hjson#wtrc_faults) |
+| [Tag arbiter](requirements.md#tag-arbiter-requirements) | [`arb_forward`](../../data/cheriot_mem_sys_fpv_testplan.hjson#arb_forward), [`arb_return`](../../data/cheriot_mem_sys_fpv_testplan.hjson#arb_return) |
+| [RMW filter](requirements.md#rmw-filter-requirements) | [`rmw_read`](../../data/cheriot_mem_sys_fpv_testplan.hjson#rmw_read), [`rmw_write`](../../data/cheriot_mem_sys_fpv_testplan.hjson#rmw_write), [`rmw_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#rmw_integrity) |
+| [Meta SRAM access](requirements.md#meta-sram-access-requirements) | [`meta_access`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_access), [`meta_path`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_path), [`meta_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_integrity) |
+| [Sweep configuration registers](requirements.md#sweep-configuration-register-requirements) | [`swp_regs`](../../data/cheriot_mem_sys_fpv_testplan.hjson#swp_regs), [`swp_shadow`](../../data/cheriot_mem_sys_fpv_testplan.hjson#swp_shadow) |
+| [Revocation engine](requirements.md#revocation-engine-requirements) | [`tbre_start`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_start), [`tbre_done`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_done), [`tbre_sweep`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_sweep), [`tbre_revoke`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_revoke), [`tbre_watch`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_watch), [`tbre_errors`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_errors) |
+| [Register block and bus](requirements.md#register-block-and-bus-requirements) | [`reg_bus`](../../data/cheriot_mem_sys_fpv_testplan.hjson#reg_bus), [`reg_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#reg_integrity), [`reg_fields`](../../data/cheriot_mem_sys_fpv_testplan.hjson#reg_fields) |
+| [Alerts](requirements.md#alert-requirements) | [`alert_sender`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_sender), [`alert_causes`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_causes) |
+| [End to end](requirements.md#end-to-end-requirements) | [`e2e_subsystem`](../../data/cheriot_mem_sys_fpv_testplan.hjson#e2e_subsystem) |
 
 
 ### Security countermeasures
@@ -46,11 +46,11 @@ The [security countermeasure testplan](../../data/cheriot_mem_sys_sec_cm_testpla
 
 | Countermeasure | Related FPV testpoints |
 |---|---|
-| `BUS.INTEGRITY` | `tf_forward`, `tf_lookup`, `tf_join`, `wtrc_store`, `wtrc_faults`, `rmw_integrity`, `meta_integrity`, `tbre_sweep`, `tbre_revoke`, `tbre_errors`, `reg_integrity`, `alert_causes` |
-| `TBRE.CONFIG.SHADOW` | `swp_regs`, `swp_shadow`, `alert_sender`, `alert_causes` |
-| `MEM.SW_NOACCESS` | `meta_access`, `ena_mode` |
-| `INTERSIG.MUBI` | `ena_mode` |
-| `CORED_TAG.INTERSIG.MUBI` | `tf_lookup`, `tf_tag`, `alert_sender`, `alert_causes` |
+| `BUS.INTEGRITY` | [`tf_forward`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_forward), [`tf_lookup`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_lookup), [`tf_join`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_join), [`wtrc_store`](../../data/cheriot_mem_sys_fpv_testplan.hjson#wtrc_store), [`wtrc_faults`](../../data/cheriot_mem_sys_fpv_testplan.hjson#wtrc_faults), [`rmw_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#rmw_integrity), [`meta_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_integrity), [`tbre_sweep`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_sweep), [`tbre_revoke`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_revoke), [`tbre_errors`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tbre_errors), [`reg_integrity`](../../data/cheriot_mem_sys_fpv_testplan.hjson#reg_integrity), [`alert_causes`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_causes) |
+| `TBRE.CONFIG.SHADOW` | [`swp_regs`](../../data/cheriot_mem_sys_fpv_testplan.hjson#swp_regs), [`swp_shadow`](../../data/cheriot_mem_sys_fpv_testplan.hjson#swp_shadow), [`alert_sender`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_sender), [`alert_causes`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_causes) |
+| `MEM.SW_NOACCESS` | [`meta_access`](../../data/cheriot_mem_sys_fpv_testplan.hjson#meta_access), [`ena_mode`](../../data/cheriot_mem_sys_fpv_testplan.hjson#ena_mode) |
+| `INTERSIG.MUBI` | [`ena_mode`](../../data/cheriot_mem_sys_fpv_testplan.hjson#ena_mode) |
+| `CORED_TAG.INTERSIG.MUBI` | [`tf_lookup`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_lookup), [`tf_tag`](../../data/cheriot_mem_sys_fpv_testplan.hjson#tf_tag), [`alert_sender`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_sender), [`alert_causes`](../../data/cheriot_mem_sys_fpv_testplan.hjson#alert_causes) |
 
 ### Out of scope
 

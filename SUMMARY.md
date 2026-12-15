@@ -345,6 +345,7 @@
     - [Design Verification](./hw/ip/cheriot_mem_sys/dv/README.md)
       - [FPV plan](./hw/ip/cheriot_mem_sys/doc/fpv/README.md)
         - [Requirements](./hw/ip/cheriot_mem_sys/doc/fpv/requirements.md)
+        - [FPV testplan](./hw/ip/cheriot_mem_sys/data/cheriot_mem_sys_fpv_testplan.hjson)
     - [Testplan](./hw/ip/cheriot_mem_sys/data/cheriot_mem_sys_testplan.hjson)
     - [Programmer's Guide](./hw/ip/cheriot_mem_sys/doc/programmers_guide.md)
     - [Hardware Interfaces](./hw/ip/cheriot_mem_sys/doc/interfaces.md)

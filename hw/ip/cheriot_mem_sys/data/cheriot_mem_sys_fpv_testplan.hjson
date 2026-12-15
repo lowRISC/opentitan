@@ -1,0 +1,1339 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "cheriot_mem_sys"
+  // Each testpoint lists its requirement IDs in features.
+  testpoints: [
+    {
+      name: ena_mode
+      desc: '''Check that CHERIoT rules apply from the mode switch cycle, including on the first eligible request.
+            Check that a core request accepted before the switch still receives an untagged answer without a lookup.
+            The expected behaviour for requests held across the switch without full acceptance remains open.
+
+            **Outside CHERIoT mode**
+
+            | Check and planned assertion                                                                     | Kind     | Requirements                           |
+            | ----------------------------------------------------------------------------------------------- | -------- | -------------------------------------- |
+            | No lookup outside CHERIoT mode: `assert_Ena_NoLookupOutsideCheriot`                             | backward | [REQ_ENA_01][req-outside-cheriot-mode] |
+            | NVM write tagged MuBi4True passes through outside CHERIoT mode: `assert_Ena_NvmWritePassesWtrc` | forward  | [REQ_ENA_02][req-outside-cheriot-mode] |
+            | No request reaches the meta SRAM outside CHERIoT mode: `assert_Ena_MetaSramIdle`                | backward | [REQ_ENA_03][req-outside-cheriot-mode] |
+            | Accepted bitmap access gets an error outside CHERIoT mode: `assert_Ena_BitmapPortsErr`          | forward  | [REQ_ENA_04][req-outside-cheriot-mode] |
+            | Core answers before the switch are untagged: `assert_Ena_UntaggedBeforeSwitch`                  | forward  | [REQ_ENA_05][req-outside-cheriot-mode] |
+            | Core accesses are forwarded outside CHERIoT mode: `assert_Ena_FwdOutsideCheriot`                | forward  | [REQ_ENA_01][req-outside-cheriot-mode] |
+
+            **At the mode switch**
+
+            | Check and planned assertion                                                                                      | Kind    | Requirements                         |
+            | ---------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------ |
+            | CHERIoT rules apply from the switch cycle while enabled: `assert_Ena_CheriotRulesFromSwitch`                     | forward | [REQ_ENA_06][req-at-the-mode-switch] |
+            | Access accepted before the switch gets an untagged answer without a lookup: `assert_Ena_PreSwitchAccessNoLookup` | forward | [REQ_ENA_07][req-at-the-mode-switch] |
+            | Plain core request in the switch cycle: `cover_Ena_PlainReqInSwitchCycle`                                        | cover   | [REQ_ENA_06][req-at-the-mode-switch] |
+            | Mode switch with accesses in flight: `cover_Ena_SwitchWithAccessInFlight`                                        | cover   | [REQ_ENA_07][req-at-the-mode-switch] |
+
+            [req-outside-cheriot-mode]: ../doc/fpv/requirements.md#outside-cheriot-mode
+            [req-at-the-mode-switch]: ../doc/fpv/requirements.md#at-the-mode-switch'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_ENA_01",
+        "REQ_ENA_02",
+        "REQ_ENA_03",
+        "REQ_ENA_04",
+        "REQ_ENA_05",
+        "REQ_ENA_06",
+        "REQ_ENA_07"
+      ]
+    }
+    {
+      name: tf_forward
+      desc: '''Compare each forwarded request on `cored_tl_h_o` with the corresponding core request and each core answer with the corresponding host answer.
+            The WTRC handles NVM capability stores separately.
+            Compare `d_user.rsp_intg` with the host's value unless only the meta answer has `d_error` set.
+
+            **Forwarding to the host port**
+
+            | Check and planned assertion                                                      | Kind     | Requirements                                 |
+            | -------------------------------------------------------------------------------- | -------- | -------------------------------------------- |
+            | Each core access is forwarded once: `assert_TagFilter_FwdOnce`                   | forward  | [REQ_TF_01][req-forwarding-to-the-host-port] |
+            | No extra host request: `assert_TagFilter_NoExtraHostReq`                         | backward | [REQ_TF_01][req-forwarding-to-the-host-port] |
+            | Core request reaches the host in the same cycle: `assert_TagFilter_FwdSameCycle` | forward  | [REQ_TF_02][req-forwarding-to-the-host-port] |
+            | Forwarded request keeps the address: `assert_TagFilter_FwdAddr`                  | forward  | [REQ_TF_03][req-forwarding-to-the-host-port] |
+            | Forwarded request keeps the opcode: `assert_TagFilter_FwdOpcode`                 | forward  | [REQ_TF_03][req-forwarding-to-the-host-port] |
+            | Forwarded request keeps the size: `assert_TagFilter_FwdSize`                     | forward  | [REQ_TF_03][req-forwarding-to-the-host-port] |
+            | Forwarded request keeps the byte mask: `assert_TagFilter_FwdMask`                | forward  | [REQ_TF_03][req-forwarding-to-the-host-port] |
+            | Forwarded request keeps the data: `assert_TagFilter_FwdData`                     | forward  | [REQ_TF_03][req-forwarding-to-the-host-port] |
+            | Forwarded request keeps the source ID: `assert_TagFilter_FwdSource`              | forward  | [REQ_TF_03][req-forwarding-to-the-host-port] |
+            | Forwarded request keeps the user bits: `assert_TagFilter_FwdUser`                | forward  | [REQ_TF_03][req-forwarding-to-the-host-port] |
+
+            **Answers to the core**
+
+            | Check and planned assertion                                                                                       | Kind    | Requirements                            |
+            | ----------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------- |
+            | Core answer keeps the host opcode: `assert_TagFilter_AnsOpcode`                                                   | forward | [REQ_TF_19][req-the-answer-to-the-core] |
+            | Core answer keeps the host size: `assert_TagFilter_AnsSize`                                                       | forward | [REQ_TF_19][req-the-answer-to-the-core] |
+            | Core answer keeps the host source ID: `assert_TagFilter_AnsSource`                                                | forward | [REQ_TF_19][req-the-answer-to-the-core] |
+            | Core answer keeps the host data: `assert_TagFilter_AnsData`                                                       | forward | [REQ_TF_19][req-the-answer-to-the-core] |
+            | Core answer keeps the host data integrity: `assert_TagFilter_AnsDataIntg`                                         | forward | [REQ_TF_19][req-the-answer-to-the-core] |
+            | Core answer keeps host response integrity unless only the meta answer has an error: `assert_TagFilter_AnsRspIntg` | forward | [REQ_TF_24][req-the-answer-to-the-core] |
+
+            [req-forwarding-to-the-host-port]: ../doc/fpv/requirements.md#forwarding-to-the-host-port
+            [req-the-answer-to-the-core]: ../doc/fpv/requirements.md#the-answer-to-the-core'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: ["REQ_TF_01", "REQ_TF_02", "REQ_TF_03", "REQ_TF_19", "REQ_TF_24"]
+    }
+    {
+      name: tf_lookup
+      desc: '''For accesses to a [tagged region][req-terms-used-in-the-tag-filter] in CHERIoT mode, the tag filter looks up aligned reads with request tag `MuBi4True` and writes other than NVM capability stores.
+            A write lookup carries tag 1 only for `MuBi4True`, regardless of size or byte mask.
+            A WTRC tag write takes priority over a lookup presented in the same cycle.
+
+            **Lookups**
+
+            | Check and planned assertion                                                                                     | Kind     | Requirements                                                                 |
+            | --------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------- |
+            | Hinted aligned read makes one lookup: `assert_TagFilter_LookupHintedRead`                                       | forward  | [REQ_TF_10][req-lookups]                                                     |
+            | Write to a tagged region makes one lookup: `assert_TagFilter_LookupWrite`                                       | forward  | [REQ_TF_11][req-lookups]                                                     |
+            | Only eligible accesses make a lookup: `assert_TagFilter_NoLookupWithoutNeed`                                    | backward | [REQ_TF_10][req-lookups], [REQ_TF_11][req-lookups], [REQ_TF_12][req-lookups] |
+            | Lookup appears with the core request unless a WTRC tag write takes the port: `assert_TagFilter_LookupSameCycle` | forward  | [REQ_TF_13][req-lookups]                                                     |
+
+            **The lookup request**
+
+            | Check and planned assertion                                              | Kind    | Requirements                        |
+            | ------------------------------------------------------------------------ | ------- | ----------------------------------- |
+            | Lookup addresses the meta word: `assert_TagFilter_LookupMetaWord`        | forward | [REQ_TF_14][req-the-lookup-request] |
+            | Lookup selects the capability's tag bit: `assert_TagFilter_LookupBitSel` | forward | [REQ_TF_15][req-the-lookup-request] |
+            | Write lookup decodes the request tag: `assert_TagFilter_LookupWriteTag`  | forward | [REQ_TF_16][req-the-lookup-request] |
+            | Lookup carries valid command integrity: `assert_TagFilter_LookupCmdIntg` | forward | [REQ_TF_17][req-the-lookup-request] |
+            | Lookup keeps the core request opcode: `assert_TagFilter_LookupOpcode`    | forward | [REQ_TF_18][req-the-lookup-request] |
+
+            [req-terms-used-in-the-tag-filter]: ../doc/fpv/requirements.md#terms-used-in-the-tag-filter-requirements
+            [req-lookups]: ../doc/fpv/requirements.md#lookups
+            [req-the-lookup-request]: ../doc/fpv/requirements.md#the-lookup-request'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_TF_10",
+        "REQ_TF_11",
+        "REQ_TF_12",
+        "REQ_TF_13",
+        "REQ_TF_14",
+        "REQ_TF_15",
+        "REQ_TF_16",
+        "REQ_TF_17",
+        "REQ_TF_18"
+      ]
+    }
+    {
+      name: tf_tag
+      desc: '''Check the tag returned to the core and when the filter stores, reuses, or clears the captured tag.
+            The expected answer tag for an invalid request tag remains open. [REQ_TF_30a][req-the-tag-of-the-answer] records the current RTL behaviour.
+
+            **Returned tag**
+
+            | Check and planned assertion                                                                            | Kind    | Requirements                                                                                                                                                       |
+            | ------------------------------------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+            | Aligned read gets the meta tag: `assert_TagFilter_AlignedReadMetaTag`                                  | forward | [REQ_TF_28a][req-the-tag-of-the-answer]                                                                                                                            |
+            | Aligned read without a lookup returns untagged: `assert_TagFilter_AlignedNoLookupUntag`                | forward | [REQ_TF_29a][req-the-tag-of-the-answer]                                                                                                                            |
+            | Unaligned read with a valid request tag gets the captured tag: `assert_TagFilter_UnalignedCapturedTag` | forward | [REQ_TF_30a][req-the-tag-of-the-answer]                                                                                                                            |
+            | Write answer untagged: `assert_TagFilter_WriteAnsUntagged`                                             | forward | [REQ_TF_31a][req-the-tag-of-the-answer]                                                                                                                            |
+            | Captured tag follows the lookup and answer type: `assert_TagFilter_CapturedTagModel`                   | forward | [REQ_TF_28b][req-the-tag-of-the-answer], [REQ_TF_29b][req-the-tag-of-the-answer], [REQ_TF_30b][req-the-tag-of-the-answer], [REQ_TF_31b][req-the-tag-of-the-answer] |
+            | Answer tag encodes tagged and untagged as MuBi4: `assert_TagFilter_AnsTagEncoding`                     | legal   | [REQ_TF_32][req-the-tag-of-the-answer]                                                                                                                             |
+
+            [req-the-tag-of-the-answer]: ../doc/fpv/requirements.md#the-tag-of-the-answer'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_TF_28a",
+        "REQ_TF_29a",
+        "REQ_TF_30a",
+        "REQ_TF_31a",
+        "REQ_TF_28b",
+        "REQ_TF_29b",
+        "REQ_TF_30b",
+        "REQ_TF_31b",
+        "REQ_TF_32"
+      ]
+    }
+    {
+      name: tf_join
+      desc: '''Check that the tag filter returns the host answer directly when no lookup is needed.
+            When a lookup is needed, check that the core answer waits for both the host and meta answers and reports their errors correctly.
+
+            **Joining the answers**
+
+            | Check and planned assertion                                                                | Kind     | Requirements                         |
+            | ------------------------------------------------------------------------------------------ | -------- | ------------------------------------ |
+            | Core answer appears with the last required answer: `assert_TagFilter_AnsOnLastPart`        | forward  | [REQ_TF_25][req-joining-the-answers] |
+            | Host or meta error sets the core error bit: `assert_TagFilter_ErrFromPart`                 | forward  | [REQ_TF_26][req-joining-the-answers] |
+            | Core error bit requires a host or meta error: `assert_TagFilter_NoErrWithoutPart`          | backward | [REQ_TF_26][req-joining-the-answers] |
+            | A meta-only error preserves host integrity validity: `assert_TagFilter_MergedErrIntg`      | forward  | [REQ_TF_27][req-joining-the-answers] |
+            | Core answer waits for all required parts for that access: `assert_TagFilter_AnsNeedsParts` | backward | [REQ_TF_25][req-joining-the-answers] |
+
+            **Flow control**
+
+            | Check and planned assertion                                                                   | Kind     | Requirements                  |
+            | --------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+            | Meta answer accepted in the cycle it arrives: `assert_TagFilter_MetaAnsAccepted`              | forward  | [REQ_TF_33][req-flow-control] |
+            | Core access accepted within the bound when space is available: `assert_TagFilter_ReqAccepted` | forward  | [REQ_TF_34][req-flow-control] |
+            | Accepted access answered within the bound: `assert_TagFilter_ReqAnswered`                     | forward  | [REQ_TF_35][req-flow-control] |
+            | Core answer requires an accepted access: `assert_TagFilter_NoAnsWithoutReq`                   | backward | [REQ_TF_35][req-flow-control] |
+            | An accepted core access gets at most one answer: `assert_TagFilter_NoDuplicateAns`            | backward | [REQ_TF_35][req-flow-control] |
+
+            [req-joining-the-answers]: ../doc/fpv/requirements.md#joining-the-answers
+            [req-flow-control]: ../doc/fpv/requirements.md#flow-control'''
+      stage: V1
+      priority: "2"
+      tests: []
+      features: ["REQ_TF_25", "REQ_TF_26", "REQ_TF_27", "REQ_TF_33", "REQ_TF_34", "REQ_TF_35"]
+    }
+    {
+      name: wtrc_store
+      desc: '''Check that the WTRC reads back both words and compares them with the store.
+            Check that a mismatch returns an error and prevents a tag write. When both words match, check the tag write and its result.
+
+            **Capability store words**
+
+            | Check and planned assertion                                                        | Kind     | Requirements                                     |
+            | ---------------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
+            | Store word is forwarded only as a Get: `assert_Wtrc_StoreAsGet`                    | forward  | [REQ_WTRC_01][req-the-words-of-a-capability-st]  |
+            | NVM Get carries valid command integrity: `assert_Wtrc_GetCmdIntg`                  | forward  | [REQ_WTRC_02][req-the-words-of-a-capability-st]  |
+            | No lookup for a store word: `assert_Wtrc_NoLookupForStore`                         | backward | [REQ_WTRC_03a][req-the-words-of-a-capability-st] |
+            | W1's only meta request is its tag write: `assert_Wtrc_W1OnlyTagWrite`              | backward | [REQ_WTRC_03b][req-the-words-of-a-capability-st] |
+            | The Get addresses the NVM word named by the store: `assert_Wtrc_GetKeepsStoreAddr` | forward  | [REQ_WTRC_01][req-the-words-of-a-capability-st]  |
+
+            **Answers to capability store words**
+
+            | Check and planned assertion                                                   | Kind     | Requirements                                    |
+            | ----------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
+            | W0 error on mismatch: `assert_Wtrc_W0ErrOnMismatch`                           | forward  | [REQ_WTRC_04][req-answers-to-capability-store]  |
+            | No W0 error on a match: `assert_Wtrc_W0NoErrOnMatch`                          | backward | [REQ_WTRC_04][req-answers-to-capability-store]  |
+            | Store word answered at most once: `assert_Wtrc_StoreAnsweredOnce`             | backward | [REQ_WTRC_05][req-answers-to-capability-store]  |
+            | Store answer is an AccessAck: `assert_Wtrc_StoreAnsAccessAck`                 | forward  | [REQ_WTRC_06][req-answers-to-capability-store]  |
+            | Store answer untagged: `assert_Wtrc_StoreAnsUntagged`                         | forward  | [REQ_WTRC_07][req-answers-to-capability-store]  |
+            | Store answer returns the store word's source ID: `assert_Wtrc_StoreAnsSource` | forward  | [REQ_WTRC_08][req-answers-to-capability-store]  |
+            | Store answer carries valid response integrity: `assert_Wtrc_StoreAnsRspIntg`  | forward  | [REQ_WTRC_09][req-answers-to-capability-store]  |
+            | W1 error on mismatch: `assert_Wtrc_W1ErrOnMismatch`                           | forward  | [REQ_WTRC_19a][req-answers-to-capability-store] |
+            | W1 copies the tag write error bit: `assert_Wtrc_W1TagWriteErr`                | forward  | [REQ_WTRC_19b][req-answers-to-capability-store] |
+
+            **WTRC tag write**
+
+            | Check and planned assertion                                                         | Kind     | Requirements                          |
+            | ----------------------------------------------------------------------------------- | -------- | ------------------------------------- |
+            | Tag write addresses the capability's meta word: `assert_Wtrc_TagWriteMetaWord`      | forward  | [REQ_WTRC_11][req-the-wtrc-tag-write] |
+            | Tag write selects the opening word's tag bit: `assert_Wtrc_TagWriteBitSel`          | forward  | [REQ_WTRC_12][req-the-wtrc-tag-write] |
+            | Tag write sets tag 1: `assert_Wtrc_TagWriteTagOne`                                  | forward  | [REQ_WTRC_13][req-the-wtrc-tag-write] |
+            | Tag write is a full-word PutFullData: `assert_Wtrc_TagWriteOpcode`                  | forward  | [REQ_WTRC_14][req-the-wtrc-tag-write] |
+            | Tag write carries valid command integrity: `assert_Wtrc_TagWriteCmdIntg`            | forward  | [REQ_WTRC_15][req-the-wtrc-tag-write] |
+            | Tag write carries valid data integrity: `assert_Wtrc_TagWriteDataIntg`              | forward  | [REQ_WTRC_16][req-the-wtrc-tag-write] |
+            | Tag write starts no earlier than W1's NVM answer: `assert_Wtrc_TagWriteAfterNvmAns` | backward | [REQ_WTRC_17][req-the-wtrc-tag-write] |
+            | Tag write ahead of lookups: `assert_Wtrc_TagWriteAheadOfLookup`                     | forward  | [REQ_WTRC_18][req-the-wtrc-tag-write] |
+
+            **Other accesses**
+
+            | Check and planned assertion                                                                | Kind    | Requirements                      |
+            | ------------------------------------------------------------------------------------------ | ------- | --------------------------------- |
+            | Other access reaches the host unchanged in the same cycle: `assert_Wtrc_OtherReqUnchanged` | forward | [REQ_WTRC_22][req-other-accesses] |
+
+            [req-the-words-of-a-capability-st]: ../doc/fpv/requirements.md#the-words-of-a-capability-store
+            [req-answers-to-capability-store]: ../doc/fpv/requirements.md#answers-to-capability-store-words
+            [req-the-wtrc-tag-write]: ../doc/fpv/requirements.md#the-wtrc-tag-write
+            [req-other-accesses]: ../doc/fpv/requirements.md#other-accesses'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_WTRC_01",
+        "REQ_WTRC_02",
+        "REQ_WTRC_03a",
+        "REQ_WTRC_03b",
+        "REQ_WTRC_04",
+        "REQ_WTRC_05",
+        "REQ_WTRC_06",
+        "REQ_WTRC_07",
+        "REQ_WTRC_08",
+        "REQ_WTRC_09",
+        "REQ_WTRC_11",
+        "REQ_WTRC_12",
+        "REQ_WTRC_13",
+        "REQ_WTRC_14",
+        "REQ_WTRC_15",
+        "REQ_WTRC_16",
+        "REQ_WTRC_17",
+        "REQ_WTRC_18",
+        "REQ_WTRC_19a",
+        "REQ_WTRC_19b",
+        "REQ_WTRC_22"
+      ]
+    }
+    {
+      name: wtrc_faults
+      desc: '''Check that a comparison mismatch returns a store error and prevents a tag write.
+            Check how the WTRC handles out-of-sequence writes, invalid word writes, and integrity faults, including when it requests a fatal alert.
+            Check that a valid two-word store produces one tag write when both words match.
+
+            **Faults, sequence errors, and recovery**
+
+            | Check and planned assertion                                                                                    | Kind     | Requirements                                                                                       |
+            | -------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+            | Faulty word answered with an error: `assert_Wtrc_FaultyWordErr`                                                | forward  | [REQ_WTRC_20][req-faults-sequence-errors-and-r]                                                    |
+            | Faulty word raises the alert: `assert_Wtrc_FaultyWordAlert`                                                    | forward  | [REQ_WTRC_21a][req-faults-sequence-errors-and-r]                                                   |
+            | Other request out of sequence raises the alert: `assert_Wtrc_OutOfSeqAlert`                                    | forward  | [REQ_WTRC_21b][req-faults-sequence-errors-and-r]                                                   |
+            | A fault-free word causes no WTRC fault, even on a mismatch: `assert_Wtrc_NoFaultWithoutCause`                  | backward | [REQ_WTRC_21c][req-faults-sequence-errors-and-r]                                                   |
+            | Clean store writes the tag when both words match regardless of prior requests: `assert_Wtrc_CleanStoreSetsTag` | forward  | [REQ_WTRC_25a][req-faults-sequence-errors-and-r]                                                   |
+            | Clean store reports a mismatch regardless of prior requests: `assert_Wtrc_CleanStoreErrOnMismatch`             | forward  | [REQ_WTRC_25b][req-faults-sequence-errors-and-r]                                                   |
+            | Clean store W1 answered with ready neighbours: `assert_Wtrc_CleanStoreW1Answered`                              | forward  | [REQ_WTRC_25a][req-faults-sequence-errors-and-r], [REQ_WTRC_25b][req-faults-sequence-errors-and-r] |
+
+            **Capability store words**
+
+            | Check and planned assertion                                                 | Kind     | Requirements                                    |
+            | --------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
+            | Matched store writes its tag: `assert_Wtrc_MatchedStoreTagWrite`            | forward  | [REQ_WTRC_10][req-the-words-of-a-capability-st] |
+            | Tag write only for a matched pair: `assert_Wtrc_TagWriteOnlyMatched`        | backward | [REQ_WTRC_10][req-the-words-of-a-capability-st] |
+            | Each verified W1 gets at most one tag write: `assert_Wtrc_OneTagWritePerW1` | backward | [REQ_WTRC_10][req-the-words-of-a-capability-st] |
+
+            **Other accesses**
+
+            | Check and planned assertion                                                         | Kind    | Requirements                      |
+            | ----------------------------------------------------------------------------------- | ------- | --------------------------------- |
+            | Other host answer reaches the tag filter unchanged: `assert_Wtrc_OtherAnsUnchanged` | forward | [REQ_WTRC_23][req-other-accesses] |
+            | Each answer matches its core access: `assert_Wtrc_AnsToOwnAccess`                   | forward | [REQ_WTRC_24][req-other-accesses] |
+            | The tag filter answers in core request order: `assert_Wtrc_AnswersInCoreOrder`      | forward | [REQ_WTRC_24][req-other-accesses] |
+
+            [req-faults-sequence-errors-and-r]: ../doc/fpv/requirements.md#faults-sequence-errors-and-recovery
+            [req-the-words-of-a-capability-st]: ../doc/fpv/requirements.md#the-words-of-a-capability-store
+            [req-other-accesses]: ../doc/fpv/requirements.md#other-accesses'''
+      stage: V1
+      priority: "2"
+      tests: []
+      features: [
+        "REQ_WTRC_20",
+        "REQ_WTRC_10",
+        "REQ_WTRC_21a",
+        "REQ_WTRC_21b",
+        "REQ_WTRC_21c",
+        "REQ_WTRC_23",
+        "REQ_WTRC_24",
+        "REQ_WTRC_25a",
+        "REQ_WTRC_25b"
+      ]
+    }
+    {
+      name: arb_forward
+      desc: '''Check that the arbiter forwards both tag filters' requests and serves held requests when the RMW filter can accept them.
+
+            **Forwarded requests**
+
+            | Check and planned assertion                                                                      | Kind     | Requirements                         |
+            | ------------------------------------------------------------------------------------------------ | -------- | ------------------------------------ |
+            | Accepted request forwarded once: `assert_TagArb_FwdOnce`                                         | forward  | [REQ_ARB_01][req-forwarded-requests] |
+            | Only accepted requests reach the RMW filter: `assert_TagArb_NoFwdWithoutReq`                     | backward | [REQ_ARB_01][req-forwarded-requests] |
+            | Forwarded address unchanged: `assert_TagArb_FwdAddr`                                             | forward  | [REQ_ARB_02][req-forwarded-requests] |
+            | Forwarded opcode unchanged: `assert_TagArb_FwdOpcode`                                            | forward  | [REQ_ARB_02][req-forwarded-requests] |
+            | Forwarded size unchanged: `assert_TagArb_FwdSize`                                                | forward  | [REQ_ARB_02][req-forwarded-requests] |
+            | Forwarded byte mask unchanged: `assert_TagArb_FwdMask`                                           | forward  | [REQ_ARB_02][req-forwarded-requests] |
+            | Forwarded data unchanged: `assert_TagArb_FwdData`                                                | forward  | [REQ_ARB_02][req-forwarded-requests] |
+            | Forwarded user bits unchanged: `assert_TagArb_FwdUser`                                           | forward  | [REQ_ARB_02][req-forwarded-requests] |
+            | Tag to write reaches the RMW filter unchanged: `assert_TagArb_FwdTag`                            | forward  | [REQ_ARB_08][req-forwarded-requests] |
+            | Forwarded bit select unchanged: `assert_TagArb_FwdBitSel`                                        | forward  | [REQ_ARB_08][req-forwarded-requests] |
+            | Arbiter output for a core request reaches the RMW filter unchanged: `assert_TagArb_CoreReqAtRmw` | forward  | [REQ_ARB_21][req-forwarded-requests] |
+
+            **Arbitration and timing**
+
+            | Check and planned assertion                                                             | Kind    | Requirements                             |
+            | --------------------------------------------------------------------------------------- | ------- | ---------------------------------------- |
+            | Held request waits behind at most one other grant: `assert_TagArb_HeldReqAccepted`      | forward | [REQ_ARB_18][req-arbitration-and-timing] |
+            | Held request is accepted with a ready RMW filter: `assert_TagArb_HeldReqProgress`       | forward | [REQ_ARB_18][req-arbitration-and-timing] |
+            | Lone request reaches the RMW filter in the same cycle: `assert_TagArb_LoneReqSameCycle` | forward | [REQ_ARB_19][req-arbitration-and-timing] |
+
+            [req-forwarded-requests]: ../doc/fpv/requirements.md#forwarded-requests
+            [req-arbitration-and-timing]: ../doc/fpv/requirements.md#arbitration-and-timing'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: ["REQ_ARB_01", "REQ_ARB_02", "REQ_ARB_08", "REQ_ARB_18", "REQ_ARB_19", "REQ_ARB_21"]
+    }
+    {
+      name: arb_return
+      desc: '''Check that the arbiter returns each RMW answer to the requesting tag filter and restores the original source ID.
+
+            **Answers**
+
+            | Check and planned assertion                                                      | Kind     | Requirements              |
+            | -------------------------------------------------------------------------------- | -------- | ------------------------- |
+            | RMW answer goes to the requesting input: `assert_TagArb_RspToItsInput`           | forward  | [REQ_ARB_10][req-answers] |
+            | RMW answer never goes to the other input: `assert_TagArb_NoRspToOtherInput`      | backward | [REQ_ARB_10][req-answers] |
+            | Answer restores source ID when its high bit was clear: `assert_TagArb_RspSource` | forward  | [REQ_ARB_11][req-answers] |
+            | Returned opcode unchanged: `assert_TagArb_RspOpcode`                             | forward  | [REQ_ARB_12][req-answers] |
+            | Returned size unchanged: `assert_TagArb_RspSize`                                 | forward  | [REQ_ARB_12][req-answers] |
+            | Returned data unchanged: `assert_TagArb_RspData`                                 | forward  | [REQ_ARB_12][req-answers] |
+            | Returned error unchanged: `assert_TagArb_RspError`                               | forward  | [REQ_ARB_12][req-answers] |
+            | Returned user bits unchanged: `assert_TagArb_RspUser`                            | forward  | [REQ_ARB_12][req-answers] |
+            | RMW answer tag reaches the input unchanged: `assert_TagArb_RspTag`               | forward  | [REQ_ARB_17][req-answers] |
+
+            **Arbitration and timing**
+
+            | Check and planned assertion                                                  | Kind    | Requirements                             |
+            | ---------------------------------------------------------------------------- | ------- | ---------------------------------------- |
+            | RMW answer reaches its input in the same cycle: `assert_TagArb_RspSameCycle` | forward | [REQ_ARB_20][req-arbitration-and-timing] |
+
+            [req-answers]: ../doc/fpv/requirements.md#answers
+            [req-arbitration-and-timing]: ../doc/fpv/requirements.md#arbitration-and-timing'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: ["REQ_ARB_10", "REQ_ARB_11", "REQ_ARB_12", "REQ_ARB_17", "REQ_ARB_20"]
+    }
+    {
+      name: rmw_read
+      desc: '''Check that the RMW filter returns the selected tag and returns tag 0 on a meta SRAM read error.
+            Check when the filter accepts a read, including when the requester takes the preceding answer.
+
+            **Requests to the meta SRAM**
+
+            | Check and planned assertion                                      | Kind     | Requirements                                |
+            | ---------------------------------------------------------------- | -------- | ------------------------------------------- |
+            | One Get for each accepted request: `assert_Rmw_OneGetPerReq`     | forward  | [REQ_RMW_01][req-requests-to-the-meta-sram] |
+            | No Get without an accepted request: `assert_Rmw_NoGetWithoutReq` | backward | [REQ_RMW_01][req-requests-to-the-meta-sram] |
+            | Read issues a Get for its meta word: `assert_Rmw_ReadGetAddr`    | forward  | [REQ_RMW_02][req-requests-to-the-meta-sram] |
+
+            **Read answers**
+
+            | Check and planned assertion                                     | Kind    | Requirements                   |
+            | --------------------------------------------------------------- | ------- | ------------------------------ |
+            | Read returns the selected tag bit: `assert_Rmw_ReadTagFromWord` | forward | [REQ_RMW_05][req-read-answers] |
+            | Errored read returns tag 0: `assert_Rmw_ErrReadUntagged`        | forward | [REQ_RMW_06][req-read-answers] |
+
+            **Request acceptance**
+
+            | Check and planned assertion                                                          | Kind     | Requirements                         |
+            | ------------------------------------------------------------------------------------ | -------- | ------------------------------------ |
+            | Accept only while idle or as a read answer is taken: `assert_Rmw_AcceptOnlyWhenFree` | backward | [REQ_RMW_17][req-request-acceptance] |
+            | Idle acceptance coincides with the meta Get: `assert_Rmw_IdleAccepts`                | forward  | [REQ_RMW_18][req-request-acceptance] |
+            | Next read accepted as the previous answer is taken: `assert_Rmw_BackToBackRead`      | forward  | [REQ_RMW_19][req-request-acceptance] |
+
+            [req-requests-to-the-meta-sram]: ../doc/fpv/requirements.md#requests-to-the-meta-sram
+            [req-read-answers]: ../doc/fpv/requirements.md#read-answers
+            [req-request-acceptance]: ../doc/fpv/requirements.md#request-acceptance'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_RMW_01",
+        "REQ_RMW_02",
+        "REQ_RMW_05",
+        "REQ_RMW_06",
+        "REQ_RMW_17",
+        "REQ_RMW_18",
+        "REQ_RMW_19"
+      ]
+    }
+    {
+      name: rmw_write
+      desc: '''Check that the RMW filter writes back the meta word only when the initial read succeeds and the requested tag differs.
+            Check that an unchanged tag or a failed read produces a response without a writeback.
+
+            **Requests to the meta SRAM**
+
+            | Check and planned assertion                                                  | Kind    | Requirements                                |
+            | ---------------------------------------------------------------------------- | ------- | ------------------------------------------- |
+            | Write starts with a Get of its full meta word: `assert_Rmw_WriteGetFullWord` | forward | [REQ_RMW_03][req-requests-to-the-meta-sram] |
+            | Write requests carry the original source ID: `assert_Rmw_WriteSource`        | forward | [REQ_RMW_04][req-requests-to-the-meta-sram] |
+
+            **Meta SRAM writeback**
+
+            | Check and planned assertion                                                               | Kind     | Requirements                     |
+            | ----------------------------------------------------------------------------------------- | -------- | -------------------------------- |
+            | Successful Get with a changed tag triggers one write-back: `assert_Rmw_WbOnTagChange`     | forward  | [REQ_RMW_07][req-the-write-back] |
+            | Write-back requires a successful Get and a changed tag: `assert_Rmw_NoWbWithoutTagChange` | backward | [REQ_RMW_07][req-the-write-back] |
+            | Write-back sets the selected bit to the requested tag: `assert_Rmw_WbSetsBit`             | forward  | [REQ_RMW_08][req-the-write-back] |
+            | Write-back keeps the other bits: `assert_Rmw_WbKeepsOtherBits`                            | forward  | [REQ_RMW_08][req-the-write-back] |
+            | Write-back is a full-word PutFullData: `assert_Rmw_WbFullWordPut`                         | forward  | [REQ_RMW_10][req-the-write-back] |
+            | Write-back addresses the same meta word as the initial Get: `assert_Rmw_WbKeepsMetaWord`  | forward  | [REQ_RMW_10][req-the-write-back] |
+
+            **Write answers**
+
+            | Check and planned assertion                                         | Kind    | Requirements                    |
+            | ------------------------------------------------------------------- | ------- | ------------------------------- |
+            | Skipped write-back returns AccessAck: `assert_Rmw_SkipAnsweredAck`  | forward | [REQ_RMW_11][req-write-answers] |
+            | Write-back answer returns unchanged: `assert_Rmw_WbAnswerForwarded` | forward | [REQ_RMW_12][req-write-answers] |
+
+            **Answer fields and completion**
+
+            | Check and planned assertion                                             | Kind     | Requirements                                   |
+            | ----------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+            | Meta SRAM error sets d_error: `assert_Rmw_MetaErrToDError`              | forward  | [REQ_RMW_20][req-answer-fields-and-completion] |
+            | d_error requires a meta SRAM error: `assert_Rmw_NoDErrorWithoutMetaErr` | backward | [REQ_RMW_20][req-answer-fields-and-completion] |
+            | Accepted request answered once: `assert_Rmw_AnsweredOnce`               | forward  | [REQ_RMW_21][req-answer-fields-and-completion] |
+            | No answer without an accepted request: `assert_Rmw_NoAnswerWithoutReq`  | backward | [REQ_RMW_21][req-answer-fields-and-completion] |
+            | Answer carries the source of its request: `assert_Rmw_AnswerSource`     | forward  | [REQ_RMW_22][req-answer-fields-and-completion] |
+
+            [req-requests-to-the-meta-sram]: ../doc/fpv/requirements.md#requests-to-the-meta-sram
+            [req-the-write-back]: ../doc/fpv/requirements.md#the-write-back
+            [req-write-answers]: ../doc/fpv/requirements.md#write-answers
+            [req-answer-fields-and-completion]: ../doc/fpv/requirements.md#answer-fields-and-completion'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_RMW_03",
+        "REQ_RMW_04",
+        "REQ_RMW_07",
+        "REQ_RMW_08",
+        "REQ_RMW_10",
+        "REQ_RMW_11",
+        "REQ_RMW_12",
+        "REQ_RMW_20",
+        "REQ_RMW_21",
+        "REQ_RMW_22"
+      ]
+    }
+    {
+      name: rmw_integrity
+      desc: '''The checker compares the meta-side command integrity of each `Get` and write-back with the code for the outgoing command.
+            It also checks the data integrity of each write-back against the data sent to meta SRAM.
+
+            **Integrity of the requests that the filter sends**
+
+            | Check and planned assertion                                                       | Kind    | Requirements                                   |
+            | --------------------------------------------------------------------------------- | ------- | ---------------------------------------------- |
+            | Forwarded read has fresh command integrity: `assert_Rmw_ReadCmdIntg`              | forward | [REQ_RMW_13][req-integrity-of-the-requests-th] |
+            | Initial Get for a write has fresh command integrity: `assert_Rmw_WriteGetCmdIntg` | forward | [REQ_RMW_14][req-integrity-of-the-requests-th] |
+            | Write-back has fresh command integrity: `assert_Rmw_WbCmdIntg`                    | forward | [REQ_RMW_15][req-integrity-of-the-requests-th] |
+            | Write-back has fresh data integrity: `assert_Rmw_WbDataIntg`                      | forward | [REQ_RMW_16][req-integrity-of-the-requests-th] |
+
+            [req-integrity-of-the-requests-th]: ../doc/fpv/requirements.md#integrity-of-the-requests-that-the-filter-sends'''
+      stage: V2S
+      priority: "1"
+      tests: []
+      features: ["REQ_RMW_13", "REQ_RMW_14", "REQ_RMW_15", "REQ_RMW_16"]
+    }
+    {
+      name: meta_access
+      desc: '''In CHERIoT mode, each access checker forwards word-aligned, 32-bit `Get` and `PutFullData` requests to addresses in its [requester port's region][req-terms-used-in-the-meta-sram].
+            The access checker returns one local error answer for each illegal request.
+
+            **Legal requests**
+
+            | Check and planned assertion                                                    | Kind     | Requirements                      |
+            | ------------------------------------------------------------------------------ | -------- | --------------------------------- |
+            | Legal request forwarded once: `assert_Meta_LegalFwdOnce`                       | forward  | [REQ_META_01][req-legal-requests] |
+            | Every SRAM request comes from a requester port: `assert_Meta_NoReqWithoutPort` | backward | [REQ_META_01][req-legal-requests] |
+            | SRAM request addresses its port region: `assert_Meta_InPortRegion`             | backward | [REQ_META_02][req-legal-requests] |
+            | SRAM request accesses a full aligned word: `assert_Meta_FullAlignedWord`       | backward | [REQ_META_03][req-legal-requests] |
+            | SRAM opcode is Get or PutFullData: `assert_Meta_GetOrPutFullOnly`              | backward | [REQ_META_04][req-legal-requests] |
+            | A refused request does not reach meta SRAM: `assert_Meta_RefusedNotForwarded`  | backward | [REQ_META_01][req-legal-requests] |
+
+            **Refused requests**
+
+            | Check and planned assertion                                               | Kind    | Requirements                        |
+            | ------------------------------------------------------------------------- | ------- | ----------------------------------- |
+            | Illegal request gets one local refusal: `assert_Meta_RefusedAnsweredOnce` | forward | [REQ_META_05][req-refused-requests] |
+            | Local refusal sets d_error: `assert_Meta_RefusalDError`                   | forward | [REQ_META_06][req-refused-requests] |
+
+            [req-terms-used-in-the-meta-sram]: ../doc/fpv/requirements.md#terms-used-in-the-meta-sram-access-requirements
+            [req-legal-requests]: ../doc/fpv/requirements.md#legal-requests
+            [req-refused-requests]: ../doc/fpv/requirements.md#refused-requests'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_META_01",
+        "REQ_META_02",
+        "REQ_META_03",
+        "REQ_META_04",
+        "REQ_META_05",
+        "REQ_META_06"
+      ]
+    }
+    {
+      name: meta_path
+      desc: '''Check that the meta SRAM arbiter forwards legal requests, arbitrates between unblocked ports, and returns each answer with the original source ID.
+            The parameter checks use conforming TL-UL traffic, where both parameter fields are zero. Preserving nonzero values remains open.
+
+            **Requests forwarded to the meta SRAM**
+
+            | Check and planned assertion                          | Kind    | Requirements                                    |
+            | ---------------------------------------------------- | ------- | ----------------------------------------------- |
+            | Forwarded opcode unchanged: `assert_Meta_FwdOpcode`  | forward | [REQ_META_09][req-requests-forwarded-to-the-me] |
+            | Forwarded param unchanged: `assert_Meta_FwdParam`    | forward | [REQ_META_10][req-requests-forwarded-to-the-me] |
+            | Forwarded address unchanged: `assert_Meta_FwdAddr`   | forward | [REQ_META_09][req-requests-forwarded-to-the-me] |
+            | Forwarded data unchanged: `assert_Meta_FwdData`      | forward | [REQ_META_09][req-requests-forwarded-to-the-me] |
+            | Forwarded size unchanged: `assert_Meta_FwdSize`      | forward | [REQ_META_09][req-requests-forwarded-to-the-me] |
+            | Forwarded byte mask unchanged: `assert_Meta_FwdMask` | forward | [REQ_META_09][req-requests-forwarded-to-the-me] |
+            | Forwarded user bits unchanged: `assert_Meta_FwdUser` | forward | [REQ_META_09][req-requests-forwarded-to-the-me] |
+
+            **Answers from the meta SRAM**
+
+            | Check and planned assertion                                     | Kind     | Requirements                                  |
+            | --------------------------------------------------------------- | -------- | --------------------------------------------- |
+            | Answer returned to its port: `assert_Meta_RspToItsPort`         | forward  | [REQ_META_16][req-answers-from-the-meta-sram] |
+            | No answer to another port: `assert_Meta_NoRspToOtherPort`       | backward | [REQ_META_16][req-answers-from-the-meta-sram] |
+            | Answer restores the original source ID: `assert_Meta_RspSource` | forward  | [REQ_META_17][req-answers-from-the-meta-sram] |
+            | Returned opcode unchanged: `assert_Meta_RspOpcode`              | forward  | [REQ_META_18][req-answers-from-the-meta-sram] |
+            | Returned error unchanged: `assert_Meta_RspError`                | forward  | [REQ_META_18][req-answers-from-the-meta-sram] |
+            | Returned param unchanged: `assert_Meta_RspParam`                | forward  | [REQ_META_20][req-answers-from-the-meta-sram] |
+            | Returned size unchanged: `assert_Meta_RspSize`                  | forward  | [REQ_META_18][req-answers-from-the-meta-sram] |
+            | Returned data unchanged: `assert_Meta_RspData`                  | forward  | [REQ_META_18][req-answers-from-the-meta-sram] |
+            | Returned sink ID unchanged: `assert_Meta_RspSink`               | forward  | [REQ_META_18][req-answers-from-the-meta-sram] |
+            | Returned user bits unchanged: `assert_Meta_RspUser`             | forward  | [REQ_META_18][req-answers-from-the-meta-sram] |
+
+            **Meta SRAM arbitration and timing**
+
+            | Check and planned assertion                                                             | Kind     | Requirements                                    |
+            | --------------------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
+            | At most one grant per other port before the held request: `assert_Meta_HeldReqAccepted` | forward  | [REQ_META_25][req-meta-sram-arbitration-and-ti] |
+            | Accepted request answered once: `assert_Meta_AnsweredOnce`                              | forward  | [REQ_META_26][req-meta-sram-arbitration-and-ti] |
+            | No answer without a request: `assert_Meta_NoAnswerWithoutReq`                           | backward | [REQ_META_26][req-meta-sram-arbitration-and-ti] |
+            | Lone legal request reaches SRAM in the same cycle: `assert_Meta_LoneReqSameCycle`       | forward  | [REQ_META_27][req-meta-sram-arbitration-and-ti] |
+            | SRAM answer reaches its port in the same cycle: `assert_Meta_RspSameCycle`              | forward  | [REQ_META_28][req-meta-sram-arbitration-and-ti] |
+
+            [req-requests-forwarded-to-the-me]: ../doc/fpv/requirements.md#requests-forwarded-to-the-meta-sram
+            [req-answers-from-the-meta-sram]: ../doc/fpv/requirements.md#answers-from-the-meta-sram
+            [req-meta-sram-arbitration-and-ti]: ../doc/fpv/requirements.md#meta-sram-arbitration-and-timing'''
+      stage: V1
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_META_09",
+        "REQ_META_10",
+        "REQ_META_16",
+        "REQ_META_17",
+        "REQ_META_18",
+        "REQ_META_20",
+        "REQ_META_25",
+        "REQ_META_26",
+        "REQ_META_27",
+        "REQ_META_28"
+      ]
+    }
+    {
+      name: meta_integrity
+      desc: '''Every local [refusal answer][req-terms-used-in-the-meta-sram] must carry valid response integrity.
+            Refusals of `Get` requests must also carry valid data integrity for the returned data.
+
+            **Refused requests**
+
+            | Check and planned assertion                                               | Kind    | Requirements                        |
+            | ------------------------------------------------------------------------- | ------- | ----------------------------------- |
+            | Refusal answer has valid response integrity: `assert_Meta_RefusalRspIntg` | forward | [REQ_META_07][req-refused-requests] |
+            | Get refusal has valid data integrity: `assert_Meta_RefusalDataIntg`       | forward | [REQ_META_08][req-refused-requests] |
+
+            [req-terms-used-in-the-meta-sram]: ../doc/fpv/requirements.md#terms-used-in-the-meta-sram-access-requirements
+            [req-refused-requests]: ../doc/fpv/requirements.md#refused-requests'''
+      stage: V2S
+      priority: "1"
+      tests: []
+      features: ["REQ_META_07", "REQ_META_08"]
+    }
+    {
+      name: swp_regs
+      desc: '''Check reset, shadowed writes, readback, and write locking. Check that a taken start uses the committed configuration for the full sweep.
+
+            **Sweep register layout**
+
+            | Check and planned assertion                                        | Kind    | Requirements                            |
+            | ------------------------------------------------------------------ | ------- | --------------------------------------- |
+            | Shadowed sweep fields reset to zero: `assert_Csr_ShadowSweepReset` | forward | [REQ_SWP_16][req-sweep-register-layout] |
+
+            **Updating a shadowed register**
+
+            | Check and planned assertion                                                                                     | Kind     | Requirements                                                                |
+            | --------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------- |
+            | Matching second write commits the intact base address field in the next cycle: `assert_Sweep_BaseCommitOnMatch` | forward  | [REQ_SWP_01a][req-updating-a-shadowed-register]                             |
+            | A matching second write commits the intact count field in the next cycle: `assert_Sweep_NumCommitOnMatch`       | forward  | [REQ_SWP_01a][req-updating-a-shadowed-register]                             |
+            | Intact base address field changes only after a matching second write: `assert_Sweep_BaseChangeNeedsCommit`      | backward | [REQ_SWP_01a][req-updating-a-shadowed-register], [REQ_SWP_11a][req-locking] |
+            | Intact capability count field changes only after a matching second write: `assert_Sweep_NumChangeNeedsCommit`   | backward | [REQ_SWP_01a][req-updating-a-shadowed-register], [REQ_SWP_11a][req-locking] |
+            | Shadowed register read restarts the write pair: `assert_Sweep_ReadRestartsPair`                                 | forward  | [REQ_SWP_02][req-updating-a-shadowed-register]                              |
+
+            **Reading back**
+
+            | Check and planned assertion                                                             | Kind    | Requirements                    |
+            | --------------------------------------------------------------------------------------- | ------- | ------------------------------- |
+            | Base address read returns the committed field in bits 31:3: `assert_Sweep_BaseReadBack` | forward | [REQ_SWP_08][req-reading-back]  |
+            | Base address bits 2:0 read as 0: `assert_Sweep_BaseLowBitsReadZero`                     | forward | [REQ_SWP_09][req-reading-back]  |
+            | Count read returns the committed count: `assert_Sweep_NumReadBack`                      | forward | [REQ_SWP_10a][req-reading-back] |
+            | Capability count bit 31 reads as 0: `assert_Sweep_NumBit31ReadsZero`                    | forward | [REQ_SWP_10b][req-reading-back] |
+
+            **Locking**
+
+            | Check and planned assertion                                                                                  | Kind     | Requirements               |
+            | ------------------------------------------------------------------------------------------------------------ | -------- | -------------------------- |
+            | Locked base write preserves the address, write phase and update error: `assert_Sweep_LockedBaseWriteIgnored` | stable   | [REQ_SWP_11a][req-locking] |
+            | Locked count write preserves the count, write phase and update error: `assert_Sweep_LockedNumWriteIgnored`   | stable   | [REQ_SWP_11a][req-locking] |
+            | Locked start causes neither a new sweep nor a start error: `assert_Sweep_LockedStartIgnored`                 | backward | [REQ_SWP_12][req-locking]  |
+
+            **Active engine configuration**
+
+            | Check and planned assertion                                             | Kind   | Requirements                                   |
+            | ----------------------------------------------------------------------- | ------ | ---------------------------------------------- |
+            | Sweep uses the base address at start: `assert_Sweep_EngineKeepsBase`    | stable | [REQ_SWP_13][req-the-engines-copy-of-the-conf] |
+            | Sweep uses the capability count at start: `assert_Sweep_EngineKeepsNum` | stable | [REQ_SWP_13][req-the-engines-copy-of-the-conf] |
+
+            [req-sweep-register-layout]: ../doc/fpv/requirements.md#sweep-register-layout
+            [req-updating-a-shadowed-register]: ../doc/fpv/requirements.md#updating-a-shadowed-register
+            [req-locking]: ../doc/fpv/requirements.md#locking
+            [req-reading-back]: ../doc/fpv/requirements.md#reading-back
+            [req-the-engines-copy-of-the-conf]: ../doc/fpv/requirements.md#the-engines-copy-of-the-configuration'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_SWP_01a",
+        "REQ_SWP_02",
+        "REQ_SWP_08",
+        "REQ_SWP_09",
+        "REQ_SWP_10a",
+        "REQ_SWP_10b",
+        "REQ_SWP_11a",
+        "REQ_SWP_12",
+        "REQ_SWP_13",
+        "REQ_SWP_16"
+      ]
+    }
+    {
+      name: swp_shadow
+      desc: '''Check how shadow update and storage errors affect the committed value, status fields, and sweep operation.
+            Check sweep completion when the paths accept and answer requests as required by [REQ_TBRE_19][req-status-and-completion-of-a-s].
+
+            **Storage errors**
+
+            | Check and planned assertion                                                                                      | Kind      | Requirements                      |
+            | ---------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------- |
+            | Shadow update error follows a mismatching second write: `assert_Csr_ShadowUpdate`                                | forward   | [REQ_SWP_14][req-storage-errors]  |
+            | Shadow update error requires a mismatching second write: `assert_Csr_ShadowUpdateCause`                          | backward  | [REQ_SWP_14][req-storage-errors]  |
+            | First-phase copy disagreement signals a storage error: `assert_Csr_ShadowStorage`                                | forward   | [REQ_SWP_15][req-storage-errors]  |
+            | Shadow storage error requires differing copies in the first phase: `assert_Csr_ShadowStorageCause`               | backward  | [REQ_SWP_15][req-storage-errors]  |
+            | Storage error sets the fatal storage error field: `assert_Sweep_StorageErrSetsField`                             | forward   | [REQ_SWP_05][req-storage-errors]  |
+            | Fatal storage error field sets only on a storage error: `assert_Sweep_StorageFieldNeedsErr`                      | backward  | [REQ_SWP_05][req-storage-errors]  |
+            | Fatal storage error field holds until reset: `assert_Sweep_StorageErrHeld`                                       | stable    | [REQ_SWP_06][req-storage-errors]  |
+            | Storage error holds the committed base address: `assert_Sweep_BaseFrozenAfterStorage`                            | stable    | [REQ_SWP_01c][req-storage-errors] |
+            | Storage error holds the committed capability count: `assert_Sweep_NumFrozenAfterStorage`                         | stable    | [REQ_SWP_01d][req-storage-errors] |
+            | Storage error has no path to the engine: `assert_Sweep_NoStorageErrToEngine`                                     | structure | [REQ_SWP_07][req-storage-errors]  |
+            | Taken start starts a sweep despite a storage error: `assert_Sweep_StartWithStorageErr`                           | forward   | [REQ_SWP_07][req-storage-errors]  |
+            | Sweep ends despite a storage error when all requests are accepted and answered: `assert_Sweep_EndWithStorageErr` | forward   | [REQ_SWP_07][req-storage-errors]  |
+            | Sweep completes after storage error: `cover_Sweep_SweepAfterStorageErr`                                          | cover     | [REQ_SWP_07][req-storage-errors]  |
+
+            **Updating a shadowed register**
+
+            | Check and planned assertion                                                             | Kind     | Requirements                                   |
+            | --------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+            | Mismatching second write sets the update error: `assert_Sweep_MismatchSetsUpdateErr`    | forward  | [REQ_SWP_03][req-updating-a-shadowed-register] |
+            | Update error requires a mismatching second write: `assert_Sweep_UpdateErrNeedsMismatch` | backward | [REQ_SWP_03][req-updating-a-shadowed-register] |
+            | Update error stays set until reset or software writes 1: `assert_Sweep_UpdateErrHeld`   | stable   | [REQ_SWP_04][req-updating-a-shadowed-register] |
+            | A software write of 1 clears the update error: `assert_Sweep_UpdateErrClearsOnWrite`    | forward  | [REQ_SWP_04][req-updating-a-shadowed-register] |
+
+            [req-status-and-completion-of-a-s]: ../doc/fpv/requirements.md#status-and-completion-of-a-sweep
+            [req-storage-errors]: ../doc/fpv/requirements.md#storage-errors
+            [req-updating-a-shadowed-register]: ../doc/fpv/requirements.md#updating-a-shadowed-register'''
+      stage: V2S
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_SWP_01c",
+        "REQ_SWP_01d",
+        "REQ_SWP_03",
+        "REQ_SWP_04",
+        "REQ_SWP_05",
+        "REQ_SWP_06",
+        "REQ_SWP_07",
+        "REQ_SWP_14",
+        "REQ_SWP_15"
+      ]
+    }
+    {
+      name: tbre_start
+      desc: '''Check how a taken start affects the write lock and active and busy status. Check what software reads immediately after the start.
+
+            **Taking a start**
+
+            | Check and planned assertion                                                                 | Kind     | Requirements                                                                       |
+            | ------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
+            | Taken start lowers TBRE_REGWEN in the next cycle: `assert_Tbre_TakenStartActivates`         | forward  | [REQ_TBRE_01][req-taking-a-start], [REQ_TBRE_05][req-status-and-completion-of-a-s] |
+            | TBRE_REGWEN falls only in the cycle after a taken start: `assert_Tbre_ActiveOnlyAfterStart` | backward | [REQ_TBRE_01][req-taking-a-start], [REQ_TBRE_05][req-status-and-completion-of-a-s] |
+            | Ignored start keeps write enable high: `assert_Tbre_IgnoredStartRegwenHigh`                 | forward  | [REQ_TBRE_02a][req-taking-a-start]                                                 |
+            | Ignored start leaves busy clear: `assert_Tbre_IgnoredStartBusyClear`                        | forward  | [REQ_TBRE_02b][req-taking-a-start]                                                 |
+            | Ignored start leaves the epoch unchanged: `assert_Tbre_IgnoredStartKeepsEpoch`              | stable   | [REQ_TBRE_02c][req-taking-a-start]                                                 |
+            | Ignored start sets the start error: `assert_Tbre_IgnoredStartSetsErr`                       | forward  | [REQ_TBRE_03][req-taking-a-start]                                                  |
+            | Start error needs an ignored start: `assert_Tbre_StartErrNeedsIgnored`                      | backward | [REQ_TBRE_03][req-taking-a-start]                                                  |
+            | Start error held until cleared: `assert_Tbre_StartErrHeld`                                  | stable   | [REQ_TBRE_04][req-taking-a-start]                                                  |
+
+            **Status and completion of a sweep**
+
+            | Check and planned assertion                                                                                          | Kind    | Requirements                                     |
+            | -------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------ |
+            | TBRE_REGWEN rises in the first cycle when all swept capabilities are resolved: `assert_Tbre_RegwenRisesWhenResolved` | forward | [REQ_TBRE_05][req-status-and-completion-of-a-s]  |
+            | TBRE_REGWEN stays low until all swept capabilities are resolved: `assert_Tbre_RegwenLowUntilResolved`                | stable  | [REQ_TBRE_05][req-status-and-completion-of-a-s]  |
+            | Busy follows the inverse write enable one cycle later: `assert_Tbre_BusyFollowsRegwen`                               | forward | [REQ_TBRE_06][req-status-and-completion-of-a-s]  |
+            | Active is the inverse of write enable: `assert_Tbre_ActiveIsNotRegwen`                                               | forward | [REQ_TBRE_07][req-status-and-completion-of-a-s]  |
+            | First read sees the write enable low: `assert_Tbre_FirstReadRegwenLow`                                               | forward | [REQ_TBRE_08a][req-status-and-completion-of-a-s] |
+            | First read of TBRE_EPOCH returns its active bit set: `assert_Tbre_FirstReadEpochOdd`                                 | forward | [REQ_TBRE_08b][req-status-and-completion-of-a-s] |
+            | First read sees busy set: `assert_Tbre_FirstReadBusySet`                                                             | forward | [REQ_TBRE_08c][req-status-and-completion-of-a-s] |
+
+            [req-taking-a-start]: ../doc/fpv/requirements.md#taking-a-start
+            [req-status-and-completion-of-a-s]: ../doc/fpv/requirements.md#status-and-completion-of-a-sweep'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_TBRE_01",
+        "REQ_TBRE_02a",
+        "REQ_TBRE_02b",
+        "REQ_TBRE_02c",
+        "REQ_TBRE_03",
+        "REQ_TBRE_04",
+        "REQ_TBRE_05",
+        "REQ_TBRE_06",
+        "REQ_TBRE_07",
+        "REQ_TBRE_08a",
+        "REQ_TBRE_08b",
+        "REQ_TBRE_08c"
+      ]
+    }
+    {
+      name: tbre_done
+      desc: '''Check that the sweep completes when its requests are accepted and answered.
+            Check when the sweep count increments and how the completion interrupt handles a simultaneous software clear.
+
+            **Status and completion of a sweep**
+
+            | Check and planned assertion                                                                                          | Kind     | Requirements                                    |
+            | -------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
+            | Every sweep ends: `assert_Tbre_SweepEnds`                                                                            | forward  | [REQ_TBRE_19][req-status-and-completion-of-a-s] |
+            | Epoch count increments by 1 modulo 2^31 when active clears at clean sweep end: `assert_Tbre_CleanSweepAdvancesEpoch` | forward  | [REQ_TBRE_09][req-status-and-completion-of-a-s] |
+            | Epoch count changes only at clean sweep end: `assert_Tbre_EpochOnlyAtCleanEnd`                                       | backward | [REQ_TBRE_09][req-status-and-completion-of-a-s] |
+
+            **The interrupt**
+
+            | Check and planned assertion                                                                  | Kind     | Requirements                     |
+            | -------------------------------------------------------------------------------------------- | -------- | -------------------------------- |
+            | Sweep end or software test sets interrupt state within the bound: `assert_Tbre_DoneSetsIntr` | forward  | [REQ_TBRE_10][req-the-interrupt] |
+            | Interrupt state sets only at sweep end or software test: `assert_Tbre_IntrOnlyOnDoneOrTest`  | backward | [REQ_TBRE_10][req-the-interrupt] |
+            | Interrupt held until cleared: `assert_Tbre_IntrHeld`                                         | stable   | [REQ_TBRE_11][req-the-interrupt] |
+            | Interrupt clear takes priority over sweep end: `assert_Tbre_IntrClearWins`                   | forward  | [REQ_TBRE_12][req-the-interrupt] |
+            | Interrupt line follows enabled state one cycle later: `assert_Tbre_IntrLineFollowsState`     | forward  | [REQ_TBRE_13][req-the-interrupt] |
+
+            [req-status-and-completion-of-a-s]: ../doc/fpv/requirements.md#status-and-completion-of-a-sweep
+            [req-the-interrupt]: ../doc/fpv/requirements.md#the-interrupt'''
+      stage: V2
+      priority: "2"
+      tests: []
+      features: [
+        "REQ_TBRE_09",
+        "REQ_TBRE_10",
+        "REQ_TBRE_11",
+        "REQ_TBRE_12",
+        "REQ_TBRE_13",
+        "REQ_TBRE_19"
+      ]
+    }
+    {
+      name: tbre_sweep
+      desc: '''The engine uses `tbre_tl_h` only to read the two words of each [swept capability][req-terms-used-in-the-revocation].
+            It issues one full-word `Get` per word with the capability-load hint.
+
+            **Sweep reads**
+
+            | Check and planned assertion                                                                      | Kind     | Requirements                        |
+            | ------------------------------------------------------------------------------------------------ | -------- | ----------------------------------- |
+            | Each word of each swept capability gets exactly one full-word Get: `assert_Tbre_BothWordsRead`   | forward  | [REQ_TBRE_14][req-the-sweep-reads]  |
+            | Every request on tbre_tl_h is a full-word Get for a swept word: `assert_Tbre_OnlySweptWordReads` | backward | [REQ_TBRE_14][req-the-sweep-reads]  |
+            | At most two reads outstanding: `assert_Tbre_TwoReadsOutstanding`                                 | legal    | [REQ_TBRE_15][req-the-sweep-reads]  |
+            | Outstanding reads use distinct sources: `assert_Tbre_UniqueReadSources`                          | legal    | [REQ_TBRE_16][req-the-sweep-reads]  |
+            | Both word reads carry the capability-load hint: `assert_Tbre_ReadsHinted`                        | forward  | [REQ_TBRE_17][req-the-sweep-reads]  |
+            | Reads carry valid command integrity: `assert_Tbre_ReadCmdIntg`                                   | forward  | [REQ_TBRE_18a][req-the-sweep-reads] |
+            | Reads carry valid data integrity: `assert_Tbre_ReadDataIntg`                                     | forward  | [REQ_TBRE_18b][req-the-sweep-reads] |
+
+            [req-terms-used-in-the-revocation]: ../doc/fpv/requirements.md#terms-used-in-the-revocation-engine-requirements
+            [req-the-sweep-reads]: ../doc/fpv/requirements.md#the-sweep-reads'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_TBRE_14",
+        "REQ_TBRE_15",
+        "REQ_TBRE_16",
+        "REQ_TBRE_17",
+        "REQ_TBRE_18a",
+        "REQ_TBRE_18b"
+      ]
+    }
+    {
+      name: tbre_revoke
+      desc: '''Check which swept capabilities the revocation engine looks up in the bitmap and when it requests a tag clear.
+            Check that read failures and conflicting core writes suppress the clear. Bitmap lookup faults are covered by [Revocation sweep errors](#tbre_errors).
+            Check how the engine's tag filter handles sweep read responses and stale clears.
+
+            **Revocation decision**
+
+            | Check and planned assertion                                                                              | Kind     | Requirements                                |
+            | -------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------- |
+            | Tagged non-sealing capability with a main SRAM base gets a bitmap lookup: `assert_Tbre_LookupWhenNeeded` | forward  | [REQ_TBRE_20][req-the-revocation-decision]  |
+            | No bitmap lookup for a base outside main SRAM: `assert_Tbre_NoLookupOutsideSram`                         | backward | [REQ_TBRE_21][req-the-revocation-decision]  |
+            | Lookups carry valid command integrity: `assert_Tbre_LookupCmdIntg`                                       | forward  | [REQ_TBRE_22a][req-the-revocation-decision] |
+            | Lookups carry valid data integrity: `assert_Tbre_LookupDataIntg`                                         | forward  | [REQ_TBRE_22b][req-the-revocation-decision] |
+            | An eligible revoked capability gets exactly one clear: `assert_Tbre_RevokedCleared`                      | forward  | [REQ_TBRE_23][req-the-revocation-decision]  |
+            | A presented clear belongs to a revoked capability: `assert_Tbre_ClearOnlyIfRevoked`                      | backward | [REQ_TBRE_23][req-the-revocation-decision]  |
+            | Bitmap lookup selects the word for the capability base: `assert_Tbre_LookupUsesBaseWord`                 | forward  | [REQ_TBRE_20][req-the-revocation-decision]  |
+
+            **Tag clears**
+
+            | Check and planned assertion                                                                    | Kind      | Requirements                  |
+            | ---------------------------------------------------------------------------------------------- | --------- | ----------------------------- |
+            | Clear issues one meta write of tag 0: `assert_Tbre_ClearWritesTagZero`                         | forward   | [REQ_TBRE_24][req-the-clears] |
+            | Clear addresses the capability's meta word: `assert_Tbre_ClearTagWord`                         | forward   | [REQ_TBRE_25][req-the-clears] |
+            | Clear selects the capability's tag bit: `assert_Tbre_ClearTagBit`                              | forward   | [REQ_TBRE_26][req-the-clears] |
+            | Engine tag filter connects to the engine input of the tag arbiter: `assert_Tbre_ClearArbInput` | structure | [REQ_TBRE_27][req-the-clears] |
+
+            **The tag filter of the engine**
+
+            | Check and planned assertion                                                                                | Kind     | Requirements                                     |
+            | ---------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
+            | Tag filter forwards each sweep read once: `assert_Tbre_EngineTf01`                                         | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Engine host request needs a matching TRVK request: `assert_Tbre_EngineNoExtraHostReq`                      | backward | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Tag filter presents each sweep read in the same cycle: `assert_Tbre_EngineTf02`                            | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Forwarded sweep read keeps its address: `assert_Tbre_EngineTf03`                                           | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Forwarded sweep read keeps its opcode: `assert_Tbre_EngineTf04`                                            | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Forwarded sweep read keeps its size: `assert_Tbre_EngineTf05`                                              | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Forwarded sweep read keeps its byte mask: `assert_Tbre_EngineTf06`                                         | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Forwarded sweep read keeps its data: `assert_Tbre_EngineTf07`                                              | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Forwarded sweep read keeps its source ID: `assert_Tbre_EngineTf08`                                         | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Forwarded sweep read keeps its user bits: `assert_Tbre_EngineTf09`                                         | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Aligned hinted read to a tagged region gets one tag lookup: `assert_Tbre_EngineTf10`                       | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Tag lookup only for eligible sweep reads: `assert_Tbre_EngineTf12`                                         | backward | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Tag lookup presented with the sweep read: `assert_Tbre_EngineTf13`                                         | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Tag lookup addresses the capability's meta word: `assert_Tbre_EngineTf14`                                  | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Tag lookup selects the capability's tag bit: `assert_Tbre_EngineTf15`                                      | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Tag lookup carries valid command integrity: `assert_Tbre_EngineTf17`                                       | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Tag lookup keeps the read's Get opcode: `assert_Tbre_EngineTf18`                                           | forward  | [REQ_TBRE_28a][req-the-tag-filter-of-the-engine] |
+            | Sweep read answer keeps the host opcode: `assert_Tbre_EngineTf19`                                          | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Sweep read answer keeps the host size: `assert_Tbre_EngineTf20`                                            | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Sweep read answer keeps the host source ID: `assert_Tbre_EngineTf21`                                       | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Sweep read answer keeps the host data: `assert_Tbre_EngineTf22`                                            | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Sweep read answer keeps the host data integrity: `assert_Tbre_EngineTf23`                                  | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Answer keeps host response integrity unless it adds a meta error: `assert_Tbre_EngineTf24`                 | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Read answer appears in the first cycle when all required answers have arrived: `assert_Tbre_EngineTf25`    | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Read answer waits for every required answer for that read: `assert_Tbre_EngineAnswerNeedsParts`            | backward | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Host or meta error sets read answer d_error: `assert_Tbre_EngineTf26`                                      | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Engine read answer has no error without a host or meta error: `assert_Tbre_EngineNoSpuriousErr`            | backward | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Meta-only error preserves host response integrity validity: `assert_Tbre_EngineTf27`                       | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Aligned read with a lookup returns the meta tag: `assert_Tbre_EngineTf28a`                                 | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Aligned read with a lookup captures the meta tag: `assert_Tbre_EngineTf28b`                                | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Aligned read without a lookup returns untagged: `assert_Tbre_EngineTf29a`                                  | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Aligned read without a lookup clears the captured tag: `assert_Tbre_EngineTf29b`                           | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Unaligned read returns the captured tag: `assert_Tbre_EngineTf30a`                                         | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Unaligned read answer clears the captured tag: `assert_Tbre_EngineTf30b`                                   | forward  | [REQ_TBRE_28b][req-the-tag-filter-of-the-engine] |
+            | Clear answer leaves the captured tag unchanged: `assert_Tbre_EngineTf31b`                                  | stable   | [REQ_TBRE_28d][req-the-tag-filter-of-the-engine] |
+            | Meta answer accepted in the cycle it arrives: `assert_Tbre_EngineTf33`                                     | forward  | [REQ_TBRE_28c][req-the-tag-filter-of-the-engine] |
+            | Tag filter accepts each request within the bound with ready neighbours and space: `assert_Tbre_EngineTf34` | forward  | [REQ_TBRE_28c][req-the-tag-filter-of-the-engine] |
+            | With ready neighbours each accepted request gets one answer within the bound: `assert_Tbre_EngineTf35`     | forward  | [REQ_TBRE_28c][req-the-tag-filter-of-the-engine] |
+            | Engine answer needs a matching accepted access: `assert_Tbre_EngineNoExtraAnswer`                          | backward | [REQ_TBRE_28c][req-the-tag-filter-of-the-engine] |
+            | Tag filter sends no writes on tbre_tl_h: `assert_Tbre_NoWriteOnTbreTlH`                                    | backward | [REQ_TBRE_29][req-the-tag-filter-of-the-engine]  |
+            | Write makes one meta request in CHERIoT mode: `assert_Tbre_WriteMakesOneMetaReq`                           | forward  | [REQ_TBRE_30][req-the-tag-filter-of-the-engine]  |
+            | Write answered once without a bus answer: `assert_Tbre_WriteAnsweredOnce`                                  | forward  | [REQ_TBRE_31][req-the-tag-filter-of-the-engine]  |
+            | Write answer carries d_error from the meta answer: `assert_Tbre_WriteAnswerCarriesErr`                     | forward  | [REQ_TBRE_32][req-the-tag-filter-of-the-engine]  |
+
+            [req-the-revocation-decision]: ../doc/fpv/requirements.md#the-revocation-decision
+            [req-the-clears]: ../doc/fpv/requirements.md#the-clears
+            [req-the-tag-filter-of-the-engine]: ../doc/fpv/requirements.md#the-tag-filter-of-the-engine'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_TBRE_20",
+        "REQ_TBRE_21",
+        "REQ_TBRE_22a",
+        "REQ_TBRE_22b",
+        "REQ_TBRE_23",
+        "REQ_TBRE_24",
+        "REQ_TBRE_25",
+        "REQ_TBRE_26",
+        "REQ_TBRE_27",
+        "REQ_TBRE_28a",
+        "REQ_TBRE_28b",
+        "REQ_TBRE_28c",
+        "REQ_TBRE_28d",
+        "REQ_TBRE_29",
+        "REQ_TBRE_30",
+        "REQ_TBRE_31",
+        "REQ_TBRE_32"
+      ]
+    }
+    {
+      name: tbre_watch
+      desc: '''A core write that [touches][req-terms-used-in-the-revocation] a swept capability during its watch window prevents the engine from presenting a clear.
+            If a core write touches the capability during the clear's [stale window][req-terms-used-in-the-revocation], the RMW filter receives a `Get` of the capability's meta word.
+            Otherwise the filter receives a write of tag 0.
+
+            **Core write watch**
+
+            | Check and planned assertion                                                                                     | Kind     | Requirements                             |
+            | --------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------- |
+            | Core write in the watch window suppresses the clear: `assert_Tbre_NoClearAfterCoreWrite`                        | backward | [REQ_TBRE_33][req-the-core-write-watch]  |
+            | Stale clear reads the meta word: `assert_Tbre_StaleClearIsRead`                                                 | forward  | [REQ_TBRE_34][req-the-core-write-watch]  |
+            | Fresh clear writes tag 0: `assert_Tbre_FreshClearWrites`                                                        | forward  | [REQ_TBRE_34][req-the-core-write-watch]  |
+            | Clear stays presented until the RMW filter accepts it: `assert_Tbre_ClearHeldAtRmw`                             | stable   | [REQ_TBRE_35a][req-the-core-write-watch] |
+            | All clear fields and sidebands at the RMW filter stay stable through acceptance: `assert_Tbre_ClearStableAtRmw` | stable   | [REQ_TBRE_35b][req-the-core-write-watch] |
+
+            [req-terms-used-in-the-revocation]: ../doc/fpv/requirements.md#terms-used-in-the-revocation-engine-requirements
+            [req-the-core-write-watch]: ../doc/fpv/requirements.md#the-core-write-watch'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: ["REQ_TBRE_33", "REQ_TBRE_34", "REQ_TBRE_35a", "REQ_TBRE_35b"]
+    }
+    {
+      name: tbre_errors
+      desc: '''Check which sweep faults set the error status, suppress a tag clear, or raise the fatal alert.
+            See [Revocation tag clears](#tbre_revoke) for the conditions that permit a clear.
+
+            **Sweep errors and status**
+
+            | Check and planned assertion                                                       | Kind     | Requirements                                |
+            | --------------------------------------------------------------------------------- | -------- | ------------------------------------------- |
+            | Sweep read error suppresses the clear: `assert_Tbre_NoClearAfterReadErr`          | backward | [REQ_TBRE_36][req-sweep-errors-and-status]  |
+            | Read error sets the sweep error: `assert_Tbre_ReadErrSetsSweepErr`                | forward  | [REQ_TBRE_38a][req-sweep-errors-and-status] |
+            | Response fault sets the sweep error: `assert_Tbre_RspFaultSetsSweepErr`           | forward  | [REQ_TBRE_38b][req-sweep-errors-and-status] |
+            | Lookup fault sets the sweep error: `assert_Tbre_LookupFaultSetsSweepErr`          | forward  | [REQ_TBRE_38c][req-sweep-errors-and-status] |
+            | RMW fault sets the sweep error: `assert_Tbre_RmwFaultSetsSweepErr`                | forward  | [REQ_TBRE_38d][req-sweep-errors-and-status] |
+            | Sweep error sets only after a sweep error event: `assert_Tbre_SweepErrNeedsCause` | backward | [REQ_TBRE_38e][req-sweep-errors-and-status] |
+            | Sweep error held until cleared: `assert_Tbre_SweepErrHeld`                        | stable   | [REQ_TBRE_40][req-sweep-errors-and-status]  |
+
+            **Revocation decision**
+
+            | Check and planned assertion                                                                            | Kind    | Requirements                               |
+            | ------------------------------------------------------------------------------------------------------ | ------- | ------------------------------------------ |
+            | A bitmap lookup fault counts as revocation for that swept capability: `assert_Tbre_LookupFaultRevokes` | forward | [REQ_TBRE_23][req-the-revocation-decision] |
+            | A bitmap lookup fault leads to exactly one clear when eligible: `assert_Tbre_LookupFaultGetsClear`     | forward | [REQ_TBRE_23][req-the-revocation-decision] |
+
+            **Fatal sweep faults**
+
+            | Check and planned assertion                                                         | Kind     | Requirements                           |
+            | ----------------------------------------------------------------------------------- | -------- | -------------------------------------- |
+            | Response fault raises fatal_fault: `assert_Tbre_RspFaultRaisesFatal`                | forward  | [REQ_TBRE_39b][req-fatal-sweep-faults] |
+            | Lookup fault raises fatal_fault: `assert_Tbre_LookupFaultRaisesFatal`               | forward  | [REQ_TBRE_39c][req-fatal-sweep-faults] |
+            | Active-sweep RMW filter fault raises fatal_fault: `assert_Tbre_RmwFaultRaisesFatal` | forward  | [REQ_TBRE_39d][req-fatal-sweep-faults] |
+            | Read error alone leaves fatal_fault clear: `assert_Tbre_FatalNeedsFault`            | backward | [REQ_TBRE_39a][req-fatal-sweep-faults] |
+
+            [req-sweep-errors-and-status]: ../doc/fpv/requirements.md#sweep-errors-and-status
+            [req-the-revocation-decision]: ../doc/fpv/requirements.md#the-revocation-decision
+            [req-fatal-sweep-faults]: ../doc/fpv/requirements.md#fatal-sweep-faults'''
+      stage: V2S
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_TBRE_23",
+        "REQ_TBRE_36",
+        "REQ_TBRE_38a",
+        "REQ_TBRE_38b",
+        "REQ_TBRE_38c",
+        "REQ_TBRE_38d",
+        "REQ_TBRE_38e",
+        "REQ_TBRE_39a",
+        "REQ_TBRE_39b",
+        "REQ_TBRE_39c",
+        "REQ_TBRE_39d",
+        "REQ_TBRE_40"
+      ]
+    }
+    {
+      name: reg_bus
+      desc: '''Check that legal register accesses return the expected response.
+            Check that malformed requests return an error and rejected writes leave the register unchanged.
+
+            **Answers on the register interface**
+
+            | Check and planned assertion                                                                          | Kind     | Requirements                                   |
+            | ---------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+            | Each accepted request gets exactly one answer: `assert_Reg_ReqAnsweredOnce`                          | forward  | [REQ_REG_01][req-answers-on-the-register-inte] |
+            | Each answer matches an accepted request: `assert_Reg_NoAnsWithoutReq`                                | backward | [REQ_REG_01][req-answers-on-the-register-inte] |
+            | Answer source ID matches the request: `assert_Reg_AnsSource`                                         | forward  | [REQ_REG_02][req-answers-on-the-register-inte] |
+            | Get returns AccessAckData and other opcodes return AccessAck: `assert_Reg_AnsOpcode`                 | forward  | [REQ_REG_03][req-answers-on-the-register-inte] |
+            | Answer size matches the request: `assert_Reg_AnsSize`                                                | forward  | [REQ_REG_02][req-answers-on-the-register-inte] |
+            | The interface accepts at most one request in two consecutive cycles: `assert_Reg_ReqEveryOtherCycle` | legal    | [REQ_REG_05][req-answers-on-the-register-inte] |
+
+            **Illegal register accesses**
+
+            | Check and planned assertion                                                                      | Kind    | Requirements                                 |
+            | ------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------- |
+            | Unsupported opcode returns an error: `assert_Reg_BadOpcodeErr`                                   | forward | [REQ_REG_08a][req-illegal-register-accesses] |
+            | Instruction access or invalid instruction type returns an error: `assert_Reg_InstrTypeErr`       | forward | [REQ_REG_08b][req-illegal-register-accesses] |
+            | Request with a_size greater than 2 returns an error: `assert_Reg_BadSizeErr`                     | forward | [REQ_REG_09a][req-illegal-register-accesses] |
+            | Address misaligned to the access size returns an error: `assert_Reg_MisalignedAddrErr`           | forward | [REQ_REG_09b][req-illegal-register-accesses] |
+            | Mask that includes inactive byte lanes returns an error: `assert_Reg_MaskOutsideLanesErr`        | forward | [REQ_REG_09c][req-illegal-register-accesses] |
+            | PutFullData with a missing active byte lane returns an error: `assert_Reg_PutFullMaskErr`        | forward | [REQ_REG_09d][req-illegal-register-accesses] |
+            | Subword write to a non-word-aligned address returns an error: `assert_Reg_UnalignedSubWordWrErr` | forward | [REQ_REG_10][req-illegal-register-accesses]  |
+            | A write that omits a required byte lane returns an error: `assert_Reg_NarrowWrErr`               | forward | [REQ_REG_11][req-illegal-register-accesses]  |
+            | Request with an unmapped word offset returns an error: `assert_Reg_UnmappedAddrErr`              | forward | [REQ_REG_12][req-illegal-register-accesses]  |
+            | Register selection depends only on address bits 5 through 2: `assert_Reg_WordDecodeOnly`         | legal   | [REQ_REG_12][req-illegal-register-accesses]  |
+
+            **Error responses and rejected writes**
+
+            | Check and planned assertion                                                                       | Kind     | Requirements                                   |
+            | ------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+            | An error answer requires an integrity failure or an illegal access: `assert_Reg_ErrOnlyWithCause` | backward | [REQ_REG_14][req-error-responses-and-rejected] |
+            | A write that returns an error makes no software update: `assert_Reg_ErrWrWritesNoField`           | stable   | [REQ_REG_15][req-error-responses-and-rejected] |
+
+            [req-answers-on-the-register-inte]: ../doc/fpv/requirements.md#answers-on-the-register-interface
+            [req-illegal-register-accesses]: ../doc/fpv/requirements.md#illegal-register-accesses
+            [req-error-responses-and-rejected]: ../doc/fpv/requirements.md#error-responses-and-rejected-writes'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_REG_01",
+        "REQ_REG_02",
+        "REQ_REG_03",
+        "REQ_REG_05",
+        "REQ_REG_08a",
+        "REQ_REG_08b",
+        "REQ_REG_09a",
+        "REQ_REG_09b",
+        "REQ_REG_09c",
+        "REQ_REG_09d",
+        "REQ_REG_10",
+        "REQ_REG_11",
+        "REQ_REG_12",
+        "REQ_REG_14",
+        "REQ_REG_15"
+      ]
+    }
+    {
+      name: reg_integrity
+      desc: '''Check the integrity codes on register responses and how request integrity and register write-enable faults affect the fatal error status.
+
+            **Integrity of the answers**
+
+            | Check and planned assertion                                                             | Kind    | Requirements                               |
+            | --------------------------------------------------------------------------------------- | ------- | ------------------------------------------ |
+            | Response integrity matches the code for opcode, size and error: `assert_Reg_AnsRspIntg` | forward | [REQ_REG_06][req-integrity-of-the-answers] |
+            | Data integrity matches the code for the answer data: `assert_Reg_AnsDataIntg`           | forward | [REQ_REG_07][req-integrity-of-the-answers] |
+
+            **Error responses and rejected writes**
+
+            | Check and planned assertion                                                            | Kind    | Requirements                                   |
+            | -------------------------------------------------------------------------------------- | ------- | ---------------------------------------------- |
+            | Accepted request with an integrity failure returns an error: `assert_Reg_FailedReqErr` | forward | [REQ_REG_13][req-error-responses-and-rejected] |
+            | A failed write makes no software register update: `assert_Reg_FailedWrNoSwUpdate`      | stable  | [REQ_REG_15][req-error-responses-and-rejected] |
+
+            **The integrity error code**
+
+            | Check and planned assertion                                                                                    | Kind     | Requirements                               |
+            | -------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------ |
+            | A presented request with an integrity failure sets the integrity fault bit: `assert_Reg_FailedReqSetsIntgCode` | forward  | [REQ_REG_21][req-the-integrity-error-code] |
+            | A write-enable fault sets the register integrity error bit: `assert_Reg_WriteEnFaultSetsIntgCode`              | forward  | [REQ_REG_21][req-the-integrity-error-code] |
+            | The integrity fault bit rises only for a failed request or write-enable fault: `assert_Reg_IntgCodeNeedsCause` | backward | [REQ_REG_21][req-the-integrity-error-code] |
+            | The integrity fault bit stays set until reset: `assert_Reg_IntgCodeHeld`                                       | stable   | [REQ_REG_22][req-the-integrity-error-code] |
+
+            [req-integrity-of-the-answers]: ../doc/fpv/requirements.md#integrity-of-the-answers
+            [req-error-responses-and-rejected]: ../doc/fpv/requirements.md#error-responses-and-rejected-writes
+            [req-the-integrity-error-code]: ../doc/fpv/requirements.md#the-integrity-error-code'''
+      stage: V2S
+      priority: "1"
+      tests: []
+      features: ["REQ_REG_06", "REQ_REG_07", "REQ_REG_13", "REQ_REG_21", "REQ_REG_22", "REQ_REG_15"]
+    }
+    {
+      name: reg_fields
+      desc: '''Check software readback, write strobes, and reset values for hardware-updated fields. Check the result when software clears a status bit as hardware sets it.
+
+            **Registers that hardware writes**
+
+            | Check and planned assertion                                                                         | Kind     | Requirements                                   |
+            | --------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+            | Interrupt enable resets to zero: `assert_Csr_IntrEnReset`                                           | forward  | [REQ_REG_23][req-registers-that-hardware-writ] |
+            | Interrupt enable follows successful writes: `assert_Csr_IntrEnUpdate`                               | forward  | [REQ_REG_23][req-registers-that-hardware-writ] |
+            | Interrupt enable holds without a successful write: `assert_Csr_IntrEnHold`                          | stable   | [REQ_REG_23][req-registers-that-hardware-writ] |
+            | Interrupt enable read returns the field: `assert_Csr_IntrEnRead`                                    | forward  | [REQ_REG_23][req-registers-that-hardware-writ] |
+            | Stored field takes hardware data when enabled: `assert_Csr_HwUpdate`                                | forward  | [REQ_REG_24][req-registers-that-hardware-writ] |
+            | Permitted writes present the strobe and data: `assert_Csr_WriteStrobeData`                          | forward  | [REQ_REG_25][req-registers-that-hardware-writ] |
+            | A write strobe requires a permitted write: `assert_Csr_WriteStrobeCause`                            | backward | [REQ_REG_25][req-registers-that-hardware-writ] |
+            | Hardware-written registers hold their reset values after reset: `assert_Reg_HwRegResetValues`       | forward  | [REQ_REG_16][req-registers-that-hardware-writ] |
+            | Readback returns the sampled fields and zero in reserved bits: `assert_Reg_ReadReturnsFields`       | forward  | [REQ_REG_17][req-registers-that-hardware-writ] |
+            | Readback returns zero in reserved and write-only bits: `assert_Csr_ReadZeroBits`                    | forward  | [REQ_REG_17][req-registers-that-hardware-writ] |
+            | Read-only fields ignore software writes and retain hardware updates: `assert_Reg_RoFieldNotWritten` | stable   | [REQ_REG_18][req-registers-that-hardware-writ] |
+            | Software clear of start_err takes precedence over a hardware set: `assert_Reg_StartErrClearWins`    | forward  | [REQ_REG_19][req-registers-that-hardware-writ] |
+            | Software clear of sweep_err takes precedence over a hardware set: `assert_Reg_SweepErrClearWins`    | forward  | [REQ_REG_19][req-registers-that-hardware-writ] |
+
+            [req-registers-that-hardware-writ]: ../doc/fpv/requirements.md#registers-that-hardware-writes'''
+      stage: V2
+      priority: "2"
+      tests: []
+      features: [
+        "REQ_REG_16",
+        "REQ_REG_17",
+        "REQ_REG_18",
+        "REQ_REG_19",
+        "REQ_REG_23",
+        "REQ_REG_24",
+        "REQ_REG_25"
+      ]
+    }
+    {
+      name: alert_sender
+      desc: '''Check that enabled test writes and native alert requests produce the expected fatal or recoverable alert.
+            Check that the sender answers pings, including when a native alert overlaps the ping, and reports invalid handshake pairs.
+            Check that a legal CHERIoT mode switch does not itself raise a fatal alert.
+
+            **The alert senders**
+
+            | Check and planned assertion                                                                          | Kind    | Requirements                         |
+            | ---------------------------------------------------------------------------------------------------- | ------- | ------------------------------------ |
+            | The fatal sender starts an event on a fatal alert request: `assert_Alert_FatalFirstEvent`            | forward | [REQ_ALT_01a][req-the-alert-senders] |
+            | Fatal alert events repeat until reset: `assert_Alert_FatalRepeats`                                   | forward | [REQ_ALT_01b][req-the-alert-senders] |
+            | The recoverable sender starts an event on a recoverable alert request: `assert_Alert_RecovEvent`     | forward | [REQ_ALT_01c][req-the-alert-senders] |
+            | Each sender completes a handshake that the receiver credits to the ping: `assert_Alert_PingAnswered` | forward | [REQ_ALT_02][req-the-alert-senders]  |
+            | A non-complementary input makes the alert wires toggle together: `assert_Alert_BadPairSignalled`     | forward | [REQ_ALT_02a][req-the-alert-senders] |
+
+            **Alert test writes**
+
+            | Check and planned assertion                                                                                                   | Kind     | Requirements                                                                                                                |
+            | ----------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+            | A successful write of 0 clears the alert test write-enable bit: `assert_Alert_TestLockOnWrite`                                | forward  | [REQ_ALT_03][req-the-alert-test]                                                                                            |
+            | `ALERT_TEST.regwen` resets to 1: `assert_Alert_TestRegwenReset`                                                               | forward  | [REQ_ALT_03][req-the-alert-test]                                                                                            |
+            | The alert test write-enable bit clears only on a successful write of 0: `assert_Alert_TestLockNeedsWrite`                     | backward | [REQ_ALT_03][req-the-alert-test]                                                                                            |
+            | The alert test write-enable bit stays clear until reset: `assert_Alert_TestLockHeld`                                          | stable   | [REQ_ALT_03][req-the-alert-test]                                                                                            |
+            | An enabled test write starts one event on the idle fatal sender: `assert_Alert_FatalTest`                                     | forward  | [REQ_ALT_04a][req-the-alert-test]                                                                                           |
+            | A locked write does not request a fatal test alert: `assert_Alert_LockedFatalNoTest`                                          | forward  | [REQ_ALT_04b][req-the-alert-test]                                                                                           |
+            | An enabled fatal test write starts one event even if it clears the write-enable bit: `assert_Alert_FatalTestOnLock`           | forward  | [REQ_ALT_04c][req-the-alert-test]                                                                                           |
+            | An enabled test write starts one event on the idle recoverable sender: `assert_Alert_RecovTest`                               | forward  | [REQ_ALT_05a][req-the-alert-test]                                                                                           |
+            | A locked write does not request a recoverable test alert: `assert_Alert_LockedRecovNoTest`                                    | forward  | [REQ_ALT_05b][req-the-alert-test]                                                                                           |
+            | An enabled recoverable test write starts one event even if it clears the write-enable bit: `assert_Alert_RecovTestOnLock`     | forward  | [REQ_ALT_05c][req-the-alert-test]                                                                                           |
+            | A fatal alert event requires a fatal cause, a ping or an enabled test write: `assert_Alert_NoFatalWithoutCause`               | backward | [REQ_ALT_04b][req-the-alert-test], [REQ_ALT_09][req-causes-of-the-fatal-alert], [REQ_ALT_12][req-causes-of-the-fatal-alert] |
+            | A recoverable alert event requires a shadow update error, a ping or an enabled test write: `assert_Alert_NoRecovWithoutCause` | backward | [REQ_ALT_05b][req-the-alert-test], [REQ_ALT_13][req-causes-of-the-recoverable-al]                                           |
+
+            **Causes of the fatal alert**
+
+            | Check and planned assertion                                                                     | Kind     | Requirements                                |
+            | ----------------------------------------------------------------------------------------------- | -------- | ------------------------------------------- |
+            | A meta SRAM device error to the RMW filter raises the fatal alert: `assert_Alert_TagPathDevErr` | forward  | [REQ_ALT_07][req-causes-of-the-fatal-alert] |
+            | A legal mode switch raises no fatal alert: `assert_Alert_NoFatalAcrossSwitch`                   | backward | [REQ_ALT_12][req-causes-of-the-fatal-alert] |
+            | CHERIoT mode reached without a fatal alert: `cover_Alert_SwitchWithoutFatal`                    | cover    | [REQ_ALT_12][req-causes-of-the-fatal-alert] |
+
+            **Causes of the recoverable alert**
+
+            | Check and planned assertion                                                                                                     | Kind    | Requirements                                   |
+            | ------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------- |
+            | A recoverable event follows a mismatching write or an enabled, idle test write within the bound: `assert_Alert_RecovWriteBound` | forward | [REQ_ALT_13][req-causes-of-the-recoverable-al] |
+
+            [req-the-alert-senders]: ../doc/fpv/requirements.md#the-alert-senders
+            [req-the-alert-test]: ../doc/fpv/requirements.md#the-alert-test
+            [req-causes-of-the-fatal-alert]: ../doc/fpv/requirements.md#causes-of-the-fatal-alert
+            [req-causes-of-the-recoverable-al]: ../doc/fpv/requirements.md#causes-of-the-recoverable-alert'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_ALT_01a",
+        "REQ_ALT_01b",
+        "REQ_ALT_01c",
+        "REQ_ALT_02",
+        "REQ_ALT_02a",
+        "REQ_ALT_03",
+        "REQ_ALT_04a",
+        "REQ_ALT_04b",
+        "REQ_ALT_04c",
+        "REQ_ALT_05a",
+        "REQ_ALT_05b",
+        "REQ_ALT_05c",
+        "REQ_ALT_07",
+        "REQ_ALT_09",
+        "REQ_ALT_12",
+        "REQ_ALT_13"
+      ]
+    }
+    {
+      name: alert_causes
+      desc: '''Check which register, shadow-register, RMW, and invalid-tag faults reach the fatal or recoverable alert sender.
+
+            **Causes of the fatal alert**
+
+            | Check and planned assertion                                                                                         | Kind    | Requirements                                |
+            | ------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------- |
+            | A presented register request with an integrity failure requests the fatal alert: `assert_Alert_RegIntgFault`        | forward | [REQ_ALT_06][req-causes-of-the-fatal-alert] |
+            | A register write-enable fault requests the fatal alert: `assert_Alert_RegWriteEnFault`                              | forward | [REQ_ALT_06][req-causes-of-the-fatal-alert] |
+            | A meta SRAM integrity fault on the RMW path raises the fatal alert: `assert_Alert_MetaSramIntgFault`                | forward | [REQ_ALT_08][req-causes-of-the-fatal-alert] |
+            | The subsystem requests the fatal alert for an invalid tag on a presented core request: `assert_Alert_InvalidReqTag` | forward | [REQ_ALT_09][req-causes-of-the-fatal-alert] |
+            | An invalid tag without a presented core request makes no tag fault request: `assert_Alert_IdleInvalidTagNoFault`    | forward | [REQ_ALT_09][req-causes-of-the-fatal-alert] |
+            | A sweep register storage error raises the fatal alert: `assert_Alert_ShadowStorageErr`                              | forward | [REQ_ALT_10][req-causes-of-the-fatal-alert] |
+
+            **Causes of the recoverable alert**
+
+            | Check and planned assertion                                                                            | Kind    | Requirements                                   |
+            | ------------------------------------------------------------------------------------------------------ | ------- | ---------------------------------------------- |
+            | A mismatching second sweep register write raises the recoverable alert: `assert_Alert_ShadowUpdateErr` | forward | [REQ_ALT_11][req-causes-of-the-recoverable-al] |
+
+            [req-causes-of-the-fatal-alert]: ../doc/fpv/requirements.md#causes-of-the-fatal-alert
+            [req-causes-of-the-recoverable-al]: ../doc/fpv/requirements.md#causes-of-the-recoverable-alert'''
+      stage: V2S
+      priority: "1"
+      tests: []
+      features: ["REQ_ALT_06", "REQ_ALT_08", "REQ_ALT_09", "REQ_ALT_10", "REQ_ALT_11"]
+    }
+    {
+      name: e2e_subsystem
+      desc: '''Check that capability loads return the expected tag and that stores and revocation update tags as required.
+            Check that core accesses can complete while a revocation sweep is active.
+            Check that subsystem faults request the expected fatal or recoverable alert.
+
+
+            **Tags that software reads and writes**
+
+            | Check and planned assertion                                                                               | Kind    | Requirements                                    |
+            | --------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------- |
+            | A hinted load returns the tag from the last update before lookup: `assert_E2e_LoadReturnsLastTag`         | forward | [REQ_E2E_01][req-tags-that-software-reads-and]  |
+            | Main SRAM core write sets its tag for MuBi4True and clears it otherwise: `assert_E2e_SramWriteSetsTag`    | forward | [REQ_E2E_02][req-tags-that-software-reads-and]  |
+            | NVM core write without MuBi4True clears the addressed tag: `assert_E2e_NvmPlainStoreClearsTag`            | forward | [REQ_E2E_03a][req-tags-that-software-reads-and] |
+            | Matched NVM capability store sets its tag through its own WTRC tag write: `assert_E2e_NvmCapStoreSetsTag` | forward | [REQ_E2E_03b][req-tags-that-software-reads-and] |
+            | A tag update leaves the tags of other capabilities unchanged: `assert_E2e_TagWriteKeepsOthers`            | stable  | [REQ_E2E_04][req-tags-that-software-reads-and]  |
+
+            **Progress of the core**
+
+            | Check and planned assertion                                                                    | Kind    | Requirements                           |
+            | ---------------------------------------------------------------------------------------------- | ------- | -------------------------------------- |
+            | Every accepted core access gets an answer even during a sweep: `assert_E2e_CoreAccessAnswered` | forward | [REQ_E2E_05][req-progress-of-the-core] |
+
+            **End-to-end revocation**
+
+            | Check and planned assertion                                                                                         | Kind     | Requirements                 |
+            | ------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
+            | An untouched revoked capability stays untagged until its next update: `assert_E2e_RevokedCapUntagged`               | stable   | [REQ_E2E_06][req-revocation] |
+            | In a clean sweep each revoked, untouched capability's clear updates its tag to 0: `assert_E2e_RevokedClearSetsZero` | forward  | [REQ_E2E_06][req-revocation] |
+            | The tag from a completed core update holds until the next independent update: `assert_E2e_WatchedWriteKeepsTag`     | stable   | [REQ_E2E_07][req-revocation] |
+            | Epoch advance requires every revoked capability to be cleared or superseded: `assert_E2e_EpochNeedsResolvedSweep`   | backward | [REQ_E2E_08][req-revocation] |
+
+            **Causes of the fatal alert**
+
+            | Check and planned assertion                                                                              | Kind     | Requirements                                |
+            | -------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------- |
+            | A meta SRAM refusal does not cause an alert request: `assert_E2e_RefusalNoAlert`                         | backward | [REQ_ALT_12][req-causes-of-the-fatal-alert] |
+            | An NVM comparison or read failure alone does not cause an alert request: `assert_E2e_CompareFailNoAlert` | backward | [REQ_ALT_12][req-causes-of-the-fatal-alert] |
+            | A sweep read error alone does not cause an alert request: `assert_E2e_SweepReadErrNoAlert`               | backward | [REQ_ALT_12][req-causes-of-the-fatal-alert] |
+
+            [req-tags-that-software-reads-and]: ../doc/fpv/requirements.md#tags-that-software-reads-and-writes
+            [req-progress-of-the-core]: ../doc/fpv/requirements.md#progress-of-the-core
+            [req-revocation]: ../doc/fpv/requirements.md#revocation
+            [req-causes-of-the-fatal-alert]: ../doc/fpv/requirements.md#causes-of-the-fatal-alert'''
+      stage: V2
+      priority: "1"
+      tests: []
+      features: [
+        "REQ_E2E_01",
+        "REQ_E2E_02",
+        "REQ_E2E_03a",
+        "REQ_E2E_03b",
+        "REQ_E2E_04",
+        "REQ_E2E_05",
+        "REQ_E2E_06",
+        "REQ_E2E_07",
+        "REQ_E2E_08",
+        "REQ_ALT_12"
+      ]
+    }
+  ]
+}
