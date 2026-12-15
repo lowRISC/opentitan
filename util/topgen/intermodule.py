@@ -1015,6 +1015,8 @@ def elab_intermodule(topcfg: OrderedDict):
 
         # TODO: Handle the unconnected port rule
 
+    connect_pinmux_signals(topcfg)
+
     if "definitions" not in topcfg["inter_signal"]:
         topcfg["inter_signal"]["definitions"] = definitions
 
@@ -1024,6 +1026,59 @@ def elab_intermodule(topcfg: OrderedDict):
         topcfg["inter_pd"]["definitions"].extend(topcfg["pinmux"]["inter_pd"]["definitions"])
         # No longer needed, delete
         del topcfg["pinmux"]["inter_pd"]
+
+
+# The expected pinmux inter_module signals which connect the pads to the pinmux.
+PINMUX_PAD_SIGNALS = ('mio_attr', 'mio_out', 'mio_oe', 'mio_in',
+                      'dio_attr', 'dio_out', 'dio_oe', 'dio_in')
+# The expected pinmux inter_module signals which connect the peripherals to the pinmux.
+PINMUX_PERIPH_SIGNALS = ('periph_to_mio', 'periph_to_mio_oe', 'mio_to_periph',
+                         'periph_to_dio', 'periph_to_dio_oe', 'dio_to_periph')
+
+
+def connect_pinmux_signals(topcfg: OrderedDict) -> None:
+    """Connect the pinmux signals to the corresponding pad IOs and peripheral CIOs.
+
+    These signals are defined as inter_module signals of the pinmux IP template. topgen connects
+    the pad facing signals to the pad ports of the primary partition of pinmux and the peripheral
+    facing signals to the local CIO nets declared by the cio_signals snippet.
+    """
+    pinmux = lib.find_module(topcfg['module'], 'pinmux')
+
+    # If this top has no pinmux do not infer any inter_module connections.
+    if pinmux is None:
+        return
+
+    # Check that the pinmux hjson defines all expected inter_module signals. The pad facing signals
+    # are expected in the primary partition, the peripheral facing signals in every partition.
+    names = PINMUX_PAD_SIGNALS + PINMUX_PERIPH_SIGNALS
+    signals = [sig for sig in pinmux.get('inter_signal_list', []) if sig['name'] in names]
+    expected = {(name, PART_PRIMARY) for name in PINMUX_PAD_SIGNALS}
+    expected |= {(name, partition) for name in PINMUX_PERIPH_SIGNALS
+                 for partition in lib.get_partitions_of(pinmux)}
+    missing = expected - {(sig['name'], sig.get('partition', PART_PRIMARY)) for sig in signals}
+    if missing:
+        raise ValueError("pinmux is missing the following expected inter-module signals: "
+                         f"{', '.join(f'{name} ({part})' for name, part in sorted(missing))}.")
+
+    # Define that topgen must connect the pinmux inter_module to the respective local nets.
+    for sig in signals:
+        # Such a net must not be already defined as a top-level net.
+        if 'top_signame' in sig:
+            raise ValueError(f"pinmux.{sig['name']} is connected by topgen. The top must not "
+                             "connect it.")
+
+        if sig['name'] in PINMUX_PAD_SIGNALS:
+            # Connect the pad facing signals to the corresponding PD-port net.
+            sig['top_signame'] = im_portname(sig)
+        else:
+            # Connect the peripheral facing signals of the partition which connects the CIOs of its
+            # domain. If both partitions are in the same domain, connect to the primary partition
+            # and leave the other partition unconnected / tied off.
+            partition = sig.get('partition', PART_PRIMARY)
+            domain = lib.get_domain_of_partition(pinmux, partition)
+            if lib.get_pinmux_cio_partition(topcfg, domain) == partition:
+                sig['top_signame'] = sig['name']
 
 
 def filter_index(signame: str) -> Tuple[str, str, int, Optional[str]]:
