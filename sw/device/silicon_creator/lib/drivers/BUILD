@@ -133,6 +133,14 @@ cc_library(
     ],
 )
 
+# AST configuration map phases, applied before entropy_src is enabled. Built
+# separately for the ROM, with coverage (//sw/device/silicon_creator/rom), and
+# for the test ROM (//sw/device/lib/testing/test_rom).
+filegroup(
+    name = "ast_trim_phases",
+    srcs = ["ast_trim_phases.S"],
+)
+
 cc_test(
     name = "ast_unittest",
     srcs = ["ast_unittest.cc"],

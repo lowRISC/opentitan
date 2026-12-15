@@ -108,9 +108,28 @@ cc_library(
     ],
 )
 
+# The AST configuration map phases, shared with the ROM (see rom_start.S),
+# without coverage.
+cc_library(
+    name = "earl_grey_test_rom_ast_trim_phases",
+    srcs = ["//sw/device/silicon_creator/lib/drivers:ast_trim_phases"],
+    target_compatible_with = [OPENTITAN_CPU],
+    deps = [
+        "//hw/ip/otp_ctrl/data:otp_ctrl_c_regs",
+        "//hw/top_earlgrey/ip/ast/data:ast_c_regs",
+        "//hw/top_earlgrey/ip/ast/data:ast_trim",
+        "//hw/top_earlgrey/ip_autogen/clkmgr:clkmgr_c_regs",
+        "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/lib/coverage:api_asm",
+        "//sw/device/silicon_creator/lib/drivers:ast",
+    ],
+)
+
 cc_library(
     name = "earl_grey_test_rom_lib",
     deps = [
+        ":earl_grey_test_rom_ast_trim_phases",
         "//sw/device/lib/base:multibits",
         "//sw/device/lib/dif:rstmgr",
         "//sw/device/silicon_creator/lib/drivers:ast",
@@ -182,7 +201,6 @@ cc_library(
         "//hw/ip/otp_ctrl/data:otp_ctrl_c_regs",
         "//hw/ip/sram_ctrl/data:sram_ctrl_c_regs",
         "//hw/top_earlgrey/ip/ast/data:ast_c_regs",
-        "//hw/top_earlgrey/ip/ast/data:ast_trim",
         "//hw/top_earlgrey/ip/sensor_ctrl/data:sensor_ctrl_c_regs",
         "//hw/top_earlgrey/ip_autogen/clkmgr:clkmgr_c_regs",
         "//hw/top_earlgrey/ip_autogen/flash_ctrl:flash_ctrl_c_regs",
