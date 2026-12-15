@@ -334,7 +334,18 @@ module rv_dm
   logic ndmreset_req_qual;
   // SEC_CM: DM_EN.CTRL.LC_GATED
   assign reset_req_en = lc_tx_test_true_strict(lc_hw_debug_en_gated_ndm[LcEnResetReq]);
-  assign ndmreset_req_o = ndmreset_req_qual & reset_req_en;
+
+  // The request is registered before it leaves for pwrmgr, which synchronizes it: the AND in front
+  // of a synchronizer could glitch.
+  logic ndmreset_req_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      ndmreset_req_q <= 1'b0;
+    end else begin
+      ndmreset_req_q <= ndmreset_req_qual & reset_req_en;
+    end
+  end
+  assign ndmreset_req_o = ndmreset_req_q;
 
   // Sample the processor reset to detect lc reset assertion.
   logic lc_rst_asserted_async;
