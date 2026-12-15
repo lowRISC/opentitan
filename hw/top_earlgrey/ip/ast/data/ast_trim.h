@@ -152,6 +152,11 @@
 // Timeout of one bridge transaction, in CPU cycles.
 #define AST_SEQ_BRIDGE_TIMEOUT_CYCLES 20000
 
+// The sequences only run if the 4 bits of the group valid word from bit
+// AST_SEQ_ENABLE_SHIFT hold kMultiBitBool4True. kMultiBitBool4False and 0
+// (not programmed) skip them; any other value is an error.
+#define AST_SEQ_ENABLE_SHIFT 25
+
 #define AST_SEQ_WINDOW_COUNT 2
 #if defined(TOP_EARLGREY_AST_RT_DS_BASE_ADDR) && defined(TOP_EARLGREY_AST_RT_AS_BASE_ADDR)
 #define AST_SEQ_ENABLED 1

@@ -165,6 +165,14 @@
       "TOP_EARLGREY_AST_RT_AS_BASE_ADDR"
     ]
 
+    // Bits [enable_lsb + 3:enable_lsb] of the group valid word hold a
+    // multi-bit boolean that enables both sequences. They only run if it is
+    // kMultiBitBool4True. kMultiBitBool4False and 0 (not programmed) skip
+    // them, so that an OTP image without values for these blocks, such as
+    // the images of the open-source DV and FPGA flows, boots; any other value
+    // is an error. These bits are not used as groups.
+    enable_lsb: 25
+
     // Bridge CSRs, the same in every window. A transaction is started by
     // writing `ctrl`; it is done when bit `done_bit` of `intr_state` (W1C) is
     // set, and failed if any `status_err_mask` bit of `status` is set.

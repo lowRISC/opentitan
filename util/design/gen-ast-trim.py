@@ -203,6 +203,11 @@ SEQ_TPL = """
 // Timeout of one bridge transaction, in CPU cycles.
 #define AST_SEQ_BRIDGE_TIMEOUT_CYCLES {br_timeout}
 
+// The sequences only run if the 4 bits of the group valid word from bit
+// AST_SEQ_ENABLE_SHIFT hold kMultiBitBool4True. kMultiBitBool4False and 0
+// (not programmed) skip them; any other value is an error.
+#define AST_SEQ_ENABLE_SHIFT {enable_lsb}
+
 #define AST_SEQ_WINDOW_COUNT {window_count}
 #if {all_windows}
 #define AST_SEQ_ENABLED 1
@@ -345,7 +350,8 @@ def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
     if not 0 <= group < MAX_GROUPS:
         raise MapError(f"{where}: group must be < {MAX_GROUPS}")
     if flags[0] != "AST_SEQ_GROUP_NONE" and group in ctx.reserved_groups:
-        raise MapError(f"{where}: group {group} is used by the patch entries")
+        raise MapError(f"{where}: group {group} is used by the patch entries "
+                       "or the sequence enable")
     if group:
         flags.append(f"({group} << AST_SEQ_GROUP_SHIFT)")
 
@@ -410,10 +416,18 @@ def _generate_seq(seq: dict, cpu_mhz: int, used_words: set,
                       "status_err_mask", "timeout_us")}
     if not 0 <= nums["done_bit"] < 32:
         raise MapError("seq.bridge.done_bit must be 0..31")
+    enable_lsb = _num(seq.get("enable_lsb"), "seq.enable_lsb")
+    if not 0 <= enable_lsb <= 28:
+        raise MapError("seq.enable_lsb must be 0..28")
+    enable_groups = set(range(enable_lsb, enable_lsb + 4))
+    if reserved_groups & enable_groups:
+        raise MapError("seq.enable_lsb: overlaps the patch entry groups")
+    reserved_groups = reserved_groups | enable_groups
     ctx = _SeqCtx(len(windows), cpu_mhz, used_words, reserved_groups)
     apply_count, apply_ops = _seq_ops(seq.get("apply", []), "seq.apply", ctx)
     check_count, check_ops = _seq_ops(seq.get("check", []), "seq.check", ctx)
     return SEQ_TPL.format(
+        enable_lsb=enable_lsb,
         poll_unit=SEQ_POLL_UNIT_US * cpu_mhz,
         br_intr_state=hex(nums["intr_state"]),
         br_ctrl=hex(nums["ctrl"]),
@@ -577,6 +591,11 @@ def generate(cfg: dict) -> str:
     if "seq" in cfg:
         patch_groups = set(range(patch["first_group"], patch["first_group"] + 4))
         seq_text = _generate_seq(cfg["seq"], cpu_mhz, seq_words, patch_groups)
+        enable_lsb = _num(cfg["seq"]["enable_lsb"], "seq.enable_lsb")
+        enable_groups = set(range(enable_lsb, enable_lsb + 4))
+        for g in sorted({f["group"] for f in fields} | {rng["group"]}):
+            if g in enable_groups:
+                raise MapError(f"group {g} is used by the sequence enable")
     if cfg["group_valid_word"] in seq_words:
         raise MapError("seq: the group valid word must not hold values")
 

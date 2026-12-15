@@ -547,6 +547,20 @@ rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
   uint32_t valid_mask =
       otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET +
                  AST_TRIM_GROUP_VALID_WORD * sizeof(uint32_t));
+
+  // The sequences only run if their enable field in the group valid word is
+  // kMultiBitBool4True. kMultiBitBool4False and 0 (not programmed) skip them,
+  // so that an OTP image without values for these blocks boots; any other
+  // value is an error.
+  uint32_t enable = (valid_mask >> AST_SEQ_ENABLE_SHIFT) & 0xf;
+  if (launder32(enable) != kMultiBitBool4True) {
+    if (enable == kMultiBitBool4False || enable == 0) {
+      return kErrorOk;
+    }
+    return kErrorAstSeqOtp;
+  }
+  HARDENED_CHECK_EQ(enable, kMultiBitBool4True);
+
   uint32_t i = 0;
   while (launder32(i) < count) {
     const ast_seq_op_t *op = &ops[i];

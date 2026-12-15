@@ -38,9 +38,9 @@ extern const uint32_t kAstTrimPhases[];
  *
  * When the top has the bus windows of the register sequences
  * (`AST_SEQ_ENABLED`), the check sequence of the configuration map is then
- * run with `ast_seq_run()`. It may hand blocks over to hardware control, after
- * which the bridge no longer reaches them, so this function must run once
- * per boot.
+ * run with `ast_seq_run()`, if OTP enables the sequences. It may hand blocks
+ * over to hardware control, after which the bridge no longer reaches them, so
+ * this function must run once per boot.
  *
  * @param lc_state The current life cycle state.
  *
@@ -91,11 +91,11 @@ hardened_bool_t ast_init_done(void);
  * source and need no settling wait. A patch entry that targets a register
  * written by rom_start.S updates the value kept by `sec_mmio`; if the
  * register does not read back the patched value, `kErrorAstTrimMismatch` is
- * returned before REGAL is written. When the top
- * has the bus windows of the register sequences, the apply sequence of the
- * map is run next with `ast_seq_run()`. If the map has a final write and the
- * AST has its register, that shadowed register is written last; its committed
- * value is also kept for `sec_mmio_check_values()`.
+ * returned before REGAL is written. When the top has the bus windows of the
+ * register sequences, the apply sequence of the map is run next with
+ * `ast_seq_run()`, if OTP enables the sequences. If the map has a final write
+ * and the AST has its register, that shadowed register is written last; its
+ * committed value is also kept for `sec_mmio_check_values()`.
  *
  * Execution and memory: called from `rom_init()` (and from the test ROM)
  * after the C runtime is set up, SRAM is initialized and `sec_mmio_init()`
@@ -190,12 +190,18 @@ typedef struct ast_seq_op {
  * Any error stops the sequence. All comparisons are hardened, and the loops
  * check their iteration counts.
  *
+ * The sequence only runs if the enable field of the group valid word (4 bits
+ * from `AST_SEQ_ENABLE_SHIFT`) is kMultiBitBool4True. kMultiBitBool4False and
+ * 0 (not programmed) skip it, so that an OTP image without values for these
+ * blocks boots; any other value returns `kErrorAstSeqOtp`.
+ *
  * @param ops Ops of the sequence.
  * @param count Number of entries in `ops`.
  * @param bases Base address of each bus window.
  * @return `kErrorOk`, `kErrorAstSeqOtp` for a value that OTP does not
- * provide, `kErrorAstSeqBridge` for a bridge timeout or error, or
- * `kErrorAstSeqCheck` for a register that does not hold the expected value.
+ * provide or an invalid enable field, `kErrorAstSeqBridge` for a bridge
+ * timeout or error, or `kErrorAstSeqCheck` for a register that does not hold
+ * the expected value.
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
