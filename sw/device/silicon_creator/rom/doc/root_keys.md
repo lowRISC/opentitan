@@ -73,11 +73,13 @@ key slot. Each key can be in one of the following states: `BLANK`,
 `PROVISIONED`, `REVOKED`. The encoded values are such that transitions between
 `BLANK` → `PROVISIONED` → `REVOKED` are possible without causing ECC errors
 (this is a mechanism similar to how we manage life cycle state transitions). The
-partition is left unlocked to allow `STATE` updates in the field. The `ROM_EXT`
-is required to lock access to the OTP Direct Access Interface to prevent DoS
-attacks from malicious code executing on Silicon Owner partitions. DAI write
-locking is available in Earl Grey (see
-[#20348](https://github.com/lowRISC/opentitan/issues/20348)) for more details.
+partition is not locked at manufacturing time to allow `STATE` updates in the
+field. Each updated `STATE` must be read back and compared, since the partition
+has no integrity protection and a failed write can look successful.
+
+The `ROM` is required to set the `ROT_CREATOR_AUTH_STATE_WRITE_LOCK` CSR after
+checking and updating the key states. This locks write access to the partition
+until the next reset.
 
 ### Integrity Protection
 

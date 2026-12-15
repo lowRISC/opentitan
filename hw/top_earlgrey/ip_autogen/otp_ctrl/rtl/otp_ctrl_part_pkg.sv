@@ -178,7 +178,7 @@ package otp_ctrl_part_pkg;
       hw_digest:        1'b0,
       write_lock:       1'b0,
       read_lock:        1'b0,
-      integrity:        1'b1,
+      integrity:        1'b0,
       iskeymgr_creator: 1'b0,
       iskeymgr_owner:   1'b0,
       zeroizable:       1'b0,

@@ -273,6 +273,8 @@ class otp_ctrl_env_cov extends cip_base_env_cov #(.CFG_T(otp_ctrl_env_cfg));
                    binsof (partition.vendor_test) && binsof (err_code_vals.ecc_uncorr_err);
       ignore_bins vendor_test_ecc_ignore = binsof (partition.vendor_test) &&
                   binsof(err_code_vals) intersect {OtpMacroEccCorrError, OtpMacroEccUncorrError};
+      ignore_bins rot_creator_auth_state_ecc_ignore = binsof (partition.rot_creator_auth_state) &&
+                  binsof(err_code_vals) intersect {OtpMacroEccCorrError, OtpMacroEccUncorrError};
       ignore_bins life_cycle_ignore = binsof (partition.life_cycle) &&
                   binsof(err_code_vals) intersect {[OtpMacroError:OtpMacroWriteBlankError]};
     }
