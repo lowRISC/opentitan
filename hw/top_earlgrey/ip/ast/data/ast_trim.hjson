@@ -54,6 +54,8 @@
       fields: [
         { otp_word: 35, src_lsb: 7,  reg: 9,  dst_lsb: 4,  width: 8,  group: 18 }
         { otp_word: 35, src_lsb: 4,  reg: 9,  dst_lsb: 12, width: 3,  group: 18 }
+        { otp_word: 38, src_lsb: 0,  reg: 41, dst_lsb: 0,  width: 10, group: 24 }
+        { otp_word: 38, src_lsb: 12, reg: 41, dst_lsb: 12, width: 10, group: 24 }
       ]
     }
     {

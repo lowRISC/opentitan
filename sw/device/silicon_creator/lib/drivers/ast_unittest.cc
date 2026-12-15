@@ -153,8 +153,8 @@ class AstTrimApplyTest : public AstTest {
   static constexpr size_t kPatchWords = 7;
 
   /** The registers that rom_start.S writes, in index order. */
-  static constexpr std::array<uint32_t, 13> kTrimRegs{
-      0, 1, 2, 9, 10, 11, 15, 16, 19, 25, 26, 27, 29};
+  static constexpr std::array<uint32_t, 14> kTrimRegs{
+      0, 1, 2, 9, 10, 11, 15, 16, 19, 25, 26, 27, 29, 41};
 
   /** Address of AST REGAn. */
   static uint32_t Rega(uint32_t n) {
@@ -274,16 +274,19 @@ class AstTrimFieldsTest : public AstTrimApplyTest {
     ast_cfg_[32] = 0x00abcdef;
     ast_cfg_[33] = 0x00fedcba;
     ast_cfg_[35] = 0x00003ab0;
-    // Groups 7, 12, 13, 16 and 18 of the map. The patch entries do not use
-    // the group valid word.
-    ast_cfg_[AST_TRIM_GROUP_VALID_WORD] =
-        (1u << 7) | (1u << 12) | (1u << 13) | (1u << 16) | (1u << 18);
+    // REGA41[21:12] = 0x2aa and REGA41[9:0] = 0x155; the other bits of the
+    // word are not part of the map.
+    ast_cfg_[38] = 0xffeaad55;
+    // Groups 7, 12, 13, 16, 18 and 24 of the map. The patch entries do not
+    // use the group valid word.
+    ast_cfg_[AST_TRIM_GROUP_VALID_WORD] = (1u << 7) | (1u << 12) | (1u << 13) |
+                                          (1u << 16) | (1u << 18) | (1u << 24);
   }
 
   /** Register values with the fields above applied. */
   std::map<uint32_t, uint32_t> applied_ = {
       {0, 0xfe5a5bda},  {9, 0x6a6a375a},  {15, 0x5555556d}, {19, 0x49494af9},
-      {25, 0x48d159e3}, {26, 0x415e6f78}, {29, 0x47fedcba},
+      {25, 0x48d159e3}, {26, 0x415e6f78}, {29, 0x47fedcba}, {41, 0x002aa155},
   };
 };
 

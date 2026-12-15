@@ -34,7 +34,7 @@
 #define AST_TRIM_GROUP_VALID_WORD 36
 
 // Largest AST_CFG word index used by the map.
-#define AST_TRIM_MAX_OTP_WORD 37
+#define AST_TRIM_MAX_OTP_WORD 38
 
 // Word of CREATOR_SW_CFG_RESERVED, after the generic patch table, with the
 // settings of the SKU. It is written from the SKU OTP image and covered by
@@ -49,10 +49,12 @@
 
 // Fields written by rom_start.S before entropy_src is enabled, in order.
 // The fields of one register are adjacent within a phase.
-#define AST_TRIM_FIELD_COUNT 29
+#define AST_TRIM_FIELD_COUNT 31
 #define AST_TRIM_FIELDS \
   0x91c878c9, /* REGA9[11:4] = word 35[14:7], group 18 */ \
   0x909848c9, /* REGA9[14:12] = word 35[6:4], group 18 */ \
+  0xc24009a9, /* REGA41[9:0] = word 38[9:0], group 24 */ \
+  0xc258c9a9, /* REGA41[21:12] = word 38[21:12], group 24 */ \
   0x6086374f, /* REGA15[5:3] = word 29[5:3], group 12 */ \
   0x6080074f, /* REGA15[2:0] = word 29[2:0], group 12 */ \
   0x88930710, /* REGA16[11:9] = word 28[18:16], group 17 */ \
@@ -91,11 +93,11 @@
 #define AST_TRIM_PHASE_SETTLE_SHIFT 9
 #define AST_TRIM_PHASE_COUNT 5
 #define AST_TRIM_PHASES \
-  0x00000002, /* phase 0: up to field 2, 0 us */ \
-  0x004e2004, /* phase 1: up to field 4, 50 us */ \
-  0x032c8007, /* phase 2: up to field 7, 520 us */ \
-  0x009c4110, /* phase 3: up to field 16, 100 us, then jitter */ \
-  0x0000001d, /* phase 4: up to field 29, 0 us */
+  0x00000004, /* phase 0: up to field 4, 0 us */ \
+  0x004e2006, /* phase 1: up to field 6, 50 us */ \
+  0x032c8009, /* phase 2: up to field 9, 520 us */ \
+  0x009c4112, /* phase 3: up to field 18, 100 us, then jitter */ \
+  0x0000001f, /* phase 4: up to field 31, 0 us */
 
 // First phase written by the SRAM manufacturing programs, which run with
 // entropy_src enabled; the earlier phases are left to the ROM.
@@ -103,7 +105,7 @@
 
 // Registers written by the phases: bit n of LO / HI is REGAn / REGAn+32.
 #define AST_TRIM_REGS_LO 0x2e098e07
-#define AST_TRIM_REGS_HI 0x0
+#define AST_TRIM_REGS_HI 0x200
 
 // Wait after REGAL is written, in CPU cycles.
 #define AST_TRIM_FINAL_SETTLE_CYCLES 20000
