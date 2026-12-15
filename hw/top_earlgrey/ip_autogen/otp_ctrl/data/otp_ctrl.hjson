@@ -3027,6 +3027,28 @@
           },
         ]
       },
+      { name: "ROT_CREATOR_AUTH_STATE_WRITE_LOCK",
+        desc: '''
+              Runtime write lock for the ROT_CREATOR_AUTH_STATE partition.
+              ''',
+        swaccess: "rw0c",
+        hwaccess: "hro",
+        regwen:   "DIRECT_ACCESS_REGWEN",
+        tags:     [ // The value of this register can affect the write access of this
+                    // partition through the DAI. Excluding this register from writing can ensure
+                    // the partition remains writable.
+                    "excl:CsrNonInitTests:CsrExclWrite"],
+        fields: [
+          { bits:   "3:0",
+            mubi:   true,
+            desc: '''
+            Write access to the ROT_CREATOR_AUTH_STATE partition is only unlocked while this field is kMultiBitBool4True.
+            Any other value locks it, e.g. write kMultiBitBool4False.
+            '''
+            resval: true,
+          },
+        ]
+      },
 
       ///////////////////////
       // Integrity Digests //
