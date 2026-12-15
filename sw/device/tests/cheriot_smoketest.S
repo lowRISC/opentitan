@@ -13,12 +13,16 @@
  * The switch to CHERIoT follows the runtime switch sequence in the rv_core_ibex
  * documentation.
  *
+ * With `CHERIOT_NMI_TEST`, the CHERIoT image also takes an NMI through `mntcc`
+ * and returns from it with MNRET.
+ *
  * Emits a marker straight to UART0 and parks the core. Whatever booted it has
  * already configured UART0 for its own logging, so no driver setup is needed.
  */
 
 #include "sw/device/lib/base/csr_registers.h"
 #include "sw/device/lib/base/multibits_asm.h"
+#include "hw/top/aon_timer_regs.h"  // Generated.
 #include "hw/top/rv_core_ibex_regs.h"  // Generated.
 #include "hw/top/sram_ctrl_regs.h"  // Generated.
 #include "hw/top/top_memory.h" // Generated.
@@ -47,6 +51,24 @@
 
 // Bounds the wait for CHERIoT mode, far above the switch latency.
 #define SWITCH_POLL_LIMIT 0x1000
+
+#ifdef CHERIOT_NMI_TEST
+// Save area of the NMI handler, in main SRAM above the word the tag checks use.
+// The first two slots hold the capabilities the handler needs.
+#define NMI_SAVE_AREA_ADDR (TOP_SRAM_CTRL_MAIN_RAM_BASE_ADDR + 0x40)
+#define NMI_SAVE_AREA_SIZE 0x28
+#define NMI_SAVE_AON_TIMER 0x00
+#define NMI_SAVE_IBEX 0x08
+#define NMI_SAVE_T1 0x10
+#define NMI_SAVE_T2 0x18
+#define NMI_SAVE_MNCAUSE 0x20
+
+#define NMI_CAUSE_EXTERNAL 0x8000001f
+// Marks `mcause`, which an NMI must not write.
+#define NMI_MCAUSE_MARKER 0x15
+// Bounds the wait for the NMI, far above the watchdog latency.
+#define NMI_POLL_LIMIT 0x10000
+#endif
 
 #define SRAM_CTRL_STATUS_ERRORS                                            \
   ((1 << SRAM_CTRL_STATUS_BUS_INTEG_ERROR_BIT) |                           \
@@ -77,12 +99,14 @@
  *   CTRAP <mcause>    entered in CHERIoT mode - the switch worked, something
  *                     after it faulted
  *
- * telling the two apart by MISA.E.
+ * telling the two apart by MISA.E. For an NMI, the value is `mncause`.
  *
  * `mtvec` is set before the switch, while a plain `csrw` to it is still legal.
  * RV32 mode vectors (exceptions at the base, NMIs at base + 0x7C). Until `mtcc`
- * is set up after the switch, CHERIoT mode enters every trap at the `mtvec`
- * base, so the body checks the mode. `mtcc` then points at the CHERIoT part.
+ * is set up after the switch, CHERIoT mode enters every trap but NMIs at the
+ * `mtvec` base, so the body checks the mode. `mtcc` then points at the CHERIoT
+ * part, and so does `mntcc` for NMIs. Before that, `mntcc` has address 0, where
+ * the first fetch of an NMI faults and traps to the `mtvec` base.
  *
  * NMIs cannot be masked, so the mode can also change while the RV32 path runs.
  * Its stores then fault before any bus access and the trap re-enters in
@@ -146,8 +170,14 @@ _trap_handler_cheriot:
   addi t2, x0, ' '
   sw   t2, UART_WDATA_REG_OFFSET(t1)
 
-  // `mcause` as eight hex digits, most significant first.
+  // `mcause` as eight hex digits, most significant first. `mnstatus.NMIE` is
+  // clear in an NMI, which reports `mncause` instead.
   csrr s0, mcause
+  csrr a0, CSR_REG_MNSTATUS
+  andi a0, a0, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
+  bnez a0, .L_trap_cause
+  csrr s0, CSR_REG_MNCAUSE
+.L_trap_cause:
   addi s1, x0, 8
 .L_trap_nibble:
   srli a0, s0, 28
@@ -206,6 +236,10 @@ _ottf_start:
   // No interrupts until the end. The handler above takes NMIs in either mode.
   csrci mstatus, MSTATUS_MIE
   csrw  mie, x0
+
+  // Disable the external NMI sources, as `mntcc` is only set up after the
+  // switch. This has no effect if `NMI_ENABLE` is locked.
+  sw   x0, RV_CORE_IBEX_NMI_ENABLE_REG_OFFSET(s1)
 
 #if CHERIOT_MODE
   // Zero the capability tags and the revocation bitmap. Nothing before this
@@ -281,9 +315,11 @@ _ottf_start:
 .L_switched:
   csrw CSR_REG_CPUCTRL, a1
 
-  // Set up `mtcc` before anything that can trap.
+  // Set up `mtcc` and `mntcc` before anything that can trap. Every trap is
+  // fatal here, so NMIs share the entry point and need no `mnscratchc`.
   cllc      ct0, _trap_handler_cheriot
   cspecialw mtcc, ct0
+  cspecialw CHERIOT_SCR_MNTCC, ct0
 #endif
   .option pop
 
@@ -394,6 +430,58 @@ _ottf_start:
   addi a3, a3, -1
   bnez a3, .L_lock_check
 
+#ifdef CHERIOT_NMI_TEST
+  // Take a watchdog bark NMI and resume from it. The NMI handler gets its own
+  // entry point in `mntcc` and a save area in `mnscratchc`, which also holds
+  // the capabilities it needs.
+  cspecialr ct1, mtdc
+  li        t2, NMI_SAVE_AREA_ADDR
+  csetaddr  ca2, ct1, t2
+  csetboundsimm ca2, ca2, NMI_SAVE_AREA_SIZE
+  li        t2, TOP_AON_TIMER_BASE_ADDR
+  csetaddr  ca3, ct1, t2
+  csetboundsimm ca3, ca3, TOP_AON_TIMER_SIZE_BYTES
+  csc       ca3, NMI_SAVE_AON_TIMER(ca2)
+  csc       cs1, NMI_SAVE_IBEX(ca2)
+  csw       x0, NMI_SAVE_MNCAUSE(ca2)
+  cspecialw CHERIOT_SCR_MNSCRATCHC, ca2
+  cllc      ct0, _nmi_handler_cheriot
+  cspecialw CHERIOT_SCR_MNTCC, ct0
+
+  li   t0, NMI_MCAUSE_MARKER
+  csrw mcause, t0
+
+  // Bark right away and never bite.
+  li   t0, (1 << RV_CORE_IBEX_NMI_ENABLE_WDOG_EN_BIT)
+  csw  t0, RV_CORE_IBEX_NMI_ENABLE_REG_OFFSET(cs1)
+  li   t0, 1
+  csw  t0, AON_TIMER_WDOG_BARK_THOLD_REG_OFFSET(ca3)
+  li   t0, -1
+  csw  t0, AON_TIMER_WDOG_BITE_THOLD_REG_OFFSET(ca3)
+  li   t0, (1 << AON_TIMER_WDOG_CTRL_ENABLE_BIT)
+  csw  t0, AON_TIMER_WDOG_CTRL_REG_OFFSET(ca3)
+
+  // The handler stores `mncause` to the save area.
+  li   a4, NMI_POLL_LIMIT
+.L_nmi_wait:
+  clw  t0, NMI_SAVE_MNCAUSE(ca2)
+  bnez t0, .L_nmi_taken
+  addi a4, a4, -1
+  bnez a4, .L_nmi_wait
+  j    _fail_nmi
+.L_nmi_taken:
+  li   t2, NMI_CAUSE_EXTERNAL
+  bne  t0, t2, _fail_nmi
+
+  // The NMI did not write `mcause`, and MNRET set `mnstatus.NMIE` again.
+  csrr t0, mcause
+  li   t2, NMI_MCAUSE_MARKER
+  bne  t0, t2, _fail_nmi
+  csrr t0, CSR_REG_MNSTATUS
+  andi t0, t0, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
+  beqz t0, _fail_nmi
+#endif
+
   // Walk the null-terminated marker string.
 #if CHERIOT_MODE
   cllc     ca2, kPassMsg
@@ -448,6 +536,7 @@ _ottf_start:
  *   T    the tag memory was not clear after its initialization
  *   C    a stored capability did not load back unchanged
  *   K    a main SRAM key renewal changed a stored capability after the lock
+ *   N    no NMI was taken, or its cause or the CSR state after it was wrong
  *
  * `s0` holds an integer address before the switch and a capability after it,
  * and the stores here encode identically either way, so one reporter serves
@@ -484,6 +573,9 @@ _fail_tag_store:
 _fail_sram_ctrl_lock:
   addi a0, x0, 'K'
   j    _fail
+_fail_nmi:
+  addi a0, x0, 'N'
+  j    _fail
 
   .type _fail, @function
 _fail:
@@ -511,6 +603,42 @@ _fail:
   wfi
   j    .L_fail_park
   .size _fail, . - _fail
+
+#ifdef CHERIOT_NMI_TEST
+// -----------------------------------------------------------------------------
+
+/**
+ * NMI handler of the NMI test, entered through `mntcc` in CHERIoT mode.
+ *
+ * It returns to the interrupted code, so it saves the registers it uses, to the
+ * save area that `mnscratchc` points to and not to the stack of that code.
+ */
+  .balign 4
+  .type _nmi_handler_cheriot, @function
+_nmi_handler_cheriot:
+  cspecialrw ct0, CHERIOT_SCR_MNSCRATCHC, ct0
+  csc   ct1, NMI_SAVE_T1(ct0)
+  csc   ct2, NMI_SAVE_T2(ct0)
+
+  // Stop the watchdog and clear the bark, which holds the NMI.
+  clc   ct1, NMI_SAVE_AON_TIMER(ct0)
+  csw   x0, AON_TIMER_WDOG_CTRL_REG_OFFSET(ct1)
+  li    t2, (1 << AON_TIMER_INTR_STATE_WDOG_TIMER_BARK_BIT)
+  csw   t2, AON_TIMER_INTR_STATE_REG_OFFSET(ct1)
+  clc   ct1, NMI_SAVE_IBEX(ct0)
+  li    t2, (1 << RV_CORE_IBEX_NMI_STATE_WDOG_BIT)
+  csw   t2, RV_CORE_IBEX_NMI_STATE_REG_OFFSET(ct1)
+
+  // Report the cause to the test.
+  csrr  t2, CSR_REG_MNCAUSE
+  csw   t2, NMI_SAVE_MNCAUSE(ct0)
+
+  clc   ct2, NMI_SAVE_T2(ct0)
+  clc   ct1, NMI_SAVE_T1(ct0)
+  cspecialrw ct0, CHERIOT_SCR_MNSCRATCHC, ct0
+  MNRET
+  .size _nmi_handler_cheriot, . - _nmi_handler_cheriot
+#endif
 
   .section .rodata, "a", @progbits
   .balign 4

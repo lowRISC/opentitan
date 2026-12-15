@@ -456,7 +456,8 @@ class chip_sw_rv_core_ibex_lockstep_glitch_vseq extends chip_sw_base_vseq;
           "irq_external_i": make_core_irq_ready(11, glitch_lockstep_core);
           "irq_fast_i": make_core_irq_ready(16 + bit_idx, glitch_lockstep_core);
           // For the non-maskable (nm) IRQ and the debug request, there is nothing to wait for
-          // because the core always handles them.
+          // because the core always handles them. For the NMI, this relies on the boot code
+          // having set `mnstatus.NMIE`.
           "irq_nm_i",
           "debug_req_i": ;
           // When the signal is not covered by this case statement, we cannot know whether the

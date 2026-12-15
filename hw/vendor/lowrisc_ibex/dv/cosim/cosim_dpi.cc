@@ -39,6 +39,13 @@ void riscv_cosim_set_nmi_int(Cosim *cosim, svBit nmi_int) {
 
   cosim->set_nmi_int(nmi_int);
 }
+
+void riscv_cosim_set_nmip(Cosim *cosim, svBit nmip) {
+  assert(cosim);
+
+  cosim->set_nmip(nmip);
+}
+
 void riscv_cosim_set_debug_req(Cosim *cosim, svBit debug_req) {
   assert(cosim);
 
@@ -68,7 +75,7 @@ void riscv_cosim_set_ic_scr_key_valid(Cosim *cosim, svBit valid) {
 void riscv_cosim_notify_dside_access(Cosim *cosim, svBit store,
                                      svBitVecVal *addr, svBitVecVal *data,
                                      svBitVecVal *be, svBit error,
-                                     svBit misaligned_first,
+                                     svBit intg_error, svBit misaligned_first,
                                      svBit misaligned_second,
                                      svBit misaligned_first_saw_error,
                                      svBit m_mode_access) {
@@ -80,6 +87,7 @@ void riscv_cosim_notify_dside_access(Cosim *cosim, svBit store,
       .addr = addr[0],
       .be = be[0],
       .error = error != 0,
+      .intg_error = intg_error != 0,
       .misaligned_first = misaligned_first != 0,
       .misaligned_second = misaligned_second != 0,
       .misaligned_first_saw_error = misaligned_first_saw_error != 0,

@@ -65,11 +65,8 @@ static const char *exc_frame[] = {
     " s11", "  t3", "  t4", "  t5", "  t6", "msts",
 };
 
-void ottf_generic_fault_print(uint32_t *exc_info, const char *reason,
-                              uint32_t mcause) {
+static void exc_frame_print(uint32_t *exc_info) {
   enum { kExcWords = 30 };
-  uint32_t mepc = ibex_mepc_read();
-  uint32_t mtval = ibex_mtval_read();
   if (exc_info) {
     base_printf("===== Exception Frame @ %08x =====", exc_info);
     for (size_t i = 0; i < kExcWords; ++i) {
@@ -101,8 +98,13 @@ void ottf_generic_fault_print(uint32_t *exc_info, const char *reason,
       }
     }
   }
-  LOG_ERROR("FAULT: %s. MCAUSE=%08x MEPC=%08x MTVAL=%08x", reason, mcause, mepc,
-            mtval);
+}
+
+void ottf_generic_fault_print(uint32_t *exc_info, const char *reason,
+                              uint32_t mcause) {
+  exc_frame_print(exc_info);
+  LOG_ERROR("FAULT: %s. MCAUSE=%08x MEPC=%08x MTVAL=%08x", reason, mcause,
+            ibex_mepc_read(), ibex_mtval_read());
 }
 
 static void generic_fault_handler(uint32_t *exc_info) {
@@ -231,7 +233,9 @@ void ottf_external_isr(uint32_t *exc_info) {
 }
 
 static void generic_internal_irq_handler(uint32_t *exc_info) {
-  ottf_generic_fault_print(exc_info, "Internal IRQ", ibex_mcause_read());
+  exc_frame_print(exc_info);
+  LOG_ERROR("FAULT: Internal IRQ. MNCAUSE=%08x MNEPC=%08x MNVAL=%08x",
+            ibex_mncause_read(), ibex_mnepc_read(), ibex_mnval_read());
   abort();
 }
 
@@ -254,8 +258,8 @@ void ottf_load_integrity_error_handler(uint32_t *exc_info);
 
 OT_WEAK
 void ottf_internal_isr(uint32_t *exc_info) {
-  uint32_t mcause = ibex_mcause_read();
-  switch ((ibex_internal_irq_t)(mcause)) {
+  uint32_t mncause = ibex_mncause_read();
+  switch ((ibex_internal_irq_t)(mncause)) {
     case kIbexInternalIrqLoadInteg:
       ottf_load_integrity_error_handler(exc_info);
       break;

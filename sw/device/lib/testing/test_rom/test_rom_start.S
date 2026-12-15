@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/lib/base/csr_registers.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/multibits_asm.h"
 #include "hw/top/ast_regs.h"
@@ -96,6 +97,9 @@ _test_rom_interrupt_vector:
   .global _reset_start
   .type _reset_start, @function
 _reset_start:
+
+  // No interrupt is taken until `mnstatus.NMIE` is set.
+  csrsi mnstatus, (1 << CSR_REG_MNSTATUS_NMIE_BIT)
 
   // Set up the global pointer. This requires that we disable linker relaxations
   // (or it will be relaxed to `mv gp, gp`).

@@ -109,6 +109,63 @@ class ibex_asm_program_gen extends riscv_asm_program_gen;
     instr_stream.push_back("_start:");
   endfunction
 
+  // Ibex takes NMIs as resumable NMIs (Smrnmi). No interrupt is taken until mnstatus.NMIE is set.
+  virtual function void trap_vector_init(int hart);
+    string instr[$];
+    super.trap_vector_init(hart);
+    instr = {$sformatf("csrsi 0x%0x, 0x8 # MNSTATUS.NMIE", MNSTATUS)};
+    gen_section(get_label("nmi_init", hart), instr);
+  endfunction
+
+  // The NMI is the last interrupt of the vector table. It gets its own handler, as an NMI writes
+  // the Smrnmi CSRs instead of the regular trap CSRs and must return with MNRET.
+  virtual function void gen_interrupt_vector_table(int              hart,
+                                                   string           mode,
+                                                   privileged_reg_t status,
+                                                   privileged_reg_t cause,
+                                                   privileged_reg_t ie,
+                                                   privileged_reg_t ip,
+                                                   privileged_reg_t scratch,
+                                                   ref string       instr[$]);
+    string nmi_vector = $sformatf("j %0s%0smode_intr_vector_%0d", hart_prefix(hart), mode,
+                                  max_interrupt_vector_num - 1);
+    super.gen_interrupt_vector_table(hart, mode, status, cause, ie, ip, scratch, instr);
+    foreach (instr[i]) begin
+      if (instr[i] == nmi_vector) begin
+        instr[i] = $sformatf("j %0snmi_handler", hart_prefix(hart));
+      end
+    end
+    gen_nmi_handler(hart);
+  endfunction
+
+  // Like the regular interrupt handler, but reports and returns through the Smrnmi CSRs
+  virtual function void gen_nmi_handler(int hart);
+    string instr[$];
+    push_gpr_to_kernel_stack(MNSTATUS, MNSCRATCH, cfg.mstatus_mprv, cfg.sp, cfg.tp, instr);
+    gen_signature_handshake(.instr(instr), .signature_type(CORE_STATUS),
+                            .core_status(HANDLING_IRQ));
+    instr = {instr,
+             $sformatf("csrr x%0d, 0x%0x # MNCAUSE", cfg.gpr[0], MNCAUSE),
+             // Terminate the test if mncause[31] is not set (not an interrupt)
+             $sformatf("srli x%0d, x%0d, 0x%0x", cfg.gpr[0], cfg.gpr[0], XLEN-1),
+             $sformatf("beqz x%0d, 1f", cfg.gpr[0])};
+    gen_signature_handshake(.instr(instr), .signature_type(WRITE_CSR), .csr(MNSTATUS));
+    gen_signature_handshake(.instr(instr), .signature_type(WRITE_CSR), .csr(MNCAUSE));
+    // Read back the remaining NMI CSRs, they are checked against the co-simulation
+    instr = {instr,
+             $sformatf("csrr x%0d, 0x%0x # MNEPC", cfg.gpr[0], MNEPC),
+             $sformatf("csrr x%0d, 0x%0x # MNVAL", cfg.gpr[0], MNVAL)};
+    gen_signature_handshake(.instr(instr), .signature_type(CORE_STATUS),
+                            .core_status(FINISHED_IRQ));
+    pop_gpr_from_kernel_stack(MNSTATUS, MNSCRATCH, cfg.mstatus_mprv, cfg.sp, cfg.tp, instr);
+    instr = {instr,
+             // MNRET, given by its encoding as older assemblers do not know it
+             ".4byte 0x70200073 # mnret",
+             $sformatf("1: la x%0d, test_done", cfg.scratch_reg),
+             $sformatf("jalr x0, x%0d, 0", cfg.scratch_reg)};
+    gen_section(get_label("nmi_handler", hart), instr);
+  endfunction
+
   virtual function void init_custom_csr(ref string instr[$]);
     // Write 1 to cpuctrl.icache_enable to enable Icache during simulation
     instr.push_back("csrwi 0x7c0, 1");

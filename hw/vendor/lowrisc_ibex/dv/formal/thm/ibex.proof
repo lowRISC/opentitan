@@ -16,7 +16,7 @@ lemma ibex
   PCBit0: have (`ID.instr_valid_i -> ~`CR.pc_id[0])
   MEPCBit0: have (~`CSR.mepc_q[0])
   MtvecLow: have (pre_mtvec[7:0] == 8'h01)
-  NmiMode: have (~`IDC.nmi_mode_q)
+  NmiMode: have (~`IDC.irq_nm)
   EBreakIntoDebug: have (~`IDC.ebreak_into_debug)
   NoEnterDebugMode: have (~`IDC.enter_debug_mode)
   IfBusErr: have (`IF.if_id_pipe_reg_we |-> ~`IF.if_instr_bus_err)

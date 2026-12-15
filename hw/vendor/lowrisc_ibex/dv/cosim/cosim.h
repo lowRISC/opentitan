@@ -23,6 +23,9 @@ struct DSideAccessInfo {
   // set if an error response to the transaction is seen.
   bool error;
 
+  // set if the response to the transaction failed its integrity check.
+  bool intg_error;
+
   // `misaligned_first` and `misaligned_second` are set when the transaction is
   // generated for a misaligned store or load instruction.  `misaligned_first`
   // is true when the transaction is for the lower half and `misaligned_second`
@@ -99,10 +102,12 @@ class Cosim {
 
   // Set the state of the NMI (non-maskable interrupt) line.
   //
-  // The NMI signal is a level triggered interrupt. When the NMI is taken the
-  // CPU ignores the NMI line until an `mret` instruction is executed. If the
-  // NMI is high following the `mret` (regardless of whether it has been low or
-  // not whilst the first NMI is being handled) a new NMI is taken.
+  // The NMI signal is a level triggered interrupt. It is taken as a resumable
+  // NMI (Smrnmi) when `mnstatus.NMIE` is set. Taking it clears NMIE, so the
+  // CPU ignores the NMI line until NMIE is set again by an `mnret`
+  // instruction. If the NMI is high following the `mnret` (regardless of
+  // whether it has been low or not whilst the first NMI is being handled) a new
+  // NMI is taken.
   //
   // When an NMI is due to be taken that will occur at the next call of `step`.
   virtual void set_nmi(bool nmi) = 0;
@@ -110,8 +115,12 @@ class Cosim {
   // Set the state of the internal NMI (non-maskable interrupt) line.
   // Behaviour wise this is almost as same as external NMI case explained at
   // set_nmi method. Difference is that this one is a response from Ibex rather
-  // than an input.
+  // than an input. It is raised by dside integrity errors, and the NMI entry
+  // writes the address of the error to the mnval CSR.
   virtual void set_nmi_int(bool nmi_int) = 0;
+
+  // Set the value of dcsr.nmip the next instruction executed observes.
+  virtual void set_nmip(bool nmip) = 0;
 
   // Set the debug request.
   //
