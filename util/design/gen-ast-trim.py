@@ -29,8 +29,6 @@ MAX_REGS = 64
 # the largest word index against the size of CREATOR_SW_CFG_AST_CFG.
 MAX_OTP_WORDS = 64
 MAX_GROUPS = 32
-# `andi` takes a 12-bit sign-extended immediate.
-MAX_ASM_MASK = 0x7ff
 # A phase entry holds the index of its end in 8 bits and its wait in the
 # bits above PHASE_SETTLE_SHIFT.
 MAX_FIELDS = 255
@@ -112,10 +110,11 @@ HEADER_TPL = """\
 // Largest AST_CFG word index used by the map.
 #define AST_TRIM_MAX_OTP_WORD {max_otp_word}
 
-// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field selects
-// it if its group is valid (0 for kMultiBitBool4False, any other value for
-// kMultiBitBool4True), otherwise the default value (multi-bit boolean).
-// Without AST_INIT_EN it is kMultiBitBool4False.
+// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field, a
+// multi-bit boolean, selects it if its group is valid (kMultiBitBool4True for
+// kMultiBitBool4True, any other value for kMultiBitBool4False), otherwise the
+// default value (multi-bit boolean). Without AST_INIT_EN it is
+// kMultiBitBool4False.
 #define AST_TRIM_RNG_FIPS_DEFAULT {rng_default}
 #define AST_TRIM_RNG_FIPS_OTP_WORD {rng_word}
 #define AST_TRIM_RNG_FIPS_SRC_LSB {rng_src}
@@ -509,8 +508,8 @@ def generate(cfg: dict) -> str:
     rng = cfg["rng_fips"]
     rng_check = dict(rng, reg=0, dst_lsb=0)
     _check_field(rng_check, "rng_fips")
-    if _field_mask(rng["width"]) > MAX_ASM_MASK:
-        raise MapError("rng_fips: too wide for rom_start.S")
+    if rng["width"] != 4:
+        raise MapError("rng_fips: width must be 4 (a multi-bit boolean)")
 
     # Phases.
     jitter_after = cfg["jitter_after_phase"]

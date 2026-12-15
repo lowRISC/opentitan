@@ -36,10 +36,11 @@
 // Largest AST_CFG word index used by the map.
 #define AST_TRIM_MAX_OTP_WORD 37
 
-// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field selects
-// it if its group is valid (0 for kMultiBitBool4False, any other value for
-// kMultiBitBool4True), otherwise the default value (multi-bit boolean).
-// Without AST_INIT_EN it is kMultiBitBool4False.
+// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field, a
+// multi-bit boolean, selects it if its group is valid (kMultiBitBool4True for
+// kMultiBitBool4True, any other value for kMultiBitBool4False), otherwise the
+// default value (multi-bit boolean). Without AST_INIT_EN it is
+// kMultiBitBool4False.
 #define AST_TRIM_RNG_FIPS_DEFAULT 0x9
 #define AST_TRIM_RNG_FIPS_OTP_WORD 35
 #define AST_TRIM_RNG_FIPS_SRC_LSB 0

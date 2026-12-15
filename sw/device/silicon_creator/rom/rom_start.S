@@ -529,8 +529,9 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // - AST_INIT_EN not kMultiBitBool4True: kMultiBitBool4False, as without the
   //   AST configuration.
   // - Otherwise, if group AST_TRIM_RNG_FIPS_GROUP is valid in the group valid
-  //   word, the AST_TRIM_RNG_FIPS_* field of AST_CFG selects the value: 0
-  //   selects kMultiBitBool4False, any other value kMultiBitBool4True.
+  //   word, the AST_TRIM_RNG_FIPS_* field of AST_CFG selects the value:
+  //   kMultiBitBool4True selects kMultiBitBool4True, any other value
+  //   kMultiBitBool4False.
   // - Otherwise AST_TRIM_RNG_FIPS_DEFAULT from the AST configuration map.
   // The selection is computed without branches so the coverage marks are
   // unchanged; t1 ends up as the mask that flips the RNG_FIPS field from
@@ -559,8 +560,9 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   lw   t3, (AST_TRIM_RNG_FIPS_OTP_WORD * 4)(a1)
   srli t3, t3, AST_TRIM_RNG_FIPS_SRC_LSB
   andi t3, t3, AST_TRIM_RNG_FIPS_MASK
-  snez t3, t3
-  // t3: 1 if the group is valid and the field is not 0.
+  xori t3, t3, MULTIBIT_ASM_BOOL4_TRUE
+  seqz t3, t3
+  // t3: 1 if the group is valid and the field is kMultiBitBool4True.
   and  t3, t3, t2
 #if AST_TRIM_RNG_FIPS_DEFAULT == MULTIBIT_ASM_BOOL4_TRUE
   // Or the group is not valid and the default is kMultiBitBool4True.
