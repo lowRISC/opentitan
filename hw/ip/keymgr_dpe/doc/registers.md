@@ -947,6 +947,7 @@ Enforce the software binding value as the only advance input message until the n
 - Offset: `0x144`
 - Reset default: `0x9`
 - Reset mask: `0xf`
+- Register enable: [`CFG_REGWEN`](#cfg_regwen)
 
 ### Fields
 
@@ -968,6 +969,7 @@ An advance operation from a parent whose boot stage consumes hw binding values
 `CONTROL_SHADOWED.SW_BINDING_ONLY` set will fail with an `invalid_op` error without
 updating the destination slot.
 Advance operations from later boot stages are not affected.
+This register is gated by `CFG_REGWEN` thus not modifiable during an ongoing operation.
 
 Every encoding except `kMultiBitBool4False` will be treated as locked.
 

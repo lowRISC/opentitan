@@ -1684,6 +1684,7 @@
       desc: "Enforce the software binding value as the only advance input message until the next reset",
       swaccess: "rw1s",
       hwaccess: "hro",
+      regwen: "CFG_REGWEN",
       fields: [
         { bits: "3:0",
           name: "ENFORCE",
@@ -1698,6 +1699,7 @@
           `CONTROL_SHADOWED.SW_BINDING_ONLY` set will fail with an `invalid_op` error without
           updating the destination slot.
           Advance operations from later boot stages are not affected.
+          This register is gated by `CFG_REGWEN` thus not modifiable during an ongoing operation.
 
           Every encoding except `kMultiBitBool4False` will be treated as locked.
           '''
