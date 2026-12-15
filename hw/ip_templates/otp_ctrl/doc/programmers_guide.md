@@ -25,11 +25,15 @@ If this functionality is not needed, it is recommended to lock down the trigger 
 
 Later on during the boot process, SW may also choose to block read access to the SW managed partitions via the associated partition lock registers, e.g. [`CREATOR_SW_CFG_READ_LOCK`](registers.md#creator_sw_cfg_read_lock) or [`OWNER_SW_CFG_READ_LOCK`](registers.md#owner_sw_cfg_read_lock).
 
+Some SW partitions are write locked by a `<PARTITION>_WRITE_LOCK` register instead of a digest.
+SW cannot unlock the partition again, the lock is only released by the next reset.
+
 ### Reset Considerations
 
 It is important to note that values in OTP **can be corrupted** if a reset occurs during a programming operation.
-This should be of minor concern for SW, however, since all partitions except for the LIFE_CYCLE partition are being provisioned in secure and controlled environments, and not in the field.
-The LIFE_CYCLE partition is the only partition that is modified in the field - but that partition is entirely owned by the life cycle controller and not by SW.
+This should be of minor concern for SW, however, since most partitions are being provisioned in secure and controlled environments, and not in the field.
+The exceptions are the LIFE_CYCLE partition, which is entirely owned by the life cycle controller and not by SW, and the partitions with a `<PARTITION>_WRITE_LOCK` register, which SW may update in the field.
+SW must read back the affected words of the latter after an update and check them again.
 
 ### Programming Already Programmed Regions
 
@@ -159,7 +163,8 @@ If the zeroization is part of a life-cycle state transition, then the reset shou
 ### Software Integrity Handling
 
 As opposed to buffered partitions, the digest and integrity handling of unbuffered partitions is entirely up to software.
-The only hardware-assisted feature in unbuffered partitions is the digest lock, which locks write access to an unbuffered partition once a nonzero value has been programmed to the 64bit digest location.
+The only hardware-assisted feature for the digest is the digest lock, which locks write access to an unbuffered partition once a nonzero value has been programmed to the 64bit digest location.
+Partitions with a `<PARTITION>_WRITE_LOCK` register have no digest and are locked via that register instead.
 
 In a similar vein, it should be noted that the system-wide bus-integrity metadata does not travel alongside the data end-to-end in the OTP controller (i.e., the  bus-integrity metadata bits are not stored into the OTP memory array).
 This means that data written to and read from the OTP macro is not protected by the bus integrity feature at all stages.
@@ -203,7 +208,7 @@ It is important that SW ensures that each word is only written once, since this 
 
 The table below provides a detailed overview of the items stored in the OTP partitions.
 Some of the items that are buffered in registers is readable via memory mapped CSRs, and these CSRs are linked in the table below.
-Items that are not linked can only be accessed via the direct programming interface (if the partition is not locked via the corresponding digest).
+Items that are not linked can only be accessed via the direct programming interface (if the partition is not locked).
 It should be noted that all unbuffered partitions (e.g. CREATOR_SW_CFG and OWNER_SW_CFG) are accessible through a memory mapped window, and content of these partitions is not buffered.
 Hence, a read access to the window will take in the order of 10-20 cycles until the read returns.
 Any other window read returns a bus error without changing any status or error register.

@@ -29,7 +29,8 @@ Within each logical partition, there are specific enforceable properties
   - Some partitions can be locked statically (by computing and storing an associated digest in OTP), others can be read locked at runtime via CSRs.
 - Write lockability
   - This controls whether a partition is locked and prevented from future updates.
-  - A locked partition is stored alongside a digest to be used later for integrity verification.
+  - Most partitions are locked permanently by storing a digest alongside the data, which is used later for integrity verification.
+  - Some SW partitions have no digest and are instead write-locked via CSRs so that they remain updatable in the field until locked by SW.
 - Integrity Verification
   - Once a partition is write-locked by calculating and writing a non-zero [digest](#locking-a-partition) to it, it can undergo periodic verification (time-scale configurable by software).
 This verification takes two forms, partition integrity checks, and storage consistency checks.
@@ -87,6 +88,9 @@ If the partition is secret, software is in addition no longer able to read its c
 In hardware partitions, the digest itself is **ALWAYS** readable.
 In partitions where read access is controlled by a READ_LOCK CSR the digest is only readable if that CSR is set.
 This gives software an opportunity to confirm that the locking operation has proceeded correctly, and if not, scrap the part immediately.
+
+Partitions with a WRITE_LOCK CSR have no digest and cannot be locked permanently.
+Write access to them is locked via that CSR until the next reset.
 
 Calculation of the integrity digest depends on whether the partition requires periodic background verification.
 
@@ -326,7 +330,7 @@ The corresponding controller FSMs are explained in more detail below.
 As shown above, the unbuffered partition module has a relatively simple controller FSM that first, if the partition is configured as zeroizable, reads out the zeroization marker.
 It then proceeds to reading out the digest value (if available and without ECC checks if zeroized) of the partition upon initialization, and then basically waits for TL-UL read transactions to its corresponding window in the CSR space.
 
-Write access through the DAI will be locked in case the digest is set to a non-zero value.
+Write access through the DAI will be locked in case the digest is set to a non-zero value or for partitions with a write lock CSR.
 Also, read access through the DAI and the CSR window can be locked at runtime via a CSR.
 Read transactions through the CSR window will error out if they are out of bounds, or if read access is locked.
 

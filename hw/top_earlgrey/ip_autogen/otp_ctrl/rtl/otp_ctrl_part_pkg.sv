@@ -380,8 +380,7 @@ package otp_ctrl_part_pkg;
     unused_sigs = ^reg2hw;
     // Default (this will be overridden by partition-internal settings).
     part_access_pre = {{32'(2*NumPart)}{prim_mubi_pkg::MuBi8False}};
-    // Note: these could be made a MuBi CSRs in the future.
-    // The main thing that is missing right now is proper support for W0C.
+    // Note: the read lock CSRs could be made MuBi CSRs in the future, like the write lock CSRs.
     // VENDOR_TEST
     if (!reg2hw.vendor_test_read_lock) begin
       part_access_pre[VendorTestIdx].read_lock = prim_mubi_pkg::MuBi8True;
