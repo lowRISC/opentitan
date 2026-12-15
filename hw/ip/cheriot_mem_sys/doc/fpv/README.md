@@ -1,7 +1,7 @@
 # CHERIoT memory subsystem FPV plan
 
 This plan covers block-level formal property verification (FPV) of the [CHERIoT memory subsystem](../theory_of_operation.md) in Earl Grey.
-The requirements state the expected behavior, and the testplan maps them to checks.
+The [requirements](requirements.md) state the expected behavior, and the testplan maps them to checks.
 
 ## Verification boundary
 
@@ -13,13 +13,13 @@ The checks also observe interfaces between submodules.
 
 | Interface | Environment | Subsystem behavior checked |
 |---|---|---|
-| Core data and tag sideband | [Ibex load-store unit](../../../../vendor/lowrisc_ibex/doc/03_reference/load_store_unit.rst) | Tag filter forwarding, lookups and tags returned to the core. |
-| Core and revocation engine host ports | `xbar_main` | Core accesses, capability stores to the NVM and revocation engine reads. |
-| Core TRVK port and software bitmap window | Ibex TRVK filter and software | Bitmap access and refusal of illegal requests. |
-| Register port | Software | Register access and errors and sweep configuration. |
-| Meta SRAM port | `sram_ctrl_meta` | Arbitration and response routing and tag updates. |
-| Alert pairs and sweep interrupt | Alert handler and interrupt controller | Alert signaling and the sweep completion interrupt. |
-| CHERIoT mode enables | [Write-once mode switch](../../../../top_earlgrey/ip_autogen/rv_core_ibex/doc/theory_of_operation.md#execution-mode-switch) | Requests before and after the mode switch. |
+| Core data and tag sideband | [Ibex load-store unit](../../../../vendor/lowrisc_ibex/doc/03_reference/load_store_unit.rst) | [Tag filter](requirements.md#tag-filter-requirements) forwarding, lookups and tags returned to the core. |
+| Core and revocation engine host ports | `xbar_main` | Core accesses, [capability stores to the NVM](requirements.md#nvm-capability-store-wtrc-requirements) and [revocation engine reads](requirements.md#the-sweep-reads). |
+| Core TRVK port and software bitmap window | Ibex TRVK filter and software | [Bitmap access](requirements.md#legal-requests) and [refusal of illegal requests](requirements.md#refused-requests). |
+| Register port | Software | [Register access and errors](requirements.md#register-block-and-bus-requirements) and [sweep configuration](requirements.md#sweep-configuration-register-requirements). |
+| Meta SRAM port | `sram_ctrl_meta` | [Arbitration and response routing](requirements.md#meta-sram-access-requirements) and [tag updates](requirements.md#the-write-back). |
+| Alert pairs and sweep interrupt | Alert handler and interrupt controller | [Alert signaling](requirements.md#alert-requirements) and the [sweep completion interrupt](requirements.md#the-interrupt). |
+| CHERIoT mode enables | [Write-once mode switch](../../../../top_earlgrey/ip_autogen/rv_core_ibex/doc/theory_of_operation.md#execution-mode-switch) | [Requests before and after the mode switch](requirements.md#enable-and-mode-switch-requirements). |
 
 ## Verification scope
 
@@ -27,17 +27,17 @@ The checks also observe interfaces between submodules.
 
 | Feature requirements | Testpoints |
 |---|---|
-| Enable and mode switch | `ena_mode` |
-| Tag filter | `tf_forward`, `tf_lookup`, `tf_tag`, `tf_join` |
-| Capability stores to the NVM (WTRC) | `wtrc_store`, `wtrc_faults` |
-| Tag arbiter | `arb_forward`, `arb_return` |
-| RMW filter | `rmw_read`, `rmw_write`, `rmw_integrity` |
-| Meta SRAM access | `meta_access`, `meta_path`, `meta_integrity` |
-| Sweep configuration registers | `swp_regs`, `swp_shadow` |
-| Revocation engine | `tbre_start`, `tbre_done`, `tbre_sweep`, `tbre_revoke`, `tbre_watch`, `tbre_errors` |
-| Register block and bus | `reg_bus`, `reg_integrity`, `reg_fields` |
-| Alerts | `alert_sender`, `alert_causes` |
-| End to end | `e2e_subsystem` |
+| [Enable and mode switch](requirements.md#enable-and-mode-switch-requirements) | `ena_mode` |
+| [Tag filter](requirements.md#tag-filter-requirements) | `tf_forward`, `tf_lookup`, `tf_tag`, `tf_join` |
+| [Capability stores to the NVM (WTRC)](requirements.md#nvm-capability-store-wtrc-requirements) | `wtrc_store`, `wtrc_faults` |
+| [Tag arbiter](requirements.md#tag-arbiter-requirements) | `arb_forward`, `arb_return` |
+| [RMW filter](requirements.md#rmw-filter-requirements) | `rmw_read`, `rmw_write`, `rmw_integrity` |
+| [Meta SRAM access](requirements.md#meta-sram-access-requirements) | `meta_access`, `meta_path`, `meta_integrity` |
+| [Sweep configuration registers](requirements.md#sweep-configuration-register-requirements) | `swp_regs`, `swp_shadow` |
+| [Revocation engine](requirements.md#revocation-engine-requirements) | `tbre_start`, `tbre_done`, `tbre_sweep`, `tbre_revoke`, `tbre_watch`, `tbre_errors` |
+| [Register block and bus](requirements.md#register-block-and-bus-requirements) | `reg_bus`, `reg_integrity`, `reg_fields` |
+| [Alerts](requirements.md#alert-requirements) | `alert_sender`, `alert_causes` |
+| [End to end](requirements.md#end-to-end-requirements) | `e2e_subsystem` |
 
 
 ### Security countermeasures
@@ -81,11 +81,11 @@ The environment `cheriot_mem_sys_fpv_env` instantiates the subsystem and binds i
 
 | Checker | What the checker verifies |
 |---|---|
-| Tag path | The checker compares the tag filter's requests, lookups and answers with the corresponding core access. It checks that the WTRC tags an NVM capability store only after both words match, the tag arbiter returns each answer to its requester, and the RMW filter writes back only the selected tag bit. |
-| Meta access | From the four requester ports, the checker computes the legal requests and compares them with `meta_sram_tl_o`, including the port number in the source ID. It expects refusal answers for other requests. |
-| Revocation engine | From a taken start, the checker tracks the sweep up to the configured count or the top of the tagged region, whichever comes first. It checks the revocation decision against the capability's base, permissions and bitmap result, and tracks core writes in each watch window. |
-| Register and alert | The checker verifies the subsystem's error status and alert requests. It checks the effect of locked sweep writes and how register faults reach the status fields and alerts. |
-| Subsystem | The checker tracks tags in the meta SRAM for the end-to-end checks. It also checks the mode switch at each reader of `cheriot_ena_i`. |
+| Tag path | The checker compares the tag filter's [requests, lookups and answers](requirements.md#tag-filter-requirements) with the corresponding core access. It checks that the WTRC tags an NVM capability store only after [both words match](requirements.md#the-words-of-a-capability-store), the tag arbiter returns each answer to its requester, and the RMW filter writes back only the selected tag bit. |
+| Meta access | From the four requester ports, the checker computes the [legal requests](requirements.md#legal-requests) and compares them with `meta_sram_tl_o`, including the port number in the source ID. It expects [refusal answers](requirements.md#refused-requests) for other requests. |
+| Revocation engine | From a [taken start](requirements.md#taking-a-start), the checker tracks the sweep up to the configured count or the top of the tagged region, whichever comes first. It checks the revocation decision against the capability's base, permissions and bitmap result, and tracks core writes in each [watch window](requirements.md#the-core-write-watch). |
+| Register and alert | The checker verifies the subsystem's error status and [alert requests](requirements.md#the-alert-senders). It checks the effect of [locked sweep writes](requirements.md#locking) and how register faults reach the status fields and alerts. |
+| Subsystem | The checker tracks tags in the meta SRAM for the [end-to-end checks](requirements.md#end-to-end-requirements). It also checks the [mode switch](requirements.md#at-the-mode-switch) at each reader of `cheriot_ena_i`. |
 
 ### TL-UL ABVIP
 
