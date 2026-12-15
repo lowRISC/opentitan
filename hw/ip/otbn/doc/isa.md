@@ -204,7 +204,7 @@ The instruction descriptions below describe any software errors that executing t
 These errors are listed explicitly and also appear in the pseudo-code description, where the code sets a bit in the `ERR_BITS` register with a call to `state.stop_at_end_of_cycle()`.
 
 Other errors are possible at runtime.
-Specifically, any instruction that reads from a GPR or WDR might detect a register integrity error.
+Specifically, any instruction that reads from a GPR, WDR, CSR or WSR might detect a register integrity error.
 In this case, OTBN will set the `REG_INTG_VIOLATION` bit.
 Similarly, an instruction that loads from memory might detect a DMEM integrity error.
 In this case, OTBN will set the `DMEM_INTG_VIOLATION` bit.
