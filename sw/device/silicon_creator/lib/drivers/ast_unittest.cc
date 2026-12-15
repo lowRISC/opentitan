@@ -292,6 +292,24 @@ TEST_F(AstTrimFieldsTest, FieldsAndPatch) {
   EXPECT_EQ(ast_trim_apply(), kErrorOk);
 }
 
+TEST_F(AstTrimFieldsTest, PatchReadbackMismatch) {
+  // Entry 0 sets REGA25[3:2], but bit 3 is not implemented and reads back 0:
+  // the function fails before REGAL, so AST_INIT_DONE stays clear and
+  // `ast_check()` decides by life cycle state. The later entries are not
+  // applied.
+  patch_ = {0x26051719, 0x00080002, 0x04080402, 3, 0xf, 0xab, 1};
+
+  testing::InSequence seq;
+  ExpectVerify(applied_);
+  ExpectTrimRegs(applied_);
+  ExpectPatchRead();
+  EXPECT_ABS_READ32(Rega(25), 0x48d159e3);
+  EXPECT_ABS_WRITE32(Rega(25), 0x48d159ef);
+  EXPECT_SEC_READ32(Rega(25), 0x48d159e7);
+
+  EXPECT_EQ(ast_trim_apply(), kErrorAstTrimMismatch);
+}
+
 TEST_F(AstTrimFieldsTest, Mismatch) {
   // One bit of a REGA25 field reads back different from OTP: the function
   // fails before sec_mmio, the patch entries and REGAL, so AST_INIT_DONE

@@ -89,7 +89,9 @@ hardened_bool_t ast_init_done(void);
  * the map follows. The patch entries are applied after entropy_src is
  * enabled, so they must only change settings that do not affect the entropy
  * source and need no settling wait. A patch entry that targets a register
- * written by rom_start.S updates the value kept by `sec_mmio`. When the top
+ * written by rom_start.S updates the value kept by `sec_mmio`; if the
+ * register does not read back the patched value, `kErrorAstTrimMismatch` is
+ * returned before REGAL is written. When the top
  * has the bus windows of the register sequences, the apply sequence of the
  * map is run next with `ast_seq_run()`. If the map has a final write and the
  * AST has its register, that shadowed register is written last; its committed
@@ -101,7 +103,8 @@ hardened_bool_t ast_init_done(void);
  * 7-word patch table; the map itself is in ROM.
  *
  * @return `kErrorOk`, `kErrorAstTrimMismatch` if a field in the AST
- * registers does not match OTP, or an error of `ast_seq_run()`.
+ * registers does not match OTP or a patched register does not read back the
+ * patched value, or an error of `ast_seq_run()`.
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t ast_trim_apply(void);

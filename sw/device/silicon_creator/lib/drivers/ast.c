@@ -187,8 +187,9 @@ static uint32_t ast_trim_fields_diff(const uint32_t *otp, uint32_t valid_mask) {
         (e >> AST_TRIM_FIELD_SRC_LSB_SHIFT) & AST_TRIM_FIELD_BITS_MASK;
     uint32_t dst_lsb =
         (e >> AST_TRIM_FIELD_DST_LSB_SHIFT) & AST_TRIM_FIELD_BITS_MASK;
-    uint32_t mask = UINT32_MAX >> (31 - ((e >> AST_TRIM_FIELD_WIDTH_SHIFT) &
-                                         AST_TRIM_FIELD_BITS_MASK));
+    uint32_t mask =
+        UINT32_MAX >>
+        (31 - ((e >> AST_TRIM_FIELD_WIDTH_SHIFT) & AST_TRIM_FIELD_BITS_MASK));
     uint32_t reg = abs_mmio_read32(kBaseAst + (reg_idx << 2));
     diff |= ((reg >> dst_lsb) ^ (otp[otp_word] >> src_lsb)) & mask;
   }
@@ -298,13 +299,21 @@ rom_error_t ast_trim_apply(void) {
     reg |= (value & mask) << dst_lsb;
     abs_mmio_write32(addr, reg);
     // A patch of a register written by rom_start.S changes a value that
-    // sec_mmio already holds: check the new value and update sec_mmio with
-    // it, so that `sec_mmio_check_values()` compares against the patched
-    // value. A patch of any other register is not registered, because the
+    // sec_mmio already holds: update sec_mmio with the new value, so that
+    // `sec_mmio_check_values()` compares against the patched value, and check
+    // it. A patch of any other register is not registered, because the
     // register may have hardware-written fields. No write is counted, so the
     // sec_mmio write count does not depend on OTP.
+    //
+    // A value that does not read back, for example because the entry sets
+    // bits that the register does not implement, is a configuration error
+    // like a field mismatch: it is returned before REGAL is written, so
+    // `ast_check()` decides by life cycle state whether the boot stops.
     if (bitfield_bit32_read(kAstTrimRegs[reg_idx >> 5], reg_idx & 31)) {
       uint32_t readback = sec_mmio_read32(addr);
+      if (launder32(readback) != reg) {
+        return kErrorAstTrimMismatch;
+      }
       HARDENED_CHECK_EQ(readback, reg);
     }
   }
