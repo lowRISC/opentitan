@@ -1247,6 +1247,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
       "owner_sw_cfg_read_lock",
       "rot_creator_auth_codesign_read_lock",
       "rot_creator_auth_state_read_lock",
+      "rot_creator_auth_state_write_lock",
       "direct_access_wdata_0",
       "direct_access_wdata_1",
       "direct_access_address",
@@ -1759,6 +1760,8 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
   // Returns whether DAI writes to the partition are locked.
   virtual function bit is_part_write_locked(int part_idx);
     if (PartInfo[part_idx].write_lock && get_digest_reg_val(part_idx) != 0) return 1;
+    if (part_idx == RotCreatorAuthStateIdx &&
+        `gmv(ral.rot_creator_auth_state_write_lock) != prim_mubi_pkg::MuBi4True) return 1;
     return 0;
   endfunction
 

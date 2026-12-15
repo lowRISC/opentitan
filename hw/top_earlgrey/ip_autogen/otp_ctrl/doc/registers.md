@@ -43,28 +43,29 @@
 | otp_ctrl.[`OWNER_SW_CFG_READ_LOCK`](#owner_sw_cfg_read_lock)                           | 0x8c     |        4 | Runtime read lock for the OWNER_SW_CFG partition.                                                                                          |
 | otp_ctrl.[`ROT_CREATOR_AUTH_CODESIGN_READ_LOCK`](#rot_creator_auth_codesign_read_lock) | 0x90     |        4 | Runtime read lock for the ROT_CREATOR_AUTH_CODESIGN partition.                                                                             |
 | otp_ctrl.[`ROT_CREATOR_AUTH_STATE_READ_LOCK`](#rot_creator_auth_state_read_lock)       | 0x94     |        4 | Runtime read lock for the ROT_CREATOR_AUTH_STATE partition.                                                                                |
-| otp_ctrl.[`VENDOR_TEST_DIGEST_0`](#vendor_test_digest)                                 | 0x98     |        4 | Integrity digest for the VENDOR_TEST partition.                                                                                            |
-| otp_ctrl.[`VENDOR_TEST_DIGEST_1`](#vendor_test_digest)                                 | 0x9c     |        4 | Integrity digest for the VENDOR_TEST partition.                                                                                            |
-| otp_ctrl.[`CREATOR_SW_CFG_DIGEST_0`](#creator_sw_cfg_digest)                           | 0xa0     |        4 | Integrity digest for the CREATOR_SW_CFG partition.                                                                                         |
-| otp_ctrl.[`CREATOR_SW_CFG_DIGEST_1`](#creator_sw_cfg_digest)                           | 0xa4     |        4 | Integrity digest for the CREATOR_SW_CFG partition.                                                                                         |
-| otp_ctrl.[`OWNER_SW_CFG_DIGEST_0`](#owner_sw_cfg_digest)                               | 0xa8     |        4 | Integrity digest for the OWNER_SW_CFG partition.                                                                                           |
-| otp_ctrl.[`OWNER_SW_CFG_DIGEST_1`](#owner_sw_cfg_digest)                               | 0xac     |        4 | Integrity digest for the OWNER_SW_CFG partition.                                                                                           |
-| otp_ctrl.[`ROT_CREATOR_AUTH_CODESIGN_DIGEST_0`](#rot_creator_auth_codesign_digest)     | 0xb0     |        4 | Integrity digest for the ROT_CREATOR_AUTH_CODESIGN partition.                                                                              |
-| otp_ctrl.[`ROT_CREATOR_AUTH_CODESIGN_DIGEST_1`](#rot_creator_auth_codesign_digest)     | 0xb4     |        4 | Integrity digest for the ROT_CREATOR_AUTH_CODESIGN partition.                                                                              |
-| otp_ctrl.[`ROT_CREATOR_AUTH_STATE_DIGEST_0`](#rot_creator_auth_state_digest)           | 0xb8     |        4 | Integrity digest for the ROT_CREATOR_AUTH_STATE partition.                                                                                 |
-| otp_ctrl.[`ROT_CREATOR_AUTH_STATE_DIGEST_1`](#rot_creator_auth_state_digest)           | 0xbc     |        4 | Integrity digest for the ROT_CREATOR_AUTH_STATE partition.                                                                                 |
-| otp_ctrl.[`HW_CFG0_DIGEST_0`](#hw_cfg0_digest)                                         | 0xc0     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
-| otp_ctrl.[`HW_CFG0_DIGEST_1`](#hw_cfg0_digest)                                         | 0xc4     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
-| otp_ctrl.[`HW_CFG1_DIGEST_0`](#hw_cfg1_digest)                                         | 0xc8     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
-| otp_ctrl.[`HW_CFG1_DIGEST_1`](#hw_cfg1_digest)                                         | 0xcc     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
-| otp_ctrl.[`SECRET0_DIGEST_0`](#secret0_digest)                                         | 0xd0     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
-| otp_ctrl.[`SECRET0_DIGEST_1`](#secret0_digest)                                         | 0xd4     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
-| otp_ctrl.[`SECRET1_DIGEST_0`](#secret1_digest)                                         | 0xd8     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
-| otp_ctrl.[`SECRET1_DIGEST_1`](#secret1_digest)                                         | 0xdc     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
-| otp_ctrl.[`SECRET2_DIGEST_0`](#secret2_digest)                                         | 0xe0     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
-| otp_ctrl.[`SECRET2_DIGEST_1`](#secret2_digest)                                         | 0xe4     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
-| otp_ctrl.[`SECRET3_DIGEST_0`](#secret3_digest)                                         | 0xe8     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
-| otp_ctrl.[`SECRET3_DIGEST_1`](#secret3_digest)                                         | 0xec     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
+| otp_ctrl.[`ROT_CREATOR_AUTH_STATE_WRITE_LOCK`](#rot_creator_auth_state_write_lock)     | 0x98     |        4 | Runtime write lock for the ROT_CREATOR_AUTH_STATE partition.                                                                               |
+| otp_ctrl.[`VENDOR_TEST_DIGEST_0`](#vendor_test_digest)                                 | 0x9c     |        4 | Integrity digest for the VENDOR_TEST partition.                                                                                            |
+| otp_ctrl.[`VENDOR_TEST_DIGEST_1`](#vendor_test_digest)                                 | 0xa0     |        4 | Integrity digest for the VENDOR_TEST partition.                                                                                            |
+| otp_ctrl.[`CREATOR_SW_CFG_DIGEST_0`](#creator_sw_cfg_digest)                           | 0xa4     |        4 | Integrity digest for the CREATOR_SW_CFG partition.                                                                                         |
+| otp_ctrl.[`CREATOR_SW_CFG_DIGEST_1`](#creator_sw_cfg_digest)                           | 0xa8     |        4 | Integrity digest for the CREATOR_SW_CFG partition.                                                                                         |
+| otp_ctrl.[`OWNER_SW_CFG_DIGEST_0`](#owner_sw_cfg_digest)                               | 0xac     |        4 | Integrity digest for the OWNER_SW_CFG partition.                                                                                           |
+| otp_ctrl.[`OWNER_SW_CFG_DIGEST_1`](#owner_sw_cfg_digest)                               | 0xb0     |        4 | Integrity digest for the OWNER_SW_CFG partition.                                                                                           |
+| otp_ctrl.[`ROT_CREATOR_AUTH_CODESIGN_DIGEST_0`](#rot_creator_auth_codesign_digest)     | 0xb4     |        4 | Integrity digest for the ROT_CREATOR_AUTH_CODESIGN partition.                                                                              |
+| otp_ctrl.[`ROT_CREATOR_AUTH_CODESIGN_DIGEST_1`](#rot_creator_auth_codesign_digest)     | 0xb8     |        4 | Integrity digest for the ROT_CREATOR_AUTH_CODESIGN partition.                                                                              |
+| otp_ctrl.[`ROT_CREATOR_AUTH_STATE_DIGEST_0`](#rot_creator_auth_state_digest)           | 0xbc     |        4 | Integrity digest for the ROT_CREATOR_AUTH_STATE partition.                                                                                 |
+| otp_ctrl.[`ROT_CREATOR_AUTH_STATE_DIGEST_1`](#rot_creator_auth_state_digest)           | 0xc0     |        4 | Integrity digest for the ROT_CREATOR_AUTH_STATE partition.                                                                                 |
+| otp_ctrl.[`HW_CFG0_DIGEST_0`](#hw_cfg0_digest)                                         | 0xc4     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
+| otp_ctrl.[`HW_CFG0_DIGEST_1`](#hw_cfg0_digest)                                         | 0xc8     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
+| otp_ctrl.[`HW_CFG1_DIGEST_0`](#hw_cfg1_digest)                                         | 0xcc     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
+| otp_ctrl.[`HW_CFG1_DIGEST_1`](#hw_cfg1_digest)                                         | 0xd0     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
+| otp_ctrl.[`SECRET0_DIGEST_0`](#secret0_digest)                                         | 0xd4     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
+| otp_ctrl.[`SECRET0_DIGEST_1`](#secret0_digest)                                         | 0xd8     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
+| otp_ctrl.[`SECRET1_DIGEST_0`](#secret1_digest)                                         | 0xdc     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
+| otp_ctrl.[`SECRET1_DIGEST_1`](#secret1_digest)                                         | 0xe0     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
+| otp_ctrl.[`SECRET2_DIGEST_0`](#secret2_digest)                                         | 0xe4     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
+| otp_ctrl.[`SECRET2_DIGEST_1`](#secret2_digest)                                         | 0xe8     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
+| otp_ctrl.[`SECRET3_DIGEST_0`](#secret3_digest)                                         | 0xec     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
+| otp_ctrl.[`SECRET3_DIGEST_1`](#secret3_digest)                                         | 0xf0     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
 | otp_ctrl.[`SW_CFG_WINDOW`](#sw_cfg_window)                                             | 0x1000   |     4096 | Any read to this window maps to the corresponding offset in an unbuffered partition.                                                       |
 
 ## INTR_STATE
@@ -607,6 +608,24 @@ Runtime read lock for the ROT_CREATOR_AUTH_STATE partition.
 |  31:1  |        |         |                                  | Reserved                                                                                                     |
 |   0    |  rw0c  |   0x1   | ROT_CREATOR_AUTH_STATE_READ_LOCK | When cleared to 0, read access to the ROT_CREATOR_AUTH_STATE partition is locked. Write 0 to clear this bit. |
 
+## ROT_CREATOR_AUTH_STATE_WRITE_LOCK
+Runtime write lock for the ROT_CREATOR_AUTH_STATE partition.
+- Offset: `0x98`
+- Reset default: `0x6`
+- Reset mask: `0xf`
+- Register enable: [`DIRECT_ACCESS_REGWEN`](#direct_access_regwen)
+
+### Fields
+
+```wavejson
+{"reg": [{"name": "ROT_CREATOR_AUTH_STATE_WRITE_LOCK", "bits": 4, "attr": ["rw0c"], "rotate": -90}, {"bits": 28}], "config": {"lanes": 1, "fontsize": 10, "vspace": 350}}
+```
+
+|  Bits  |  Type  |  Reset  | Name                              | Description                                                                                                                                                             |
+|:------:|:------:|:-------:|:----------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:4  |        |         |                                   | Reserved                                                                                                                                                                |
+|  3:0   |  rw0c  |   0x6   | ROT_CREATOR_AUTH_STATE_WRITE_LOCK | Write access to the ROT_CREATOR_AUTH_STATE partition is only unlocked while this field is kMultiBitBool4True. Any other value locks it, e.g. write kMultiBitBool4False. |
+
 ## VENDOR_TEST_DIGEST
 Integrity digest for the VENDOR_TEST partition.
 The integrity digest is 0 by default. Software must write a non-zero
@@ -620,8 +639,8 @@ the digest becomes visible in this CSR.
 
 | Name                 | Offset   |
 |:---------------------|:---------|
-| VENDOR_TEST_DIGEST_0 | 0x98     |
-| VENDOR_TEST_DIGEST_1 | 0x9c     |
+| VENDOR_TEST_DIGEST_0 | 0x9c     |
+| VENDOR_TEST_DIGEST_1 | 0xa0     |
 
 
 ### Fields
@@ -647,8 +666,8 @@ the digest becomes visible in this CSR.
 
 | Name                    | Offset   |
 |:------------------------|:---------|
-| CREATOR_SW_CFG_DIGEST_0 | 0xa0     |
-| CREATOR_SW_CFG_DIGEST_1 | 0xa4     |
+| CREATOR_SW_CFG_DIGEST_0 | 0xa4     |
+| CREATOR_SW_CFG_DIGEST_1 | 0xa8     |
 
 
 ### Fields
@@ -674,8 +693,8 @@ the digest becomes visible in this CSR.
 
 | Name                  | Offset   |
 |:----------------------|:---------|
-| OWNER_SW_CFG_DIGEST_0 | 0xa8     |
-| OWNER_SW_CFG_DIGEST_1 | 0xac     |
+| OWNER_SW_CFG_DIGEST_0 | 0xac     |
+| OWNER_SW_CFG_DIGEST_1 | 0xb0     |
 
 
 ### Fields
@@ -701,8 +720,8 @@ the digest becomes visible in this CSR.
 
 | Name                               | Offset   |
 |:-----------------------------------|:---------|
-| ROT_CREATOR_AUTH_CODESIGN_DIGEST_0 | 0xb0     |
-| ROT_CREATOR_AUTH_CODESIGN_DIGEST_1 | 0xb4     |
+| ROT_CREATOR_AUTH_CODESIGN_DIGEST_0 | 0xb4     |
+| ROT_CREATOR_AUTH_CODESIGN_DIGEST_1 | 0xb8     |
 
 
 ### Fields
@@ -728,8 +747,8 @@ the digest becomes visible in this CSR.
 
 | Name                            | Offset   |
 |:--------------------------------|:---------|
-| ROT_CREATOR_AUTH_STATE_DIGEST_0 | 0xb8     |
-| ROT_CREATOR_AUTH_STATE_DIGEST_1 | 0xbc     |
+| ROT_CREATOR_AUTH_STATE_DIGEST_0 | 0xbc     |
+| ROT_CREATOR_AUTH_STATE_DIGEST_1 | 0xc0     |
 
 
 ### Fields
@@ -753,8 +772,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| HW_CFG0_DIGEST_0 | 0xc0     |
-| HW_CFG0_DIGEST_1 | 0xc4     |
+| HW_CFG0_DIGEST_0 | 0xc4     |
+| HW_CFG0_DIGEST_1 | 0xc8     |
 
 
 ### Fields
@@ -778,8 +797,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| HW_CFG1_DIGEST_0 | 0xc8     |
-| HW_CFG1_DIGEST_1 | 0xcc     |
+| HW_CFG1_DIGEST_0 | 0xcc     |
+| HW_CFG1_DIGEST_1 | 0xd0     |
 
 
 ### Fields
@@ -803,8 +822,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET0_DIGEST_0 | 0xd0     |
-| SECRET0_DIGEST_1 | 0xd4     |
+| SECRET0_DIGEST_0 | 0xd4     |
+| SECRET0_DIGEST_1 | 0xd8     |
 
 
 ### Fields
@@ -828,8 +847,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET1_DIGEST_0 | 0xd8     |
-| SECRET1_DIGEST_1 | 0xdc     |
+| SECRET1_DIGEST_0 | 0xdc     |
+| SECRET1_DIGEST_1 | 0xe0     |
 
 
 ### Fields
@@ -853,8 +872,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET2_DIGEST_0 | 0xe0     |
-| SECRET2_DIGEST_1 | 0xe4     |
+| SECRET2_DIGEST_0 | 0xe4     |
+| SECRET2_DIGEST_1 | 0xe8     |
 
 
 ### Fields
@@ -878,8 +897,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET3_DIGEST_0 | 0xe8     |
-| SECRET3_DIGEST_1 | 0xec     |
+| SECRET3_DIGEST_0 | 0xec     |
+| SECRET3_DIGEST_1 | 0xf0     |
 
 
 ### Fields
