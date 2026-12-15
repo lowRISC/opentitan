@@ -93,6 +93,7 @@ Once the last DPE context that relies on HW binding values has been derived, sof
 Advance calls from parents in later boot stages are not affected by this lock, as their derivation does not consume HW binding values.
 Normally, this is done by `ROM_EXT` after deriving both `OwnerRootKey`.
 Any write other than `kMultiBitBool4False` sets the lock, since invalid multi-bit encodings are treated as enforced.
+`ENFORCE_SW_BINDING` is gated by `CFG_REGWEN`, so software must wait until the key manager is idle (`CFG_REGWEN.EN` is set) before setting the lock, otherwise the write is ignored.
 
 ## Versioned Key Generation
 

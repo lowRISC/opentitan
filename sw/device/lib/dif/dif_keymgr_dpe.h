@@ -461,6 +461,22 @@ dif_result_t dif_keymgr_dpe_set_kdf_engine(const dif_keymgr_dpe_t *keymgr_dpe,
 OT_WARN_UNUSED_RESULT
 dif_result_t dif_keymgr_dpe_lock_kdf_engine(const dif_keymgr_dpe_t *keymgr_dpe);
 
+/**
+ * Enforces the SW binding value as the only advance input until the next
+ * reset.
+ *
+ * Once set, an advance from a slot whose boot stage consumes HW binding values
+ * fails with an `invalid_op` error unless `SW_BINDING_ONLY` is selected.
+ * The lock can only be set while no operation is ongoing (`CFG_REGWEN`).
+ *
+ * @param keymgr_dpe A key manager handle.
+ * @return The result of the operation, `kDifUnavailable` if an operation is
+ * ongoing and the lock could not be set.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_keymgr_dpe_enforce_sw_binding(
+    const dif_keymgr_dpe_t *keymgr_dpe);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

@@ -4304,6 +4304,9 @@ module keymgr_dpe_reg_top (
 
 
   // R[enforce_sw_binding]: V(False)
+  // Create REGWEN-gated WE signal
+  logic enforce_sw_binding_gated_we;
+  assign enforce_sw_binding_gated_we = enforce_sw_binding_we & cfg_regwen_qs;
   prim_subreg #(
     .DW      (4),
     .SwAccess(prim_subreg_pkg::SwAccessW1S),
@@ -4315,7 +4318,7 @@ module keymgr_dpe_reg_top (
     .reinit_i(1'b0),
 
     // from register interface
-    .we     (enforce_sw_binding_we),
+    .we     (enforce_sw_binding_gated_we),
     .wd     (enforce_sw_binding_wd),
 
     // from internal hardware
@@ -4882,7 +4885,7 @@ module keymgr_dpe_reg_top (
     reg_we_check[78] = debug_we;
     reg_we_check[79] = load_root_key_lock_we;
     reg_we_check[80] = load_secondary_root_key_lock_we;
-    reg_we_check[81] = enforce_sw_binding_we;
+    reg_we_check[81] = enforce_sw_binding_gated_we;
     reg_we_check[82] = metadata_read_lock_we;
   end
 

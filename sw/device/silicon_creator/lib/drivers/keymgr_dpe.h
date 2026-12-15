@@ -483,7 +483,9 @@ void sc_keymgr_dpe_lock_uds(void);
  * values must set `kScKeymgrDPEUseExclusiveSwBinding`, otherwise the
  * keymgr_dpe raises an `invalid_op` error and leaves the destination slot
  * untouched. Advance calls from later boot stages are not affected. This lock
- * can only be released by resetting the device.
+ * can only be released by resetting the device. `ENFORCE_SW_BINDING` is
+ * protected by `CFG_REGWEN` so the caller must make sure that the keymgr_dpe
+ * is idle, otherwise this function fails with `kErrorKeymgrInternal`.
  *
  * @return `kErrorOk` if the lock reads back as `kMultiBitBool4True`,
  * `kErrorKeymgrInternal` otherwise.

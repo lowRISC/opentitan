@@ -603,3 +603,34 @@ dif_result_t dif_keymgr_dpe_lock_kdf_engine(
 
   return kDifOk;
 }
+
+dif_result_t dif_keymgr_dpe_enforce_sw_binding(
+    const dif_keymgr_dpe_t *keymgr_dpe) {
+  if (keymgr_dpe == NULL) {
+    return kDifBadArg;
+  }
+
+  // `ENFORCE_SW_BINDING` is protected by CFG_REGWEN thus writes are ignored
+  // while an operation is ongoing.
+  uint32_t reg_cfg_regwen = mmio_region_read32(
+      keymgr_dpe->base_addr, KEYMGR_DPE_CFG_REGWEN_REG_OFFSET);
+  if (!bitfield_bit32_read(reg_cfg_regwen, KEYMGR_DPE_CFG_REGWEN_EN_BIT)) {
+    return kDifUnavailable;
+  }
+
+  uint32_t reg_val = bitfield_field32_write(
+      0, KEYMGR_DPE_ENFORCE_SW_BINDING_ENFORCE_FIELD, kMultiBitBool4True);
+  mmio_region_write32(keymgr_dpe->base_addr,
+                      KEYMGR_DPE_ENFORCE_SW_BINDING_REG_OFFSET, reg_val);
+
+  // Verify the lock was written
+  reg_val = mmio_region_read32(keymgr_dpe->base_addr,
+                               KEYMGR_DPE_ENFORCE_SW_BINDING_REG_OFFSET);
+  if (bitfield_field32_read(reg_val,
+                            KEYMGR_DPE_ENFORCE_SW_BINDING_ENFORCE_FIELD) !=
+      kMultiBitBool4True) {
+    return kDifUnavailable;
+  }
+
+  return kDifOk;
+}
