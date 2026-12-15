@@ -165,6 +165,7 @@ class otp_ctrl_smoke_vseq extends otp_ctrl_base_vseq;
       trigger_checks(.val(check_trigger_val), .wait_done(1), .ecc_err(ecc_chk_err));
 
       if (!$urandom_range(0, 9) && access_locked_parts) write_sw_rd_locks();
+      if (!$urandom_range(0, 9) && access_locked_parts) write_sw_wr_locks();
 
       // Backdoor write mubi to values that are not true or false.
       force_mubi_part_access();
@@ -234,6 +235,7 @@ class otp_ctrl_smoke_vseq extends otp_ctrl_base_vseq;
 
         // Random lock sw partitions
         if (!$urandom_range(0, 9) && access_locked_parts) write_sw_rd_locks();
+        if (!$urandom_range(0, 9) && access_locked_parts) write_sw_wr_locks();
         if (!$urandom_range(0, 9) && access_locked_parts) write_sw_digests();
         if ($urandom_range(0, 1)) csr_rd(.ptr(ral.direct_access_regwen), .value(tlul_val));
         if ($urandom_range(0, 1)) csr_rd(.ptr(ral.status), .value(tlul_val));
