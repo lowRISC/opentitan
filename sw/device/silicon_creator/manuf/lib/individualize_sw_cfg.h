@@ -203,13 +203,17 @@ status_t manuf_individualize_device_rot_creator_auth_codesign_check(
     const dif_otp_ctrl_t *otp_ctrl);
 
 /**
- * Configures and locks the ROT_CREATOR_AUTH_STATE OTP partition.
+ * Configures the ROT_CREATOR_AUTH_STATE OTP partition and writes its digest.
  *
  * The ROT_CREATOR_AUTH_STATE partition contains the first stage
  * (ROM->ROM_EXT) secure boot public key validity states.
  *
+ * The digest does not write-lock this partition, so that the key states can
+ * still be updated in the field. Write access is instead locked at runtime via
+ * the ROT_CREATOR_AUTH_STATE_WRITE_LOCK CSR.
+ *
  * @param otp_ctrl OTP controller instance.
- * @return OK_STATUS if the ROT_CREATOR_AUTH_STATE partition has been locked.
+ * @return OK_STATUS if the ROT_CREATOR_AUTH_STATE digest has been written.
  */
 OT_WARN_UNUSED_RESULT
 status_t manuf_individualize_device_rot_creator_auth_state(
@@ -219,7 +223,7 @@ status_t manuf_individualize_device_rot_creator_auth_state(
  * Checks the ROT_CREATOR_AUTH_STATE OTP partition end state.
  *
  * @param otp_ctrl OTP controller interface.
- * @return OK_STATUS if the ROT_CREATOR_AUTH_STATE partition is locked.
+ * @return OK_STATUS if the ROT_CREATOR_AUTH_STATE digest has been written.
  */
 status_t manuf_individualize_device_rot_creator_auth_state_check(
     const dif_otp_ctrl_t *otp_ctrl);
