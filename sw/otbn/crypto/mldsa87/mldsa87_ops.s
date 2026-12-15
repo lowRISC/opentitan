@@ -1649,13 +1649,20 @@ _check_infinity_norm_z_pass:
  * @param[in] x7: DMEM address of a polynomial slot (1024 bytes).
  */
 compute_w_approx:
-  /* Save DMEM address pointers. */
+  /* Save DMEM address pointers plus callee-immune shadow copies of RHO and C. */
   addi x8, x2, 0  /* RHO */
+  addi x23, x2, 0 /* Shadow RHO (never spilled by callees) */
   addi x9, x3, 0  /* Z */
+  bne x9, x3, _ops_verify_fatal
   addi x10, x4, 0 /* C */
+  addi x26, x4, 0 /* Shadow C (never spilled by callees) */
   addi x11, x5, 0 /* T1_enc */
+  bne x11, x5, _ops_verify_fatal
   addi x12, x6, 0 /* W_approx */
+  bne x12, x6, _ops_verify_fatal
   addi x13, x7, 0 /* Slot */
+  bne x13, x7, _ops_verify_fatal
+  addi x18, x31, 0
 
   /* Make sure the output location is properly zeroized. Dangling non-zero
      values can make the matrix multiplication fail (see `poly_mul_add`). */
@@ -1677,6 +1684,10 @@ compute_w_approx:
     addi x14, x14, 1024
     /* End of loop */
 
+  li x20, 7168
+  add x20, x20, x9
+  bne x14, x20, _ops_verify_fatal
+
   /* Indices r, s for the expansion of A. */
   addi x14, x0, 0
   addi x15, x0, 0
@@ -1685,8 +1696,11 @@ compute_w_approx:
   addi x16, x9, 0
   addi x17, x12, 0
 
+  /* Verify RHO pointer survived `ntt(Z)` callee push/pop intact. */
+  bne x8, x23, _ops_verify_fatal
+
   /* Compute W_approx = A * NTT(Z). */
-  loopi MLDSA87_K, 24
+  loopi MLDSA87_K, 26
     loopi MLDSA87_L, 19
       /* Expand A[r][s] into the slot. */
       addi x2, x13, 0
@@ -1707,32 +1721,49 @@ compute_w_approx:
       addi x16, x16, 1024
       /* End of loop */
 
-  /* Increment r, reset s and the Z address pointer, advance the W_approx
-     pointer. */
-  addi x14, x14, 1
-  addi x15, x0, 0
-  addi x16, x9, 0
-  addi x17, x17, 1024
-  /* End of loop */
+    /* Verify inner loop completed all L = 7 columns. */
+    addi x20, x0, MLDSA87_L
+    bne x15, x20, _ops_verify_fatal
+
+    /* Increment r, reset s and the Z address pointer, advance the W_approx
+       pointer. */
+    addi x14, x14, 1
+    addi x15, x0, 0
+    addi x16, x9, 0
+    addi x17, x17, 1024
+    /* End of loop */
+
+  addi x20, x0, MLDSA87_K
+  bne x14, x20, _ops_verify_fatal
+  li x20, 8192
+  add x20, x20, x12
+  bne x17, x20, _ops_verify_fatal
 
   /*
    * Part 2: Compute the subtraction INTT(A * NTT(Z) - NTT(C) * NTT(T1)) by
    * decoding T1 on-the-fly.
    */
 
+  /* Expected T1_enc end pointer (K * 320 = 2560 bytes). */
+  li x15, 2560
+  add x15, x15, x11
+
   /* Temp W_approx address pointer. */
   addi x14, x12, 0
 
-  /* Map C into NTT domain in-place. */
+  /* Verify C pointer survived Part 1 callee push/pop and map C into NTT domain. */
   addi x2, x10, 0
-  addi x3, x10, 0
+  addi x3, x26, 0
+  bne x2, x3, _ops_verify_fatal
+  bne x10, x26, _ops_verify_fatal
   jal_fi ntt, 977 /* 7 instructions. */
 
   /* Compute W_approx[i] = INTT((A * NTT(Z))[i] - NTT(C) * NTT(T1[i] * 2^d)). */
-  loopi MLDSA87_K, 64
-    /* Decode T1[i] into slot 0. */
+  loopi MLDSA87_K, 69
+    /* Decode T1[i] into slot 0 (verify x3 == slot so C cannot be clobbered). */
     addi x2, x11, 0
     addi x3, x13, 0
+    bne x3, x13, _ops_verify_fatal
     jal_fi decode_t1, 1232 /* 7 instructions. */
 
     /* Shift left: T1[i] * 2^d. */
@@ -1745,11 +1776,18 @@ compute_w_approx:
     addi x3, x13, 0
     jal_fi ntt, 977 /* 7 instructions. */
 
-    /* Calculate T1[i] = c * T1[i]. */
+    /* Calculate T1[i] = c * T1[i] and assert non-zero (catches zero_dmem on
+       pk_t1 or NTT(c)). */
     addi x2, x10, 0
     addi x3, x13, 0
     addi x4, x13, 0
     jal_fi poly_mul, 179 /* 7 instructions. */
+    addi x22, x13, 0
+    jal x1, check_poly_nonzero_x22
+
+    /* Verify (A * NTT(Z))[i] was not zeroized in DMEM before subtraction. */
+    addi x22, x14, 0
+    jal x1, check_poly_nonzero_x22
 
     /* Calculate W[i] = W[i] - c * T1[i]. */
     addi x2, x14, 0
@@ -1766,6 +1804,13 @@ compute_w_approx:
     addi x14, x14, 1024
     /* End of loop */
 
+  /* x17 already holds verified x12 + 8192 from Part 1. */
+  bne x11, x15, _ops_verify_fatal
+  bne x14, x17, _ops_verify_fatal
+  bne x10, x26, _ops_verify_fatal
+  bne x31, x18, _ops_verify_fatal
+
+  xori x19, x19, MLDSA87_VERIFY_STEP_W_APPROX
   ret
 
 /**
@@ -1800,18 +1845,27 @@ use_hint:
     So the hint is basically the carry bits of the subtraction of CT0.
    */
 
-  /* Prepare the address pointers. */
-  addi x6, x2, 0 /* w1_approx */
+  /* Prepare the address pointers and save expected end / stack pointers. */
+  addi x6, x2, 0 /* w1_approx (verified post-loop against x14 = x2 + 8192) */
   addi x7, x3, 0 /* h */
+  bne x7, x3, _ops_verify_fatal
   addi x8, x4, 0 /* slot 0 */
+  bne x8, x4, _ops_verify_fatal
   addi x9, x5, 0 /* slot 1 */
+  bne x9, x5, _ops_verify_fatal
+  li x14, 8192
+  add x14, x14, x2
+  addi x15, x31, 0
 
-  /* Index counter for the decoding of the hint polynomials. */
+  /* Index counter for hint decoding + call counter x23 incremented by decode_h. */
   addi x10, x0, 0
+  addi x23, x0, 0
 
-  /* WDR pointers. */
+  /* WDR pointers (verify x12 == 1 so hint loads cannot alias w0). */
   addi x11, x0, 0
   addi x12, x0, 1
+  addi x20, x0, 1
+  bne x12, x20, _ops_verify_fatal
   addi x13, x0, 2
 
   /*
@@ -1819,13 +1873,17 @@ use_hint:
    * and high (r1) bits polynomials, then decodes the i-th hint polynomial and
    * adjusts each of the 256 coefficients in r1 per inner loop.
    */
-  loopi MLDSA87_K, 35
+  loopi MLDSA87_K, 37
     /* Decompose W[i] and put the high bits in the output location and the low
       bits into slot 0. */
     addi x2, x6, 0
     addi x3, x8, 0 /* r0 */
     addi x4, x6, 0 /* r1 */
     jal_fi decompose, 513 /* 7 instructions. */
+
+    /* Verify r0 is non-zero (catches zero_dmem on W_approx before decompose). */
+    addi x22, x8, 0
+    jal x1, check_poly_nonzero_x22
 
     /* Decode H[i] and place into slot 1. */
     addi x2, x7, 0
@@ -1881,17 +1939,30 @@ use_hint:
     addi x10, x10, 1
     /* End of loop */
 
+  /* Verify outer loop and decode_h both executed all K = 8 polynomials. */
+  addi x20, x0, MLDSA87_K
+  bne x10, x20, _ops_verify_fatal
+  bne x23, x20, _ops_verify_fatal
+  bne x6, x14, _ops_verify_fatal
+
   /* Restore the w1 pointer and encode w1 in-place.  */
   addi x2, x0, 1024
   slli x2, x2, 3
   sub  x2, x6, x2
   addi x3, x2, 0
   loopi MLDSA87_K, 10
-    jal_fi encode_w1, 690 /* 7 instructions. */
+    jal_fi encode_w1, 718 /* 7 instructions. */
     addi x2, x2, 1024
     addi x3, x3, 128
     /* End of loop */
 
+  bne x2, x14, _ops_verify_fatal
+  li x20, 7168
+  sub x20, x14, x20
+  bne x3, x20, _ops_verify_fatal
+  bne x31, x15, _ops_verify_fatal
+
+  xori x19, x19, MLDSA87_VERIFY_STEP_USE_HINT
   ret
 
 /**
