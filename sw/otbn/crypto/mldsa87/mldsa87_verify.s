@@ -49,7 +49,7 @@ mldsa87_verify:
   la x2, mldsa87_vector_slot0
   la x3, mldsa87_const_gamma1_beta_bound
   la x4, mldsa87_poly_slot0
-  jal_fi check_infinity_norm_z, 1306
+  jal_fi check_infinity_norm_z, 2861
 
   bn.cmp w0, w31, FG0
   csrrs x2, FG0, x0
