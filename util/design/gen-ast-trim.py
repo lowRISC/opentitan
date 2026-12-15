@@ -134,7 +134,8 @@ HEADER_TPL = """\
 // A phase entry is one 32-bit word:
 //   [7:0]   end:    index of the first field after the phase.
 //   [8]     jitter: the jittery clock is enabled after the wait.
-//   [31:9]  settle: wait after the phase, in CPU cycles.
+//   [31:9]  settle: wait after the phase, in CPU cycles; only done if a
+//                   field of the phase has a valid group.
 #define AST_TRIM_PHASE_END_MASK 0xff
 #define AST_TRIM_PHASE_JITTER_BIT {jitter_bit}
 #define AST_TRIM_PHASE_SETTLE_SHIFT {settle_shift}

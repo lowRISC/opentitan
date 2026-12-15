@@ -43,10 +43,11 @@
   }
 
   // Fields written by rom_start.S, one phase after the other, before
-  // entropy_src is enabled. Each phase is followed by a wait of `settle_us`
-  // microseconds. Within a phase, the fields of one register are merged and
-  // the register is written once. ast_trim_apply() later compares every
-  // field with OTP.
+  // entropy_src is enabled. Each phase in which a field has a valid group is
+  // followed by a wait of `settle_us` microseconds; a phase without one
+  // changes no register and is not waited for. Within a phase, the fields of
+  // one register are merged and the register is written once.
+  // ast_trim_apply() later compares every field with OTP.
   phases: [
     {
       settle_us: 0

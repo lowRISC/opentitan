@@ -67,10 +67,10 @@ hardened_bool_t ast_init_done(void);
  * before entropy_src is enabled: each field whose group is enabled in the
  * group valid word is written with a read-modify-write, so register bits
  * without a mapping keep their value. The fields are written in phases, each
- * followed by the settling wait given in the map, and the jittery clock is
- * enabled after the phase named in the map, unless CREATOR_SW_CFG_JITTER_EN
- * is kMultiBitBool4False. Its setting is then locked with JITTER_REGWEN
- * where the clock manager has it.
+ * phase with a valid field followed by the settling wait given in the map,
+ * and the jittery clock is enabled after the phase named in the map, unless
+ * CREATOR_SW_CFG_JITTER_EN is kMultiBitBool4False. Its setting is then locked
+ * with JITTER_REGWEN where the clock manager has it.
  *
  * This function reads the configuration from OTP again and compares every
  * applied field with the AST registers. A difference returns

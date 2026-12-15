@@ -145,7 +145,8 @@ rom_error_t ast_check(lifecycle_state_t lc_state) {
  * The AST configuration map of this top, generated from
  * hw/top_earlgrey/ip/ast/data/ast_trim.hjson; see ast_trim.h for the packing
  * of the entries. rom_start.S applies the fields phase by phase, each phase
- * followed by its settling wait, before entropy_src is enabled.
+ * with a valid field followed by its settling wait, before entropy_src is
+ * enabled.
  * `ast_trim_apply()` only compares them with OTP.
  *
  * The tables are placed in the .crt output section (rom.ld, test_rom.ld) so

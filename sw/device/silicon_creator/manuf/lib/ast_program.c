@@ -70,7 +70,7 @@ static void ast_reg_write(uint32_t addr, uint32_t data) {
  * map describes (ast_trim.h); it is not an image of the AST registers. Each
  * field whose group is set in the group valid word is merged into its
  * register, the fields of one register in a phase with a single write, and
- * each phase is followed by its wait.
+ * each phase in which a field is written is followed by its wait.
  *
  * Only the phases from AST_TRIM_MANUF_FIRST_PHASE on are written: the earlier
  * ones configure the entropy source, which sram_start.S has already enabled.
@@ -120,9 +120,11 @@ static void ast_trim_fields_write(const uint32_t *cfg) {
       reg = (reg & ~(mask << dst_lsb)) |
             (((cfg[otp_word] >> src_lsb) & mask) << dst_lsb);
     }
-    if (pending) {
-      ast_reg_write(addr, reg);
+    if (!pending) {
+      // No field of the phase is valid: nothing changed, nothing to wait for.
+      continue;
     }
+    ast_reg_write(addr, reg);
     uint64_t start = ibex_mcycle_read();
     while (ibex_mcycle_read() - start <
            (kAstTrimPhases[phase] >> AST_TRIM_PHASE_SETTLE_SHIFT)) {

@@ -37,9 +37,11 @@
   /**
    * Applies the phases. For each phase, the fields of one register are merged
    * into its current value and the register is written once, even if no field
-   * of it has a valid group, as `ast_trim_apply()` expects. Each phase is
-   * followed by its wait; the jittery clock is enabled after the wait of the
-   * phase that has the jitter bit, unless JITTER_EN is false.
+   * of it has a valid group, as `ast_trim_apply()` expects. A phase is
+   * followed by its wait only if a field of it has a valid group: otherwise
+   * the phase changed no register, as with an OTP image without AST_CFG
+   * values. The jittery clock is enabled after the wait of the phase that has
+   * the jitter bit, unless JITTER_EN is false.
    *
    * This function follows the standard ILP32 calling convention but does not
    * require a valid stack pointer, thread pointer or global pointer.
@@ -58,7 +60,7 @@ ast_trim_phases_apply:
   //   a3: current phase entry
   //   a4: group valid word
   //   a5: address of the current register
-  //   a6: phase entry
+  //   a6: phase entry; bit 0 is set once a field of the phase is applied
   //   a7: end of the fields of the phase
   //   t5: start of the field table
   COVERAGE_ASM_AUTOGEN_MARK(t6,0)
@@ -73,6 +75,8 @@ ast_trim_phases_apply:
   COVERAGE_ASM_AUTOGEN_MARK(t6,1)
   lw   a6, 0(a3)
   andi a7, a6, AST_TRIM_PHASE_END_MASK
+  // Clear the end index in a6, so that bit 0 records an applied field.
+  xor  a6, a6, a7
   slli a7, a7, 2
   add  a7, a7, t5
 .L_ast_reg:
@@ -114,6 +118,7 @@ ast_trim_phases_apply:
   not  t4, t4
   and  t2, t2, t4
   or   t2, t2, t1
+  ori  a6, a6, 1
 .L_ast_field_next:
   COVERAGE_ASM_AUTOGEN_MARK(t6,5)
   addi a2, a2, 4
@@ -127,9 +132,14 @@ ast_trim_phases_apply:
   sw   t2, 0(a5)
   bltu a2, a7, .L_ast_reg
 
-  // Wait for the phase to settle.
+  // Wait for the phase to settle. If no field of the phase was applied, the
+  // wait is cleared and the loop ends at once; this needs no branch, so the
+  // coverage marks are unchanged.
   COVERAGE_ASM_AUTOGEN_MARK(t6,8)
   srli t0, a6, AST_TRIM_PHASE_SETTLE_SHIFT
+  andi t1, a6, 1
+  neg  t1, t1
+  and  t0, t0, t1
   csrw mcycle, zero
 .L_ast_settle:
   COVERAGE_ASM_AUTOGEN_MARK(t6,9)
