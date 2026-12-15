@@ -30,6 +30,7 @@ Within each logical partition, there are specific enforceable properties
 - Write lockability
   - This controls whether a partition is locked and prevented from future updates.
   - A locked partition is stored alongside a digest to be used later for integrity verification.
+  - Some SW partitions can instead be write locked at runtime via CSRs, so that they remain updatable in the field until locked by SW.
 - Integrity Verification
   - Once a partition is write-locked by calculating and writing a non-zero [digest](#locking-a-partition) to it, it can undergo periodic verification (time-scale configurable by software).
 This verification takes two forms, partition integrity checks, and storage consistency checks.
