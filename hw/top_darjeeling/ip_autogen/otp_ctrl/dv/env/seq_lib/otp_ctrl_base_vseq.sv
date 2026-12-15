@@ -326,6 +326,9 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
     if (do_rd_lock[RomPatchIdx]) csr_wr(ral.rom_patch_read_lock, 0);
   endtask
 
+  virtual task write_sw_wr_locks(bit [NumPartUnbuf-1:0] do_wr_lock = $urandom());
+  endtask
+
   // The digest CSR values are verified in otp_ctrl_scoreboard
   virtual task rd_digests();
     bit [TL_DW-1:0] val;
@@ -472,6 +475,8 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
           !$urandom_range(0, 4)) begin
         forced_mubi_part_access[Secret3Idx].write_lock = 1;
       end
+
+      // CSR write locks
 
       // CSR read locks
       if ((`gmv(ral.vendor_test_read_lock) == 0) && !$urandom_range(0, 4)) begin
