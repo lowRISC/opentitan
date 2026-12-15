@@ -46,6 +46,10 @@ FIELD_GROUP_SHIFT = 27
 MUBI4_TRUE = 0x6
 MUBI4_FALSE = 0x9
 
+# CREATOR_SW_CFG_RESERVED: the generic patch table uses words 0~6.
+PATCH_WORDS = 7
+RESERVED_WORDS = 8
+
 # Register sequences, see ast_seq_run().
 SEQ_OPS = {
     "bridge_write": "AST_SEQ_OP_BRIDGE_WRITE",
@@ -110,16 +114,16 @@ HEADER_TPL = """\
 // Largest AST_CFG word index used by the map.
 #define AST_TRIM_MAX_OTP_WORD {max_otp_word}
 
-// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field, a
-// multi-bit boolean, selects it if its group is valid (kMultiBitBool4True for
-// kMultiBitBool4True, any other value for kMultiBitBool4False), otherwise the
-// default value (multi-bit boolean). Without AST_INIT_EN it is
-// kMultiBitBool4False.
-#define AST_TRIM_RNG_FIPS_DEFAULT {rng_default}
-#define AST_TRIM_RNG_FIPS_OTP_WORD {rng_word}
-#define AST_TRIM_RNG_FIPS_SRC_LSB {rng_src}
-#define AST_TRIM_RNG_FIPS_MASK {rng_mask}
-#define AST_TRIM_RNG_FIPS_GROUP {rng_group}
+// Word of CREATOR_SW_CFG_RESERVED, after the generic patch table, with the
+// settings of the SKU. It is written from the SKU OTP image and covered by
+// the CREATOR_SW_CFG measurement, unlike CREATOR_SW_CFG_AST_CFG.
+#define AST_TRIM_SKU_WORD {sku_word}
+
+// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: kMultiBitBool4True if
+// the 4 bits of the SKU word from bit AST_TRIM_RNG_FIPS_SHIFT hold
+// kMultiBitBool4True, kMultiBitBool4False otherwise. Without AST_INIT_EN it
+// is kMultiBitBool4False.
+#define AST_TRIM_RNG_FIPS_SHIFT {rng_lsb}
 
 // Fields written by rom_start.S before entropy_src is enabled, in order.
 // The fields of one register are adjacent within a phase.
@@ -203,9 +207,9 @@ SEQ_TPL = """
 // Timeout of one bridge transaction, in CPU cycles.
 #define AST_SEQ_BRIDGE_TIMEOUT_CYCLES {br_timeout}
 
-// The sequences only run if the 4 bits of the group valid word from bit
-// AST_SEQ_ENABLE_SHIFT hold kMultiBitBool4True. kMultiBitBool4False and 0
-// (not programmed) skip them; any other value is an error.
+// The sequences only run if the 4 bits of the SKU word (AST_TRIM_SKU_WORD)
+// from bit AST_SEQ_ENABLE_SHIFT hold kMultiBitBool4True. kMultiBitBool4False
+// and 0 (not programmed) skip them; any other value is an error.
 #define AST_SEQ_ENABLE_SHIFT {enable_lsb}
 
 #define AST_SEQ_WINDOW_COUNT {window_count}
@@ -419,10 +423,6 @@ def _generate_seq(seq: dict, cpu_mhz: int, used_words: set,
     enable_lsb = _num(seq.get("enable_lsb"), "seq.enable_lsb")
     if not 0 <= enable_lsb <= 28:
         raise MapError("seq.enable_lsb must be 0..28")
-    enable_groups = set(range(enable_lsb, enable_lsb + 4))
-    if reserved_groups & enable_groups:
-        raise MapError("seq.enable_lsb: overlaps the patch entry groups")
-    reserved_groups = reserved_groups | enable_groups
     ctx = _SeqCtx(len(windows), cpu_mhz, used_words, reserved_groups)
     apply_count, apply_ops = _seq_ops(seq.get("apply", []), "seq.apply", ctx)
     check_count, check_ops = _seq_ops(seq.get("check", []), "seq.check", ctx)
@@ -518,12 +518,14 @@ def generate(cfg: dict) -> str:
             raise MapError(f"{where}: overlaps another field of REGA{f['reg']}")
         owned[f["reg"]] = owned.get(f["reg"], 0) | bits
 
-    # RNG_FIPS selection.
-    rng = cfg["rng_fips"]
-    rng_check = dict(rng, reg=0, dst_lsb=0)
-    _check_field(rng_check, "rng_fips")
-    if rng["width"] != 4:
-        raise MapError("rng_fips: width must be 4 (a multi-bit boolean)")
+    # Settings of the SKU in CREATOR_SW_CFG_RESERVED, 4 bits each.
+    sku_word = _num(cfg["sku_word"], "sku_word")
+    if not PATCH_WORDS <= sku_word < RESERVED_WORDS:
+        raise MapError(f"sku_word must be {PATCH_WORDS}..{RESERVED_WORDS - 1}"
+                       ", after the patch table")
+    rng_lsb = _num(cfg["rng_fips"]["lsb"], "rng_fips.lsb")
+    if not 0 <= rng_lsb <= 28:
+        raise MapError("rng_fips.lsb must be 0..28")
 
     # Phases.
     jitter_after = cfg["jitter_after_phase"]
@@ -592,14 +594,12 @@ def generate(cfg: dict) -> str:
         patch_groups = set(range(patch["first_group"], patch["first_group"] + 4))
         seq_text = _generate_seq(cfg["seq"], cpu_mhz, seq_words, patch_groups)
         enable_lsb = _num(cfg["seq"]["enable_lsb"], "seq.enable_lsb")
-        enable_groups = set(range(enable_lsb, enable_lsb + 4))
-        for g in sorted({f["group"] for f in fields} | {rng["group"]}):
-            if g in enable_groups:
-                raise MapError(f"group {g} is used by the sequence enable")
+        if abs(enable_lsb - rng_lsb) < 4:
+            raise MapError("seq.enable_lsb overlaps rng_fips.lsb")
     if cfg["group_valid_word"] in seq_words:
         raise MapError("seq: the group valid word must not hold values")
 
-    max_word = max(f["otp_word"] for f in fields + [rng_check])
+    max_word = max(f["otp_word"] for f in fields)
     max_word = max(max_word, cfg["group_valid_word"], *seq_words)
     if max_word >= MAX_OTP_WORDS:
         raise MapError(f"OTP word index must be < {MAX_OTP_WORDS}")
@@ -612,11 +612,8 @@ def generate(cfg: dict) -> str:
         group_shift=FIELD_GROUP_SHIFT,
         group_valid_word=cfg["group_valid_word"],
         max_otp_word=max_word,
-        rng_default=hex(MUBI4_TRUE if rng["default"] else MUBI4_FALSE),
-        rng_word=rng["otp_word"],
-        rng_src=rng["src_lsb"],
-        rng_mask=hex(_field_mask(rng["width"])),
-        rng_group=rng["group"],
+        sku_word=sku_word,
+        rng_lsb=rng_lsb,
         field_count=len(fields),
         fields=_field_entries(fields),
         jitter_bit=PHASE_JITTER_BIT,

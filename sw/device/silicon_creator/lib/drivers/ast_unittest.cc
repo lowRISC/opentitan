@@ -351,14 +351,21 @@ class AstSeqTest : public AstTest {
         .WillOnce(Return(word));
   }
 
-  /**
-   * Expects the read of the group valid word with the sequences enabled and
-   * the groups in `valid`.
-   */
-  void ExpectValidMask(uint32_t valid) { ExpectValidWord(valid | kSeqEnabled); }
+  /** Expects the read of the SKU word in CREATOR_SW_CFG_RESERVED, as given. */
+  void ExpectSkuWord(uint32_t word) {
+    EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
+                             AST_TRIM_SKU_WORD * sizeof(uint32_t)))
+        .WillOnce(Return(word));
+  }
 
-  static constexpr uint32_t kSeqEnabled = kMultiBitBool4True
-                                          << AST_SEQ_ENABLE_SHIFT;
+  /**
+   * Expects the reads of the SKU word with the sequences enabled and of the
+   * group valid word with the groups in `valid`.
+   */
+  void ExpectValidMask(uint32_t valid) {
+    ExpectSkuWord(kMultiBitBool4True << AST_SEQ_ENABLE_SHIFT);
+    ExpectValidWord(valid);
+  }
 
   /** Expects the read of one CREATOR_SW_CFG_AST_CFG word. */
   void ExpectOtpWord(uint32_t word, uint32_t value) {
@@ -425,13 +432,14 @@ TEST_F(AstSeqTest, EmptySequence) {
 
 TEST_F(AstSeqTest, SequenceNotEnabled) {
   // kMultiBitBool4False and 0 (not programmed) skip the whole sequence: no
-  // op is run, whatever the groups.
+  // op is run, whatever the other settings of the SKU word.
   const std::vector<ast_seq_op_t> ops = {
       {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0, 0,
        0, 0x5},
   };
   for (uint32_t enable : {static_cast<uint32_t>(kMultiBitBool4False), 0u}) {
-    ExpectValidWord(enable << AST_SEQ_ENABLE_SHIFT | (1u << 23));
+    ExpectSkuWord(enable << AST_SEQ_ENABLE_SHIFT |
+                  kMultiBitBool4True << AST_TRIM_RNG_FIPS_SHIFT);
     EXPECT_EQ(Run(ops), kErrorOk);
   }
 }
@@ -444,7 +452,7 @@ TEST_F(AstSeqTest, SequenceEnableInvalid) {
        0, 0x5},
   };
   for (uint32_t enable : {0x7u, 0x4u, 0xfu}) {
-    ExpectValidWord(enable << AST_SEQ_ENABLE_SHIFT);
+    ExpectSkuWord(enable << AST_SEQ_ENABLE_SHIFT);
     EXPECT_EQ(Run(ops), kErrorAstSeqOtp);
   }
 }

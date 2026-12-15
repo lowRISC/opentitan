@@ -190,8 +190,9 @@ typedef struct ast_seq_op {
  * Any error stops the sequence. All comparisons are hardened, and the loops
  * check their iteration counts.
  *
- * The sequence only runs if the enable field of the group valid word (4 bits
- * from `AST_SEQ_ENABLE_SHIFT`) is kMultiBitBool4True. kMultiBitBool4False and
+ * The sequence only runs if the enable field of the SKU word in
+ * CREATOR_SW_CFG_RESERVED (4 bits from `AST_SEQ_ENABLE_SHIFT`) is
+ * kMultiBitBool4True. kMultiBitBool4False and
  * 0 (not programmed) skip it, so that an OTP image without values for these
  * blocks boots; any other value returns `kErrorAstSeqOtp`.
  *

@@ -36,16 +36,16 @@
 // Largest AST_CFG word index used by the map.
 #define AST_TRIM_MAX_OTP_WORD 37
 
-// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: the OTP field, a
-// multi-bit boolean, selects it if its group is valid (kMultiBitBool4True for
-// kMultiBitBool4True, any other value for kMultiBitBool4False), otherwise the
-// default value (multi-bit boolean). Without AST_INIT_EN it is
-// kMultiBitBool4False.
-#define AST_TRIM_RNG_FIPS_DEFAULT 0x9
-#define AST_TRIM_RNG_FIPS_OTP_WORD 35
-#define AST_TRIM_RNG_FIPS_SRC_LSB 0
-#define AST_TRIM_RNG_FIPS_MASK 0xf
-#define AST_TRIM_RNG_FIPS_GROUP 18
+// Word of CREATOR_SW_CFG_RESERVED, after the generic patch table, with the
+// settings of the SKU. It is written from the SKU OTP image and covered by
+// the CREATOR_SW_CFG measurement, unlike CREATOR_SW_CFG_AST_CFG.
+#define AST_TRIM_SKU_WORD 7
+
+// entropy_src CONF.RNG_FIPS when AST_INIT_EN is true: kMultiBitBool4True if
+// the 4 bits of the SKU word from bit AST_TRIM_RNG_FIPS_SHIFT hold
+// kMultiBitBool4True, kMultiBitBool4False otherwise. Without AST_INIT_EN it
+// is kMultiBitBool4False.
+#define AST_TRIM_RNG_FIPS_SHIFT 4
 
 // Fields written by rom_start.S before entropy_src is enabled, in order.
 // The fields of one register are adjacent within a phase.
@@ -152,10 +152,10 @@
 // Timeout of one bridge transaction, in CPU cycles.
 #define AST_SEQ_BRIDGE_TIMEOUT_CYCLES 20000
 
-// The sequences only run if the 4 bits of the group valid word from bit
-// AST_SEQ_ENABLE_SHIFT hold kMultiBitBool4True. kMultiBitBool4False and 0
-// (not programmed) skip them; any other value is an error.
-#define AST_SEQ_ENABLE_SHIFT 25
+// The sequences only run if the 4 bits of the SKU word (AST_TRIM_SKU_WORD)
+// from bit AST_SEQ_ENABLE_SHIFT hold kMultiBitBool4True. kMultiBitBool4False
+// and 0 (not programmed) skip them; any other value is an error.
+#define AST_SEQ_ENABLE_SHIFT 0
 
 #define AST_SEQ_WINDOW_COUNT 2
 #if defined(TOP_EARLGREY_AST_RT_DS_BASE_ADDR) && defined(TOP_EARLGREY_AST_RT_AS_BASE_ADDR)

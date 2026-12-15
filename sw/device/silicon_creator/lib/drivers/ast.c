@@ -224,6 +224,11 @@ static_assert(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_SIZE >=
               "CREATOR_SW_CFG_RESERVED must hold the generic AST patch table");
 static_assert(AST_TRIM_PATCH_FIRST_GROUP + kAstPatchEntries <= 32,
               "The patch entry groups must fit in the group valid word");
+static_assert(AST_TRIM_SKU_WORD >= kAstPatchWords &&
+                  (AST_TRIM_SKU_WORD + 1) * sizeof(uint32_t) <=
+                      OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_SIZE,
+              "The SKU word must follow the patch table in "
+              "CREATOR_SW_CFG_RESERVED");
 
 rom_error_t ast_trim_apply(void) {
   // Read the whole CREATOR_SW_CFG_AST_CFG item once; kAstCfgWords tracks
@@ -544,15 +549,14 @@ static rom_error_t ast_seq_run_ops(const ast_seq_op_t *ops, uint32_t count,
 
 rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
                         const uint32_t *bases) {
-  uint32_t valid_mask =
-      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET +
-                 AST_TRIM_GROUP_VALID_WORD * sizeof(uint32_t));
-
-  // The sequences only run if their enable field in the group valid word is
-  // kMultiBitBool4True. kMultiBitBool4False and 0 (not programmed) skip them,
-  // so that an OTP image without values for these blocks boots; any other
-  // value is an error.
-  uint32_t enable = (valid_mask >> AST_SEQ_ENABLE_SHIFT) & 0xf;
+  // The sequences only run if their enable field in the SKU word of
+  // CREATOR_SW_CFG_RESERVED is kMultiBitBool4True. kMultiBitBool4False and 0
+  // (not programmed) skip them, so that an OTP image without values for these
+  // blocks boots; any other value is an error.
+  uint32_t enable = (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
+                                AST_TRIM_SKU_WORD * sizeof(uint32_t)) >>
+                     AST_SEQ_ENABLE_SHIFT) &
+                    0xf;
   if (launder32(enable) != kMultiBitBool4True) {
     if (enable == kMultiBitBool4False || enable == 0) {
       return kErrorOk;
@@ -560,6 +564,10 @@ rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
     return kErrorAstSeqOtp;
   }
   HARDENED_CHECK_EQ(enable, kMultiBitBool4True);
+
+  uint32_t valid_mask =
+      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET +
+                 AST_TRIM_GROUP_VALID_WORD * sizeof(uint32_t));
 
   uint32_t i = 0;
   while (launder32(i) < count) {

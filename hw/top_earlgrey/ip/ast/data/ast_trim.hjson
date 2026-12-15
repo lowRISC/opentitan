@@ -26,17 +26,20 @@
   // only makes a wait longer.
   cpu_mhz_max: 200
 
+  // Word of CREATOR_SW_CFG_RESERVED, after the generic patch table, with the
+  // settings that are the same for every chip of a SKU. Unlike
+  // CREATOR_SW_CFG_AST_CFG, which manufacturing copies per chip from the
+  // flash info calibration page, this word is written from the SKU OTP image
+  // and covered by the CREATOR_SW_CFG measurement. Each setting is a 4-bit
+  // multi-bit boolean at bit `lsb`; the open-source OTP images leave the
+  // word at 0.
+  sku_word: 7
+
   // entropy_src CONF.RNG_FIPS, written in rom_start.S. If AST_INIT_EN is not
-  // true, it is false, as without the AST configuration. Otherwise, if
-  // `group` is valid, the OTP field (a 4-bit multi-bit boolean) selects it:
-  // kMultiBitBool4True for true, any other value for false. If `group` is not
-  // valid, it is `default` (true or false).
+  // true, it is false, as without the AST configuration. Otherwise
+  // kMultiBitBool4True in the SKU word selects true, any other value false.
   rng_fips: {
-    default: false
-    otp_word: 35
-    src_lsb: 0
-    width: 4
-    group: 18
+    lsb: 4
   }
 
   // Fields written by rom_start.S, one phase after the other, before
@@ -165,13 +168,13 @@
       "TOP_EARLGREY_AST_RT_AS_BASE_ADDR"
     ]
 
-    // Bits [enable_lsb + 3:enable_lsb] of the group valid word hold a
-    // multi-bit boolean that enables both sequences. They only run if it is
+    // Bits [enable_lsb + 3:enable_lsb] of the SKU word hold a multi-bit
+    // boolean that enables both sequences. They only run if it is
     // kMultiBitBool4True. kMultiBitBool4False and 0 (not programmed) skip
     // them, so that an OTP image without values for these blocks, such as
     // the images of the open-source DV and FPGA flows, boots; any other value
-    // is an error. These bits are not used as groups.
-    enable_lsb: 25
+    // is an error.
+    enable_lsb: 0
 
     // Bridge CSRs, the same in every window. A transaction is started by
     // writing `ctrl`; it is done when bit `done_bit` of `intr_state` (W1C) is
