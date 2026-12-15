@@ -134,6 +134,26 @@ static rom_error_t boot_svc_min_sec_ver_handler(
   return kErrorOk;
 }
 
+/**
+ * Invalidates a pending boot services request header in retention SRAM.
+ *
+ * Spoils `identifier` before dispatching to a request handler so that a fault,
+ * watchdog bite, or early error return inside the handler cannot leave a valid
+ * request in retention SRAM and trigger a boot loop on reset. Because
+ * `identifier` is covered by the SHA-256 digest and checked explicitly by
+ * `boot_svc_header_check()`, inverting it alone invalidates the header.
+ * `header->type` is intentionally left intact because ownership handlers
+ * validate detached signatures against it; successful handlers overwrite the
+ * header via `boot_svc_header_finalize()`.
+ *
+ * Uses a volatile write so the compiler cannot dead-store-eliminate or sink the
+ * invalidation past handler calls that may trap or return early.
+ */
+static void boot_svc_header_invalidate(boot_svc_header_t *header) {
+  volatile boot_svc_header_t *vheader = header;
+  vheader->identifier = ~(uint32_t)kBootSvcIdentifier;
+}
+
 OT_WARN_UNUSED_RESULT
 rom_error_t boot_svc_handler(boot_svc_msg_t *boot_svc_msg,
                              boot_data_t *boot_data, boot_log_t *boot_log,
@@ -141,32 +161,37 @@ rom_error_t boot_svc_handler(boot_svc_msg_t *boot_svc_msg,
                              owner_application_keyring_t *keyring,
                              size_t *verify_key, owner_config_t *owner_config,
                              uint32_t *isfb_check_count) {
-  // TODO(lowRISC#22387): Examine the boot_svc code paths for boot loops.
   if (boot_svc_msg->header.identifier == kBootSvcIdentifier) {
     HARDENED_RETURN_IF_ERROR(boot_svc_header_check(&boot_svc_msg->header));
     uint32_t msg_type = boot_svc_msg->header.type;
     switch (launder32(msg_type)) {
       case kBootSvcEmptyReqType:
         HARDENED_CHECK_EQ(msg_type, kBootSvcEmptyReqType);
+        boot_svc_header_invalidate(&boot_svc_msg->header);
         boot_svc_empty_res_init(&boot_svc_msg->empty);
         break;
       case kBootSvcEnterRescueReqType:
         HARDENED_CHECK_EQ(msg_type, kBootSvcEnterRescueReqType);
+        boot_svc_header_invalidate(&boot_svc_msg->header);
         return rescue_enter_handler(boot_svc_msg);
       case kBootSvcNextBl0SlotReqType:
         HARDENED_CHECK_EQ(msg_type, kBootSvcNextBl0SlotReqType);
+        boot_svc_header_invalidate(&boot_svc_msg->header);
         return boot_svc_next_boot_bl0_slot_handler(boot_svc_msg, boot_data,
                                                    boot_log, lc_state);
       case kBootSvcMinBl0SecVerReqType:
         HARDENED_CHECK_EQ(msg_type, kBootSvcMinBl0SecVerReqType);
+        boot_svc_header_invalidate(&boot_svc_msg->header);
         return boot_svc_min_sec_ver_handler(boot_svc_msg, boot_data, lc_state,
                                             keyring, verify_key, owner_config,
                                             isfb_check_count);
       case kBootSvcOwnershipUnlockReqType:
         HARDENED_CHECK_EQ(msg_type, kBootSvcOwnershipUnlockReqType);
+        boot_svc_header_invalidate(&boot_svc_msg->header);
         return ownership_unlock_handler(boot_svc_msg, boot_data);
       case kBootSvcOwnershipActivateReqType:
         HARDENED_CHECK_EQ(msg_type, kBootSvcOwnershipActivateReqType);
+        boot_svc_header_invalidate(&boot_svc_msg->header);
         return ownership_activate_handler(boot_svc_msg, boot_data);
       case kBootSvcEmptyResType:
       case kBootSvcEnterRescueResType:
