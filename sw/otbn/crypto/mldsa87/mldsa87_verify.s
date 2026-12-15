@@ -43,7 +43,7 @@ mldsa87_verify:
   la x3, mldsa87_verify_var_h
   la x4, mldsa87_sig_z
   la x5, mldsa87_vector_slot0
-  jal_fi sig_decode, 14630
+  jal_fi sig_decode, 15080
 
   /* Check the infinity norm of Z. */
   la x2, mldsa87_vector_slot0

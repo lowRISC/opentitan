@@ -1477,6 +1477,14 @@ _compress_hint_skip_coeff:
  * @param[in] x5: DMEM address of the decoded signature vector Z.
  */
 sig_decode:
+  /* Save expected end pointers and stack pointer for post-loop FI checks. */
+  addi x14, x2, 84
+  addi x15, x3, 340
+  li x16, 4480
+  add x16, x16, x4
+  li x17, 7168
+  add x17, x17, x5
+  addi x18, x31, 0
 
   /*
    * Part 1: Decode the encoded hint vector H to an internal representation in
@@ -1489,10 +1497,13 @@ sig_decode:
   addi x8, x0, 0
   addi x9, x0, MLDSA87_OMEGA
 
-  /* Iterate over all 83 elements in 21 4-element steps. */
-  loopi 21, 11
+  /* Iterate over all 83 elements in 21 4-element steps, reading back each
+     stored word and verifying the re-packed 32-bit word against a fresh load
+     of sig_h (catches zero_write/zero_read on any hint byte, incl. padding). */
+  loopi 21, 18
     lw x6, 0(x2)
-    loopi 4, 8
+    addi x10, x0, 0
+    loopi 4, 12
       /* Only insert the 0-word after the 75th element. */
       bne x8, x9, _sig_decode_zero_insert_skip
       sw x0, 0(x3)
@@ -1500,16 +1511,29 @@ sig_decode:
 
 _sig_decode_zero_insert_skip:
 
-      /* Rotate out the least-significant byte and store it in DMEM. */
+      /* Rotate out the least-significant byte, store it, and read back. */
       and  x7, x6, 0xff
       sw   x7, 0(x3)
+      lw   x20, 0(x3)
+      srli x10, x10, 8
+      slli x20, x20, 24
+      or   x10, x10, x20
       srli x6, x6, 8
       addi x3, x3, 4
 
       addi x8, x8, 1
       /* End of loop */
+    lw x20, 0(x2)
+    bne x10, x20, _ops_verify_fatal
     addi x2, x2, 4
     /* End of loop */
+
+  /* Verify Part 1 pointers and iteration count (also confirms the zero word at
+     index 75 was inserted exactly once). */
+  bne x2, x14, _ops_verify_fatal
+  bne x3, x15, _ops_verify_fatal
+  addi x20, x0, 84
+  bne x8, x20, _ops_verify_fatal
 
   /*
    * Part 2: Decode the 7 signature polynomials Z[i] to the canonical
@@ -1524,6 +1548,12 @@ _sig_decode_zero_insert_skip:
     addi x4, x4, 640
     addi x5, x5, 1024
     /* End of loop */
+
+  /* Verify Part 2 pointers and stack pointer integrity (catches skipped
+     pointer advances and skipped push/pop in decode_z). */
+  bne x4, x16, _ops_verify_fatal
+  bne x5, x17, _ops_verify_fatal
+  bne x31, x18, _ops_verify_fatal
 
   ret
 
@@ -2058,3 +2088,7 @@ check_hw_c:
 
 _check_hw_c_end:
   ret
+
+_ops_verify_fatal:
+  jal x0, fatal_error
+  unimp

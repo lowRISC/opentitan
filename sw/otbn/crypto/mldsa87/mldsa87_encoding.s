@@ -803,10 +803,21 @@ decode_z:
     addi x5, x5, 160
     /* End of loop */
 
+  /* Verify input and output pointers advanced across the full polynomial. */
+  addi x20, x2, 640
+  bne x5, x20, _encoding_fatal
+  lw x20, -20(x31)
+  addi x20, x20, 1024
+  bne x3, x20, _encoding_fatal
+
   /* Restore clobbered general-purpose registers. */
   pop x7, x6, x5, x4, x3
 
   ret
+
+_encoding_fatal:
+  jal x0, fatal_error
+  unimp
 
 /*
  * Extract 1280 bits (64 20-bit coefficients) from w8-w12 and expand them into
