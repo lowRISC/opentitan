@@ -142,6 +142,10 @@ HEADER_TPL = """\
 #define AST_TRIM_PHASES \\
 {phases}
 
+// First phase written by the SRAM manufacturing programs, which run with
+// entropy_src enabled; the earlier phases are left to the ROM.
+#define AST_TRIM_MANUF_FIRST_PHASE {manuf_first_phase}
+
 // Registers written by the phases: bit n of LO / HI is REGAn / REGAn+32.
 #define AST_TRIM_REGS_LO {regs_lo}
 #define AST_TRIM_REGS_HI {regs_hi}
@@ -531,6 +535,9 @@ def generate(cfg: dict) -> str:
     jitter_after = cfg["jitter_after_phase"]
     if not 0 <= jitter_after < len(cfg["phases"]):
         raise MapError("jitter_after_phase must name a phase")
+    manuf_first = cfg["manuf_first_phase"]
+    if not 0 <= manuf_first < len(cfg["phases"]):
+        raise MapError("manuf_first_phase must name a phase")
     fields = []
     phases = []
     regs = 0
@@ -620,6 +627,7 @@ def generate(cfg: dict) -> str:
         settle_shift=PHASE_SETTLE_SHIFT,
         phase_count=len(phases),
         phases=" \\\n".join(phases),
+        manuf_first_phase=manuf_first,
         regs_lo=hex(regs & 0xffffffff),
         regs_hi=hex(regs >> 32),
         final_settle=cfg["final_settle_us"] * cpu_mhz,

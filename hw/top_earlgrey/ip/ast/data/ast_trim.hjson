@@ -108,6 +108,12 @@
   // (0-based), before the next phase.
   jitter_after_phase: 3
 
+  // First phase written by the SRAM manufacturing programs
+  // (ast_program_config()), which run with entropy_src already enabled. The
+  // earlier phases configure the entropy source, so they are left to the ROM,
+  // which writes them before it enables entropy_src.
+  manuf_first_phase: 1
+
   // Generic patch entries in CREATOR_SW_CFG_RESERVED: entry i is enabled by
   // group `first_group` + i. Entries that target a register in `deny_regs`
   // are skipped: those registers have write side effects that a

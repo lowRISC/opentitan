@@ -96,6 +96,10 @@
   0x009c4110, /* phase 3: up to field 16, 100 us, then jitter */ \
   0x0000001d, /* phase 4: up to field 29, 0 us */
 
+// First phase written by the SRAM manufacturing programs, which run with
+// entropy_src enabled; the earlier phases are left to the ROM.
+#define AST_TRIM_MANUF_FIRST_PHASE 1
+
 // Registers written by the phases: bit n of LO / HI is REGAn / REGAn+32.
 #define AST_TRIM_REGS_LO 0x2e098e07
 #define AST_TRIM_REGS_HI 0x0
