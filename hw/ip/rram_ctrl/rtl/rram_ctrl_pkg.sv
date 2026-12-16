@@ -440,12 +440,33 @@ package rram_ctrl_pkg;
   parameter int unsigned NumRdBuf = 4;
   parameter int unsigned NumOutstandingRdReq = 2;
 
-  // Read buffer metadata
-  typedef enum logic [1:0] {
-    Invalid  = 2'h0,
-    Alloc    = 2'h1,
-    Valid    = 2'h2,
-    Verified = 2'h3
+  // Read buffer state.
+  //
+  // Encoding generated with:
+  // $ ./util/design/sparse-fsm-encode.py -d 3 -m 4 -n 6 \
+  //     -s 2717433012 --language=sv
+  //
+  // Hamming distance histogram:
+  //
+  //  0: --
+  //  1: --
+  //  2: --
+  //  3: |||||||||||||||||||| (50.00%)
+  //  4: ||||||||||||| (33.33%)
+  //  5: |||||| (16.67%)
+  //  6: --
+  //
+  // Minimum Hamming distance: 3
+  // Maximum Hamming distance: 5
+  // Minimum Hamming weight: 3
+  // Maximum Hamming weight: 4
+  //
+  parameter int RdBufAttrWidth = 6;
+  typedef enum logic [RdBufAttrWidth-1:0] {
+    Invalid  = 6'b101011,
+    Alloc    = 6'b010101,
+    Valid    = 6'b011010,
+    Verified = 6'b110110
   } rd_buf_attr_e;
 
   typedef struct packed {
@@ -455,7 +476,6 @@ package rram_ctrl_pkg;
     logic                                       ecc_en;
     logic                                       addr_xor_en;
     rram_part_e                                 part;
-    rd_buf_attr_e                               attr;
     logic                                       err;
   } rd_buf_t;
 

@@ -318,6 +318,12 @@
             It is an error if an update is performed on a read-buffer that is not allocated, if a verify is performed on a read-buffer that is not valid, or if a read-buffer hit is served from a read-buffer that is neither valid nor verified.
             '''
     }
+    { name: "PHY_RD_BUF.STATE.SPARSE",
+      desc: '''
+            The state of each read-buffer is sparsely encoded.
+            An invalid encoding of the state, in the read-buffer or where the state is decoded, is an error.
+            '''
+    }
     { name: "FIFO.CTR.REDUN",
       desc: "The FIFO pointers of several FIFOs are implemented with duplicate counters."
     }
@@ -1633,6 +1639,7 @@
                   - a spurious valid.
                   - a spurious rram read request.
                   - a read-buffer update, verify or hit in an illegal read-buffer state.
+                  - an invalid encoding of a read-buffer state.
                   '''
           },
           { bits: "12",

@@ -1205,6 +1205,7 @@ The RRAM phy detected one of the following errors:
 - a spurious valid.
 - a spurious rram read request.
 - a read-buffer update, verify or hit in an illegal read-buffer state.
+- an invalid encoding of a read-buffer state.
 
 ### FAULT_STATUS . phy_rd_intg_err
 The RRAM phy encountered an integrity error. The shadow response was not identical to the original response.

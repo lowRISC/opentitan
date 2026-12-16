@@ -168,6 +168,12 @@
       tests: []
     }
     {
+      name: sec_cm_phy_rd_buf_state_sparse
+      desc: "Verify the countermeasure(s) PHY_RD_BUF.STATE.SPARSE."
+      stage: V2S
+      tests: []
+    }
+    {
       name: sec_cm_fifo_ctr_redun
       desc: "Verify the countermeasure(s) FIFO.CTR.REDUN."
       stage: V2S
