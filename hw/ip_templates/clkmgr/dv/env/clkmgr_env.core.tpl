@@ -31,6 +31,7 @@ filesets:
       - seq_lib/clkmgr_frequency_timeout_vseq.sv: {is_include_file: true}
       - seq_lib/clkmgr_frequency_vseq.sv: {is_include_file: true}
     % if main_clk_div:
+      - seq_lib/clkmgr_main_clk_div_fault_vseq.sv: {is_include_file: true}
       - seq_lib/clkmgr_main_clk_div_vseq.sv: {is_include_file: true}
     % endif
       - seq_lib/clkmgr_peri_vseq.sv: {is_include_file: true}

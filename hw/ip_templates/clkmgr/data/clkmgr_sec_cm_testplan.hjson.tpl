@@ -202,6 +202,27 @@ meas_clk_list = ' and '.join([', '.join(meas_clks[:-1]), meas_clks[-1]]) if len(
       stage: V2S
       tests: ["clkmgr_main_clk_div"]
     }
+    {
+      name: sec_cm_main_clk_div_config_mubi
+      desc: '''Verify the countermeasure(s) MAIN_CLK_DIV.CONFIG.MUBI.
+            - A fault in one to three bits of the divider value must not change the clock.
+            - If this fault lasts, it must cause a fatal alert and set
+              CLKMGR.FATAL_ERR_CODE.MAIN_CLK_DIV_VALUE_ERR.
+            - If all four bits flip, the clock measurement must report an error.
+            '''
+      stage: V2S
+      tests: ["clkmgr_main_clk_div_fault"]
+    }
+    {
+      name: sec_cm_main_clk_div_ctr_redun
+      desc: '''Verify the countermeasure(s) MAIN_CLK_DIV.CTR.REDUN.
+            - Skip a cycle, add a cycle or flip the divider value in one copy of the divider.
+            - Each of these faults must cause a fatal alert and set
+              CLKMGR.FATAL_ERR_CODE.MAIN_CLK_DIV_CYCLE_ERR.
+            '''
+      stage: V2S
+      tests: ["clkmgr_main_clk_div_fault"]
+    }
 % endif
   ]
 }

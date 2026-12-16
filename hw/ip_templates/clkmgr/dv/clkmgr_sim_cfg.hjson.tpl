@@ -123,6 +123,10 @@
       name: clkmgr_main_clk_div
       uvm_test_seq: clkmgr_main_clk_div_vseq
     }
+    {
+      name: clkmgr_main_clk_div_fault
+      uvm_test_seq: clkmgr_main_clk_div_fault_vseq
+    }
   % endif
     {
       name: clkmgr_peri

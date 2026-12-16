@@ -229,6 +229,10 @@ ${spc}cfg.clkmgr_vif.scanmode_i == MuBi4True);
       forever
         @cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr if (cfg.en_cov) begin
           cov.fatal_err_cg.sample(
+            % if main_clk_div:
+              cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[4],
+              cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[3],
+            % endif
               cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[2],
               cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[1],
               cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[0]);
