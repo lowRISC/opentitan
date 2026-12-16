@@ -617,6 +617,7 @@ module i2c_controller_fsm import i2c_pkg::*;
       // Idle: initial state, SDA is released (high), and SCL is released if there is no ongoing
       // transaction.
       Idle : begin
+        auto_stop_d = 1'b0;
         if (host_enable_i) begin
           if (unhandled_unexp_nak_i || unhandled_nak_timeout_i || halt_controller_i) begin
             // If we are awaiting software to handle an unexpected NACK, halt the FSM here.
@@ -877,6 +878,7 @@ module i2c_controller_fsm import i2c_pkg::*;
         end else if (!scl_i && scl_i_q) begin
           // Failed to issue Stop before some other device could pull SCL low.
           state_d = Idle;
+          auto_stop_d = 1'b0;
         end else if (tcount_q == 16'd1) begin
           state_d = HoldStop;
         end
@@ -955,6 +957,7 @@ module i2c_controller_fsm import i2c_pkg::*;
 
     if (trans_started && (sda_interference_i || ctrl_symbol_failed)) begin
       state_d = Idle;
+      auto_stop_d = 1'b0;
     end
   end
 
