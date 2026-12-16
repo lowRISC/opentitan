@@ -3,7 +3,7 @@ CAPI=2:
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 name: lowrisc:dv:i3c_cocotb:0.1
-description: OpenTitan I3C target cocotb smoke bench
+description: OpenTitan I3C controller and target cocotb bench
 filesets:
   rtl:
     depend:

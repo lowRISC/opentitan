@@ -56,7 +56,7 @@ The memory windows are handled as follows:
 
 ## Building and running tests
 
-For optional directed target-mode transfers with an external controller, see the
+For optional directed controller and target tests, see the
 [standalone cocotb and Verilator tests](cocotb/README.md).
 This flow runs separately from DVSim and does not contribute to SV/UVM sign-off.
 

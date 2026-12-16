@@ -35,14 +35,30 @@ EXTENDED_TESTS = (
     "empty_then_ready", "wrong_read_preserves_data", "repeated_start", "tx_queue_order",
     "virtual_target_writes", "virtual_target_reads", "rx_interrupt", "concurrent_rx",
 )
-SUITES = {"smoke": SMOKE_TESTS, "extended": EXTENDED_TESTS}
+CONTROLLER_TESTS = (
+    "ctrl_registers", "ctrl_sdr_write", "ctrl_sdr_read", "ctrl_addr_nack",
+    "ctrl_resp_interrupt",
+)
+SUITES = {
+    "smoke": SMOKE_TESTS,
+    "extended": EXTENDED_TESTS,
+    "controller": CONTROLLER_TESTS,
+}
+# Select whole modules so cocotb discovery still reports skips and unexpected cases.
+GROUPS = {
+    "target": ("smoke", "extended"),
+    "controller": ("controller",),
+    "ctrl_basic": ("controller",),
+}
+GROUPS["regression"] = GROUPS["target"] + GROUPS["controller"]
+ALL_TESTS = tuple(name for names in SUITES.values() for name in names)
 
 
 def select_tests(suite="smoke", test=None):
     """Return the exact (JUnit class, test name) pairs for this run."""
     if test is not None:
         return [(f"test_{group}", test) for group, names in SUITES.items() if test in names]
-    groups = SUITES if suite == "all" else (suite,)
+    groups = GROUPS.get(suite, (suite,))
     return [(f"test_{group}", name) for group in groups for name in SUITES[group]]
 
 
@@ -75,7 +91,11 @@ def check_results(path, selected):
     return {
         "status": "pass" if passed else "fail",
         "tests": len(tests), "failures": failures, "skipped": skipped,
+        "skipped_tests": [f"{t.get('classname')}.{t.get('name')}" for t in tests
+                          if t.find("skipped") is not None],
         "actual_tests": [f"{m}.{n}" for m, n in actual.elements()],
+        "missing": sorted(f"{m}.{n}" for m, n in (expected - actual).elements()),
+        "unexpected": sorted(f"{m}.{n}" for m, n in (actual - expected).elements()),
     }
 
 
@@ -113,10 +133,10 @@ def arguments():
     """Selections default to None so that a repeat is detectable."""
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument("--suite", choices=(*SUITES, "all"), action=Once,
+    selection.add_argument("--suite", choices=tuple(SUITES | GROUPS), action=Once,
                            help="default: smoke")
-    selection.add_argument("--test", choices=SMOKE_TESTS + EXTENDED_TESTS, action=Once,
-                           help="Run one named test from either suite")
+    selection.add_argument("--test", choices=ALL_TESTS, action=Once,
+                           help="Run one named test from any suite")
     parser.add_argument("--waves", action="store_true")
     parser.add_argument("--jobs", type=int, default=4)
     return parser
@@ -138,17 +158,17 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error(f"Another simulation is using {build}")
+        for name in ("results.xml", "run.json", "simulation.log"):
+            (build / name).unlink(missing_ok=True)
         with fresh_bytecode(build):
-            run_simulation(args, build)
+            runner, base = prepare(args, build)
+            manifest = run_case(args, build, runner, base, args.suite, args.test)
+    if manifest["status"] != "pass":
+        raise SystemExit(1)
 
 
-def run_simulation(args, build):
-    results = build / "results.xml"
-    manifest_path = build / "run.json"
-    results.unlink(missing_ok=True)
-    manifest_path.unlink(missing_ok=True)
-    selected = select_tests(args.suite, args.test)
-    modules = list(dict.fromkeys(module for module, _ in selected))
+def prepare(args, build):
+    """Resolve and, if needed, compile the RTL. Returns (runner, manifest fields)."""
     packages = {dist.metadata["Name"].lower(): dist.version for dist in metadata.distributions()}
     os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]
     os.environ.setdefault("CCACHE_DIR", str(build / "ccache"))
@@ -197,10 +217,7 @@ def run_simulation(args, build):
         stamp.write_text(json.dumps(fingerprint, indent=2) + "\n")
     else:
         print("Reusing compiled RTL: source contents and build settings are unchanged.")
-    manifest = {
-        "started_utc": datetime.now(timezone.utc).isoformat(),
-        "status": "running", "seed": 1, "waves": args.waves,
-        "expected_tests": [f"{module}.{name}" for module, name in selected],
+    return runner, {
         "opentitan": checkout_info(), "packages": packages,
         "model_revision": MODEL.name,
         "model_files": {str(p.relative_to(MODEL)): sha256(p)
@@ -213,11 +230,28 @@ def run_simulation(args, build):
         "verilator": fingerprint["verilator"], "python": sys.version,
         "compile_fingerprint_sha256": sha256(stamp),
     }
+
+
+def run_case(args, build, runner, base, suite, test):
+    """Run one selection and record simulator errors before propagating them."""
+    results = build / "results.xml"
+    manifest_path = build / "run.json"
+    # Never inherit a selection from the parent process.
+    os.environ.pop("TESTCASE", None)
+    selected = select_tests(suite, test)
+    modules = list(dict.fromkeys(module for module, _ in selected))
+    manifest = {
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+        "status": "running", "seed": 1, "waves": args.waves,
+        "suite": None if test else suite,
+        "expected_tests": [f"{module}.{name}" for module, name in selected],
+        **base,
+    }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     try:
         runner.test(
             hdl_toplevel="i3c_smoke", hdl_toplevel_lang="verilog",
-            test_module=modules, testcase=args.test,
+            test_module=modules, testcase=test,
             build_dir=build / "sim", test_dir=build, results_xml=results, waves=args.waves,
             seed=1, log_file=build / "simulation.log",
         )
@@ -229,8 +263,7 @@ def run_simulation(args, build):
     print(f"{manifest['tests']} tests; {manifest['failures']} failures; "
           f"{manifest['skipped']} skipped. Results: {results}")
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
-    if manifest["status"] != "pass":
-        raise SystemExit(1)
+    return manifest
 
 
 if __name__ == "__main__":
