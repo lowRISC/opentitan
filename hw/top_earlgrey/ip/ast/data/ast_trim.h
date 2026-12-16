@@ -93,7 +93,7 @@
 #define AST_TRIM_PHASES \
   0x00000002, /* phase 0: up to field 2, 0 us */ \
   0x004e2004, /* phase 1: up to field 4, 50 us */ \
-  0x0c350007, /* phase 2: up to field 7, 2000 us */ \
+  0x032c8007, /* phase 2: up to field 7, 520 us */ \
   0x009c4110, /* phase 3: up to field 16, 100 us, then jitter */ \
   0x0000001d, /* phase 4: up to field 29, 0 us */
 

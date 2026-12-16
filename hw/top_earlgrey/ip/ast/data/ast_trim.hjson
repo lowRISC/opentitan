@@ -64,7 +64,7 @@
       ]
     }
     {
-      settle_us: 2000
+      settle_us: 520
       fields: [
         { otp_word: 28, src_lsb: 16, reg: 16, dst_lsb: 9,  width: 3,  group: 17 }
         { otp_word: 28, src_lsb: 5,  reg: 19, dst_lsb: 4,  width: 2,  group: 16 }
