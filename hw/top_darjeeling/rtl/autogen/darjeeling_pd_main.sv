@@ -1700,6 +1700,7 @@ module darjeeling_pd_main #(
     .RndCnstLfsrSeed(RndCnstKeymgrDpeLfsrSeed),
     .RndCnstLfsrPerm(RndCnstKeymgrDpeLfsrPerm),
     .RndCnstRandPerm(RndCnstKeymgrDpeRandPerm),
+    .RndCnstKeyPerm(RndCnstKeymgrDpeKeyPerm),
     .RndCnstRevisionSeed(RndCnstKeymgrDpeRevisionSeed),
     .RndCnstSoftOutputSeed(RndCnstKeymgrDpeSoftOutputSeed),
     .RndCnstHardOutputSeed(RndCnstKeymgrDpeHardOutputSeed),

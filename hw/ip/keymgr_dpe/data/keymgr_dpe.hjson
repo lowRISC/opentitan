@@ -271,6 +271,12 @@
       randcount: "32",
       randtype:  "perm",
     }
+    { name:      "RndCnstKeyPerm",
+      desc:      "Compile-time random permutation to select the verified bits of a key share",
+      type:      "keymgr_dpe_pkg::key_perm_t"
+      randcount: "256",
+      randtype:  "perm",
+    }
     { name:      "RndCnstRevisionSeed",
       desc:      "Compile-time random bits for revision seed",
       type:      "keymgr_dpe_pkg::seed_t"
@@ -655,7 +661,8 @@
     { name: "SLOT_UPDATE.CTRL.CONSISTENCY",
       desc: '''
         After an advance the written key slot is read back and compared against the KMAC digest
-        (only the lower `VerifyKeyWidth` bits (64b) of key share 0) and the expected metadata.
+        (only `VerifyKeyWidth` bits (64b) of key share 0, selected by a random netlist constant)
+        and the expected metadata.
         Writing into an occupied slot or a mismatch raises a fault.
       '''
     }

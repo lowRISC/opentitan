@@ -13,6 +13,8 @@ module keymgr_dpe_ctrl
   import prim_mubi_pkg::mubi4_test_true_loose, prim_mubi_pkg::mubi4_t;
 // TODO(#384): Bring back KmacEnMasking parameter
 #(
+  // Permutation selecting the bits of key share 0 that are verified after a slot write
+  parameter key_perm_t RndCnstKeyPerm = RndCnstKeyPermDefault,
   // Number of instantiated HW slots
   parameter int unsigned NumInstHwSlot = 4,
   parameter int unsigned NumInstHwSlotWidth = 2,
@@ -609,9 +611,9 @@ module keymgr_dpe_ctrl
   // has finished. Blank the slot operand such that the comparator never combines the
   // parent key with the child digest (SCA).
   //
-  // Only the lower `VerifyKeyWidth` bits of key share 0 are verified,
-  // together with the full metadata. This reduces the area significantly while
-  // only leaving a 2^-64 chance that a wrong digest passes the check
+  // Only `VerifyKeyWidth` bits of key share 0 are verified, together with the full
+  // metadata. This reduces the area significantly while only leaving a 2^-64 chance
+  // that a wrong digest passes the check.
 
   localparam int VerifyKeyWidth = 64;
   typedef struct packed {
@@ -619,15 +621,28 @@ module keymgr_dpe_ctrl
     logic [VerifyKeyWidth-1:0]  key_subset;
   } slot_verify_t;
 
-  function automatic slot_verify_t get_slot_verify(keymgr_dpe_slot_t slot);
-    return '{extract_metadata_from_slot(slot), slot.key[0][VerifyKeyWidth-1:0]};
+  // This function extracts the metadata and the lower `VerifyKeyWidth` bits of the permuted key
+  // share 0. The permutation only covers the lower `MinSharedDigestWidth` bits of the share.
+  function automatic slot_verify_t prepare_slot_verify(keymgr_dpe_slot_t slot,
+                                                       key_perm_t perm_sel);
+    min_shared_digest_t perm_key;
+    logic [(Shares*MinSharedDigestWidth-VerifyKeyWidth)-1:0] unused_perm_key;
+
+    // Truncate the key shares to the width covered by the permutation and permute them
+    perm_key = perm_shared_digest(trunc_internal_key(slot.key), perm_sel);
+
+    // Only the lower `VerifyKeyWidth` bits of the permuted share 0 are verified
+    unused_perm_key = {perm_key.key[Shares-1:1],
+                       perm_key.key[0][MinSharedDigestWidth-1:VerifyKeyWidth]};
+
+    return '{extract_metadata_from_slot(slot), perm_key.key[0][VerifyKeyWidth-1:0]};
   endfunction
 
   slot_verify_t blank_dst_slot;
   prim_blanker #(
     .Width($bits(slot_verify_t))
   ) u_dst_slot_blanker (
-    .in_i (get_slot_verify(key_slots_q[slot_dst_sel_verify_q])),
+    .in_i (prepare_slot_verify(key_slots_q[slot_dst_sel_verify_q], RndCnstKeyPerm)),
     .en_i (slot_written_q),
     .out_o(blank_dst_slot)
   );
@@ -637,7 +652,8 @@ module keymgr_dpe_ctrl
   // SEC_CM: SLOT.KEY.SCA
   logic err_verify_slot_failed;
   assign err_verify_slot_failed = verify_slot & slot_written_q &
-                                  (get_slot_verify(wr_context_from_kmac) != blank_dst_slot);
+                                  (prepare_slot_verify(wr_context_from_kmac, RndCnstKeyPerm) !=
+                                   blank_dst_slot);
 
   // SEC_CM: SLOT_UPDATE.CTRL.CONSISTENCY
   logic slot_update_err;
@@ -920,7 +936,6 @@ module keymgr_dpe_ctrl
     end
   end
 
-
   /////////////////////////
   // Operation state, handle advance and generate
   /////////////////////////
@@ -1166,8 +1181,8 @@ module keymgr_dpe_ctrl
   // The internal key must be an integer multiple of the entropy width
   `ASSERT_INIT(InternalKeyWidthMultipleOfEntropyWidth_A, InternalKeyWidth % EntropyWidth == 0)
 
-  // VerifyKeyWidth can only check up to a single key share
-  `ASSERT_INIT(VerifyKeyWidthFitsKey_A, VerifyKeyWidth <= InternalKeyWidth)
+  // VerifyKeyWidth can only check the bits covered by the permutation
+  `ASSERT_INIT(VerifyKeyWidthFitsKey_A, VerifyKeyWidth <= MinSharedDigestWidth)
 
   // The ECC data must encompass the overall size of the metadata and the width of the slot
   // address.
@@ -1202,6 +1217,13 @@ module keymgr_dpe_ctrl
                                  op_fsm_err)
 
   `ASSERT(DstSlotBlanked_A, !slot_written_q |-> blank_dst_slot == '0)
+
+  // The preview permutation should cover the minimum common key width
+  `ASSERT_INIT(MinSharedDigestWidth_A,
+               MinSharedDigestWidth <= InternalKeyWidth &&
+               MinSharedDigestWidth <= HwKeyWidth       &&
+               MinSharedDigestWidth <= WideHwKeyWidth   &&
+               MinSharedDigestWidth inside {InternalKeyWidth, HwKeyWidth, WideHwKeyWidth})
 
   // Check that the FSM is linear and does not contain any loops
   `ASSERT_FPV_LINEAR_FSM(SecCmCFILinear_A, state_q, keymgr_dpe_working_state_e)
