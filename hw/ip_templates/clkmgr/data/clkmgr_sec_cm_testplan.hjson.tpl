@@ -193,5 +193,15 @@ meas_clk_list = ' and '.join([', '.join(meas_clks[:-1]), meas_clks[-1]]) if len(
       stage: V2S
       tests: ["clkmgr_csr_rw"]
     }
+% if main_clk_div:
+    {
+      name: sec_cm_main_clk_div_config_regwen
+      desc: '''Verify the countermeasure(s) MAIN_CLK_DIV.CONFIG.REGWEN.
+            Once it is locked, a write to the divider value has no effect.
+            '''
+      stage: V2S
+      tests: ["clkmgr_main_clk_div"]
+    }
+% endif
   ]
 }

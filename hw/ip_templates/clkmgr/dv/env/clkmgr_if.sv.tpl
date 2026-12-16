@@ -164,6 +164,12 @@ ${spc}fast: `CLKMGR_HIER.u_${src}_meas.u_meas.fast_o};
   always_comb ${src}_timeout_err = `CLKMGR_HIER.u_${src}_meas.timeout_err_o;
 
 % endfor
+% if main_clk_div:
+
+  // The measurement of the main clock is counting.
+  logic main_meas_running;
+  always_comb main_meas_running = `CLKMGR_HIER.u_main_meas.u_meas.cnt_en;
+% endif
 
   function automatic void update_idle(mubi_hintables_t value);
     idle_i = value;

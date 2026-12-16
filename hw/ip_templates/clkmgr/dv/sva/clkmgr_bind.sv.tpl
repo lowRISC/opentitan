@@ -62,7 +62,12 @@ module clkmgr_bind;
   // Assertions for transactional clocks.
 % for clk, sig in typed_clocks['hint_clks'].items():
   bind clkmgr_part_primary clkmgr_trans_sva_if clkmgr_${sig['endpoint_ip']}_trans_sva_if (
+  % if main_clk_div and sig['src_name'] == 'main':
+    // The clock after the software controlled divider.
+    .clk(clk_main),
+  % else:
     .clk(clk_${sig['src_name']}_i),
+  % endif
     .rst_n(rst_${sig['src_name']}_ni),
     // A single hint makes each hint register a single field.
 % if len(typed_clocks['hint_clks']) > 1:
@@ -107,6 +112,16 @@ module clkmgr_bind;
   );
 
 % endfor
+% if main_clk_div:
+  bind clkmgr_sw_div clkmgr_sw_div_sva_if clkmgr_sw_div_sva_if (
+    .clk(clk_i),
+    .rst_n(rst_ni),
+    .div(div_q),
+    .divided_clk(clk_o),
+    .scanmode(scanmode_i == prim_mubi_pkg::MuBi4True)
+  );
+
+% endif
   // AON clock gating enables.
 % for clk in sorted(typed_clocks['ft_clks']):
 <% suffix = clk.split('clk_')[-1] %>\

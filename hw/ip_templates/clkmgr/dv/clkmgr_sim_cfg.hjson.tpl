@@ -118,6 +118,12 @@
       name: clkmgr_frequency_timeout
       uvm_test_seq: clkmgr_frequency_timeout_vseq
     }
+  % if main_clk_div:
+    {
+      name: clkmgr_main_clk_div
+      uvm_test_seq: clkmgr_main_clk_div_vseq
+    }
+  % endif
     {
       name: clkmgr_peri
       uvm_test_seq: clkmgr_peri_vseq

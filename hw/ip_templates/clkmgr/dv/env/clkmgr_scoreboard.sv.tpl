@@ -328,6 +328,12 @@ ${spc}cfg.clkmgr_vif.scanmode_i == MuBi4True);
       "fatal_err_code": begin
         do_read_check = 1'b0;
       end
+    % if main_clk_div:
+      "main_clk_div_regwen": begin
+      end
+      "main_clk_div": begin
+      end
+    % endif
       default: begin
         `uvm_fatal(`gfn, $sformatf("invalid csr: %0s", csr.get_full_name()))
       end
