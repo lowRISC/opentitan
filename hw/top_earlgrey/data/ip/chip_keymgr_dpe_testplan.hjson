@@ -43,7 +43,10 @@
 
             X-ref'ed with kmac test.
             '''
-      features: ["KEYMGR_DPE.GENERATE.OUTPUT"]
+      features: [
+        "KEYMGR_DPE.ADVANCE",
+        "KEYMGR_DPE.GENERATE.OUTPUT"
+      ]
       stage: V2
       si_stage: SV3
       lc_states: ["PROD"]
@@ -202,7 +205,10 @@
             - In simulation environments, verify that exactly one slot holds the derived key and
               that it differs from the `CreatorRootKey`.
             '''
-      features: ["OTBN.KEYMGR"]
+      features: [
+        "KEYMGR_DPE.KDF_ENGINE",
+        "OTBN.KEYMGR"
+      ]
       stage: V2
       si_stage: SV3
       lc_states: ["PROD"]
