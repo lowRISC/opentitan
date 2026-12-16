@@ -424,6 +424,7 @@ module i3c_controller_fsm
     logic       nack_det;  // Too many NACK responses to command?
     logic       wroc;      // Write Response on Completion.
     logic       rnw;       // Read not Write.
+    logic       rd_nack;   // Private SDR read refused before any data.
     logic [3:0] tid;       // Transaction ID from the Command Descriptor.
   } rsp_info_t;
   rsp_info_t rsp_info;
@@ -1234,8 +1235,15 @@ module i3c_controller_fsm
         rsp.reserved    <= 'b0;  // Not used; pacify synthesis.
         // TODO(#31304): The reported `DATA_LENGTH` field may presently be incorrect for reads that
         // suffer data loss, or writes that are terminated early.
-        rsp.data_length <= (rsp_info.nack_det | ~rsp_info.rnw) ? data_len :  // From the command.
-                                                 trx_rdvalid_i ? rx_next_len : rx_data_len;
+        // HCI 1.2 Table 146 counts received bytes for reads. A refused private read received
+        // none. Preserve the remaining count for writes and address assignment.
+        if (rsp_info.rd_nack) begin
+          rsp.data_length <= '0;
+        end else if (rsp_info.nack_det | ~rsp_info.rnw) begin
+          rsp.data_length <= data_len;
+        end else begin
+          rsp.data_length <= trx_rdvalid_i ? rx_next_len : rx_data_len;
+        end
       end
     end
   end
@@ -1264,6 +1272,7 @@ module i3c_controller_fsm
       // - responses are optional only for successful write transfers.
       rsp_next.wroc     = cmd_attrs.wroc | cmd_attrs.rnw;
       rsp_next.rnw      = cmd_attrs.rnw;  // Read not Write transfer.
+      rsp_next.rd_nack  = cmd_nack_excess & cmd_priv_sdr & cmd_attrs.rnw;
       rsp_next.tid      = cmd_attrs.tid;  // Transaction ID from the Command Descriptor.
     end
   end

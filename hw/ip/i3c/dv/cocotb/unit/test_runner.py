@@ -19,8 +19,8 @@ def names(suite):
 
 class SelectionTest(unittest.TestCase):
     def test_counts_and_names(self):
-        self.assertEqual(len(ALL_TESTS), 31)
-        self.assertEqual(len(set(ALL_TESTS)), 31)
+        self.assertEqual(len(ALL_TESTS), 35)
+        self.assertEqual(len(set(ALL_TESTS)), 35)
         self.assertEqual(sorted(names("regression")), sorted(ALL_TESTS))
         self.assertEqual(select_tests("ctrl_basic"), select_tests("controller")[:5])
 
@@ -30,15 +30,16 @@ class FaultPlanTest(unittest.TestCase):
         plan = fault_plan()
         clean = [(s, t) for _, s, t, f in plan if f is None]
         faults = [f for *_, f in plan if f]
-        self.assertEqual(len(FAULTS), 21)
+        self.assertEqual(len(FAULTS), 23)
         self.assertEqual(sorted(faults), sorted(FAULTS))
         self.assertEqual(len(clean), len(set(clean)))
         # Independently list the expected clean controls for the fault campaign.
         hosts = {
             "ctrl_active_reset", "ctrl_addr_nack", "ctrl_halt_reset", "ctrl_halt_write",
-            "ctrl_imm_wroc", "ctrl_queue_error", "ctrl_repeated_start",
-            "ctrl_response_pressure", "ctrl_sdr_read", "ctrl_sdr_write", "ctrl_short_read",
-            "ctrl_word_boundaries", "ctrl_write_nack_retry", "ctrl_wroc_error"
+            "ctrl_imm_wroc", "ctrl_queue_error", "ctrl_read_nack_length",
+            "ctrl_read_nack_recovery", "ctrl_repeated_start", "ctrl_response_pressure",
+            "ctrl_sdr_read", "ctrl_sdr_write", "ctrl_short_read", "ctrl_word_boundaries",
+            "ctrl_write_nack_retry", "ctrl_wroc_error"
         }
         self.assertEqual(set(clean), {("ctrl_basic", None)} | {(None, t) for t in hosts})
         self.assertEqual([f for _, _, _, f in plan[len(clean):]], faults)

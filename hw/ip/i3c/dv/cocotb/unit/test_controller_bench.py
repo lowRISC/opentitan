@@ -311,6 +311,8 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
 
 # Assertion messages of the deliberate faults in a campaign against the RTL.
 SIGNATURES = {
+    "rec_nack_len": "Response DATA_LENGTH 0 != expected 1 (TID 2)",
+    "rec_nack_rx": "RX DWORDs after read NACK 0 != expected 1",
     "x_halt_nack": "frame 1 [Sr 0x2b/W NACK  T=[] P]: expected ACK",
     "x_halt_reset_resume": "HC_CONTROL after reset 0x40 != 0x40000040",
     "x_wroc": "Response TID 2 != expected 1",
@@ -438,6 +440,10 @@ class FaultVerdictTest(unittest.TestCase):
             "x_halt_nack": [halt.replace(" 0x2b/W ", " 0x1b/W "),
                             halt.replace("frame 1 ", "frame 3 ")],
             "x_halt_reset_resume": ["HC_CONTROL after reset 0x40000040 != 0x40"],
+            "rec_nack_len": ["Response DATA_LENGTH 0 != expected 1 (TID 1)",
+                             "Response DATA_LENGTH 0 != expected 1 (TID 3)",
+                             "Response DATA_LENGTH 1 != expected 0 (TID 2)"],
+            "rec_nack_rx": ["RX DWORDs after read NACK 1 != expected 0"],
             "x_short_full": ["Response DATA_LENGTH 5 != expected 8 (TID 9)",
                              "Response DATA_LENGTH 8 != expected 5 (TID 8)",
                              "Response DATA_LENGTH 8 != expected 5 (TID 10)"],

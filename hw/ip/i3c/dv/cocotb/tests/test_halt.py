@@ -242,3 +242,36 @@ async def ctrl_halt_invalid(dut):
     assert not frames, f"Bus traffic for the invalid command: {[f.summary() for f in frames]}"
     assert not env.peer._mem.len, f"Peer received {peer_bytes(env.peer).hex()} after RESUME"
     await env.check_controller_idle(idle)
+
+
+@cocotb.test(timeout_time=200, timeout_unit="us")
+async def ctrl_halt_masked(dut):
+    """Disabling error status leaves the halt active, even for a queued decode error."""
+    env = await setup_controller(dut)
+    hci, r, tl = env.hci, env.reg, env.tl
+    await tl.write(r.INTR_ENABLE, INTR_HCI)
+    await tl.write(r.PIO_INTR_SIGNAL_ENABLE, TRANSFER_ERR)
+    assert not await tl.read(r.PIO_INTR_STATUS_ENABLE) & TRANSFER_ERR
+    pin = PinLog(dut.intr_hci)
+    await hci.submit(regular_command(2, ABSENT, read=True, length=1))
+    await hci.wait_responses(1)
+    response = await hci.pop_response()
+    assert (response.status, response.tid, response.length) == (ERR_NACK, 2, 0), response
+    # TCRI 1.0 Table 9 recommends a nonzero length. Even this edge case
+    # must stay queued during suspension. No post-resume verdict here.
+    await hci.submit(regular_command(3, PEER, read=False, length=0))
+    await tl.write(r.HC_CONTROL, BUS_ENABLE | IBA_INCLUDE)
+    await Timer(10, units="us")
+    check_private(await env.monitor.collect(), [Expect(ABSENT_ADDR, True, ack=False)])
+    assert not await tl.read(r.PIO_INTR_STATUS) & TRANSFER_ERR
+    assert not await tl.read(r.INTR_STATE) & INTR_HCI
+    assert not pin.rises(), f"IRQ with status disabled, edges {pin.edges}"
+    await assert_halted(env, "with a zero-length command queued")
+    assert (await hci.levels())[2] == 0, "Unexpected RX data"
+    # Discard the zero-length descriptor without testing its post-resume behavior.
+    await env.reset()
+    assert await tl.read(r.HC_CONTROL) == RESET_VALUES["HC_CONTROL"]
+    for name in ("QUEUE_STATUS_LEVEL", "DATA_BUFFER_STATUS_LEVEL"):
+        assert await env.tl.read(getattr(env.reg, name)) == RESET_VALUES[name], name
+    assert not await env.monitor.collect(), "Unexpected bus traffic on reset"
+    env.check_idle()
