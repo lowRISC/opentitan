@@ -31,3 +31,26 @@ cc_library(
         "//sw/device/lib/base:macros",
     ],
 )
+
+cc_library(
+    name = "status",
+    srcs = [
+        "eg2_result.c",
+        "eg2_status.c",
+    ],
+    hdrs = [
+        "eg2_result.h",
+        "eg2_status.h",
+    ],
+    deps = [
+        ":console",
+        ":dev",
+        "//hw/top:alert_handler_c_regs",
+        "//hw/top:hmac_c_regs",
+        "//hw/top:kmac_c_regs",
+        "//hw/top:rstmgr_c_regs",
+        "//hw/top:rv_core_ibex_c_regs",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:multibits",
+    ],
+)
