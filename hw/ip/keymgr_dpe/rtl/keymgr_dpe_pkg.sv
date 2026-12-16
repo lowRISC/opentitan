@@ -153,10 +153,12 @@ package keymgr_dpe_pkg;
   };
 
   // Random permutation
+  // This permutation has been generated with:
+  // $ util/design/gen-lfsr-seed.py --width 32 --seed 691876115 --prefix ""
   parameter int RandWidth = LfsrWidth / 2;
   typedef logic [RandWidth-1:0][$clog2(RandWidth)-1:0] rand_perm_t;
   parameter rand_perm_t RndCnstRandPermDefault = {
-    160'h62089181d2a6be2ce145e2e27099ededbd7dceb0
+    160'he0c3e74c_df2e1aad_a60b15c9_58e5007d_247b699d
   };
 
 
