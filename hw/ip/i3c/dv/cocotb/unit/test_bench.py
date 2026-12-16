@@ -43,13 +43,17 @@ class ResultsTest(unittest.TestCase):
             ("test_queues_reset", "ctrl_response_pressure"),
             ("test_queues_reset", "ctrl_active_reset"),
             ("test_queues_reset", "ctrl_queue_error"),
+            ("test_halt", "ctrl_halt_write"),
+            ("test_halt", "ctrl_halt_reset"),
+            ("test_halt", "ctrl_halt_invalid"),
+            ("test_retry", "ctrl_halt_retry"),
         ]
         self.assertEqual(select_tests(), smoke)
         self.assertEqual(select_tests("extended"), extended)
         self.assertEqual(select_tests("target"), smoke + extended)
         self.assertEqual(select_tests("controller"), controller)
         self.assertEqual(select_tests("regression"), smoke + extended + controller)
-        self.assertEqual(len(controller), 14)
+        self.assertEqual(len(controller), 18)
         for module, name in smoke + extended + controller:
             self.assertEqual(select_tests(test=name), [(module, name)])
 

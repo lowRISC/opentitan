@@ -52,9 +52,11 @@ SUITES = {
     "controller": CONTROLLER_TESTS,
     "controller_extra": EXTRA_TESTS,
     "queues_reset": ("ctrl_response_pressure", "ctrl_active_reset", "ctrl_queue_error"),
+    "halt": ("ctrl_halt_write", "ctrl_halt_reset", "ctrl_halt_invalid"),
+    "retry": ("ctrl_halt_retry",),
 }
 # Select whole modules so cocotb discovery still reports skips and unexpected cases.
-CONTROLLER_SUITES = ("controller", "controller_extra", "queues_reset")
+CONTROLLER_SUITES = ("controller", "controller_extra", "queues_reset", "halt", "retry")
 GROUPS = {
     "target": ("smoke", "extended"),
     "controller": CONTROLLER_SUITES,

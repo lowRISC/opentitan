@@ -311,6 +311,8 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
 
 # Assertion messages of the deliberate faults in a campaign against the RTL.
 SIGNATURES = {
+    "x_halt_nack": "frame 1 [Sr 0x2b/W NACK  T=[] P]: expected ACK",
+    "x_halt_reset_resume": "HC_CONTROL after reset 0x40 != 0x40000040",
     "x_wroc": "Response TID 2 != expected 1",
     "x_short_full": "Response DATA_LENGTH 8 != expected 5 (TID 9)",
     "x_pad": "frame 1 [Sr 0x1b/W ACK e1e2e3 T=[1, 1, 0] P]: payload != e1e2e300",
@@ -431,7 +433,11 @@ class FaultVerdictTest(unittest.TestCase):
     def test_extra_wrong_transfers(self):
         """Reversed operands, another transaction, frame, status or TID are not detection."""
         order = SIGNATURES["x_resp_order"]
+        halt = SIGNATURES["x_halt_nack"]
         wrong = {
+            "x_halt_nack": [halt.replace(" 0x2b/W ", " 0x1b/W "),
+                            halt.replace("frame 1 ", "frame 3 ")],
+            "x_halt_reset_resume": ["HC_CONTROL after reset 0x40000040 != 0x40"],
             "x_short_full": ["Response DATA_LENGTH 5 != expected 8 (TID 9)",
                              "Response DATA_LENGTH 8 != expected 5 (TID 8)",
                              "Response DATA_LENGTH 8 != expected 5 (TID 10)"],

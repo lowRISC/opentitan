@@ -30,9 +30,9 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
 | `make target` | All 13 target tests |
-| `make controller` | 14 controller tests |
-| `make regression` | All 27 directed tests |
-| `make faults` | Clean hosts and 19 deliberate fault cases |
+| `make controller` | 18 controller tests |
+| `make regression` | All 31 directed tests |
+| `make faults` | Clean hosts and 21 deliberate fault cases |
 | `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
 Use `--test` with a name from any table below. The same selection works
@@ -94,7 +94,10 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_response_pressure` | 19 immediate writes, 16 response slots held full, slow drain, ID wrap, exact order and payloads |
 | `ctrl_active_reset` | Reset both domains during a write with a pending IRQ and queued work, check the partial frame, reset state and fresh SDR traffic |
 | `ctrl_queue_error` | Empty response read, sticky HCIQ_ERR, write-one-to-clear and valid traffic after recovery |
-
+| `ctrl_halt_write` | Refused WROC-clear write, both signal masks, TX flush and explicit resume of an immediate write |
+| `ctrl_halt_reset` | Block reset during suspension with two pending commands, empty queues and a fresh write and read |
+| `ctrl_halt_invalid` | Defer rejection of an invalid immediate read until software resumes after a write NACK |
+| `ctrl_halt_retry` | A programmed hardware retry of an immediate write, two NACKs, one final halt and recovery |
 
 ### What the checks establish
 
@@ -131,7 +134,7 @@ skipped case and a missing fault one missing case. See [faults.py](tests/faults.
 
 | Kind | Faults |
 |---|---|
-| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count`, `x_wroc`, `x_pad`, `x_rs_stop`, `rec_wroc_follow`, `x_resp_order`, `x_reset_queue`, `x_hciq_set` |
+| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count`, `x_wroc`, `x_pad`, `x_rs_stop`, `rec_wroc_follow`, `x_resp_order`, `x_reset_queue`, `x_hciq_set`, `x_halt_nack`, `x_halt_reset_resume` |
 | Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short`, `x_short_full`, `x_peer_ack` |
 | Runner | `skip`, `missing` |
 

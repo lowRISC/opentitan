@@ -20,7 +20,7 @@ The following [HCI and TCRI features](theory_of_operation.md#supported-hci-and-t
 | ENDXFER negotiation in HDR-DDR mode                            | Not implemented | The Internal Control Command is accepted without effect.                                                                                                                                                                                                                                      | [#31304](https://github.com/lowRISC/opentitan/issues/31304) |
 | Periodic bus traffic for passive Hot-Join and IBI Targets      | Not implemented | A convenience for passive Targets, not a requirement.                                                                                                                                                                                                                                         | [#31304](https://github.com/lowRISC/opentitan/issues/31304) |
 | Auto-Command support                                           | Not implemented | Optional feature of the HCI, to fetch Private Read data automatically after accepting an IBI.                                                                                                                                                                                                 | [#31304](https://github.com/lowRISC/opentitan/issues/31304) |
-| Abort, suspend and resume of command processing; halt on error | Partial         | `PIO_CONTROL.ABORT` stops the dispatch of commands, but `HC_CONTROL.ABORT` does not; the Controller never suspends on an error, see [Controller error reporting](#controller-error-reporting).                                                                                                | [#31304](https://github.com/lowRISC/opentitan/issues/31304) |
+| Abort, suspend and resume of command processing; halt on error | Partial         | `PIO_CONTROL.ABORT` stops the dispatch of commands, but `HC_CONTROL.ABORT` does not; suspension on error is limited to private SDR address NACKs, see [Controller error reporting](#controller-error-reporting).                                                                                                | [#31304](https://github.com/lowRISC/opentitan/issues/31304) |
 | Error detection and reporting                                  | Partial         | See [Controller error reporting](#controller-error-reporting).                                                                                                                                                                                                                                | [#31305](https://github.com/lowRISC/opentitan/issues/31305) |
 | Debug Specific Extended Capability (0x0C)                      | Partial         |                                                                                                                                                                                                                                                                                               | [#31307](https://github.com/lowRISC/opentitan/issues/31307) |
 
@@ -34,7 +34,9 @@ The [error detection and reporting](theory_of_operation.md#error-detection-and-r
 
 - The Controller reports only the error status codes `SUCCESS`, `CRC`, `PARITY`, `NACK` and `NOT_SUPPORTED`.
 - The Controller does not detect the Controller Error Types CE0 and CE1.
-- The Controller does not raise the transfer error interrupt and does not halt command processing on an error.
+- A NACK after the configured retries on a regular or immediate private SDR command suspends command processing and raises the transfer error event.
+  Clearing the interrupt status leaves processing suspended until software writes `HC_CONTROL.RESUME`.
+  Other command errors still lack this handling.
 
 ## Target
 

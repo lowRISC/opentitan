@@ -51,6 +51,10 @@ FAULTS = {
                       r"QUEUE_STATUS_LEVEL after reset 0x10 != 0x110"),
     "x_hciq_set": ("checker", "ctrl_queue_error",
                    r"BUFFER_STATUS 0x80000000 after empty response read != 0x0"),
+    "x_halt_nack": ("checker", "ctrl_halt_write",
+                    r"frame 1 \[Sr 0x2b/W NACK  T=\[\] P\]: expected ACK"),
+    "x_halt_reset_resume": ("checker", "ctrl_halt_reset",
+                            r"HC_CONTROL after reset 0x40 != 0x40000040"),
     # Runner faults.
     "skip": ("runner", "ctrl_sdr_write", "skipped"),
     "missing": ("runner", "ctrl_resp_interrupt", "missing"),
