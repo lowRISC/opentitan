@@ -707,6 +707,9 @@
       base_addr: {
         hart: "0x40420000",
       },
+      ipgen_params: {
+        main_clk_div: true
+      },
       attr: "ipgen",
     },
     { name: "sysrst_ctrl",

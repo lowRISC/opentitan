@@ -17,6 +17,7 @@ This document specifies the functionality of the OpenTitan clock manager.
 - Attribute based controls of OpenTitan clocks.
 - Minimal software clock controls to reduce risks in clock manipulation.
 - External clock switch support.
+- Software controlled divide-by-2 of the main clock.
 - Clock frequency/time-out measurement.
 - Split into a primary and a secondary partition, which a top can place in different power domains, so that the primary partition can be powered down during deep sleep:
   - The primary partition contains all high-frequency logic: clock division, root/software/transactional gating, frequency measurement, and the CSRs.
@@ -53,7 +54,7 @@ topgen sets them from the top's configuration, in the keys given.
 | `primary_clk`            | `clock_srcs.clk_i` of the clock manager              | `io_div4`                                                     | The clock of the register interface.                                                                               |
 | `exported_clks`          | `exported_clks`                                      | None                                                          | The clocks exported to top-level interfaces, by interface.                                                         |
 | `ext_clk_bypass`         | `ipgen_params` of the clock manager, default `true`  | `true`                                                        | The external clock bypass.                                                                                         |
-| `main_clk_div`           | `ipgen_params` of the clock manager, default `false` | `false`                                                       | The software controlled divide-by-2 of the main clock.                                                             |
+| `main_clk_div`           | `ipgen_params` of the clock manager, default `false` | `true`                                                        | The software controlled divide-by-2 of the main clock.                                                             |
 | `with_alert_handler`     | an `alert_handler` module                            | `true`                                                        | Whether the top has an alert handler, which uses the clock gating indications.                                     |
 
 The following parameters are derived from the template parameters, and defined in `clkmgr_reg_pkg`.

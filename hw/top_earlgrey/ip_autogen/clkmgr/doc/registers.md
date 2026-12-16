@@ -25,6 +25,8 @@
 | clkmgr.[`USB_MEAS_CTRL_SHADOWED`](#usb_meas_ctrl_shadowed)         | 0x44     |        4 | Configuration controls for usb measurement.                                              |
 | clkmgr.[`RECOV_ERR_CODE`](#recov_err_code)                         | 0x48     |        4 | Recoverable Error code                                                                   |
 | clkmgr.[`FATAL_ERR_CODE`](#fatal_err_code)                         | 0x4c     |        4 | Error code                                                                               |
+| clkmgr.[`MAIN_CLK_DIV_REGWEN`](#main_clk_div_regwen)               | 0x50     |        4 | Main clock divider write enable                                                          |
+| clkmgr.[`MAIN_CLK_DIV`](#main_clk_div)                             | 0x54     |        4 | Divider value of the main clock.                                                         |
 
 ## ALERT_TEST
 Alert Test Register
@@ -463,6 +465,50 @@ Error code
 |   2    |   ro   |   0x0   | SHADOW_STORAGE_ERR | One of the shadow registers encountered a storage error. |
 |   1    |   ro   |   0x0   | IDLE_CNT           | One of the idle counts encountered a duplicate error.    |
 |   0    |   ro   |   0x0   | REG_INTG           | Register file has experienced a fatal integrity error.   |
+
+## MAIN_CLK_DIV_REGWEN
+Main clock divider write enable
+- Offset: `0x50`
+- Reset default: `0x1`
+- Reset mask: `0x1`
+
+### Fields
+
+```wavejson
+{"reg": [{"name": "EN", "bits": 1, "attr": ["rw0c"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+```
+
+|  Bits  |  Type  |  Reset  | Name   | Description                                                                                          |
+|:------:|:------:|:-------:|:-------|:-----------------------------------------------------------------------------------------------------|
+|  31:1  |        |         |        | Reserved                                                                                             |
+|   0    |  rw0c  |   0x1   | EN     | When 1, the value of [`MAIN_CLK_DIV`](#main_clk_div) can be changed.  When 0, writes have no effect. |
+
+## MAIN_CLK_DIV
+Divider value of the main clock.
+
+A change takes effect after a few cycles of the undivided main clock.
+Software must not change this register while the measurement of the main clock is enabled in
+[`MAIN_MEAS_CTRL_EN.`](#main_meas_ctrl_en)
+It must not clear [`MEASURE_CTRL_REGWEN`](#measure_ctrl_regwen) before it divides the clock, because the measurement
+needs new thresholds afterwards.
+Changing the value back to kMultiBitBool4False is not supported.
+Only a reset returns the main clock to its full frequency.
+See the theory of operation for the full sequence.
+- Offset: `0x54`
+- Reset default: `0x9`
+- Reset mask: `0xf`
+- Register enable: [`MAIN_CLK_DIV_REGWEN`](#main_clk_div_regwen)
+
+### Fields
+
+```wavejson
+{"reg": [{"name": "VAL", "bits": 4, "attr": ["rw"], "rotate": 0}, {"bits": 28}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+```
+
+|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                           |
+|:------:|:------:|:-------:|:-------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:4  |        |         |        | Reserved                                                                                                                                                                              |
+|  3:0   |   rw   |   0x9   | VAL    | kMultiBitBool4False - The main clock is not divided. kMultiBitBool4True - The main clock is divided by 2. It then has a duty cycle of 25%. Any other value does not change the clock. |
 
 
 <!-- END CMDGEN -->

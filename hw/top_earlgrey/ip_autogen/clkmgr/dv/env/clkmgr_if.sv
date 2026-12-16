@@ -222,6 +222,10 @@ interface clkmgr_if (
   always_comb usb_timeout_err = `CLKMGR_HIER.u_usb_meas.timeout_err_o;
 
 
+  // The measurement of the main clock is counting.
+  logic main_meas_running;
+  always_comb main_meas_running = `CLKMGR_HIER.u_main_meas.u_meas.cnt_en;
+
   function automatic void update_idle(mubi_hintables_t value);
     idle_i = value;
   endfunction

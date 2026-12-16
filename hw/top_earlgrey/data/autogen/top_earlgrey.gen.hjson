@@ -5258,6 +5258,10 @@
       }
       domain: Main
       domain_secondary: Aon
+      ipgen_params:
+      {
+        main_clk_div: true
+      }
       attr: ipgen
       clock_srcs_secondary:
       {

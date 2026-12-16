@@ -354,6 +354,10 @@ class clkmgr_scoreboard extends cip_base_scoreboard #(
       "fatal_err_code": begin
         do_read_check = 1'b0;
       end
+      "main_clk_div_regwen": begin
+      end
+      "main_clk_div": begin
+      end
       default: begin
         `uvm_fatal(`gfn, $sformatf("invalid csr: %0s", csr.get_full_name()))
       end

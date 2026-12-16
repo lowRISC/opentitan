@@ -5,6 +5,7 @@
   instance_name: top_earlgrey_clkmgr
   param_values:
   {
+    main_clk_div: true
     src_clks:
     {
       main:
@@ -387,7 +388,6 @@
     topname: earlgrey
     uniquified_modules: {}
     ext_clk_bypass: true
-    main_clk_div: false
     module_instance_name: clkmgr
   }
 }

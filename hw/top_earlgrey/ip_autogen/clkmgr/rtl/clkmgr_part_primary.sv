@@ -117,11 +117,12 @@
 
   // Hookup point for OCC's on root clocks.
   logic clk_main;
+  logic clk_main_undiv;
   prim_clock_buf #(
     .NoFpgaBuf(1'b1)
   ) u_clk_main_buf (
     .clk_i(clk_main_i),
-    .clk_o(clk_main)
+    .clk_o(clk_main_undiv)
   );
   logic clk_io;
   prim_clock_buf #(
@@ -231,6 +232,22 @@
   assign hw2reg.fatal_err_code.reg_intg.d = 1'b1;
   assign hw2reg.recov_err_code.shadow_update_err.d = 1'b1;
   assign hw2reg.fatal_err_code.shadow_storage_err.d = 1'b1;
+
+  ////////////////////////////////////////////////////
+  // Software controlled division of the main clock
+  // Everything that uses the main clock comes after the divider, including the clock measurement.
+  // The measurement thresholds must therefore match the divider value.
+  // Software must set the divider value before it enables the measurement.
+  ////////////////////////////////////////////////////
+
+  // SEC_CM: MAIN_CLK_DIV.CONFIG.REGWEN
+  clkmgr_sw_div u_main_sw_div (
+    .clk_i(clk_main_undiv),
+    .rst_ni(rst_root_main_ni),
+    .scanmode_i(intraip_s2p_i.scanmode),
+    .div_i(mubi4_t'(reg2hw.main_clk_div.q)),
+    .clk_o(clk_main)
+  );
 
   ////////////////////////////////////////////////////
   // Alerts

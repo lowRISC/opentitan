@@ -64,9 +64,9 @@ module clkmgr_reg_top (
 
   // also check for spurious write enables
   logic reg_we_err;
-  logic [19:0] reg_we_check;
+  logic [21:0] reg_we_check;
   prim_reg_we_check #(
-    .OneHotWidth(20)
+    .OneHotWidth(22)
   ) u_prim_reg_we_check (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -245,6 +245,12 @@ module clkmgr_reg_top (
   logic fatal_err_code_reg_intg_qs;
   logic fatal_err_code_idle_cnt_qs;
   logic fatal_err_code_shadow_storage_err_qs;
+  logic main_clk_div_regwen_we;
+  logic main_clk_div_regwen_qs;
+  logic main_clk_div_regwen_wd;
+  logic main_clk_div_we;
+  logic [3:0] main_clk_div_qs;
+  logic [3:0] main_clk_div_wd;
   // Define register CDC handling.
   // CDC handling is done on a per-reg instead of per-field boundary.
 
@@ -2269,8 +2275,69 @@ module clkmgr_reg_top (
   );
 
 
+  // R[main_clk_div_regwen]: V(False)
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessW0C),
+    .RESVAL  (1'h1),
+    .Mubi    (1'b0)
+  ) u_main_clk_div_regwen (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
 
-  logic [19:0] addr_hit;
+    // from register interface
+    .we     (main_clk_div_regwen_we),
+    .wd     (main_clk_div_regwen_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (main_clk_div_regwen_qs)
+  );
+
+
+  // R[main_clk_div]: V(False)
+  // Create REGWEN-gated WE signal
+  logic main_clk_div_gated_we;
+  assign main_clk_div_gated_we = main_clk_div_we & main_clk_div_regwen_qs;
+  prim_subreg #(
+    .DW      (4),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (4'h9),
+    .Mubi    (1'b1)
+  ) u_main_clk_div (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (main_clk_div_gated_we),
+    .wd     (main_clk_div_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.main_clk_div.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (main_clk_div_qs)
+  );
+
+
+
+  logic [21:0] addr_hit;
   always_comb begin
     addr_hit[ 0] = (reg_addr == CLKMGR_ALERT_TEST_OFFSET);
     addr_hit[ 1] = (reg_addr == CLKMGR_EXTCLK_CTRL_REGWEN_OFFSET);
@@ -2292,6 +2359,8 @@ module clkmgr_reg_top (
     addr_hit[17] = (reg_addr == CLKMGR_USB_MEAS_CTRL_SHADOWED_OFFSET);
     addr_hit[18] = (reg_addr == CLKMGR_RECOV_ERR_CODE_OFFSET);
     addr_hit[19] = (reg_addr == CLKMGR_FATAL_ERR_CODE_OFFSET);
+    addr_hit[20] = (reg_addr == CLKMGR_MAIN_CLK_DIV_REGWEN_OFFSET);
+    addr_hit[21] = (reg_addr == CLKMGR_MAIN_CLK_DIV_OFFSET);
   end
 
   assign addrmiss = (reg_re || reg_we) ? ~|addr_hit : 1'b0 ;
@@ -2318,7 +2387,9 @@ module clkmgr_reg_top (
                (addr_hit[16] & (|(CLKMGR_PERMIT[16] & ~reg_be))) |
                (addr_hit[17] & (|(CLKMGR_PERMIT[17] & ~reg_be))) |
                (addr_hit[18] & (|(CLKMGR_PERMIT[18] & ~reg_be))) |
-               (addr_hit[19] & (|(CLKMGR_PERMIT[19] & ~reg_be)))));
+               (addr_hit[19] & (|(CLKMGR_PERMIT[19] & ~reg_be))) |
+               (addr_hit[20] & (|(CLKMGR_PERMIT[20] & ~reg_be))) |
+               (addr_hit[21] & (|(CLKMGR_PERMIT[21] & ~reg_be)))));
   end
 
   // Generate write-enables
@@ -2408,6 +2479,12 @@ module clkmgr_reg_top (
   assign recov_err_code_main_timeout_err_wd = reg_wdata[7];
 
   assign recov_err_code_usb_timeout_err_wd = reg_wdata[8];
+  assign main_clk_div_regwen_we = addr_hit[20] & reg_we & !reg_error;
+
+  assign main_clk_div_regwen_wd = reg_wdata[0];
+  assign main_clk_div_we = addr_hit[21] & reg_we & !reg_error;
+
+  assign main_clk_div_wd = reg_wdata[3:0];
 
   // Assign write-enables to checker logic vector.
   always_comb begin
@@ -2431,6 +2508,8 @@ module clkmgr_reg_top (
     reg_we_check[17] = usb_meas_ctrl_shadowed_we;
     reg_we_check[18] = recov_err_code_we;
     reg_we_check[19] = 1'b0;
+    reg_we_check[20] = main_clk_div_regwen_we;
+    reg_we_check[21] = main_clk_div_gated_we;
   end
 
   // Read data return
@@ -2529,6 +2608,14 @@ module clkmgr_reg_top (
         reg_rdata_next[0] = fatal_err_code_reg_intg_qs;
         reg_rdata_next[1] = fatal_err_code_idle_cnt_qs;
         reg_rdata_next[2] = fatal_err_code_shadow_storage_err_qs;
+      end
+
+      addr_hit[20]: begin
+        reg_rdata_next[0] = main_clk_div_regwen_qs;
+      end
+
+      addr_hit[21]: begin
+        reg_rdata_next[3:0] = main_clk_div_qs;
       end
 
       default: begin
