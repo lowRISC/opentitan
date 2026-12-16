@@ -33,3 +33,41 @@ For example, the sleep behavior of each pad can be programmed individually, and 
 - Split into a primary and a secondary partition, which can be placed in different power domains
 
 - Support for life-cycle-based JTAG (TAP) isolation and muxing
+
+## Supported Parameter Sets
+
+The pinmux IP-template is rendered based on the [top-level configuration](../../data/top_darjeeling.hjson).
+There are parameters to enable certain features and there are parameters defining the pinmux based on the configured muxing capabilities.
+The resulting pinout and mappings for this top are also documented [here](./doc/targets.md).
+
+The following table lists the parameters a top can define to enable certain functional features.
+The supported configuration is the setting for which verification is ensured by the Earl Grey top.
+
+Parameter                     | Supported configuration | Description
+------------------------------|-------------------------|-------------
+`num_wkup_detect`             |                       8 | Number of wakeup detectors.
+`wkup_cnt_width`              |                       8 | Bit-width of wakeup counters.
+`enable_usb_wakeup`           |                    true | Enable USB wakeup.
+`enable_strap_sampling`       |                    true | Set to true to instantiate the HW strap sampling and TAP selection module.
+`enable_rram_tap`             |                    true | Set to true to add an RRAM TAP to the TAP selection. The RRAM_JTAG_SEL register enables it on the TAP strap value 0, while lc_nvm_debug_en is On. Requires enable_strap_sampling.
+`enable_boundary_scan_bypass` |                    true | Set to true to add a boundary scan bypass to the pad output, output enable and attribute signals.
+`SecVolatileRawUnlockEn`      |                       0 | Disable (0) or enable (1) volatile RAW UNLOCK capability. If enabled, the strap_en_override_i input can be used to re-sample the straps at runtime. IMPORTANT NOTE: This should only be used in test chips. The parameter must be set to 0 in production tapeouts since this weakens the security posture of the RAW UNLOCK mechanism.
+
+The following table lists the parameters which are inferred by topgen based on the [top-level configuration](../../data/top_darjeeling.hjson).
+
+Parameter                 | Description
+--------------------------|---------------
+`NMioPeriphOut`           | Number of muxed peripheral outputs.
+`NMioPeriphIn`            | Number of muxed peripheral inputs.
+`NMioPads`                | Number of muxed bidirectional pads.
+`NDioPads`                | Number of dedicated pads.
+`MioPeriphInselLegal`     | Defines the sparsity of the INSEL muxes.
+`MioOutselLegal`          | Defines the sparsity of the OUTSEL muxes.
+`MioPeriphInselPartition` | Defines in which partition the INSEL muxes reside.
+`MioPeriphOutFromPrimary` | Defines in which partition the peripheral output is driven.
+`MioPadMuxedInPrimary`    | Defines in which partition the OUTSEL muxes reside.
+`DioPadSourceInPrimary`   | Defines in which partition the direct output source resides.
+`MioPadAttrResval`        | Reset values of the pad attributes per MIO.
+`DioPadAttrResval`        | Reset values of the pad attributes per DIO.
+`MioWkupPadselLegal`      | Defines which MIOs are observable by the wakeup detectors.
+`DioWkupPadselLegal`      | Defines which DIOs are observable by the wakeup detectors.
