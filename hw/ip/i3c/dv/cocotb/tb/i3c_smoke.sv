@@ -22,6 +22,9 @@ module i3c_smoke (
   output logic d_intg_error,
   input logic ctrl_scl,
   input logic ctrl_sda,
+  // SDA drive of a second external target model (multi-peer tests only).
+  // Held at 1 (released) by the environment otherwise.
+  input logic peer2_sda,
   output logic bus_scl,
   output logic bus_sda,
   // Raw DUT pad drive for the passive bus checker, which attributes each bit to
@@ -69,9 +72,10 @@ module i3c_smoke (
   // the line. This models digital SDR transfers, not electrical contention or
   // pull-up timing. ctrl_scl/ctrl_sda carry the primary external peer of each test.
   // This is the Antmicro controller in target tests, the Antmicro target in controller
-  // tests. Software enables only one DUT role per test.
+  // tests. Software enables only one DUT role per test. Multi-peer controller
+  // tests add a second target model on peer2_sda; all SDA drivers resolve by AND.
   assign bus_scl = ctrl_scl & (dut_scl | ~dut_scl_en);
-  assign bus_sda = ctrl_sda & (dut_sda | ~dut_sda_en);
+  assign bus_sda = ctrl_sda & peer2_sda & (dut_sda | ~dut_sda_en);
   assign dut_scl_o = dut_scl;
   assign dut_scl_en_o = dut_scl_en;
   assign dut_sda_o = dut_sda;

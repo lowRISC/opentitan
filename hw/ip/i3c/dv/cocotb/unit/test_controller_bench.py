@@ -4,6 +4,7 @@
 
 """Controller bench unit tests: bus checker, HCI encoding, response ledger and
 fault verdicts. Run with make check. No simulator required."""
+from dataclasses import replace
 import os
 from types import SimpleNamespace
 import unittest
@@ -98,6 +99,20 @@ class MonitorFaultTest(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, reason):
             assert not open_, f"framing: open {[f.summary() for f in frames]}"
             check_frames(frames, expected)
+
+    def test_second_driver_during_read(self):
+        # The ACK and the byte are correct. Only the per-target drive record changes.
+        payload = b"\x7f"
+        events = [replace(b, peers=(b.peer, 1)) if isinstance(b, Bit) else b
+                  for b in frame(ADDR, 1, payload)]
+        expected = [Expect(ADDR, True, data=payload, owners=frozenset({0}))]
+        check_frames(decode(events)[0], expected)
+        # The first data bit after START, eight header bits and ACK is already low.
+        self.assertEqual(events[10].peers, (0, 1))
+        for drives in ((0, 0), (1, 0)):
+            with self.subTest(drives=drives):
+                events[10] = replace(events[10], peers=drives)
+                self.fails(events, expected, "SDA pulled low by peers")
 
     def test_parity(self):
         bad = [1 - odd_parity_tbit(WRITE[0])] + [odd_parity_tbit(b) for b in WRITE[1:]]
@@ -311,6 +326,12 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
 
 # Assertion messages of the deliberate faults in a campaign against the RTL.
 SIGNATURES = {
+    "mp_peer_crosstalk": (
+        "frame 1 [Sr 0x1b/W ACK a0a1a2 T=[1, 0, 0] P]: ACK pulled low by peers [0, 1] != "
+        "owners [0]"),
+    "mp_chk_owner_swap": (
+        "frame 1 [Sr 0x1b/W ACK 1a2b3c T=[0, 1, 1] P]: ACK pulled low by peers [1] != "
+        "owners [0]"),
     "chk_frame_count": (
         "Bus frame count 8 != expected 6 [S 0x7e/W ACK  T=[] Sr; Sr 0x2b/W NACK  T=[] P; "
         "S 0x7e/W ACK  T=[] Sr; Sr 0x1b/W NACK  T=[] P; S 0x7e/W ACK  T=[] Sr; "
@@ -417,6 +438,30 @@ class FaultVerdictTest(unittest.TestCase):
         for name, messages in wrong.items():
             for message in messages:
                 with self.subTest(name=name, message=message[:40]):
+                    self.assertFalse(self.detected(name, message))
+
+    def test_multi_peer_wrong_ack(self):
+        """Other ACK drivers or owners, or the same check on another frame, are not detection."""
+        cross, swap = SIGNATURES["mp_peer_crosstalk"], SIGNATURES["mp_chk_owner_swap"]
+        a0, b1 = "ACK a0a1a2 T=[1, 0, 0]", "ACK 1a2b3c T=[0, 1, 1]"
+        wrong = {
+            "mp_peer_crosstalk": [cross.replace("peers [0, 1]", "peers [0, 2]"),
+                                  cross.replace("peers [0, 1]", "peers [1, 2]"),
+                                  cross.replace("peers [0, 1]", "peers [1]"),
+                                  cross.replace("peers [0, 1]", "peers [0, 1, 2]"),
+                                  cross.replace("frame 1 ", "frame 2 "),
+                                  cross.replace(a0, b1)],
+            "mp_chk_owner_swap": [swap.replace("peers [1] != owners [0]",
+                                               "peers [0] != owners [1]"),
+                                  swap.replace("peers [1]", "peers [2]"),
+                                  swap.replace("owners [0]", "owners [2]"),
+                                  swap.replace("frame 1 ", "frame 3 "),
+                                  swap.replace(b1, a0)],
+        }
+        for name, messages in wrong.items():
+            for message in messages:
+                with self.subTest(name=name, message=message):
+                    self.assertNotEqual(message, SIGNATURES[name])
                     self.assertFalse(self.detected(name, message))
 
     def test_peer_short_injection(self):

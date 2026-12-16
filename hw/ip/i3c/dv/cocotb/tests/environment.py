@@ -17,10 +17,12 @@ from tlul import TileLink
 from tti import Target
 
 # Controller tests: the external I3C target model answers at PEER_ADDR. DAT
-# entry 1 is unoccupied.
+# entry 1 is unoccupied except when the second model is enabled.
 PEER_ADDR = 0x1B
 ABSENT_ADDR = 0x2B
 DEVICES = (PEER_ADDR, ABSENT_ADDR)
+# Multi-peer tests put a second target model (peer index 1) at DAT entry 1.
+SECOND_ADDR = ABSENT_ADDR
 
 
 class Environment:
@@ -36,7 +38,7 @@ class Environment:
         self.monitor = None
 
     async def start(self, peer="controller"):
-        """peer: "controller", "target" or None."""
+        """peer: "controller", "target", "two_targets" or None."""
         self.dut.clk_i.value = 0
         self.dut.clk_aon_i.value = 0
         cocotb.start_soon(Clock(self.dut.clk_i, 20, units="ns").start())
@@ -48,15 +50,19 @@ class Environment:
                 scl_i=self.dut.bus_scl, scl_o=self.dut.ctrl_scl,
                 speed=12.5e6, timings=I3cControllerTimings(thd=6.0),
             )
-        elif peer == "target":
+        elif peer in ("target", "two_targets"):
             from peer import I3CTarget
-            # SCL stays released by this side; the model never drives SCL.
-            self.peer = I3CTarget(
-                sda_i=self.dut.bus_sda, sda_o=self.dut.ctrl_sda,
+            lines = [(self.dut.ctrl_sda, PEER_ADDR)]
+            if peer == "two_targets":
+                lines.append((self.dut.peer2_sda, SECOND_ADDR))
+            # Independent model instances, each with its own SDA drive. SCL stays
+            # released by this side; the model never drives SCL.
+            self.peers = [I3CTarget(
+                sda_i=self.dut.bus_sda, sda_o=sda,
                 scl_i=self.dut.bus_scl, scl_o=self.dut.ctrl_scl,
-                address=PEER_ADDR,
-            )
-            self.peers = [self.peer]
+                address=address,
+            ) for sda, address in lines]
+            self.peer = self.peers[0]
         elif peer is not None:
             raise ValueError(peer)
 
@@ -71,6 +77,7 @@ class Environment:
         d.d_ready.value = 0
         d.ctrl_scl.value = 1
         d.ctrl_sda.value = 1
+        d.peer2_sda.value = 1
         await ClockCycles(d.clk_aon_i, 5)
         await FallingEdge(d.clk_i)
         d.rst_ni.value = 1
@@ -120,19 +127,21 @@ async def setup(dut, targets=1):
     return env
 
 
-async def setup_controller(dut, peer=True, enable=True):
+async def setup_controller(dut, peer=True, enable=True, two_targets=False):
     """Configure the DUT as Active Controller through the HCI.
 
+    two_targets adds a second, independent target model at SECOND_ADDR.
     The bus monitor starts after reset, before any Controller configuration.
     """
     env = Environment(dut)
-    await env.start(peer="target" if peer else None)
+    await env.start(peer="two_targets" if two_targets else "target" if peer else None)
 
     def inverted_parity(byte):
         return 1 - odd_parity_tbit(byte)
 
     parity = inverted_parity if faults.active("chk_parity") else odd_parity_tbit
-    env.monitor = BusMonitor(dut, parity)
+    drives = (dut.ctrl_sda, dut.peer2_sda) if two_targets else None
+    env.monitor = BusMonitor(dut, parity, drives)
     env.monitor.start()
     env.info = await env.hci.discover()
     await env.hci.configure(DEVICES)

@@ -1,8 +1,8 @@
 # I3C controller and target tests with cocotb
 
 Use one Verilator build of `i3c_part_primary` for both roles. After reset, each
-test enables at most one DUT role through TL-UL and selects an
-external Python peer when needed. These tests complement the [SV/UVM environment](../README.md)
+test enables at most one DUT role through TL-UL and selects one or two
+external Python peers. These tests complement the [SV/UVM environment](../README.md)
 and run independently of DVSim.
 
 ## Run
@@ -30,9 +30,9 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
 | `make target` | All 13 target tests |
-| `make controller` | 5 controller tests |
-| `make regression` | All 18 directed tests |
-| `make faults` | Clean hosts and 10 deliberate fault cases |
+| `make controller` | 7 controller tests |
+| `make regression` | All 20 directed tests |
+| `make faults` | Clean hosts and 12 deliberate fault cases |
 | `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
 Use `--test` with a name from any table below. The same selection works
@@ -72,7 +72,8 @@ make test ARGS="--test ctrl_addr_nack"
 
 The DUT is the Active Controller, driven through HCI PIO by [hci.py](tests/hci.py).
 The DUT target stays disabled. Most tests use the pinned Antmicro `I3CTarget`
-at `0x1b`. DAT entry 1 holds `0x2b`. No model responds at that address.
+at `0x1b`. DAT entry 1 holds `0x2b`. The two-target tests attach a second
+model there with its own SDA drive. All other tests leave that line released.
 Private SDR tests use SDR0 with `IBA_INCLUDE` set. The checker expects a broadcast
 write header followed by a repeated START and the directed address. The local
 [peer adapter](tests/peer.py) observes the full high phase after a write to
@@ -85,6 +86,8 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_sdr_read` | Peer-preloaded reads with response length, RX data, bus T-bits ending on the final byte |
 | `ctrl_addr_nack` | Absent address and forced write NACK, untransferred length, empty RX, TX FIFO reset and recovery |
 | `ctrl_resp_interrupt` | `RESP_READY` set while masked and not cleared by writing 1, pin on unmask, held with one response left, cleared after draining |
+| `ctrl_two_targets` | Interleaved transfers with independent target FIFOs, exact ACK ownership and read direction |
+| `ctrl_peer_refusal` | One target refuses writes while the other remains responsive, followed by successful retry |
 
 
 ### What the checks establish
@@ -120,8 +123,8 @@ skipped case and a missing fault one missing case. See [faults.py](tests/faults.
 
 | Kind | Faults |
 |---|---|
-| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count` |
-| Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short` |
+| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count`, `mp_chk_owner_swap` |
+| Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short`, `mp_peer_crosstalk` |
 | Runner | `skip`, `missing` |
 
 The queue and interrupt scenarios draw on the Caliptra

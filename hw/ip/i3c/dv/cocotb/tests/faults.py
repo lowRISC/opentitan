@@ -33,6 +33,12 @@ FAULTS = {
                      r"Read data 01dcba9876543210aa5501 != expected fedcba9876543210aa5501"),
     "peer_short": ("protocol", "ctrl_sdr_read",
                    r"Response DATA_LENGTH 10 != expected 11 \(TID 3\)"),
+    "mp_peer_crosstalk": ("protocol", "ctrl_two_targets",
+                          r"frame 1 \[Sr 0x1b/W ACK a0a1a2 T=\[1, 0, 0\] P\]: "
+                          r"ACK pulled low by peers \[0, 1\] != owners \[0\]"),
+    "mp_chk_owner_swap": ("checker", "ctrl_peer_refusal",
+                          r"frame 1 \[Sr 0x1b/W ACK 1a2b3c T=\[0, 1, 1\] P\]: "
+                          r"ACK pulled low by peers \[1\] != owners \[0\]"),
     # Runner faults.
     "skip": ("runner", "ctrl_sdr_write", "skipped"),
     "missing": ("runner", "ctrl_resp_interrupt", "missing"),
