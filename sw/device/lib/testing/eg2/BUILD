@@ -54,3 +54,31 @@ cc_library(
         "//sw/device/lib/base:multibits",
     ],
 )
+
+cc_library(
+    name = "params",
+    srcs = [
+        "eg2_params.c",
+        "eg2_params_none.c",
+    ],
+    hdrs = ["eg2_params.h"],
+    deps = [
+        ":status",
+        "//sw/device/lib/base:macros",
+    ],
+)
+
+# The test's main: parameters, the status module, the test body, the final sweep.
+cc_library(
+    name = "test",
+    srcs = ["eg2_test.c"],
+    hdrs = ["eg2_test.h"],
+    deps = [
+        ":params",
+        ":status",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/lib/testing/test_framework:ottf_test_config",
+    ],
+    alwayslink = True,
+)
