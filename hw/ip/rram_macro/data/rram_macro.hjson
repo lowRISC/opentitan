@@ -140,7 +140,7 @@
       },
       { name: "CSR1",
         desc: "Vendor-specific register.",
-        regwen: "CSR_REGWEN",
+        regwen: "CSR1_REGWEN",
         swaccess: "rw",
         hwaccess: "hro",
         fields: [
@@ -153,7 +153,7 @@
         ]
       },
       { name: "CSR_REGWEN",
-        desc: "Register write enable for CSR1, CSR2, CSR3 and CSR6.",
+        desc: "Register write enable for CSR2, CSR3 and CSR6.",
         swaccess: "rw0c",
         hwaccess: "none",
         fields: [
@@ -281,6 +281,20 @@
           { bits: "31:0",
             name: "field0",
             desc: "Vendor-specific field.",
+          }
+        ]
+      },
+      { name: "CSR1_REGWEN",
+        desc: "Register write enable for CSR1.",
+        swaccess: "rw0c",
+        hwaccess: "none",
+        fields: [
+          { bits: "0",
+            desc: '''
+                  Register write enable bit.
+                  If this is cleared to 0, CSR1 cannot be written anymore.
+                  '''
+            resval: "1",
           }
         ]
       },
