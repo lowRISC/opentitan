@@ -10,7 +10,9 @@
 /*
  * Mode identifiers. The keygen and sign values must match the ones declared in
  * the cryptolib files `sw/device/lib/crypto/include/mldsa.h` and
- * `sw/device/lib/crypto/impl/mldsa/mldsa.c`.
+ * `sw/device/lib/crypto/impl/mldsa/mldsa.c`, and `MLDSA87_MODE_VERIFY` must
+ * match `kMldsa87ModeVerify` in
+ * `sw/device/silicon_creator/lib/sigverify/mldsa_verify_otbn_app.h`.
  */
 .equ MLDSA87_MODE_KEYGEN_RND, 0x5514edb7
 .equ MLDSA87_MODE_KEYGEN_DET, 0xfaacd725
