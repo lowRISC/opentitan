@@ -369,11 +369,14 @@
     }
     {
       name: chip_sw_sensor_ctrl_ast_status
-      desc: '''Verify the io power ok status from AST.
+      desc: '''Verify the io power ok status and the temperature warnings from AST.
 
                Check that when the IO POK status changes, an interrupt is triggered
                from sensor_ctrl.  After triggering, the IO status can be read
                from a sensor_ctrl register.
+
+               Check that each change of a temperature warning triggers the interrupt for
+               the AST status, and that the status register shows its present level.
             '''
       stage: V2
       si_stage: SV3

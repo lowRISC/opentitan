@@ -111,6 +111,12 @@ CONNECTION, AST_RST_POR_IN,  , POR_N,  top_earlgrey.earlgrey_pd_aon.u_ast_part_s
 CONNECTION, AST_RST_PORA_IN, , PORA_N, top_earlgrey.earlgrey_pd_aon.u_ast_part_secondary, pora_n_i
 
 #################################
+# Temperature warnings
+#################################
+CONNECTION, AST_TEMP_HEAT_WARN, top_earlgrey.earlgrey_pd_aon.u_ast_part_secondary, temp_heat_warn_o, top_earlgrey.earlgrey_pd_aon.u_sensor_ctrl, temp_heat_warn_i
+CONNECTION, AST_TEMP_COOL_WARN, top_earlgrey.earlgrey_pd_aon.u_ast_part_secondary, temp_cool_warn_o, top_earlgrey.earlgrey_pd_aon.u_sensor_ctrl, temp_cool_warn_i
+
+#################################
 # Other power related signals
 #################################
 
