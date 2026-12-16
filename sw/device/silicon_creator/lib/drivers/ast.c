@@ -13,6 +13,7 @@
 #include "sw/device/lib/base/multibits.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
+#include "sw/device/silicon_creator/lib/drivers/rnd.h"
 
 #include "ast_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
@@ -49,6 +50,13 @@ static_assert(AST_TRIM_MAX_OTP_WORD < kAstCfgWords,
 #if !defined(AST_TRIM_FINAL_WRITE_REG_OFFSET) && AST_REGAL_REG_OFFSET != 0x98
 #error "AST map extends past REGA37 but has no register for the final write"
 #endif
+
+// `ast_seq_step()` tells the op kinds apart by their order.
+static_assert(AST_SEQ_OP_BRIDGE_WRITE_RANDOM < AST_SEQ_OP_BRIDGE_WRITE &&
+                  AST_SEQ_OP_BRIDGE_WRITE < AST_SEQ_OP_BRIDGE_READ &&
+                  AST_SEQ_OP_BRIDGE_READ < AST_SEQ_OP_CSR_READ &&
+                  AST_SEQ_OP_CSR_READ < AST_SEQ_OP_CSR_WRITE_SHADOWED,
+              "Unexpected order of the AST sequence op kinds");
 
 #ifdef AST_SEQ_ENABLED
 /*
@@ -494,6 +502,9 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
                                (bit / 32) * sizeof(uint32_t));
     value = (word >> (bit % 32)) & (UINT32_MAX >> (32 - op->otp_width));
   }
+  if (kind == AST_SEQ_OP_BRIDGE_WRITE_RANDOM) {
+    value = rnd_uint32();
+  }
   if ((op->flags & AST_SEQ_NONZERO) != 0) {
     if (launder32(value) == 0) {
       return kErrorAstSeqOtp;
@@ -514,14 +525,15 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
     }
     got = abs_mmio_read32(base + addr);
   } else {
-    uint32_t ctrl = kind == AST_SEQ_OP_BRIDGE_WRITE ? AST_SEQ_BRIDGE_CTRL_WRITE
-                                                    : AST_SEQ_BRIDGE_CTRL_READ;
+    bool write = kind <= AST_SEQ_OP_BRIDGE_WRITE;
+    uint32_t ctrl =
+        write ? AST_SEQ_BRIDGE_CTRL_WRITE : AST_SEQ_BRIDGE_CTRL_READ;
     uint32_t start;
     uint32_t now;
     CSR_READ(CSR_REG_MCYCLE, &start);
     while (true) {
       rom_error_t err = ast_seq_bridge_xfer(base, ctrl, addr, value, &got);
-      if (err != kErrorOk || kind == AST_SEQ_OP_BRIDGE_WRITE) {
+      if (err != kErrorOk || write) {
         return err;
       }
       if (((got ^ value) & mask) == 0) {

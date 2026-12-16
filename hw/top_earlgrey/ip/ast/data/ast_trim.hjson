@@ -150,9 +150,12 @@
   // The ROM runs them with a generic interpreter, see ast_seq_run().
   //
   // Op entry:
-  //   op:          bridge_write, bridge_expect, bridge_poll (through the
-  //                bridge of the window), csr_expect or csr_write_shadowed
-  //                (a CSR of the window itself, read back after the write).
+  //   op:          bridge_write, bridge_write_random, bridge_expect,
+  //                bridge_poll (through the bridge of the window), csr_expect
+  //                or csr_write_shadowed (a CSR of the window itself, read
+  //                back after the write). bridge_write_random writes a new
+  //                value from rnd_uint32() to each register and takes no
+  //                `value` or `otp`.
   //   window:      index in `windows`.
   //   addr:        register address behind the bridge, or CSR offset.
   //   count:       number of registers, `addr_stride` bytes apart (default 1,
@@ -232,9 +235,12 @@
 
       // Window 1, for each of the two blocks behind the bridge: version, end
       // of the run started by reset, delay setting (byte 2 * i of AST_CFG
-      // word 37 if group 23 is valid, else 1). With the OTP setting, both
-      // runs are started again. Then select the run mode used later and
-      // check that no alarm is reported.
+      // word 37 if group 23 is valid, else 1). With the OTP setting, the
+      // alarms of that run are acknowledged. Then the PRNG of the block is
+      // seeded with 8 random words, which it needs before any run that is
+      // started later, here or by the hardware control. With the OTP
+      // setting, both runs are started again. Then select the run mode used
+      // later and check that no alarm is reported.
       {
         repeat: { count: 2, addr_stride: "0x100", otp_bit_stride: 16 }
         ops: [
@@ -249,6 +255,12 @@
             if_group: 23 }
           { op: "bridge_write", window: 1, addr: "0x3c", value: "0x3",
             if_group: 23 }
+          { op: "bridge_write", window: 1, addr: "0x08", value: "0x2" }
+          { op: "bridge_write_random", window: 1, addr: "0x18", count: 8,
+            addr_stride: 4 }
+          { op: "bridge_write", window: 1, addr: "0x04", value: "0x1" }
+          { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
+            value: "0x1", poll_us: 10000 }
           { op: "bridge_write", window: 1, addr: "0x08", value: 0,
             if_group: 23 }
           { op: "bridge_write", window: 1, addr: "0x04", value: "0x1",

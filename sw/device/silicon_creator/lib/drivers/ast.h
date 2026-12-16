@@ -172,6 +172,9 @@ typedef struct ast_seq_op {
  * mapped: each access to such a block is one transaction issued through the
  * register bridge of a bus window (`AST_SEQ_BRIDGE_*`). The ops, all
  * described by data, are:
+ * - `AST_SEQ_OP_BRIDGE_WRITE_RANDOM`: write a register through the bridge
+ *   with a value from `rnd_uint32()`, a new one for each register, for
+ *   example to seed the PRNG of a block.
  * - `AST_SEQ_OP_BRIDGE_WRITE`: write a register through the bridge.
  * - `AST_SEQ_OP_BRIDGE_READ`: read a register through the bridge and compare
  *   it with the value under the mask, reading again until it matches or the
@@ -183,7 +186,7 @@ typedef struct ast_seq_op {
  *   their addresses and OTP bit positions moved in each repetition. Repeat
  *   ops do not nest.
  *
- * The value of an op is either fixed or a bit-field of
+ * The value of any other op is either fixed or a bit-field of
  * CREATOR_SW_CFG_AST_CFG, selected by the group mode of the op:
  * - `AST_SEQ_GROUP_NONE`: always used as given.
  * - `AST_SEQ_GROUP_REQUIRE`: OTP value; the group must be valid.

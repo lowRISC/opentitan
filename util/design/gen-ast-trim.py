@@ -52,6 +52,7 @@ RESERVED_WORDS = 8
 
 # Register sequences, see ast_seq_run().
 SEQ_OPS = {
+    "bridge_write_random": "AST_SEQ_OP_BRIDGE_WRITE_RANDOM",
     "bridge_write": "AST_SEQ_OP_BRIDGE_WRITE",
     "bridge_expect": "AST_SEQ_OP_BRIDGE_READ",
     "bridge_poll": "AST_SEQ_OP_BRIDGE_READ",
@@ -181,11 +182,12 @@ SEQ_TPL = """
 //  value}}, see ast_seq_op_t.
 #define AST_SEQ_OP_MASK 0xf
 #define AST_SEQ_WINDOW_SHIFT 4
-#define AST_SEQ_OP_BRIDGE_WRITE 0x1
-#define AST_SEQ_OP_BRIDGE_READ 0x2
-#define AST_SEQ_OP_CSR_READ 0x3
-#define AST_SEQ_OP_CSR_WRITE_SHADOWED 0x4
-#define AST_SEQ_OP_REPEAT 0x5
+#define AST_SEQ_OP_BRIDGE_WRITE_RANDOM 0x1
+#define AST_SEQ_OP_BRIDGE_WRITE 0x2
+#define AST_SEQ_OP_BRIDGE_READ 0x3
+#define AST_SEQ_OP_CSR_READ 0x4
+#define AST_SEQ_OP_CSR_WRITE_SHADOWED 0x5
+#define AST_SEQ_OP_REPEAT 0x6
 #define AST_SEQ_GROUP_MODE_MASK 0x3
 #define AST_SEQ_GROUP_NONE 0x0
 #define AST_SEQ_GROUP_REQUIRE 0x1
@@ -290,15 +292,20 @@ def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
     last = addr + (reps - 1) * rep_addr + (count - 1) * stride
     if last > MAX_U16:
         raise MapError(f"{where}: address out of range")
+    if name == "bridge_write_random":
+        for key in ("value", "otp"):
+            if key in op:
+                raise MapError(f"{where}: {name} takes no {key}")
     value = _num(op.get("value", 0), f"{where}.value") & 0xffffffff
-    if name == "bridge_write" and "mask" in op:
+    if name in ("bridge_write", "bridge_write_random") and "mask" in op:
         raise MapError(f"{where}: {name} has no mask")
     mask = _num(op.get("mask", 0xffffffff), f"{where}.mask") & 0xffffffff
     if mask == 0:
         raise MapError(f"{where}: mask must not be 0")
     if mask != 0xffffffff and mask > MAX_U16:
         raise MapError(f"{where}: mask must be all ones or fit in 16 bits")
-    if name != "bridge_write" and "otp" not in op and value & ~mask:
+    if (name not in ("bridge_write", "bridge_write_random") and
+            "otp" not in op and value & ~mask):
         raise MapError(f"{where}: value outside mask")
 
     poll = 0

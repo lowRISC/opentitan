@@ -114,6 +114,7 @@ cc_library(
     deps = [
         ":lifecycle",
         ":otp",
+        ":rnd",
         "//hw/ip/otp_ctrl/data:otp_ctrl_c_regs",
         "//hw/top_earlgrey/ip/ast/data:ast_c_regs",
         "//hw/top_earlgrey/ip/ast/data:ast_trim",
@@ -146,6 +147,7 @@ cc_test(
     srcs = ["ast_unittest.cc"],
     deps = [
         ":ast",
+        ":rnd",
         "//sw/device/lib/base:macros",
         "//sw/device/silicon_creator/testing:rom_test",
         "@googletest//:gtest_main",

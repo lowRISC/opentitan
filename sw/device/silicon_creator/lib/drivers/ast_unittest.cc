@@ -17,6 +17,7 @@
 #include "sw/device/silicon_creator/lib/base/mock_csr.h"
 #include "sw/device/silicon_creator/lib/base/mock_sec_mmio.h"
 #include "sw/device/silicon_creator/lib/drivers/mock_otp.h"
+#include "sw/device/silicon_creator/lib/drivers/mock_rnd.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
 #include "ast_regs.h"
@@ -437,6 +438,7 @@ class AstSeqTest : public AstTest {
   }
 
   std::array<uint32_t, 2> bases_{kBase0, kBase1};
+  rom_test::MockRnd rnd_;
 };
 
 // The generated sequences must be valid initializers on every top, including
@@ -508,6 +510,22 @@ TEST_F(AstSeqTest, BridgeWriteFixedValue) {
 
   EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0,
                   0x44, 0, 0, 0, 0x5}}),
+            kErrorOk);
+}
+
+TEST_F(AstSeqTest, BridgeWriteRandom) {
+  // A new random value for each register, written through the bridge.
+  testing::InSequence seq;
+  ExpectValidMask(0);
+  EXPECT_CALL(rnd_, Uint32()).WillOnce(Return(0x12345678));
+  ExpectBridgeWrite(kBase1, 0x18, 0x12345678);
+  EXPECT_CALL(rnd_, Uint32()).WillOnce(Return(0));
+  ExpectBridgeWrite(kBase1, 0x1c, 0);
+  EXPECT_CALL(rnd_, Uint32()).WillOnce(Return(0x9abcdef0));
+  ExpectBridgeWrite(kBase1, 0x20, 0x9abcdef0);
+
+  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE_RANDOM | kWin1, AST_SEQ_GROUP_NONE, 3,
+                  0, 0, 0x18, 4, 0, 0, 0}}),
             kErrorOk);
 }
 
