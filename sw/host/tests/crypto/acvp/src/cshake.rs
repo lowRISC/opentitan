@@ -190,7 +190,7 @@ fn run_cshake_mct_case(
 
     for i in 0..outer_iters {
         log::info!("cSHAKE MCT outer iteration {}/{}", i + 1, outer_iters);
-        let (digest, next_out_len, next_msg, next_cust) = stream::cshake_mct_iter(
+        let iter = stream::cshake_mct_iter(
             timeout,
             spi_console,
             is_cshake256,
@@ -203,12 +203,12 @@ fn run_cshake_mct_case(
             &cust,
         )?;
         results.push(CshakeMctResult {
-            out_len: digest.len() * 8,
-            md: hex::encode_upper(&digest),
+            out_len: iter.digest.len() * 8,
+            md: hex::encode_upper(&iter.digest),
         });
-        output_len = next_out_len;
-        msg = next_msg;
-        cust = next_cust;
+        output_len = iter.next_output_len;
+        msg = iter.next_msg;
+        cust = iter.next_cust;
     }
 
     Ok(CshakeResultCase {

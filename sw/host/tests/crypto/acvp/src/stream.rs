@@ -282,6 +282,15 @@ pub fn cshake(
     read_output(timeout, spi_console, ack.total_len as usize)
 }
 
+/// Result of one outer cSHAKE MCT iteration: the last digest and the inputs
+/// for the next iteration.
+pub struct CshakeMctIter {
+    pub digest: Vec<u8>,
+    pub next_output_len: u32,
+    pub next_msg: Vec<u8>,
+    pub next_cust: Vec<u8>,
+}
+
 /// Runs one outer iteration (1000 inner rounds) of ACVP cSHAKE MCT on device.
 #[allow(clippy::too_many_arguments)]
 pub fn cshake_mct_iter(
@@ -295,7 +304,7 @@ pub fn cshake_mct_iter(
     output_len: u32,
     msg: &[u8],
     cust: &[u8],
-) -> Result<(Vec<u8>, u32, Vec<u8>, Vec<u8>)> {
+) -> Result<CshakeMctIter> {
     let mct_timeout = timeout.max(Duration::from_secs(600));
     send_subcommand(spi_console, CryptotestStreamSubcommand::CshakeMctIter)?;
     let mut msg_arr: ArrayVec<u8, STREAM_CMD_MCT_MSG_BYTES> = ArrayVec::new();
@@ -317,10 +326,10 @@ pub fn cshake_mct_iter(
     .send(spi_console)?;
     let out = CryptotestStreamCshakeMctOutput::recv(spi_console, mct_timeout, false, false)?;
     let digest = read_output(timeout, spi_console, out.digest_len as usize)?;
-    Ok((
+    Ok(CshakeMctIter {
         digest,
-        out.next_output_len,
-        out.next_msg.to_vec(),
-        out.next_cust[..out.next_cust_len as usize].to_vec(),
-    ))
+        next_output_len: out.next_output_len,
+        next_msg: out.next_msg.to_vec(),
+        next_cust: out.next_cust[..out.next_cust_len as usize].to_vec(),
+    })
 }

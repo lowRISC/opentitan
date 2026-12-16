@@ -526,7 +526,8 @@ static status_t handle_stream_kmac_update(ujson_t *uj) {
   if (!kmac_state.active || chunk.data_len > STREAM_CMD_CHUNK_BYTES) {
     return FAILED_PRECONDITION();
   }
-  if (kmac_state.msg_len + chunk.data_len > STREAM_CMD_MAX_BUFFERED_HASH_BYTES) {
+  if (kmac_state.msg_len + chunk.data_len >
+      STREAM_CMD_MAX_BUFFERED_HASH_BYTES) {
     return OUT_OF_RANGE();
   }
   memcpy(&hash_state.sha3_buf[kmac_state.msg_len], chunk.data, chunk.data_len);

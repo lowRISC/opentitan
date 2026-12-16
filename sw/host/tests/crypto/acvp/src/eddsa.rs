@@ -524,7 +524,7 @@ fn run_eddsa_siggen_group(
     // Generate this group's key pair on the device.
     // All test cases within the group share the same key.
     let (seed, pubkey) = device_ed25519_keypair(timeout, spi_console)?;
-    let q_hex = hex::encode_upper(&pubkey);
+    let q_hex = hex::encode_upper(pubkey);
 
     let stride = min(skip_stride, tg.tests.len());
     let offset = if stride > 0 { start_offset % stride } else { 0 };
