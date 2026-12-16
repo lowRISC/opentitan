@@ -260,6 +260,7 @@ module hmac
   // SEC_CM: FSM.SPARSE
   `PRIM_FLOP_SPARSE_FSM(u_state_regs, done_state_d, done_state_q, done_state_e, DoneAwaitCmd)
 
+  // SEC_CM: KEY.SEC_WIPE
   assign wipe_secret = reg2hw.wipe_secret.qe;
   assign wipe_v      = reg2hw.wipe_secret.q;
 
@@ -284,6 +285,7 @@ module hmac
     else         secret_key <= secret_key_d;
   end
 
+  // SEC_CM: KEY.SW_UNREADABLE
   for (genvar i = 0; i < 32; i++) begin : gen_key
     assign hw2reg.key[31-i].d      = '0;
   end
