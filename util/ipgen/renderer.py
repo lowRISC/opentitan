@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Dict, Optional, Union
 
+import reggen.gen_lint_top
 import reggen.gen_rtl
 from mako import exceptions as mako_exceptions  # type: ignore
 from mako.lookup import TemplateLookup as MakoTemplateLookup  # type: ignore
@@ -307,6 +308,7 @@ class IpBlockRenderer(IpTemplateRendererBase):
         - Copy all non-template files.
         - Render all *.tpl files to their corresponding location.
         - Generate register file description with reggen.
+        - Generate the lint-only top of a split IP with reggen.
         """
         # Ensure to operate on an absolute path for output_dir.
         output_dir = output_dir.resolve()
@@ -352,7 +354,7 @@ class IpBlockRenderer(IpTemplateRendererBase):
         hjson_base_name = self.ip_config.param_values.get(
             "module_instance_name", self.ip_template.name)
 
-        # Generate register interface through reggen.
+        # Generate register interface and lint-only top through reggen.
         hjson_path = staging_dir / 'data' / f'{hjson_base_name}.hjson'
 
         if not hjson_path.exists():
@@ -376,6 +378,9 @@ class IpBlockRenderer(IpTemplateRendererBase):
         # TODO: Pass on template parameters to reggen? Or enable the user
         # to set a different set of parameters in the renderer?
         reggen.gen_rtl.gen_rtl(obj, str(rtl_path))
+        if reggen.gen_lint_top.gen_lint_top(obj, str(staging_dir / 'lint')):
+            raise TemplateRenderError(
+                f"Unable to generate the lint-only top of {hjson_base_name!r}.")
 
         # Write IP configuration (to reproduce the generation process).
         # TODO: Should the ipconfig file be written to the instance name,
