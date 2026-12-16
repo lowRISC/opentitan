@@ -4,6 +4,8 @@
 
 #include "sw/device/tests/eg2_scenarios/scenario_protocol.h"
 
+#include "sw/device/tests/eg2_scenarios/scenario.h"
+
 uint32_t scenario_crc32(const uint32_t *words, size_t count) {
   uint32_t crc = UINT32_MAX;
   for (size_t i = 0; i < count; ++i) {
@@ -31,3 +33,38 @@ bool scenario_decode(const uint32_t words[kScenarioWords],
   }
   return true;
 }
+
+uint32_t scenario_hash(uint32_t hash, uint32_t word) {
+  return (hash ^ word) * kScenarioHashPrime;
+}
+
+// STOP: no arguments.
+static bool stop_arguments_valid(const uint32_t *a) {
+  for (size_t i = 0; i < kScenarioArguments; ++i) {
+    if (a[i] != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool scenario_arguments_valid(const scenario_command_t *command) {
+  switch (command->id) {
+    case kScenarioStop:
+      return stop_arguments_valid(command->arg);
+    case kScenarioColdBoot:
+      // Cold boot ignores its arguments.
+      return true;
+    default:
+      return false;
+  }
+}
+
+void scenario_finish(scenario_result_t *result) {
+  if (result->status == kScenarioOk && result->checks == 0) {
+    result->status = kScenarioIncomplete;
+    result->failed_check = ++result->checks;
+  }
+}
+
+bool scenario_stop_valid(uint32_t sequence) { return sequence > 1; }

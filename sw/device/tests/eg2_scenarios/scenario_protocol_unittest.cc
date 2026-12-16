@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "gtest/gtest.h"
+#include "sw/device/tests/eg2_scenarios/scenario.h"
 
 namespace scenario_protocol_unittest {
 namespace {
@@ -103,6 +104,74 @@ TEST(ScenarioDecode, EveryBurstUpTo32Bits) {
       }
     }
   }
+}
+
+scenario_command_t Command(uint32_t id) {
+  scenario_command_t command = {};
+  command.sequence = 1;
+  command.id = id;
+  return command;
+}
+
+TEST(ScenarioArguments, StopTakesNoArguments) {
+  scenario_command_t command = Command(kScenarioStop);
+  EXPECT_TRUE(scenario_arguments_valid(&command));
+  for (size_t i = 0; i < kScenarioArguments; ++i) {
+    command = Command(kScenarioStop);
+    command.arg[i] = 1;
+    EXPECT_FALSE(scenario_arguments_valid(&command)) << "argument " << i;
+  }
+}
+
+TEST(ScenarioArguments, ColdBootIgnoresItsArguments) {
+  scenario_command_t command = Command(kScenarioColdBoot);
+  EXPECT_TRUE(scenario_arguments_valid(&command));
+  for (size_t i = 0; i < kScenarioArguments; ++i) {
+    command.arg[i] = 0xffffffffu;
+  }
+  EXPECT_TRUE(scenario_arguments_valid(&command));
+}
+
+TEST(ScenarioArguments, UnknownScenarioRefused) {
+  for (uint32_t id : {2u, 64u, 0xffffffffu}) {
+    scenario_command_t command = Command(id);
+    EXPECT_FALSE(scenario_arguments_valid(&command)) << "scenario " << id;
+  }
+}
+
+TEST(ScenarioSession, StopOnlyAfterAnotherCommand) {
+  EXPECT_FALSE(scenario_stop_valid(1));
+  EXPECT_TRUE(scenario_stop_valid(2));
+}
+
+TEST(ScenarioSession, PassWithoutChecksIsIncomplete) {
+  scenario_result_t result = {};
+  result.status = kScenarioOk;
+  scenario_finish(&result);
+  EXPECT_EQ(result.status, kScenarioIncomplete);
+  EXPECT_EQ(result.checks, 1u);
+  EXPECT_EQ(result.failed_check, 1u);
+
+  result = {};
+  result.status = kScenarioOk;
+  result.checks = 5;
+  scenario_finish(&result);
+  EXPECT_EQ(result.status, kScenarioOk);
+  EXPECT_EQ(result.failed_check, 0u);
+
+  // A failure keeps its own status and failed check.
+  result = {};
+  result.status = kScenarioDataMismatch;
+  scenario_finish(&result);
+  EXPECT_EQ(result.status, kScenarioDataMismatch);
+}
+
+TEST(ScenarioHash, Fnv1aWordSteps) {
+  // FNV-1a's offset basis and prime, one whole word per step.
+  EXPECT_EQ(scenario_hash(kScenarioHashStart, 0), 0x050c5d1fu);
+  EXPECT_EQ(scenario_hash(scenario_hash(kScenarioHashStart, 1), 2),
+            ((((kScenarioHashStart ^ 1u) * kScenarioHashPrime) ^ 2u) *
+             kScenarioHashPrime));
 }
 
 }  // namespace
