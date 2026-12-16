@@ -123,6 +123,7 @@ module pwrmgr_fsm import pwrmgr_pkg::*; import pwrmgr_reg_pkg::*;(
   logic [PowerDomains-1:0] rst_lc_req_d, rst_sys_req_d;
   logic otp_init;
   logic lc_init;
+  logic clr_slow_req;
   logic low_power_q, low_power_d;
 
   assign pd_n_rsts_asserted = pwr_rst_i.rst_lc_src_n[PowerDomains-1:OffDomainSelStart] == '0 &
@@ -302,7 +303,7 @@ module pwrmgr_fsm import pwrmgr_pkg::*; import pwrmgr_reg_pkg::*;(
     clr_hint_o = 1'b0;
     clr_cfg_lock_o = 1'b0;
     strap_o = 1'b0;
-    clr_slow_req_o = 1'b0;
+    clr_slow_req = 1'b0;
 
     state_d = state_q;
     ack_pwrup_d = ack_pwrup_q;
@@ -496,7 +497,7 @@ module pwrmgr_fsm import pwrmgr_pkg::*; import pwrmgr_reg_pkg::*;(
 
       FastPwrStateResetWait: begin
         rst_lc_req_d = {PowerDomains{1'b1}};
-        clr_slow_req_o = reset_reqs_i[ResetMainPwrIdx];
+        clr_slow_req = reset_reqs_i[ResetMainPwrIdx];
         // The main power reset request is checked here specifically because it is
         // the only reset request in the system that operates on the POR domain.
         // This has to be the case since it would otherwise not be able to monitor
@@ -581,6 +582,18 @@ module pwrmgr_fsm import pwrmgr_pkg::*; import pwrmgr_reg_pkg::*;(
     .rst_ni,
     .d_i(lc_init),
     .q_o(lc_init_o)
+  );
+
+  // The clear request crosses to the slow clock domain.
+  // It must come from a flop so that the synchronizer never samples a decode glitch.
+  prim_flop #(
+    .Width(1),
+    .ResetValue(1'b0)
+  ) u_reg_clr_slow_req (
+    .clk_i,
+    .rst_ni,
+    .d_i(clr_slow_req),
+    .q_o(clr_slow_req_o)
   );
 
 
