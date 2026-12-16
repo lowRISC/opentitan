@@ -5,7 +5,7 @@
 # A Python with cocotb (the `cocotb` extra in pyproject.toml), e.g. in `nix run .#eda-i3c-cocotb`.
 PYTHON ?= python3
 
-.PHONY: check test extended controller target regression waves clean
+.PHONY: check test extended controller target regression fault faults waves clean
 check:
 	$(PYTHON) -m unittest discover -s unit -t . -v
 
@@ -23,6 +23,12 @@ target:
 
 regression:
 	$(PYTHON) run.py --suite regression $(ARGS)
+
+fault:
+	$(PYTHON) run.py --fault $(FAULT) $(ARGS)
+
+faults:
+	$(PYTHON) run.py --faults $(ARGS)
 
 waves:
 	$(PYTHON) run.py --waves $(ARGS)

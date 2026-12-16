@@ -9,8 +9,9 @@ from cocotb.triggers import ClockCycles, FallingEdge
 from cocotbext_i3c.common import I3cControllerTimings, I3cState
 
 from controller import Controller
+import faults
 from hci import Hci
-from monitor import BusMonitor
+from monitor import BusMonitor, odd_parity_tbit
 from registers import registers
 from tlul import TileLink
 from tti import Target
@@ -136,7 +137,12 @@ async def setup_controller(dut, peer=True, enable=True):
     """
     env = Environment(dut)
     await env.start(peer="target" if peer else None)
-    env.monitor = BusMonitor(dut)
+
+    def inverted_parity(byte):
+        return 1 - odd_parity_tbit(byte)
+
+    parity = inverted_parity if faults.active("chk_parity") else odd_parity_tbit
+    env.monitor = BusMonitor(dut, parity)
     env.monitor.start()
     env.info = await env.hci.discover()
     await env.hci.configure(DEVICES)

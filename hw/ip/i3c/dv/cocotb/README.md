@@ -63,6 +63,8 @@ Choose a Verilator suite or run a single test by name.
 | `make target` | All 13 target tests |
 | `make controller` | 5 controller tests |
 | `make regression` | All 18 directed tests |
+| `make faults` | Clean hosts and 10 deliberate fault cases |
+| `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
 Use `--test` with a name from any table below. The same selection works
 with waveform tracing.
@@ -131,6 +133,27 @@ These are directed tests with a fixed seed. No testpoint is closed here.
 |---|---|---|
 | `ctrl_smoke` | `ctrl_basic` group, preconfigured DAT | ENTDAA, randomized transfers |
 | `ctrl_sdr_xfer` | Private SDR reads and writes | Other lengths and termination positions |
+
+### Faults
+
+The automated campaigns first run the selected hosts without faults.
+A failed host, wrong assertion, simulator error or undetected fault fails
+the campaign. Each run writes a separate directory under
+`build/i3c-cocotb/faults/` with a summary and per-case logs, manifests
+and JUnit files.
+These are tests of the verification environment. They inject no RTL faults.
+
+`make fault FAULT=<name>` runs the selected test with a deliberate fault. The run
+succeeds only when the intended check fails. Checker and peer faults require one
+failing test with the matching assertion in `simulation.log` and no simulation
+timeout. The inner test retains its failing verdict in `run.json` and JUnit. A skip fault must leave one
+skipped case and a missing fault one missing case. See [faults.py](tests/faults.py).
+
+| Kind | Faults |
+|---|---|
+| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count` |
+| Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short` |
+| Runner | `skip`, `missing` |
 
 The queue and interrupt scenarios draw on the Caliptra [target tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_i3c_target.py) and [interrupt tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_interrupts.py).
 The firmware uses OpenTitan's [TTI](../../doc/tti.md) register and descriptor formats.
