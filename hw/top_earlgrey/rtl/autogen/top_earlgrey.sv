@@ -265,6 +265,8 @@ module top_earlgrey #(
   logic [6:0] intr_vector_pd_aon;
   prim_alert_pkg::alert_tx_t [7:0] alert_tx_pd_aon;
   prim_alert_pkg::alert_rx_t [7:0] alert_rx_pd_aon;
+  logic       ast_rram_power_down_h;
+  logic       ast_rram_disable;
   prim_mubi_pkg::mubi4_t       ast_init_done;
   prim_esc_pkg::esc_rx_t       alert_handler_esc_rx;
   prim_esc_pkg::esc_tx_t       alert_handler_esc_tx;
@@ -500,6 +502,8 @@ module top_earlgrey #(
     .alert_rx_pd_aon_o(alert_rx_pd_aon),
 
     // Ports to and from other power domains (auto-generated)
+    .ast_rram_power_down_h_i           (ast_rram_power_down_h    ),
+    .ast_rram_disable_i                (ast_rram_disable         ),
     .ast_init_done_o                   (ast_init_done            ),
     .alert_handler_esc_rx_i            (alert_handler_esc_rx     ),
     .alert_handler_esc_tx_o            (alert_handler_esc_tx     ),
@@ -623,6 +627,8 @@ module top_earlgrey #(
     .alert_rx_i(alert_rx_pd_aon),
 
     // Ports to and from other power domains (auto-generated)
+    .ast_rram_power_down_h_o           (ast_rram_power_down_h    ),
+    .ast_rram_disable_o                (ast_rram_disable         ),
     .ast_init_done_i                   (ast_init_done            ),
     .alert_handler_esc_rx_o            (alert_handler_esc_rx     ),
     .alert_handler_esc_tx_i            (alert_handler_esc_tx     ),
