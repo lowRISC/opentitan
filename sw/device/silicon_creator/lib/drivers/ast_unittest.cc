@@ -245,6 +245,25 @@ TEST_F(AstTrimApplyTest, AllGroupsInvalid) {
   EXPECT_EQ(ast_trim_apply(), kErrorOk);
 }
 
+TEST_F(AstTrimApplyTest, PatchEnabledByWidth) {
+  // An entry is enabled by a non-zero width, not by the group valid word,
+  // which is 0 here. Entry 0 writes REGA5[15:8]. Entries 1 to 3 have a width
+  // of 0: they are skipped, although their value is not 0 and their reg_idx
+  // names REGA0.
+  patch_ = {0x00000005, 0x00000008, 0x00000008, 0xab, 0xf, 0xf, 0xf};
+
+  testing::InSequence seq;
+  ExpectVerify({});
+  ExpectTrimRegs({});
+  ExpectPatchRead();
+  EXPECT_ABS_READ32(Rega(5), 0x5f5f5f5f);
+  EXPECT_ABS_WRITE32(Rega(5), 0x5f5fab5f);
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
+  ExpectSettle();
+
+  EXPECT_EQ(ast_trim_apply(), kErrorOk);
+}
+
 class AstTrimFieldsTest : public AstTrimApplyTest {
  protected:
   void SetUp() override {
@@ -255,10 +274,10 @@ class AstTrimFieldsTest : public AstTrimApplyTest {
     ast_cfg_[32] = 0x00abcdef;
     ast_cfg_[33] = 0x00fedcba;
     ast_cfg_[35] = 0x00003ab0;
-    // Groups 7, 12, 13, 16 and 18 of the map, and the four patch entries.
-    ast_cfg_[AST_TRIM_GROUP_VALID_WORD] = (1u << 7) | (1u << 12) | (1u << 13) |
-                                          (1u << 16) | (1u << 18) |
-                                          (0xfu << AST_TRIM_PATCH_FIRST_GROUP);
+    // Groups 7, 12, 13, 16 and 18 of the map. The patch entries do not use
+    // the group valid word.
+    ast_cfg_[AST_TRIM_GROUP_VALID_WORD] =
+        (1u << 7) | (1u << 12) | (1u << 13) | (1u << 16) | (1u << 18);
   }
 
   /** Register values with the fields above applied. */

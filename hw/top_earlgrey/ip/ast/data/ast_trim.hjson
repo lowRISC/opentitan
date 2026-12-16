@@ -115,17 +115,16 @@
   // which writes them before it enables entropy_src.
   manuf_first_phase: 1
 
-  // Generic patch entries in CREATOR_SW_CFG_RESERVED: entry i is enabled by
-  // group `first_group` + i. Entries that target a register in `deny_regs`
-  // are skipped: those registers have write side effects that a
-  // read-modify-write would trigger.
+  // Generic patch entries in CREATOR_SW_CFG_RESERVED: an entry is enabled if
+  // its width is not 0, so the OTP image of the SKU decides which entries are
+  // used. Entries that target a register in `deny_regs` are skipped: those
+  // registers have write side effects that a read-modify-write would trigger.
   //
   // ast_trim_apply() applies the entries after entropy_src is enabled,
   // without the order and the waits of the phases. They must only change
   // settings that do not affect the entropy source and need no settling
   // wait.
   patch: {
-    first_group: 19
     deny_regs: [23, 37, 38]
   }
 

@@ -223,8 +223,6 @@ enum {
 static_assert(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_SIZE >=
                   kAstPatchWords * sizeof(uint32_t),
               "CREATOR_SW_CFG_RESERVED must hold the generic AST patch table");
-static_assert(AST_TRIM_PATCH_FIRST_GROUP + kAstPatchEntries <= 32,
-              "The patch entry groups must fit in the group valid word");
 static_assert(AST_TRIM_SKU_WORD >= kAstPatchWords &&
                   (AST_TRIM_SKU_WORD + 1) * sizeof(uint32_t) <=
                       OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_SIZE,
@@ -261,12 +259,12 @@ rom_error_t ast_trim_apply(void) {
 
   // Generic AST register patch, CREATOR_SW_CFG_RESERVED words 0~6: up to 4
   // independent (reg_idx, dst_lsb, width, value) entries, each a
-  // read-modify-write into any AST REGAn. Entry i is enabled by group
-  // AST_TRIM_PATCH_FIRST_GROUP + i of the group valid word. The table is kept
-  // out of CREATOR_SW_CFG_AST_CFG so that item keeps its size: it is written
+  // read-modify-write into any AST REGAn. An entry is enabled if its width
+  // is not 0, so the whole table, including which entries are used, comes
   // from the OTP image (one value per SKU, not per chip) and, unlike AST_CFG,
-  // it is part of the CREATOR_SW_CFG measurement. Applied after the fields of
-  // the map so that a patch can override one of them if needed.
+  // is part of the CREATOR_SW_CFG measurement. The table is kept out of
+  // CREATOR_SW_CFG_AST_CFG so that item keeps its size. Applied after the
+  // fields of the map so that a patch can override one of them if needed.
   //
   // The patch entries are applied after entropy_src is enabled, without the
   // phase order and settling waits of rom_start.S. They must only change
@@ -280,15 +278,13 @@ rom_error_t ast_trim_apply(void) {
   otp_read(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET, patch,
            kAstPatchWords);
   for (unsigned entry = 0; entry < kAstPatchEntries; ++entry) {
-    if (!bitfield_bit32_read(valid_mask, AST_TRIM_PATCH_FIRST_GROUP + entry)) {
-      continue;
-    }
     uint8_t reg_idx = (uint8_t)(patch[kAstPatchRegIdxWord] >> (8 * entry));
     uint8_t dst_lsb = (uint8_t)(patch[kAstPatchDstLsbWord] >> (8 * entry));
     uint8_t width = (uint8_t)(patch[kAstPatchWidthWord] >> (8 * entry));
     uint32_t value = patch[kAstPatchValueWord + entry];
-    // reg_idx must name a REGAn: REGAL would set AST_INIT_DONE early, and an
-    // offset past it is not decoded and raises a bus error.
+    // A width of 0 disables the entry. reg_idx must name a REGAn: REGAL would
+    // set AST_INIT_DONE early, and an offset past it is not decoded and
+    // raises a bus error.
     if (reg_idx >= kAstRegaCount || width < 1 || width > 32 ||
         dst_lsb > 32 - width) {
       continue;

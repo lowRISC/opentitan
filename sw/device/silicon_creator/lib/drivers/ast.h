@@ -84,18 +84,18 @@ hardened_bool_t ast_init_done(void);
  * on an error: `ast_check()` then fails in DEV, PROD and PROD_END, and passes
  * in TEST and RMA so that the chip can still be debugged.
  *
- * The generic patch entries from CREATOR_SW_CFG_RESERVED are then applied,
- * REGAL is written, which sets AST_INIT_DONE, and the final settling wait of
- * the map follows. The patch entries are applied after entropy_src is
- * enabled, so they must only change settings that do not affect the entropy
- * source and need no settling wait. A patch entry that targets a register
- * written by rom_start.S updates the value kept by `sec_mmio`; if the
- * register does not read back the patched value, `kErrorAstTrimMismatch` is
- * returned before REGAL is written. When the top has the bus windows of the
- * register sequences, the apply sequence of the map is run next with
- * `ast_seq_run()`, if OTP enables the sequences. If the map has a final write
- * and the AST has its register, that shadowed register is written last; its
- * committed value is also kept for `sec_mmio_check_values()`.
+ * The generic patch entries from CREATOR_SW_CFG_RESERVED are then applied
+ * (an entry is enabled if its width is not 0), REGAL is written, which sets
+ * AST_INIT_DONE, and the final settling wait of the map follows. The patch
+ * entries are applied after entropy_src is enabled, so they must only change
+ * settings that do not affect the entropy source and need no settling wait. A
+ * patch entry that targets a register written by rom_start.S updates the value
+ * kept by `sec_mmio`; if the register does not read back the patched value,
+ * `kErrorAstTrimMismatch` is returned before REGAL is written. When the top has
+ * the bus windows of the register sequences, the apply sequence of the map is
+ * run next with `ast_seq_run()`, if OTP enables the sequences. If the map has a
+ * final write and the AST has its register, that shadowed register is written
+ * last; its committed value is also kept for `sec_mmio_check_values()`.
  *
  * Execution and memory: called from `rom_init()` (and from the test ROM)
  * after the C runtime is set up, SRAM is initialized and `sec_mmio_init()`

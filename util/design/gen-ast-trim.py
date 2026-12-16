@@ -154,10 +154,8 @@ HEADER_TPL = """\
 // Wait after REGAL is written, in CPU cycles.
 #define AST_TRIM_FINAL_SETTLE_CYCLES {final_settle}
 
-// Generic patch entries: entry i is enabled by group
-// AST_TRIM_PATCH_FIRST_GROUP + i. Registers that are never patched, bit n of
-// LO / HI is register n / n + 32.
-#define AST_TRIM_PATCH_FIRST_GROUP {patch_first_group}
+// Generic patch entries: an entry is enabled if its width is not 0.
+// Registers that are never patched, bit n of LO / HI is register n / n + 32.
 #define AST_TRIM_PATCH_DENY_LO {deny_lo}
 #define AST_TRIM_PATCH_DENY_HI {deny_hi}
 {final_write}{seq}
@@ -258,12 +256,10 @@ def _num(v, where: str) -> int:
 class _SeqCtx:
     """What the ops of one map share while they are encoded."""
 
-    def __init__(self, n_windows: int, cpu_mhz: int, used_words: set,
-                 reserved_groups: set):
+    def __init__(self, n_windows: int, cpu_mhz: int, used_words: set):
         self.n_windows = n_windows
         self.cpu_mhz = cpu_mhz
         self.used_words = used_words
-        self.reserved_groups = reserved_groups
 
 
 def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
@@ -358,9 +354,6 @@ def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
             flags.append("AST_SEQ_NONZERO")
     if not 0 <= group < MAX_GROUPS:
         raise MapError(f"{where}: group must be < {MAX_GROUPS}")
-    if flags[0] != "AST_SEQ_GROUP_NONE" and group in ctx.reserved_groups:
-        raise MapError(f"{where}: group {group} is used by the patch entries "
-                       "or the sequence enable")
     if group:
         flags.append(f"({group} << AST_SEQ_GROUP_SHIFT)")
 
@@ -410,8 +403,7 @@ def _seq_ops(items: list, where: str, ctx: _SeqCtx) -> tuple:
     return len(entries), " \\\n".join(entries)
 
 
-def _generate_seq(seq: dict, cpu_mhz: int, used_words: set,
-                  reserved_groups: set) -> str:
+def _generate_seq(seq: dict, cpu_mhz: int, used_words: set) -> str:
     windows = seq["windows"]
     if not windows or not all(isinstance(w, str) and w.isidentifier()
                               for w in windows):
@@ -428,7 +420,7 @@ def _generate_seq(seq: dict, cpu_mhz: int, used_words: set,
     enable_lsb = _num(seq.get("enable_lsb"), "seq.enable_lsb")
     if not 0 <= enable_lsb <= 28:
         raise MapError("seq.enable_lsb must be 0..28")
-    ctx = _SeqCtx(len(windows), cpu_mhz, used_words, reserved_groups)
+    ctx = _SeqCtx(len(windows), cpu_mhz, used_words)
     apply_count, apply_ops = _seq_ops(seq.get("apply", []), "seq.apply", ctx)
     check_count, check_ops = _seq_ops(seq.get("check", []), "seq.check", ctx)
     return SEQ_TPL.format(
@@ -584,8 +576,6 @@ def generate(cfg: dict) -> str:
             deny_lo |= 1 << r
         else:
             deny_hi |= 1 << (r - 32)
-    if patch["first_group"] + 4 > MAX_GROUPS:
-        raise MapError("patch: groups out of range")
 
     final_write = ""
     fw = cfg.get("final_shadowed_write")
@@ -599,8 +589,7 @@ def generate(cfg: dict) -> str:
     seq_text = ""
     seq_words = set()
     if "seq" in cfg:
-        patch_groups = set(range(patch["first_group"], patch["first_group"] + 4))
-        seq_text = _generate_seq(cfg["seq"], cpu_mhz, seq_words, patch_groups)
+        seq_text = _generate_seq(cfg["seq"], cpu_mhz, seq_words)
         enable_lsb = _num(cfg["seq"]["enable_lsb"], "seq.enable_lsb")
         if abs(enable_lsb - rng_lsb) < 4:
             raise MapError("seq.enable_lsb overlaps rng_fips.lsb")
@@ -632,7 +621,6 @@ def generate(cfg: dict) -> str:
         regs_lo=hex(regs & 0xffffffff),
         regs_hi=hex(regs >> 32),
         final_settle=cfg["final_settle_us"] * cpu_mhz,
-        patch_first_group=patch["first_group"],
         deny_lo=hex(deny_lo),
         deny_hi=hex(deny_hi),
         final_write=final_write,

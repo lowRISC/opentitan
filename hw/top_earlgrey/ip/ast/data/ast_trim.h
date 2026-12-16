@@ -108,10 +108,8 @@
 // Wait after REGAL is written, in CPU cycles.
 #define AST_TRIM_FINAL_SETTLE_CYCLES 20000
 
-// Generic patch entries: entry i is enabled by group
-// AST_TRIM_PATCH_FIRST_GROUP + i. Registers that are never patched, bit n of
-// LO / HI is register n / n + 32.
-#define AST_TRIM_PATCH_FIRST_GROUP 19
+// Generic patch entries: an entry is enabled if its width is not 0.
+// Registers that are never patched, bit n of LO / HI is register n / n + 32.
 #define AST_TRIM_PATCH_DENY_LO 0x800000
 #define AST_TRIM_PATCH_DENY_HI 0x60
 
