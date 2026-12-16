@@ -35,6 +35,10 @@ class rom_ctrl_scoreboard extends cip_base_scoreboard #(
   bit                    keymgr_complete;
   bit                    disable_rom_acc_chk;
 
+  // ALERT_TEST.regwen, tracked in bus order (a sequence may predict a write before an earlier read
+  // of the register has returned).
+  bit                    alert_test_regwen = 1'b1;
+
   // An import for request packets sent to KMAC
   uvm_analysis_imp_kmac_req #(kmac_app_req_packet_item, rom_ctrl_scoreboard) m_kmac_req_imp;
 
@@ -386,10 +390,16 @@ function void rom_ctrl_scoreboard::check_reg_access(tl_seq_item item, tl_channel
   // for read, update prediction at address phase and compare at data phase
   case (csr.get_name())
     "alert_test": begin
-      // If this is a write that sets the single bit of ALERT_TEST and the prim_alert_sender is
-      // currently thought to be Idle then we expect it to report an alert.
-      if (addr_phase_write && item.a_data[0] && !under_alert_handshake["fatal"]) begin
-        set_exp_alert("fatal", .is_fatal(0));
+      // Once regwen (rw0c, the MSB) is cleared, writes no longer trigger the alert. A write that
+      // sets the single bit of ALERT_TEST only reports an alert while the sender is Idle.
+      if (addr_phase_write && alert_test_regwen) begin
+        if (item.a_data[0] && !under_alert_handshake["fatal"]) set_exp_alert("fatal", .is_fatal(0));
+        if (!item.a_data[TL_DW-1]) alert_test_regwen = 1'b0;
+      end
+      if (data_phase_read) begin
+        `DV_CHECK_EQ(item.d_data, TL_DW'(alert_test_regwen) << (TL_DW - 1),
+                     "alert_test read: only regwen reads back")
+        do_read_check = 1'b0;
       end
     end
 
@@ -454,6 +464,7 @@ function void rom_ctrl_scoreboard::reset(string kind = "HARD");
   rom_check_complete = 1'b0;
   pwrmgr_complete = 1'b0;
   keymgr_complete = 1'b0;
+  alert_test_regwen = 1'b1;
 endfunction
 
 function void rom_ctrl_scoreboard::check_phase(uvm_phase phase);
