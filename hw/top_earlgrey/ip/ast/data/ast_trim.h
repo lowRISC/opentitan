@@ -114,6 +114,7 @@
 #define AST_TRIM_PATCH_DENY_HI 0x60
 
 // Last write, done twice (shadowed register), if the AST has the register.
+// With the sequence windows, only if the sequences are enabled.
 #ifdef AST_REGA38_SHADOWED_REG_OFFSET
 #define AST_TRIM_FINAL_WRITE_REG_OFFSET AST_REGA38_SHADOWED_REG_OFFSET
 #define AST_TRIM_FINAL_WRITE_VALUE 0x7

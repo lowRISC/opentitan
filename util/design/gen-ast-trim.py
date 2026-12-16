@@ -166,6 +166,7 @@ HEADER_TPL = """\
 
 FINAL_WRITE_TPL = """
 // Last write, done twice (shadowed register), if the AST has the register.
+// With the sequence windows, only if the sequences are enabled.
 #ifdef AST_{reg_name}_REG_OFFSET
 #define AST_TRIM_FINAL_WRITE_REG_OFFSET AST_{reg_name}_REG_OFFSET
 #define AST_TRIM_FINAL_WRITE_VALUE {value}

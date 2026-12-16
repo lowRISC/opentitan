@@ -34,7 +34,9 @@ extern const uint32_t kAstTrimPhases[];
  *
  * Unless AST initialization is disabled in OTP, or the life cycle state is
  * TEST or RMA, checks that `AST_INIT_DONE` is set and, when the configuration
- * map has a final write, that `ast_trim_apply()` committed it.
+ * map has a final write, that `ast_trim_apply()` committed it. When the top
+ * has the bus windows of the register sequences and OTP does not enable them,
+ * the register of the final write must instead still read 0.
  *
  * When the top has the bus windows of the register sequences
  * (`AST_SEQ_ENABLED`), the check sequence of the configuration map is then
@@ -95,7 +97,9 @@ hardened_bool_t ast_init_done(void);
  * the bus windows of the register sequences, the apply sequence of the map is
  * run next with `ast_seq_run()`, if OTP enables the sequences. If the map has a
  * final write and the AST has its register, that shadowed register is written
- * last; its committed value is also kept for `sec_mmio_check_values()`.
+ * last; its committed value is also kept for `sec_mmio_check_values()`. When
+ * the top has the bus windows, the final write is part of the configuration
+ * of the blocks behind them, so it is only done if OTP enables the sequences.
  *
  * Execution and memory: called from `rom_init()` (and from the test ROM)
  * after the C runtime is set up, SRAM is initialized and `sec_mmio_init()`

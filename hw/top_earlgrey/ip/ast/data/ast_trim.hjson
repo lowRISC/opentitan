@@ -133,7 +133,10 @@
 
   // Optional last write, done twice (shadowed register), after the final
   // wait. Only used if the AST register map has a register of that name;
-  // ast_check() reads the value back.
+  // ast_check() reads the value back. For a top with the bus windows of the
+  // register sequences (seq below), the write is part of the configuration
+  // of their blocks: it is only done if the sequences are enabled, and
+  // ast_check() otherwise expects the register to keep its reset value 0.
   final_shadowed_write: {
     reg_name: "REGA38_SHADOWED"
     value: 7

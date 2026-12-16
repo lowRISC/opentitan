@@ -70,6 +70,17 @@ static_assert(ARRAYSIZE(kAstSeqCheckOps) == AST_SEQ_CHECK_COUNT,
 #endif
 #endif  // AST_SEQ_ENABLED
 
+/**
+ * Reads the enable field of the AST sequences from the SKU word of
+ * CREATOR_SW_CFG_RESERVED.
+ */
+static uint32_t ast_seq_enable_read(void) {
+  return (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
+                     AST_TRIM_SKU_WORD * sizeof(uint32_t)) >>
+          AST_SEQ_ENABLE_SHIFT) &
+         0xf;
+}
+
 rom_error_t ast_check(lifecycle_state_t lc_state) {
   // In some lifecycle states we want to continue the boot process even if the
   // AST is not initialized. Note that in these states OTP may not have been
@@ -106,13 +117,22 @@ rom_error_t ast_check(lifecycle_state_t lc_state) {
   // The final write of `ast_trim_apply()` must have been committed. A
   // shadowed register reports no error if the second write is missing, so the
   // read-back is the only way to see that the value was not committed.
+  uint32_t final_expected = AST_TRIM_FINAL_WRITE_VALUE;
+#ifdef AST_SEQ_ENABLED
+  // With the bus windows, the final write is only done if the sequences are
+  // enabled; otherwise the register must still hold its reset value 0. A
+  // fault on either decision makes the values differ.
+  if (launder32(ast_seq_enable_read()) != kMultiBitBool4True) {
+    final_expected = 0;
+  }
+#endif
   uint32_t final_value =
       abs_mmio_read32(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET) &
       AST_TRIM_FINAL_WRITE_MASK;
-  if (launder32(final_value) != AST_TRIM_FINAL_WRITE_VALUE) {
+  if (launder32(final_value) != final_expected) {
     return kErrorAstFinalWriteNotCommitted;
   }
-  HARDENED_CHECK_EQ(final_value, AST_TRIM_FINAL_WRITE_VALUE);
+  HARDENED_CHECK_EQ(final_value, final_expected);
 #endif
 
   // AST initialization may take up to 100us. It is most likely already complete
@@ -345,10 +365,21 @@ rom_error_t ast_trim_apply(void) {
   // outside AST_TRIM_FINAL_WRITE_MASK must read as 0. `ast_check()` reads the
   // value back and fails in DEV, PROD and PROD_END if it was not committed.
   // Done on every boot: a deep sleep resets the AST registers.
-  OT_DISCARD(abs_mmio_read32(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET));
-  abs_mmio_write32_shadowed(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET,
-                            AST_TRIM_FINAL_WRITE_VALUE);
-  OT_DISCARD(sec_mmio_read32(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET));
+#ifdef AST_SEQ_ENABLED
+  // With the bus windows, the final write is part of the configuration of
+  // the blocks behind them, so it is only done if the sequences are enabled:
+  // blocks that are not configured stay off. `ast_check()` expects the reset
+  // value 0 otherwise, so a fault on this decision stops the boot.
+  bool final_write = launder32(ast_seq_enable_read()) == kMultiBitBool4True;
+#else
+  bool final_write = true;
+#endif
+  if (final_write) {
+    OT_DISCARD(abs_mmio_read32(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET));
+    abs_mmio_write32_shadowed(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET,
+                              AST_TRIM_FINAL_WRITE_VALUE);
+    OT_DISCARD(sec_mmio_read32(kBaseAst + AST_TRIM_FINAL_WRITE_REG_OFFSET));
+  }
 #endif
   return kErrorOk;
 }
@@ -542,17 +573,6 @@ static rom_error_t ast_seq_run_ops(const ast_seq_op_t *ops, uint32_t count,
   }
   HARDENED_CHECK_EQ(i, count);
   return kErrorOk;
-}
-
-/**
- * Reads the enable field of the AST sequences from the SKU word of
- * CREATOR_SW_CFG_RESERVED.
- */
-static uint32_t ast_seq_enable_read(void) {
-  return (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
-                     AST_TRIM_SKU_WORD * sizeof(uint32_t)) >>
-          AST_SEQ_ENABLE_SHIFT) &
-         0xf;
 }
 
 rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
