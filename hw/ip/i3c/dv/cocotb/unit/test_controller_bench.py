@@ -2,13 +2,18 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Unit tests for the bus checker, HCI encoding and response ledger."""
+"""Controller bench unit tests: bus checker, HCI encoding, response ledger and
+fault verdicts. Run with make check. No simulator required."""
+import os
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
+import faults
 import hci
 from hci import Ledger, Response, regular_command
 from monitor import Bit, Cond, Expect, check_frames, decode, odd_parity_tbit
+from run import FAULTS, fault_selection, fault_verdict
 
 ADDR = 0x1B
 
@@ -302,3 +307,138 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
         halted, writes = await self.recover(hci.BUS_ENABLE)
         self.assertFalse(halted)
         self.assertEqual(writes, [], "RESUME written while not halted")
+
+
+# Assertion messages of the deliberate faults in a campaign against the RTL.
+SIGNATURES = {
+    "chk_frame_count": (
+        "Bus frame count 8 != expected 6 [S 0x7e/W ACK  T=[] Sr; Sr 0x2b/W NACK  T=[] P; "
+        "S 0x7e/W ACK  T=[] Sr; Sr 0x1b/W NACK  T=[] P; S 0x7e/W ACK  T=[] Sr; "
+        "Sr 0x1b/R ACK 6b656570 T=[1, 1, 1, 0] P; S 0x7e/W ACK  T=[] Sr; "
+        "Sr 0x1b/W ACK a5a55a5a01020304 T=[1, 1, 1, 1, 0, 0, 1, 0] P]"),
+    "chk_parity": (
+        "Bus checker errors: ['frame 1: parity: byte 0 0x01 T=0', "
+        "'frame 1: parity: byte 1 0x23 T=0', 'frame 1: parity: byte 2 0x45 T=0', "
+        "'frame 1: parity: byte 3 0x67 T=0', 'frame 1: parity: byte 4 0x89 T=0', "
+        "'frame 1: parity: byte 5 0xab T=0', 'frame 1: parity: byte 6 0xcd T=0', "
+        "'frame 1: parity: byte 7 0xef T=0', 'frame 1: parity: byte 8 0x55 T=1', "
+        "'frame 1: parity: byte 9 0xaa T=1', 'frame 1: parity: byte 10 0xfe T=0', "
+        "'frame 3: parity: byte 0 0x96 T=1'] [S 0x7e/W ACK  T=[] Sr; "
+        "Sr 0x1b/W ACK 0123456789abcdef55aafe T=[0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0] P; "
+        "S 0x7e/W ACK  T=[] Sr; Sr 0x1b/W ACK 96 T=[1] P]"),
+    "chk_payload": (
+        "frame 1 [Sr 0x1b/W ACK 0123456789abcdef55aafe T=[0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0] P]: "
+        "payload != fe23456789abcdef55aafe"),
+    "chk_tbit": (
+        "frame 1 [Sr 0x1b/R ACK fedcba9876543210aa5501 T=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0] P]: "
+        "read T-bits [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0] != [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]"),
+    "chk_tid": "Response TID 3 != expected 4",
+    "peer_corrupt": "Read data 01dcba9876543210aa5501 != expected fedcba9876543210aa5501",
+    "peer_nack": "Response status 0x5 != expected 0x0 (TID 1)",
+    "peer_short": "Response DATA_LENGTH 10 != expected 11 (TID 3)",
+}
+SHORT_INJECTED = "Fault peer_short: peer holds 10 of 11 bytes for TID 3"
+
+
+def campaign_log(message, injected=SHORT_INJECTED):
+    """Simulation log excerpt: an injection report, then the failing assertion."""
+    return (f"  2000.00ns INFO     cocotb.i3c_smoke                   {injected}\n"
+            f"  9000.00ns INFO     cocotb.regression                  ctrl_sdr_read failed\n"
+            f"                                                        AssertionError: {message}\n")
+
+
+class FaultVerdictTest(unittest.TestCase):
+    def result(self, status="fail", failures=1, skipped=0, missing=(), unexpected=()):
+        return {"status": status, "failures": failures, "skipped": skipped,
+                "missing": list(missing), "unexpected": list(unexpected)}
+
+    def detected(self, fault, message, **kw):
+        return fault_verdict(fault, self.result(), campaign_log(message, **kw))
+
+    def test_registry(self):
+        for name, (kind, test, _) in FAULTS.items():
+            self.assertIn(kind, ("checker", "protocol", "runner"))
+            suite, selected = fault_selection(name)
+            self.assertTrue(suite == "ctrl_basic" or selected == test)
+        with mock.patch.dict(os.environ, {"I3C_FAULT": "bogus"}):
+            with self.assertRaises(ValueError):
+                faults.active("skip")
+
+    def test_checker_reason(self):
+        log = campaign_log(SIGNATURES["chk_tid"])
+        self.assertTrue(fault_verdict("chk_tid", self.result(), log))
+        self.assertFalse(fault_verdict("chk_tid", self.result(status="pass", failures=0), log))
+        self.assertFalse(fault_verdict("chk_tid", self.result(failures=2), log))
+        self.assertFalse(fault_verdict("chk_tid", self.result(skipped=1), log))
+        self.assertFalse(fault_verdict("chk_tid", self.result(missing=["x"]), log))
+
+    def test_campaign_signatures(self):
+        """Each fault is detected by its own message only, and never with a timeout."""
+        timeout = "Response timeout: 0 of 1 responses after 500 polls"
+        self.assertEqual(sorted(SIGNATURES), sorted(n for n, f in FAULTS.items()
+                                                    if f[0] != "runner"))
+        for name, message in SIGNATURES.items():
+            with self.subTest(name=name):
+                self.assertTrue(self.detected(name, message))
+                log = campaign_log(message)
+                self.assertFalse(fault_verdict(name, self.result(), log + "AssertionError: x\n"))
+                self.assertFalse(fault_verdict(name, self.result(), log + "SimTimeoutError\n"))
+                self.assertFalse(fault_verdict(name, self.result(),
+                                               log.replace("AssertionError: ", "")))
+                self.assertFalse(self.detected(name, message + " extra"))
+                self.assertFalse(self.detected(name, timeout))
+                self.assertFalse(self.detected(name, ""))
+                for other, unrelated in SIGNATURES.items():
+                    if other != name:
+                        self.assertFalse(self.detected(name, unrelated), other)
+
+    def test_reversed_and_other_transfers(self):
+        ends, starts = "[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]", "[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]"
+        wrong = {
+            "chk_tid": ["Response TID 4 != expected 3", "Response TID 4 != expected 5"],
+            "peer_nack": ["Response status 0x0 != expected 0x5 (TID 1)",
+                          "Response status 0x5 != expected 0x0 (TID 2)",
+                          "frame 1 [Sr 0x1b/W NACK  T=[] P]: expected ACK"],
+            "peer_short": ["Response DATA_LENGTH 11 != expected 10 (TID 3)",
+                           "Response DATA_LENGTH 0 != expected 1 (TID 4)"],
+            "peer_corrupt": ["Read data fedcba9876543210aa5501 != expected "
+                             "01dcba9876543210aa5501"],
+            "chk_frame_count": [SIGNATURES["chk_frame_count"].replace("8 != expected 6",
+                                                                      "6 != expected 8")],
+            "chk_payload": ["frame 1 [Sr 0x1b/W ACK fe23456789abcdef55aafe T=[0, 0, 0, 0, 0, 0, "
+                            "0, 0, 1, 1, 0] P]: payload != 0123456789abcdef55aafe",
+                            "frame 3 [Sr 0x1b/W ACK 96 T=[1] P]: payload != 69"],
+            "chk_tbit": [SIGNATURES["chk_tbit"].replace(f"T-bits {ends} != {starts}",
+                                                        f"T-bits {starts} != {ends}")],
+            "chk_parity": ["Bus checker errors: ['frame 1: parity: byte 0 0x01 T=0', 'frame 1: "
+                           "byte 1 bit 0: peer pulls SDA low during a Controller-driven bit'] [..]",
+                           "Bus checker errors: ['frame 3: parity: byte 0 0x96 T=1'] [..]"],
+        }
+        for name, messages in wrong.items():
+            for message in messages:
+                with self.subTest(name=name, message=message[:40]):
+                    self.assertFalse(self.detected(name, message))
+
+    def test_peer_short_injection(self):
+        message = SIGNATURES["peer_short"]
+        self.assertTrue(self.detected("peer_short", message))
+        late = campaign_log(message, injected="") + SHORT_INJECTED + "\n"
+        self.assertFalse(fault_verdict("peer_short", self.result(), late))
+        for injected in ("", "Fault peer_short: peer holds 11 of 11 bytes for TID 3",
+                         "Fault peer_short: peer holds 9 of 11 bytes for TID 3",
+                         "Fault peer_short: peer holds 0 of 1 bytes for TID 4"):
+            with self.subTest(injected=injected):
+                self.assertFalse(self.detected("peer_short", message, injected=injected))
+
+    def test_runner_faults(self):
+        skipped = self.result(failures=0, skipped=1)
+        skipped["skipped_tests"] = ["test_controller.ctrl_sdr_read"]
+        self.assertFalse(fault_verdict("skip", skipped, ""))
+        skipped["skipped_tests"] = ["test_controller.ctrl_sdr_write"]
+        self.assertTrue(fault_verdict("skip", skipped, ""))
+        self.assertFalse(fault_verdict("skip", self.result(status="pass", failures=0), ""))
+        missing = self.result(failures=0, missing=["test_controller.ctrl_resp_interrupt"])
+        self.assertTrue(fault_verdict("missing", missing, ""))
+        self.assertFalse(fault_verdict("missing", self.result(failures=0), ""))
+        self.assertFalse(fault_verdict(
+            "missing", self.result(failures=0, missing=["test_controller.ctrl_sdr_read"]), ""))

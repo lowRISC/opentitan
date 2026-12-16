@@ -18,7 +18,7 @@ export PYTHONPATH := $(CURDIR)/tests:$(MODEL)/src:$(REPO)/util
 PY = cache=$$(mktemp -d $(BUILD)/pycache.XXXXXX) && trap 'rm -rf "$$cache"' EXIT INT TERM && \
 	PYTHONPYCACHEPREFIX="$$cache" $(VENV)/bin/python
 
-.PHONY: setup check test extended controller target regression waves
+.PHONY: setup check test extended controller target regression fault faults waves
 setup: $(ARCHIVE)
 	echo "$(MODEL_SHA256)  $<" | sha256sum --check
 	mkdir -p $(MODEL)
@@ -49,6 +49,12 @@ target:
 
 regression:
 	$(PY) run.py --suite regression $(ARGS)
+
+fault:
+	$(PY) run.py --fault $(FAULT) $(ARGS)
+
+faults:
+	$(PY) run.py --faults $(ARGS)
 
 waves:
 	$(PY) run.py --waves $(ARGS)
