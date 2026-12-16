@@ -57,12 +57,13 @@ function check_key() {
     local hsmtool_output
     if hsmtool_output=$("${HSMTOOL}" "${hsmtool_args[@]}" 2>&1); then
         echo "$hsmtool_output"
-        if [[ "$hsmtool_output" == *Invalid*Key* ]]; then
-            echo "Error: $key is incorrectly recognized as invalid by hsmtool."
-        else
-            echo "Error: $key produces an unexpected error when given to hsmtool."
-            exit 1
-        fi
+        echo "Error: $key was unexpectedly accepted by hsmtool. HashSLH-DSA OIDs may now be supported?"
+        exit 1
+    fi
+    echo "$hsmtool_output"
+    if [[ "$hsmtool_output" != *Invalid*Key* ]]; then
+        echo "Error: $key produces an unexpected error when given to hsmtool."
+        exit 1
     fi
 }
 
