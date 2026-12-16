@@ -181,19 +181,6 @@ static rom_error_t rom_init(void) {
   // Set static_critical region format version.
   static_critical_version = kStaticCriticalVersion2;
 
-  // There are no conditional checks before writing to this CSR because it is
-  // expected that if relevant Ibex countermeasures are disabled, this will
-  // result in a nop.
-  CSR_WRITE(CSR_REG_SECURESEED, rnd_uint32());
-
-  // Write the OTP value to bits 0 to 5 of the cpuctrl CSR.
-  uint32_t cpuctrl_csr;
-  CSR_READ(CSR_REG_CPUCTRL, &cpuctrl_csr);
-  cpuctrl_csr = bitfield_field32_write(
-      cpuctrl_csr, (bitfield_field32_t){.mask = 0x3f, .index = 0},
-      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_CPUCTRL_OFFSET));
-  CSR_WRITE(CSR_REG_CPUCTRL, cpuctrl_csr);
-
   lc_state = lifecycle_state_get();
 
   // Update epmp config for debug rom according to lifecycle state.
@@ -213,6 +200,19 @@ static rom_error_t rom_init(void) {
   } else {
     HARDENED_CHECK_EQ(waking_from_low_power, kHardenedBoolTrue);
   }
+
+  // There are no conditional checks before writing to this CSR because it is
+  // expected that if relevant Ibex countermeasures are disabled, this will
+  // result in a nop.
+  CSR_WRITE(CSR_REG_SECURESEED, rnd_uint32());
+
+  // Write the OTP value to bits 0 to 5 of the cpuctrl CSR.
+  uint32_t cpuctrl_csr;
+  CSR_READ(CSR_REG_CPUCTRL, &cpuctrl_csr);
+  cpuctrl_csr = bitfield_field32_write(
+      cpuctrl_csr, (bitfield_field32_t){.mask = 0x3f, .index = 0},
+      otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_CPUCTRL_OFFSET));
+  CSR_WRITE(CSR_REG_CPUCTRL, cpuctrl_csr);
 
   // Initialize the shutdown policy.
   HARDENED_RETURN_IF_ERROR(shutdown_init(lc_state));
