@@ -12,8 +12,13 @@ MODEL_SHA256 := deecf376a052f813c5596189d3ae404c1da8f1e15b30cdd41191e0e4d960a19a
 ARCHIVE := $(BUILD)/$(MODEL_REV).tar.gz
 MODEL := $(BUILD)/cocotbext-i3c/$(MODEL_REV)
 export PYTHONPATH := $(CURDIR)/tests:$(MODEL)/src:$(REPO)/util
+# Each command gets a new bytecode cache, removed on exit. Python reuses bytecode while the
+# source size and mtime match, so an edit that keeps both would run stale code here or in
+# the simulator's embedded interpreter, which inherits the setting.
+PY = cache=$$(mktemp -d $(BUILD)/pycache.XXXXXX) && trap 'rm -rf "$$cache"' EXIT INT TERM && \
+	PYTHONPYCACHEPREFIX="$$cache" $(VENV)/bin/python
 
-.PHONY: setup check test waves
+.PHONY: setup check test extended regression waves
 setup: $(ARCHIVE)
 	echo "$(MODEL_SHA256)  $<" | sha256sum --check
 	mkdir -p $(MODEL)
@@ -28,10 +33,16 @@ $(ARCHIVE):
 	mv $@.tmp $@
 
 check:
-	$(VENV)/bin/python -m unittest discover -s unit -v
+	$(PY) -m unittest discover -s unit -v
 
 test:
-	$(VENV)/bin/python run.py $(ARGS)
+	$(PY) run.py $(ARGS)
+
+extended:
+	$(PY) run.py --suite extended $(ARGS)
+
+regression:
+	$(PY) run.py --suite all $(ARGS)
 
 waves:
-	$(VENV)/bin/python run.py --waves $(ARGS)
+	$(PY) run.py --waves $(ARGS)

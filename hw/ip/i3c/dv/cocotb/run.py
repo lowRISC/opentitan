@@ -5,14 +5,17 @@
 """Resolve the upstream RTL with FuseSoC, then build/run it with cocotb."""
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 import fcntl
 import hashlib
 from importlib import metadata
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 
@@ -27,6 +30,20 @@ SMOKE_TESTS = (
     "smoke_registers", "smoke_sdr_write", "smoke_sdr_read",
     "smoke_wrong_address", "smoke_reset_recovery",
 )
+
+EXTENDED_TESTS = (
+    "empty_then_ready", "wrong_read_preserves_data", "repeated_start", "tx_queue_order",
+    "virtual_target_writes", "virtual_target_reads", "rx_interrupt", "concurrent_rx",
+)
+SUITES = {"smoke": SMOKE_TESTS, "extended": EXTENDED_TESTS}
+
+
+def select_tests(suite="smoke", test=None):
+    """Return the exact (JUnit class, test name) pairs for this run."""
+    if test is not None:
+        return [(f"test_{group}", test) for group, names in SUITES.items() if test in names]
+    groups = SUITES if suite == "all" else (suite,)
+    return [(f"test_{group}", name) for group in groups for name in SUITES[group]]
 
 
 def checkout_info():
@@ -45,9 +62,9 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def check_results(path, module, selected):
+def check_results(path, selected):
     tests = list(ET.parse(path).iter("testcase"))
-    expected = Counter((module, name) for name in selected)
+    expected = Counter(selected)
     actual = Counter((t.get("classname", ""), t.get("name", "")) for t in tests)
     failures = sum(t.find("failure") is not None or t.find("error") is not None for t in tests)
     skipped = sum(t.find("skipped") is not None for t in tests)
@@ -62,14 +79,55 @@ def check_results(path, module, selected):
     }
 
 
-def main():
+@contextmanager
+def fresh_bytecode(build):
+    """Use a new bytecode cache here and in the simulator, and remove it afterwards.
+
+    Python reuses bytecode while the source size and mtime match, so an edit that keeps
+    both would otherwise run stale test code.
+    """
+    cache = tempfile.mkdtemp(prefix="pycache.", dir=build)
+    saved = os.environ.get("PYTHONPYCACHEPREFIX"), sys.pycache_prefix
+    os.environ["PYTHONPYCACHEPREFIX"] = sys.pycache_prefix = cache
+    try:
+        yield Path(cache)
+    finally:
+        environ, sys.pycache_prefix = saved
+        if environ is None:
+            del os.environ["PYTHONPYCACHEPREFIX"]
+        else:
+            os.environ["PYTHONPYCACHEPREFIX"] = environ
+        shutil.rmtree(cache)
+
+
+class Once(argparse.Action):
+    """Reject a repeated selection: make targets put their own --suite before ARGS."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"argument {'/'.join(self.option_strings)}: may only be given once")
+        setattr(namespace, self.dest, values)
+
+
+def arguments():
+    """Selections default to None so that a repeat is detectable."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--test", choices=SMOKE_TESTS, help="Run one named smoke test")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--suite", choices=(*SUITES, "all"), action=Once,
+                           help="default: smoke")
+    selection.add_argument("--test", choices=SMOKE_TESTS + EXTENDED_TESTS, action=Once,
+                           help="Run one named test from either suite")
     parser.add_argument("--waves", action="store_true")
     parser.add_argument("--jobs", type=int, default=4)
+    return parser
+
+
+def main():
+    parser = arguments()
     args = parser.parse_args()
+    args.suite = args.suite or "smoke"
     if not __debug__:
-        parser.error("Enable Python assertions to run the smoke tests")
+        parser.error("Enable Python assertions to run the I3C tests")
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
     build = REPO / "build/i3c-cocotb"
@@ -80,7 +138,8 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error(f"Another simulation is using {build}")
-        run_simulation(args, build)
+        with fresh_bytecode(build):
+            run_simulation(args, build)
 
 
 def run_simulation(args, build):
@@ -88,8 +147,8 @@ def run_simulation(args, build):
     manifest_path = build / "run.json"
     results.unlink(missing_ok=True)
     manifest_path.unlink(missing_ok=True)
-    module = "test_smoke"
-    selected = (args.test,) if args.test else SMOKE_TESTS
+    selected = select_tests(args.suite, args.test)
+    modules = list(dict.fromkeys(module for module, _ in selected))
     packages = {dist.metadata["Name"].lower(): dist.version for dist in metadata.distributions()}
     os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]
     os.environ.setdefault("CCACHE_DIR", str(build / "ccache"))
@@ -141,7 +200,7 @@ def run_simulation(args, build):
     manifest = {
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "status": "running", "seed": 1, "waves": args.waves,
-        "expected_tests": [f"{module}.{name}" for name in selected],
+        "expected_tests": [f"{module}.{name}" for module, name in selected],
         "opentitan": checkout_info(), "packages": packages,
         "model_revision": MODEL.name,
         "model_files": {str(p.relative_to(MODEL)): sha256(p)
@@ -158,11 +217,11 @@ def run_simulation(args, build):
     try:
         runner.test(
             hdl_toplevel="i3c_smoke", hdl_toplevel_lang="verilog",
-            test_module=module, testcase=args.test,
+            test_module=modules, testcase=args.test,
             build_dir=build / "sim", test_dir=build, results_xml=results, waves=args.waves,
             seed=1, log_file=build / "simulation.log",
         )
-        manifest.update(check_results(results, module, selected))
+        manifest.update(check_results(results, selected))
     except (Exception, SystemExit) as error:
         manifest.update(status="error", error=str(error))
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")

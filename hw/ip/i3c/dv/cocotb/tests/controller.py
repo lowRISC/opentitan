@@ -4,7 +4,7 @@
 
 # recv_addr_ack adapted from cocotbext-i3c.
 # Copyright (c) 2024-2025 Antmicro <www.antmicro.com>
-"""I3C controller for the single-target smoke tests."""
+"""I3C controller for the target tests."""
 from cocotbext_i3c.common import I3C_RSVD_BYTE
 from cocotbext_i3c.i3c_controller import I3cController
 

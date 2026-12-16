@@ -1,4 +1,4 @@
-# I3C target smoke tests with cocotb
+# I3C target tests with cocotb
 
 Run these directed tests to check the path between an external I3C controller and the
 software-visible target queues in `i3c_part_primary`. They complement the
@@ -22,13 +22,24 @@ and PyPI. All dependencies and build products go under
 `build/i3c-cocotb/` at the repository root.
 
 `make check` runs Python unit tests for register lookup, descriptor handling and
-the regression verdict. `make test` runs all five tests in Verilator.
-For one test or a trace, use the test name from the table below.
+the regression verdict. Choose a Verilator suite or run a single test by name.
+
+| Command | Selection |
+|---|---|
+| `make test` | Five smoke tests |
+| `make extended` | Eight additional target tests |
+| `make regression` | All 13 tests in one simulation |
+
+Use `--test` with a name from either table below. The same selection works
+with waveform tracing.
 
 ```sh
 make test ARGS="--test smoke_sdr_write"
-make waves ARGS="--test smoke_sdr_write"
+make test ARGS="--test rx_interrupt"
+make waves ARGS="--test concurrent_rx"
 ```
+
+### Smoke
 
 | Test | Checks |
 |---|---|
@@ -38,12 +49,31 @@ make waves ARGS="--test smoke_sdr_write"
 | `smoke_wrong_address` | NACK, empty receive queues and a subsequent valid write |
 | `smoke_reset_recovery` | Block reset with pending receive data, empty queues and successful reconfiguration |
 
+### Extended
+
+| Test | Checks |
+|---|---|
+| `empty_then_ready` | An empty TX queue causes a NACK and a subsequent queued read succeeds |
+| `wrong_read_preserves_data` | A read at an unconfigured address leaves VT0's queued reply intact |
+| `repeated_start` | A write followed by a repeated START and read transfers both payloads |
+| `tx_queue_order` | Two queued reads preserve order and do not leak padding bytes |
+| `virtual_target_writes` | Shared RX descriptors identify the addressed virtual target and its payload |
+| `virtual_target_reads` | Independent TX queues return data in reverse order of enqueueing |
+| `rx_interrupt` | RX-ready status is visible while masked, unmasking raises the pin and service clears it |
+| `concurrent_rx` | Firmware drains the first write and clears its interrupt while the second write is active |
+
+The queue and interrupt scenarios draw on the Caliptra
+[target tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_i3c_target.py)
+and [interrupt tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_interrupts.py).
+The firmware uses OpenTitan's [TTI](../../doc/tti.md) register and descriptor
+formats. Both suites share [payload and descriptor checks](tests/checks.py).
+
 ## Debugging
 
 Inspect `simulation.log` for the first failing assertion and `results.xml` for
-JUnit results. Trace runs produce `dump.vcd`. Look at `bus_scl`, `bus_sda` and
-the TL-UL request and response signals in the wrapper. For a build failure,
-inspect `fusesoc.log` and `compile.log`.
+JUnit results. Trace runs produce `dump.vcd`. Look at `bus_scl`, `bus_sda`,
+`intr_targ` and the TL-UL request and response signals in the wrapper.
+For a build failure, inspect `fusesoc.log` and `compile.log`.
 
 The runner requires exactly one pass per selected test. It rejects skipped,
 duplicate, missing or unexpected tests. Each test has a 500 microsecond
@@ -70,12 +100,13 @@ the total low period unchanged. It also checks that the enabled target ACKs
 the `0x7e/W` broadcast header, even when the following private address is
 unconfigured.
 
-The read test allows one byte beyond the queued length. This lets the target
+The shared read check allows one byte beyond the queued length. This lets the target
 signal the end of the transfer before the controller reaches its limit.
 An early or late end fails the length check.
 
-Software configures virtual target 0 at dynamic address `0x1b`. The IP clock is
-50 MHz, the always-on clock is 5 MHz and the controller drives 12.5 MHz SDR.
+Software configures virtual target 0 (VT0) at dynamic address `0x1b`. The two
+virtual target tests also enable VT1 at `0x2b`. The IP clock is 50 MHz, the
+always-on clock is 5 MHz and the controller drives 12.5 MHz SDR.
 Transfers fit in the configured buffers. The current RTL produces a combined
 Start/Complete descriptor. Unit tests also exercise split descriptors.
 The reset test uses block reset with the bus idle.
@@ -83,5 +114,5 @@ The reset test uses block reset with the bus idle.
 The wrapper models digital bus levels only. Verilator is two-state and the
 OpenTitan assertion macros select dummy implementations under `VERILATOR`.
 The tests sample the alert output at completion. The suite does not cover pad
-timing, contention, controller mode, address assignment, interrupt service,
+timing, contention, controller mode, address assignment, IBIs,
 the secondary reset detector or full I3C compliance.

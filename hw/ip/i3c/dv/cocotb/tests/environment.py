@@ -51,7 +51,22 @@ class Environment:
         d.rst_aon_ni.value = 1
         await ClockCycles(d.clk_i, 20)
 
+    async def wait_target_irq(self, asserted):
+        for _ in range(50):
+            await FallingEdge(self.dut.clk_i)
+            if int(self.dut.intr_targ.value) == asserted:
+                return
+        raise AssertionError(f"Timed out waiting for intr_targ={int(asserted)}")
+
     def check_idle(self):
         assert int(self.dut.bus_scl.value) == 1
         assert int(self.dut.bus_sda.value) == 1
         assert int(self.dut.alert_active.value) == 0
+
+
+async def setup(dut, targets=1):
+    env = Environment(dut)
+    await env.start()
+    if targets:
+        await env.target.enable(targets)
+    return env
