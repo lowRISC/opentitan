@@ -411,8 +411,8 @@ module i3c_controller_trx
 
   // Pending Target Start request.
   // - captured only whilst Idle and enabled.
-  // - a request from the Controller core takes priority; its START serves the Target too, which then
-  //   arbitrates in the address header, so the pending request is dropped when Idle is left.
+  // - a request from the Controller core takes priority; its START serves the Target too, which
+  //   then arbitrates in the address header, so the pending request is dropped when Idle is left.
   // - never survives reset, sw reset, disabling or any non-Idle state, so it cannot become stale.
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
