@@ -192,7 +192,20 @@
       desc: "End-to-end bus integrity scheme."
     }
     { name: "KEY.SIDELOAD"
-      desc: "Key from KeyMgr is sideloaded."
+      desc: '''
+            Key from KeyMgr is sideloaded.
+            While an operation with a sideloaded key is in progress, the digest registers return
+            zero and save-and-restore is disabled.
+            '''
+    }
+    { name: "KEY.SW_UNREADABLE"
+      desc: "Key registers are not readable by software."
+    }
+    { name: "KEY.SEC_WIPE"
+      desc: '''
+            Software can overwrite the secret key, the intermediate hash state, the digest and the
+            message array with a value by writing WIPE_SECRET.
+            '''
     }
     { name: "FSM.SPARSE"
       desc: "The HMAC core and done-tracking FSMs are sparsely encoded."

@@ -36,6 +36,26 @@
       tests: [] // TODO(#31634): Add missing DV test.
     }
     {
+      name: sec_cm_key_sw_unreadable
+      desc: '''
+            Verify the countermeasure(s) KEY.SW_UNREADABLE.
+            The CSR read/write test checks that the KEY registers read as zero after being written.
+            '''
+      stage: V2S
+      tests: ["hmac_csr_rw"]
+    }
+    {
+      name: sec_cm_key_sec_wipe
+      desc: '''
+            Verify the countermeasure(s) KEY.SEC_WIPE.
+            `hmac_wipe_secret` triggers the wipe at different points of an operation. Check that
+            the secret key, the intermediate hash state, the digest and the message array are
+            overwritten with the wipe value.
+            '''
+      stage: V2S
+      tests: ["hmac_wipe_secret"]
+    }
+    {
       name: sec_cm_fsm_sparse
       desc: "Verify the countermeasure(s) FSM.SPARSE."
       stage: V2S
