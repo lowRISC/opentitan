@@ -16,7 +16,11 @@ filegroup(
 
 py_library(
     name = "testplanlib",
-    srcs = ["testplanlib/lib.py"],
+    srcs = [
+        "testplanlib/__init__.py",
+        "testplanlib/lib.py",
+    ],
+    imports = ["."],
     deps = [
         requirement("hjson"),
         requirement("mako"),

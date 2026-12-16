@@ -15,6 +15,7 @@ py_library(
         "bitstreams_workspace.py",
     ],
     data = [":bitstreams_manifest_schema"],
+    imports = ["."],
     deps = [
         requirement("jsonschema"),
     ],
