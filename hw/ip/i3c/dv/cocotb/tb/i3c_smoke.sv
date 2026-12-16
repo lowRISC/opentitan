@@ -24,7 +24,14 @@ module i3c_smoke (
   input logic ctrl_sda,
   output logic bus_scl,
   output logic bus_sda,
+  // Raw DUT pad drive for the passive bus checker, which attributes each bit to
+  // the DUT or to the external peer. Not used by the stimulus.
+  output logic dut_scl_o,
+  output logic dut_scl_en_o,
+  output logic dut_sda_o,
+  output logic dut_sda_en_o,
   output logic intr_targ,
+  output logic intr_hci,
   output logic alert_active
 );
   import tlul_pkg::*;
@@ -58,11 +65,17 @@ module i3c_smoke (
   assign d_error = tl_d2h.d_error;
   assign alert_active = alert_tx[0].alert_p;
 
-  // Logical bus resolution matching the reused model's convention: 1 releases
+  // Logical bus resolution matching the reused models' convention: 1 releases
   // the line. This models digital SDR transfers, not electrical contention or
-  // pull-up timing. The controller function of the DUT stays disabled.
+  // pull-up timing. ctrl_scl/ctrl_sda carry the primary external peer of each test.
+  // This is the Antmicro controller in target tests, the Antmicro target in controller
+  // tests. Software enables only one DUT role per test.
   assign bus_scl = ctrl_scl & (dut_scl | ~dut_scl_en);
   assign bus_sda = ctrl_sda & (dut_sda | ~dut_sda_en);
+  assign dut_scl_o = dut_scl;
+  assign dut_scl_en_o = dut_scl_en;
+  assign dut_sda_o = dut_sda;
+  assign dut_sda_en_o = dut_sda_en;
 
   i3c_part_primary #(.ClkFreq(50_000_000)) dut (
     .clk_i, .rst_ni, .clk_aon_i, .rst_aon_ni,
@@ -75,7 +88,7 @@ module i3c_smoke (
     .ctrl_scl_pu_en_o(), .cio_ctrl_sda_pu_o(), .cio_ctrl_sda_pu_en_o(),
     .scl_hk_en_o(), .sda_hk_en_o(),
     .rstdet_enable_o(), .rstdet_o(), .rstdet_i(i3c_pkg::I3C_RSTDET_RSP_DEFAULT),
-    .intr_hci_o(), .intr_targ_o(intr_targ),
+    .intr_hci_o(intr_hci), .intr_targ_o(intr_targ),
     .ram_cfg_i(prim_ram_1p_pkg::RAM_1P_CFG_REQ_DEFAULT), .ram_cfg_o(),
     .dat_cfg_i(prim_ram_1p_pkg::RAM_1P_CFG_REQ_DEFAULT), .dat_cfg_o(),
     .dct_cfg_i(prim_ram_1p_pkg::RAM_1P_CFG_REQ_DEFAULT), .dct_cfg_o(),

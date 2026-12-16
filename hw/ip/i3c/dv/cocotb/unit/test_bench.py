@@ -11,7 +11,8 @@ import xml.etree.ElementTree as ET
 
 from checks import check_write
 from registers import registers
-from run import EXTENDED_TESTS, SMOKE_TESTS, check_results, select_tests
+from run import (CONTROLLER_TESTS, EXTENDED_TESTS, SMOKE_TESTS,
+                 check_results, select_tests)
 from tti import Target, RxDescriptor
 
 
@@ -33,15 +34,21 @@ class ResultsTest(unittest.TestCase):
         """Each suite and single test selects the expected (module, name) pairs."""
         smoke = [("test_smoke", name) for name in SMOKE_TESTS]
         extended = [("test_extended", name) for name in EXTENDED_TESTS]
+        controller = [("test_controller", name) for name in CONTROLLER_TESTS]
+        self.assertEqual(len(smoke + extended), 13)
+        self.assertEqual(select_tests("ctrl_basic"), controller)
         self.assertEqual(select_tests(), smoke)
         self.assertEqual(select_tests("extended"), extended)
-        self.assertEqual(select_tests("all"), smoke + extended)
-        for module, name in smoke + extended:
+        self.assertEqual(select_tests("target"), smoke + extended)
+        self.assertEqual(select_tests("controller"), controller)
+        self.assertEqual(select_tests("regression"), smoke + extended + controller)
+        self.assertEqual(len(controller), 5)
+        for module, name in smoke + extended + controller:
             self.assertEqual(select_tests(test=name), [(module, name)])
 
     def test_exact_identities(self):
         """Only exactly the selected tests, each once, can pass."""
-        cases = select_tests("all")
+        cases = select_tests("regression")
         self.assertEqual(self.verdict(reversed(cases), cases), "pass")
         self.assertEqual(self.verdict(cases[:1], cases[:1]), "pass")
         self.assertEqual(self.verdict(cases[:1] * len(cases), cases), "fail")

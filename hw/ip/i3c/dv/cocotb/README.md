@@ -1,7 +1,9 @@
-# I3C target tests with cocotb
+# I3C controller and target tests with cocotb
 
-Run these directed tests to check the path between an external I3C controller and the software-visible target queues in `i3c_part_primary`.
-They complement the [SV/UVM environment](../README.md) and run independently of DVSim.
+Use one Verilator build of `i3c_part_primary` for both roles. After reset, each
+test enables at most one DUT role through TL-UL and selects an
+external Python peer when needed. These tests complement the [SV/UVM environment](../README.md)
+and run independently of DVSim.
 
 ## Setup
 
@@ -58,18 +60,21 @@ Choose a Verilator suite or run a single test by name.
 |---|---|
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
-| `make regression` | All 13 tests in one simulation |
+| `make target` | All 13 target tests |
+| `make controller` | 5 controller tests |
+| `make regression` | All 18 directed tests |
 
-Use `--test` with a name from either table below.
-The same selection works with waveform tracing.
+Use `--test` with a name from any table below. The same selection works
+with waveform tracing.
 
 ```sh
 make test ARGS="--test smoke_sdr_write"
 make test ARGS="--test rx_interrupt"
 make waves ARGS="--test concurrent_rx"
+make test ARGS="--test ctrl_addr_nack"
 ```
 
-### Smoke
+### Target smoke
 
 | Test | Checks |
 |---|---|
@@ -79,7 +84,7 @@ make waves ARGS="--test concurrent_rx"
 | `smoke_wrong_address` | NACK, empty receive queues and a subsequent valid write |
 | `smoke_reset_recovery` | Block reset with pending receive data, empty queues and successful reconfiguration |
 
-### Extended
+### Target extended
 
 | Test | Checks |
 |---|---|
@@ -92,24 +97,62 @@ make waves ARGS="--test concurrent_rx"
 | `rx_interrupt` | RX-ready status is visible while masked, unmasking raises the pin and service clears it |
 | `concurrent_rx` | Firmware drains the first write and clears its interrupt while the second write is active |
 
+### Controller
+
+The DUT is the Active Controller, driven through HCI PIO by [hci.py](tests/hci.py).
+The DUT target stays disabled. Most tests use the pinned Antmicro `I3CTarget`
+at `0x1b`. DAT entry 1 holds `0x2b`. No model responds at that address.
+Private SDR tests use SDR0 with `IBA_INCLUDE` set. The checker expects a broadcast
+write header followed by a repeated START and the directed address. The local
+[peer adapter](tests/peer.py) observes the full high phase after a write to
+distinguish a repeated START from the first bit of another byte.
+
+| Test | Checks |
+|---|---|
+| `ctrl_registers` | Version, PIO mode, command size, section offsets, buffer and DAT configuration, enable, Active Controller state, idle bus, reset |
+| `ctrl_sdr_write` | Two queued writes with TID, status and length of each response in order, bus frames with parity, peer payload |
+| `ctrl_sdr_read` | Peer-preloaded reads with response length, RX data, bus T-bits ending on the final byte |
+| `ctrl_addr_nack` | Absent address and forced write NACK, untransferred length, empty RX, TX FIFO reset and recovery |
+| `ctrl_resp_interrupt` | `RESP_READY` set while masked and not cleared by writing 1, pin on unmask, held with one response left, cleared after draining |
+
+
+### What the checks establish
+
+[monitor.py](tests/monitor.py) decodes the bus from line levels. For each bit it
+records whether the DUT or the peer pulled SDA, and it checks START, Sr and STOP
+framing, the ACK bit, write parity, read T-bits and drive direction. The pinned
+target model does not verify parity, so the monitor provides that check. Each test
+ends with no undecoded traffic, no pending responses or data and an idle peer.
+
+Each example below addresses part of the corresponding testpoint.
+These are directed tests with a fixed seed. No testpoint is closed here.
+
+| Testplan item | Directed example | Remaining scope includes |
+|---|---|---|
+| `ctrl_smoke` | `ctrl_basic` group, preconfigured DAT | ENTDAA, randomized transfers |
+| `ctrl_sdr_xfer` | Private SDR reads and writes | Other lengths and termination positions |
+
 The queue and interrupt scenarios draw on the Caliptra [target tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_i3c_target.py) and [interrupt tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_interrupts.py).
 The firmware uses OpenTitan's [TTI](../../doc/tti.md) register and descriptor formats.
-Both suites share [payload and descriptor checks](tests/checks.py).
+Both target suites share [payload and descriptor checks](tests/checks.py).
 
 ## Debugging
 
 Inspect `simulation.log` for the first failing assertion and `results.xml` for JUnit results.
 Trace runs produce `dump.vcd`.
-Look at `bus_scl`, `bus_sda`, `intr_targ` and the TL-UL request and response signals in the wrapper.
+Look at `bus_scl`, `bus_sda`, `intr_hci`, `intr_targ` and the TL-UL request and response signals in the wrapper.
 For a build failure, inspect `fusesoc.log` and `compile.log`.
 
 The runner requires exactly one pass per selected test.
 It rejects skipped, duplicate, missing or unexpected tests.
-Each test has a 500 microsecond simulation timeout.
+Each test has a bounded simulation timeout.
 The TL-UL driver also bounds each handshake.
 `run.json` records the checkout revision and dirty state when available, the installed tools and packages, the seed and the test selection.
 `compile-fingerprint.json` records the resolved file hashes and build options.
-Copy any results you need before starting the next run in the same checkout.
+Single runs reuse their output filenames. Copy the files before another run.
+The pinned cocotb 1.9.2 runner API is experimental. Recheck discovery,
+verdicts and peer adapters before upgrading. Inspect compiler diagnostics
+in `compile.log` because Verilator warnings are nonfatal.
 
 ## Design and limits
 
@@ -124,19 +167,29 @@ The external controller is [Antmicro cocotbext-i3c](https://github.com/antmicro/
 It preserves the configured 6 ns SDA hold time after SCL falls while keeping the total low period unchanged.
 It also checks that the enabled target ACKs the `0x7e/W` broadcast header, even when the following private address is unconfigured.
 
-The shared read check allows one byte beyond the queued length.
+The target-mode read check allows one byte beyond the queued length.
 This lets the target signal the end of the transfer before the controller reaches its limit.
 An early or late end fails the length check.
 
-Software configures virtual target 0 (VT0) at dynamic address `0x1b`.
+In target tests, software configures virtual target 0 (VT0) at dynamic address `0x1b`.
 The two virtual target tests also enable VT1 at `0x2b`.
 The IP clock is 50 MHz, the always-on clock is 5 MHz and the controller drives 12.5 MHz SDR.
 Transfers fit in the configured buffers.
 The current RTL produces a combined Start/Complete descriptor.
 Unit tests also exercise split descriptors.
-The reset test uses block reset with the bus idle.
+The target reset case uses block reset with the bus idle.
 
-The wrapper models digital bus levels only.
-Verilator is two-state and the OpenTitan assertion macros select dummy implementations under `VERILATOR`.
-The tests sample the alert output at completion.
-The suite does not cover pad timing, contention, controller mode, address assignment, IBIs, the secondary reset detector or full I3C compliance.
+Put shared helpers in ordinary Python modules. The structural unit test
+rejects imports from runnable test files so individual suites can be
+collected independently.
+
+The wrapper models digital bus levels only. Its pull-up can make released
+SDA indistinguishable from an active high on the resolved bus. During
+the final low read T-bit, the target and controller can overlap at handoff.
+The sampled levels cannot establish the precise ownership transition.
+No analog or SDR timing conformance is inferred. Verilator is two-state and the
+OpenTitan assertion macros select dummy implementations under `VERILATOR`.
+The tests sample the alert output at completion. The suite does not cover pad
+timing, electrical contention, combo commands, ENTDAA arbitration, HDR reads,
+the secondary reset detector or full I3C compliance. The directed controller
+suite uses preconfigured addresses.
