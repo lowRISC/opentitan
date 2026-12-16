@@ -30,9 +30,9 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
 | `make target` | All 13 target tests |
-| `make controller` | 5 controller tests |
-| `make regression` | All 18 directed tests |
-| `make faults` | Clean hosts and 10 deliberate fault cases |
+| `make controller` | 14 controller tests |
+| `make regression` | All 27 directed tests |
+| `make faults` | Clean hosts and 19 deliberate fault cases |
 | `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
 Use `--test` with a name from any table below. The same selection works
@@ -85,6 +85,15 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_sdr_read` | Peer-preloaded reads with response length, RX data, bus T-bits ending on the final byte |
 | `ctrl_addr_nack` | Absent address and forced write NACK, untransferred length, empty RX, TX FIFO reset and recovery |
 | `ctrl_resp_interrupt` | `RESP_READY` set while masked and not cleared by writing 1, pin on unmask, held with one response left, cleared after draining |
+| `ctrl_imm_wroc` | Immediate and regular writes, with and without success responses |
+| `ctrl_short_read` | Target ends an eight-byte request after five bytes, followed by another read |
+| `ctrl_word_boundaries` | Queued write/read pairs of three, four and five bytes and response ordering |
+| `ctrl_repeated_start` | A write followed by a read without an intervening STOP |
+| `ctrl_write_nack_retry` | Forced address NACK followed by software retry of the same write |
+| `ctrl_wroc_error` | A failed write with WROC clear still responds, a successful one is silent and the next read responds |
+| `ctrl_response_pressure` | 19 immediate writes, 16 response slots held full, slow drain, ID wrap, exact order and payloads |
+| `ctrl_active_reset` | Reset both domains during a write with a pending IRQ and queued work, check the partial frame, reset state and fresh SDR traffic |
+| `ctrl_queue_error` | Empty response read, sticky HCIQ_ERR, write-one-to-clear and valid traffic after recovery |
 
 
 ### What the checks establish
@@ -102,6 +111,8 @@ These are directed tests with a fixed seed. No testpoint is closed here.
 |---|---|---|
 | `ctrl_smoke` | `ctrl_basic` group, preconfigured DAT | ENTDAA, randomized transfers |
 | `ctrl_sdr_xfer` | Private SDR reads and writes | Other lengths and termination positions |
+| `ctrl_pio_queues`, `ctrl_responses` | Response pressure, ordering and one empty read | Other queue limits and error combinations |
+| `reset_config` | Block reset during a write | Other reset points and configurations |
 
 ### Faults
 
@@ -120,8 +131,8 @@ skipped case and a missing fault one missing case. See [faults.py](tests/faults.
 
 | Kind | Faults |
 |---|---|
-| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count` |
-| Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short` |
+| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count`, `x_wroc`, `x_pad`, `x_rs_stop`, `rec_wroc_follow`, `x_resp_order`, `x_reset_queue`, `x_hciq_set` |
+| Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short`, `x_short_full`, `x_peer_ack` |
 | Runner | `skip`, `missing` |
 
 The queue and interrupt scenarios draw on the Caliptra
@@ -174,7 +185,7 @@ virtual target tests also enable VT1 at `0x2b`. The IP clock is 50 MHz, the
 always-on clock is 5 MHz and the controller drives 12.5 MHz SDR.
 Transfers fit in the configured buffers. The current RTL produces a combined
 Start/Complete descriptor. Unit tests also exercise split descriptors.
-The target reset case uses block reset with the bus idle.
+The target reset case uses block reset with the bus idle. The controller reset case interrupts an active write.
 
 Put shared helpers in ordinary Python modules. The structural unit test
 rejects imports from runnable test files so individual suites can be

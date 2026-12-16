@@ -33,12 +33,23 @@ class ResultsTest(unittest.TestCase):
         controller = [("test_controller", name) for name in CONTROLLER_TESTS]
         self.assertEqual(len(smoke + extended), 13)
         self.assertEqual(select_tests("ctrl_basic"), controller)
+        controller += [
+            ("test_controller_extra", "ctrl_imm_wroc"),
+            ("test_controller_extra", "ctrl_short_read"),
+            ("test_controller_extra", "ctrl_word_boundaries"),
+            ("test_controller_extra", "ctrl_repeated_start"),
+            ("test_controller_extra", "ctrl_write_nack_retry"),
+            ("test_controller_extra", "ctrl_wroc_error"),
+            ("test_queues_reset", "ctrl_response_pressure"),
+            ("test_queues_reset", "ctrl_active_reset"),
+            ("test_queues_reset", "ctrl_queue_error"),
+        ]
         self.assertEqual(select_tests(), smoke)
         self.assertEqual(select_tests("extended"), extended)
         self.assertEqual(select_tests("target"), smoke + extended)
         self.assertEqual(select_tests("controller"), controller)
         self.assertEqual(select_tests("regression"), smoke + extended + controller)
-        self.assertEqual(len(controller), 5)
+        self.assertEqual(len(controller), 14)
         for module, name in smoke + extended + controller:
             self.assertEqual(select_tests(test=name), [(module, name)])
 

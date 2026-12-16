@@ -311,6 +311,15 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
 
 # Assertion messages of the deliberate faults in a campaign against the RTL.
 SIGNATURES = {
+    "x_wroc": "Response TID 2 != expected 1",
+    "x_short_full": "Response DATA_LENGTH 8 != expected 5 (TID 9)",
+    "x_pad": "frame 1 [Sr 0x1b/W ACK e1e2e3 T=[1, 1, 0] P]: payload != e1e2e300",
+    "x_rs_stop": "frame 1 [Sr 0x1b/W ACK deadbeef T=[1, 0, 1, 0] Sr]: framing Sr..P",
+    "x_peer_ack": "Response status 0x0 != expected 0x5 (TID 1)",
+    "rec_wroc_follow": "Response TID 4 != expected 3",
+    "x_resp_order": "frame 33 [Sr 0x1b/W ACK 50 T=[1] P]: payload != 51b4",
+    "x_reset_queue": "QUEUE_STATUS_LEVEL after reset 0x10 != 0x110",
+    "x_hciq_set": "BUFFER_STATUS 0x80000000 after empty response read != 0x0",
     "chk_frame_count": (
         "Bus frame count 8 != expected 6 [S 0x7e/W ACK  T=[] Sr; Sr 0x2b/W NACK  T=[] P; "
         "S 0x7e/W ACK  T=[] Sr; Sr 0x1b/W NACK  T=[] P; S 0x7e/W ACK  T=[] Sr; "
@@ -417,6 +426,26 @@ class FaultVerdictTest(unittest.TestCase):
         for name, messages in wrong.items():
             for message in messages:
                 with self.subTest(name=name, message=message[:40]):
+                    self.assertFalse(self.detected(name, message))
+
+    def test_extra_wrong_transfers(self):
+        """Reversed operands, another transaction, frame, status or TID are not detection."""
+        order = SIGNATURES["x_resp_order"]
+        wrong = {
+            "x_short_full": ["Response DATA_LENGTH 5 != expected 8 (TID 9)",
+                             "Response DATA_LENGTH 8 != expected 5 (TID 8)",
+                             "Response DATA_LENGTH 8 != expected 5 (TID 10)"],
+            "x_resp_order": [order.replace("frame 33 ", "frame 32 "),
+                             order.replace("frame 33 ", "frame 34 "),
+                             order.replace("ACK 50 ", "ACK 51 ")],
+            "x_peer_ack": ["Response status 0x0 != expected 0x4 (TID 1)",
+                           "Response status 0x1 != expected 0x5 (TID 1)",
+                           "Response status 0x0 != expected 0x5 (TID 2)"],
+        }
+        for name, messages in wrong.items():
+            for message in messages:
+                with self.subTest(name=name, message=message):
+                    self.assertNotEqual(message, SIGNATURES[name])
                     self.assertFalse(self.detected(name, message))
 
     def test_peer_short_injection(self):
