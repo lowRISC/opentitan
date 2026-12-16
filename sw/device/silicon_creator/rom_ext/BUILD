@@ -366,6 +366,7 @@ cc_library(
             ":rom_ext_boot_policy",
             ":rom_ext_boot_policy_ptrs",
             ":rom_ext_boot_services",
+            ":rom_ext_clk",
             ":rom_ext_isrs",
             ":rom_ext_manifest",
             ":rom_ext_start",
