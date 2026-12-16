@@ -387,6 +387,7 @@
     topname: earlgrey
     uniquified_modules: {}
     ext_clk_bypass: true
+    main_clk_div: false
     module_instance_name: clkmgr
   }
 }
