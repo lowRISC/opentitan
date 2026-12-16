@@ -314,6 +314,9 @@ SIGNATURES = {
     "chk_disec": "frame 0 [S 0x7e/W ACK 0101 T=[0, 0] P]: payload != 0001",
     "x_ibi_self_ack": (
         "IBI checker errors: ['ACK bit: requester pulls SDA low'] [S b b b b b b b b b P]"),
+    "x_ibi_phase_ack": (
+        "IBI phase 30 ns, request 0 at 14390.0 ns: IBI checker errors: ['ACK bit: DUT "
+        "does not ACK'] [S b b b b b b b b b P]"),
     "chk_frame_count": (
         "Bus frame count 8 != expected 6 [S 0x7e/W ACK  T=[] Sr; Sr 0x2b/W NACK  T=[] P; "
         "S 0x7e/W ACK  T=[] Sr; Sr 0x1b/W NACK  T=[] P; S 0x7e/W ACK  T=[] Sr; "
@@ -440,6 +443,15 @@ class FaultVerdictTest(unittest.TestCase):
             "x_ibi_self_ack": [ack.replace("requester pulls", "DUT pulls"),
                                ack.replace("requester pulls SDA low", "DUT ACKs")],
         })
+
+    def test_ibi_phase_ack_near_misses(self):
+        """Any start time is detection; another phase offset or request is not."""
+        phase = SIGNATURES["x_ibi_phase_ack"]
+        later = phase.replace(" at 14390.0 ns", " at 14430.0 ns")
+        self.assertNotEqual(later, phase)
+        self.assertTrue(self.detected("x_ibi_phase_ack", later))
+        self.not_detected({"x_ibi_phase_ack": [phase.replace("phase 30 ns", "phase 10 ns"),
+                                               phase.replace("request 0 ", "request 1 ")]})
 
     def test_peer_short_injection(self):
         message = SIGNATURES["peer_short"]

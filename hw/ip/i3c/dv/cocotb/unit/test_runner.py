@@ -19,8 +19,8 @@ def names(suite):
 
 class SelectionTest(unittest.TestCase):
     def test_counts_and_names(self):
-        self.assertEqual(len(ALL_TESTS), 20)
-        self.assertEqual(len(set(ALL_TESTS)), 20)
+        self.assertEqual(len(ALL_TESTS), 22)
+        self.assertEqual(len(set(ALL_TESTS)), 22)
         self.assertEqual(sorted(names("regression")), sorted(ALL_TESTS))
         self.assertEqual(select_tests("ctrl_basic"), select_tests("controller")[:5])
 
@@ -30,13 +30,13 @@ class FaultPlanTest(unittest.TestCase):
         plan = fault_plan()
         clean = [(s, t) for _, s, t, f in plan if f is None]
         faults = [f for *_, f in plan if f]
-        self.assertEqual(len(FAULTS), 12)
+        self.assertEqual(len(FAULTS), 13)
         self.assertEqual(sorted(faults), sorted(FAULTS))
         self.assertEqual(len(clean), len(set(clean)))
         # Independently list the expected clean controls for the fault campaign.
         hosts = {
-            "ctrl_addr_nack", "ctrl_broadcast_disec", "ctrl_ibi_unknown", "ctrl_sdr_read",
-            "ctrl_sdr_write"
+            "ctrl_addr_nack", "ctrl_broadcast_disec", "ctrl_ibi_phase", "ctrl_ibi_unknown",
+            "ctrl_sdr_read", "ctrl_sdr_write"
         }
         self.assertEqual(set(clean), {("ctrl_basic", None)} | {(None, t) for t in hosts})
         self.assertEqual([f for _, _, _, f in plan[len(clean):]], faults)

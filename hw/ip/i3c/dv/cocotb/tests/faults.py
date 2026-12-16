@@ -38,6 +38,9 @@ FAULTS = {
     "x_ibi_self_ack": ("protocol", "ctrl_ibi_unknown",
                        r"IBI checker errors: \['ACK bit: requester pulls SDA low'\] \[S b b"
                        r" b b b b b b b P\]"),
+    "x_ibi_phase_ack": ("checker", "ctrl_ibi_phase",
+                        r"IBI phase 30 ns, request 0 at [0-9]+\.[0-9]+ ns: IBI checker "
+                        r"errors: \['ACK bit: DUT does not ACK'\] \[S b b b b b b b b b P\]"),
     # Runner faults.
     "skip": ("runner", "ctrl_sdr_write", "skipped"),
     "missing": ("runner", "ctrl_resp_interrupt", "missing"),

@@ -48,9 +48,10 @@ SUITES = {
     "controller": CONTROLLER_TESTS,
     "broadcast": ("ctrl_broadcast_disec",),
     "ibi": ("ctrl_ibi_unknown",),
+    "phase": ("ctrl_ibi_unknown_offset", "ctrl_ibi_phase"),
 }
 # Select whole modules so cocotb discovery still reports skips and unexpected cases.
-CONTROLLER_SUITES = ("controller", "broadcast", "ibi")
+CONTROLLER_SUITES = ("controller", "broadcast", "ibi", "phase")
 GROUPS = {
     "target": ("smoke", "extended"),
     "controller": CONTROLLER_SUITES,
