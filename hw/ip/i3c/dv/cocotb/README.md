@@ -30,9 +30,9 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
 | `make target` | All 13 target tests |
-| `make controller` | 5 controller tests |
-| `make regression` | All 18 directed tests |
-| `make faults` | Clean hosts and 10 deliberate fault cases |
+| `make controller` | 7 controller tests |
+| `make regression` | All 20 directed tests |
+| `make faults` | Clean hosts and 12 deliberate fault cases |
 | `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
 Use `--test` with a name from any table below. The same selection works
@@ -85,6 +85,8 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_sdr_read` | Peer-preloaded reads with response length, RX data, bus T-bits ending on the final byte |
 | `ctrl_addr_nack` | Absent address and forced write NACK, untransferred length, empty RX, TX FIFO reset and recovery |
 | `ctrl_resp_interrupt` | `RESP_READY` set while masked and not cleared by writing 1, pin on unmask, held with one response left, cleared after draining |
+| `ctrl_broadcast_disec` | Broadcast DISEC byte and event mask followed by a private transfer. No target-side event policy check. |
+| `ctrl_ibi_unknown` | Unknown address requests an IBI, controller NACKs, queues stay empty, normal write follows |
 
 
 ### What the checks establish
@@ -95,6 +97,13 @@ framing, the ACK bit, write parity, read T-bits and drive direction. The pinned
 target model does not verify parity, so the monitor provides that check. Each test
 ends with no undecoded traffic, no pending responses or data and an idle peer.
 
+The [OpenTitan testplan](../../data/i3c_testplan.hjson) requires NACK
+and no queued data for an IBI from an address absent from the DAT.
+HCI 1.2 Table 130 and section 6.9.5 describe auto-disable for a matching
+entry with IBI_REJECT or a credit policy. Neither applies in this case.
+The STOP and quiet interval guard against unexpected traffic on this
+configuration. They do not establish a general DISEC rule for rejected IBIs.
+
 Each example below addresses part of the corresponding testpoint.
 These are directed tests with a fixed seed. No testpoint is closed here.
 
@@ -102,6 +111,8 @@ These are directed tests with a fixed seed. No testpoint is closed here.
 |---|---|---|
 | `ctrl_smoke` | `ctrl_basic` group, preconfigured DAT | ENTDAA, randomized transfers |
 | `ctrl_sdr_xfer` | Private SDR reads and writes | Other lengths and termination positions |
+| `ctrl_ccc` | One broadcast DISEC mask | Directed CCCs and their side effects |
+| `ctrl_ibi` | Rejection of an unknown address | Acceptance, payloads, arbitration and credit policy |
 
 ### Faults
 
@@ -120,8 +131,8 @@ skipped case and a missing fault one missing case. See [faults.py](tests/faults.
 
 | Kind | Faults |
 |---|---|
-| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count` |
-| Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short` |
+| Checker mutation | `chk_payload`, `chk_parity`, `chk_tbit`, `chk_tid`, `chk_frame_count`, `chk_disec` |
+| Protocol, through the peer | `peer_nack`, `peer_corrupt`, `peer_short`, `x_ibi_self_ack` |
 | Runner | `skip`, `missing` |
 
 The queue and interrupt scenarios draw on the Caliptra

@@ -33,12 +33,16 @@ class ResultsTest(unittest.TestCase):
         controller = [("test_controller", name) for name in CONTROLLER_TESTS]
         self.assertEqual(len(smoke + extended), 13)
         self.assertEqual(select_tests("ctrl_basic"), controller)
+        controller += [
+            ("test_broadcast", "ctrl_broadcast_disec"),
+            ("test_ibi", "ctrl_ibi_unknown"),
+        ]
         self.assertEqual(select_tests(), smoke)
         self.assertEqual(select_tests("extended"), extended)
         self.assertEqual(select_tests("target"), smoke + extended)
         self.assertEqual(select_tests("controller"), controller)
         self.assertEqual(select_tests("regression"), smoke + extended + controller)
-        self.assertEqual(len(controller), 5)
+        self.assertEqual(len(controller), 7)
         for module, name in smoke + extended + controller:
             self.assertEqual(select_tests(test=name), [(module, name)])
 

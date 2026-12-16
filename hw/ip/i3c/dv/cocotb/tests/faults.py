@@ -33,6 +33,11 @@ FAULTS = {
                      r"Read data 01dcba9876543210aa5501 != expected fedcba9876543210aa5501"),
     "peer_short": ("protocol", "ctrl_sdr_read",
                    r"Response DATA_LENGTH 10 != expected 11 \(TID 3\)"),
+    "chk_disec": ("checker", "ctrl_broadcast_disec",
+                  r"frame 0 \[S 0x7e/W ACK 0101 T=\[0, 0\] P\]: payload != 0001"),
+    "x_ibi_self_ack": ("protocol", "ctrl_ibi_unknown",
+                       r"IBI checker errors: \['ACK bit: requester pulls SDA low'\] \[S b b"
+                       r" b b b b b b b P\]"),
     # Runner faults.
     "skip": ("runner", "ctrl_sdr_write", "skipped"),
     "missing": ("runner", "ctrl_resp_interrupt", "missing"),

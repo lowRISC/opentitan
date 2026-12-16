@@ -311,6 +311,9 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
 
 # Assertion messages of the deliberate faults in a campaign against the RTL.
 SIGNATURES = {
+    "chk_disec": "frame 0 [S 0x7e/W ACK 0101 T=[0, 0] P]: payload != 0001",
+    "x_ibi_self_ack": (
+        "IBI checker errors: ['ACK bit: requester pulls SDA low'] [S b b b b b b b b b P]"),
     "chk_frame_count": (
         "Bus frame count 8 != expected 6 [S 0x7e/W ACK  T=[] Sr; Sr 0x2b/W NACK  T=[] P; "
         "S 0x7e/W ACK  T=[] Sr; Sr 0x1b/W NACK  T=[] P; S 0x7e/W ACK  T=[] Sr; "
@@ -418,6 +421,25 @@ class FaultVerdictTest(unittest.TestCase):
             for message in messages:
                 with self.subTest(name=name, message=message[:40]):
                     self.assertFalse(self.detected(name, message))
+
+    def not_detected(self, wrong):
+        """Near misses derived from a signature: changed, and given no fault credit."""
+        for name, messages in wrong.items():
+            for message in messages:
+                with self.subTest(name=name, message=message):
+                    self.assertNotEqual(message, SIGNATURES[name])
+                    self.assertFalse(self.detected(name, message))
+
+    def test_disec_and_ibi_ack_near_misses(self):
+        """Another DISEC frame or payload, or another ACK participant, is not detection."""
+        disec, ack = SIGNATURES["chk_disec"], SIGNATURES["x_ibi_self_ack"]
+        self.not_detected({
+            "chk_disec": [disec.replace("frame 0 ", "frame 1 "),
+                          disec.replace("ACK 0101 ", "ACK 0102 "),
+                          disec.replace("!= 0001", "!= 0002")],
+            "x_ibi_self_ack": [ack.replace("requester pulls", "DUT pulls"),
+                               ack.replace("requester pulls SDA low", "DUT ACKs")],
+        })
 
     def test_peer_short_injection(self):
         message = SIGNATURES["peer_short"]
