@@ -119,7 +119,8 @@ module rram_phy_rd
   logic [NumRdBuf-1:0] update;
   logic [NumRdBuf-1:0] verify;
 
-  rd_buf_t rd_buf [NumRdBuf];
+  rd_buf_t      rd_buf [NumRdBuf];
+  rd_buf_attr_e rd_buf_attr [NumRdBuf];
   logic    rd_buf_descramble_en;
   logic    rd_buf_ecc_en;
   logic    rd_buf_addr_xor_en;
@@ -133,6 +134,7 @@ module rram_phy_rd
   logic [NumRdBuf-1:0] buf_verified;
   logic [NumRdBuf-1:0] buf_intg_err;
   logic [NumRdBuf-1:0] buf_state_err;
+  logic [NumRdBuf-1:0] buf_attr_err;
   logic [NumRdBuf-1:0] buf_dependency;
   logic [NumRdBuf-1:0] buf_invalid_alloc;
   logic [NumRdBuf-1:0] buf_verified_alloc;
@@ -171,12 +173,25 @@ module rram_phy_rd
   assign rram_word_addr = addr_i[BusAddrW-1 -: AddrW];
 
   for (genvar i = 0; i < NumRdBuf; i++) begin: gen_buf_states
-    assign buf_valid[i]    = rd_buf[i].attr == Valid;
-    assign buf_verified[i] = rd_buf[i].attr == Verified;
-    assign buf_wip[i]      = rd_buf[i].attr == Alloc;
+    assign buf_valid[i]    = rd_buf_attr[i] == Valid;
+    assign buf_verified[i] = rd_buf_attr[i] == Verified;
+    assign buf_wip[i]      = rd_buf_attr[i] == Alloc;
 
     // If a buffer contains an error, it is considered invalid
-    assign buf_invalid[i] = (rd_buf[i].attr == Invalid) | rd_buf[i].err;
+    assign buf_invalid[i] = (rd_buf_attr[i] == Invalid) | rd_buf[i].err;
+
+    // SEC_CM: PHY_RD_BUF.STATE.SPARSE
+    // Check the encoding of the buffer state where it is decoded. The check inside the buffer
+    // only covers its state register, not a fault on the state between the buffer and here.
+    always_comb begin : p_attr_chk
+      unique case (rd_buf_attr[i])
+        Invalid,
+        Alloc,
+        Valid,
+        Verified: buf_attr_err[i] = 1'b0;
+        default:  buf_attr_err[i] = 1'b1;
+      endcase
+    end
   end
 
   assign buf_invalid_alloc[0] = buf_invalid[0];
@@ -266,6 +281,7 @@ module rram_phy_rd
       .data_i         (rram_data_packed_intg),
       .err_i          (rd_fifo_q.err),
       .rd_buf_o       (rd_buf[i]),
+      .attr_o         (rd_buf_attr[i]),
       .intg_err_o     (buf_intg_err[i]),
       .state_err_o    (buf_state_err[i])
     );
@@ -664,8 +680,8 @@ module rram_phy_rd
   // - a rd_buf hit
   // - a rd_buf_update as it is forwarded to the output
   assign data_valid_o = (rd_data_valid & rd_buf_update) | rd_buf_hit;
-  // Read buffer operation in an illegal buffer state
-  assign buf_state_err_any = |buf_state_err;
+  // Read buffer operation in an illegal buffer state, or an invalid buffer state encoding
+  assign buf_state_err_any = |{buf_state_err, buf_attr_err};
   // Select right bus word and return
   assign data_o     = (data_valid_o & ~data_err_o) ? muxed_data[meta_q.word_sel] : inv_data;
   assign data_err_o = data_valid_o ? muxed_err | cmd_intg_err | buf_state_err_any : 1'b0;
