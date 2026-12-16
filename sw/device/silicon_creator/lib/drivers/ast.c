@@ -544,21 +544,36 @@ static rom_error_t ast_seq_run_ops(const ast_seq_op_t *ops, uint32_t count,
   return kErrorOk;
 }
 
+/**
+ * Reads the enable field of the AST sequences from the SKU word of
+ * CREATOR_SW_CFG_RESERVED.
+ */
+static uint32_t ast_seq_enable_read(void) {
+  return (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
+                     AST_TRIM_SKU_WORD * sizeof(uint32_t)) >>
+          AST_SEQ_ENABLE_SHIFT) &
+         0xf;
+}
+
 rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
                         const uint32_t *bases) {
   // The sequences only run if their enable field in the SKU word of
   // CREATOR_SW_CFG_RESERVED is kMultiBitBool4True. kMultiBitBool4False and 0
   // (not programmed) skip them, so that an OTP image without values for these
   // blocks boots; any other value is an error.
-  uint32_t enable = (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
-                                AST_TRIM_SKU_WORD * sizeof(uint32_t)) >>
-                     AST_SEQ_ENABLE_SHIFT) &
-                    0xf;
+  uint32_t enable = ast_seq_enable_read();
   if (launder32(enable) != kMultiBitBool4True) {
-    if (enable == kMultiBitBool4False || enable == 0) {
-      return kErrorOk;
+    if (enable != kMultiBitBool4False && enable != 0) {
+      return kErrorAstSeqOtp;
     }
-    return kErrorAstSeqOtp;
+    // Skipping a sequence also skips its checks and, for the check sequence,
+    // the switch of the blocks to hardware control. Read the field again, so
+    // that one fault on the OTP read or on this decision does not skip them:
+    // both reads must agree, and neither may be kMultiBitBool4True.
+    uint32_t again = ast_seq_enable_read();
+    HARDENED_CHECK_EQ(again, enable);
+    HARDENED_CHECK_NE(again, kMultiBitBool4True);
+    return kErrorOk;
   }
   HARDENED_CHECK_EQ(enable, kMultiBitBool4True);
 

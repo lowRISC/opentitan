@@ -451,16 +451,38 @@ TEST_F(AstSeqTest, EmptySequence) {
 
 TEST_F(AstSeqTest, SequenceNotEnabled) {
   // kMultiBitBool4False and 0 (not programmed) skip the whole sequence: no
-  // op is run, whatever the other settings of the SKU word.
+  // op is run, whatever the other settings of the SKU word. The SKU word is
+  // read twice before the sequence is skipped.
   const std::vector<ast_seq_op_t> ops = {
       {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0, 0,
        0, 0x5},
   };
   for (uint32_t enable : {static_cast<uint32_t>(kMultiBitBool4False), 0u}) {
-    ExpectSkuWord(enable << AST_SEQ_ENABLE_SHIFT |
-                  kMultiBitBool4True << AST_TRIM_RNG_FIPS_SHIFT);
+    EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
+                             AST_TRIM_SKU_WORD * sizeof(uint32_t)))
+        .Times(2)
+        .WillRepeatedly(Return(enable << AST_SEQ_ENABLE_SHIFT |
+                               kMultiBitBool4True << AST_TRIM_RNG_FIPS_SHIFT));
     EXPECT_EQ(Run(ops), kErrorOk);
   }
+}
+
+TEST_F(AstSeqTest, SequenceSkipRereadMismatch) {
+  // If the second read of the SKU word does not match the first one, for
+  // example because the first read was glitched to 0, the hardened check
+  // stops instead of skipping the sequence.
+  const std::vector<ast_seq_op_t> ops = {
+      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0, 0,
+       0, 0x5},
+  };
+  EXPECT_DEATH(
+      {
+        testing::InSequence seq;
+        ExpectSkuWord(0);
+        ExpectSkuWord(kMultiBitBool4True << AST_SEQ_ENABLE_SHIFT);
+        OT_DISCARD(Run(ops));
+      },
+      "");
 }
 
 TEST_F(AstSeqTest, SequenceEnableInvalid) {

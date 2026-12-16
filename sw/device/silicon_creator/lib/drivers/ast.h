@@ -194,7 +194,9 @@ typedef struct ast_seq_op {
  * CREATOR_SW_CFG_RESERVED (4 bits from `AST_SEQ_ENABLE_SHIFT`) is
  * kMultiBitBool4True. kMultiBitBool4False and
  * 0 (not programmed) skip it, so that an OTP image without values for these
- * blocks boots; any other value returns `kErrorAstSeqOtp`.
+ * blocks boots; any other value returns `kErrorAstSeqOtp`. Before a sequence
+ * is skipped, the field is read again; if the two reads differ, a hardened
+ * check stops the boot.
  *
  * @param ops Ops of the sequence.
  * @param count Number of entries in `ops`.
