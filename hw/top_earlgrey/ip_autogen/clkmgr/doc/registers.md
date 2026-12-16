@@ -451,20 +451,22 @@ Recoverable Error code
 Error code
 - Offset: `0x4c`
 - Reset default: `0x0`
-- Reset mask: `0x7`
+- Reset mask: `0x1f`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "REG_INTG", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "IDLE_CNT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "SHADOW_STORAGE_ERR", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 29}], "config": {"lanes": 1, "fontsize": 10, "vspace": 200}}
+{"reg": [{"name": "REG_INTG", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "IDLE_CNT", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "SHADOW_STORAGE_ERR", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "MAIN_CLK_DIV_CYCLE_ERR", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "MAIN_CLK_DIV_VALUE_ERR", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 27}], "config": {"lanes": 1, "fontsize": 10, "vspace": 240}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name               | Description                                              |
-|:------:|:------:|:-------:|:-------------------|:---------------------------------------------------------|
-|  31:3  |        |         |                    | Reserved                                                 |
-|   2    |   ro   |   0x0   | SHADOW_STORAGE_ERR | One of the shadow registers encountered a storage error. |
-|   1    |   ro   |   0x0   | IDLE_CNT           | One of the idle counts encountered a duplicate error.    |
-|   0    |   ro   |   0x0   | REG_INTG           | Register file has experienced a fatal integrity error.   |
+|  Bits  |  Type  |  Reset  | Name                   | Description                                                                                          |
+|:------:|:------:|:-------:|:-----------------------|:-----------------------------------------------------------------------------------------------------|
+|  31:5  |        |         |                        | Reserved                                                                                             |
+|   4    |   ro   |   0x0   | MAIN_CLK_DIV_VALUE_ERR | The value of [`MAIN_CLK_DIV`](#main_clk_div) was neither kMultiBitBool4True nor kMultiBitBool4False. |
+|   3    |   ro   |   0x0   | MAIN_CLK_DIV_CYCLE_ERR | The two copies of the main clock divider did not generate the same number of cycles.                 |
+|   2    |   ro   |   0x0   | SHADOW_STORAGE_ERR     | One of the shadow registers encountered a storage error.                                             |
+|   1    |   ro   |   0x0   | IDLE_CNT               | One of the idle counts encountered a duplicate error.                                                |
+|   0    |   ro   |   0x0   | REG_INTG               | Register file has experienced a fatal integrity error.                                               |
 
 ## MAIN_CLK_DIV_REGWEN
 Main clock divider write enable
@@ -505,10 +507,10 @@ See the theory of operation for the full sequence.
 {"reg": [{"name": "VAL", "bits": 4, "attr": ["rw"], "rotate": 0}, {"bits": 28}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                           |
-|:------:|:------:|:-------:|:-------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:4  |        |         |        | Reserved                                                                                                                                                                              |
-|  3:0   |   rw   |   0x9   | VAL    | kMultiBitBool4False - The main clock is not divided. kMultiBitBool4True - The main clock is divided by 2. It then has a duty cycle of 25%. Any other value does not change the clock. |
+|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                                                    |
+|:------:|:------:|:-------:|:-------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:4  |        |         |        | Reserved                                                                                                                                                                                                       |
+|  3:0   |   rw   |   0x9   | VAL    | kMultiBitBool4False - The main clock is not divided. kMultiBitBool4True - The main clock is divided by 2. It then has a duty cycle of 25%. Any other value does not change the clock and causes a fatal error. |
 
 
 <!-- END CMDGEN -->

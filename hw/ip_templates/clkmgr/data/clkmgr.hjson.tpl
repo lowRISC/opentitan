@@ -488,6 +488,12 @@ aon = aon_src['name']
     { name: "MAIN_CLK_DIV.CONFIG.REGWEN",
       desc: "The divider value of the main clock is protected with regwen."
     }
+    { name: "MAIN_CLK_DIV.CONFIG.MUBI",
+      desc: "The divider value of the main clock is multibit encoded."
+    }
+    { name: "MAIN_CLK_DIV.CTR.REDUN",
+      desc: "The divider of the main clock is duplicated, and the cycle counts of both copies are compared."
+    }
 % endif
 
   ]
@@ -859,6 +865,22 @@ aon = aon_src['name']
             One of the shadow registers encountered a storage error.
           '''
         },
+% if main_clk_div:
+        { bits: "3",
+          name: "MAIN_CLK_DIV_CYCLE_ERR",
+          resval: 0
+          desc: '''
+            The two copies of the main clock divider did not generate the same number of cycles.
+          '''
+        },
+        { bits: "4",
+          name: "MAIN_CLK_DIV_VALUE_ERR",
+          resval: 0
+          desc: '''
+            The value of !!MAIN_CLK_DIV was neither kMultiBitBool4True nor kMultiBitBool4False.
+          '''
+        },
+% endif
       ]
     },
 % if main_clk_div:
@@ -906,10 +928,12 @@ aon = aon_src['name']
 
             kMultiBitBool4True - The main clock is divided by 2. It then has a duty cycle of 25%.
 
-            Any other value does not change the clock.
+            Any other value does not change the clock and causes a fatal error.
           '''
         },
       ]
+      // Most random values cause a fatal error.
+      tags: ["excl:CsrAllTests:CsrExclWrite"]
     },
 % endif
   ]

@@ -321,7 +321,6 @@ The divider is a clock gate directly after the root buffer of the main clock.
 A 1-bit counter opens the gate when it matches the divider value.
 The gate removes every second pulse, so the divided clock has a duty cycle of 25%.
 A change of the divider value does not cause glitches.
-The divider value is multibit encoded, and the divider ignores invalid values.
 
 Everything that uses the main clock runs on the divided clock, including the clock measurement.
 The measurement thresholds must therefore match the divider value.
@@ -366,6 +365,18 @@ The following rules apply:
   This reset also releases all locks and disables the measurement.
 - The lock in step 6 covers the measurements of all clocks.
   Software must therefore configure the measurements of the other clocks before this step.
+
+The following checks protect the divider against faults:
+
+- The divider exists twice, and only the first copy drives the main clock.
+  Each copy has a counter on its gated clock, and the two counters must always match.
+  A skipped or an additional cycle in one of the copies sets `MAIN_CLK_DIV_CYCLE_ERR` in [`FATAL_ERR_CODE`](registers.md#fatal_err_code).
+- Both copies follow the same divider value, so the counters do not detect a fault there.
+  The value is therefore multibit encoded, and the divider ignores invalid values.
+  An invalid value that lasts for more than a few cycles sets `MAIN_CLK_DIV_VALUE_ERR` in [`FATAL_ERR_CODE`](registers.md#fatal_err_code).
+- If all bits of the divider value flip, the clock measurement reports an error.
+
+Both fatal errors cause a fatal alert, and a reset of the registers clears them.
 % endif
 % if ext_clk_bypass:
 

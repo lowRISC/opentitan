@@ -8,6 +8,7 @@ interface clkmgr_sw_div_sva_if (
   input logic clk,
   input logic rst_n,
   input logic div,
+  input logic div_invalid,
   input logic divided_clk,
   input logic scanmode
 );
@@ -21,4 +22,6 @@ interface clkmgr_sw_div_sva_if (
   `ASSERT(Div2Pulse_A, div [*3] |-> divided_clk != $past(divided_clk), !clk, !rst_n || scanmode)
   // The divided clock is low while the undivided clock is low.
   `ASSERT(LowPhase_A, !divided_clk, clk, !rst_n)
+  // An invalid value does not change the divider.
+  `ASSERT(InvalidHold_A, div_invalid |=> $stable(div), clk, !rst_n)
 endinterface

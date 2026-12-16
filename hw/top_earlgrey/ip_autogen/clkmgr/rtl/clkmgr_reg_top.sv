@@ -245,6 +245,8 @@ module clkmgr_reg_top (
   logic fatal_err_code_reg_intg_qs;
   logic fatal_err_code_idle_cnt_qs;
   logic fatal_err_code_shadow_storage_err_qs;
+  logic fatal_err_code_main_clk_div_cycle_err_qs;
+  logic fatal_err_code_main_clk_div_value_err_qs;
   logic main_clk_div_regwen_we;
   logic main_clk_div_regwen_qs;
   logic main_clk_div_regwen_wd;
@@ -2274,6 +2276,62 @@ module clkmgr_reg_top (
     .qs     (fatal_err_code_shadow_storage_err_qs)
   );
 
+  //   F[main_clk_div_cycle_err]: 3:3
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_fatal_err_code_main_clk_div_cycle_err (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.fatal_err_code.main_clk_div_cycle_err.de),
+    .d      (hw2reg.fatal_err_code.main_clk_div_cycle_err.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.fatal_err_code.main_clk_div_cycle_err.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (fatal_err_code_main_clk_div_cycle_err_qs)
+  );
+
+  //   F[main_clk_div_value_err]: 4:4
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_fatal_err_code_main_clk_div_value_err (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.fatal_err_code.main_clk_div_value_err.de),
+    .d      (hw2reg.fatal_err_code.main_clk_div_value_err.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.fatal_err_code.main_clk_div_value_err.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (fatal_err_code_main_clk_div_value_err_qs)
+  );
+
 
   // R[main_clk_div_regwen]: V(False)
   prim_subreg #(
@@ -2608,6 +2666,8 @@ module clkmgr_reg_top (
         reg_rdata_next[0] = fatal_err_code_reg_intg_qs;
         reg_rdata_next[1] = fatal_err_code_idle_cnt_qs;
         reg_rdata_next[2] = fatal_err_code_shadow_storage_err_qs;
+        reg_rdata_next[3] = fatal_err_code_main_clk_div_cycle_err_qs;
+        reg_rdata_next[4] = fatal_err_code_main_clk_div_value_err_qs;
       end
 
       addr_hit[20]: begin

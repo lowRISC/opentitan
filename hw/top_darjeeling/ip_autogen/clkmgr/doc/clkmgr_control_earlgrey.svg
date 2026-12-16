@@ -108,6 +108,7 @@
 <path class="w bus" d="M394 525 L394 480" marker-end="url(#ahb)"/>
 <path class="w bus" d="M458 480 L458 525" marker-end="url(#ahb)"/>
 <path class="w" d="M522 525 L522 480" marker-end="url(#ah)"/>
+<path class="w bus" d="M558 480 L558 525" marker-end="url(#ahb)"/>
 <text class="mono s c" x="540" y="543">MAIN_CLK_DIV</text>
 <path class="w" d="M132 450 L330 450" marker-end="url(#ah)"/>
 <text class="mono s" x="140" y="442">calib_rdy</text>

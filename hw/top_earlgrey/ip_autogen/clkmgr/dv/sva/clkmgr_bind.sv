@@ -154,7 +154,8 @@ module clkmgr_bind;
   bind clkmgr_sw_div clkmgr_sw_div_sva_if clkmgr_sw_div_sva_if (
     .clk(clk_i),
     .rst_n(rst_ni),
-    .div(div_q),
+    .div(gen_copies[0].div_q),
+    .div_invalid(div_invalid),
     .divided_clk(clk_o),
     .scanmode(scanmode_i == prim_mubi_pkg::MuBi4True)
   );
