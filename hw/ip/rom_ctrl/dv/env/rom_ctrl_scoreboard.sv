@@ -35,6 +35,10 @@ class rom_ctrl_scoreboard extends cip_base_scoreboard #(
   bit                    keymgr_complete;
   bit                    disable_rom_acc_chk;
 
+  // ALERT_TEST.regwen, tracked in bus order (a sequence may predict a write before an earlier read
+  // of the register has returned).
+  bit                    alert_test_regwen = 1'b1;
+
   // An import for request packets sent to KMAC
   uvm_analysis_imp_kmac_req #(kmac_app_req_packet_item, rom_ctrl_scoreboard) m_kmac_req_imp;
 
@@ -387,7 +391,16 @@ function void rom_ctrl_scoreboard::check_reg_access(tl_seq_item item, tl_channel
   case (csr.get_name())
     // add individual case item for each csr
     "alert_test": begin
-      if (addr_phase_write && item.a_data[0]) set_exp_alert("fatal", .is_fatal(0));
+      // Once regwen (rw0c, the MSB) is cleared, writes no longer trigger the alert.
+      if (addr_phase_write && alert_test_regwen) begin
+        if (item.a_data[0]) set_exp_alert("fatal", .is_fatal(0));
+        if (!item.a_data[TL_DW-1]) alert_test_regwen = 1'b0;
+      end
+      if (data_phase_read) begin
+        `DV_CHECK_EQ(item.d_data, TL_DW'(alert_test_regwen) << (TL_DW - 1),
+                     "alert_test read: only regwen reads back")
+        do_read_check = 1'b0;
+      end
     end
 
     "fatal_alert_cause": begin
@@ -451,6 +464,7 @@ function void rom_ctrl_scoreboard::reset(string kind = "HARD");
   rom_check_complete = 1'b0;
   pwrmgr_complete = 1'b0;
   keymgr_complete = 1'b0;
+  alert_test_regwen = 1'b1;
 endfunction
 
 function void rom_ctrl_scoreboard::check_phase(uvm_phase phase);
