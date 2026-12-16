@@ -11,3 +11,23 @@ cc_library(
     hdrs = ["eg2_tables.h"],
     deps = ["//hw/top:top_lib"],
 )
+
+cc_library(
+    name = "dev",
+    srcs = ["eg2_dev.c"],
+    hdrs = ["eg2_dev.h"],
+    deps = [":tables"],
+)
+
+cc_library(
+    name = "console",
+    srcs = ["eg2_console.c"],
+    hdrs = ["eg2_console.h"],
+    deps = [
+        ":dev",
+        "//hw/top:rv_core_ibex_c_regs",
+        "//hw/top:uart_c_regs",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/base:macros",
+    ],
+)
