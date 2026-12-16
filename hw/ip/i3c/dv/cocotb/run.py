@@ -31,7 +31,11 @@ SMOKE_TESTS = (
     "smoke_wrong_address", "smoke_reset_recovery",
 )
 
-SUITES = {"smoke": SMOKE_TESTS}
+EXTENDED_TESTS = (
+    "empty_then_ready", "wrong_read_preserves_data", "repeated_start", "tx_queue_order",
+    "virtual_target_writes", "virtual_target_reads", "rx_interrupt", "concurrent_rx",
+)
+SUITES = {"smoke": SMOKE_TESTS, "extended": EXTENDED_TESTS}
 
 
 def select_tests(suite="smoke", test=None):
@@ -101,8 +105,8 @@ def arguments():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--suite", choices=(*SUITES, "all"), action=Once,
                            help="default: smoke")
-    selection.add_argument("--test", choices=SMOKE_TESTS, action=Once,
-                           help="Run one named smoke test")
+    selection.add_argument("--test", choices=SMOKE_TESTS + EXTENDED_TESTS, action=Once,
+                           help="Run one named test from either suite")
     parser.add_argument("--waves", action="store_true")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--clean", action="store_true",

@@ -13,6 +13,11 @@ RX_DATA = 1
 TX0_DESC = 5
 TX0_DATA = 9
 
+# The primary partition in this bench implements two virtual targets.
+VT_ADDR = (0x1B, 0x2B)
+RX_DESC_READY = 1 << 0
+INTR_TARG = 1 << 1
+
 
 @dataclass(frozen=True)
 class RxDescriptor:
@@ -49,9 +54,7 @@ class RxTransfer:
 
 
 class Target:
-    """Configure virtual target 0 and service its software-visible queues."""
-
-    ADDRESS = 0x1B
+    """Service the shared RX queue and per-virtual-target TX queues."""
 
     def __init__(self, tl, reg, clk):
         self.tl = tl
@@ -106,21 +109,43 @@ class Target:
             f"Poll timeout at {address:#x}: {value:#x}, expected {expected:#x}/{mask:#x}"
         )
 
-    async def enable(self):
-        """Configure and enable virtual target 0."""
+    async def enable(self, targets=1):
+        """Configure VT0 alone or both targets before connecting to the bus."""
+        if targets not in (1, 2):
+            raise ValueError(f"Unsupported target count {targets}")
         r = self.reg
-        await self.tl.write(r.TARG_ADDR_0, 0x80000000 | self.ADDRESS << 16)
+        await self.tl.write(r.TARG_ADDR_0, 0x80000000 | VT_ADDR[0] << 16)
         await self.tl.write(r.TARG_CHAR_0, 0x3E5A1234)
+        if targets == 2:
+            await self.tl.write(r.TARG_ADDR_1, 0x80000000 | VT_ADDR[1] << 16)
+            await self.tl.write(r.TARG_CHAR_1, 0x3E5A1255)
         await self.tl.write(r.TARG_CONTROL, 1)
-        await self.tl.write(r.TARG_ENABLE, 1)
+        await self.tl.write(r.TARG_ENABLE, (1 << targets) - 1)
         # CONNECTED follows synchronization of configuration into the SCL domain.
         await self.poll(r.TARG_STATUS, 1 << 29, 1 << 29)
 
-    async def queue_transmit(self, payload):
-        """Queue payload as the reply to the next private read."""
-        # TTI port indices are defined by upstream i3c_pkg.sv.
+    async def enable_rx_interrupt(self, *, masked=False):
+        """Enable RX descriptor status and route the target interrupt to the pin."""
+        await self.tl.write(self.reg.INTR_ENABLE, INTR_TARG)
+        await self.tl.write(self.reg.TARG_INTR_STATUS_ENABLE, RX_DESC_READY)
+        await self.mask_rx_interrupt(masked)
+
+    async def mask_rx_interrupt(self, masked):
+        """Mask or unmask RX descriptor status on the target interrupt."""
+        await self.tl.write(self.reg.TARG_INTR_SIGNAL_ENABLE, 0 if masked else RX_DESC_READY)
+
+    async def wait_rx_ready(self, ready):
+        """Poll until the RX descriptor ready status equals ready."""
+        await self.poll(self.reg.TARG_INTR_STATUS, RX_DESC_READY, RX_DESC_READY if ready else 0)
+
+    async def queue_transmit(self, payload, vt=0):
+        """Queue payload as the reply to the next private read of virtual target vt."""
+        if vt not in range(len(VT_ADDR)):
+            raise ValueError(f"Invalid virtual target {vt}")
+        # TX data and descriptor ports are each contiguous in virtual target order.
+        base = self.reg.TTI_PORTS
         for pos in range(0, len(payload), 4):
             word = int.from_bytes(payload[pos:pos + 4].ljust(4, b"\0"), "little")
-            await self.tl.write(self.reg.TTI_PORTS + TX0_DATA * 4, word)
-        await self.tl.write(self.reg.TTI_PORTS + TX0_DESC * 4, len(payload))
+            await self.tl.write(base + (TX0_DATA + vt) * 4, word)
+        await self.tl.write(base + (TX0_DESC + vt) * 4, len(payload))
         await ClockCycles(self.clk, 20)

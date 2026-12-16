@@ -5,12 +5,18 @@
 # A Python with cocotb (the `cocotb` extra in pyproject.toml), e.g. in `nix run .#eda-i3c-cocotb`.
 PYTHON ?= python3
 
-.PHONY: check test waves clean
+.PHONY: check test extended regression waves clean
 check:
 	$(PYTHON) -m unittest discover -s unit -t . -v
 
 test:
 	$(PYTHON) run.py $(ARGS)
+
+extended:
+	$(PYTHON) run.py --suite extended $(ARGS)
+
+regression:
+	$(PYTHON) run.py --suite all $(ARGS)
 
 waves:
 	$(PYTHON) run.py --waves $(ARGS)

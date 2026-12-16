@@ -9,8 +9,9 @@ from types import SimpleNamespace
 import unittest
 import xml.etree.ElementTree as ET
 
+from checks import check_write
 from registers import registers
-from run import SMOKE_TESTS, check_results, select_tests
+from run import EXTENDED_TESTS, SMOKE_TESTS, check_results, select_tests
 from tti import Target, RxDescriptor
 
 
@@ -31,9 +32,11 @@ class ResultsTest(unittest.TestCase):
     def test_selection(self):
         """Each suite and single test selects the expected (module, name) pairs."""
         smoke = [("test_smoke", name) for name in SMOKE_TESTS]
+        extended = [("test_extended", name) for name in EXTENDED_TESTS]
         self.assertEqual(select_tests(), smoke)
-        self.assertEqual(select_tests("all"), smoke)
-        for module, name in smoke:
+        self.assertEqual(select_tests("extended"), extended)
+        self.assertEqual(select_tests("all"), smoke + extended)
+        for module, name in smoke + extended:
             self.assertEqual(select_tests(test=name), [(module, name)])
 
     def test_exact_identities(self):
@@ -44,13 +47,13 @@ class ResultsTest(unittest.TestCase):
         self.assertEqual(self.verdict(cases[:1] * len(cases), cases), "fail")
         self.assertEqual(self.verdict(cases[1:2], cases[:1]), "fail")
         self.assertEqual(self.verdict(cases[:-1], cases), "fail")
-        wrong_module = cases[:-1] + [("other", cases[-1][1])]
+        wrong_module = cases[:-1] + [("test_smoke", cases[-1][1])]
         self.assertEqual(self.verdict(wrong_module, cases), "fail")
         self.assertEqual(self.verdict([], cases), "fail")
 
     def test_nonpasses(self):
         """A skipped, failed or errored test fails the run."""
-        cases = select_tests()
+        cases = select_tests("extended")
         for outcome in ("skipped", "failure", "error"):
             with self.subTest(outcome=outcome):
                 self.assertEqual(self.verdict(cases, cases, outcome=outcome), "fail")
@@ -88,6 +91,19 @@ class RxTest(unittest.IsolatedAsyncioTestCase):
         """Decode every field of a descriptor word."""
         self.assertEqual(RxDescriptor.decode(0xD09B8003),
                          RxDescriptor(True, True, 2, 1, 0x1B, True, 3))
+
+    async def test_virtual_target_routing(self):
+        """Reject a payload with the wrong target bitmap, address or group flag."""
+        # VT1, private address 0x2b, one byte. Reject the right payload with
+        # a wrong target bitmap, wrong address or group designation.
+        word = 0xC12B0001
+        transfer = await self.receiver([word], [0xAB]).receive()
+        check_write(transfer, b"\xAB", vt=1)
+        for mask in (1 << 23, 1 << 16, 1 << 15):
+            with self.subTest(mask=mask):
+                transfer = await self.receiver([word ^ mask], [0xAB]).receive()
+                with self.assertRaises(AssertionError):
+                    check_write(transfer, b"\xAB", vt=1)
 
     async def test_split_then_combined(self):
         """Join a transfer split over two descriptors, and leave the next one queued."""
