@@ -296,6 +296,18 @@ differential, for example, at times, it might occur that both P and N
 are at the same value. For alert_o case, the correct way to treat it is
 to propagate an alert signal if either P is high or N is low.
 
+## Temperature Warnings
+
+AST also compares the temperature with a high and a low warning
+threshold. It drives `temp_heat_warn_o` while the temperature is above
+the high threshold and `temp_cool_warn_o` while it is below the low
+threshold. The warnings are independent of the temperature sensor
+alerts. The sensor controller turns every change of a warning into an
+interrupt.
+
+Both signals must be free of glitches and need hysteresis. Otherwise a
+temperature close to a threshold would cause a stream of interrupts.
+
 ## Countermeasures
 
 Most countermeasure enablement is controlled by Nuvoton via the

@@ -7482,6 +7482,28 @@
           index: -1
         }
         {
+          name: temp_heat_warn
+          desc: High temperature warning to sensor_ctrl
+          struct: logic
+          type: uni
+          act: req
+          width: 1
+          partition: secondary
+          inst_name: ast
+          index: -1
+        }
+        {
+          name: temp_cool_warn
+          desc: Low temperature warning to sensor_ctrl
+          struct: logic
+          type: uni
+          act: req
+          width: 1
+          partition: secondary
+          inst_name: ast
+          index: -1
+        }
+        {
           name: dft_strap_test
           desc: DFT straps
           struct: dft_strap_test_req
@@ -31323,6 +31345,28 @@
         default: ""
         domain: Aon
         top_signame: sensor_ctrl_ast_alert
+        index: -1
+      }
+      {
+        name: temp_heat_warn
+        desc: High temperature warning to sensor_ctrl
+        struct: logic
+        type: uni
+        act: req
+        width: 1
+        partition: secondary
+        inst_name: ast
+        index: -1
+      }
+      {
+        name: temp_cool_warn
+        desc: Low temperature warning to sensor_ctrl
+        struct: logic
+        type: uni
+        act: req
+        width: 1
+        partition: secondary
+        inst_name: ast
         index: -1
       }
       {

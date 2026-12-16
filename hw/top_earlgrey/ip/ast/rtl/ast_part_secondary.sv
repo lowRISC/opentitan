@@ -67,6 +67,10 @@ module ast_part_secondary #(
   input ast_pkg::ast_alert_rsp_t alert_i,  // Alerts Trigger & Acknowledge Inputs
   output ast_pkg::ast_alert_req_t alert_o, // Alerts Output
 
+  // temperature warnings (level, glitch-free, with hysteresis)
+  output logic temp_heat_warn_o,              // Temperature above the high warning threshold
+  output logic temp_cool_warn_o,              // Temperature below the low warning threshold
+
   // dft interface
   input pinmux_pkg::dft_strap_test_req_t dft_strap_test_i,  // DFT Straps
   input lc_ctrl_pkg::lc_tx_t lc_dft_en_i,     // DFT enable (secure bus)
@@ -561,6 +565,11 @@ assign ot3_alert_src   = '{p: 1'b0, n: 1'b1};
 assign ot4_alert_src   = '{p: 1'b0, n: 1'b1};
 assign ot5_alert_src   = '{p: 1'b0, n: 1'b1};
 
+// Temperature Warnings Open-Source Selection
+////////////////////////////////////////
+assign temp_heat_warn_o = 1'b0;
+assign temp_cool_warn_o = 1'b0;
+
 ///////////////////////////////////////
 // AST Registers (Always ON)
 ///////////////////////////////////////
@@ -731,6 +740,9 @@ assign intraip_s2p_o.usb_osc_cal = usb_osc_cal;
 `ASSERT_KNOWN(OtpPowerSeqKnownO_A, otp_power_seq_h_o, 1, ast_pwst.main_pok)
 // Alerts
 `ASSERT_KNOWN(AlertReqKnownO_A, alert_o, clk_ast_alert_i, rst_ast_alert_ni)
+// Temperature warnings
+`ASSERT_KNOWN(TempHeatWarnKnownO_A, temp_heat_warn_o, clk_ast_alert_i, rst_ast_alert_ni)
+`ASSERT_KNOWN(TempCoolWarnKnownO_A, temp_cool_warn_o, clk_ast_alert_i, rst_ast_alert_ni)
 // DFT
 `ASSERT_KNOWN(Ast2PadmuxKnownO_A, ast2padmux_o, clk_ast_tlul, ast_pwst.aon_pok)
 // SCAN

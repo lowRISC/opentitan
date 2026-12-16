@@ -593,6 +593,8 @@ module earlgrey_pd_aon #(
     .clk_src_aon_o(ast_clk_src_aon),
     .alert_o(sensor_ctrl_ast_alert_req),
     .alert_i(sensor_ctrl_ast_alert_rsp),
+    .temp_heat_warn_o(),
+    .temp_cool_warn_o(),
     .dft_strap_test_i(pinmux_dft_strap_test),
     .lc_dft_en_i(lc_ctrl_lc_dft_en_i),
     .obs_i(ast_obs_i),
