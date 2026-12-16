@@ -14,6 +14,7 @@
     "hw/ip/tlul/data/tlul_testplan.hjson",
     "sw/device/silicon_creator/rom/data/rom_e2e_testplan.hjson",
     "hw/top_earlgrey/data/chip_conn_testplan.hjson",
+    "hw/top_earlgrey/data/chip_eg2_scenarios_testplan.hjson",
 
     // Manufacturing test cases are part of the Silicon Validation (SiVal) test plan.
     "sw/device/silicon_creator/manuf/data/manuf_testplan.hjson"

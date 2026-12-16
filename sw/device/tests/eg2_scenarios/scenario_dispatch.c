@@ -9,6 +9,8 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
     return (scenario_result_t){.status = kScenarioBadArgument};
   }
   switch (command->id) {
+    case kScenarioColdBoot:
+      return scenario_cold_boot(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

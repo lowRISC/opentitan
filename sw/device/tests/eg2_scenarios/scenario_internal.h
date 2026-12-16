@@ -40,4 +40,7 @@ static inline void scenario_equal(scenario_result_t *r, uint32_t actual,
   scenario_check(r, actual, expected, kScenarioDataMismatch);
 }
 
+/** Scenario 1: what a power-on boot left. */
+scenario_result_t scenario_cold_boot(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_
