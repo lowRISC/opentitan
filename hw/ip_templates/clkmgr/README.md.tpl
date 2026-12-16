@@ -13,6 +13,9 @@ ${"##"} Features
 % if ext_clk_bypass:
 - External clock switch support.
 % endif
+% if main_clk_div:
+- Software controlled divide-by-2 of the main clock.
+% endif
 - Clock frequency/time-out measurement.
 - Split into a primary and a secondary partition, which a top can place in different power domains, so that the primary partition can be powered down during deep sleep:
   - The primary partition contains all high-frequency logic: clock division, root/software/transactional gating, frequency measurement, and the CSRs.
@@ -76,6 +79,8 @@ The rest of the documentation refers to them by these names.
        'The clocks exported to top-level interfaces, by interface.'),
       ('`ext_clk_bypass`', '`ipgen_params` of the clock manager, default `true`', f"`{'true' if ext_clk_bypass else 'false'}`",
        'The external clock bypass.'),
+      ('`main_clk_div`', '`ipgen_params` of the clock manager, default `false`', f"`{'true' if main_clk_div else 'false'}`",
+       'The software controlled divide-by-2 of the main clock.'),
       ('`with_alert_handler`', 'an `alert_handler` module', f"`{'true' if with_alert_handler else 'false'}`",
        'Whether the top has an alert handler, which uses the clock gating indications.'),
   ]

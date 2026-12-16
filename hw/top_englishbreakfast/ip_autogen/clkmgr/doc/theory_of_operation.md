@@ -16,6 +16,7 @@ The rest of this document describes the clock manager as configured in top_engli
 | Divided clocks             | Clocks each made by dividing a source by an even number. With the external clock bypass, the divisor can be halved, doubling the divided clock's frequency, to keep it at its nominal frequency while the source runs at half speed. | `clocks.derived_srcs`             |
 | Clock groups               | The number and names of the groups, the clocks of each, and how software can gate them.                                             | `clocks.groups`                   |
 | Partitions                 | The power domain of the primary and of the secondary partition, set on the clock manager's entry in the top's modules.              | `domain`, `domain_secondary`      |
+| Main clock divider         | A divider that software can use to halve the frequency of the main clock, set as a parameter of the clock manager. | `main_clk_div`                    |
 | External clock bypass      | The external clock bypass, with the halving of the dividers and the calibration-ready input, set as a parameter of the clock manager. | `ext_clk_bypass`                  |
 
 The supported tops have two power domains: Aon, which is always on, and Main, which powers down in a deep sleep, see the [power manager](../../pwrmgr/README.md).
