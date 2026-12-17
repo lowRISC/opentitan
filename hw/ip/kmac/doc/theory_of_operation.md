@@ -27,8 +27,8 @@ For hashing operations triggered by an IP through the application interface, the
 There are two ways for a key to be supplied to the KMAC core.
 One way is to let software pass the key in two shares to the [`KEY_SHARE0`](registers.md#key_share0) and [`KEY_SHARE1`](registers.md#key_share1) registers and configure the effective key length via the [`KEY_LEN`](registers.md#key_len) register.
 
-The other way is use the key sideload interface that is connected to the key manager.
-This interface is always active for hardware application interfaces.
+The other way is to use the key sideload interface that is connected to the key manager.
+This interface is always active for hardware application interfaces using KMAC mode.
 To use this interface for software initiated KMAC operations, software can set the [`CFG_SHADOWED.sideload`](registers.md#cfg_shadowed) bit to 1.
 When using the key sideload interface, the key length is fixed to 256 bits (see `kmac_pkg::AppKeyW`) irrespective of the value of the [`KEY_LEN`](registers.md#key_len) register.
 The key manager always provides the sideloaded key in two-share masked form regardless of the compile-time Verilog parameter `EnMasking`.
@@ -182,6 +182,8 @@ The KMAC padding logic prepends a block containing the encoded secret key to the
 The KMAC first sends the block of secret key then accepts the incoming message bitstream.
 At the end of the message, the software writes `right_encode(output_length)` to MSG_FIFO prior to issue Process command.
 
+Note that when using a hardware application interface, the output length is fixed to 512 bits (see `kmac_pkg::AppDigestW`).
+
 ### Message FIFO
 
 The KMAC HWIP has a compile-time configurable depth message FIFO inside.
@@ -261,7 +263,7 @@ The StateWrite command also clears the Keccak state, so a restore always starts 
 
 The IP has a number of instances of an application interface.
 Each of these interfaces can be either static or dynamic, which is defined at compile time.
-A static interface has the hashing operation defined as a compile-time parameter in its `kmac_pkg::AppCfg` struct and only a fixed digest length is returned.
+A static interface has the hashing operation defined as a compile-time parameter in its `kmac_pkg::AppCfg` struct and only a fixed digest length is returned that is the same for all static application interfaces (see `kmac_pkg::AppDigestW`).
 A dynamic interface can specify the hashing operation at runtime and supports XOF operation (eXtendable Output Function), so an unlimited digest size can be retrieved.
 
 In the current version of this IP, there are the following application interfaces implemented:
@@ -300,7 +302,7 @@ The configuration options are listed in the following table.
 For a more detailed description see the type definition.
 Any parameter marked as 'Session' can be configured by a dynamic interface at runtime for each hashing session.
 For static interfaces, these parameters are also fixed at compile time.
-Note that the output length for a KMAC operation is the same as the `digest_sx` signal width (`AppDigestW`).
+Note that the output length for KMAC operations on all application interfaces is fixed to 512 bits (see `kmac_pkg::AppDigestW`, identical to width of `digest_sx` signals).
 
 | Parameter       | Validity | Description |
 |-----------------|----------|-------------|
@@ -352,7 +354,7 @@ For SHA3, the number of responses is `Strength / DynAppDigestW = Strength / 64`.
 Note, for SHA3-224 this does not divide properly.
 As such, the interface sends back 4 responses where the last one contains some bits which must be ignored.
 
-For KMAC the requested output length is fixed to `AppDigestW` bits.
+For KMAC mode the requested output length is fixed to 512 bits (see `kmac_pkg::AppDigestW`) for all app interfaces.
 Therefore, the interface sends back `AppDigestW / DynAppDigestW = 512 / 64 = 8` responses.
 
 For SHAKE and cSHAKE the standard defines the `StateWidth` to be 1600 bits (Same as SHA3) and these algorithms produce `StateWidth - 2 * Strength` bits of digest per squeeze.
