@@ -94,13 +94,15 @@ hardened_bool_t ast_init_done(void);
  * Every patch entry is read back; if the bits that it sets do not read back,
  * `kErrorAstTrimMismatch` is returned before REGAL is written. A patch entry
  * that targets a register written by rom_start.S also updates the value kept
- * by `sec_mmio`. When the top has the bus windows of the register sequences,
- * the apply sequence of the map is run next with `ast_seq_run()`, if OTP
- * enables the sequences. If the map has a final write and the AST has its
- * register, that shadowed register is written last; its committed value is
- * also kept for `sec_mmio_check_values()`. When the top has the bus windows,
- * the final write is part of the configuration of the blocks behind them, so
- * it is only done if OTP enables the sequences.
+ * by `sec_mmio`. If the map has a thermal sensor enable and the SKU word of
+ * CREATOR_SW_CFG_RESERVED enables it, its bit is set and read back before
+ * REGAL is written. When the top has the bus windows of the register
+ * sequences, the apply sequence of the map is run next with `ast_seq_run()`,
+ * if OTP enables the sequences. If the map has a final write and the AST has
+ * its register, that shadowed register is written last; its committed value
+ * is also kept for `sec_mmio_check_values()`. When the top has the bus
+ * windows, the final write is part of the configuration of the blocks behind
+ * them, so it is only done if OTP enables the sequences.
  *
  * Execution and memory: called from `rom_init()` (and from the test ROM)
  * after the C runtime is set up, SRAM is initialized and `sec_mmio_init()`
@@ -108,8 +110,9 @@ hardened_bool_t ast_init_done(void);
  * 7-word patch table; the map itself is in ROM.
  *
  * @return `kErrorOk`, `kErrorAstTrimMismatch` if a field in the AST
- * registers does not match OTP or a patch entry does not read back, or an
- * error of `ast_seq_run()`.
+ * registers does not match OTP, a patch entry does not read back, or the
+ * thermal sensor setting is invalid or does not read back, or an error of
+ * `ast_seq_run()`.
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t ast_trim_apply(void);

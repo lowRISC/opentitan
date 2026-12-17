@@ -42,6 +42,19 @@
     lsb: 4
   }
 
+  // Thermal sensor enable: REGA30 bit 28 powers the thermal sensor on. It is
+  // set-only and cleared by every reset, also on wake-up from deep sleep, so
+  // ast_trim_apply() sets it on every boot, after the patch entries and
+  // before REGAL, and reads it back. Only if the 4-bit multi-bit boolean at
+  // bit `lsb` of the SKU word is kMultiBitBool4True: kMultiBitBool4False and
+  // 0 (not programmed) leave the sensor off, so that an OTP image without
+  // this setting boots as before; any other value is an error.
+  thermal_enable: {
+    lsb: 8
+    reg: 30
+    bit: 28
+  }
+
   // Fields written by rom_start.S, one phase after the other, before
   // entropy_src is enabled. Each phase in which a field has a valid group is
   // followed by a wait of `settle_us` microseconds; a phase without one

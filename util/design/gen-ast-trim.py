@@ -125,7 +125,7 @@ HEADER_TPL = """\
 // kMultiBitBool4True, kMultiBitBool4False otherwise. Without AST_INIT_EN it
 // is kMultiBitBool4False.
 #define AST_TRIM_RNG_FIPS_SHIFT {rng_lsb}
-
+{thermal}
 // Fields written by rom_start.S before entropy_src is enabled, in order.
 // The fields of one register are adjacent within a phase.
 #define AST_TRIM_FIELD_COUNT {field_count}
@@ -163,6 +163,17 @@ HEADER_TPL = """\
 // clang-format on
 
 #endif  // OPENTITAN_HW_TOP_EARLGREY_IP_AST_DATA_AST_TRIM_H_
+"""
+
+THERMAL_TPL = """
+// Thermal sensor enable: ast_trim_apply() sets bit AST_TRIM_THERMAL_EN_BIT of
+// REGAn, n = AST_TRIM_THERMAL_EN_REG, before REGAL if the 4 bits of the SKU
+// word from bit AST_TRIM_THERMAL_EN_SHIFT hold kMultiBitBool4True.
+// kMultiBitBool4False and 0 (not programmed) leave the sensor off, any other
+// value is an error.
+#define AST_TRIM_THERMAL_EN_SHIFT {lsb}
+#define AST_TRIM_THERMAL_EN_REG {reg}
+#define AST_TRIM_THERMAL_EN_BIT {bit}
 """
 
 FINAL_WRITE_TPL = """
@@ -585,6 +596,35 @@ def generate(cfg: dict) -> str:
         else:
             deny_hi |= 1 << (r - 32)
 
+    # The settings of the SKU word must not overlap.
+    sku_lsbs = {"rng_fips.lsb": rng_lsb}
+    if "seq" in cfg:
+        sku_lsbs["seq.enable_lsb"] = _num(cfg["seq"]["enable_lsb"],
+                                          "seq.enable_lsb")
+
+    thermal = ""
+    te = cfg.get("thermal_enable")
+    if te:
+        lsb = _num(te["lsb"], "thermal_enable.lsb")
+        if not 0 <= lsb <= 28:
+            raise MapError("thermal_enable.lsb must be 0..28")
+        for name, other in sku_lsbs.items():
+            if abs(lsb - other) < 4:
+                raise MapError(f"thermal_enable.lsb overlaps {name}")
+        reg = _num(te["reg"], "thermal_enable.reg")
+        if not 0 <= reg < MAX_REGS:
+            raise MapError(f"thermal_enable.reg must be < {MAX_REGS}")
+        # rom_start.S must not write the register, so that sec_mmio does not
+        # hold its value, and a register with write side effects is denied.
+        if regs >> reg & 1:
+            raise MapError("thermal_enable.reg is written by the phases")
+        if reg in patch["deny_regs"]:
+            raise MapError("thermal_enable.reg is a denied register")
+        bit = _num(te["bit"], "thermal_enable.bit")
+        if not 0 <= bit <= 31:
+            raise MapError("thermal_enable.bit must be 0..31")
+        thermal = THERMAL_TPL.format(lsb=lsb, reg=reg, bit=bit)
+
     final_write = ""
     fw = cfg.get("final_shadowed_write")
     if fw:
@@ -619,6 +659,7 @@ def generate(cfg: dict) -> str:
         max_otp_word=max_word,
         sku_word=sku_word,
         rng_lsb=rng_lsb,
+        thermal=thermal,
         field_count=len(fields),
         fields=_field_entries(fields),
         jitter_bit=PHASE_JITTER_BIT,

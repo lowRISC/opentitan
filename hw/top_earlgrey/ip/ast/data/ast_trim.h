@@ -47,6 +47,15 @@
 // is kMultiBitBool4False.
 #define AST_TRIM_RNG_FIPS_SHIFT 4
 
+// Thermal sensor enable: ast_trim_apply() sets bit AST_TRIM_THERMAL_EN_BIT of
+// REGAn, n = AST_TRIM_THERMAL_EN_REG, before REGAL if the 4 bits of the SKU
+// word from bit AST_TRIM_THERMAL_EN_SHIFT hold kMultiBitBool4True.
+// kMultiBitBool4False and 0 (not programmed) leave the sensor off, any other
+// value is an error.
+#define AST_TRIM_THERMAL_EN_SHIFT 8
+#define AST_TRIM_THERMAL_EN_REG 30
+#define AST_TRIM_THERMAL_EN_BIT 28
+
 // Fields written by rom_start.S before entropy_src is enabled, in order.
 // The fields of one register are adjacent within a phase.
 #define AST_TRIM_FIELD_COUNT 31

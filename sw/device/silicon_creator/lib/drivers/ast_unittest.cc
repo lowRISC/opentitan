@@ -176,6 +176,22 @@ class AstTrimApplyTest : public AstTest {
         .WillOnce(SetArrayArgument<1>(patch_.begin(), patch_.end()));
   }
 
+  /** Expects the read of the SKU word in CREATOR_SW_CFG_RESERVED, as given. */
+  void ExpectSkuWord(uint32_t word) {
+    EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
+                             AST_TRIM_SKU_WORD * sizeof(uint32_t)))
+        .WillOnce(Return(word));
+  }
+
+  /**
+   * Expects the thermal sensor to be left off: the SKU word, which does not
+   * enable it, is read twice.
+   */
+  void ExpectThermalOff(uint32_t sku_word) {
+    ExpectSkuWord(sku_word);
+    ExpectSkuWord(sku_word);
+  }
+
   /** Expects one settling wait that ends at the first `mcycle` read. */
   void ExpectSettle() {
     EXPECT_CSR_WRITE(CSR_REG_MCYCLE, 0);
@@ -240,6 +256,7 @@ TEST_F(AstTrimApplyTest, AllGroupsInvalid) {
   ExpectVerify({});
   ExpectTrimRegs({});
   ExpectPatchRead();
+  ExpectThermalOff(0);
   EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
   ExpectSettle();
 
@@ -260,6 +277,7 @@ TEST_F(AstTrimApplyTest, PatchEnabledByWidth) {
   EXPECT_ABS_READ32(Rega(5), 0x5f5f5f5f);
   EXPECT_ABS_WRITE32(Rega(5), 0x5f5fab5f);
   EXPECT_ABS_READ32(Rega(5), 0x5f5fab5f);
+  ExpectThermalOff(0);
   EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
   ExpectSettle();
 
@@ -279,6 +297,7 @@ TEST_F(AstTrimApplyTest, PatchReadbackComparesEntryBits) {
   EXPECT_ABS_READ32(Rega(30), 0x00000005);
   EXPECT_ABS_WRITE32(Rega(30), 0x10000005);
   EXPECT_ABS_READ32(Rega(30), 0x10000007);
+  ExpectThermalOff(0);
   EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
   ExpectSettle();
 
@@ -298,6 +317,70 @@ TEST_F(AstTrimApplyTest, PatchReadbackMismatchNotInMap) {
   EXPECT_ABS_READ32(Rega(30), 0x00000005);
   EXPECT_ABS_WRITE32(Rega(30), 0x10000005);
   EXPECT_ABS_READ32(Rega(30), 0x00000005);
+
+  EXPECT_EQ(ast_trim_apply(), kErrorAstTrimMismatch);
+}
+
+TEST_F(AstTrimApplyTest, ThermalEnable) {
+  // The SKU word of the Chromebook SKU with the thermal sensor enabled: the
+  // ROM sets the enable bit with a read-modify-write and reads it back. Only
+  // the enable bit is compared.
+  uint32_t sku = 0x00000066 | (kMultiBitBool4True << AST_TRIM_THERMAL_EN_SHIFT);
+  uint32_t on = 1u << AST_TRIM_THERMAL_EN_BIT;
+
+  testing::InSequence seq;
+  ExpectVerify({});
+  ExpectTrimRegs({});
+  ExpectPatchRead();
+  ExpectSkuWord(sku);
+  EXPECT_ABS_READ32(Rega(AST_TRIM_THERMAL_EN_REG), 0x00000005);
+  EXPECT_ABS_WRITE32(Rega(AST_TRIM_THERMAL_EN_REG), 0x00000005 | on);
+  EXPECT_ABS_READ32(Rega(AST_TRIM_THERMAL_EN_REG), 0x00000007 | on);
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
+  ExpectSettle();
+
+  EXPECT_EQ(ast_trim_apply(), kErrorOk);
+}
+
+TEST_F(AstTrimApplyTest, ThermalEnableNotSet) {
+  // The enable bit reads back 0: the function fails before REGAL.
+  uint32_t on = 1u << AST_TRIM_THERMAL_EN_BIT;
+
+  testing::InSequence seq;
+  ExpectVerify({});
+  ExpectTrimRegs({});
+  ExpectPatchRead();
+  ExpectSkuWord(kMultiBitBool4True << AST_TRIM_THERMAL_EN_SHIFT);
+  EXPECT_ABS_READ32(Rega(AST_TRIM_THERMAL_EN_REG), 0);
+  EXPECT_ABS_WRITE32(Rega(AST_TRIM_THERMAL_EN_REG), on);
+  EXPECT_ABS_READ32(Rega(AST_TRIM_THERMAL_EN_REG), 0);
+
+  EXPECT_EQ(ast_trim_apply(), kErrorAstTrimMismatch);
+}
+
+TEST_F(AstTrimApplyTest, ThermalOff) {
+  // kMultiBitBool4False leaves the sensor off, like 0 in the other tests;
+  // the other settings of the SKU word do not matter.
+  testing::InSequence seq;
+  ExpectVerify({});
+  ExpectTrimRegs({});
+  ExpectPatchRead();
+  ExpectThermalOff(0x00000066 |
+                   (kMultiBitBool4False << AST_TRIM_THERMAL_EN_SHIFT));
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
+  ExpectSettle();
+
+  EXPECT_EQ(ast_trim_apply(), kErrorOk);
+}
+
+TEST_F(AstTrimApplyTest, ThermalInvalid) {
+  // Any value other than kMultiBitBool4True, kMultiBitBool4False and 0 is a
+  // configuration error: the function fails before REGAL.
+  testing::InSequence seq;
+  ExpectVerify({});
+  ExpectTrimRegs({});
+  ExpectPatchRead();
+  ExpectSkuWord(0x3u << AST_TRIM_THERMAL_EN_SHIFT);
 
   EXPECT_EQ(ast_trim_apply(), kErrorAstTrimMismatch);
 }
@@ -347,6 +430,7 @@ TEST_F(AstTrimFieldsTest, FieldsAndPatch) {
   EXPECT_ABS_READ32(Rega(5), 0x5f5f5f5f);
   EXPECT_ABS_WRITE32(Rega(5), 0x5f5fab5f);
   EXPECT_ABS_READ32(Rega(5), 0x5f5fab5f);
+  ExpectThermalOff(0);
   EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
   ExpectSettle();
 

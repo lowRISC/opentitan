@@ -78,14 +78,21 @@ static_assert(ARRAYSIZE(kAstSeqCheckOps) == AST_SEQ_CHECK_COUNT,
 #endif
 #endif  // AST_SEQ_ENABLED
 
+#ifdef AST_TRIM_THERMAL_EN_REG
+static_assert(AST_TRIM_THERMAL_EN_REG < kAstRegaCount,
+              "The thermal sensor enable must be in a REGAn register");
+#endif
+
 /**
- * Reads the enable field of the AST sequences from the SKU word of
+ * Reads a 4-bit setting, such as a multi-bit boolean, from the SKU word of
  * CREATOR_SW_CFG_RESERVED.
+ *
+ * @param shift Bit position of the setting in the SKU word.
  */
-static uint32_t ast_seq_enable_read(void) {
+static uint32_t ast_sku_read(uint32_t shift) {
   return (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
                      AST_TRIM_SKU_WORD * sizeof(uint32_t)) >>
-          AST_SEQ_ENABLE_SHIFT) &
+          shift) &
          0xf;
 }
 
@@ -130,7 +137,7 @@ rom_error_t ast_check(lifecycle_state_t lc_state) {
   // With the bus windows, the final write is only done if the sequences are
   // enabled; otherwise the register must still hold its reset value 0. A
   // fault on either decision makes the values differ.
-  if (launder32(ast_seq_enable_read()) != kMultiBitBool4True) {
+  if (launder32(ast_sku_read(AST_SEQ_ENABLE_SHIFT)) != kMultiBitBool4True) {
     final_expected = 0;
   }
 #endif
@@ -351,6 +358,43 @@ rom_error_t ast_trim_apply(void) {
     HARDENED_CHECK_EQ(diff, 0);
   }
 
+#ifdef AST_TRIM_THERMAL_EN_REG
+  // Thermal sensor: it only measures once its enable bit is set, and every
+  // reset clears the bit, also on wake-up from deep sleep. The ROM sets it on
+  // every boot if the SKU word enables it, so that the sensor does not depend
+  // on later firmware. The bit is set-only: firmware cannot clear it until
+  // the next reset. It is set before REGAL, so that the final settling wait
+  // of the map follows. The register is read back but not registered with
+  // sec_mmio, because it may have hardware-written fields.
+  //
+  // kMultiBitBool4False and 0 (not programmed) leave the sensor off, so that
+  // an OTP image without this setting boots; any other value is a
+  // configuration error, returned before REGAL is written like a field
+  // mismatch.
+  uint32_t thermal_en = ast_sku_read(AST_TRIM_THERMAL_EN_SHIFT);
+  if (launder32(thermal_en) == kMultiBitBool4True) {
+    HARDENED_CHECK_EQ(thermal_en, kMultiBitBool4True);
+    uint32_t addr = kBaseAst + AST_TRIM_THERMAL_EN_REG * sizeof(uint32_t);
+    abs_mmio_write32(addr,
+                     abs_mmio_read32(addr) | (1u << AST_TRIM_THERMAL_EN_BIT));
+    uint32_t on = (abs_mmio_read32(addr) >> AST_TRIM_THERMAL_EN_BIT) & 1;
+    if (launder32(on) != 1) {
+      return kErrorAstTrimMismatch;
+    }
+    HARDENED_CHECK_EQ(on, 1);
+  } else {
+    if (thermal_en != kMultiBitBool4False && thermal_en != 0) {
+      return kErrorAstTrimMismatch;
+    }
+    // Read the setting again, so that one fault on the OTP read or on this
+    // decision does not leave the sensor off: both reads must agree, and
+    // neither may be kMultiBitBool4True.
+    uint32_t again = ast_sku_read(AST_TRIM_THERMAL_EN_SHIFT);
+    HARDENED_CHECK_EQ(again, thermal_en);
+    HARDENED_CHECK_NE(again, kMultiBitBool4True);
+  }
+#endif
+
   // Writing REGAL sets AST_INIT_DONE; per the AST's regal_we logic this is
   // triggered by the write itself (reg2hw.regal.qe), not by the written
   // value, so no OTP word needs to be reserved to source it.
@@ -381,7 +425,8 @@ rom_error_t ast_trim_apply(void) {
   // the blocks behind them, so it is only done if the sequences are enabled:
   // blocks that are not configured stay off. `ast_check()` expects the reset
   // value 0 otherwise, so a fault on this decision stops the boot.
-  bool final_write = launder32(ast_seq_enable_read()) == kMultiBitBool4True;
+  bool final_write =
+      launder32(ast_sku_read(AST_SEQ_ENABLE_SHIFT)) == kMultiBitBool4True;
 #else
   bool final_write = true;
 #endif
@@ -604,7 +649,7 @@ rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
   // CREATOR_SW_CFG_RESERVED is kMultiBitBool4True. kMultiBitBool4False and 0
   // (not programmed) skip them, so that an OTP image without values for these
   // blocks boots; any other value is an error.
-  uint32_t enable = ast_seq_enable_read();
+  uint32_t enable = ast_sku_read(AST_SEQ_ENABLE_SHIFT);
   if (launder32(enable) != kMultiBitBool4True) {
     if (enable != kMultiBitBool4False && enable != 0) {
       return kErrorAstSeqOtp;
@@ -613,7 +658,7 @@ rom_error_t ast_seq_run(const ast_seq_op_t *ops, size_t count,
     // the switch of the blocks to hardware control. Read the field again, so
     // that one fault on the OTP read or on this decision does not skip them:
     // both reads must agree, and neither may be kMultiBitBool4True.
-    uint32_t again = ast_seq_enable_read();
+    uint32_t again = ast_sku_read(AST_SEQ_ENABLE_SHIFT);
     HARDENED_CHECK_EQ(again, enable);
     HARDENED_CHECK_NE(again, kMultiBitBool4True);
     return kErrorOk;
