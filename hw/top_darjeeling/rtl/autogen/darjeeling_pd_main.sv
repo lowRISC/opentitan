@@ -286,14 +286,14 @@ module darjeeling_pd_main #(
   input  logic [15:0] cio_soc_proxy_soc_gpo_en_d2p_i,
 
   // Multiplexed I/O
-  input  logic [11:0] mio_in_i,
-  output logic [11:0] mio_out_o,
-  output logic [11:0] mio_oe_o,
+  input  logic [pinmux_reg_pkg::NMioPads-1:0] mio_in_i,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_out_o,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_oe_o,
 
   // Dedicated I/O
-  input  logic [72:0] dio_in_i,
-  output logic [72:0] dio_out_o,
-  output logic [72:0] dio_oe_o,
+  input  logic [pinmux_reg_pkg::NDioPads-1:0] dio_in_i,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_out_o,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_oe_o,
 
   // Pad attributes to padring
   output prim_pad_wrapper_pkg::pad_attr_t [pinmux_reg_pkg::NMioPads-1:0] mio_attr_o,
@@ -357,12 +357,12 @@ module darjeeling_pd_main #(
   localparam bit RvCoreIbexInstructionPipeline = 1;
 
   // Signals
-  logic [3:0] mio_to_periph;
-  logic [4:0] periph_to_mio;
-  logic [4:0] periph_to_mio_oe;
-  logic [72:0] dio_to_periph;
-  logic [72:0] periph_to_dio;
-  logic [72:0] periph_to_dio_oe;
+  logic  [pinmux_reg_pkg::NMioPeriphIn-1:0] mio_to_periph;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio_oe;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] dio_to_periph;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio_oe;
   // uart0
   logic        cio_uart0_rx_p2d;
   logic        cio_uart0_tx_d2p;
@@ -3151,7 +3151,7 @@ module darjeeling_pd_main #(
   assign periph_to_mio_oe[MioOutOtpMacroTest0] = cio_otp_macro_test_en_d2p[0];
 
   // All dedicated inputs
-  logic [72:0] unused_dio_to_periph;
+  logic [pinmux_reg_pkg::NDioPads-1:0] unused_dio_to_periph;
   assign unused_dio_to_periph = dio_to_periph;
   assign cio_spi_host0_sd_p2d[0] = dio_to_periph[DioSpiHost0Sd0];
   assign cio_spi_host0_sd_p2d[1] = dio_to_periph[DioSpiHost0Sd1];

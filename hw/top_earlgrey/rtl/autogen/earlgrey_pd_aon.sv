@@ -119,14 +119,14 @@ module earlgrey_pd_aon #(
   output prim_pad_wrapper_pkg::pad_attr_t [3:0] sensor_ctrl_manual_pad_attr_o,
 
   // Multiplexed I/O
-  input  logic [60:0] mio_in_i,
-  output logic [60:0] mio_out_o,
-  output logic [60:0] mio_oe_o,
+  input  logic [pinmux_reg_pkg::NMioPads-1:0] mio_in_i,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_out_o,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_oe_o,
 
   // Dedicated I/O
-  input  logic [1:0]  dio_in_i,
-  output logic [1:0]  dio_out_o,
-  output logic [1:0]  dio_oe_o,
+  input  logic [pinmux_reg_pkg::NDioPads-1:0] dio_in_i,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_out_o,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_oe_o,
 
   // Pad attributes to padring
   output prim_pad_wrapper_pkg::pad_attr_t [pinmux_reg_pkg::NMioPads-1:0] mio_attr_o,
@@ -158,12 +158,12 @@ module earlgrey_pd_aon #(
   localparam int SramCtrlRetOutstanding = 2;
 
   // Signals
-  logic [101:0] mio_to_periph;
-  logic [115:0] periph_to_mio;
-  logic [115:0] periph_to_mio_oe;
-  logic [1:0] dio_to_periph;
-  logic [1:0] periph_to_dio;
-  logic [1:0] periph_to_dio_oe;
+  logic  [pinmux_reg_pkg::NMioPeriphIn-1:0] mio_to_periph;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio_oe;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] dio_to_periph;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio_oe;
   // i3c0
   logic        cio_i3c0_rstdet_scl_p2d;
   logic        cio_i3c0_rstdet_sda_p2d;
@@ -1043,7 +1043,7 @@ module earlgrey_pd_aon #(
   assign periph_to_mio_oe[MioOutSysrstCtrlZ3Wakeup] = cio_sysrst_ctrl_z3_wakeup_en_d2p;
 
   // All dedicated inputs
-  logic [1:0] unused_dio_to_periph;
+  logic [pinmux_reg_pkg::NDioPads-1:0] unused_dio_to_periph;
   assign unused_dio_to_periph = dio_to_periph;
 
   // All dedicated outputs
