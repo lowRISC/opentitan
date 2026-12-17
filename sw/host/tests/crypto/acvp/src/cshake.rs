@@ -135,7 +135,11 @@ fn run_cshake_aft_case(
         .out_len
         .ok_or_else(|| anyhow::anyhow!("tc_id {}: missing outLen", tc.tc_id))?;
     if !out_len_bits.is_multiple_of(8) {
-        anyhow::bail!("tc_id {}: outLen {} is not byte-aligned", tc.tc_id, out_len_bits);
+        anyhow::bail!(
+            "tc_id {}: outLen {} is not byte-aligned",
+            tc.tc_id,
+            out_len_bits
+        );
     }
     let func_name = tc.function_name.as_bytes();
     let cust_str = if tg.hex_customization {

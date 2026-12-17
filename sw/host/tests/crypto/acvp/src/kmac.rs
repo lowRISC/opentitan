@@ -95,7 +95,11 @@ fn run_kmac_case(
     log::info!("tc_id: {}", tc.tc_id);
 
     if !tc.mac_len.is_multiple_of(8) {
-        anyhow::bail!("tc_id {}: macLen {} is not byte-aligned", tc.tc_id, tc.mac_len);
+        anyhow::bail!(
+            "tc_id {}: macLen {} is not byte-aligned",
+            tc.tc_id,
+            tc.mac_len
+        );
     }
     let key = Vec::<u8>::from_hex(tc.key.as_bytes())?;
     let msg = Vec::<u8>::from_hex(tc.msg.as_bytes())?;
