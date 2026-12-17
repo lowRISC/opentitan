@@ -24,8 +24,6 @@ uint32_t ibex_mepc_read(void) {
   return mepc;
 }
 
-void ibex_mepc_write(uint32_t mepc) { CSR_WRITE(CSR_REG_MEPC, mepc); }
-
 // `extern` declarations to give the inline functions in the
 // corresponding header a link location.
 
