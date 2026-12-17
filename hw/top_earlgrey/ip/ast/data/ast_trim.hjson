@@ -291,8 +291,8 @@
           { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
             value: "0x1", poll_us: 10000, if_group: 23 }
           { op: "bridge_write", window: 1, addr: "0x08", value: 1 }
-          { op: "bridge_expect", window: 1, addr: "0x10", value: 0 }
-          { op: "bridge_expect", window: 1, addr: "0x14", value: 0 }
+          { op: "bridge_expect", window: 1, addr: "0x10", count: 2,
+            addr_stride: 4, value: 0 }
         ]
       }
       // Window 1 CSRs: no control error, the four delay settings (bytes of
