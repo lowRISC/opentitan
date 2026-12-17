@@ -57,6 +57,7 @@ hw/ip/prim_xilinx/rtl/*
 hw/ip/prim_xilinx_ultrascale/rtl/*
 hw/ip/rom_ctrl/rtl/*
 hw/ip/rram_ctrl/rtl/*
+hw/ip/rram_macro/rtl/*
 hw/ip/rv_core_ibex/rtl/*
 hw/ip/rv_dm/rtl/*
 hw/ip/rv_timer/rtl/*
@@ -83,6 +84,7 @@ hw/ip/uart/data/uart.hjson
 hw/ip/sram_ctrl/data/sram_ctrl.hjson
 hw/ip/rom_ctrl/data/rom_ctrl.hjson
 hw/ip/rram_ctrl/data/rram_ctrl.hjson
+hw/ip/rram_macro/data/rram_macro.hjson
 hw/ip/hmac/data/hmac.hjson
 hw/ip/rv_dm/data/rv_dm.hjson
 hw/ip/kmac/data/kmac.hjson
