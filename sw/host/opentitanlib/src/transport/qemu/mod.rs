@@ -2,11 +2,9 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-pub mod gpio;
 pub mod i2c;
 pub mod jtag;
 pub mod monitor;
-pub mod reset;
 pub mod spi;
 pub mod uart;
 pub mod usbdev;
@@ -15,37 +13,29 @@ use std::cell::{Ref, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::str::FromStr;
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 
 use crate::backend::qemu::QemuOpts;
-use crate::io::gpio::{GpioError, GpioPin};
+use crate::io::gpio::{GpioMonitoring, GpioPin};
 use crate::io::jtag::{JtagChain, JtagParams};
 use crate::io::uart::Uart;
 use crate::io::usb::UsbContext;
 use crate::transport::Bus;
 use crate::transport::Target;
 use crate::transport::common::uart::SerialPortUart;
-use crate::transport::qemu::gpio::{QemuGpio, QemuGpioPin};
+use crate::transport::proxy::Proxy;
 use crate::transport::qemu::i2c::QemuI2c;
 use crate::transport::qemu::jtag::QemuJtag;
 use crate::transport::qemu::monitor::{Chardev, ChardevKind, Monitor};
-use crate::transport::qemu::reset::QemuReset;
 use crate::transport::qemu::spi::QemuSpi;
 use crate::transport::qemu::uart::QemuUart;
-use crate::transport::qemu::usbdev::{QemuUsbHost, QemuVbusSense};
+use crate::transport::qemu::usbdev::QemuUsbHost;
 use crate::transport::{
     Capabilities, Capability, Transport, TransportError, TransportInterfaceType,
 };
-
-/// ID of the fake pin we use to model resets.
-const QEMU_RESET_PIN_IDX: u8 = u8::MAX;
-/* Until we have a more complete model of the pinmux, we need to model this
- * MIO directly. */
-const QEMU_VBUS_SENSE_PIN_IDX: u8 = u8::MAX - 1;
 
 /// Baudrate for QEMU's consoles. These are PTYs so it currently doesn't matter,
 /// but we must use a non-zero value because the pacing calculations divide by
@@ -57,9 +47,6 @@ pub struct Qemu {
     /// Connection to the QEMU monitor which can control the emulator.
     pub monitor: Rc<RefCell<Monitor>>,
 
-    /// Reset pin (actually goes via the `monitor`).
-    reset: Rc<dyn GpioPin>,
-
     /// Console UART.
     uarts: HashMap<String, Rc<dyn Uart>>,
 
@@ -69,11 +56,8 @@ pub struct Qemu {
     /// I2C devices.
     i2cs: HashMap<String, Rc<dyn Bus>>,
 
-    /// GPIO pins (not including reset pin).
-    gpio: Option<Rc<RefCell<QemuGpio>>>,
-
-    /// VBUS sense pin (actually goes via the `usbdev-cmd` chardev).
-    vbus_sense: Option<Rc<dyn GpioPin>>,
+    /// Proxy client connected to QEMU Pad Ring socket for GPIO and monitoring.
+    proxy: Option<Rc<Proxy>>,
 
     /// USB host TTY port name (`usbdev-host` chardev).
     usb_host_tty: Option<String>,
@@ -147,28 +131,6 @@ impl Qemu {
             );
         }
 
-        // USBDEV control:
-        let vbus_sense = match find_chardev(&chardevs, "usbdev-cmd") {
-            Some(ChardevKind::Pty { path }) => {
-                let path = options
-                    .device_path("usbdev-cmd")
-                    .unwrap_or(path.to_path_buf());
-                let tty = serialport::new(
-                    path.to_str().context("TTY path not UTF8")?,
-                    CONSOLE_BAUDRATE,
-                )
-                .open_native()
-                .context("failed to open QEMU usbdev-cmd PTY")?;
-
-                let vbus_sense: Rc<dyn GpioPin> = Rc::new(QemuVbusSense::new(tty));
-                Some(vbus_sense)
-            }
-            _ => {
-                log::info!("could not find pty chardev with id=usbdev, skipping USBDEV");
-                None
-            }
-        };
-
         // USBDEV host:
         let usb_host_tty = match find_chardev(&chardevs, "usbdev-host") {
             Some(ChardevKind::Pty { path }) => {
@@ -235,16 +197,19 @@ impl Qemu {
             );
         }
 
-        // If there's a chardev called `gpio`, configure it as a PTY and use as the GPIO pins.
-        let gpio = match find_chardev(&chardevs, "gpio") {
-            Some(ChardevKind::Socket { path }) => {
-                let path = options.device_path("gpio").unwrap_or(path.to_path_buf());
-                let gpio = QemuGpio::new(path).context("failed to connect to QEMU GPIO Socket")?;
-                let gpio = Rc::new(RefCell::new(gpio));
-                Some(gpio)
+        // If there's a chardev called `proxy` (or legacy `gpio`), connect via Proxy over the Unix domain socket.
+        let proxy_chardev = find_chardev(&chardevs, "proxy")
+            .map(|k| ("proxy", k))
+            .or_else(|| find_chardev(&chardevs, "gpio").map(|k| ("gpio", k)));
+        let proxy = match proxy_chardev {
+            Some((id, ChardevKind::Socket { path })) => {
+                let path = options.device_path(id).unwrap_or(path.to_path_buf());
+                let proxy =
+                    Proxy::open_unix(&path).context("failed to connect to QEMU Proxy socket")?;
+                Some(Rc::new(proxy))
             }
             _ => {
-                log::info!("could not find socket chardev with id=gpio, GPIO support disabled");
+                log::info!("could not find socket chardev with id=proxy, Proxy support disabled");
                 None
             }
         };
@@ -275,25 +240,26 @@ impl Qemu {
             }
         };
 
-        // Resetting is done over the monitor, but we model it like a pin to enable strapping it.
-        let reset = QemuReset::new(Rc::clone(&monitor));
-        let reset = Rc::new(reset);
-
         // QEMU polls once per second to see if PTYs have been connected to. We must wait that
         // full second to be sure that QEMU is watching all of them.
         thread::sleep(Duration::from_secs(1));
 
+        // If QEMU was started paused with `-S` (`prelaunch`), resume it now that all
+        // chardevs and sockets are connected. Leave other paused states (e.g. `paused`
+        // from `POR_N` assertion or GDB) untouched.
+        if monitor.borrow_mut().query_status()?.status == "prelaunch" {
+            monitor.borrow_mut().cont()?;
+        }
+
         Ok(Qemu {
             monitor,
-            reset,
             uarts,
-            vbus_sense,
             usb_host_tty,
             usb_host: RefCell::new(None),
             log,
             spi,
             i2cs,
-            gpio,
+            proxy,
             jtag_rv_dm_sock,
             jtag_lc_ctrl_sock,
         })
@@ -302,10 +268,10 @@ impl Qemu {
 
 impl Transport for Qemu {
     fn capabilities(&self) -> anyhow::Result<Capabilities> {
-        // We have to unconditionally claim to support GPIO because of the reset
-        // pin which actually goes via the monitor. Attempting to use a non-reset
-        // GPIO pin in `.gpio_pin` will cause an error if GPIO isn't connected.
-        let mut cap = Capability::GPIO;
+        let mut cap = Capability::empty();
+        if self.proxy.is_some() {
+            cap |= Capability::GPIO | Capability::GPIO_MONITORING;
+        }
 
         if !self.uarts.is_empty() || self.log.is_some() {
             cap |= Capability::UART;
@@ -355,27 +321,17 @@ impl Transport for Qemu {
     }
 
     fn gpio_pin(&self, instance: &str) -> anyhow::Result<Rc<dyn GpioPin>> {
-        let pin = u8::from_str(instance).with_context(|| format!("can't convert {instance:?}"))?;
+        self.proxy
+            .as_ref()
+            .context("GPIO interface not connected")?
+            .gpio_pin(instance)
+    }
 
-        if pin < 32 {
-            let Some(ref gpio) = self.gpio else {
-                bail!("GPIO interface not connected");
-            };
-
-            let mut gpio = gpio.borrow_mut();
-            let gpio = gpio
-                .pins
-                .entry(pin)
-                .or_insert_with(|| QemuGpioPin::new(Rc::clone(self.gpio.as_ref().unwrap()), pin));
-
-            Ok(Rc::clone(gpio))
-        } else if pin == QEMU_RESET_PIN_IDX {
-            Ok(Rc::clone(&self.reset))
-        } else if pin == QEMU_VBUS_SENSE_PIN_IDX && self.vbus_sense.is_some() {
-            Ok(Rc::clone(self.vbus_sense.as_ref().unwrap()))
-        } else {
-            Err(GpioError::InvalidPinNumber(pin).into())
-        }
+    fn gpio_monitoring(&self) -> anyhow::Result<Rc<dyn GpioMonitoring>> {
+        self.proxy
+            .as_ref()
+            .context("GPIO interface not connected")?
+            .gpio_monitoring()
     }
 
     fn spi(&self, _instance: &str) -> anyhow::Result<Rc<dyn Target>> {
