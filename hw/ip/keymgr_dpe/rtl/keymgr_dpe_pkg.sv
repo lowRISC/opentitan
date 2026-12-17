@@ -421,7 +421,6 @@ package keymgr_dpe_pkg;
   typedef enum logic [1:0] {
     SyncFaultKmacOp,
     SyncFaultKmacOut,
-    SyncFaultSideSel,
     SyncFaultLastIdx
   } keymgr_dpe_sync_fault_e;
 
@@ -436,6 +435,7 @@ package keymgr_dpe_pkg;
     AsyncFaultCntErr,
     AsyncFaultRCntErr,
     AsyncFaultSideErr,
+    AsyncFaultSideSel,
     AsyncFaultKeyEcc,
     AsyncFaultSlotUpdate,
     AsyncFaultLastIdx
