@@ -142,7 +142,7 @@ module otbn
   logic busy_execute_d, busy_execute_q;
   logic wfi_pending;
   logic wfi_resume_d, wfi_resume_q;
-  logic done, done_core, locking, locking_q;
+  logic done, done_core, locking;
   logic busy_secure_wipe;
   logic init_sec_wipe_done_d, init_sec_wipe_done_q;
   logic illegal_bus_access_d, illegal_bus_access_q;
@@ -308,7 +308,7 @@ module otbn
   logic imem_rvalid_core;
 
   logic imem_req_bus;
-  logic imem_dummy_response_q, imem_dummy_response_d;
+  logic imem_dummy_response;
   logic imem_write_bus;
   logic [ImemIndexWidth-1:0] imem_index_bus;
   logic [38:0] imem_wdata_bus;
@@ -316,7 +316,7 @@ module otbn
   logic [38:0] imem_rdata_bus, imem_rdata_bus_raw;
   logic imem_rdata_bus_en_q, imem_rdata_bus_en_d;
   logic [top_pkg::TL_DBW-1:0] imem_byte_mask_bus;
-  logic imem_rvalid_bus;
+  logic imem_rvalid_bus_q, imem_rvalid_bus_d;
   logic [1:0] imem_rerror_bus;
 
   logic imem_bus_intg_violation;
@@ -454,7 +454,7 @@ module otbn
     .intg_error_o               (imem_bus_intg_violation),
     .user_rsvd_o                (),
     .rdata_i                    (imem_rdata_bus),
-    .rvalid_i                   (imem_rvalid_bus),
+    .rvalid_i                   (imem_rvalid_bus_q),
     .rerror_i                   (imem_rerror_bus),
     .compound_txn_in_progress_o (),
     .readback_en_i              (prim_mubi_pkg::MuBi4False),
@@ -466,25 +466,17 @@ module otbn
   );
 
 
-  // IMEM access is granted to the core (not the bus) if the core is executing, being started, or
-  // is paused by a WFI instruction.
-  assign imem_access_core = busy_execute_q | start_q | wfi_pending;
+  // The bus can only access IMEM when OTBN is idle. Otherwise, it is an illegal bus access unless
+  // OTBN is locked (OTBN is in a terminal state and the access is blanked).
+  assign imem_access_core = status_q != StatusIdle;
 
   assign imem_req   = imem_access_core ? imem_req_core        : imem_req_bus;
   assign imem_write = imem_access_core ? imem_write_core      : imem_write_bus;
   assign imem_index = imem_access_core ? imem_index_core      : imem_index_bus;
   assign imem_wdata = imem_access_core ? '0                   : imem_wdata_bus;
 
-  assign imem_illegal_bus_access = imem_req_bus & imem_access_core;
-
-  assign imem_dummy_response_d = imem_illegal_bus_access;
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
-      imem_dummy_response_q <= 1'b0;
-    end else begin
-      imem_dummy_response_q <= imem_dummy_response_d;
-    end
-  end
+  assign imem_dummy_response     = imem_req_bus & imem_access_core;
+  assign imem_illegal_bus_access = imem_dummy_response & (status_q != StatusLocked);
 
   // The instruction memory only supports 32b word writes, so we hardcode its
   // wmask here.
@@ -498,47 +490,42 @@ module otbn
   `ASSERT(ImemWmaskBusIsFullWord_A, imem_req_bus && imem_write_bus |-> imem_wmask_bus == '1)
 
   // SEC_CM: DATA_REG_SW.SCA
-  // Blank bus read data interface during core operation to avoid leaking the currently executed
-  // instruction from IMEM through the bus unintentionally. Also blank when OTBN is paused, is
-  // returning a dummy response (responding to an illegal bus access), and when OTBN is locked.
-  assign imem_rdata_bus_en_d =
-      ~(busy_execute_d | start_d | wfi_pending) & ~imem_dummy_response_d & ~locking;
-
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
-        imem_rdata_bus_en_q <= 1'b1;
-    end else begin
-        imem_rdata_bus_en_q <= imem_rdata_bus_en_d;
-    end
-  end
-
+  // Blank bus read data whenever IMEM may not be read by the bus, to avoid leaking the instructions
+  // executed by the core.
   prim_blanker #(.Width(39)) u_imem_rdata_bus_blanker (
     .in_i (imem_rdata),
     .en_i (imem_rdata_bus_en_q),
     .out_o(imem_rdata_bus_raw)
   );
 
-  // When OTBN is locked all imem bus reads should return 0. The blanker produces the 0s, this adds
-  // the appropriate ECC. When OTBN is not locked the output of the blanker is passed straight
-  // through. Data bits are always left un-modified. A registered version of `locking` is used for
-  // timing reasons. When a read comes in when `locking` has just been asserted, `locking_q` will be
-  // set the following cycle and the rdata will be forced to 0 with appropriate ECC. When `locking`
-  // is asserted the cycle the rdata is being returned no locking was occurring when the request
-  // came in so it is reasonable to proceed with returning the supplied integrity.
+  // Blanked reads return 0 with valid ECC.
   assign imem_rdata_bus =
-    {locking_q ? prim_secded_pkg::SecdedInv3932ZeroEcc : imem_rdata_bus_raw[38:32],
+    {imem_rdata_bus_en_q ? imem_rdata_bus_raw[38:32] : prim_secded_pkg::SecdedInv3932ZeroEcc,
      imem_rdata_bus_raw[31:0]};
 
-  `ASSERT(ImemRDataBusDisabledWhenCoreAccess_A, imem_access_core |-> !imem_rdata_bus_en_q)
-  `ASSERT(ImemRDataBusEnabledWhenIdle_A, status_q == StatusIdle |-> imem_rdata_bus_en_q)
-  `ASSERT(ImemRDataBusDisabledWhenLocked_A, locking |=> !imem_rdata_bus_en_q)
+  `ASSERT(ImemRDataBusDisabledWhenCoreAccess_A, imem_access_core |=> !imem_rdata_bus_en_q)
+  `ASSERT(ImemRDataBusEnabledWhenIdle_A,
+    (status_q == StatusIdle) && !locking |=> imem_rdata_bus_en_q)
+  `ASSERT(ImemRDataBusDisabledWhenLocked_A, status_q == StatusLocked |=> !imem_rdata_bus_en_q)
   `ASSERT(ImemRDataBusReadAsZeroWhenLocked_A,
-    imem_rvalid_bus & locking |-> imem_rdata_bus_raw == '0)
+    imem_rvalid_bus_q & ($past(status_q) == StatusLocked) |-> imem_rdata_bus_raw == '0)
 
   assign imem_rdata_core = imem_rdata;
 
-  // When an illegal bus access is seen, always return a dummy response the follow cycle.
-  assign imem_rvalid_bus = (~imem_access_core & imem_rvalid) | imem_dummy_response_q;
+  // Every bus read gets read data the following cycle, whether it reached IMEM or not. The adapter
+  // responds to writes on its own. The read data is only unblanked if the bus request reached IMEM.
+  assign imem_rvalid_bus_d   = imem_req_bus & ~imem_write_bus;
+  assign imem_rdata_bus_en_d = ~imem_access_core & ~locking;
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      imem_rvalid_bus_q   <= 1'b0;
+      imem_rdata_bus_en_q <= 1'b0;
+    end else begin
+      imem_rvalid_bus_q   <= imem_rvalid_bus_d;
+      imem_rdata_bus_en_q <= imem_rdata_bus_en_d;
+    end
+  end
   assign imem_rvalid_core = imem_access_core ? imem_rvalid : 1'b0;
 
   assign imem_byte_mask_bus = tl_win_h2d[TlWinImem].a_mask;
@@ -582,7 +569,7 @@ module otbn
   logic dmem_rerror_core;
 
   logic dmem_req_bus;
-  logic dmem_dummy_response_q, dmem_dummy_response_d;
+  logic dmem_dummy_response;
   logic dmem_write_bus;
   logic [DmemBusIndexWidth-1:0] dmem_index_bus;
   logic [ExtWLEN-1:0] dmem_wdata_bus;
@@ -593,7 +580,7 @@ module otbn
   logic unused_dmem_addr_bus;
   logic [31:0] dmem_wdata_narrow_bus;
   logic [top_pkg::TL_DBW-1:0] dmem_byte_mask_bus;
-  logic dmem_rvalid_bus;
+  logic dmem_rvalid_bus_q, dmem_rvalid_bus_d;
   logic dmem_wr_collision;
   logic dmem_wpending;
   logic [1:0] dmem_rerror_bus;
@@ -711,7 +698,7 @@ module otbn
     .intg_error_o               (dmem_bus_intg_violation),
     .user_rsvd_o                (),
     .rdata_i                    (dmem_rdata_bus),
-    .rvalid_i                   (dmem_rvalid_bus),
+    .rvalid_i                   (dmem_rvalid_bus_q),
     .rerror_i                   (dmem_rerror_bus),
     .compound_txn_in_progress_o (),
     .readback_en_i              (prim_mubi_pkg::MuBi4False),
@@ -722,11 +709,12 @@ module otbn
     .write_pending_i            (dmem_wpending)
   );
 
-  // Mux core and bus access into dmem. While paused, busy_execute_q is low so the DMEM is
-  // accessible to the bus.
-  assign dmem_access_core = busy_execute_q;
+  // The bus can only access DMEM when OTBN is idle or paused. Otherwise, it is an illegal bus
+  // access unless OTBN is locked (OTBN is in a terminal state and the access is blanked).
+  // status_q still shows the pause in the cycle after a resume.
+  assign dmem_access_core = !(status_q inside {StatusIdle, StatusPaused}) || wfi_resume_q;
 
-  assign dmem_req = dmem_access_core ? dmem_req_core : dmem_req_bus;
+  assign dmem_req   = dmem_access_core ? dmem_req_core   : dmem_req_bus;
   assign dmem_write = dmem_access_core ? dmem_write_core : dmem_write_bus;
   assign dmem_wmask = dmem_access_core ? dmem_wmask_core : dmem_wmask_bus;
   // SEC_CM: DATA.MEM.SW_NOACCESS
@@ -734,61 +722,49 @@ module otbn
     {{(DmemIndexWidth-DmemBusIndexWidth){1'b0}}, {dmem_index_bus}};
   assign dmem_wdata = dmem_access_core ? dmem_wdata_core : dmem_wdata_bus;
 
-  assign dmem_illegal_bus_access = dmem_req_bus & dmem_access_core;
-
-  assign dmem_dummy_response_d = dmem_illegal_bus_access;
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
-      dmem_dummy_response_q <= 1'b0;
-    end else begin
-      dmem_dummy_response_q <= dmem_dummy_response_d;
-    end
-  end
+  assign dmem_dummy_response     = dmem_req_bus & dmem_access_core;
+  assign dmem_illegal_bus_access = dmem_dummy_response & (status_q != StatusLocked);
 
   // SEC_CM: DATA_REG_SW.SCA
-  // Blank bus read data interface during core operation to avoid leaking DMEM data through the bus
-  // unintentionally. Also blank when OTBN is returning a dummy response (responding to an illegal
-  // bus access) and when OTBN is locked.
-  assign dmem_rdata_bus_en_d = ~(busy_execute_d | start_d) & ~dmem_dummy_response_d & ~locking;
-
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
-        dmem_rdata_bus_en_q <= 1'b1;
-    end else begin
-        dmem_rdata_bus_en_q <= dmem_rdata_bus_en_d;
-    end
-  end
-
+  // Blank bus read data whenever DMEM may not be read by the bus, to avoid leaking the data used by
+  // the core.
   prim_blanker #(.Width(ExtWLEN)) u_dmem_rdata_bus_blanker (
     .in_i (dmem_rdata),
     .en_i (dmem_rdata_bus_en_q),
     .out_o(dmem_rdata_bus_raw)
   );
 
-  // When OTBN is locked all dmem bus reads should return 0. The blanker produces the 0s, this adds
-  // the appropriate ECC. When OTBN is not locked the output of the blanker is passed straight
-  // through. Data bits are always left un-modified. A registered version of `locking` is used for
-  // timing reasons. When a read comes in when `locking` has just been asserted, `locking_q` will be
-  // timing reasons. When a read comes in when `locking` has just been asserted, `locking_q` will be
-  // set the following cycle and the rdata will be forced to 0 with appropriate ECC. When `locking`
-  // is asserted the cycle the rdata is being returned no locking was occurring when the request
-  // came in so it is reasonable to proceed with returning the supplied integrity.
+  // Blanked reads return 0 with valid ECC.
   for (genvar i_word = 0; i_word < BaseWordsPerWLEN; ++i_word) begin : g_dmem_rdata_bus
     assign dmem_rdata_bus[i_word*39+:39] =
-      {locking_q ? prim_secded_pkg::SecdedInv3932ZeroEcc : dmem_rdata_bus_raw[i_word*39+32+:7],
-       dmem_rdata_bus_raw[i_word*39+:32]};
+        {dmem_rdata_bus_en_q ? dmem_rdata_bus_raw[i_word*39+32+:7] :
+                               prim_secded_pkg::SecdedInv3932ZeroEcc,
+         dmem_rdata_bus_raw[i_word*39+:32]};
   end
 
-  `ASSERT(DmemRDataBusDisabledWhenCoreAccess_A, dmem_access_core |-> !dmem_rdata_bus_en_q)
-  `ASSERT(DmemRDataBusEnabledWhenIdle_A, status_q == StatusIdle |-> dmem_rdata_bus_en_q)
-  `ASSERT(DmemRDataBusDisabledWhenLocked_A, locking |=> !dmem_rdata_bus_en_q)
+  `ASSERT(DmemRDataBusDisabledWhenCoreAccess_A, dmem_access_core |=> !dmem_rdata_bus_en_q)
+  `ASSERT(DmemRDataBusEnabledWhenIdle_A,
+    (status_q == StatusIdle) && !locking |=> dmem_rdata_bus_en_q)
+  `ASSERT(DmemRDataBusDisabledWhenLocked_A, status_q == StatusLocked |=> !dmem_rdata_bus_en_q)
   `ASSERT(DmemRDataBusReadAsZeroWhenLocked_A,
-    dmem_rvalid_bus & locking |-> dmem_rdata_bus_raw == '0)
+    dmem_rvalid_bus_q & ($past(status_q) == StatusLocked) |-> dmem_rdata_bus_raw == '0)
 
   assign dmem_rdata_core = dmem_rdata;
 
-  // When an illegal bus access is seen, always return a dummy response the follow cycle.
-  assign dmem_rvalid_bus  = (~dmem_access_core & dmem_rvalid) | dmem_dummy_response_q;
+  // Every bus read gets read data the following cycle, whether it reached DMEM or not. The adapter
+  // responds to writes on its own. The read data is only unblanked if the bus request reached DMEM.
+  assign dmem_rvalid_bus_d   = dmem_req_bus & ~dmem_write_bus;
+  assign dmem_rdata_bus_en_d = ~dmem_access_core & ~locking;
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      dmem_rvalid_bus_q   <= 1'b0;
+      dmem_rdata_bus_en_q <= 1'b0;
+    end else begin
+      dmem_rvalid_bus_q   <= dmem_rvalid_bus_d;
+      dmem_rdata_bus_en_q <= dmem_rdata_bus_en_d;
+    end
+  end
   assign dmem_rvalid_core = dmem_access_core ? dmem_rvalid : 1'b0;
 
   // No dmem errors reported for bus reads. Integrity is carried through on the bus so integrity
@@ -1281,14 +1257,6 @@ module otbn
     .keymgr_app_o                (keymgr_app_o)
   );
 
-  always_ff @(posedge clk_i or negedge rst_n) begin
-    if (!rst_n) begin
-      locking_q <= 1'b0;
-    end else begin
-      locking_q <= locking;
-    end
-  end
-
   // Collect up the error bits that don't come from the core itself and latch them so that they'll
   // be available when an operation finishes.
   assign non_core_err_bits = '{
@@ -1495,11 +1463,11 @@ module otbn
   // "status.q" (a signal that isn't directly accessible here).
   `ASSERT(LockedInsnCntReadsZero_A, (hw2reg.status.d == StatusLocked) |=> insn_cnt == 'd0)
   `ASSERT(ExecuteOrLockedImemReadsZero_A,
-          (hw2reg.status.d inside {StatusBusyExecute, StatusLocked}) & imem_rvalid_bus
-          |-> imem_rdata_bus == 'd0)
+          $past(hw2reg.status.d inside {StatusBusyExecute, StatusLocked}) & imem_rvalid_bus_q
+          |-> imem_rdata_bus == {prim_secded_pkg::SecdedInv3932ZeroEcc, 32'd0})
   `ASSERT(ExecuteOrLockedDmemReadsZero_A,
-          (hw2reg.status.d inside {StatusBusyExecute, StatusLocked}) & dmem_rvalid_bus
-          |-> dmem_rdata_bus == 'd0)
+          $past(hw2reg.status.d inside {StatusBusyExecute, StatusLocked}) & dmem_rvalid_bus_q
+          |-> dmem_rdata_bus == {BaseWordsPerWLEN{prim_secded_pkg::SecdedInv3932ZeroEcc, 32'd0}})
 
   // While paused OTBN must not report idle, so the clock keeps running to observe CMD.RESUME.
   `ASSERT(WfiPendingNotIdle_A, wfi_pending |-> (idle_o == prim_mubi_pkg::MuBi4False))
