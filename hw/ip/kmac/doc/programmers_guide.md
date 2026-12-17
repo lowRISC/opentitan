@@ -24,6 +24,9 @@ The two shares of the secret key are the values that represent the secret key va
 The software can XOR the unmasked secret key with entropy.
 The XORed value is a share and the entropy used is the other share.
 
+Alternatively, the software can set [`CFG_SHADOWED.sideload`](registers.md#cfg_shadowed) to use the key provided by the key manager.
+When using the key sideload interface, the key length is fixed to 256 bits (see `kmac_pkg::AppKeyW`) irrespective of the value of the [`KEY_LEN`](registers.md#key_len) register.
+
 After configuring, the software notifies the KMAC/SHA3 engine to accept incoming messages by issuing Start command into [`CMD`](registers.md#cmd) .
 If Start command is not issued, the incoming message is discarded.
 If KMAC is enabled, the software pushes the `right_encode(output_length)` value at the end of the message.
