@@ -124,16 +124,16 @@ module sensor_ctrl_reg_top (
   logic intr_state_we;
   logic intr_state_io_status_change_qs;
   logic intr_state_io_status_change_wd;
-  logic intr_state_init_status_change_qs;
-  logic intr_state_init_status_change_wd;
+  logic intr_state_ast_status_change_qs;
+  logic intr_state_ast_status_change_wd;
   logic intr_enable_we;
   logic intr_enable_io_status_change_qs;
   logic intr_enable_io_status_change_wd;
-  logic intr_enable_init_status_change_qs;
-  logic intr_enable_init_status_change_wd;
+  logic intr_enable_ast_status_change_qs;
+  logic intr_enable_ast_status_change_wd;
   logic intr_test_we;
   logic intr_test_io_status_change_wd;
-  logic intr_test_init_status_change_wd;
+  logic intr_test_ast_status_change_wd;
   logic alert_test_we;
   logic alert_test_recov_alert_wd;
   logic alert_test_fatal_alert_wd;
@@ -258,6 +258,8 @@ module sensor_ctrl_reg_top (
   logic fatal_alert_val_11_qs;
   logic status_ast_init_done_qs;
   logic [1:0] status_io_pok_qs;
+  logic status_temp_heat_warn_qs;
+  logic status_temp_cool_warn_qs;
   logic manual_pad_attr_regwen_0_we;
   logic manual_pad_attr_regwen_0_qs;
   logic manual_pad_attr_regwen_0_wd;
@@ -333,32 +335,32 @@ module sensor_ctrl_reg_top (
     .qs     (intr_state_io_status_change_qs)
   );
 
-  //   F[init_status_change]: 1:1
+  //   F[ast_status_change]: 1:1
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessW1C),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_intr_state_init_status_change (
+  ) u_intr_state_ast_status_change (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(1'b0),
 
     // from register interface
     .we     (intr_state_we),
-    .wd     (intr_state_init_status_change_wd),
+    .wd     (intr_state_ast_status_change_wd),
 
     // from internal hardware
-    .de     (hw2reg.intr_state.init_status_change.de),
-    .d      (hw2reg.intr_state.init_status_change.d),
+    .de     (hw2reg.intr_state.ast_status_change.de),
+    .d      (hw2reg.intr_state.ast_status_change.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.intr_state.init_status_change.q),
+    .q      (reg2hw.intr_state.ast_status_change.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (intr_state_init_status_change_qs)
+    .qs     (intr_state_ast_status_change_qs)
   );
 
 
@@ -391,20 +393,20 @@ module sensor_ctrl_reg_top (
     .qs     (intr_enable_io_status_change_qs)
   );
 
-  //   F[init_status_change]: 1:1
+  //   F[ast_status_change]: 1:1
   prim_subreg #(
     .DW      (1),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (1'h0),
     .Mubi    (1'b0)
-  ) u_intr_enable_init_status_change (
+  ) u_intr_enable_ast_status_change (
     .clk_i   (clk_i),
     .rst_ni  (rst_ni),
     .reinit_i(1'b0),
 
     // from register interface
     .we     (intr_enable_we),
-    .wd     (intr_enable_init_status_change_wd),
+    .wd     (intr_enable_ast_status_change_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -412,11 +414,11 @@ module sensor_ctrl_reg_top (
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.intr_enable.init_status_change.q),
+    .q      (reg2hw.intr_enable.ast_status_change.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (intr_enable_init_status_change_qs)
+    .qs     (intr_enable_ast_status_change_qs)
   );
 
 
@@ -440,21 +442,21 @@ module sensor_ctrl_reg_top (
   );
   assign reg2hw.intr_test.io_status_change.qe = intr_test_qe;
 
-  //   F[init_status_change]: 1:1
+  //   F[ast_status_change]: 1:1
   prim_subreg_ext #(
     .DW    (1)
-  ) u_intr_test_init_status_change (
+  ) u_intr_test_ast_status_change (
     .re     (1'b0),
     .we     (intr_test_we),
-    .wd     (intr_test_init_status_change_wd),
+    .wd     (intr_test_ast_status_change_wd),
     .d      ('0),
     .qre    (),
     .qe     (intr_test_flds_we[1]),
-    .q      (reg2hw.intr_test.init_status_change.q),
+    .q      (reg2hw.intr_test.ast_status_change.q),
     .ds     (),
     .qs     ()
   );
-  assign reg2hw.intr_test.init_status_change.qe = intr_test_qe;
+  assign reg2hw.intr_test.ast_status_change.qe = intr_test_qe;
 
 
   // R[alert_test]: V(True)
@@ -2249,6 +2251,62 @@ module sensor_ctrl_reg_top (
     .qs     (status_io_pok_qs)
   );
 
+  //   F[temp_heat_warn]: 3:3
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_status_temp_heat_warn (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.status.temp_heat_warn.de),
+    .d      (hw2reg.status.temp_heat_warn.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (status_temp_heat_warn_qs)
+  );
+
+  //   F[temp_cool_warn]: 4:4
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .RESVAL  (1'h0),
+    .Mubi    (1'b0)
+  ) u_status_temp_cool_warn (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.status.temp_cool_warn.de),
+    .d      (hw2reg.status.temp_cool_warn.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (status_temp_cool_warn_qs)
+  );
+
 
   // Subregister 0 of Multireg manual_pad_attr_regwen
   // R[manual_pad_attr_regwen_0]: V(False)
@@ -2673,17 +2731,17 @@ module sensor_ctrl_reg_top (
 
   assign intr_state_io_status_change_wd = reg_wdata[0];
 
-  assign intr_state_init_status_change_wd = reg_wdata[1];
+  assign intr_state_ast_status_change_wd = reg_wdata[1];
   assign intr_enable_we = addr_hit[1] & reg_we & !reg_error;
 
   assign intr_enable_io_status_change_wd = reg_wdata[0];
 
-  assign intr_enable_init_status_change_wd = reg_wdata[1];
+  assign intr_enable_ast_status_change_wd = reg_wdata[1];
   assign intr_test_we = addr_hit[2] & reg_we & !reg_error;
 
   assign intr_test_io_status_change_wd = reg_wdata[0];
 
-  assign intr_test_init_status_change_wd = reg_wdata[1];
+  assign intr_test_ast_status_change_wd = reg_wdata[1];
   assign alert_test_we = addr_hit[3] & reg_we & !reg_error;
 
   assign alert_test_recov_alert_wd = reg_wdata[0];
@@ -2880,12 +2938,12 @@ module sensor_ctrl_reg_top (
     unique case (1'b1)
       addr_hit[0]: begin
         reg_rdata_next[0] = intr_state_io_status_change_qs;
-        reg_rdata_next[1] = intr_state_init_status_change_qs;
+        reg_rdata_next[1] = intr_state_ast_status_change_qs;
       end
 
       addr_hit[1]: begin
         reg_rdata_next[0] = intr_enable_io_status_change_qs;
-        reg_rdata_next[1] = intr_enable_init_status_change_qs;
+        reg_rdata_next[1] = intr_enable_ast_status_change_qs;
       end
 
       addr_hit[2]: begin
@@ -3007,6 +3065,8 @@ module sensor_ctrl_reg_top (
       addr_hit[20]: begin
         reg_rdata_next[0] = status_ast_init_done_qs;
         reg_rdata_next[2:1] = status_io_pok_qs;
+        reg_rdata_next[3] = status_temp_heat_warn_qs;
+        reg_rdata_next[4] = status_temp_cool_warn_qs;
       end
 
       addr_hit[21]: begin

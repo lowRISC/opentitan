@@ -212,7 +212,7 @@ module earlgrey_pd_aon #(
   logic intr_aon_timer_wkup_timer_expired;
   logic intr_aon_timer_wdog_timer_bark;
   logic intr_sensor_ctrl_io_status_change;
-  logic intr_sensor_ctrl_init_status_change;
+  logic intr_sensor_ctrl_ast_status_change;
 
   // Alert list
 
@@ -224,6 +224,8 @@ module earlgrey_pd_aon #(
   rstmgr_pkg::rstmgr_out_secondary_t       ast_sns_rsts;
   logic [AstAst2PadOutWidth-1:0] ast_ast2padmux;
   ast_pkg::ast_status_t       ast_io_pwr_st;
+  logic       ast_temp_heat_warn;
+  logic       ast_temp_cool_warn;
   pinmux_pkg::dft_strap_test_req_t       pinmux_dft_strap_test;
   ast_pkg::ast_alert_req_t       sensor_ctrl_ast_alert_req;
   ast_pkg::ast_alert_rsp_t       sensor_ctrl_ast_alert_rsp;
@@ -593,8 +595,8 @@ module earlgrey_pd_aon #(
     .clk_src_aon_o(ast_clk_src_aon),
     .alert_o(sensor_ctrl_ast_alert_req),
     .alert_i(sensor_ctrl_ast_alert_rsp),
-    .temp_heat_warn_o(),
-    .temp_cool_warn_o(),
+    .temp_heat_warn_o(ast_temp_heat_warn),
+    .temp_cool_warn_o(ast_temp_cool_warn),
     .dft_strap_test_i(pinmux_dft_strap_test),
     .lc_dft_en_i(lc_ctrl_lc_dft_en_i),
     .obs_i(ast_obs_i),
@@ -620,8 +622,8 @@ module earlgrey_pd_aon #(
     .rst_aon_ni(rstmgr_resets_secondary.rst_lc_aon_n),
 
     // Interrupts
-    .intr_io_status_change_o  (intr_sensor_ctrl_io_status_change),
-    .intr_init_status_change_o(intr_sensor_ctrl_init_status_change),
+    .intr_io_status_change_o (intr_sensor_ctrl_io_status_change),
+    .intr_ast_status_change_o(intr_sensor_ctrl_ast_status_change),
 
     // alert_handler[33]: recov_alert
     // alert_handler[34]: fatal_alert
@@ -637,6 +639,8 @@ module earlgrey_pd_aon #(
     .ast_alert_o(sensor_ctrl_ast_alert_rsp),
     .ast_status_i(ast_io_pwr_st),
     .ast_init_done_i(ast_init_done_i),
+    .temp_heat_warn_i(ast_temp_heat_warn),
+    .temp_cool_warn_i(ast_temp_cool_warn),
     .ast2pinmux_i(ast_ast2padmux),
     .wkup_req_o(pwrmgr_wakeups[7]),
     .manual_pad_attr_o(sensor_ctrl_manual_pad_attr_o),
@@ -694,7 +698,7 @@ module earlgrey_pd_aon #(
 
   // Interrupt vector to PLIC rv_plic in power domain Main
   assign intr_vector_o = {
-    intr_sensor_ctrl_init_status_change,
+    intr_sensor_ctrl_ast_status_change,
     intr_sensor_ctrl_io_status_change,
     intr_aon_timer_wdog_timer_bark,
     intr_aon_timer_wkup_timer_expired,

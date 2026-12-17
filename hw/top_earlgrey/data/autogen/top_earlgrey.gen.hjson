@@ -7490,6 +7490,11 @@
           width: 1
           partition: secondary
           inst_name: ast
+          default: ""
+          package: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: ast_temp_heat_warn
           index: -1
         }
         {
@@ -7501,6 +7506,11 @@
           width: 1
           partition: secondary
           inst_name: ast
+          default: ""
+          package: ""
+          end_idx: -1
+          top_type: broadcast
+          top_signame: ast_temp_cool_warn
           index: -1
         }
         {
@@ -7874,6 +7884,34 @@
           index: -1
           external: true
           conn_type: false
+        }
+        {
+          name: temp_heat_warn
+          desc: High temperature warning from ast
+          struct: logic
+          type: uni
+          act: rcv
+          width: 1
+          inst_name: sensor_ctrl
+          default: ""
+          package: ""
+          domain: Aon
+          top_signame: ast_temp_heat_warn
+          index: -1
+        }
+        {
+          name: temp_cool_warn
+          desc: Low temperature warning from ast
+          struct: logic
+          type: uni
+          act: rcv
+          width: 1
+          inst_name: sensor_ctrl
+          default: ""
+          package: ""
+          domain: Aon
+          top_signame: ast_temp_cool_warn
+          index: -1
         }
         {
           name: ast2pinmux
@@ -13505,6 +13543,14 @@
       ast.io_pwr_st:
       [
         sensor_ctrl.ast_status
+      ]
+      ast.temp_heat_warn:
+      [
+        sensor_ctrl.temp_heat_warn
+      ]
+      ast.temp_cool_warn:
+      [
+        sensor_ctrl.temp_cool_warn
       ]
       usbdev.usb_ref_pulse:
       [
@@ -23923,11 +23969,11 @@
       outgoing: false
     }
     {
-      name: sensor_ctrl_init_status_change
+      name: sensor_ctrl_ast_status_change
       width: 1
       type: interrupt
       module_name: sensor_ctrl
-      desc: sensor_ctrl init_status_change interrupt
+      desc: sensor_ctrl ast_status_change interrupt
       intr_type: IntrType.Event
       default_val: false
       incoming: false
@@ -31356,6 +31402,11 @@
         width: 1
         partition: secondary
         inst_name: ast
+        default: ""
+        package: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: ast_temp_heat_warn
         index: -1
       }
       {
@@ -31367,6 +31418,11 @@
         width: 1
         partition: secondary
         inst_name: ast
+        default: ""
+        package: ""
+        end_idx: -1
+        top_type: broadcast
+        top_signame: ast_temp_cool_warn
         index: -1
       }
       {
@@ -31696,6 +31752,34 @@
         index: -1
         external: true
         conn_type: false
+      }
+      {
+        name: temp_heat_warn
+        desc: High temperature warning from ast
+        struct: logic
+        type: uni
+        act: rcv
+        width: 1
+        inst_name: sensor_ctrl
+        default: ""
+        package: ""
+        domain: Aon
+        top_signame: ast_temp_heat_warn
+        index: -1
+      }
+      {
+        name: temp_cool_warn
+        desc: Low temperature warning from ast
+        struct: logic
+        type: uni
+        act: rcv
+        width: 1
+        inst_name: sensor_ctrl
+        default: ""
+        package: ""
+        domain: Aon
+        top_signame: ast_temp_cool_warn
+        index: -1
       }
       {
         name: ast2pinmux
@@ -38990,6 +39074,30 @@
         act: req
         suffix: ""
         default: ast_pkg::AST_STATUS_DEFAULT
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Aon
+        signame: ast_temp_heat_warn
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: 1'b0
+      }
+      {
+        package: ""
+        struct: logic
+        domain: Aon
+        signame: ast_temp_cool_warn
+        width: 1
+        type: uni
+        end_idx: -1
+        act: req
+        suffix: ""
+        default: 1'b0
       }
       {
         package: ""

@@ -46,8 +46,8 @@
     { name: "io_status_change",
       desc: "io power status has changed",
     }
-    { name: "init_status_change",
-      desc: "ast init status has changed",
+    { name: "ast_status_change",
+      desc: "ast init status or a temperature warning has changed",
     }
   ],
   regwidth: "32",
@@ -122,6 +122,22 @@
       act:     "rcv",
       package: "prim_mubi_pkg",
       default: "prim_mubi_pkg::MuBi4True"
+    },
+
+    { struct:  "logic",
+      type:    "uni",
+      name:    "temp_heat_warn",
+      act:     "rcv",
+      package: "",
+      desc:    "High temperature warning from ast",
+    },
+
+    { struct:  "logic",
+      type:    "uni",
+      name:    "temp_cool_warn",
+      act:     "rcv",
+      package: "",
+      desc:    "Low temperature warning from ast",
     },
 
     { struct:  "logic",
@@ -318,6 +334,20 @@ registers: [
           name: "io_pok",
           desc: '''
             IO power is ready
+          ''',
+          resval: "0",
+        },
+        { bits: "3",
+          name: "temp_heat_warn",
+          desc: '''
+            The temperature is above the high warning threshold of AST
+          ''',
+          resval: "0",
+        },
+        { bits: "4",
+          name: "temp_cool_warn",
+          desc: '''
+            The temperature is below the low warning threshold of AST
           ''',
           resval: "0",
         },

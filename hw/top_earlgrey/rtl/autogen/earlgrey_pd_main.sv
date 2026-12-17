@@ -3050,7 +3050,7 @@ module earlgrey_pd_main #(
     intr_rram_ctrl_rd_full,                   // ID 196
     intr_rram_ctrl_wr_lvl,                    // ID 195
     intr_rram_ctrl_wr_empty,                  // ID 194
-    intr_vector_pd_aon_i[6],                  // ID 193 (sensor_ctrl_init_status_change)
+    intr_vector_pd_aon_i[6],                  // ID 193 (sensor_ctrl_ast_status_change)
     intr_vector_pd_aon_i[5],                  // ID 192 (sensor_ctrl_io_status_change)
     intr_vector_pd_aon_i[4],                  // ID 191 (aon_timer_wdog_timer_bark)
     intr_vector_pd_aon_i[3],                  // ID 190 (aon_timer_wkup_timer_expired)
