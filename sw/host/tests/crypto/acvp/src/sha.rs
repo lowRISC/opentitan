@@ -26,13 +26,23 @@ use rand_chacha::ChaCha8Rng;
 const SHA_CMD_MAX_MSG_BYTES: usize = 256;
 const SHA_CMD_MAX_DIGEST_BYTES: usize = 256;
 
+/// Returns the SHAKE variant (true for SHAKE-256) if `mode` is a SHAKE mode.
+fn shake_variant(mode: &CryptotestShaMode) -> Option<bool> {
+    match mode {
+        CryptotestShaMode::SHAKE_128 => Some(false),
+        CryptotestShaMode::SHAKE_256 => Some(true),
+        _ => None,
+    }
+}
+
 /// Returns why a test case cannot be run by the firmware, if anything.
 fn unsupported_reason(mode: &CryptotestShaMode, tc: &ShaTestCase) -> Option<String> {
     if !tc.len.is_multiple_of(8) {
         return Some(format!("bit-oriented message (len {})", tc.len));
     }
-    // Long SHA-2/SHA-3 messages are streamed; SHAKE only has the single-shot path.
-    if tc.len / 8 > SHA_CMD_MAX_MSG_BYTES && stream_hash_mode(mode).is_none() {
+    // Long SHA-2/SHA-3 messages are streamed. SHAKE messages and outputs beyond
+    // the single-shot buffers are streamed up to the device-side buffer sizes.
+    if shake_variant(mode).is_some() && tc.len / 8 > stream::STREAM_MAX_BUFFERED_HASH_BYTES {
         return Some(format!(
             "message ({} bytes) exceeds the firmware limit",
             tc.len / 8
@@ -40,7 +50,7 @@ fn unsupported_reason(mode: &CryptotestShaMode, tc: &ShaTestCase) -> Option<Stri
     }
     match tc.out_len {
         Some(bits) if bits % 8 != 0 => Some(format!("bit-oriented outLen {bits}")),
-        Some(bits) if bits / 8 > SHA_CMD_MAX_DIGEST_BYTES => Some(format!(
+        Some(bits) if bits / 8 > stream::STREAM_MAX_XOF_OUT_BYTES => Some(format!(
             "outLen ({} bytes) exceeds the firmware limit",
             bits / 8
         )),
@@ -156,6 +166,20 @@ fn run_sha_case(
     // `out_len` in the test case is in bits; convert to bytes.
     // Absent for fixed-length SHA2/SHA3 (firmware ignores the field); present for SHAKE AFT.
     let out_len_bytes = tc.out_len.map(|bits| bits / 8).unwrap_or(0);
+
+    // SHAKE messages or outputs larger than the single-shot buffers use chunked
+    // transfer in both directions.
+    if let Some(is_shake256) = shake_variant(mode)
+        && (msg_bytes.len() > SHA_CMD_MAX_MSG_BYTES || out_len_bytes > SHA_CMD_MAX_DIGEST_BYTES)
+    {
+        let md = stream::shake(timeout, spi_console, is_shake256, &msg_bytes, out_len_bytes)?;
+        return Ok(ShaResultCase {
+            tc_id: tc.tc_id,
+            md: Some(hex::encode_upper(&md)),
+            out_len: tc.out_len,
+            results_array: None,
+        });
+    }
 
     CryptotestCommand::Sha.send(spi_console)?;
     mode.send(spi_console)?;

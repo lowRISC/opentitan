@@ -36,6 +36,11 @@ extern "C" {
 //     bytes; only CTR accepts a partial last block.
 //   - Gcm: otcrypto_aes_gcm_{encrypt,decrypt}_init / update_aad /
 //     update_encrypted_data / {encrypt,decrypt}_final.
+//   - Kmac / Cshake / Shake: the message is accumulated in the SHA-3 buffer
+//     and processed one-shot in `Final` (otcrypto_kmac,
+//     otcrypto_cshake{128,256}, otcrypto_shake{128,256}). The output (up to
+//     STREAM_CMD_MAX_XOF_OUT_BYTES) stays on the device and is fetched in
+//     chunks with `ReadOutput`.
 
 #define STREAM_CMD_CHUNK_BYTES 1024
 #define STREAM_CMD_MAX_BUFFERED_HASH_BYTES 8192
@@ -68,6 +73,9 @@ extern "C" {
     value(_, CshakeUpdate) \
     value(_, CshakeFinal) \
     value(_, CshakeMctIter) \
+    value(_, ShakeInit) \
+    value(_, ShakeUpdate) \
+    value(_, ShakeFinal) \
     value(_, ReadOutput)
 UJSON_SERDE_ENUM(CryptotestStreamSubcommand, cryptotest_stream_subcommand_t, STREAM_SUBCOMMAND);
 
@@ -182,6 +190,11 @@ UJSON_SERDE_STRUCT(CryptotestStreamCshakeMctInput, cryptotest_stream_cshake_mct_
     field(next_cust, uint8_t, STREAM_CMD_MAX_PREFIX_BYTES) \
     field(next_cust_len, uint32_t)
 UJSON_SERDE_STRUCT(CryptotestStreamCshakeMctOutput, cryptotest_stream_cshake_mct_output_t, STREAM_CSHAKE_MCT_OUTPUT);
+
+#define STREAM_SHAKE_INIT(field, string) \
+    field(is_shake256, bool) \
+    field(out_len, uint32_t)
+UJSON_SERDE_STRUCT(CryptotestStreamShakeInit, cryptotest_stream_shake_init_t, STREAM_SHAKE_INIT);
 
 #define STREAM_READ_OUTPUT_REQ(field, string) \
     field(offset, uint32_t) \

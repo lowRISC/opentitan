@@ -18,7 +18,8 @@ use cryptotest_commands::stream_commands::{
     CryptotestStreamCshakeInit, CryptotestStreamCshakeMctInput, CryptotestStreamCshakeMctOutput,
     CryptotestStreamGcmFinalInput, CryptotestStreamGcmFinalOutput, CryptotestStreamGcmInit,
     CryptotestStreamHashDigest, CryptotestStreamHashMode, CryptotestStreamKmacInit,
-    CryptotestStreamOperation, CryptotestStreamReadOutputReq, CryptotestStreamSubcommand,
+    CryptotestStreamOperation, CryptotestStreamReadOutputReq, CryptotestStreamShakeInit,
+    CryptotestStreamSubcommand,
 };
 
 use opentitanlib::console::spi::SpiConsoleDevice;
@@ -27,6 +28,11 @@ use opentitanlib::test_utils::rpc::{ConsoleRecv, ConsoleSend};
 /// Maximum bytes per chunk (STREAM_CMD_CHUNK_BYTES). Multiple of the AES
 /// block size so every non-final chunk is block aligned.
 pub const STREAM_CHUNK_BYTES: usize = 1024;
+/// Largest message the device buffers for the one-shot SHA-3 family
+/// (STREAM_CMD_MAX_BUFFERED_HASH_BYTES).
+pub const STREAM_MAX_BUFFERED_HASH_BYTES: usize = 8192;
+/// Largest XOF output the device holds (STREAM_CMD_MAX_XOF_OUT_BYTES).
+pub const STREAM_MAX_XOF_OUT_BYTES: usize = 8192;
 const STREAM_CMD_MAX_KEY_BYTES: usize = 32;
 const STREAM_CMD_MAX_KMAC_KEY_BYTES: usize = 64;
 const STREAM_CMD_MAX_PREFIX_BYTES: usize = 36;
@@ -278,6 +284,33 @@ pub fn cshake(
     }
 
     send_subcommand(spi_console, CryptotestStreamSubcommand::CshakeFinal)?;
+    let ack = CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+    read_output(timeout, spi_console, ack.total_len as usize)
+}
+
+/// Runs SHAKE-128/256 via approved `otcrypto_shake{128,256}` with chunked I/O.
+pub fn shake(
+    timeout: Duration,
+    spi_console: &SpiConsoleDevice,
+    is_shake256: bool,
+    msg: &[u8],
+    out_len: usize,
+) -> Result<Vec<u8>> {
+    send_subcommand(spi_console, CryptotestStreamSubcommand::ShakeInit)?;
+    CryptotestStreamShakeInit {
+        is_shake256,
+        out_len: out_len as u32,
+    }
+    .send(spi_console)?;
+    CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+
+    for chunk in msg.chunks(STREAM_CHUNK_BYTES) {
+        send_subcommand(spi_console, CryptotestStreamSubcommand::ShakeUpdate)?;
+        send_chunk(spi_console, chunk)?;
+        CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
+    }
+
+    send_subcommand(spi_console, CryptotestStreamSubcommand::ShakeFinal)?;
     let ack = CryptotestStreamAck::recv(spi_console, timeout, false, false)?;
     read_output(timeout, spi_console, ack.total_len as usize)
 }
