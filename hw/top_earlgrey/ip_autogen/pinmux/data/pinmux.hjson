@@ -29,9 +29,10 @@
       {
           version:            "2.0.0",
           life_stage:         "L1",
-          design_stage:       "D1",
+          design_stage:       "D2",
           verification_stage: "V1",
           dif_stage:          "S1",
+          commit_id:          "a051c351c9c0ed4a6b21e5cb5ac5ac9e9f7f725f",
       },
   ]
   notes:              "Use FPV to perform block level verification.",
