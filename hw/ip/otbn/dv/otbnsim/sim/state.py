@@ -413,8 +413,8 @@ class OTBNState:
         '''Set flags to stop the processor and maybe abort the instruction.
 
         If the current instruction has caused an error (so self._err_bits is
-        nonzero), abort all its pending changes, including changes to external
-        registers.
+        nonzero) or there is an RMA request, abort all its pending changes,
+        including changes to external registers.
 
         If not, we've just executed an ECALL. The only pending change will be
         the increment of INSN_CNT that we want to keep.
@@ -431,7 +431,8 @@ class OTBNState:
         # might have updated state (either registers, memory or
         # externally-visible registers). We want to roll back any of those
         # changes.
-        insn_failed = self._err_bits and self._fsm_state == FsmState.EXEC
+        insn_failed = ((self._err_bits or self.rma_req == LcTx.ON) and
+                       self._fsm_state == FsmState.EXEC)
         if insn_failed:
             self._abort()
 

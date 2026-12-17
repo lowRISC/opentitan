@@ -59,6 +59,10 @@ class OTBNSim:
         Use run() or step() to actually execute the program.
 
         '''
+        # STATUS lags the FSM state by a cycle, so OTBN might already be locked.
+        if self.state.get_fsm_state() == FsmState.LOCKED:
+            return
+
         self.stats = ExecutionStats(self.program) if collect_stats else None
         self._execute_generator = None
         self._next_insn = None
@@ -301,27 +305,15 @@ class OTBNSim:
         # this function, once we know what will execute next cycle.
         self.state.mac_rnd_offset = self.state.mac_rnd_offset_predec
 
+        # An RMA request acts like an escalation without error bits. stop() aborts the instruction
+        # in flight and OTBN locks after a secure wipe.
+        if self.state.rma_req == LcTx.ON:
+            self.state.pending_halt = True
+
         insn = self._next_insn
         if insn is None:
-            if self.state.rma_req == LcTx.ON:
-                self.state.pending_halt = True
             self.state.take_injected_err_bits()
             return (None, self._on_stall(verbose, fetch_next=True))
-
-        # If there is an RMA request, we treat it a bit like a fatal error, and
-        # abort any instruction that's currently running
-        if self.state.rma_req == LcTx.ON:
-            # TODO: Passing a nonzero value in ErrBits is incorrect: we don't
-            #       actually expect anything to get set in the ERR_BITS
-            #       register. But there's a bug somewhere in the Python code
-            #       here and we don't properly stop execution when the err_bits
-            #       register is nonzero. This is an ugly hack, and will die if
-            #       someone reads ERR_BITS after we've stopped. But it gets the
-            #       test working for now.
-            self.state.stop_at_end_of_cycle(1)
-            self.state.set_fsm_state(FsmState.PRE_WIPE)
-            self.state.lock_after_wipe = True
-            self._execute_generator = None
 
         # Whether or not we're currently executing an instruction, we fetched
         # an instruction on the previous cycle. If that fetch failed then
