@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1015 1371" width="1015" height="1371">
+<defs>
+<pattern id="g_main" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c9daf8"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#6d9eeb"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_usb" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f4cccc"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io_div4" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#d9ead3"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_aon" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fce5cd"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="10" refY="5"
+        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker>
+<style>
+  text { font-family: "Open Sans", "DejaVu Sans", Arial, sans-serif; font-size: 18px;
+         fill: #000000; }
+  .mono { font-family: "Inconsolata", "DejaVu Sans Mono", "Courier New", monospace; }
+  .b { font-weight: bold; }
+  .c { text-anchor: middle; }
+  .e { text-anchor: end; }
+  .s { font-size: 15px; }
+  .t { font-size: 21px; }
+  .red { fill: #ff0000; font-weight: bold; font-size: 21px; }
+  .halo { stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+  .top { fill: #efefef; stroke: #000000; stroke-width: 1; }
+  .dom { fill: #d9d9d9; stroke: #000000; stroke-width: 1; }
+  .blk, .chip { stroke: #000000; stroke-width: 1; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1; }
+  .grp { stroke: #5e35b1; stroke-width: 2; }
+  .w { stroke: #000000; stroke-width: 1; fill: none; }
+  .case { stroke: #000000; stroke-width: 6; fill: none; stroke-linejoin: round; }
+  .clk { stroke-width: 4; fill: none; stroke-linejoin: round; }
+  .head { stroke: #000000; stroke-width: 1; stroke-linejoin: miter; }
+</style>
+</defs>
+<rect x="0" y="0" width="1015" height="1371" fill="#ffffff"/>
+<style>.xs { font-size: 13px; } .div { stroke: #000000; stroke-width: 1; stroke-dasharray: 6 5; } .hs { stroke: #000000; stroke-width: 1.5; fill: none; stroke-dasharray: 2 4; stroke-linecap: round; }</style>
+<text class="b t c" x="200" y="40">Slow FSM</text>
+<text class="b t c" x="755" y="40">Fast FSM</text>
+<path class="div" d="M405 20 L405 1216.0"/>
+<rect class="blk" x="115" y="103" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="125">Reset</text>
+<rect class="blk" x="115" y="165" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="187">LowPower</text>
+<rect class="blk" x="115" y="227" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="249">MainPowerOn</text>
+<rect class="blk" x="115" y="289" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="311">PwrClampOff</text>
+<rect class="blk" x="115" y="351" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="373">ClocksOn</text>
+<rect class="blk" x="115" y="413" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="435">ReqPwrUp</text>
+<rect class="blk" x="115" y="661" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="683">Idle</text>
+<rect class="blk" x="115" y="723" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="745">AckPwrDn</text>
+<rect class="blk" x="115" y="785" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="807">ClocksOff</text>
+<rect class="blk" x="115" y="847" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="869">PwrClampOn</text>
+<rect class="blk" x="115" y="909" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="931">MainPowerOff</text>
+<path class="w" d="M200 73 L200 103" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="91">reset</text>
+<path class="w" d="M285 120 L365 120 L365 244 L285 244" marker-end="url(#ah)"/>
+<path class="w" d="M200 199 L200 227" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="218">wakeup | reset_req</text>
+<path class="w" d="M200 261 L200 289" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="280">main_pok</text>
+<path class="w" d="M200 323 L200 351" marker-end="url(#ah)"/>
+<path class="w" d="M200 385 L200 413" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="404">all_clks_valid</text>
+<path class="w" d="M200 447 L200 661" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="559"><tspan font-weight="bold">ack_pwrup</tspan> &amp; !<tspan font-weight="bold">req_pwrdn</tspan></text>
+<path class="w" d="M200 695 L200 723" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="714"><tspan font-weight="bold">req_pwrdn</tspan> &amp; !<tspan font-weight="bold">ack_pwrup</tspan></text>
+<path class="w" d="M200 757 L200 785" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="776">!<tspan font-weight="bold">req_pwrdn</tspan></text>
+<path class="w" d="M200 819 L200 847" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="838">all_clks_invalid</text>
+<path class="w" d="M200 881 L200 909" marker-end="url(#ah)"/>
+<path class="w" d="M115 926 L85 926 L85 182 L115 182" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="79" y="634" transform="rotate(-90 79 634)">!main_pok | main_pd_n</text>
+<rect class="blk" x="115" y="1167" width="170" height="34" fill="#fce5cd" rx="17.0"/>
+<text class="mono s c" x="200" y="1189">Invalid</text>
+<text class="s c" x="200" y="1114">any state</text>
+<path class="w" d="M200 1122 L200 1167" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="208" y="1152">invalid encoding</text>
+<rect class="blk" x="650" y="103" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="125">LowPower</text>
+<rect class="blk" x="650" y="165" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="187">EnableClocks</text>
+<rect class="blk" x="650" y="227" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="249">ReleaseLcRst</text>
+<rect class="blk" x="650" y="289" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="311">OtpInit</text>
+<rect class="blk" x="650" y="351" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="373">LcInit</text>
+<rect class="blk" x="650" y="413" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="435">AckPwrUp</text>
+<rect class="blk" x="650" y="475" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="497">Strap</text>
+<rect class="blk" x="650" y="537" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="559">RomCheckDone</text>
+<rect class="blk" x="650" y="599" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="621">RomCheckGood</text>
+<rect class="blk" x="650" y="661" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="683">Active</text>
+<rect class="blk" x="650" y="723" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="745">DisClks</text>
+<path class="w" d="M735 73 L735 103" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="91">reset</text>
+<path class="w" d="M735 137 L735 165" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="156"><tspan font-weight="bold">req_pwrup</tspan> | reset_ongoing</text>
+<path class="w" d="M735 199 L735 227" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="218">clks_enabled</text>
+<path class="w" d="M735 261 L735 289" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="280">&amp;rst_lc_src_n</text>
+<path class="w" d="M735 323 L735 351" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="342">otp_done</text>
+<path class="w" d="M735 385 L735 413" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="404">lc_done</text>
+<path class="w" d="M735 447 L735 475" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="466">!<tspan font-weight="bold">req_pwrup</tspan> | reset_ongoing</text>
+<path class="w" d="M735 509 L735 537" marker-end="url(#ah)"/>
+<path class="w" d="M735 571 L735 599" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="590">rom_intg_chk_done</text>
+<path class="w" d="M735 633 L735 661" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="652">rom_intg_chk_good</text>
+<path class="w" d="M735 695 L735 723" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="714">reset_req | low_power_entry</text>
+<rect class="blk" x="510" y="837" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="595" y="859">FallThrough</text>
+<rect class="blk" x="510" y="907" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="595" y="929">NvmIdleChk</text>
+<rect class="blk" x="510" y="977" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="595" y="999">LowPowerPrep</text>
+<rect class="blk" x="510" y="1047" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="595" y="1069">ReqPwrDn</text>
+<rect class="blk" x="790" y="837" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="875" y="859">NvmShutDown</text>
+<rect class="blk" x="790" y="907" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="875" y="929">ResetPrep</text>
+<rect class="blk" x="790" y="977" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="875" y="999">ResetWait</text>
+<path class="w" d="M735 757.0 L735 771.0"/>
+<path class="w" d="M735 771 L595 771 L595 837" marker-end="url(#ah)"/>
+<path class="w" d="M735 771 L875 771 L875 837" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="603" y="795">clks_disabled &amp;</text>
+<text class="mono xs" xml:space="preserve" x="603" y="810">!reset_req</text>
+<text class="mono xs e" xml:space="preserve" x="867" y="795">clks_disabled &amp;</text>
+<text class="mono xs e" xml:space="preserve" x="867" y="810">reset_req |</text>
+<text class="mono xs e" xml:space="preserve" x="867" y="825">direct_rst_req</text>
+<path class="w" d="M595 871 L595 907" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="603" y="894">low_power_entry</text>
+<path class="w" d="M595 941 L595 977" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="603" y="956">otp_idle &amp; lc_idle</text>
+<text class="mono xs" xml:space="preserve" x="603" y="972">&amp; nvm_idle</text>
+<path class="w" d="M595 1011 L595 1047" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="603" y="1034">reset_valid</text>
+<path class="w" d="M875 871 L875 907" marker-end="url(#ah)"/>
+<path class="w" d="M875 941 L875 977" marker-end="url(#ah)"/>
+<path class="w" d="M510 854 L490 854 L490 562 L650 562" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="485" y="829" transform="rotate(-90 485 829)">!low_power_entry</text>
+<path class="w" d="M510 924 L470 924 L470 546 L650 546" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="465" y="899" transform="rotate(-90 465 899)">else</text>
+<path class="w" d="M510 1056 L450 1056 L450 128 L650 128" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="445" y="626" transform="rotate(-90 445 626)"><tspan font-weight="bold">ack_pwrdn</tspan></text>
+<path class="w" d="M960 994 L985 994 L985 120 L820 120" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="979" y="969" transform="rotate(-90 979 969)">reset_valid &amp; !slow_rst_req<tspan fill="#ff0000"> &amp; !ext_rst_pending</tspan></text>
+<rect class="blk" x="650" y="1167" width="170" height="34" fill="#6d9eeb" rx="17.0"/>
+<text class="mono s c" x="735" y="1189">Invalid</text>
+<text class="s c" x="735" y="1114">any state</text>
+<path class="w" d="M735 1122 L735 1167" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="743" y="1152">invalid encoding | <tspan font-weight="bold">fsm_invalid</tspan></text>
+<path class="hs" d="M285 422 L433 422 L433 112 L650 112" marker-end="url(#ah)"/>
+<text class="mono xs e" xml:space="preserve" x="397" y="417"><tspan font-weight="bold">req_pwrup</tspan></text>
+<path class="hs" d="M650 438 L285 438" marker-end="url(#ah)"/>
+<text class="mono xs e" xml:space="preserve" x="397" y="454"><tspan font-weight="bold">ack_pwrup</tspan></text>
+<path class="hs" d="M510 1072 L433 1072 L433 678 L285 678" marker-end="url(#ah)"/>
+<text class="mono xs e" xml:space="preserve" x="397" y="673"><tspan font-weight="bold">req_pwrdn</tspan></text>
+<path class="hs" d="M285 740 L417 740 L417 1103 L565 1103 L565 1081" marker-end="url(#ah)"/>
+<text class="mono xs e" xml:space="preserve" x="397" y="735"><tspan font-weight="bold">ack_pwrdn</tspan></text>
+<path class="hs" d="M285 1184 L650 1184" marker-end="url(#ah)"/>
+<text class="mono xs e" xml:space="preserve" x="397" y="1179"><tspan font-weight="bold">fsm_invalid</tspan></text>
+<rect class="blk" x="30" y="1234" width="150" height="30" fill="#fce5cd"/>
+<text class="s c" x="105" y="1255">aon 62.5 MHz</text>
+<text class="s" x="195" y="1255">slow clock</text>
+<rect class="blk" x="360" y="1234" width="150" height="30" fill="#6d9eeb"/>
+<text class="s c" x="435" y="1255">io 250 MHz</text>
+<text class="s" x="525" y="1255">power manager clock</text>
+<path class="hs" d="M30 1295.0 L90 1295.0" marker-end="url(#ah)"/>
+<text class="mono xs" xml:space="preserve" x="100" y="1299"><tspan font-weight="bold">bold</tspan>: handshake between the FSMs</text>
+<text class="mono xs" xml:space="preserve" x="30" y="1329"><tspan fill="#ff0000">red</tspan>: with the wait_for_external_reset parameter set</text>
+</svg>

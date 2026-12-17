@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1050 1312" width="1050" height="1312">
+<defs>
+<pattern id="g_main" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#c9daf8"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#6d9eeb"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_usb" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f4cccc"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_io_div4" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#d9ead3"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<pattern id="g_aon" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fce5cd"/><rect width="2.5" height="7" fill="#000000" fill-opacity="0.45"/></pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="10" refY="5"
+        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker>
+<style>
+  text { font-family: "Open Sans", "DejaVu Sans", Arial, sans-serif; font-size: 18px;
+         fill: #000000; }
+  .mono { font-family: "Inconsolata", "DejaVu Sans Mono", "Courier New", monospace; }
+  .b { font-weight: bold; }
+  .c { text-anchor: middle; }
+  .e { text-anchor: end; }
+  .s { font-size: 15px; }
+  .t { font-size: 21px; }
+  .red { fill: #ff0000; font-weight: bold; font-size: 21px; }
+  .halo { stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+  .top { fill: #efefef; stroke: #000000; stroke-width: 1; }
+  .dom { fill: #d9d9d9; stroke: #000000; stroke-width: 1; }
+  .blk, .chip { stroke: #000000; stroke-width: 1; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1; }
+  .grp { stroke: #5e35b1; stroke-width: 2; }
+  .w { stroke: #000000; stroke-width: 1; fill: none; }
+  .case { stroke: #000000; stroke-width: 6; fill: none; stroke-linejoin: round; }
+  .clk { stroke-width: 4; fill: none; stroke-linejoin: round; }
+  .head { stroke: #000000; stroke-width: 1; stroke-linejoin: miter; }
+</style>
+</defs>
+<rect x="0" y="0" width="1050" height="1312" fill="#ffffff"/>
+<defs><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5"
+  markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+</marker></defs>
+<style>.bus { stroke: #000000; stroke-width: 3.5; fill: none; }
+.xs { font-size: 13px; }</style>
+<rect class="top" x="10" y="105" width="1030" height="1017"/>
+<text class="mono b t" x="25" y="133">top_darjeeling</text>
+<rect class="dom" x="25" y="145" width="1000" height="567"/>
+<text class="mono b t" x="40" y="173">darjeeling_pd_aon</text>
+<text class="red" x="40" y="199">Always-On Power Domain</text>
+<rect class="dom" x="25" y="742" width="1000" height="365"/>
+<text class="mono b t" x="40" y="1091">darjeeling_pd_main</text>
+<rect class="blk" x="290" y="255" width="425" height="432" fill="#6d9eeb" rx="4"/>
+<text class="b t" x="305" y="283">Power Manager</text>
+<rect class="box" x="310" y="330" width="180" height="152" rx="3"/>
+<text class="b c t" x="400" y="403">CSRs</text>
+<text class="c xs mono" x="400" y="425">register file</text>
+<rect class="blk" x="495" y="330" width="200" height="152" fill="#fce5cd" rx="3"/>
+<text class="b c t" x="595" y="393">slow FSM</text>
+<text class="c xs mono" x="595" y="415">power, clamps, clocks,</text>
+<text class="c xs mono" x="595" y="434">wakeups, reset requests</text>
+<rect class="box" x="310" y="552" width="385" height="110" rx="3"/>
+<text class="b c t" x="502" y="594">fast FSM</text>
+<text class="c xs mono" x="502" y="616">resets, clocks, OTP, life cycle,</text>
+<text class="c xs mono" x="502" y="635">ROM check, CPU</text>
+<path class="bus" d="M310 355 L258 355" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs c" x="251" y="346">TL-UL</text>
+<path class="bus" d="M400 482 L400 552" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs" x="409" y="522">control, status</text>
+<path class="bus" d="M550 482 L550 552" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs" x="559" y="522">CDC</text>
+<rect class="box" x="40" y="330" width="160" height="152" rx="3"/>
+<text class="b c" x="120" y="403">Clock Manager</text>
+<text class="c s" x="120" y="425">secondary partition</text>
+<rect class="box" x="40" y="552" width="160" height="110" rx="3"/>
+<text class="b c" x="120" y="604">Reset Manager</text>
+<text class="c s" x="120" y="626">secondary partition</text>
+<path class="w" d="M535 330 L535 230 L120 230 L120 330" marker-end="url(#ah)"/>
+<text class="mono xs" x="130" y="224">main_pd_aon_clk_en</text>
+<path class="bus" d="M310 574 L245 574 L245 457 L200 457" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs e" x="237" y="516">pwr_clk</text>
+<path class="bus" d="M310 604 L200 604" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs e" x="284" y="594">pwr_rst</text>
+<path class="w" d="M200 648 L310 648" marker-end="url(#ah)"/>
+<text class="mono xs e" x="284" y="640">sw_rst_req</text>
+<rect class="box" x="860" y="15" width="115" height="70" rx="3"/>
+<text class="b c t" x="918" y="47">AST</text>
+<text class="c s" x="918" y="69">chip level</text>
+<path class="bus" d="M890 85 L890 340 L695 340" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
+<text class="mono xs c" x="787" y="332">pwr_ast</text>
+<rect class="box" x="860" y="370" width="115" height="48" rx="3"/>
+<text class="b c s" x="918" y="401">soc_proxy</text>
+<path class="w" d="M860 384 L695 384" marker-end="url(#ah)"/>
+<text class="mono xs c" x="787" y="379">wakeup</text>
+<path class="w" d="M860 402 L695 402" marker-end="url(#ah)"/>
+<text class="mono xs c" x="787" y="397">rstreq</text>
+<rect class="box" x="860" y="560" width="115" height="48" rx="3"/>
+<text class="b c s" x="918" y="591">aon_timer</text>
+<path class="w" d="M695 574 L860 574" marker-end="url(#ah)"/>
+<text class="mono xs c" x="787" y="569">low_power</text>
+<text class="mono xs c" x="787" y="427">wakeup</text>
+<path class="w" d="M975 592 L994 592 L994 450 L695 450" marker-end="url(#ah)"/>
+<text class="mono xs c" x="787" y="445">rstreq</text>
+<path class="w" d="M975 574 L985 574 L985 468 L695 468" marker-end="url(#ah)"/>
+<text class="mono xs c" x="787" y="463">wakeup</text>
+<rect class="box" x="45" y="977" width="63" height="60" rx="3"/>
+<text class="b c s" x="76" y="1014">gpio0</text>
+<rect class="box" x="116" y="977" width="63" height="60" rx="3"/>
+<text class="b c s" x="147" y="1014">rv_dm</text>
+<rect class="box" x="187" y="977" width="136" height="60" rx="3"/>
+<text class="b c s" x="255" y="1014">alert_handler</text>
+<rect class="box" x="331" y="977" width="73" height="60" rx="3"/>
+<text class="b c s" x="368" y="1014">lc_ctrl</text>
+<rect class="box" x="413" y="977" width="84" height="60" rx="3"/>
+<text class="b c s" x="455" y="1014">otp_ctrl</text>
+<rect class="box" x="505" y="977" width="115" height="60" rx="3"/>
+<text class="b c s" x="563" y="1014">rom_ctrl0/1</text>
+<rect class="box" x="628" y="977" width="126" height="60" rx="3"/>
+<text class="b c s" x="691" y="1014">soc_dbg_ctrl</text>
+<rect class="box" x="802" y="977" width="126" height="60" rx="3"/>
+<text class="b c s" x="865" y="1014">rv_core_ibex</text>
+<rect class="box" x="936" y="977" width="69" height="60" rx="3"/>
+<text class="b c s" x="970" y="1004">pinmux</text>
+<text class="c s" x="970" y="1026">primary</text>
+<path class="w" d="M76 890 L335 890"/>
+<path class="w" d="M335 662 L335 890"/>
+<path class="w" d="M76 890 L76 977" marker-end="url(#ah)"/>
+<path class="w" d="M134 890 L134 977" marker-end="url(#ah)"/>
+<text class="mono xs" x="326" y="794" transform="rotate(-90 326 794)">strap</text>
+<path class="w" d="M160 903 L365 903"/>
+<path class="w" d="M365 903 L365 662" marker-end="url(#ah)"/>
+<path class="w" d="M160 977 L160 903"/>
+<text class="mono xs" x="356" y="847" transform="rotate(-90 356 847)">ndmreset_req</text>
+<path class="bus" d="M255 916 L396 916"/>
+<path class="bus" d="M396 916 L396 662" marker-end="url(#ahb)"/>
+<path class="bus" d="M255 916 L255 977" marker-end="url(#ahb)"/>
+<path class="bus" d="M396 916 L396 662" marker-end="url(#ahb)"/>
+<text class="mono xs" x="387" y="779" transform="rotate(-90 387 779)">esc</text>
+<path class="bus" d="M355 929 L426 929"/>
+<path class="bus" d="M426 929 L426 662" marker-end="url(#ahb)"/>
+<path class="bus" d="M355 929 L355 977" marker-end="url(#ahb)"/>
+<path class="bus" d="M426 929 L426 662" marker-end="url(#ahb)"/>
+<text class="mono xs" x="417" y="802" transform="rotate(-90 417 802)">pwr_lc</text>
+<path class="w" d="M381 942 L457 942"/>
+<path class="w" d="M457 942 L457 662" marker-end="url(#ah)"/>
+<path class="w" d="M381 977 L381 942"/>
+<text class="mono xs" x="448" y="809" transform="rotate(-90 448 809)">lc_*_en</text>
+<path class="bus" d="M455 955 L487 955"/>
+<path class="bus" d="M487 955 L487 662" marker-end="url(#ahb)"/>
+<path class="bus" d="M455 955 L455 977" marker-end="url(#ahb)"/>
+<path class="bus" d="M487 955 L487 662" marker-end="url(#ahb)"/>
+<text class="mono xs" x="478" y="809" transform="rotate(-90 478 809)">pwr_otp</text>
+<path class="bus" d="M518 955 L678 955"/>
+<path class="bus" d="M518 955 L518 662" marker-end="url(#ahb)"/>
+<path class="bus" d="M563 977 L563 955"/>
+<path class="bus" d="M678 977 L678 955"/>
+<text class="mono xs" x="509" y="817" transform="rotate(-90 509 817)">rom_ctrl</text>
+<path class="bus" d="M548 942 L770 942"/>
+<path class="bus" d="M548 662 L548 942"/>
+<path class="bus" d="M704 942 L704 977" marker-end="url(#ahb)"/>
+<path class="bus" d="M770 942 L770 1142" marker-end="url(#ahb)"/>
+<text class="mono xs" x="539" y="840" transform="rotate(-90 539 840)">boot_status</text>
+<path class="w" d="M579 929 L786 929"/>
+<path class="w" d="M579 929 L579 662" marker-end="url(#ah)"/>
+<path class="w" d="M786 1142 L786 929"/>
+<text class="mono xs" x="570" y="840" transform="rotate(-90 570 840)">ext_rst_ack</text>
+<path class="w" d="M609 916 L852 916"/>
+<path class="w" d="M609 916 L609 662" marker-end="url(#ah)"/>
+<path class="w" d="M852 977 L852 916"/>
+<text class="mono xs" x="600" y="855" transform="rotate(-90 600 855)">core_sleeping</text>
+<path class="w" d="M640 903 L878 903"/>
+<path class="w" d="M640 662 L640 903"/>
+<path class="w" d="M878 903 L878 977" marker-end="url(#ah)"/>
+<text class="mono xs" x="631" y="817" transform="rotate(-90 631 817)">fetch_en</text>
+<path class="w" d="M670 890 L957 890"/>
+<path class="w" d="M670 662 L670 890"/>
+<path class="w" d="M957 890 L957 977" marker-end="url(#ah)"/>
+<text class="mono xs" x="661" y="824" transform="rotate(-90 661 824)">low_power</text>
+<path class="w" d="M983 977 L983 877 L1003 877 L1003 432 L695 432" marker-end="url(#ah)"/>
+<text class="mono xs" x="994" y="802" transform="rotate(-90 994 802)">wakeup</text>
+<rect class="box" x="702" y="1142" width="151" height="60" rx="3"/>
+<text class="b c s" x="778" y="1169">SoC</text>
+<text class="c s" x="778" y="1191">chip level</text>
+<path class="w" d="M20 1237 L80 1237" marker-end="url(#ah)"/>
+<text class="s" x="92" y="1243">signal</text>
+<path class="bus" d="M20 1273 L80 1273" marker-end="url(#ahb)"/>
+<text class="s" x="92" y="1279">bus: signal bundle</text>
+<rect class="blk" x="330" y="1223" width="140" height="28" fill="#fce5cd"/>
+<text class="c s" x="400" y="1243">aon 62.5 MHz</text>
+<rect class="blk" x="330" y="1259" width="140" height="28" fill="#6d9eeb"/>
+<text class="c s" x="400" y="1279">io 250 MHz</text>
+<text class="s" x="485" y="1243">slow clock</text>
+<text class="s" x="485" y="1279">power manager clock</text>
+</svg>
