@@ -73,61 +73,61 @@ bazel test --test_tag_filters=verilator --test_output=streamed //sw/device/tests
 You should expect to see something like:
 ```console
 Invoking test: sw/host/opentitantool/opentitantool --rcfile= --logging=info --interface=verilator --verilator-bin=hw/build.verilator_real/lowrisc_dv_top_earlgrey_chip_verilator_sim_0.1/sim-verilator/Vchip_sim_tb --verilator-rom=sw/device/lib/testing/test_rom/test_rom_sim_verilator.39.scr.vmem --verilator-otp=sw/device/tests/uart_smoketest_sim_verilator.otp.rram.vmem --verilator-nvm=sw/device/tests/uart_smoketest_sim_verilator.128.scr.vmem --exec=console --non-interactive --exit-success='PASS.*\n' --exit-failure='((FAIL|FAULT).*\n)|(BFV:[0-9a-f]{8})' no-op
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess] CWD: Ok("/home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main")
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess] Spawning verilator: "hw/build.verilator_real/lowrisc_dv_top_earlgrey_chip_verilator_sim_0.1/sim-verilator/Vchip_sim_tb" "--meminit=rom0,sw/device/lib/testing/test_rom/test_rom_sim_verilator.39.scr.vmem --meminit=rram,sw/device/tests/uart_smoketest_sim_verilator.128.scr.vmem --meminit=otp,sw/device/tests/uart_smoketest_sim_verilator.otp.rram.vmem"
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] Simulation of OpenTitan Earl Grey
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] =================================
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] Tracing can be toggled by sending SIGUSR1 to this process:
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ kill -USR1 19
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] JTAG: Virtual JTAG interface dmi0 is listening on port 44853. Use
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] OpenOCD and the following configuration to connect:
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]   interface remote_bitbang
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]   remote_bitbang_host localhost
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]   remote_bitbang_port 44853
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] USBDPI: Monitor output file created at /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/usb0.log. Works well with tail:
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ tail -f /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/usb0.log
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] SPI: Created /dev/pts/1 for spi0. Connect to it with any terminal program, e.g.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ screen /dev/pts/1
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] NOTE: a SPI transaction is run for every 4 characters entered.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] SPI: Monitor output file created at /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/spi0.log. Works well with tail:
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ tail -f /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/spi0.log
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] No UARTDPI_LOG_uart0 plusarg found.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] UART: Created /dev/pts/3 for uart0. Connect to it with any terminal program, e.g.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ screen /dev/pts/3
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] UART: Additionally writing all UART output to 'uart0.log'.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]                    0GPIO: creating gpiodpi
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] GPIO: FIFO pipes created at /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-read (read) and /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write (write) for 32-bit wide GPIO.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] GPIO: To measure the values of the pins as driven by the device, run
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ cat /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-read  # '0' low, '1' high, 'X' floating
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] GPIO: To drive the pins, run a command like
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ echo 'h09 l31' > /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write  # Pull the pin 9 high, and pin 31 low.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] $ echo 'wh10' > /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write  # Pull pin 10 high through a weak pull-up.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout] Simulation running, end by pressing CTRL-c.
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::subprocess::stdout]
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::transport] Verilator started with the following interfaces:
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::transport] gpio_read = /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-read
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::transport] gpio_write = /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::transport] uart = /dev/pts/3
-[2026-11-25T11:11:58Z INFO  ot_transport_verilator::transport] spi = /dev/pts/1
-[2026-11-25T11:11:58Z WARN  opentitanlib::app] Could not read UART parity to check it is None
-[2026-11-25T11:11:58Z INFO  opentitanlib::io::uart] set_flow_control to false
+[11:11:58 INFO  ot_transport_verilator::subprocess] CWD: Ok("/home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main")
+[11:11:58 INFO  ot_transport_verilator::subprocess] Spawning verilator: "hw/build.verilator_real/lowrisc_dv_top_earlgrey_chip_verilator_sim_0.1/sim-verilator/Vchip_sim_tb" "--meminit=rom0,sw/device/lib/testing/test_rom/test_rom_sim_verilator.39.scr.vmem --meminit=rram,sw/device/tests/uart_smoketest_sim_verilator.128.scr.vmem --meminit=otp,sw/device/tests/uart_smoketest_sim_verilator.otp.rram.vmem"
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] Simulation of OpenTitan Earl Grey
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] =================================
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] Tracing can be toggled by sending SIGUSR1 to this process:
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ kill -USR1 19
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] JTAG: Virtual JTAG interface dmi0 is listening on port 44853. Use
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] OpenOCD and the following configuration to connect:
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]   interface remote_bitbang
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]   remote_bitbang_host localhost
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]   remote_bitbang_port 44853
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] USBDPI: Monitor output file created at /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/usb0.log. Works well with tail:
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ tail -f /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/usb0.log
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] SPI: Created /dev/pts/1 for spi0. Connect to it with any terminal program, e.g.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ screen /dev/pts/1
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] NOTE: a SPI transaction is run for every 4 characters entered.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] SPI: Monitor output file created at /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/spi0.log. Works well with tail:
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ tail -f /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/spi0.log
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] No UARTDPI_LOG_uart0 plusarg found.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] UART: Created /dev/pts/3 for uart0. Connect to it with any terminal program, e.g.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ screen /dev/pts/3
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] UART: Additionally writing all UART output to 'uart0.log'.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]                    0GPIO: creating gpiodpi
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] GPIO: FIFO pipes created at /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-read (read) and /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write (write) for 32-bit wide GPIO.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] GPIO: To measure the values of the pins as driven by the device, run
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ cat /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-read  # '0' low, '1' high, 'X' floating
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] GPIO: To drive the pins, run a command like
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ echo 'h09 l31' > /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write  # Pull the pin 9 high, and pin 31 low.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] $ echo 'wh10' > /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write  # Pull pin 10 high through a weak pull-up.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout] Simulation running, end by pressing CTRL-c.
+[11:11:58 INFO  ot_transport_verilator::subprocess::stdout]
+[11:11:58 INFO  ot_transport_verilator::transport] Verilator started with the following interfaces:
+[11:11:58 INFO  ot_transport_verilator::transport] gpio_read = /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-read
+[11:11:58 INFO  ot_transport_verilator::transport] gpio_write = /home/user/.cache/bazel/_bazel_user/072ba2a143b6e3d9b08d2b2f9fd7d7b8/sandbox/linux-sandbox/698/execroot/_main/bazel-out/k8-fastbuild-ST-1df456420242/bin/sw/device/tests/uart_smoketest_sim_verilator.bash.runfiles/_main/gpio0-write
+[11:11:58 INFO  ot_transport_verilator::transport] uart = /dev/pts/3
+[11:11:58 INFO  ot_transport_verilator::transport] spi = /dev/pts/1
+[11:11:58 WARN  opentitanlib::app] Could not read UART parity to check it is None
+[11:11:58 INFO  opentitanlib::io::uart] set_flow_control to false
 I00001 test_rom.c:221] kBuildInfo: scm_revision=54697461
 I00002 test_rom.c:271] Test ROM complete, jumping to NVM (addr: 30000480)!
 I00001 ottf_main.c:175] Running sw/device/tests/uart_smoketest.c
 I00002 ottf_main.c:182] Enabling OTTF alert catcher
 I00003 ottf_main.c:114] Finished sw/device/tests/uart_smoketest.c
 I00004 status.c:37] PASS!
-[2026-11-25T11:12:34Z INFO  opentitantool_bin::command::console] ExitSuccess("PASS!\r\n")
-[2026-11-25T11:12:34Z INFO  opentitantool_bin] Command result: success.
+[11:12:34 INFO  opentitantool_bin::command::console] ExitSuccess("PASS!\r\n")
+[11:12:34 INFO  opentitantool_bin] Command result: success.
 ```
 
 Building the simulated model with Verilator - and rebuilding it when hardware changes - is the longest-running step of this process.
