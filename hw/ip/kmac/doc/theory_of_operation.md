@@ -25,10 +25,12 @@ It is expected that the software writes the encoded output length at the end of 
 For hashing operations triggered by an IP through the application interface, the encoded output length is appended inside the AppIntf module in the KMAC HWIP.
 
 There are two ways for a key to be supplied to the KMAC core.
-One way is the sideload interface that is connected to the key manager.
-The other is to pass the key in two shares with registers ([`KEY_SHARE0`](registers.md#key_share0) and [`KEY_SHARE1`](registers.md#key_share1)).
+One way is to let software pass the key in two shares to the [`KEY_SHARE0`](registers.md#key_share0) and [`KEY_SHARE1`](registers.md#key_share1) registers and configure the effective key length via the [`KEY_LEN`](registers.md#key_len) register.
 
-The software can set [`CFG_SHADOWED.sideload`](registers.md#cfg_shadowed) to use the sideloaded key for the SW and app-initiated KMAC operations.
+The other way is use the key sideload interface that is connected to the key manager.
+This interface is always active for hardware application interfaces.
+To use this interface for software initiated KMAC operations, software can set the [`CFG_SHADOWED.sideload`](registers.md#cfg_shadowed) bit to 1.
+When using the key sideload interface, the key length is fixed to 256 bits (see `kmac_pkg::AppKeyW`) irrespective of the value of the [`KEY_LEN`](registers.md#key_len) register.
 The key manager always provides the sideloaded key in two-share masked form regardless of the compile-time Verilog parameter `EnMasking`.
 If `EnMasking` is false, the KMAC converts the shared key to the unmasked form before the key is used.
 

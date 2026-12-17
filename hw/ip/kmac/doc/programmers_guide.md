@@ -27,6 +27,7 @@ The software can XOR the unmasked secret key with entropy.
 The XORed value is a share and the entropy used is the other share.
 
 Alternatively, the software can set [`CFG_SHADOWED.sideload`](registers.md#cfg_shadowed) to use the key provided by the key manager.
+When using the key sideload interface, the key length is fixed to 256 bits (see `kmac_pkg::AppKeyW`) irrespective of the value of the [`KEY_LEN`](registers.md#key_len) register.
 While the key manager runs an advance or generate operation with KMAC as its KDF engine, it forwards its internal key on the sideload interface.
 During that time the sideloaded key is unusable for software, and a software-initiated KMAC operation with the sideloaded key fails with a `KeyNotValid` error (see [Error Handling](#error-handling)).
 This also happens if the key manager operation starts while the KMAC operation is ongoing.
