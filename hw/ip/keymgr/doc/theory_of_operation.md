@@ -8,7 +8,8 @@ In the diagram, the red boxes represent the working state and the associated int
 
 In OpenTitan, the derivation method selected is [KMAC](../../kmac/README.md).
 Each valid operation involves a KMAC invocation using the key manager internal key and other HW / SW supplied inputs as data.
-While KMAC can generate outputs of arbitrary length, this design fixes the size to 256b.
+In theory, KMAC can generate outputs of arbitrary length, however this design uses a specific variant with 256-bit security strength, 384-bit digest size, and 256-bit key input.
+The internal key, the software output and the AES and KMAC sideload keys use the lower 256 bits of the digest while the OTBN sideload key uses the full 384 bits.
 
 Effectively, the key manager behavior is divided into 3 classes of functions
 *  Key manager state advancement
