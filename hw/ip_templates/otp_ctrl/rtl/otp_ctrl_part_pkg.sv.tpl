@@ -215,7 +215,13 @@ package otp_ctrl_part_pkg;
     logic valid, unused;
     unused = 1'b0;
     valid = 1'b1;
+<% part_end = 0 %>\
 % for part in otp_mmap["partitions"]:
+  % if part["offset"] > part_end:
+    // Unallocated space
+    unused ^= ^part_buf_data[${part["offset"] - 1}:${part_end}];
+  % endif
+<% part_end = part["offset"] + part["size"] %>\
     // ${part["name"]}
 <%
   part_name_camel = Name.to_camel_case(part["name"])
@@ -244,7 +250,13 @@ package otp_ctrl_part_pkg;
     // interface to the keymgr remains stable. The type contains
     // a superset of all options, so we have to initialize it to '0 here.
     otp_keymgr_key = '0;
+<% part_end = 0 %>\
 % for part in otp_mmap["partitions"]:
+  % if part["offset"] > part_end:
+    // Unallocated space
+    unused ^= ^part_buf_data[${part["offset"] - 1}:${part_end}];
+  % endif
+<% part_end = part["offset"] + part["size"] %>\
     // ${part["name"]}
 <%
   part_name_camel = Name.to_camel_case(part["name"])

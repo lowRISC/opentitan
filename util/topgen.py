@@ -896,6 +896,18 @@ def _get_otp_ctrl_params(top: ConfigT,
         rev_partitions = otp_mmap["partitions"][::-1]
         offset = int(rev_partitions[0]["offset"]) + int(rev_partitions[0]["size"])
         for part in rev_partitions:
+            # The partition alignment can leave a gap between two partitions.
+            gap = offset - part["offset"] - part["size"]
+            if gap:
+                part_inv_data.append({
+                    "size": gap * 8,
+                    "items": [{
+                        "comment": "unallocated space",
+                        "size": gap * 8,
+                        "inv_default": 0
+                    }]
+                })
+                offset -= gap
             part_data = {
                 "size": part["size"] * 8,
                 "items": []

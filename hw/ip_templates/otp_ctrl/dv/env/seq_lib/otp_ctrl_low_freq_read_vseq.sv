@@ -37,6 +37,9 @@ class otp_ctrl_low_freq_read_vseq extends otp_ctrl_base_vseq;
       // A reset from the caller, as in stress_all_with_rand_reset, ends the sequence
       if (is_in_reset()) return;
 
+      // Skip the gaps between partitions.
+      if (is_unallocated(dai_addr)) continue;
+
       // Digests and Zeroize markers are not scrambled.
       if (!is_digest(dai_addr) && !touches_zeroize_marker(dai_addr)) begin
         // If read memory is in secret partitions, descramble the backdoor write data.

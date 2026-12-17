@@ -37,6 +37,13 @@ def _validate_otp(otp: Dict):
     otp["size"] = otp["depth"] * otp["width"]
     otp["addr_width"] = ceil(log2(check_int(otp["depth"])))
     otp["byte_addr_width"] = ceil(log2(otp["size"]))
+    # Alignment of the partition offsets in bytes. By default, partitions are only aligned to the
+    # scrambling block size.
+    otp.setdefault("part_align", str(SCRAMBLE_BLOCK_WIDTH))
+    otp["part_align"] = check_int(otp["part_align"])
+    if otp["part_align"] <= 0 or otp["part_align"] % SCRAMBLE_BLOCK_WIDTH:
+        raise RuntimeError("part_align must be a multiple of "
+                           f"{SCRAMBLE_BLOCK_WIDTH} bytes")
 
 
 def _validate_scrambling(scr: Dict, generate_fresh_keys: bool):
@@ -72,13 +79,18 @@ def _validate_scrambling(scr: Dict, generate_fresh_keys: bool):
     scr["num_digests"] = len(scr["digests"])
 
 
+# round the offset up to the next multiple of the alignment
+def _align(offset: int, align: int) -> int:
+    return ceil(offset / align) * align
+
+
 # if remaining number of bytes are not perfectly aligned, truncate
-def _avail_blocks(size: int) -> int:
-    return int(size / SCRAMBLE_BLOCK_WIDTH)
+def _avail_blocks(size: int, align: int) -> int:
+    return size // align
 
 
 # distribute number of blocks among partitions
-def _dist_blocks(num_blocks: int, parts: List):
+def _dist_blocks(num_blocks: int, parts: List, align: int):
     num_parts = len(parts)
 
     if not num_parts:
@@ -86,7 +98,7 @@ def _dist_blocks(num_blocks: int, parts: List):
 
     # Very slow looping
     for i in range(num_blocks):
-        parts[i % num_parts]['size'] += SCRAMBLE_BLOCK_WIDTH
+        parts[i % num_parts]['size'] += align
 
 
 # distribute unused otp bits
@@ -94,13 +106,14 @@ def _dist_unused(config: Dict, allocated: int):
 
     # determine how many aligned blocks are left
     # unaligned bits are not used
-    leftover_blocks = _avail_blocks(config['otp']['size'] - allocated)
+    leftover_blocks = _avail_blocks(config['otp']['size'] - allocated,
+                                    config['otp']['part_align'])
 
     # sponge partitions are partitions that will accept leftover allocation
     sponge_parts = [part for part in config['partitions'] if part['absorb']]
 
     # spread out the blocks
-    _dist_blocks(leftover_blocks, sponge_parts)
+    _dist_blocks(leftover_blocks, sponge_parts, config['otp']['part_align'])
 
 
 # return aligned partition size
@@ -311,7 +324,8 @@ def _validate_mmap(config: Dict, generate_fresh_keys: bool) -> Dict:
     allocated = 0
     for k, part in enumerate(config["partitions"]):
         _validate_part(part, key_names, k == (len(config["partitions"]) - 1), generate_fresh_keys)
-        allocated += part['size']
+        # Account for the gap that aligns the offset of this partition.
+        allocated = _align(allocated, config['otp']['part_align']) + part['size']
 
     # distribute unallocated bits
     _dist_unused(config, allocated)
@@ -325,10 +339,9 @@ def _validate_mmap(config: Dict, generate_fresh_keys: bool) -> Dict:
             raise RuntimeError('Partition name {} is not unique'.format(
                 part['name']))
 
+        # This can leave a gap after the previous partition. Gaps do not belong to any partition.
+        offset = _align(offset, config['otp']['part_align'])
         part['offset'] = offset
-        if check_int(part['offset']) % SCRAMBLE_BLOCK_WIDTH:
-            raise RuntimeError(f"Partition {part['name']} offset must be "
-                               f"{SCRAMBLE_BLOCK_WIDTH * 8}-bit aligned")
 
         log.info("Partition {} at offset {} size {}".format(
             part["name"], part["offset"], part["size"]))

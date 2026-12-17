@@ -16,6 +16,7 @@
         size: 2256
         addr_width: 11
         byte_addr_width: 12
+        part_align: 8
       }
       scrambling:
       {

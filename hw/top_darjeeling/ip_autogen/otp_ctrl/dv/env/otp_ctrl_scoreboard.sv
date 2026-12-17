@@ -737,8 +737,8 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
             sw_read_lock = `gmv(ral.rom_patch_read_lock) == 0;
           end
 
-          // LC partition cannot be access via DAI
-          if (part_idx == LifeCycleIdx) begin
+          // LC partition and gaps between partitions cannot be accessed via DAI
+          if (part_idx == LifeCycleIdx || is_unallocated(dai_addr)) begin
             predict_err(OtpDaiErrIdx, otp_partition_e'(0), OtpAccessError);
             if (item.a_data == DaiRead) predict_rdata(is_secret(dai_addr), 0, 0);
           end else begin
