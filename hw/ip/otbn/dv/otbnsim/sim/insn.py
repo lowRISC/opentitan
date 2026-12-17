@@ -521,7 +521,10 @@ class WFI(OTBNInsn):
             state.stop_at_end_of_cycle(ErrBits.ILLEGAL_INSN)
             return None
 
-        # Stall until RESUME command is seen.
+        # Stall until RESUME command is seen. In the RTL, STATUS shows the pause
+        # one cycle after the wfi starts.
+        if not state.wfi_auto_resume:
+            yield None
         state.enter_wfi_pause()
         while not state.wfi_should_resume():
             yield None

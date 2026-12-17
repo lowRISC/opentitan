@@ -145,7 +145,8 @@ module otbn_idle_checker
   //    (NoStartKeyRotationWhenLocked_A)
   //
   //  - We should only have a key request in flight if we are either running (as tracked by
-  //    start/done) or LOCKED (OnlyKeyRotationWhenRunningOrLocked_A)
+  //    start/done) or LOCKED. If OTBN locks while it is paused, the key request starts a cycle
+  //    before the secure wipe (OnlyKeyRotationWhenRunningOrLocked_A)
   //
   //  - If STATUS has value LOCKED and no secure wipe is running, we should not think OTBN is
   //    running (NotRunningWhenLocked_A).
@@ -173,7 +174,7 @@ module otbn_idle_checker
           (status_q_i == otbn_pkg::StatusLocked) |=> !$rose(keys_busy))
 
   `ASSERT(OnlyKeyRotationWhenRunningOrLocked_A,
-          keys_busy |-> (running_q || (status_q_i == otbn_pkg::StatusLocked)))
+          keys_busy |-> (running_q || was_paused_q || (status_q_i == otbn_pkg::StatusLocked)))
 
   `ASSERT(NotRunningWhenLocked_A,
           (status_q_i == otbn_pkg::StatusLocked && !busy_secure_wipe) |->

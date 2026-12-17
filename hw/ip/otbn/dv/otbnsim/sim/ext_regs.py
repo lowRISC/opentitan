@@ -358,9 +358,12 @@ class OTBNExtRegs:
             self.regs['INSN_CNT'].commit()
 
     def abort(self) -> None:
-        for reg in self.regs.values():
-            reg.abort()
-        self._dirty = 0
+        # STATUS shows the operational state, so aborting an instruction does
+        # not drop its updates.
+        for name, reg in self.regs.items():
+            if name != 'STATUS':
+                reg.abort()
+        self._dirty = 2
 
     def rnd_request(self) -> None:
         if self._rnd_req.request():
