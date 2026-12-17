@@ -228,42 +228,21 @@ class OTBNSim:
             self.state.ext_regs.write('STATUS', Status.LOCKED, True)
             is_locked = True
 
-        # If we are IDLE and get an RMA request, we want to start a secure
-        # wipe, which will eventually put us into the LOCKED state.
+        # An RMA request locks OTBN. If the initial secure wipe is running, it
+        # finishes with a single round first. Otherwise the internal state was
+        # already wiped at the end of the last execution, so OTBN locks
+        # immediately.
         if self.state.rma_req == LcTx.ON and not is_locked:
-            self.state.ext_regs.write('STATUS', Status.LOCKED, True)
-            self.state.set_fsm_state(FsmState.PRE_WIPE)
-            self.state.lock_after_wipe = True
-            self.state.wipe_rounds_done = 0
-
-        if self.state.init_sec_wipe_is_running() and not is_locked:
-            # Wait for the URND seed. If there is some genuine state to wipe
-            # (because self.state.has_state_to_wipe is true), then we switch to
-            # WIPING, setting lock_after_wipe to true if the FSM state is
-            # currently LOCKED.
-            #
-            # As a special case, there might be an RMA request and this might
-            # be just after reset. In that case, we don't need to worry about
-            # wiping state (because the entropy complex might not have been set
-            # up yet, we might not even be able to seed URND). In that case, we
-            # jump straight to the LOCKED state.
-            if self.state.wsrs.URND.reseed_done:
-                # If URND finishes, it's probably the seed for a secure wipe.
-                # But there's an extra possibility: we might have seen an RMA
-                # request before any instructions get run. In that case, the
-                # rma_req flag will be high and the has_state_to_wipe flag will
-                # be low. Jump straight to the LOCKED state and skip the WIPING
-                # state (since there is nothing that needs wiping anyway).
-                start_of_time_rma = (self.state.rma_req == LcTx.ON and
-                                     not self.state.has_state_to_wipe)
-                if start_of_time_rma:
-                    self.state.complete_init_sec_wipe()
-                    self.state.set_fsm_state(FsmState.LOCKED)
-                    self.state.ext_regs.write('STATUS', Status.LOCKED, True)
-                else:
-                    self.state.set_fsm_state(FsmState.WIPING)
-                    if is_locked:
-                        self.state.lock_after_wipe = True
+            if self.state.init_sec_wipe_is_running():
+                self.state.set_fsm_state(FsmState.PRE_WIPE)
+                self.state.lock_after_wipe = True
+            else:
+                self.state.ext_regs.write('STATUS', Status.LOCKED, True)
+                self.state.set_fsm_state(FsmState.LOCKED)
+        elif (self.state.init_sec_wipe_is_running() and not is_locked and
+              self.state.wsrs.URND.reseed_done):
+            # The URND seed has arrived, so start the initial secure wipe.
+            self.state.set_fsm_state(FsmState.WIPING)
 
         changes = self.state.changes()
         self.state.commit(sim_stalled=True)
@@ -271,6 +250,8 @@ class OTBNSim:
 
     def _step_ext_wipe(self, verbose: bool) -> StepRes:
         '''Step the simulation DMEM/IMEM wipe operation'''
+        if self.state.rma_req == LcTx.ON:
+            self.state.pending_halt = True
         self.state.stop_if_pending_halt()
         changes = self.state.changes()
         self.state.commit(sim_stalled=True)
@@ -407,20 +388,6 @@ class OTBNSim:
 
     def _step_pre_wipe(self, verbose: bool) -> StepRes:
         '''Step the simulation when waiting for a URND seed for wipe'''
-
-        # This is a bit of a hack to model a bug in the design where the STATUS
-        # register has a value of 0xff for a single cycle before it becomes
-        # BUSY_SEC_WIPE_INT.
-        #
-        # This happens when responding to an RMA request in _step_idle. If we
-        # update the register to be BUSY_SEC_WIPE_INT on each cycle (and the
-        # first one we are here in particular!), we will get analogous
-        # behaviour.
-        #
-        # TODO(#23903): Fix the bug in the design then drop this code (and
-        # change the STATUS value in _step_idle from LOCKED to
-        # BUSY_SEC_WIPE_INT).
-        self.state.ext_regs.write('STATUS', Status.BUSY_SEC_WIPE_INT, True)
 
         # If we get an RMA request before we've managed to run any rounds of
         # wiping then we are waiting for our first URND seed. The entropy
