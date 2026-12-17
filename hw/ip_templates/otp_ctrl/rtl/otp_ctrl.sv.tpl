@@ -1231,6 +1231,15 @@ end
   /////////////////////////
 
   logic [$bits(RndCnstPartInvDefault)/8-1:0][7:0] part_buf_data;
+<% part_end = 0 %>\
+% for part in otp_mmap["partitions"]:
+  % if part["offset"] > part_end:
+
+  // Unallocated space in front of the ${part["name"]} partition.
+  assign part_buf_data[${part["offset"] - 1}:${part_end}] = '0;
+  % endif
+<% part_end = part["offset"] + part["size"] %>\
+% endfor
 
   for (genvar k = 0; k < NumPart; k ++) begin : gen_partitions
     ////////////////////////////////////////////////////////////////////////////////////////////////

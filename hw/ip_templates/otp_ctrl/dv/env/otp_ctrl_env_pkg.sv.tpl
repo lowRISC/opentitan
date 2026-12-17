@@ -208,6 +208,14 @@ package otp_ctrl_env_pkg;
     return index;
   endfunction
 
+  // Return true if the address does not belong to any partition. The partition alignment can leave
+  // gaps between the partitions. For such an address, get_part_index returns the partition in front
+  // of the gap.
+  function automatic bit is_unallocated(bit [TL_DW-1:0] addr);
+    int part_index = get_part_index(addr);
+    return addr >= PartInfo[part_index].offset + PartInfo[part_index].size;
+  endfunction
+
   function automatic bit is_secret(bit [TL_DW-1:0] addr);
     int part_index = get_part_index(addr);
     return PartInfo[part_index].secret;

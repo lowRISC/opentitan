@@ -20,8 +20,12 @@ class otp_ctrl_partition_walk_vseq extends otp_ctrl_base_vseq;
 
       `uvm_info(`gfn, $sformatf("writing dai addr %0h", dai_addr), UVM_HIGH)
 
+      // Accesses to gaps between partitions are rejected with an access error.
+      if (is_unallocated(dai_addr)) begin
+        check_unallocated_addr(dai_addr);
+
       // granularity of 64 bits
-      if (is_secret(dai_addr) || is_digest(dai_addr)) begin
+      end else if (is_secret(dai_addr) || is_digest(dai_addr)) begin
         if (addr % 2) continue;
         // DAI writes to a hw digest or a Zeroize marker throw an access error, thus they are not
         // valid operations.
@@ -51,6 +55,20 @@ class otp_ctrl_partition_walk_vseq extends otp_ctrl_base_vseq;
         end
       end
     end
+  endtask
+
+  // Check that a DAI write and a DAI read to an address outside of all partitions are rejected.
+  virtual task check_unallocated_addr(bit [TL_DW-1:0] addr);
+    bit [TL_DW-1:0] rdata0, rdata1;
+    is_valid_dai_op = 0;
+    dai_wr(addr, $urandom());
+    if (is_in_reset()) return;
+    csr_rd_check(.ptr(ral.err_code[DaiIdx].err_code), .compare_value(OtpAccessError));
+    dai_rd(addr, rdata0, rdata1);
+    if (is_in_reset()) return;
+    csr_rd_check(.ptr(ral.err_code[DaiIdx].err_code), .compare_value(OtpAccessError));
+    `DV_CHECK_EQ(rdata0, 0)
+    is_valid_dai_op = 1;
   endtask
 
 endclass
