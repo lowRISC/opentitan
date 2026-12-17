@@ -219,10 +219,10 @@
       partition: "secondary",
       desc:    '''
         Secondary partition: from the power manager. Gates the copy of the clock from the always-on
-        source for the primary partition. The power manager closes the gate before the Main power
-        domain is clamped. It opens the gate once the domain's power is good, before the clamp
-        releases. The clock therefore does not glitch at the clamp. See the pwrmgr interface
-        definition for more details of main_pd_aon_clk_en_o.
+        source for the primary partition. The power manager closes the gate one slow clock cycle
+        before the Main power domain is clamped, and only when the domain powers down. It opens the
+        gate one cycle after the clamp releases. The clock therefore does not glitch at the clamp.
+        See the pwrmgr interface definition for more details of main_pd_aon_clk_en_o.
       '''
     },
     // Intra-IP signalling between the partitions. Each direction has a req end in the partition

@@ -115,7 +115,8 @@ ${"##"} Integration
 - Partitions: a top places the primary partition in the power domain given by `domain` on the clock manager's entry in its modules, and the secondary partition in the one given by `domain_secondary`.
   topgen connects the two partitions through `intraip_s2p` and `intraip_p2s`, see [Signals Between the Partitions](doc/interfaces.md#signals-between-the-partitions).
 - Power manager: it drives `main_pd_aon_clk_en`, which gates the copy of the clock from the always-on source for the primary partition.
-  It opens the gate before it releases the clamp of the Main power domain, and closes the gate no later than the clamp asserts.
+  It closes the gate one cycle before the clamp of the Main power domain asserts, and only when the domain powers down.
+  It opens the gate one cycle after it releases the clamp.
 - Scan: the scan mode enters the secondary partition only, and passes through it unchanged to the primary partition, in `intraip_s2p`.
 % if documented:
 - Deep sleep: the primary partition takes its resets from the Main variant of `por` and `life cycle`, so its CSRs return to their reset values during deep sleep, including [`RECOV_ERR_CODE`](doc/registers.md#recov_err_code) and [`FATAL_ERR_CODE`](doc/registers.md#fatal_err_code).

@@ -66,10 +66,11 @@ module clkmgr_part_secondary
   // own port for it, for the clock measurement.
   // This gate controls the always-on clock of the primary partition. The clock runs only while the
   // power domain of the primary partition has power and its isolation is off. The power manager
-  // opens the gate before it releases the clamp, and closes the gate before the clamp asserts. Thus
-  // the gate is open while any clock or reset of that domain is active. The slow FSM's terminal
-  // state is the one exception. There the gate closes in the same cycle as the clamp. The enable
-  // changes on this clock. Thus the primary partition and its modules see a continuous clock.
+  // opens the gate one cycle after it releases the clamp, and closes the gate one cycle before the
+  // clamp asserts. Thus the gate is open while any clock or reset of that domain is active. The
+  // slow FSM's terminal state is the one exception. There the gate closes in the same cycle as the
+  // clamp. The enable changes on this clock. Thus the primary partition and its modules see a
+  // continuous clock.
   // In scan mode the gate is open, so the scan flow controls this clock.
   // Declared as size 1 packed array to avoid FPV warning.
   prim_mubi_pkg::mubi4_t [0:0] aon_main_pd_scanmode;
