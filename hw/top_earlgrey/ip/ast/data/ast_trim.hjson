@@ -172,9 +172,11 @@
   //                rnd_uint32() to each register and takes no `value` or
   //                `otp`.
   //   window:      index in `windows`.
-  //   addr:        register address behind the bridge, or CSR offset.
+  //   addr:        register address behind the bridge, or CSR offset, word
+  //                aligned and at most 0x3fc, also with the increments of
+  //                `count` and `repeat`.
   //   count:       number of registers, `addr_stride` bytes apart (default 1,
-  //                at most 255; `addr_stride` at most 255).
+  //                at most 255). bridge_poll reads one register.
   //   value:       value written or expected; default when `otp` is not used.
   //   mask:        bits compared by the expect, poll and shadowed write ops:
   //                all bits (default) or a mask within bits [15:0].

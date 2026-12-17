@@ -121,13 +121,14 @@ rom_error_t ast_trim_apply(void);
  * One op of a register sequence, see `ast_seq_run()`.
  *
  * The sequences of a top are generated from its configuration map into
- * `AST_SEQ_APPLY_OPS` and `AST_SEQ_CHECK_OPS`. An entry is 16 bytes with no
+ * `AST_SEQ_APPLY_OPS` and `AST_SEQ_CHECK_OPS`. An entry is 12 bytes with no
  * padding and no misaligned member.
  */
 typedef struct ast_seq_op {
   /**
-   * `AST_SEQ_OP_*` in the bits of `AST_SEQ_OP_MASK`, and the index of the bus
-   * window from bit `AST_SEQ_WINDOW_SHIFT`.
+   * `AST_SEQ_OP_*` in the bits of `AST_SEQ_OP_MASK`, optionally ORed with
+   * `AST_SEQ_OP_MASKED`, and the index of the bus window from bit
+   * `AST_SEQ_WINDOW_SHIFT`.
    */
   uint8_t op;
   /**
@@ -136,8 +137,8 @@ typedef struct ast_seq_op {
    */
   uint8_t flags;
   /**
-   * Number of registers, `addr_stride` bytes apart; for a repeat op, the
-   * number of repetitions.
+   * Number of registers, `arg` words apart; for a repeat op, the number of
+   * repetitions.
    */
   uint8_t count;
   /** Width of the OTP value in bits, 0 to use `value`. */
@@ -149,22 +150,22 @@ typedef struct ast_seq_op {
    */
   uint16_t otp_bit;
   /**
-   * Register address behind the bridge, or CSR offset in the window. For a
-   * repeat op, the increment of the addresses in each repetition.
+   * Register address behind the bridge, or CSR offset in the window, in
+   * 32-bit words. For a repeat op, the increment of the addresses in each
+   * repetition, in words.
    */
-  uint16_t addr;
-  /** Address increment from one register to the next. */
-  uint8_t addr_stride;
+  uint8_t addr;
   /**
-   * Poll timeout of a bridge read in units of `AST_SEQ_POLL_UNIT_CYCLES`; 0
-   * reads once.
+   * With `count` > 1, the address increment from one register to the next,
+   * in words. For a bridge read op with `count` 1, the poll timeout in units
+   * of `AST_SEQ_POLL_UNIT_CYCLES`; 0 reads once.
    */
-  uint8_t poll;
-  /** Bits compared by the read ops; 0 compares all 32 bits. */
-  uint16_t mask;
+  uint8_t arg;
   /**
-   * Value written or expected, when no OTP value is used. For a repeat op,
-   * the number of ops that follow it and are repeated.
+   * Value written or expected, when no OTP value is used. With
+   * `AST_SEQ_OP_MASKED`, bits [31:16] hold the bits compared by a read op
+   * and bits [15:0] the value; otherwise all 32 bits are compared. For a
+   * repeat op, the number of ops that follow it and are repeated.
    */
   uint32_t value;
 } ast_seq_op_t;

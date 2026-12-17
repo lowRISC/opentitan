@@ -489,6 +489,27 @@ class AstSeqTest : public AstTest {
     return group << AST_SEQ_GROUP_SHIFT;
   }
 
+  /**
+   * Builds an op from byte addresses, a byte address increment, a poll
+   * timeout and a read mask (0 compares all bits), as in the map.
+   */
+  static constexpr ast_seq_op_t Op(uint8_t op, uint8_t flags, uint8_t count,
+                                   uint8_t otp_width, uint16_t otp_bit,
+                                   uint16_t addr, uint16_t addr_stride,
+                                   uint8_t poll, uint16_t mask,
+                                   uint32_t value) {
+    return ast_seq_op_t{
+        static_cast<uint8_t>(op | (mask != 0 ? AST_SEQ_OP_MASKED : 0)),
+        flags,
+        count,
+        otp_width,
+        otp_bit,
+        static_cast<uint8_t>(addr / 4),
+        static_cast<uint8_t>(count > 1 ? addr_stride / 4 : poll),
+        mask != 0 ? static_cast<uint32_t>(mask) << 16 | value : value,
+    };
+  }
+
   /** Expects the read of the group valid word, as given. */
   void ExpectValidWord(uint32_t word) {
     EXPECT_CALL(otp_,
@@ -569,7 +590,7 @@ constexpr ast_seq_op_t kGeneratedApplyOps[] = {AST_SEQ_APPLY_OPS};
 constexpr ast_seq_op_t kGeneratedCheckOps[] = {AST_SEQ_CHECK_OPS};
 static_assert(ARRAYSIZE(kGeneratedApplyOps) == AST_SEQ_APPLY_COUNT, "");
 static_assert(ARRAYSIZE(kGeneratedCheckOps) == AST_SEQ_CHECK_COUNT, "");
-static_assert(sizeof(ast_seq_op_t) == 16, "ast_seq_op_t must not be padded");
+static_assert(sizeof(ast_seq_op_t) == 12, "ast_seq_op_t must not be padded");
 
 TEST_F(AstSeqTest, EmptySequence) {
   ExpectValidMask(0);
@@ -581,8 +602,8 @@ TEST_F(AstSeqTest, SequenceNotEnabled) {
   // op is run, whatever the other settings of the SKU word. The SKU word is
   // read twice before the sequence is skipped.
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0, 0,
-       0, 0x5},
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0,
+         0, 0, 0x5),
   };
   for (uint32_t enable : {static_cast<uint32_t>(kMultiBitBool4False), 0u}) {
     EXPECT_CALL(otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_RESERVED_OFFSET +
@@ -599,8 +620,8 @@ TEST_F(AstSeqTest, SequenceSkipRereadMismatch) {
   // example because the first read was glitched to 0, the hardened check
   // stops instead of skipping the sequence.
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0, 0,
-       0, 0x5},
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0,
+         0, 0, 0x5),
   };
   EXPECT_DEATH(
       {
@@ -616,8 +637,8 @@ TEST_F(AstSeqTest, SequenceEnableInvalid) {
   // Any other value of the enable field, for example kMultiBitBool4True with
   // one bit flipped, is an error and no op is run.
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0, 0,
-       0, 0x5},
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x44, 0,
+         0, 0, 0x5),
   };
   for (uint32_t enable : {0x7u, 0x4u, 0xfu}) {
     ExpectSkuWord(enable << AST_SEQ_ENABLE_SHIFT);
@@ -630,8 +651,8 @@ TEST_F(AstSeqTest, BridgeWriteFixedValue) {
   ExpectValidMask(0);
   ExpectBridgeWrite(kBase1, 0x44, 0x5);
 
-  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0,
-                  0x44, 0, 0, 0, 0x5}}),
+  EXPECT_EQ(Run({Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0,
+                    0, 0x44, 0, 0, 0, 0x5)}),
             kErrorOk);
 }
 
@@ -646,8 +667,8 @@ TEST_F(AstSeqTest, BridgeWriteRandom) {
   EXPECT_CALL(rnd_, Uint32()).WillOnce(Return(0x9abcdef0));
   ExpectBridgeWrite(kBase1, 0x20, 0x9abcdef0);
 
-  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE_RANDOM | kWin1, AST_SEQ_GROUP_NONE, 3,
-                  0, 0, 0x18, 4, 0, 0, 0}}),
+  EXPECT_EQ(Run({Op(AST_SEQ_OP_BRIDGE_WRITE_RANDOM | kWin1, AST_SEQ_GROUP_NONE,
+                    3, 0, 0, 0x18, 4, 0, 0, 0)}),
             kErrorOk);
 }
 
@@ -662,17 +683,17 @@ TEST_F(AstSeqTest, BridgeWriteOtpValues) {
   ExpectOtpWord(3, 0x0000cccc);
   ExpectBridgeWrite(kBase0, 0x68, 0xcccc);
 
-  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE,
-                  AST_SEQ_GROUP_REQUIRE | AST_SEQ_NONZERO | Group(3), 3, 16, 64,
-                  0x60, 4, 0, 0, 0}}),
+  EXPECT_EQ(Run({Op(AST_SEQ_OP_BRIDGE_WRITE,
+                    AST_SEQ_GROUP_REQUIRE | AST_SEQ_NONZERO | Group(3), 3, 16,
+                    64, 0x60, 4, 0, 0, 0)}),
             kErrorOk);
 }
 
 TEST_F(AstSeqTest, RequiredGroupNotValid) {
   ExpectValidMask(0);
 
-  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE, AST_SEQ_GROUP_REQUIRE | Group(3), 3,
-                  16, 64, 0x60, 4, 0, 0, 0}}),
+  EXPECT_EQ(Run({Op(AST_SEQ_OP_BRIDGE_WRITE, AST_SEQ_GROUP_REQUIRE | Group(3),
+                    3, 16, 64, 0x60, 4, 0, 0, 0)}),
             kErrorAstSeqOtp);
 }
 
@@ -685,17 +706,17 @@ TEST_F(AstSeqTest, ZeroValueRejected) {
   ExpectBridgeWrite(kBase0, 0x60, 0xaaaa);
   ExpectOtpWord(2, 0x0000aaaa);
 
-  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE,
-                  AST_SEQ_GROUP_REQUIRE | AST_SEQ_NONZERO | Group(3), 3, 16, 64,
-                  0x60, 4, 0, 0, 0}}),
+  EXPECT_EQ(Run({Op(AST_SEQ_OP_BRIDGE_WRITE,
+                    AST_SEQ_GROUP_REQUIRE | AST_SEQ_NONZERO | Group(3), 3, 16,
+                    64, 0x60, 4, 0, 0, 0)}),
             kErrorAstSeqOtp);
 }
 
 TEST_F(AstSeqTest, SelectDefaultAndOtp) {
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1,
-       AST_SEQ_GROUP_SELECT | AST_SEQ_NONZERO | Group(23), 1, 8, 37 * 32 + 16,
-       0x144, 0, 0, 0, 1},
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1,
+         AST_SEQ_GROUP_SELECT | AST_SEQ_NONZERO | Group(23), 1, 8, 37 * 32 + 16,
+         0x144, 0, 0, 0, 1),
   };
   {
     // Group not valid: the default value.
@@ -723,10 +744,10 @@ TEST_F(AstSeqTest, SelectDefaultAndOtp) {
 
 TEST_F(AstSeqTest, IfGroup) {
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_IF | Group(23), 1, 0, 0,
-       0x04, 0, 0, 0, 0x2},
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x08, 0, 0,
-       0, 0x1},
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_IF | Group(23), 1, 0, 0,
+         0x04, 0, 0, 0, 0x2),
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x08, 0,
+         0, 0, 0x1),
   };
   {
     testing::InSequence seq;
@@ -747,16 +768,16 @@ TEST_F(AstSeqTest, Repeat) {
   // Two repetitions, 0x100 bytes and 16 OTP bits apart, of a fixed write, an
   // OTP write and a write that only runs with group 23.
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_REPEAT, AST_SEQ_GROUP_NONE, 2, 0, 16, 0x100, 0, 0, 0, 3},
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x08, 0, 0,
-       0, 0x1},
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1,
-       AST_SEQ_GROUP_SELECT | AST_SEQ_NONZERO | Group(23), 1, 8, 37 * 32, 0x44,
-       0, 0, 0, 1},
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_IF | Group(23), 1, 0, 0,
-       0x04, 0, 0, 0, 0x2},
-      {AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x24, 0, 0,
-       0, 0x6},
+      Op(AST_SEQ_OP_REPEAT, AST_SEQ_GROUP_NONE, 2, 0, 16, 0x100, 0, 0, 0, 3),
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x08, 0,
+         0, 0, 0x1),
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1,
+         AST_SEQ_GROUP_SELECT | AST_SEQ_NONZERO | Group(23), 1, 8, 37 * 32,
+         0x44, 0, 0, 0, 1),
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_IF | Group(23), 1, 0, 0,
+         0x04, 0, 0, 0, 0x2),
+      Op(AST_SEQ_OP_BRIDGE_WRITE | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x24, 0,
+         0, 0, 0x6),
   };
   testing::InSequence seq;
   ExpectValidMask(1u << 23);
@@ -784,8 +805,8 @@ TEST_F(AstSeqTest, BridgeError) {
   EXPECT_ABS_READ32(kBase0 + AST_SEQ_BRIDGE_STATUS_OFFSET,
                     AST_SEQ_BRIDGE_STATUS_ERR_MASK);
 
-  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_WRITE, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x10, 0,
-                  0, 0, 0x1}}),
+  EXPECT_EQ(Run({Op(AST_SEQ_OP_BRIDGE_WRITE, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x10,
+                    0, 0, 0, 0x1)}),
             kErrorAstSeqBridge);
 }
 
@@ -797,15 +818,15 @@ TEST_F(AstSeqTest, BridgeTimeout) {
   EXPECT_ABS_READ32(kBase0 + AST_SEQ_BRIDGE_INTR_STATE_OFFSET, 0);
   EXPECT_CSR_READ(CSR_REG_MCYCLE, AST_SEQ_BRIDGE_TIMEOUT_CYCLES);
 
-  EXPECT_EQ(Run({{AST_SEQ_OP_BRIDGE_READ, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x10, 0,
-                  0, 0, 0}}),
+  EXPECT_EQ(Run({Op(AST_SEQ_OP_BRIDGE_READ, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x10,
+                    0, 0, 0, 0)}),
             kErrorAstSeqBridge);
 }
 
 TEST_F(AstSeqTest, BridgeReadOnce) {
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_READ, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x04, 0, 0, 0x7,
-       0x0},
+      Op(AST_SEQ_OP_BRIDGE_READ, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x04, 0, 0, 0x7,
+         0x0),
   };
   {
     // Bits outside the mask are ignored.
@@ -827,8 +848,8 @@ TEST_F(AstSeqTest, BridgeReadOnce) {
 TEST_F(AstSeqTest, BridgeReadAllBits) {
   // A mask of 0 compares all 32 bits.
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_READ | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x00, 0, 0,
-       0, 0x00020000},
+      Op(AST_SEQ_OP_BRIDGE_READ | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x00, 0,
+         0, 0, 0x00020000),
   };
   testing::InSequence seq;
   ExpectValidMask(0);
@@ -837,10 +858,25 @@ TEST_F(AstSeqTest, BridgeReadAllBits) {
   EXPECT_EQ(Run(ops), kErrorAstSeqCheck);
 }
 
+TEST_F(AstSeqTest, BridgeReadSeveralRegisters) {
+  // With several registers, `arg` is the address increment and not a poll
+  // timeout: a mismatch is not read again.
+  const std::vector<ast_seq_op_t> ops = {
+      Op(AST_SEQ_OP_BRIDGE_READ, AST_SEQ_GROUP_NONE, 2, 0, 0, 0x10, 0x98, 0, 0,
+         0),
+  };
+  testing::InSequence seq;
+  ExpectValidMask(0);
+  ExpectBridgeRead(kBase0, 0x10, 0, 0);
+  ExpectBridgeRead(kBase0, 0xa8, 0, 1);
+  EXPECT_CSR_READ(CSR_REG_MCYCLE, 0);
+  EXPECT_EQ(Run(ops), kErrorAstSeqCheck);
+}
+
 TEST_F(AstSeqTest, BridgePoll) {
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_BRIDGE_READ, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x08, 0, 10, 0x7,
-       0x7},
+      Op(AST_SEQ_OP_BRIDGE_READ, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x08, 0, 10, 0x7,
+         0x7),
   };
   constexpr uint32_t kTimeout = 10 * AST_SEQ_POLL_UNIT_CYCLES;
   {
@@ -864,8 +900,8 @@ TEST_F(AstSeqTest, BridgePoll) {
 
 TEST_F(AstSeqTest, CsrRead) {
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_CSR_READ | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x30, 0, 0,
-       0x13, 0x0},
+      Op(AST_SEQ_OP_CSR_READ | kWin1, AST_SEQ_GROUP_NONE, 1, 0, 0, 0x30, 0, 0,
+         0x13, 0x0),
   };
   {
     ExpectValidMask(0);
@@ -881,8 +917,8 @@ TEST_F(AstSeqTest, CsrRead) {
 
 TEST_F(AstSeqTest, CsrWriteShadowed) {
   const std::vector<ast_seq_op_t> ops = {
-      {AST_SEQ_OP_CSR_WRITE_SHADOWED | kWin1, AST_SEQ_GROUP_NONE, 2, 0, 0, 0x34,
-       4, 0, 0, 0x1},
+      Op(AST_SEQ_OP_CSR_WRITE_SHADOWED | kWin1, AST_SEQ_GROUP_NONE, 2, 0, 0,
+         0x34, 4, 0, 0, 0x1),
   };
   {
     testing::InSequence seq;
@@ -926,7 +962,7 @@ TEST_F(AstSeqTest, GeneratedApplySequence) {
     if ((ops[i].op & AST_SEQ_OP_MASK) == AST_SEQ_OP_REPEAT) {
       body = ops[i].value;
       reps = ops[i].count;
-      addr_step = ops[i].addr;
+      addr_step = ops[i].addr;  // In words.
       bit_step = ops[i].otp_bit;
       ++i;
     }
@@ -940,8 +976,7 @@ TEST_F(AstSeqTest, GeneratedApplySequence) {
           uint32_t value = (bit + 1) & (UINT32_MAX >> (32 - op.otp_width));
           ExpectOtpWord(bit / 32, value << (bit % 32));
           ExpectBridgeWrite(bases_[op.op >> AST_SEQ_WINDOW_SHIFT],
-                            op.addr + r * addr_step + k * op.addr_stride,
-                            value);
+                            (op.addr + r * addr_step + k * op.arg) * 4, value);
         }
       }
     }

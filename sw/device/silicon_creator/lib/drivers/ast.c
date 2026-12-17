@@ -51,7 +51,12 @@ static_assert(AST_TRIM_MAX_OTP_WORD < kAstCfgWords,
 #error "AST map extends past REGA37 but has no register for the final write"
 #endif
 
-// `ast_seq_step()` tells the op kinds apart by their order.
+// `ast_seq_step()` tells the op kinds apart by their order, and finds the
+// read mask with `AST_SEQ_OP_MASKED`.
+static_assert(AST_SEQ_OP_REPEAT <= AST_SEQ_OP_MASK &&
+                  (AST_SEQ_OP_MASKED & AST_SEQ_OP_MASK) == 0 &&
+                  AST_SEQ_OP_MASKED < (1 << AST_SEQ_WINDOW_SHIFT),
+              "Unexpected encoding of the AST sequence op field");
 static_assert(AST_SEQ_OP_BRIDGE_WRITE_RANDOM < AST_SEQ_OP_BRIDGE_WRITE &&
                   AST_SEQ_OP_BRIDGE_WRITE < AST_SEQ_OP_BRIDGE_READ &&
                   AST_SEQ_OP_BRIDGE_READ < AST_SEQ_OP_CSR_READ &&
@@ -522,7 +527,7 @@ static rom_error_t ast_seq_bridge_xfer(uint32_t base, uint32_t ctrl,
  * @param bases Base address of each bus window.
  * @param valid_mask Group valid word.
  * @param k Register index in the op, below `op->count`.
- * @param addr_off Address increment of the current repetition.
+ * @param addr_off Address increment of the current repetition, in words.
  * @param bit_off OTP bit position increment of the current repetition.
  * @return `kErrorOk`, `kErrorAstSeqOtp`, `kErrorAstSeqBridge` or
  * `kErrorAstSeqCheck`.
@@ -533,13 +538,21 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
                                 uint32_t addr_off, uint32_t bit_off) {
   uint32_t kind = op->op & AST_SEQ_OP_MASK;
   uint32_t base = bases[op->op >> AST_SEQ_WINDOW_SHIFT];
-  uint32_t addr = op->addr + addr_off + k * op->addr_stride;
+  uint32_t addr = (op->addr + addr_off + k * op->arg) << 2;
   uint32_t mode = op->flags & AST_SEQ_GROUP_MODE_MASK;
   bool group_valid =
       bitfield_bit32_read(valid_mask, op->flags >> AST_SEQ_GROUP_SHIFT);
 
-  // The value: fixed, or from OTP as selected by the group mode.
+  // The bits that a read op compares: the upper half of `value` for a masked
+  // op, else all 32 bits.
   uint32_t value = op->value;
+  uint32_t mask = UINT32_MAX;
+  if ((op->op & AST_SEQ_OP_MASKED) != 0) {
+    mask = value >> 16;
+    value &= 0xffff;
+  }
+
+  // The value: fixed, or from OTP as selected by the group mode.
   if (op->otp_width != 0 && (mode != AST_SEQ_GROUP_SELECT || group_valid)) {
     if (mode == AST_SEQ_GROUP_REQUIRE && !group_valid) {
       return kErrorAstSeqOtp;
@@ -560,8 +573,6 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
     HARDENED_CHECK_NE(value, 0);
   }
 
-  // Read ops compare under the mask; a mask of 0 compares all 32 bits.
-  uint32_t mask = op->mask != 0 ? op->mask : UINT32_MAX;
   uint32_t got;
   if (kind >= AST_SEQ_OP_CSR_READ) {
     if (kind == AST_SEQ_OP_CSR_WRITE_SHADOWED) {
@@ -584,6 +595,8 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
     bool write = kind <= AST_SEQ_OP_BRIDGE_WRITE;
     uint32_t ctrl =
         write ? AST_SEQ_BRIDGE_CTRL_WRITE : AST_SEQ_BRIDGE_CTRL_READ;
+    // `arg` is the poll timeout of a read of one register.
+    uint32_t poll = op->count == 1 ? op->arg : 0;
     uint32_t start;
     uint32_t now;
     CSR_READ(CSR_REG_MCYCLE, &start);
@@ -596,7 +609,7 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
         break;
       }
       CSR_READ(CSR_REG_MCYCLE, &now);
-      if (now - start >= op->poll * (uint32_t)AST_SEQ_POLL_UNIT_CYCLES) {
+      if (now - start >= poll * (uint32_t)AST_SEQ_POLL_UNIT_CYCLES) {
         break;
       }
     }
@@ -617,7 +630,7 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
  * @param count Number of ops.
  * @param bases Base address of each bus window.
  * @param valid_mask Group valid word.
- * @param addr_off Address increment of the current repetition.
+ * @param addr_off Address increment of the current repetition, in words.
  * @param bit_off OTP bit position increment of the current repetition.
  * @return `kErrorOk`, or the error of the first op that fails.
  */

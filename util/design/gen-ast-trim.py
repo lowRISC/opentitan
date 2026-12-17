@@ -67,10 +67,11 @@ SEQ_MODES = {
 SEQ_KEYS = {"op", "window", "addr", "count", "addr_stride", "value", "mask",
             "poll_us", "if_group", "otp"}
 SEQ_OTP_KEYS = {"word", "lsb", "width", "group", "mode", "nonzero"}
-# Field sizes of ast_seq_op_t.
+# Field sizes of ast_seq_op_t. Addresses and address increments are stored
+# in 32-bit words in 8 bits.
 MAX_SEQ_WINDOWS = 16
 MAX_SEQ_COUNT = 255
-MAX_SEQ_STRIDE = 255
+MAX_SEQ_ADDR = 0x3fc
 MAX_SEQ_POLL_UNITS = 255
 MAX_U16 = 0xffff
 # Poll timeouts are stored in units of this many microseconds.
@@ -189,9 +190,10 @@ FINAL_WRITE_TPL = """
 
 SEQ_TPL = """
 // Register sequences run by ast_seq_run(). An op entry is
-// {{op, flags, count, otp_width, otp_bit, addr, addr_stride, poll, mask,
-//  value}}, see ast_seq_op_t.
-#define AST_SEQ_OP_MASK 0xf
+// {{op, flags, count, otp_width, otp_bit, addr, arg, value}}, see
+// ast_seq_op_t.
+#define AST_SEQ_OP_MASK 0x7
+#define AST_SEQ_OP_MASKED 0x8
 #define AST_SEQ_WINDOW_SHIFT 4
 #define AST_SEQ_OP_BRIDGE_WRITE_RANDOM 0x1
 #define AST_SEQ_OP_BRIDGE_WRITE 0x2
@@ -298,10 +300,13 @@ def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
         raise MapError(f"{where}: addresses must be word aligned")
     if count > 1 and stride == 0:
         raise MapError(f"{where}: count > 1 needs an addr_stride")
-    if stride > MAX_SEQ_STRIDE:
-        raise MapError(f"{where}: addr_stride must be <= {MAX_SEQ_STRIDE}")
+    if count == 1:
+        # The stride of a single register is not used and not stored.
+        stride = 0
+    if stride > MAX_SEQ_ADDR:
+        raise MapError(f"{where}: addr_stride must be <= {hex(MAX_SEQ_ADDR)}")
     last = addr + (reps - 1) * rep_addr + (count - 1) * stride
-    if last > MAX_U16:
+    if last > MAX_SEQ_ADDR:
         raise MapError(f"{where}: address out of range")
     if name == "bridge_write_random":
         for key in ("value", "otp"):
@@ -318,9 +323,16 @@ def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
     if (name not in ("bridge_write", "bridge_write_random") and
             "otp" not in op and value & ~mask):
         raise MapError(f"{where}: value outside mask")
+    # A masked op holds the mask and the value in the two halves of `value`.
+    if mask != 0xffffffff and value > MAX_U16:
+        raise MapError(f"{where}: the value of a masked op must fit in "
+                       "16 bits")
 
     poll = 0
     if name == "bridge_poll":
+        # The poll timeout is stored in place of the address increment.
+        if count != 1:
+            raise MapError(f"{where}: bridge_poll reads one register")
         poll_us = _num(op.get("poll_us", 0), f"{where}.poll_us")
         if poll_us < 1 or poll_us % SEQ_POLL_UNIT_US:
             raise MapError(f"{where}: poll_us must be a positive multiple of "
@@ -377,14 +389,16 @@ def _seq_entry(op: dict, where: str, ctx: _SeqCtx, reps: int = 1,
         flags.append(f"({group} << AST_SEQ_GROUP_SHIFT)")
 
     op_field = SEQ_OPS[name]
+    if mask != 0xffffffff:
+        op_field += " | AST_SEQ_OP_MASKED"
+        value |= mask << 16
     if window:
         op_field += f" | ({window} << AST_SEQ_WINDOW_SHIFT)"
     return ("  {{{op}, {flags}, {count}, {otp_width}, {otp_bit}, {addr}, "
-            "{stride}, {poll}, {mask}, {value}}},").format(
+            "{arg}, {value}}},").format(
                 op=op_field, flags=" | ".join(flags), count=count,
-                otp_width=otp_width, otp_bit=otp_bit, addr=hex(addr),
-                stride=hex(stride), poll=poll,
-                mask=hex(0 if mask == 0xffffffff else mask), value=hex(value))
+                otp_width=otp_width, otp_bit=otp_bit, addr=hex(addr // 4),
+                arg=hex(poll if poll else stride // 4), value=hex(value))
 
 
 def _seq_ops(items: list, where: str, ctx: _SeqCtx) -> tuple:
@@ -403,14 +417,14 @@ def _seq_ops(items: list, where: str, ctx: _SeqCtx) -> tuple:
         rep_addr = _num(rep.get("addr_stride", 0), f"{w}.repeat.addr_stride")
         rep_bit = _num(rep.get("otp_bit_stride", 0),
                        f"{w}.repeat.otp_bit_stride")
-        if rep_addr % 4 or rep_addr > MAX_U16 or rep_bit > MAX_U16:
+        if rep_addr % 4 or rep_addr > MAX_SEQ_ADDR or rep_bit > MAX_U16:
             raise MapError(f"{w}: repeat strides out of range")
         body = item["ops"]
         if not body or any("repeat" in b for b in body):
             raise MapError(f"{w}: a repeat block needs ops and cannot nest")
         entries.append(("  {{AST_SEQ_OP_REPEAT, AST_SEQ_GROUP_NONE, {reps}, 0, "
-                        "{bit}, {addr}, 0x0, 0, 0x0, {n}}},").format(
-                            reps=reps, bit=rep_bit, addr=hex(rep_addr),
+                        "{bit}, {addr}, 0x0, {n}}},").format(
+                            reps=reps, bit=rep_bit, addr=hex(rep_addr // 4),
                             n=hex(len(body))))
         for k, op in enumerate(body):
             entries.append(_seq_entry(op, f"{w}.ops[{k}]", ctx, reps,
