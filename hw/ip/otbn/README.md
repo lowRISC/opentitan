@@ -1233,14 +1233,7 @@ The full secure wipe mechanism is split into three parts:
 - [Internal state secure wipe](./doc/theory_of_operation.md#internal-state-secure-wipe)
 
 A secure wipe is performed automatically in certain situations, or can be requested manually by the host software.
-The full secure wipe is automatically initiated as a local reaction to a fatal error.
-In addition, it can be triggered by the [Life Cycle Controller](../lc_ctrl/README.md) before RMA entry using the `lc_rma_req/ack` interface.
-In both cases OTBN enters the locked state afterwards and needs to be reset.
-A secure wipe of only the internal state is performed after reset, whenever an OTBN operation is complete, and after a recoverable error.
-Finally, host software can manually trigger the data memory and instruction memory secure wipe operations by issuing an appropriate
-[command](./doc/theory_of_operation.md#operations-and-commands).
-
-Refer to the [Secure Wipe](./doc/theory_of_operation.md#secure-wipe) section for implementation details.
+Refer to the [Secure Wipe](./doc/theory_of_operation.md#secure-wipe) section for details.
 
 ## Instruction Counter
 

@@ -37,7 +37,7 @@ A host processor can check the current state by reading the [`STATUS`](registers
 The underlying memories used to implement the IMEM and DMEM may not grant all access requests (see [Memory Scrambling](#memory-scrambling) for details).
 A request won't be granted if new scrambling keys have been requested for the memory that aren't yet available.
 Functionally it should be impossible for either OTBN or a host processor to make a memory request whilst new scrambling keys are unavailable.
-OTBN is in the busy state whilst keys are requested so OTBN will not execute any programs and a host processor access will generated an `ILLEGAL_BUS_ACCESS` fatal error.
+OTBN is in the busy or locked state whilst keys are requested so OTBN will not execute any programs and a host processor access will get a dummy response, generating an `ILLEGAL_BUS_ACCESS` fatal error unless OTBN is locked.
 Should a request not be granted due to a fault, a `BAD_INTERNAL_STATE` fatal error will be raised.
 
 Although the DMEM is 32kiB, only the first 16kiB (at addresses `0x0` to `0x3fff`) is visible through the register interface.
@@ -246,12 +246,14 @@ The current operational state is reflected in the [`STATUS`](registers.md#status
 - If OTBN is busy, the [`STATUS`](registers.md#status) register is set to one of the values starting with `BUSY_`.
 - If OTBN gets paused by a {{#otbn-insn-ref WFI}} instruction, the [`STATUS`](registers.md#status) register is set to `PAUSED`.
 - If OTBN is locked, the [`STATUS`](registers.md#status) register is set to `LOCKED`.
+  See [Reaction to Fatal Errors](#reaction-to-fatal-errors) for what happens before OTBN is locked.
 
 OTBN transitions into the busy state as result of host software [issuing a command](#operations-and-commands); OTBN is then said to perform an operation.
 OTBN transitions out of the busy state whenever the operation has completed or the execution gets paused.
 In the [`STATUS`](registers.md#status) register the different `BUSY_*` values represent the operation that is currently being performed.
 
 A transition out of the busy state or entering the `PAUSED` state is signaled by the `done` interrupt ([`INTR_STATE.done`](registers.md#intr_state)).
+No `done` interrupt is raised at the end of the initial secure wipe after reset, or when OTBN locks while no operation is in progress.
 
 When paused, issuing a `RESUME` command makes the OTBN continue with the next instruction.
 
@@ -319,7 +321,7 @@ The following actions are taken when OTBN detects a recoverable error:
    - A [secure wipe of internal state](#internal-state-secure-wipe) is performed.
    - The [`ERR_BITS`](registers.md#err_bits) register is set to a non-zero value that describes the error.
    - The current operation is marked as complete by setting [`INTR_STATE.done`](registers.md#intr_state).
-   - The [`STATUS`](registers.md#status) register is set to `IDLE`.
+   - OTBN returns to the idle operational state.
 2. A [recoverable alert](#alerts) is raised.
 
 The host software can start another operation on OTBN after a recoverable error was detected.
@@ -331,12 +333,19 @@ Fatal errors can occur at any time, even when an OTBN operation isn't in progres
 
 The following actions are taken when OTBN detects a fatal error:
 
-1. If OTBN [is not idle](#operational-states), a [secure wipe of the data memory](#data-memory-dmem-secure-wipe) and a [secure wipe of the instruction memory](#instruction-memory-imem-secure-wipe) are initiated.
-2. If OTBN [is not idle](#operational-states), then the currently running operation is terminated, similarly to how an operation ends after an {{#otbn-insn-ref ECALL}} instruction [is executed](#software-execution):
-   - No more instructions are fetched or executed.
-   - A [secure wipe of internal state](#internal-state-secure-wipe) is performed.
-   - The [`ERR_BITS`](registers.md#err_bits) register is set to a non-zero value that describes the error.
-   - The current operation is marked as complete by setting [`INTR_STATE.done`](registers.md#intr_state), except during the initial secure wipe after reset.
+1. A [secure wipe of the data memory](#data-memory-dmem-secure-wipe) and a [secure wipe of the instruction memory](#instruction-memory-imem-secure-wipe) are initiated.
+2. The next actions depend on the [operational state](#operational-states) of OTBN:
+   - Init: The initial secure wipe of the internal state finishes before OTBN locks.
+     [`INTR_STATE.done`](registers.md#intr_state) is not set and [`ERR_BITS`](registers.md#err_bits) does not change.
+   - Idle: OTBN locks without wiping the internal state.
+     [`INTR_STATE.done`](registers.md#intr_state) is not set and [`ERR_BITS`](registers.md#err_bits) does not change.
+   - Busy executing software or paused: No more instructions are fetched or executed.
+     A [secure wipe of internal state](#internal-state-secure-wipe) is performed, or finished if it is already running, during which the [`STATUS`](registers.md#status) register is set to `BUSY_SEC_WIPE_INT`.
+     Once OTBN is locked, [`ERR_BITS`](registers.md#err_bits) is set to a non-zero value that describes the error and the execution is marked as complete by setting [`INTR_STATE.done`](registers.md#intr_state).
+     If the execution has not started yet after accepting an `EXECUTE` command, OTBN locks without wiping the internal state, as no instruction has been executed.
+   - Busy wiping the data or instruction memory: OTBN locks without wiping the internal state.
+     The operation is marked as complete by setting [`INTR_STATE.done`](registers.md#intr_state) and [`ERR_BITS`](registers.md#err_bits) does not change.
+   - Locked: OTBN stays locked until it is reset and no further secure wipes are initiated.
 3. The [`STATUS`](registers.md#status) register is set to `LOCKED`.
 4. A [fatal alert](#alerts) is raised.
 
@@ -482,11 +491,14 @@ Write attempts while OTBN is running are ignored.
 OTBN receives and reacts to escalation signals from the [life cycle controller](../../lc_ctrl/doc/theory_of_operation.md#security-escalation).
 An incoming life cycle escalation is a fatal error of type `lifecycle_escalation` and treated as described in the section [Fatal Errors](#reaction-to-fatal-errors).
 
+An RMA request is handled like a fatal error, except that no alert is raised and [`ERR_BITS`](registers.md#err_bits) does not indicate an error.
+OTBN acknowledges an RMA request once it is locked and its internal state is wiped.
+
 ### Idle
 
-OTBN exposes a single-bit `idle_o` signal, intended to be used by the clock manager to clock-gate the block when it is not in use.
+OTBN exposes an `idle_o` signal of type `prim_mubi_pkg::mubi4_t`, intended to be used by the clock manager to clock-gate the block when it is not in use.
 This signal is in the same clock domain as `clk_i`.
-The `idle_o` signal is high when OTBN [is idle](#operational-states), and low otherwise.
+The `idle_o` signal is `MuBi4True` when OTBN [is idle](#operational-states), or when it is locked and no new memory scrambling key is pending, and `MuBi4False` otherwise.
 
 ### Data Integrity Protection
 
@@ -565,13 +577,13 @@ this code is not re-computed within the memory block.
 Before being stored in SRAM, the data word with the attached Integrity Protection Code, as well as the address are scrambled according to the [memory scrambling algorithm](#memory-scrambling).
 The scrambling is reversed on a read.
 
-The ephemeral memory scrambling key and the nonce are provided by the OTP block.
-They are set once when OTBN block is reset, and changed whenever a [secure wipe](#data-memory-dmem-secure-wipe) of the data memory is performed.
+After reset, the DMEM scrambling key and the nonce have fixed default values.
+New values are requested from the OTP block whenever a [secure wipe](#data-memory-dmem-secure-wipe) of the data memory is performed.
 For example, see earlgrey's [OTP block](../../../top_earlgrey/ip_autogen/otp_ctrl/doc/theory_of_operation.md#scrambling-key-derivation).
 
 The Integrity Protection Code is checked on every memory read, even though the code remains attached to the data.
 A further check must be performed when the data is consumed.
-Detected integrity violations in the data memory raise a fatal `dmem_error`.
+Detected integrity violations in the data memory raise a fatal `DMEM_INTG_VIOLATION` error.
 
 #### Instruction Memory (IMEM) Integrity Protection
 
@@ -581,12 +593,12 @@ this code is not re-computed within the memory block.
 Before being stored in SRAM, the instruction word with the attached Integrity Protection Code, as well as the address are scrambled according to the [memory scrambling algorithm](#memory-scrambling).
 The scrambling is reversed on a read.
 
-The ephemeral memory scrambling key and the nonce are provided by the OTP block (for example, see earlgrey's [scrambling specification](../../../top_earlgrey/ip_autogen/otp_ctrl/doc/theory_of_operation.md#scrambling-key-derivation)).
-They are set once when OTBN block is reset, and changed whenever a [secure wipe](#instruction-memory-imem-secure-wipe) of the instruction memory is performed.
+After reset, the IMEM scrambling key and the nonce have fixed default values.
+New values are requested from the OTP block (for example, see earlgrey's [scrambling specification](../../../top_earlgrey/ip_autogen/otp_ctrl/doc/theory_of_operation.md#scrambling-key-derivation)) whenever a [secure wipe](#instruction-memory-imem-secure-wipe) of the instruction memory is performed.
 
 The Integrity Protection Code is checked on every memory read, even though the code remains attached to the data.
 A further check must be performed when the data is consumed.
-Detected integrity violations in the data memory raise a fatal `imem_error`.
+Detected integrity violations in the instruction memory raise a fatal `IMEM_INTG_VIOLATION` error.
 
 ### Memory Load Integrity
 
@@ -629,11 +641,15 @@ The three forms of secure wipe can be triggered in different ways.
 
 A secure wipe of either the instruction or the data memory can be triggered from host software by issuing a `SEC_WIPE_DMEM` or `SEC_WIPE_IMEM` [command](#operations-and-commands).
 
-A secure wipe of instruction memory, data memory, and all internal state is performed automatically when handling a [fatal error](#reaction-to-fatal-errors).
-In addition, it can be triggered by the [Life Cycle Controller](../../lc_ctrl/README.md) before RMA entry using the `lc_rma_req/ack` interface.
-In both cases OTBN enters the locked state afterwards and needs to be reset.
+Both memories are also wiped automatically whenever OTBN locks.
 
-A secure wipe of the internal state only is triggered automatically after reset and when OTBN [ends the software execution](#software-execution), either successfully, or unsuccessfully due to a [recoverable error](#reaction-to-recoverable-errors).
+A secure wipe of the internal state cannot be triggered by host software.
+It is performed automatically:
+- after reset,
+- when the [software execution](#software-execution) ends, either successfully or due to a [recoverable error](#reaction-to-recoverable-errors), and
+- when OTBN locks while executing software or while being paused.
+
+OTBN locks upon a [fatal error](#reaction-to-fatal-errors) or an [RMA request](#reaction-to-life-cycle-escalation-requests) from the [Life Cycle Controller](../../lc_ctrl/README.md).
 
 If OTBN cannot complete a secure wipe of the internal state (e.g., due to failing to obtain the required randomness), it immediately becomes locked.
 In this case, OTBN must be reset and will then retry the secure wipe.
@@ -679,6 +695,9 @@ The wiping procedure is a two-step process:
 * Overwrite the state with randomness from URND and request a reseed of URND.
 * Overwrite the state with randomness from reseeded URND.
 
+If OTBN performs an internal state wipe and it will lock afterwards, the wipe does not wait for a URND reseed.
+This ensures that OTBN still locks even if the EDN cannot provide randomness.
+
 Note that after internal secure wipe, the state of registers is undefined.
 In order to prevent mismatches between ISS and RTL, software needs to initialise a register with a full-word write before using its value.
 
@@ -688,8 +707,6 @@ A secure wipe terminates any ongoing KMAC interface session.
 See the [secure wipe section](#kmac-interface-secure-wipe-behaviour) of the interface description.
 Any ongoing masking accelerator (MAI) operation ends regularly but all results are voided.
 See the [secure wipe section](#mai-secure-wipe-behaviour) of the MAI.
-
-Host software cannot explicitly trigger an internal secure wipe; it is performed automatically after reset and at the end of an `EXECUTE` operation.
 
 ### KMAC interface
 The OTBN features an interface towards the KMAC HWIP which can be used to offload hashing operations.
