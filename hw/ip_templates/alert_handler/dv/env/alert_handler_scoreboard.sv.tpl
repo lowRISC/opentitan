@@ -215,12 +215,16 @@ class ${module_instance_name}_scoreboard extends cip_base_scoreboard #(
           if (!is_int_err) begin
             class_i = `gmv(ral.alert_class_shadowed[alert_i]);
             void'(ral.alert_cause[alert_i].predict(1));
+            void'(ral.alert_cause_compact[alert_i / 32].a[alert_i % 32].predict(1));
             if (cfg.en_cov) begin
               cov.alert_cause_cg.sample(alert_i, class_i);
             end
           end else begin
             class_i = `gmv(ral.loc_alert_class_shadowed[int'(local_alert_type)]);
             void'(ral.loc_alert_cause[int'(local_alert_type)].predict(
+                .value(1), .kind(UVM_PREDICT_READ)));
+            void'(ral.loc_alert_cause_compact[int'(local_alert_type) / 32]
+                .la[int'(local_alert_type) % 32].predict(
                 .value(1), .kind(UVM_PREDICT_READ)));
             if (local_alert_type inside {LocalAlertPingFail, LocalAlertIntFail}) begin
               if (cfg.en_cov) begin
@@ -590,7 +594,10 @@ class ${module_instance_name}_scoreboard extends cip_base_scoreboard #(
           // Check that the value that came from the crashdump reflects the alert_cause and
           // loc_alert_cause registers that we have predicted in the register model.
           for (int i = 0; i < NUM_ALERTS; i++) begin
-            if (crashdump_val.alert_cause[i] != `gmv(ral.alert_cause[i])) begin
+            int idx = i / 32;
+            int off = i % 32;
+            if ((crashdump_val.alert_cause[i] != `gmv(ral.alert_cause[i])) ||
+                (crashdump_val.alert_cause[i] != `gmv(ral.alert_cause_compact[idx].a[off]))) begin
               `uvm_error(get_full_name(),
                          $sformatf({"Register/crashdump mismatch. alert_cause[%0d] is ",
                                     "0x%0h in the crashdump and 0x%0h in the register model."},
@@ -600,7 +607,11 @@ class ${module_instance_name}_scoreboard extends cip_base_scoreboard #(
             end
           end
           for (int i = 0; i < NUM_LOCAL_ALERTS; i++) begin
-            if (crashdump_val.loc_alert_cause[i] != `gmv(ral.loc_alert_cause[i])) begin
+            int idx = i / 32;
+            int off = i % 32;
+            if ((crashdump_val.loc_alert_cause[i] != `gmv(ral.loc_alert_cause[i])) ||
+                (crashdump_val.loc_alert_cause[i] !=
+                    `gmv(ral.loc_alert_cause_compact[idx].la[off]))) begin
               `uvm_error(get_full_name(),
                          $sformatf({"Register/crashdump mismatch. loc_alert_cause[%0d] is ",
                                     "0x%0h in the crashdump and 0x%0h in the register model."},

@@ -89,8 +89,14 @@ class ${module_instance_name}_entropy_stress_vseq extends ${module_instance_name
     foreach (ral.alert_cause[i]) begin
       csr_rd_check(.ptr(ral.alert_cause[i]), .compare_value(0));
     end
+    foreach (ral.alert_cause_compact[i]) begin
+      csr_rd_check(.ptr(ral.alert_cause_compact[i]), .compare_value(0));
+    end
     foreach (ral.loc_alert_cause[i]) begin
       csr_rd_check(.ptr(ral.loc_alert_cause[i]), .compare_value(0));
+    end
+    foreach (ral.loc_alert_cause_compact[i]) begin
+      csr_rd_check(.ptr(ral.loc_alert_cause_compact[i]), .compare_value(0));
     end
 
     // Wait some random delays, then release the force signal, issue reset.

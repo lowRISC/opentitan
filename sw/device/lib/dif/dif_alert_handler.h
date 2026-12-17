@@ -553,6 +553,17 @@ dif_result_t dif_alert_handler_is_ping_timer_locked(
     const dif_alert_handler_t *alert_handler, bool *is_locked);
 
 /**
+ * Checks whether any alert is a cause.
+ *
+ * @param alert_handler An alert handler handle.
+ * @param[out] is_cause Out-param for whether any alert is a cause.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_alert_handler_check_any_alert_cause(
+    const dif_alert_handler_t *alert_handler, bool *is_cause);
+
+/**
  * Checks whether an alert is one of the causes for an alert IRQ.
  *
  * Note that multiple alerts may be causes at the same time.
@@ -577,6 +588,17 @@ dif_result_t dif_alert_handler_alert_is_cause(
 OT_WARN_UNUSED_RESULT
 dif_result_t dif_alert_handler_alert_acknowledge(
     const dif_alert_handler_t *alert_handler, dif_alert_handler_alert_t alert);
+
+/**
+ * Checks whether any local alert is a cause.
+ *
+ * @param alert_handler An alert handler handle.
+ * @param[out] is_cause Out-param for whether any alert is a cause.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_alert_handler_check_any_local_alert_cause(
+    const dif_alert_handler_t *alert_handler, bool *is_cause);
 
 /**
  * Checks whether a local alert is one of the causes for an alert IRQ.

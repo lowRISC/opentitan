@@ -72,13 +72,17 @@ To handle an interrupt of a particular class, software should execute the follow
    The current interrupt or escalation cycle counter can be read via [`CLASSA_ESC_CNT`](../data/alert_handler.hjson#classa_esc_cnt).
 
 2. Since the interrupt does not indicate which alert triggered, SW must read the cause registers [`LOC_ALERT_CAUSE`](../data/alert_handler.hjson#loc_alert_cause) and [`ALERT_CAUSE`](../data/alert_handler.hjson#alert_cause) etc.
-   The cause bits of all alerts are concatenated and chunked into 32bit words.
-   Hence the register file contains as many cause words as needed to cover all alerts present in the system.
    Each cause register contains a sticky bit that is set by the incoming alert, and is clearable with a write by software.
    This should only be cleared after software has cleared the event trigger, if applicable.
    It is possible that the event requires no clearing (e.g. a parity error), or can't be cleared (a breach in the metal mesh protecting the chip).
 
    Note that in the rare case when multiple events are triggered at or about the same time, all events should be cleared before proceeding.
+
+   To speed up the checking of which alert triggered, the hardware offers secondary, compact views into the cause registers via [`LOC_ALERT_CAUSE_COMPACT`](../data/alert_handler.hjson#loc_alert_cause_compact) and [`ALERT_CAUSE_COMPACT`](../data/alert_handler.hjson#alert_cause_compact).
+   For these registers, the cause bits of all alerts are concatenated and chunked into 32bit words.
+   Hence the register file contains as many compact cause words as needed to cover all alerts present in the system.
+   Note however, that these compact registers provide read-only access.
+   To clear alert bits, software has to use the non-compact cause registers [`LOC_ALERT_CAUSE`](../data/alert_handler.hjson#loc_alert_cause) and [`ALERT_CAUSE`](../data/alert_handler.hjson#alert_cause) etc.
 
 3. After the event is cleared (if needed or possible), software should handle the interrupt as follows:
 

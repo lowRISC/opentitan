@@ -56,9 +56,9 @@ module alert_handler_reg_top (
 
   // also check for spurious write enables
   logic reg_we_err;
-  logic [369:0] reg_we_check;
+  logic [373:0] reg_we_check;
   prim_reg_we_check #(
-    .OneHotWidth(370)
+    .OneHotWidth(374)
   ) u_prim_reg_we_check (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -1423,6 +1423,105 @@ module alert_handler_reg_top (
   logic alert_cause_69_we;
   logic alert_cause_69_qs;
   logic alert_cause_69_wd;
+  logic alert_cause_compact_0_re;
+  logic alert_cause_compact_0_a_0_qs;
+  logic alert_cause_compact_0_a_1_qs;
+  logic alert_cause_compact_0_a_2_qs;
+  logic alert_cause_compact_0_a_3_qs;
+  logic alert_cause_compact_0_a_4_qs;
+  logic alert_cause_compact_0_a_5_qs;
+  logic alert_cause_compact_0_a_6_qs;
+  logic alert_cause_compact_0_a_7_qs;
+  logic alert_cause_compact_0_a_8_qs;
+  logic alert_cause_compact_0_a_9_qs;
+  logic alert_cause_compact_0_a_10_qs;
+  logic alert_cause_compact_0_a_11_qs;
+  logic alert_cause_compact_0_a_12_qs;
+  logic alert_cause_compact_0_a_13_qs;
+  logic alert_cause_compact_0_a_14_qs;
+  logic alert_cause_compact_0_a_15_qs;
+  logic alert_cause_compact_0_a_16_qs;
+  logic alert_cause_compact_0_a_17_qs;
+  logic alert_cause_compact_0_a_18_qs;
+  logic alert_cause_compact_0_a_19_qs;
+  logic alert_cause_compact_0_a_20_qs;
+  logic alert_cause_compact_0_a_21_qs;
+  logic alert_cause_compact_0_a_22_qs;
+  logic alert_cause_compact_0_a_23_qs;
+  logic alert_cause_compact_0_a_24_qs;
+  logic alert_cause_compact_0_a_25_qs;
+  logic alert_cause_compact_0_a_26_qs;
+  logic alert_cause_compact_0_a_27_qs;
+  logic alert_cause_compact_0_a_28_qs;
+  logic alert_cause_compact_0_a_29_qs;
+  logic alert_cause_compact_0_a_30_qs;
+  logic alert_cause_compact_0_a_31_qs;
+  logic alert_cause_compact_1_re;
+  logic alert_cause_compact_1_a_32_qs;
+  logic alert_cause_compact_1_a_33_qs;
+  logic alert_cause_compact_1_a_34_qs;
+  logic alert_cause_compact_1_a_35_qs;
+  logic alert_cause_compact_1_a_36_qs;
+  logic alert_cause_compact_1_a_37_qs;
+  logic alert_cause_compact_1_a_38_qs;
+  logic alert_cause_compact_1_a_39_qs;
+  logic alert_cause_compact_1_a_40_qs;
+  logic alert_cause_compact_1_a_41_qs;
+  logic alert_cause_compact_1_a_42_qs;
+  logic alert_cause_compact_1_a_43_qs;
+  logic alert_cause_compact_1_a_44_qs;
+  logic alert_cause_compact_1_a_45_qs;
+  logic alert_cause_compact_1_a_46_qs;
+  logic alert_cause_compact_1_a_47_qs;
+  logic alert_cause_compact_1_a_48_qs;
+  logic alert_cause_compact_1_a_49_qs;
+  logic alert_cause_compact_1_a_50_qs;
+  logic alert_cause_compact_1_a_51_qs;
+  logic alert_cause_compact_1_a_52_qs;
+  logic alert_cause_compact_1_a_53_qs;
+  logic alert_cause_compact_1_a_54_qs;
+  logic alert_cause_compact_1_a_55_qs;
+  logic alert_cause_compact_1_a_56_qs;
+  logic alert_cause_compact_1_a_57_qs;
+  logic alert_cause_compact_1_a_58_qs;
+  logic alert_cause_compact_1_a_59_qs;
+  logic alert_cause_compact_1_a_60_qs;
+  logic alert_cause_compact_1_a_61_qs;
+  logic alert_cause_compact_1_a_62_qs;
+  logic alert_cause_compact_1_a_63_qs;
+  logic alert_cause_compact_2_re;
+  logic alert_cause_compact_2_a_64_qs;
+  logic alert_cause_compact_2_a_65_qs;
+  logic alert_cause_compact_2_a_66_qs;
+  logic alert_cause_compact_2_a_67_qs;
+  logic alert_cause_compact_2_a_68_qs;
+  logic alert_cause_compact_2_a_69_qs;
+  logic alert_cause_compact_2_a_70_qs;
+  logic alert_cause_compact_2_a_71_qs;
+  logic alert_cause_compact_2_a_72_qs;
+  logic alert_cause_compact_2_a_73_qs;
+  logic alert_cause_compact_2_a_74_qs;
+  logic alert_cause_compact_2_a_75_qs;
+  logic alert_cause_compact_2_a_76_qs;
+  logic alert_cause_compact_2_a_77_qs;
+  logic alert_cause_compact_2_a_78_qs;
+  logic alert_cause_compact_2_a_79_qs;
+  logic alert_cause_compact_2_a_80_qs;
+  logic alert_cause_compact_2_a_81_qs;
+  logic alert_cause_compact_2_a_82_qs;
+  logic alert_cause_compact_2_a_83_qs;
+  logic alert_cause_compact_2_a_84_qs;
+  logic alert_cause_compact_2_a_85_qs;
+  logic alert_cause_compact_2_a_86_qs;
+  logic alert_cause_compact_2_a_87_qs;
+  logic alert_cause_compact_2_a_88_qs;
+  logic alert_cause_compact_2_a_89_qs;
+  logic alert_cause_compact_2_a_90_qs;
+  logic alert_cause_compact_2_a_91_qs;
+  logic alert_cause_compact_2_a_92_qs;
+  logic alert_cause_compact_2_a_93_qs;
+  logic alert_cause_compact_2_a_94_qs;
+  logic alert_cause_compact_2_a_95_qs;
   logic loc_alert_regwen_0_we;
   logic loc_alert_regwen_0_qs;
   logic loc_alert_regwen_0_wd;
@@ -1549,6 +1648,39 @@ module alert_handler_reg_top (
   logic loc_alert_cause_6_we;
   logic loc_alert_cause_6_qs;
   logic loc_alert_cause_6_wd;
+  logic loc_alert_cause_compact_re;
+  logic loc_alert_cause_compact_la_0_qs;
+  logic loc_alert_cause_compact_la_1_qs;
+  logic loc_alert_cause_compact_la_2_qs;
+  logic loc_alert_cause_compact_la_3_qs;
+  logic loc_alert_cause_compact_la_4_qs;
+  logic loc_alert_cause_compact_la_5_qs;
+  logic loc_alert_cause_compact_la_6_qs;
+  logic loc_alert_cause_compact_la_7_qs;
+  logic loc_alert_cause_compact_la_8_qs;
+  logic loc_alert_cause_compact_la_9_qs;
+  logic loc_alert_cause_compact_la_10_qs;
+  logic loc_alert_cause_compact_la_11_qs;
+  logic loc_alert_cause_compact_la_12_qs;
+  logic loc_alert_cause_compact_la_13_qs;
+  logic loc_alert_cause_compact_la_14_qs;
+  logic loc_alert_cause_compact_la_15_qs;
+  logic loc_alert_cause_compact_la_16_qs;
+  logic loc_alert_cause_compact_la_17_qs;
+  logic loc_alert_cause_compact_la_18_qs;
+  logic loc_alert_cause_compact_la_19_qs;
+  logic loc_alert_cause_compact_la_20_qs;
+  logic loc_alert_cause_compact_la_21_qs;
+  logic loc_alert_cause_compact_la_22_qs;
+  logic loc_alert_cause_compact_la_23_qs;
+  logic loc_alert_cause_compact_la_24_qs;
+  logic loc_alert_cause_compact_la_25_qs;
+  logic loc_alert_cause_compact_la_26_qs;
+  logic loc_alert_cause_compact_la_27_qs;
+  logic loc_alert_cause_compact_la_28_qs;
+  logic loc_alert_cause_compact_la_29_qs;
+  logic loc_alert_cause_compact_la_30_qs;
+  logic loc_alert_cause_compact_la_31_qs;
   logic classa_regwen_we;
   logic classa_regwen_qs;
   logic classa_regwen_wd;
@@ -12305,6 +12437,1455 @@ module alert_handler_reg_top (
   );
 
 
+  // Subregister 0 of Multireg alert_cause_compact
+  // R[alert_cause_compact_0]: V(True)
+  //   F[a_0]: 0:0
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_0 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[0].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_0_qs)
+  );
+
+  //   F[a_1]: 1:1
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_1 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[1].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_1_qs)
+  );
+
+  //   F[a_2]: 2:2
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_2 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[2].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_2_qs)
+  );
+
+  //   F[a_3]: 3:3
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_3 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[3].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_3_qs)
+  );
+
+  //   F[a_4]: 4:4
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_4 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[4].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_4_qs)
+  );
+
+  //   F[a_5]: 5:5
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_5 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[5].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_5_qs)
+  );
+
+  //   F[a_6]: 6:6
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_6 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[6].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_6_qs)
+  );
+
+  //   F[a_7]: 7:7
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_7 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[7].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_7_qs)
+  );
+
+  //   F[a_8]: 8:8
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_8 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[8].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_8_qs)
+  );
+
+  //   F[a_9]: 9:9
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_9 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[9].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_9_qs)
+  );
+
+  //   F[a_10]: 10:10
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_10 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[10].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_10_qs)
+  );
+
+  //   F[a_11]: 11:11
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_11 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[11].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_11_qs)
+  );
+
+  //   F[a_12]: 12:12
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_12 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[12].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_12_qs)
+  );
+
+  //   F[a_13]: 13:13
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_13 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[13].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_13_qs)
+  );
+
+  //   F[a_14]: 14:14
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_14 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[14].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_14_qs)
+  );
+
+  //   F[a_15]: 15:15
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_15 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[15].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_15_qs)
+  );
+
+  //   F[a_16]: 16:16
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_16 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[16].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_16_qs)
+  );
+
+  //   F[a_17]: 17:17
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_17 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[17].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_17_qs)
+  );
+
+  //   F[a_18]: 18:18
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_18 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[18].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_18_qs)
+  );
+
+  //   F[a_19]: 19:19
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_19 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[19].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_19_qs)
+  );
+
+  //   F[a_20]: 20:20
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_20 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[20].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_20_qs)
+  );
+
+  //   F[a_21]: 21:21
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_21 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[21].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_21_qs)
+  );
+
+  //   F[a_22]: 22:22
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_22 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[22].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_22_qs)
+  );
+
+  //   F[a_23]: 23:23
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_23 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[23].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_23_qs)
+  );
+
+  //   F[a_24]: 24:24
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_24 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[24].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_24_qs)
+  );
+
+  //   F[a_25]: 25:25
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_25 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[25].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_25_qs)
+  );
+
+  //   F[a_26]: 26:26
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_26 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[26].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_26_qs)
+  );
+
+  //   F[a_27]: 27:27
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_27 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[27].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_27_qs)
+  );
+
+  //   F[a_28]: 28:28
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_28 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[28].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_28_qs)
+  );
+
+  //   F[a_29]: 29:29
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_29 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[29].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_29_qs)
+  );
+
+  //   F[a_30]: 30:30
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_30 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[30].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_30_qs)
+  );
+
+  //   F[a_31]: 31:31
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_0_a_31 (
+    .re     (alert_cause_compact_0_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[31].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_0_a_31_qs)
+  );
+
+
+  // Subregister 1 of Multireg alert_cause_compact
+  // R[alert_cause_compact_1]: V(True)
+  //   F[a_32]: 0:0
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_32 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[32].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_32_qs)
+  );
+
+  //   F[a_33]: 1:1
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_33 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[33].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_33_qs)
+  );
+
+  //   F[a_34]: 2:2
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_34 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[34].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_34_qs)
+  );
+
+  //   F[a_35]: 3:3
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_35 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[35].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_35_qs)
+  );
+
+  //   F[a_36]: 4:4
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_36 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[36].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_36_qs)
+  );
+
+  //   F[a_37]: 5:5
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_37 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[37].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_37_qs)
+  );
+
+  //   F[a_38]: 6:6
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_38 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[38].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_38_qs)
+  );
+
+  //   F[a_39]: 7:7
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_39 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[39].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_39_qs)
+  );
+
+  //   F[a_40]: 8:8
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_40 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[40].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_40_qs)
+  );
+
+  //   F[a_41]: 9:9
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_41 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[41].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_41_qs)
+  );
+
+  //   F[a_42]: 10:10
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_42 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[42].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_42_qs)
+  );
+
+  //   F[a_43]: 11:11
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_43 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[43].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_43_qs)
+  );
+
+  //   F[a_44]: 12:12
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_44 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[44].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_44_qs)
+  );
+
+  //   F[a_45]: 13:13
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_45 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[45].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_45_qs)
+  );
+
+  //   F[a_46]: 14:14
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_46 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[46].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_46_qs)
+  );
+
+  //   F[a_47]: 15:15
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_47 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[47].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_47_qs)
+  );
+
+  //   F[a_48]: 16:16
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_48 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[48].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_48_qs)
+  );
+
+  //   F[a_49]: 17:17
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_49 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[49].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_49_qs)
+  );
+
+  //   F[a_50]: 18:18
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_50 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[50].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_50_qs)
+  );
+
+  //   F[a_51]: 19:19
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_51 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[51].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_51_qs)
+  );
+
+  //   F[a_52]: 20:20
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_52 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[52].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_52_qs)
+  );
+
+  //   F[a_53]: 21:21
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_53 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[53].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_53_qs)
+  );
+
+  //   F[a_54]: 22:22
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_54 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[54].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_54_qs)
+  );
+
+  //   F[a_55]: 23:23
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_55 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[55].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_55_qs)
+  );
+
+  //   F[a_56]: 24:24
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_56 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[56].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_56_qs)
+  );
+
+  //   F[a_57]: 25:25
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_57 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[57].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_57_qs)
+  );
+
+  //   F[a_58]: 26:26
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_58 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[58].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_58_qs)
+  );
+
+  //   F[a_59]: 27:27
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_59 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[59].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_59_qs)
+  );
+
+  //   F[a_60]: 28:28
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_60 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[60].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_60_qs)
+  );
+
+  //   F[a_61]: 29:29
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_61 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[61].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_61_qs)
+  );
+
+  //   F[a_62]: 30:30
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_62 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[62].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_62_qs)
+  );
+
+  //   F[a_63]: 31:31
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_1_a_63 (
+    .re     (alert_cause_compact_1_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[63].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_1_a_63_qs)
+  );
+
+
+  // Subregister 2 of Multireg alert_cause_compact
+  // R[alert_cause_compact_2]: V(True)
+  //   F[a_64]: 0:0
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_64 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[64].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_64_qs)
+  );
+
+  //   F[a_65]: 1:1
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_65 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[65].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_65_qs)
+  );
+
+  //   F[a_66]: 2:2
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_66 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[66].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_66_qs)
+  );
+
+  //   F[a_67]: 3:3
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_67 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[67].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_67_qs)
+  );
+
+  //   F[a_68]: 4:4
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_68 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[68].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_68_qs)
+  );
+
+  //   F[a_69]: 5:5
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_69 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[69].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_69_qs)
+  );
+
+  //   F[a_70]: 6:6
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_70 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[70].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_70_qs)
+  );
+
+  //   F[a_71]: 7:7
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_71 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[71].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_71_qs)
+  );
+
+  //   F[a_72]: 8:8
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_72 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[72].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_72_qs)
+  );
+
+  //   F[a_73]: 9:9
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_73 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[73].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_73_qs)
+  );
+
+  //   F[a_74]: 10:10
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_74 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[74].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_74_qs)
+  );
+
+  //   F[a_75]: 11:11
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_75 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[75].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_75_qs)
+  );
+
+  //   F[a_76]: 12:12
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_76 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[76].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_76_qs)
+  );
+
+  //   F[a_77]: 13:13
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_77 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[77].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_77_qs)
+  );
+
+  //   F[a_78]: 14:14
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_78 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[78].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_78_qs)
+  );
+
+  //   F[a_79]: 15:15
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_79 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[79].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_79_qs)
+  );
+
+  //   F[a_80]: 16:16
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_80 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[80].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_80_qs)
+  );
+
+  //   F[a_81]: 17:17
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_81 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[81].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_81_qs)
+  );
+
+  //   F[a_82]: 18:18
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_82 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[82].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_82_qs)
+  );
+
+  //   F[a_83]: 19:19
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_83 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[83].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_83_qs)
+  );
+
+  //   F[a_84]: 20:20
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_84 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[84].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_84_qs)
+  );
+
+  //   F[a_85]: 21:21
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_85 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[85].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_85_qs)
+  );
+
+  //   F[a_86]: 22:22
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_86 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[86].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_86_qs)
+  );
+
+  //   F[a_87]: 23:23
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_87 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[87].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_87_qs)
+  );
+
+  //   F[a_88]: 24:24
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_88 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[88].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_88_qs)
+  );
+
+  //   F[a_89]: 25:25
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_89 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[89].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_89_qs)
+  );
+
+  //   F[a_90]: 26:26
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_90 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[90].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_90_qs)
+  );
+
+  //   F[a_91]: 27:27
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_91 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[91].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_91_qs)
+  );
+
+  //   F[a_92]: 28:28
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_92 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[92].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_92_qs)
+  );
+
+  //   F[a_93]: 29:29
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_93 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[93].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_93_qs)
+  );
+
+  //   F[a_94]: 30:30
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_94 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[94].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_94_qs)
+  );
+
+  //   F[a_95]: 31:31
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_alert_cause_compact_2_a_95 (
+    .re     (alert_cause_compact_2_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.alert_cause_compact[95].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (alert_cause_compact_2_a_95_qs)
+  );
+
+
   // Subregister 0 of Multireg loc_alert_regwen
   // R[loc_alert_regwen_0]: V(False)
   prim_subreg #(
@@ -13303,6 +14884,489 @@ module alert_handler_reg_top (
 
     // to register interface (read)
     .qs     (loc_alert_cause_6_qs)
+  );
+
+
+  // Subregister 0 of Multireg loc_alert_cause_compact
+  // R[loc_alert_cause_compact]: V(True)
+  //   F[la_0]: 0:0
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_0 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[0].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_0_qs)
+  );
+
+  //   F[la_1]: 1:1
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_1 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[1].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_1_qs)
+  );
+
+  //   F[la_2]: 2:2
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_2 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[2].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_2_qs)
+  );
+
+  //   F[la_3]: 3:3
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_3 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[3].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_3_qs)
+  );
+
+  //   F[la_4]: 4:4
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_4 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[4].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_4_qs)
+  );
+
+  //   F[la_5]: 5:5
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_5 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[5].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_5_qs)
+  );
+
+  //   F[la_6]: 6:6
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_6 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[6].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_6_qs)
+  );
+
+  //   F[la_7]: 7:7
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_7 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[7].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_7_qs)
+  );
+
+  //   F[la_8]: 8:8
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_8 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[8].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_8_qs)
+  );
+
+  //   F[la_9]: 9:9
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_9 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[9].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_9_qs)
+  );
+
+  //   F[la_10]: 10:10
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_10 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[10].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_10_qs)
+  );
+
+  //   F[la_11]: 11:11
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_11 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[11].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_11_qs)
+  );
+
+  //   F[la_12]: 12:12
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_12 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[12].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_12_qs)
+  );
+
+  //   F[la_13]: 13:13
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_13 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[13].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_13_qs)
+  );
+
+  //   F[la_14]: 14:14
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_14 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[14].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_14_qs)
+  );
+
+  //   F[la_15]: 15:15
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_15 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[15].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_15_qs)
+  );
+
+  //   F[la_16]: 16:16
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_16 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[16].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_16_qs)
+  );
+
+  //   F[la_17]: 17:17
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_17 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[17].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_17_qs)
+  );
+
+  //   F[la_18]: 18:18
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_18 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[18].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_18_qs)
+  );
+
+  //   F[la_19]: 19:19
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_19 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[19].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_19_qs)
+  );
+
+  //   F[la_20]: 20:20
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_20 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[20].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_20_qs)
+  );
+
+  //   F[la_21]: 21:21
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_21 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[21].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_21_qs)
+  );
+
+  //   F[la_22]: 22:22
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_22 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[22].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_22_qs)
+  );
+
+  //   F[la_23]: 23:23
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_23 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[23].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_23_qs)
+  );
+
+  //   F[la_24]: 24:24
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_24 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[24].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_24_qs)
+  );
+
+  //   F[la_25]: 25:25
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_25 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[25].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_25_qs)
+  );
+
+  //   F[la_26]: 26:26
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_26 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[26].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_26_qs)
+  );
+
+  //   F[la_27]: 27:27
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_27 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[27].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_27_qs)
+  );
+
+  //   F[la_28]: 28:28
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_28 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[28].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_28_qs)
+  );
+
+  //   F[la_29]: 29:29
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_29 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[29].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_29_qs)
+  );
+
+  //   F[la_30]: 30:30
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_30 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[30].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_30_qs)
+  );
+
+  //   F[la_31]: 31:31
+  prim_subreg_ext #(
+    .DW    (1)
+  ) u_loc_alert_cause_compact_la_31 (
+    .re     (loc_alert_cause_compact_re),
+    .we     (1'b0),
+    .wd     ('0),
+    .d      (hw2reg.loc_alert_cause_compact[31].d),
+    .qre    (),
+    .qe     (),
+    .q      (),
+    .ds     (),
+    .qs     (loc_alert_cause_compact_la_31_qs)
   );
 
 
@@ -16523,7 +18587,7 @@ module alert_handler_reg_top (
 
 
 
-  logic [369:0] addr_hit;
+  logic [373:0] addr_hit;
   always_comb begin
     addr_hit[  0] = (reg_addr == ALERT_HANDLER_INTR_STATE_OFFSET);
     addr_hit[  1] = (reg_addr == ALERT_HANDLER_INTR_ENABLE_OFFSET);
@@ -16811,90 +18875,94 @@ module alert_handler_reg_top (
     addr_hit[283] = (reg_addr == ALERT_HANDLER_ALERT_CAUSE_67_OFFSET);
     addr_hit[284] = (reg_addr == ALERT_HANDLER_ALERT_CAUSE_68_OFFSET);
     addr_hit[285] = (reg_addr == ALERT_HANDLER_ALERT_CAUSE_69_OFFSET);
-    addr_hit[286] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_0_OFFSET);
-    addr_hit[287] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_1_OFFSET);
-    addr_hit[288] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_2_OFFSET);
-    addr_hit[289] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_3_OFFSET);
-    addr_hit[290] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_4_OFFSET);
-    addr_hit[291] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_5_OFFSET);
-    addr_hit[292] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_6_OFFSET);
-    addr_hit[293] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_0_OFFSET);
-    addr_hit[294] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_1_OFFSET);
-    addr_hit[295] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_2_OFFSET);
-    addr_hit[296] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_3_OFFSET);
-    addr_hit[297] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_4_OFFSET);
-    addr_hit[298] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_5_OFFSET);
-    addr_hit[299] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_6_OFFSET);
-    addr_hit[300] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_0_OFFSET);
-    addr_hit[301] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_1_OFFSET);
-    addr_hit[302] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_2_OFFSET);
-    addr_hit[303] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_3_OFFSET);
-    addr_hit[304] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_4_OFFSET);
-    addr_hit[305] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_5_OFFSET);
-    addr_hit[306] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_6_OFFSET);
-    addr_hit[307] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_0_OFFSET);
-    addr_hit[308] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_1_OFFSET);
-    addr_hit[309] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_2_OFFSET);
-    addr_hit[310] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_3_OFFSET);
-    addr_hit[311] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_4_OFFSET);
-    addr_hit[312] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_5_OFFSET);
-    addr_hit[313] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_6_OFFSET);
-    addr_hit[314] = (reg_addr == ALERT_HANDLER_CLASSA_REGWEN_OFFSET);
-    addr_hit[315] = (reg_addr == ALERT_HANDLER_CLASSA_CTRL_SHADOWED_OFFSET);
-    addr_hit[316] = (reg_addr == ALERT_HANDLER_CLASSA_CLR_REGWEN_OFFSET);
-    addr_hit[317] = (reg_addr == ALERT_HANDLER_CLASSA_CLR_SHADOWED_OFFSET);
-    addr_hit[318] = (reg_addr == ALERT_HANDLER_CLASSA_ACCUM_CNT_OFFSET);
-    addr_hit[319] = (reg_addr == ALERT_HANDLER_CLASSA_ACCUM_THRESH_SHADOWED_OFFSET);
-    addr_hit[320] = (reg_addr == ALERT_HANDLER_CLASSA_TIMEOUT_CYC_SHADOWED_OFFSET);
-    addr_hit[321] = (reg_addr == ALERT_HANDLER_CLASSA_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
-    addr_hit[322] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE0_CYC_SHADOWED_OFFSET);
-    addr_hit[323] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE1_CYC_SHADOWED_OFFSET);
-    addr_hit[324] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE2_CYC_SHADOWED_OFFSET);
-    addr_hit[325] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE3_CYC_SHADOWED_OFFSET);
-    addr_hit[326] = (reg_addr == ALERT_HANDLER_CLASSA_ESC_CNT_OFFSET);
-    addr_hit[327] = (reg_addr == ALERT_HANDLER_CLASSA_STATE_OFFSET);
-    addr_hit[328] = (reg_addr == ALERT_HANDLER_CLASSB_REGWEN_OFFSET);
-    addr_hit[329] = (reg_addr == ALERT_HANDLER_CLASSB_CTRL_SHADOWED_OFFSET);
-    addr_hit[330] = (reg_addr == ALERT_HANDLER_CLASSB_CLR_REGWEN_OFFSET);
-    addr_hit[331] = (reg_addr == ALERT_HANDLER_CLASSB_CLR_SHADOWED_OFFSET);
-    addr_hit[332] = (reg_addr == ALERT_HANDLER_CLASSB_ACCUM_CNT_OFFSET);
-    addr_hit[333] = (reg_addr == ALERT_HANDLER_CLASSB_ACCUM_THRESH_SHADOWED_OFFSET);
-    addr_hit[334] = (reg_addr == ALERT_HANDLER_CLASSB_TIMEOUT_CYC_SHADOWED_OFFSET);
-    addr_hit[335] = (reg_addr == ALERT_HANDLER_CLASSB_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
-    addr_hit[336] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE0_CYC_SHADOWED_OFFSET);
-    addr_hit[337] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE1_CYC_SHADOWED_OFFSET);
-    addr_hit[338] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE2_CYC_SHADOWED_OFFSET);
-    addr_hit[339] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE3_CYC_SHADOWED_OFFSET);
-    addr_hit[340] = (reg_addr == ALERT_HANDLER_CLASSB_ESC_CNT_OFFSET);
-    addr_hit[341] = (reg_addr == ALERT_HANDLER_CLASSB_STATE_OFFSET);
-    addr_hit[342] = (reg_addr == ALERT_HANDLER_CLASSC_REGWEN_OFFSET);
-    addr_hit[343] = (reg_addr == ALERT_HANDLER_CLASSC_CTRL_SHADOWED_OFFSET);
-    addr_hit[344] = (reg_addr == ALERT_HANDLER_CLASSC_CLR_REGWEN_OFFSET);
-    addr_hit[345] = (reg_addr == ALERT_HANDLER_CLASSC_CLR_SHADOWED_OFFSET);
-    addr_hit[346] = (reg_addr == ALERT_HANDLER_CLASSC_ACCUM_CNT_OFFSET);
-    addr_hit[347] = (reg_addr == ALERT_HANDLER_CLASSC_ACCUM_THRESH_SHADOWED_OFFSET);
-    addr_hit[348] = (reg_addr == ALERT_HANDLER_CLASSC_TIMEOUT_CYC_SHADOWED_OFFSET);
-    addr_hit[349] = (reg_addr == ALERT_HANDLER_CLASSC_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
-    addr_hit[350] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE0_CYC_SHADOWED_OFFSET);
-    addr_hit[351] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE1_CYC_SHADOWED_OFFSET);
-    addr_hit[352] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE2_CYC_SHADOWED_OFFSET);
-    addr_hit[353] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE3_CYC_SHADOWED_OFFSET);
-    addr_hit[354] = (reg_addr == ALERT_HANDLER_CLASSC_ESC_CNT_OFFSET);
-    addr_hit[355] = (reg_addr == ALERT_HANDLER_CLASSC_STATE_OFFSET);
-    addr_hit[356] = (reg_addr == ALERT_HANDLER_CLASSD_REGWEN_OFFSET);
-    addr_hit[357] = (reg_addr == ALERT_HANDLER_CLASSD_CTRL_SHADOWED_OFFSET);
-    addr_hit[358] = (reg_addr == ALERT_HANDLER_CLASSD_CLR_REGWEN_OFFSET);
-    addr_hit[359] = (reg_addr == ALERT_HANDLER_CLASSD_CLR_SHADOWED_OFFSET);
-    addr_hit[360] = (reg_addr == ALERT_HANDLER_CLASSD_ACCUM_CNT_OFFSET);
-    addr_hit[361] = (reg_addr == ALERT_HANDLER_CLASSD_ACCUM_THRESH_SHADOWED_OFFSET);
-    addr_hit[362] = (reg_addr == ALERT_HANDLER_CLASSD_TIMEOUT_CYC_SHADOWED_OFFSET);
-    addr_hit[363] = (reg_addr == ALERT_HANDLER_CLASSD_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
-    addr_hit[364] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE0_CYC_SHADOWED_OFFSET);
-    addr_hit[365] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE1_CYC_SHADOWED_OFFSET);
-    addr_hit[366] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE2_CYC_SHADOWED_OFFSET);
-    addr_hit[367] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE3_CYC_SHADOWED_OFFSET);
-    addr_hit[368] = (reg_addr == ALERT_HANDLER_CLASSD_ESC_CNT_OFFSET);
-    addr_hit[369] = (reg_addr == ALERT_HANDLER_CLASSD_STATE_OFFSET);
+    addr_hit[286] = (reg_addr == ALERT_HANDLER_ALERT_CAUSE_COMPACT_0_OFFSET);
+    addr_hit[287] = (reg_addr == ALERT_HANDLER_ALERT_CAUSE_COMPACT_1_OFFSET);
+    addr_hit[288] = (reg_addr == ALERT_HANDLER_ALERT_CAUSE_COMPACT_2_OFFSET);
+    addr_hit[289] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_0_OFFSET);
+    addr_hit[290] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_1_OFFSET);
+    addr_hit[291] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_2_OFFSET);
+    addr_hit[292] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_3_OFFSET);
+    addr_hit[293] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_4_OFFSET);
+    addr_hit[294] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_5_OFFSET);
+    addr_hit[295] = (reg_addr == ALERT_HANDLER_LOC_ALERT_REGWEN_6_OFFSET);
+    addr_hit[296] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_0_OFFSET);
+    addr_hit[297] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_1_OFFSET);
+    addr_hit[298] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_2_OFFSET);
+    addr_hit[299] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_3_OFFSET);
+    addr_hit[300] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_4_OFFSET);
+    addr_hit[301] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_5_OFFSET);
+    addr_hit[302] = (reg_addr == ALERT_HANDLER_LOC_ALERT_EN_SHADOWED_6_OFFSET);
+    addr_hit[303] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_0_OFFSET);
+    addr_hit[304] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_1_OFFSET);
+    addr_hit[305] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_2_OFFSET);
+    addr_hit[306] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_3_OFFSET);
+    addr_hit[307] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_4_OFFSET);
+    addr_hit[308] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_5_OFFSET);
+    addr_hit[309] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CLASS_SHADOWED_6_OFFSET);
+    addr_hit[310] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_0_OFFSET);
+    addr_hit[311] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_1_OFFSET);
+    addr_hit[312] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_2_OFFSET);
+    addr_hit[313] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_3_OFFSET);
+    addr_hit[314] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_4_OFFSET);
+    addr_hit[315] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_5_OFFSET);
+    addr_hit[316] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_6_OFFSET);
+    addr_hit[317] = (reg_addr == ALERT_HANDLER_LOC_ALERT_CAUSE_COMPACT_OFFSET);
+    addr_hit[318] = (reg_addr == ALERT_HANDLER_CLASSA_REGWEN_OFFSET);
+    addr_hit[319] = (reg_addr == ALERT_HANDLER_CLASSA_CTRL_SHADOWED_OFFSET);
+    addr_hit[320] = (reg_addr == ALERT_HANDLER_CLASSA_CLR_REGWEN_OFFSET);
+    addr_hit[321] = (reg_addr == ALERT_HANDLER_CLASSA_CLR_SHADOWED_OFFSET);
+    addr_hit[322] = (reg_addr == ALERT_HANDLER_CLASSA_ACCUM_CNT_OFFSET);
+    addr_hit[323] = (reg_addr == ALERT_HANDLER_CLASSA_ACCUM_THRESH_SHADOWED_OFFSET);
+    addr_hit[324] = (reg_addr == ALERT_HANDLER_CLASSA_TIMEOUT_CYC_SHADOWED_OFFSET);
+    addr_hit[325] = (reg_addr == ALERT_HANDLER_CLASSA_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
+    addr_hit[326] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE0_CYC_SHADOWED_OFFSET);
+    addr_hit[327] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE1_CYC_SHADOWED_OFFSET);
+    addr_hit[328] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE2_CYC_SHADOWED_OFFSET);
+    addr_hit[329] = (reg_addr == ALERT_HANDLER_CLASSA_PHASE3_CYC_SHADOWED_OFFSET);
+    addr_hit[330] = (reg_addr == ALERT_HANDLER_CLASSA_ESC_CNT_OFFSET);
+    addr_hit[331] = (reg_addr == ALERT_HANDLER_CLASSA_STATE_OFFSET);
+    addr_hit[332] = (reg_addr == ALERT_HANDLER_CLASSB_REGWEN_OFFSET);
+    addr_hit[333] = (reg_addr == ALERT_HANDLER_CLASSB_CTRL_SHADOWED_OFFSET);
+    addr_hit[334] = (reg_addr == ALERT_HANDLER_CLASSB_CLR_REGWEN_OFFSET);
+    addr_hit[335] = (reg_addr == ALERT_HANDLER_CLASSB_CLR_SHADOWED_OFFSET);
+    addr_hit[336] = (reg_addr == ALERT_HANDLER_CLASSB_ACCUM_CNT_OFFSET);
+    addr_hit[337] = (reg_addr == ALERT_HANDLER_CLASSB_ACCUM_THRESH_SHADOWED_OFFSET);
+    addr_hit[338] = (reg_addr == ALERT_HANDLER_CLASSB_TIMEOUT_CYC_SHADOWED_OFFSET);
+    addr_hit[339] = (reg_addr == ALERT_HANDLER_CLASSB_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
+    addr_hit[340] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE0_CYC_SHADOWED_OFFSET);
+    addr_hit[341] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE1_CYC_SHADOWED_OFFSET);
+    addr_hit[342] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE2_CYC_SHADOWED_OFFSET);
+    addr_hit[343] = (reg_addr == ALERT_HANDLER_CLASSB_PHASE3_CYC_SHADOWED_OFFSET);
+    addr_hit[344] = (reg_addr == ALERT_HANDLER_CLASSB_ESC_CNT_OFFSET);
+    addr_hit[345] = (reg_addr == ALERT_HANDLER_CLASSB_STATE_OFFSET);
+    addr_hit[346] = (reg_addr == ALERT_HANDLER_CLASSC_REGWEN_OFFSET);
+    addr_hit[347] = (reg_addr == ALERT_HANDLER_CLASSC_CTRL_SHADOWED_OFFSET);
+    addr_hit[348] = (reg_addr == ALERT_HANDLER_CLASSC_CLR_REGWEN_OFFSET);
+    addr_hit[349] = (reg_addr == ALERT_HANDLER_CLASSC_CLR_SHADOWED_OFFSET);
+    addr_hit[350] = (reg_addr == ALERT_HANDLER_CLASSC_ACCUM_CNT_OFFSET);
+    addr_hit[351] = (reg_addr == ALERT_HANDLER_CLASSC_ACCUM_THRESH_SHADOWED_OFFSET);
+    addr_hit[352] = (reg_addr == ALERT_HANDLER_CLASSC_TIMEOUT_CYC_SHADOWED_OFFSET);
+    addr_hit[353] = (reg_addr == ALERT_HANDLER_CLASSC_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
+    addr_hit[354] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE0_CYC_SHADOWED_OFFSET);
+    addr_hit[355] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE1_CYC_SHADOWED_OFFSET);
+    addr_hit[356] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE2_CYC_SHADOWED_OFFSET);
+    addr_hit[357] = (reg_addr == ALERT_HANDLER_CLASSC_PHASE3_CYC_SHADOWED_OFFSET);
+    addr_hit[358] = (reg_addr == ALERT_HANDLER_CLASSC_ESC_CNT_OFFSET);
+    addr_hit[359] = (reg_addr == ALERT_HANDLER_CLASSC_STATE_OFFSET);
+    addr_hit[360] = (reg_addr == ALERT_HANDLER_CLASSD_REGWEN_OFFSET);
+    addr_hit[361] = (reg_addr == ALERT_HANDLER_CLASSD_CTRL_SHADOWED_OFFSET);
+    addr_hit[362] = (reg_addr == ALERT_HANDLER_CLASSD_CLR_REGWEN_OFFSET);
+    addr_hit[363] = (reg_addr == ALERT_HANDLER_CLASSD_CLR_SHADOWED_OFFSET);
+    addr_hit[364] = (reg_addr == ALERT_HANDLER_CLASSD_ACCUM_CNT_OFFSET);
+    addr_hit[365] = (reg_addr == ALERT_HANDLER_CLASSD_ACCUM_THRESH_SHADOWED_OFFSET);
+    addr_hit[366] = (reg_addr == ALERT_HANDLER_CLASSD_TIMEOUT_CYC_SHADOWED_OFFSET);
+    addr_hit[367] = (reg_addr == ALERT_HANDLER_CLASSD_CRASHDUMP_TRIGGER_SHADOWED_OFFSET);
+    addr_hit[368] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE0_CYC_SHADOWED_OFFSET);
+    addr_hit[369] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE1_CYC_SHADOWED_OFFSET);
+    addr_hit[370] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE2_CYC_SHADOWED_OFFSET);
+    addr_hit[371] = (reg_addr == ALERT_HANDLER_CLASSD_PHASE3_CYC_SHADOWED_OFFSET);
+    addr_hit[372] = (reg_addr == ALERT_HANDLER_CLASSD_ESC_CNT_OFFSET);
+    addr_hit[373] = (reg_addr == ALERT_HANDLER_CLASSD_STATE_OFFSET);
   end
 
   assign addrmiss = (reg_re || reg_we) ? ~|addr_hit : 1'b0 ;
@@ -17271,7 +19339,11 @@ module alert_handler_reg_top (
                (addr_hit[366] & (|(ALERT_HANDLER_PERMIT[366] & ~reg_be))) |
                (addr_hit[367] & (|(ALERT_HANDLER_PERMIT[367] & ~reg_be))) |
                (addr_hit[368] & (|(ALERT_HANDLER_PERMIT[368] & ~reg_be))) |
-               (addr_hit[369] & (|(ALERT_HANDLER_PERMIT[369] & ~reg_be)))));
+               (addr_hit[369] & (|(ALERT_HANDLER_PERMIT[369] & ~reg_be))) |
+               (addr_hit[370] & (|(ALERT_HANDLER_PERMIT[370] & ~reg_be))) |
+               (addr_hit[371] & (|(ALERT_HANDLER_PERMIT[371] & ~reg_be))) |
+               (addr_hit[372] & (|(ALERT_HANDLER_PERMIT[372] & ~reg_be))) |
+               (addr_hit[373] & (|(ALERT_HANDLER_PERMIT[373] & ~reg_be)))));
   end
 
   // Generate write-enables
@@ -18293,109 +20365,113 @@ module alert_handler_reg_top (
   assign alert_cause_69_we = addr_hit[285] & reg_we & !reg_error;
 
   assign alert_cause_69_wd = reg_wdata[0];
-  assign loc_alert_regwen_0_we = addr_hit[286] & reg_we & !reg_error;
+  assign alert_cause_compact_0_re = addr_hit[286] & reg_re & !reg_error;
+  assign alert_cause_compact_1_re = addr_hit[287] & reg_re & !reg_error;
+  assign alert_cause_compact_2_re = addr_hit[288] & reg_re & !reg_error;
+  assign loc_alert_regwen_0_we = addr_hit[289] & reg_we & !reg_error;
 
   assign loc_alert_regwen_0_wd = reg_wdata[0];
-  assign loc_alert_regwen_1_we = addr_hit[287] & reg_we & !reg_error;
+  assign loc_alert_regwen_1_we = addr_hit[290] & reg_we & !reg_error;
 
   assign loc_alert_regwen_1_wd = reg_wdata[0];
-  assign loc_alert_regwen_2_we = addr_hit[288] & reg_we & !reg_error;
+  assign loc_alert_regwen_2_we = addr_hit[291] & reg_we & !reg_error;
 
   assign loc_alert_regwen_2_wd = reg_wdata[0];
-  assign loc_alert_regwen_3_we = addr_hit[289] & reg_we & !reg_error;
+  assign loc_alert_regwen_3_we = addr_hit[292] & reg_we & !reg_error;
 
   assign loc_alert_regwen_3_wd = reg_wdata[0];
-  assign loc_alert_regwen_4_we = addr_hit[290] & reg_we & !reg_error;
+  assign loc_alert_regwen_4_we = addr_hit[293] & reg_we & !reg_error;
 
   assign loc_alert_regwen_4_wd = reg_wdata[0];
-  assign loc_alert_regwen_5_we = addr_hit[291] & reg_we & !reg_error;
+  assign loc_alert_regwen_5_we = addr_hit[294] & reg_we & !reg_error;
 
   assign loc_alert_regwen_5_wd = reg_wdata[0];
-  assign loc_alert_regwen_6_we = addr_hit[292] & reg_we & !reg_error;
+  assign loc_alert_regwen_6_we = addr_hit[295] & reg_we & !reg_error;
 
   assign loc_alert_regwen_6_wd = reg_wdata[0];
-  assign loc_alert_en_shadowed_0_re = addr_hit[293] & reg_re & !reg_error;
-  assign loc_alert_en_shadowed_0_we = addr_hit[293] & reg_we & !reg_error;
+  assign loc_alert_en_shadowed_0_re = addr_hit[296] & reg_re & !reg_error;
+  assign loc_alert_en_shadowed_0_we = addr_hit[296] & reg_we & !reg_error;
 
   assign loc_alert_en_shadowed_0_wd = reg_wdata[0];
-  assign loc_alert_en_shadowed_1_re = addr_hit[294] & reg_re & !reg_error;
-  assign loc_alert_en_shadowed_1_we = addr_hit[294] & reg_we & !reg_error;
+  assign loc_alert_en_shadowed_1_re = addr_hit[297] & reg_re & !reg_error;
+  assign loc_alert_en_shadowed_1_we = addr_hit[297] & reg_we & !reg_error;
 
   assign loc_alert_en_shadowed_1_wd = reg_wdata[0];
-  assign loc_alert_en_shadowed_2_re = addr_hit[295] & reg_re & !reg_error;
-  assign loc_alert_en_shadowed_2_we = addr_hit[295] & reg_we & !reg_error;
+  assign loc_alert_en_shadowed_2_re = addr_hit[298] & reg_re & !reg_error;
+  assign loc_alert_en_shadowed_2_we = addr_hit[298] & reg_we & !reg_error;
 
   assign loc_alert_en_shadowed_2_wd = reg_wdata[0];
-  assign loc_alert_en_shadowed_3_re = addr_hit[296] & reg_re & !reg_error;
-  assign loc_alert_en_shadowed_3_we = addr_hit[296] & reg_we & !reg_error;
+  assign loc_alert_en_shadowed_3_re = addr_hit[299] & reg_re & !reg_error;
+  assign loc_alert_en_shadowed_3_we = addr_hit[299] & reg_we & !reg_error;
 
   assign loc_alert_en_shadowed_3_wd = reg_wdata[0];
-  assign loc_alert_en_shadowed_4_re = addr_hit[297] & reg_re & !reg_error;
-  assign loc_alert_en_shadowed_4_we = addr_hit[297] & reg_we & !reg_error;
+  assign loc_alert_en_shadowed_4_re = addr_hit[300] & reg_re & !reg_error;
+  assign loc_alert_en_shadowed_4_we = addr_hit[300] & reg_we & !reg_error;
 
   assign loc_alert_en_shadowed_4_wd = reg_wdata[0];
-  assign loc_alert_en_shadowed_5_re = addr_hit[298] & reg_re & !reg_error;
-  assign loc_alert_en_shadowed_5_we = addr_hit[298] & reg_we & !reg_error;
+  assign loc_alert_en_shadowed_5_re = addr_hit[301] & reg_re & !reg_error;
+  assign loc_alert_en_shadowed_5_we = addr_hit[301] & reg_we & !reg_error;
 
   assign loc_alert_en_shadowed_5_wd = reg_wdata[0];
-  assign loc_alert_en_shadowed_6_re = addr_hit[299] & reg_re & !reg_error;
-  assign loc_alert_en_shadowed_6_we = addr_hit[299] & reg_we & !reg_error;
+  assign loc_alert_en_shadowed_6_re = addr_hit[302] & reg_re & !reg_error;
+  assign loc_alert_en_shadowed_6_we = addr_hit[302] & reg_we & !reg_error;
 
   assign loc_alert_en_shadowed_6_wd = reg_wdata[0];
-  assign loc_alert_class_shadowed_0_re = addr_hit[300] & reg_re & !reg_error;
-  assign loc_alert_class_shadowed_0_we = addr_hit[300] & reg_we & !reg_error;
+  assign loc_alert_class_shadowed_0_re = addr_hit[303] & reg_re & !reg_error;
+  assign loc_alert_class_shadowed_0_we = addr_hit[303] & reg_we & !reg_error;
 
   assign loc_alert_class_shadowed_0_wd = reg_wdata[1:0];
-  assign loc_alert_class_shadowed_1_re = addr_hit[301] & reg_re & !reg_error;
-  assign loc_alert_class_shadowed_1_we = addr_hit[301] & reg_we & !reg_error;
+  assign loc_alert_class_shadowed_1_re = addr_hit[304] & reg_re & !reg_error;
+  assign loc_alert_class_shadowed_1_we = addr_hit[304] & reg_we & !reg_error;
 
   assign loc_alert_class_shadowed_1_wd = reg_wdata[1:0];
-  assign loc_alert_class_shadowed_2_re = addr_hit[302] & reg_re & !reg_error;
-  assign loc_alert_class_shadowed_2_we = addr_hit[302] & reg_we & !reg_error;
+  assign loc_alert_class_shadowed_2_re = addr_hit[305] & reg_re & !reg_error;
+  assign loc_alert_class_shadowed_2_we = addr_hit[305] & reg_we & !reg_error;
 
   assign loc_alert_class_shadowed_2_wd = reg_wdata[1:0];
-  assign loc_alert_class_shadowed_3_re = addr_hit[303] & reg_re & !reg_error;
-  assign loc_alert_class_shadowed_3_we = addr_hit[303] & reg_we & !reg_error;
+  assign loc_alert_class_shadowed_3_re = addr_hit[306] & reg_re & !reg_error;
+  assign loc_alert_class_shadowed_3_we = addr_hit[306] & reg_we & !reg_error;
 
   assign loc_alert_class_shadowed_3_wd = reg_wdata[1:0];
-  assign loc_alert_class_shadowed_4_re = addr_hit[304] & reg_re & !reg_error;
-  assign loc_alert_class_shadowed_4_we = addr_hit[304] & reg_we & !reg_error;
+  assign loc_alert_class_shadowed_4_re = addr_hit[307] & reg_re & !reg_error;
+  assign loc_alert_class_shadowed_4_we = addr_hit[307] & reg_we & !reg_error;
 
   assign loc_alert_class_shadowed_4_wd = reg_wdata[1:0];
-  assign loc_alert_class_shadowed_5_re = addr_hit[305] & reg_re & !reg_error;
-  assign loc_alert_class_shadowed_5_we = addr_hit[305] & reg_we & !reg_error;
+  assign loc_alert_class_shadowed_5_re = addr_hit[308] & reg_re & !reg_error;
+  assign loc_alert_class_shadowed_5_we = addr_hit[308] & reg_we & !reg_error;
 
   assign loc_alert_class_shadowed_5_wd = reg_wdata[1:0];
-  assign loc_alert_class_shadowed_6_re = addr_hit[306] & reg_re & !reg_error;
-  assign loc_alert_class_shadowed_6_we = addr_hit[306] & reg_we & !reg_error;
+  assign loc_alert_class_shadowed_6_re = addr_hit[309] & reg_re & !reg_error;
+  assign loc_alert_class_shadowed_6_we = addr_hit[309] & reg_we & !reg_error;
 
   assign loc_alert_class_shadowed_6_wd = reg_wdata[1:0];
-  assign loc_alert_cause_0_we = addr_hit[307] & reg_we & !reg_error;
+  assign loc_alert_cause_0_we = addr_hit[310] & reg_we & !reg_error;
 
   assign loc_alert_cause_0_wd = reg_wdata[0];
-  assign loc_alert_cause_1_we = addr_hit[308] & reg_we & !reg_error;
+  assign loc_alert_cause_1_we = addr_hit[311] & reg_we & !reg_error;
 
   assign loc_alert_cause_1_wd = reg_wdata[0];
-  assign loc_alert_cause_2_we = addr_hit[309] & reg_we & !reg_error;
+  assign loc_alert_cause_2_we = addr_hit[312] & reg_we & !reg_error;
 
   assign loc_alert_cause_2_wd = reg_wdata[0];
-  assign loc_alert_cause_3_we = addr_hit[310] & reg_we & !reg_error;
+  assign loc_alert_cause_3_we = addr_hit[313] & reg_we & !reg_error;
 
   assign loc_alert_cause_3_wd = reg_wdata[0];
-  assign loc_alert_cause_4_we = addr_hit[311] & reg_we & !reg_error;
+  assign loc_alert_cause_4_we = addr_hit[314] & reg_we & !reg_error;
 
   assign loc_alert_cause_4_wd = reg_wdata[0];
-  assign loc_alert_cause_5_we = addr_hit[312] & reg_we & !reg_error;
+  assign loc_alert_cause_5_we = addr_hit[315] & reg_we & !reg_error;
 
   assign loc_alert_cause_5_wd = reg_wdata[0];
-  assign loc_alert_cause_6_we = addr_hit[313] & reg_we & !reg_error;
+  assign loc_alert_cause_6_we = addr_hit[316] & reg_we & !reg_error;
 
   assign loc_alert_cause_6_wd = reg_wdata[0];
-  assign classa_regwen_we = addr_hit[314] & reg_we & !reg_error;
+  assign loc_alert_cause_compact_re = addr_hit[317] & reg_re & !reg_error;
+  assign classa_regwen_we = addr_hit[318] & reg_we & !reg_error;
 
   assign classa_regwen_wd = reg_wdata[0];
-  assign classa_ctrl_shadowed_re = addr_hit[315] & reg_re & !reg_error;
-  assign classa_ctrl_shadowed_we = addr_hit[315] & reg_we & !reg_error;
+  assign classa_ctrl_shadowed_re = addr_hit[319] & reg_re & !reg_error;
+  assign classa_ctrl_shadowed_we = addr_hit[319] & reg_we & !reg_error;
 
   assign classa_ctrl_shadowed_en_wd = reg_wdata[0];
 
@@ -18416,49 +20492,49 @@ module alert_handler_reg_top (
   assign classa_ctrl_shadowed_map_e2_wd = reg_wdata[11:10];
 
   assign classa_ctrl_shadowed_map_e3_wd = reg_wdata[13:12];
-  assign classa_clr_regwen_we = addr_hit[316] & reg_we & !reg_error;
+  assign classa_clr_regwen_we = addr_hit[320] & reg_we & !reg_error;
 
   assign classa_clr_regwen_wd = reg_wdata[0];
-  assign classa_clr_shadowed_re = addr_hit[317] & reg_re & !reg_error;
-  assign classa_clr_shadowed_we = addr_hit[317] & reg_we & !reg_error;
+  assign classa_clr_shadowed_re = addr_hit[321] & reg_re & !reg_error;
+  assign classa_clr_shadowed_we = addr_hit[321] & reg_we & !reg_error;
 
   assign classa_clr_shadowed_wd = reg_wdata[0];
-  assign classa_accum_cnt_re = addr_hit[318] & reg_re & !reg_error;
-  assign classa_accum_thresh_shadowed_re = addr_hit[319] & reg_re & !reg_error;
-  assign classa_accum_thresh_shadowed_we = addr_hit[319] & reg_we & !reg_error;
+  assign classa_accum_cnt_re = addr_hit[322] & reg_re & !reg_error;
+  assign classa_accum_thresh_shadowed_re = addr_hit[323] & reg_re & !reg_error;
+  assign classa_accum_thresh_shadowed_we = addr_hit[323] & reg_we & !reg_error;
 
   assign classa_accum_thresh_shadowed_wd = reg_wdata[15:0];
-  assign classa_timeout_cyc_shadowed_re = addr_hit[320] & reg_re & !reg_error;
-  assign classa_timeout_cyc_shadowed_we = addr_hit[320] & reg_we & !reg_error;
+  assign classa_timeout_cyc_shadowed_re = addr_hit[324] & reg_re & !reg_error;
+  assign classa_timeout_cyc_shadowed_we = addr_hit[324] & reg_we & !reg_error;
 
   assign classa_timeout_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classa_crashdump_trigger_shadowed_re = addr_hit[321] & reg_re & !reg_error;
-  assign classa_crashdump_trigger_shadowed_we = addr_hit[321] & reg_we & !reg_error;
+  assign classa_crashdump_trigger_shadowed_re = addr_hit[325] & reg_re & !reg_error;
+  assign classa_crashdump_trigger_shadowed_we = addr_hit[325] & reg_we & !reg_error;
 
   assign classa_crashdump_trigger_shadowed_wd = reg_wdata[1:0];
-  assign classa_phase0_cyc_shadowed_re = addr_hit[322] & reg_re & !reg_error;
-  assign classa_phase0_cyc_shadowed_we = addr_hit[322] & reg_we & !reg_error;
+  assign classa_phase0_cyc_shadowed_re = addr_hit[326] & reg_re & !reg_error;
+  assign classa_phase0_cyc_shadowed_we = addr_hit[326] & reg_we & !reg_error;
 
   assign classa_phase0_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classa_phase1_cyc_shadowed_re = addr_hit[323] & reg_re & !reg_error;
-  assign classa_phase1_cyc_shadowed_we = addr_hit[323] & reg_we & !reg_error;
+  assign classa_phase1_cyc_shadowed_re = addr_hit[327] & reg_re & !reg_error;
+  assign classa_phase1_cyc_shadowed_we = addr_hit[327] & reg_we & !reg_error;
 
   assign classa_phase1_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classa_phase2_cyc_shadowed_re = addr_hit[324] & reg_re & !reg_error;
-  assign classa_phase2_cyc_shadowed_we = addr_hit[324] & reg_we & !reg_error;
+  assign classa_phase2_cyc_shadowed_re = addr_hit[328] & reg_re & !reg_error;
+  assign classa_phase2_cyc_shadowed_we = addr_hit[328] & reg_we & !reg_error;
 
   assign classa_phase2_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classa_phase3_cyc_shadowed_re = addr_hit[325] & reg_re & !reg_error;
-  assign classa_phase3_cyc_shadowed_we = addr_hit[325] & reg_we & !reg_error;
+  assign classa_phase3_cyc_shadowed_re = addr_hit[329] & reg_re & !reg_error;
+  assign classa_phase3_cyc_shadowed_we = addr_hit[329] & reg_we & !reg_error;
 
   assign classa_phase3_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classa_esc_cnt_re = addr_hit[326] & reg_re & !reg_error;
-  assign classa_state_re = addr_hit[327] & reg_re & !reg_error;
-  assign classb_regwen_we = addr_hit[328] & reg_we & !reg_error;
+  assign classa_esc_cnt_re = addr_hit[330] & reg_re & !reg_error;
+  assign classa_state_re = addr_hit[331] & reg_re & !reg_error;
+  assign classb_regwen_we = addr_hit[332] & reg_we & !reg_error;
 
   assign classb_regwen_wd = reg_wdata[0];
-  assign classb_ctrl_shadowed_re = addr_hit[329] & reg_re & !reg_error;
-  assign classb_ctrl_shadowed_we = addr_hit[329] & reg_we & !reg_error;
+  assign classb_ctrl_shadowed_re = addr_hit[333] & reg_re & !reg_error;
+  assign classb_ctrl_shadowed_we = addr_hit[333] & reg_we & !reg_error;
 
   assign classb_ctrl_shadowed_en_wd = reg_wdata[0];
 
@@ -18479,49 +20555,49 @@ module alert_handler_reg_top (
   assign classb_ctrl_shadowed_map_e2_wd = reg_wdata[11:10];
 
   assign classb_ctrl_shadowed_map_e3_wd = reg_wdata[13:12];
-  assign classb_clr_regwen_we = addr_hit[330] & reg_we & !reg_error;
+  assign classb_clr_regwen_we = addr_hit[334] & reg_we & !reg_error;
 
   assign classb_clr_regwen_wd = reg_wdata[0];
-  assign classb_clr_shadowed_re = addr_hit[331] & reg_re & !reg_error;
-  assign classb_clr_shadowed_we = addr_hit[331] & reg_we & !reg_error;
+  assign classb_clr_shadowed_re = addr_hit[335] & reg_re & !reg_error;
+  assign classb_clr_shadowed_we = addr_hit[335] & reg_we & !reg_error;
 
   assign classb_clr_shadowed_wd = reg_wdata[0];
-  assign classb_accum_cnt_re = addr_hit[332] & reg_re & !reg_error;
-  assign classb_accum_thresh_shadowed_re = addr_hit[333] & reg_re & !reg_error;
-  assign classb_accum_thresh_shadowed_we = addr_hit[333] & reg_we & !reg_error;
+  assign classb_accum_cnt_re = addr_hit[336] & reg_re & !reg_error;
+  assign classb_accum_thresh_shadowed_re = addr_hit[337] & reg_re & !reg_error;
+  assign classb_accum_thresh_shadowed_we = addr_hit[337] & reg_we & !reg_error;
 
   assign classb_accum_thresh_shadowed_wd = reg_wdata[15:0];
-  assign classb_timeout_cyc_shadowed_re = addr_hit[334] & reg_re & !reg_error;
-  assign classb_timeout_cyc_shadowed_we = addr_hit[334] & reg_we & !reg_error;
+  assign classb_timeout_cyc_shadowed_re = addr_hit[338] & reg_re & !reg_error;
+  assign classb_timeout_cyc_shadowed_we = addr_hit[338] & reg_we & !reg_error;
 
   assign classb_timeout_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classb_crashdump_trigger_shadowed_re = addr_hit[335] & reg_re & !reg_error;
-  assign classb_crashdump_trigger_shadowed_we = addr_hit[335] & reg_we & !reg_error;
+  assign classb_crashdump_trigger_shadowed_re = addr_hit[339] & reg_re & !reg_error;
+  assign classb_crashdump_trigger_shadowed_we = addr_hit[339] & reg_we & !reg_error;
 
   assign classb_crashdump_trigger_shadowed_wd = reg_wdata[1:0];
-  assign classb_phase0_cyc_shadowed_re = addr_hit[336] & reg_re & !reg_error;
-  assign classb_phase0_cyc_shadowed_we = addr_hit[336] & reg_we & !reg_error;
+  assign classb_phase0_cyc_shadowed_re = addr_hit[340] & reg_re & !reg_error;
+  assign classb_phase0_cyc_shadowed_we = addr_hit[340] & reg_we & !reg_error;
 
   assign classb_phase0_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classb_phase1_cyc_shadowed_re = addr_hit[337] & reg_re & !reg_error;
-  assign classb_phase1_cyc_shadowed_we = addr_hit[337] & reg_we & !reg_error;
+  assign classb_phase1_cyc_shadowed_re = addr_hit[341] & reg_re & !reg_error;
+  assign classb_phase1_cyc_shadowed_we = addr_hit[341] & reg_we & !reg_error;
 
   assign classb_phase1_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classb_phase2_cyc_shadowed_re = addr_hit[338] & reg_re & !reg_error;
-  assign classb_phase2_cyc_shadowed_we = addr_hit[338] & reg_we & !reg_error;
+  assign classb_phase2_cyc_shadowed_re = addr_hit[342] & reg_re & !reg_error;
+  assign classb_phase2_cyc_shadowed_we = addr_hit[342] & reg_we & !reg_error;
 
   assign classb_phase2_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classb_phase3_cyc_shadowed_re = addr_hit[339] & reg_re & !reg_error;
-  assign classb_phase3_cyc_shadowed_we = addr_hit[339] & reg_we & !reg_error;
+  assign classb_phase3_cyc_shadowed_re = addr_hit[343] & reg_re & !reg_error;
+  assign classb_phase3_cyc_shadowed_we = addr_hit[343] & reg_we & !reg_error;
 
   assign classb_phase3_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classb_esc_cnt_re = addr_hit[340] & reg_re & !reg_error;
-  assign classb_state_re = addr_hit[341] & reg_re & !reg_error;
-  assign classc_regwen_we = addr_hit[342] & reg_we & !reg_error;
+  assign classb_esc_cnt_re = addr_hit[344] & reg_re & !reg_error;
+  assign classb_state_re = addr_hit[345] & reg_re & !reg_error;
+  assign classc_regwen_we = addr_hit[346] & reg_we & !reg_error;
 
   assign classc_regwen_wd = reg_wdata[0];
-  assign classc_ctrl_shadowed_re = addr_hit[343] & reg_re & !reg_error;
-  assign classc_ctrl_shadowed_we = addr_hit[343] & reg_we & !reg_error;
+  assign classc_ctrl_shadowed_re = addr_hit[347] & reg_re & !reg_error;
+  assign classc_ctrl_shadowed_we = addr_hit[347] & reg_we & !reg_error;
 
   assign classc_ctrl_shadowed_en_wd = reg_wdata[0];
 
@@ -18542,49 +20618,49 @@ module alert_handler_reg_top (
   assign classc_ctrl_shadowed_map_e2_wd = reg_wdata[11:10];
 
   assign classc_ctrl_shadowed_map_e3_wd = reg_wdata[13:12];
-  assign classc_clr_regwen_we = addr_hit[344] & reg_we & !reg_error;
+  assign classc_clr_regwen_we = addr_hit[348] & reg_we & !reg_error;
 
   assign classc_clr_regwen_wd = reg_wdata[0];
-  assign classc_clr_shadowed_re = addr_hit[345] & reg_re & !reg_error;
-  assign classc_clr_shadowed_we = addr_hit[345] & reg_we & !reg_error;
+  assign classc_clr_shadowed_re = addr_hit[349] & reg_re & !reg_error;
+  assign classc_clr_shadowed_we = addr_hit[349] & reg_we & !reg_error;
 
   assign classc_clr_shadowed_wd = reg_wdata[0];
-  assign classc_accum_cnt_re = addr_hit[346] & reg_re & !reg_error;
-  assign classc_accum_thresh_shadowed_re = addr_hit[347] & reg_re & !reg_error;
-  assign classc_accum_thresh_shadowed_we = addr_hit[347] & reg_we & !reg_error;
+  assign classc_accum_cnt_re = addr_hit[350] & reg_re & !reg_error;
+  assign classc_accum_thresh_shadowed_re = addr_hit[351] & reg_re & !reg_error;
+  assign classc_accum_thresh_shadowed_we = addr_hit[351] & reg_we & !reg_error;
 
   assign classc_accum_thresh_shadowed_wd = reg_wdata[15:0];
-  assign classc_timeout_cyc_shadowed_re = addr_hit[348] & reg_re & !reg_error;
-  assign classc_timeout_cyc_shadowed_we = addr_hit[348] & reg_we & !reg_error;
+  assign classc_timeout_cyc_shadowed_re = addr_hit[352] & reg_re & !reg_error;
+  assign classc_timeout_cyc_shadowed_we = addr_hit[352] & reg_we & !reg_error;
 
   assign classc_timeout_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classc_crashdump_trigger_shadowed_re = addr_hit[349] & reg_re & !reg_error;
-  assign classc_crashdump_trigger_shadowed_we = addr_hit[349] & reg_we & !reg_error;
+  assign classc_crashdump_trigger_shadowed_re = addr_hit[353] & reg_re & !reg_error;
+  assign classc_crashdump_trigger_shadowed_we = addr_hit[353] & reg_we & !reg_error;
 
   assign classc_crashdump_trigger_shadowed_wd = reg_wdata[1:0];
-  assign classc_phase0_cyc_shadowed_re = addr_hit[350] & reg_re & !reg_error;
-  assign classc_phase0_cyc_shadowed_we = addr_hit[350] & reg_we & !reg_error;
+  assign classc_phase0_cyc_shadowed_re = addr_hit[354] & reg_re & !reg_error;
+  assign classc_phase0_cyc_shadowed_we = addr_hit[354] & reg_we & !reg_error;
 
   assign classc_phase0_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classc_phase1_cyc_shadowed_re = addr_hit[351] & reg_re & !reg_error;
-  assign classc_phase1_cyc_shadowed_we = addr_hit[351] & reg_we & !reg_error;
+  assign classc_phase1_cyc_shadowed_re = addr_hit[355] & reg_re & !reg_error;
+  assign classc_phase1_cyc_shadowed_we = addr_hit[355] & reg_we & !reg_error;
 
   assign classc_phase1_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classc_phase2_cyc_shadowed_re = addr_hit[352] & reg_re & !reg_error;
-  assign classc_phase2_cyc_shadowed_we = addr_hit[352] & reg_we & !reg_error;
+  assign classc_phase2_cyc_shadowed_re = addr_hit[356] & reg_re & !reg_error;
+  assign classc_phase2_cyc_shadowed_we = addr_hit[356] & reg_we & !reg_error;
 
   assign classc_phase2_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classc_phase3_cyc_shadowed_re = addr_hit[353] & reg_re & !reg_error;
-  assign classc_phase3_cyc_shadowed_we = addr_hit[353] & reg_we & !reg_error;
+  assign classc_phase3_cyc_shadowed_re = addr_hit[357] & reg_re & !reg_error;
+  assign classc_phase3_cyc_shadowed_we = addr_hit[357] & reg_we & !reg_error;
 
   assign classc_phase3_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classc_esc_cnt_re = addr_hit[354] & reg_re & !reg_error;
-  assign classc_state_re = addr_hit[355] & reg_re & !reg_error;
-  assign classd_regwen_we = addr_hit[356] & reg_we & !reg_error;
+  assign classc_esc_cnt_re = addr_hit[358] & reg_re & !reg_error;
+  assign classc_state_re = addr_hit[359] & reg_re & !reg_error;
+  assign classd_regwen_we = addr_hit[360] & reg_we & !reg_error;
 
   assign classd_regwen_wd = reg_wdata[0];
-  assign classd_ctrl_shadowed_re = addr_hit[357] & reg_re & !reg_error;
-  assign classd_ctrl_shadowed_we = addr_hit[357] & reg_we & !reg_error;
+  assign classd_ctrl_shadowed_re = addr_hit[361] & reg_re & !reg_error;
+  assign classd_ctrl_shadowed_we = addr_hit[361] & reg_we & !reg_error;
 
   assign classd_ctrl_shadowed_en_wd = reg_wdata[0];
 
@@ -18605,44 +20681,44 @@ module alert_handler_reg_top (
   assign classd_ctrl_shadowed_map_e2_wd = reg_wdata[11:10];
 
   assign classd_ctrl_shadowed_map_e3_wd = reg_wdata[13:12];
-  assign classd_clr_regwen_we = addr_hit[358] & reg_we & !reg_error;
+  assign classd_clr_regwen_we = addr_hit[362] & reg_we & !reg_error;
 
   assign classd_clr_regwen_wd = reg_wdata[0];
-  assign classd_clr_shadowed_re = addr_hit[359] & reg_re & !reg_error;
-  assign classd_clr_shadowed_we = addr_hit[359] & reg_we & !reg_error;
+  assign classd_clr_shadowed_re = addr_hit[363] & reg_re & !reg_error;
+  assign classd_clr_shadowed_we = addr_hit[363] & reg_we & !reg_error;
 
   assign classd_clr_shadowed_wd = reg_wdata[0];
-  assign classd_accum_cnt_re = addr_hit[360] & reg_re & !reg_error;
-  assign classd_accum_thresh_shadowed_re = addr_hit[361] & reg_re & !reg_error;
-  assign classd_accum_thresh_shadowed_we = addr_hit[361] & reg_we & !reg_error;
+  assign classd_accum_cnt_re = addr_hit[364] & reg_re & !reg_error;
+  assign classd_accum_thresh_shadowed_re = addr_hit[365] & reg_re & !reg_error;
+  assign classd_accum_thresh_shadowed_we = addr_hit[365] & reg_we & !reg_error;
 
   assign classd_accum_thresh_shadowed_wd = reg_wdata[15:0];
-  assign classd_timeout_cyc_shadowed_re = addr_hit[362] & reg_re & !reg_error;
-  assign classd_timeout_cyc_shadowed_we = addr_hit[362] & reg_we & !reg_error;
+  assign classd_timeout_cyc_shadowed_re = addr_hit[366] & reg_re & !reg_error;
+  assign classd_timeout_cyc_shadowed_we = addr_hit[366] & reg_we & !reg_error;
 
   assign classd_timeout_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classd_crashdump_trigger_shadowed_re = addr_hit[363] & reg_re & !reg_error;
-  assign classd_crashdump_trigger_shadowed_we = addr_hit[363] & reg_we & !reg_error;
+  assign classd_crashdump_trigger_shadowed_re = addr_hit[367] & reg_re & !reg_error;
+  assign classd_crashdump_trigger_shadowed_we = addr_hit[367] & reg_we & !reg_error;
 
   assign classd_crashdump_trigger_shadowed_wd = reg_wdata[1:0];
-  assign classd_phase0_cyc_shadowed_re = addr_hit[364] & reg_re & !reg_error;
-  assign classd_phase0_cyc_shadowed_we = addr_hit[364] & reg_we & !reg_error;
+  assign classd_phase0_cyc_shadowed_re = addr_hit[368] & reg_re & !reg_error;
+  assign classd_phase0_cyc_shadowed_we = addr_hit[368] & reg_we & !reg_error;
 
   assign classd_phase0_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classd_phase1_cyc_shadowed_re = addr_hit[365] & reg_re & !reg_error;
-  assign classd_phase1_cyc_shadowed_we = addr_hit[365] & reg_we & !reg_error;
+  assign classd_phase1_cyc_shadowed_re = addr_hit[369] & reg_re & !reg_error;
+  assign classd_phase1_cyc_shadowed_we = addr_hit[369] & reg_we & !reg_error;
 
   assign classd_phase1_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classd_phase2_cyc_shadowed_re = addr_hit[366] & reg_re & !reg_error;
-  assign classd_phase2_cyc_shadowed_we = addr_hit[366] & reg_we & !reg_error;
+  assign classd_phase2_cyc_shadowed_re = addr_hit[370] & reg_re & !reg_error;
+  assign classd_phase2_cyc_shadowed_we = addr_hit[370] & reg_we & !reg_error;
 
   assign classd_phase2_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classd_phase3_cyc_shadowed_re = addr_hit[367] & reg_re & !reg_error;
-  assign classd_phase3_cyc_shadowed_we = addr_hit[367] & reg_we & !reg_error;
+  assign classd_phase3_cyc_shadowed_re = addr_hit[371] & reg_re & !reg_error;
+  assign classd_phase3_cyc_shadowed_we = addr_hit[371] & reg_we & !reg_error;
 
   assign classd_phase3_cyc_shadowed_wd = reg_wdata[31:0];
-  assign classd_esc_cnt_re = addr_hit[368] & reg_re & !reg_error;
-  assign classd_state_re = addr_hit[369] & reg_re & !reg_error;
+  assign classd_esc_cnt_re = addr_hit[372] & reg_re & !reg_error;
+  assign classd_state_re = addr_hit[373] & reg_re & !reg_error;
 
   // Assign write-enables to checker logic vector.
   always_comb begin
@@ -18932,90 +21008,94 @@ module alert_handler_reg_top (
     reg_we_check[283] = alert_cause_67_we;
     reg_we_check[284] = alert_cause_68_we;
     reg_we_check[285] = alert_cause_69_we;
-    reg_we_check[286] = loc_alert_regwen_0_we;
-    reg_we_check[287] = loc_alert_regwen_1_we;
-    reg_we_check[288] = loc_alert_regwen_2_we;
-    reg_we_check[289] = loc_alert_regwen_3_we;
-    reg_we_check[290] = loc_alert_regwen_4_we;
-    reg_we_check[291] = loc_alert_regwen_5_we;
-    reg_we_check[292] = loc_alert_regwen_6_we;
-    reg_we_check[293] = loc_alert_en_shadowed_0_gated_we;
-    reg_we_check[294] = loc_alert_en_shadowed_1_gated_we;
-    reg_we_check[295] = loc_alert_en_shadowed_2_gated_we;
-    reg_we_check[296] = loc_alert_en_shadowed_3_gated_we;
-    reg_we_check[297] = loc_alert_en_shadowed_4_gated_we;
-    reg_we_check[298] = loc_alert_en_shadowed_5_gated_we;
-    reg_we_check[299] = loc_alert_en_shadowed_6_gated_we;
-    reg_we_check[300] = loc_alert_class_shadowed_0_gated_we;
-    reg_we_check[301] = loc_alert_class_shadowed_1_gated_we;
-    reg_we_check[302] = loc_alert_class_shadowed_2_gated_we;
-    reg_we_check[303] = loc_alert_class_shadowed_3_gated_we;
-    reg_we_check[304] = loc_alert_class_shadowed_4_gated_we;
-    reg_we_check[305] = loc_alert_class_shadowed_5_gated_we;
-    reg_we_check[306] = loc_alert_class_shadowed_6_gated_we;
-    reg_we_check[307] = loc_alert_cause_0_we;
-    reg_we_check[308] = loc_alert_cause_1_we;
-    reg_we_check[309] = loc_alert_cause_2_we;
-    reg_we_check[310] = loc_alert_cause_3_we;
-    reg_we_check[311] = loc_alert_cause_4_we;
-    reg_we_check[312] = loc_alert_cause_5_we;
-    reg_we_check[313] = loc_alert_cause_6_we;
-    reg_we_check[314] = classa_regwen_we;
-    reg_we_check[315] = classa_ctrl_shadowed_gated_we;
-    reg_we_check[316] = classa_clr_regwen_we;
-    reg_we_check[317] = classa_clr_shadowed_gated_we;
-    reg_we_check[318] = 1'b0;
-    reg_we_check[319] = classa_accum_thresh_shadowed_gated_we;
-    reg_we_check[320] = classa_timeout_cyc_shadowed_gated_we;
-    reg_we_check[321] = classa_crashdump_trigger_shadowed_gated_we;
-    reg_we_check[322] = classa_phase0_cyc_shadowed_gated_we;
-    reg_we_check[323] = classa_phase1_cyc_shadowed_gated_we;
-    reg_we_check[324] = classa_phase2_cyc_shadowed_gated_we;
-    reg_we_check[325] = classa_phase3_cyc_shadowed_gated_we;
-    reg_we_check[326] = 1'b0;
-    reg_we_check[327] = 1'b0;
-    reg_we_check[328] = classb_regwen_we;
-    reg_we_check[329] = classb_ctrl_shadowed_gated_we;
-    reg_we_check[330] = classb_clr_regwen_we;
-    reg_we_check[331] = classb_clr_shadowed_gated_we;
-    reg_we_check[332] = 1'b0;
-    reg_we_check[333] = classb_accum_thresh_shadowed_gated_we;
-    reg_we_check[334] = classb_timeout_cyc_shadowed_gated_we;
-    reg_we_check[335] = classb_crashdump_trigger_shadowed_gated_we;
-    reg_we_check[336] = classb_phase0_cyc_shadowed_gated_we;
-    reg_we_check[337] = classb_phase1_cyc_shadowed_gated_we;
-    reg_we_check[338] = classb_phase2_cyc_shadowed_gated_we;
-    reg_we_check[339] = classb_phase3_cyc_shadowed_gated_we;
-    reg_we_check[340] = 1'b0;
-    reg_we_check[341] = 1'b0;
-    reg_we_check[342] = classc_regwen_we;
-    reg_we_check[343] = classc_ctrl_shadowed_gated_we;
-    reg_we_check[344] = classc_clr_regwen_we;
-    reg_we_check[345] = classc_clr_shadowed_gated_we;
-    reg_we_check[346] = 1'b0;
-    reg_we_check[347] = classc_accum_thresh_shadowed_gated_we;
-    reg_we_check[348] = classc_timeout_cyc_shadowed_gated_we;
-    reg_we_check[349] = classc_crashdump_trigger_shadowed_gated_we;
-    reg_we_check[350] = classc_phase0_cyc_shadowed_gated_we;
-    reg_we_check[351] = classc_phase1_cyc_shadowed_gated_we;
-    reg_we_check[352] = classc_phase2_cyc_shadowed_gated_we;
-    reg_we_check[353] = classc_phase3_cyc_shadowed_gated_we;
-    reg_we_check[354] = 1'b0;
-    reg_we_check[355] = 1'b0;
-    reg_we_check[356] = classd_regwen_we;
-    reg_we_check[357] = classd_ctrl_shadowed_gated_we;
-    reg_we_check[358] = classd_clr_regwen_we;
-    reg_we_check[359] = classd_clr_shadowed_gated_we;
-    reg_we_check[360] = 1'b0;
-    reg_we_check[361] = classd_accum_thresh_shadowed_gated_we;
-    reg_we_check[362] = classd_timeout_cyc_shadowed_gated_we;
-    reg_we_check[363] = classd_crashdump_trigger_shadowed_gated_we;
-    reg_we_check[364] = classd_phase0_cyc_shadowed_gated_we;
-    reg_we_check[365] = classd_phase1_cyc_shadowed_gated_we;
-    reg_we_check[366] = classd_phase2_cyc_shadowed_gated_we;
-    reg_we_check[367] = classd_phase3_cyc_shadowed_gated_we;
-    reg_we_check[368] = 1'b0;
-    reg_we_check[369] = 1'b0;
+    reg_we_check[286] = 1'b0;
+    reg_we_check[287] = 1'b0;
+    reg_we_check[288] = 1'b0;
+    reg_we_check[289] = loc_alert_regwen_0_we;
+    reg_we_check[290] = loc_alert_regwen_1_we;
+    reg_we_check[291] = loc_alert_regwen_2_we;
+    reg_we_check[292] = loc_alert_regwen_3_we;
+    reg_we_check[293] = loc_alert_regwen_4_we;
+    reg_we_check[294] = loc_alert_regwen_5_we;
+    reg_we_check[295] = loc_alert_regwen_6_we;
+    reg_we_check[296] = loc_alert_en_shadowed_0_gated_we;
+    reg_we_check[297] = loc_alert_en_shadowed_1_gated_we;
+    reg_we_check[298] = loc_alert_en_shadowed_2_gated_we;
+    reg_we_check[299] = loc_alert_en_shadowed_3_gated_we;
+    reg_we_check[300] = loc_alert_en_shadowed_4_gated_we;
+    reg_we_check[301] = loc_alert_en_shadowed_5_gated_we;
+    reg_we_check[302] = loc_alert_en_shadowed_6_gated_we;
+    reg_we_check[303] = loc_alert_class_shadowed_0_gated_we;
+    reg_we_check[304] = loc_alert_class_shadowed_1_gated_we;
+    reg_we_check[305] = loc_alert_class_shadowed_2_gated_we;
+    reg_we_check[306] = loc_alert_class_shadowed_3_gated_we;
+    reg_we_check[307] = loc_alert_class_shadowed_4_gated_we;
+    reg_we_check[308] = loc_alert_class_shadowed_5_gated_we;
+    reg_we_check[309] = loc_alert_class_shadowed_6_gated_we;
+    reg_we_check[310] = loc_alert_cause_0_we;
+    reg_we_check[311] = loc_alert_cause_1_we;
+    reg_we_check[312] = loc_alert_cause_2_we;
+    reg_we_check[313] = loc_alert_cause_3_we;
+    reg_we_check[314] = loc_alert_cause_4_we;
+    reg_we_check[315] = loc_alert_cause_5_we;
+    reg_we_check[316] = loc_alert_cause_6_we;
+    reg_we_check[317] = 1'b0;
+    reg_we_check[318] = classa_regwen_we;
+    reg_we_check[319] = classa_ctrl_shadowed_gated_we;
+    reg_we_check[320] = classa_clr_regwen_we;
+    reg_we_check[321] = classa_clr_shadowed_gated_we;
+    reg_we_check[322] = 1'b0;
+    reg_we_check[323] = classa_accum_thresh_shadowed_gated_we;
+    reg_we_check[324] = classa_timeout_cyc_shadowed_gated_we;
+    reg_we_check[325] = classa_crashdump_trigger_shadowed_gated_we;
+    reg_we_check[326] = classa_phase0_cyc_shadowed_gated_we;
+    reg_we_check[327] = classa_phase1_cyc_shadowed_gated_we;
+    reg_we_check[328] = classa_phase2_cyc_shadowed_gated_we;
+    reg_we_check[329] = classa_phase3_cyc_shadowed_gated_we;
+    reg_we_check[330] = 1'b0;
+    reg_we_check[331] = 1'b0;
+    reg_we_check[332] = classb_regwen_we;
+    reg_we_check[333] = classb_ctrl_shadowed_gated_we;
+    reg_we_check[334] = classb_clr_regwen_we;
+    reg_we_check[335] = classb_clr_shadowed_gated_we;
+    reg_we_check[336] = 1'b0;
+    reg_we_check[337] = classb_accum_thresh_shadowed_gated_we;
+    reg_we_check[338] = classb_timeout_cyc_shadowed_gated_we;
+    reg_we_check[339] = classb_crashdump_trigger_shadowed_gated_we;
+    reg_we_check[340] = classb_phase0_cyc_shadowed_gated_we;
+    reg_we_check[341] = classb_phase1_cyc_shadowed_gated_we;
+    reg_we_check[342] = classb_phase2_cyc_shadowed_gated_we;
+    reg_we_check[343] = classb_phase3_cyc_shadowed_gated_we;
+    reg_we_check[344] = 1'b0;
+    reg_we_check[345] = 1'b0;
+    reg_we_check[346] = classc_regwen_we;
+    reg_we_check[347] = classc_ctrl_shadowed_gated_we;
+    reg_we_check[348] = classc_clr_regwen_we;
+    reg_we_check[349] = classc_clr_shadowed_gated_we;
+    reg_we_check[350] = 1'b0;
+    reg_we_check[351] = classc_accum_thresh_shadowed_gated_we;
+    reg_we_check[352] = classc_timeout_cyc_shadowed_gated_we;
+    reg_we_check[353] = classc_crashdump_trigger_shadowed_gated_we;
+    reg_we_check[354] = classc_phase0_cyc_shadowed_gated_we;
+    reg_we_check[355] = classc_phase1_cyc_shadowed_gated_we;
+    reg_we_check[356] = classc_phase2_cyc_shadowed_gated_we;
+    reg_we_check[357] = classc_phase3_cyc_shadowed_gated_we;
+    reg_we_check[358] = 1'b0;
+    reg_we_check[359] = 1'b0;
+    reg_we_check[360] = classd_regwen_we;
+    reg_we_check[361] = classd_ctrl_shadowed_gated_we;
+    reg_we_check[362] = classd_clr_regwen_we;
+    reg_we_check[363] = classd_clr_shadowed_gated_we;
+    reg_we_check[364] = 1'b0;
+    reg_we_check[365] = classd_accum_thresh_shadowed_gated_we;
+    reg_we_check[366] = classd_timeout_cyc_shadowed_gated_we;
+    reg_we_check[367] = classd_crashdump_trigger_shadowed_gated_we;
+    reg_we_check[368] = classd_phase0_cyc_shadowed_gated_we;
+    reg_we_check[369] = classd_phase1_cyc_shadowed_gated_we;
+    reg_we_check[370] = classd_phase2_cyc_shadowed_gated_we;
+    reg_we_check[371] = classd_phase3_cyc_shadowed_gated_we;
+    reg_we_check[372] = 1'b0;
+    reg_we_check[373] = 1'b0;
   end
 
   // Read data return
@@ -20176,122 +22256,262 @@ module alert_handler_reg_top (
       end
 
       addr_hit[286]: begin
-        reg_rdata_next[0] = loc_alert_regwen_0_qs;
+        reg_rdata_next[0] = alert_cause_compact_0_a_0_qs;
+        reg_rdata_next[1] = alert_cause_compact_0_a_1_qs;
+        reg_rdata_next[2] = alert_cause_compact_0_a_2_qs;
+        reg_rdata_next[3] = alert_cause_compact_0_a_3_qs;
+        reg_rdata_next[4] = alert_cause_compact_0_a_4_qs;
+        reg_rdata_next[5] = alert_cause_compact_0_a_5_qs;
+        reg_rdata_next[6] = alert_cause_compact_0_a_6_qs;
+        reg_rdata_next[7] = alert_cause_compact_0_a_7_qs;
+        reg_rdata_next[8] = alert_cause_compact_0_a_8_qs;
+        reg_rdata_next[9] = alert_cause_compact_0_a_9_qs;
+        reg_rdata_next[10] = alert_cause_compact_0_a_10_qs;
+        reg_rdata_next[11] = alert_cause_compact_0_a_11_qs;
+        reg_rdata_next[12] = alert_cause_compact_0_a_12_qs;
+        reg_rdata_next[13] = alert_cause_compact_0_a_13_qs;
+        reg_rdata_next[14] = alert_cause_compact_0_a_14_qs;
+        reg_rdata_next[15] = alert_cause_compact_0_a_15_qs;
+        reg_rdata_next[16] = alert_cause_compact_0_a_16_qs;
+        reg_rdata_next[17] = alert_cause_compact_0_a_17_qs;
+        reg_rdata_next[18] = alert_cause_compact_0_a_18_qs;
+        reg_rdata_next[19] = alert_cause_compact_0_a_19_qs;
+        reg_rdata_next[20] = alert_cause_compact_0_a_20_qs;
+        reg_rdata_next[21] = alert_cause_compact_0_a_21_qs;
+        reg_rdata_next[22] = alert_cause_compact_0_a_22_qs;
+        reg_rdata_next[23] = alert_cause_compact_0_a_23_qs;
+        reg_rdata_next[24] = alert_cause_compact_0_a_24_qs;
+        reg_rdata_next[25] = alert_cause_compact_0_a_25_qs;
+        reg_rdata_next[26] = alert_cause_compact_0_a_26_qs;
+        reg_rdata_next[27] = alert_cause_compact_0_a_27_qs;
+        reg_rdata_next[28] = alert_cause_compact_0_a_28_qs;
+        reg_rdata_next[29] = alert_cause_compact_0_a_29_qs;
+        reg_rdata_next[30] = alert_cause_compact_0_a_30_qs;
+        reg_rdata_next[31] = alert_cause_compact_0_a_31_qs;
       end
 
       addr_hit[287]: begin
-        reg_rdata_next[0] = loc_alert_regwen_1_qs;
+        reg_rdata_next[0] = alert_cause_compact_1_a_32_qs;
+        reg_rdata_next[1] = alert_cause_compact_1_a_33_qs;
+        reg_rdata_next[2] = alert_cause_compact_1_a_34_qs;
+        reg_rdata_next[3] = alert_cause_compact_1_a_35_qs;
+        reg_rdata_next[4] = alert_cause_compact_1_a_36_qs;
+        reg_rdata_next[5] = alert_cause_compact_1_a_37_qs;
+        reg_rdata_next[6] = alert_cause_compact_1_a_38_qs;
+        reg_rdata_next[7] = alert_cause_compact_1_a_39_qs;
+        reg_rdata_next[8] = alert_cause_compact_1_a_40_qs;
+        reg_rdata_next[9] = alert_cause_compact_1_a_41_qs;
+        reg_rdata_next[10] = alert_cause_compact_1_a_42_qs;
+        reg_rdata_next[11] = alert_cause_compact_1_a_43_qs;
+        reg_rdata_next[12] = alert_cause_compact_1_a_44_qs;
+        reg_rdata_next[13] = alert_cause_compact_1_a_45_qs;
+        reg_rdata_next[14] = alert_cause_compact_1_a_46_qs;
+        reg_rdata_next[15] = alert_cause_compact_1_a_47_qs;
+        reg_rdata_next[16] = alert_cause_compact_1_a_48_qs;
+        reg_rdata_next[17] = alert_cause_compact_1_a_49_qs;
+        reg_rdata_next[18] = alert_cause_compact_1_a_50_qs;
+        reg_rdata_next[19] = alert_cause_compact_1_a_51_qs;
+        reg_rdata_next[20] = alert_cause_compact_1_a_52_qs;
+        reg_rdata_next[21] = alert_cause_compact_1_a_53_qs;
+        reg_rdata_next[22] = alert_cause_compact_1_a_54_qs;
+        reg_rdata_next[23] = alert_cause_compact_1_a_55_qs;
+        reg_rdata_next[24] = alert_cause_compact_1_a_56_qs;
+        reg_rdata_next[25] = alert_cause_compact_1_a_57_qs;
+        reg_rdata_next[26] = alert_cause_compact_1_a_58_qs;
+        reg_rdata_next[27] = alert_cause_compact_1_a_59_qs;
+        reg_rdata_next[28] = alert_cause_compact_1_a_60_qs;
+        reg_rdata_next[29] = alert_cause_compact_1_a_61_qs;
+        reg_rdata_next[30] = alert_cause_compact_1_a_62_qs;
+        reg_rdata_next[31] = alert_cause_compact_1_a_63_qs;
       end
 
       addr_hit[288]: begin
-        reg_rdata_next[0] = loc_alert_regwen_2_qs;
+        reg_rdata_next[0] = alert_cause_compact_2_a_64_qs;
+        reg_rdata_next[1] = alert_cause_compact_2_a_65_qs;
+        reg_rdata_next[2] = alert_cause_compact_2_a_66_qs;
+        reg_rdata_next[3] = alert_cause_compact_2_a_67_qs;
+        reg_rdata_next[4] = alert_cause_compact_2_a_68_qs;
+        reg_rdata_next[5] = alert_cause_compact_2_a_69_qs;
+        reg_rdata_next[6] = alert_cause_compact_2_a_70_qs;
+        reg_rdata_next[7] = alert_cause_compact_2_a_71_qs;
+        reg_rdata_next[8] = alert_cause_compact_2_a_72_qs;
+        reg_rdata_next[9] = alert_cause_compact_2_a_73_qs;
+        reg_rdata_next[10] = alert_cause_compact_2_a_74_qs;
+        reg_rdata_next[11] = alert_cause_compact_2_a_75_qs;
+        reg_rdata_next[12] = alert_cause_compact_2_a_76_qs;
+        reg_rdata_next[13] = alert_cause_compact_2_a_77_qs;
+        reg_rdata_next[14] = alert_cause_compact_2_a_78_qs;
+        reg_rdata_next[15] = alert_cause_compact_2_a_79_qs;
+        reg_rdata_next[16] = alert_cause_compact_2_a_80_qs;
+        reg_rdata_next[17] = alert_cause_compact_2_a_81_qs;
+        reg_rdata_next[18] = alert_cause_compact_2_a_82_qs;
+        reg_rdata_next[19] = alert_cause_compact_2_a_83_qs;
+        reg_rdata_next[20] = alert_cause_compact_2_a_84_qs;
+        reg_rdata_next[21] = alert_cause_compact_2_a_85_qs;
+        reg_rdata_next[22] = alert_cause_compact_2_a_86_qs;
+        reg_rdata_next[23] = alert_cause_compact_2_a_87_qs;
+        reg_rdata_next[24] = alert_cause_compact_2_a_88_qs;
+        reg_rdata_next[25] = alert_cause_compact_2_a_89_qs;
+        reg_rdata_next[26] = alert_cause_compact_2_a_90_qs;
+        reg_rdata_next[27] = alert_cause_compact_2_a_91_qs;
+        reg_rdata_next[28] = alert_cause_compact_2_a_92_qs;
+        reg_rdata_next[29] = alert_cause_compact_2_a_93_qs;
+        reg_rdata_next[30] = alert_cause_compact_2_a_94_qs;
+        reg_rdata_next[31] = alert_cause_compact_2_a_95_qs;
       end
 
       addr_hit[289]: begin
-        reg_rdata_next[0] = loc_alert_regwen_3_qs;
+        reg_rdata_next[0] = loc_alert_regwen_0_qs;
       end
 
       addr_hit[290]: begin
-        reg_rdata_next[0] = loc_alert_regwen_4_qs;
+        reg_rdata_next[0] = loc_alert_regwen_1_qs;
       end
 
       addr_hit[291]: begin
-        reg_rdata_next[0] = loc_alert_regwen_5_qs;
+        reg_rdata_next[0] = loc_alert_regwen_2_qs;
       end
 
       addr_hit[292]: begin
-        reg_rdata_next[0] = loc_alert_regwen_6_qs;
+        reg_rdata_next[0] = loc_alert_regwen_3_qs;
       end
 
       addr_hit[293]: begin
-        reg_rdata_next[0] = loc_alert_en_shadowed_0_qs;
+        reg_rdata_next[0] = loc_alert_regwen_4_qs;
       end
 
       addr_hit[294]: begin
-        reg_rdata_next[0] = loc_alert_en_shadowed_1_qs;
+        reg_rdata_next[0] = loc_alert_regwen_5_qs;
       end
 
       addr_hit[295]: begin
-        reg_rdata_next[0] = loc_alert_en_shadowed_2_qs;
+        reg_rdata_next[0] = loc_alert_regwen_6_qs;
       end
 
       addr_hit[296]: begin
-        reg_rdata_next[0] = loc_alert_en_shadowed_3_qs;
+        reg_rdata_next[0] = loc_alert_en_shadowed_0_qs;
       end
 
       addr_hit[297]: begin
-        reg_rdata_next[0] = loc_alert_en_shadowed_4_qs;
+        reg_rdata_next[0] = loc_alert_en_shadowed_1_qs;
       end
 
       addr_hit[298]: begin
-        reg_rdata_next[0] = loc_alert_en_shadowed_5_qs;
+        reg_rdata_next[0] = loc_alert_en_shadowed_2_qs;
       end
 
       addr_hit[299]: begin
-        reg_rdata_next[0] = loc_alert_en_shadowed_6_qs;
+        reg_rdata_next[0] = loc_alert_en_shadowed_3_qs;
       end
 
       addr_hit[300]: begin
-        reg_rdata_next[1:0] = loc_alert_class_shadowed_0_qs;
+        reg_rdata_next[0] = loc_alert_en_shadowed_4_qs;
       end
 
       addr_hit[301]: begin
-        reg_rdata_next[1:0] = loc_alert_class_shadowed_1_qs;
+        reg_rdata_next[0] = loc_alert_en_shadowed_5_qs;
       end
 
       addr_hit[302]: begin
-        reg_rdata_next[1:0] = loc_alert_class_shadowed_2_qs;
+        reg_rdata_next[0] = loc_alert_en_shadowed_6_qs;
       end
 
       addr_hit[303]: begin
-        reg_rdata_next[1:0] = loc_alert_class_shadowed_3_qs;
+        reg_rdata_next[1:0] = loc_alert_class_shadowed_0_qs;
       end
 
       addr_hit[304]: begin
-        reg_rdata_next[1:0] = loc_alert_class_shadowed_4_qs;
+        reg_rdata_next[1:0] = loc_alert_class_shadowed_1_qs;
       end
 
       addr_hit[305]: begin
-        reg_rdata_next[1:0] = loc_alert_class_shadowed_5_qs;
+        reg_rdata_next[1:0] = loc_alert_class_shadowed_2_qs;
       end
 
       addr_hit[306]: begin
-        reg_rdata_next[1:0] = loc_alert_class_shadowed_6_qs;
+        reg_rdata_next[1:0] = loc_alert_class_shadowed_3_qs;
       end
 
       addr_hit[307]: begin
-        reg_rdata_next[0] = loc_alert_cause_0_qs;
+        reg_rdata_next[1:0] = loc_alert_class_shadowed_4_qs;
       end
 
       addr_hit[308]: begin
-        reg_rdata_next[0] = loc_alert_cause_1_qs;
+        reg_rdata_next[1:0] = loc_alert_class_shadowed_5_qs;
       end
 
       addr_hit[309]: begin
-        reg_rdata_next[0] = loc_alert_cause_2_qs;
+        reg_rdata_next[1:0] = loc_alert_class_shadowed_6_qs;
       end
 
       addr_hit[310]: begin
-        reg_rdata_next[0] = loc_alert_cause_3_qs;
+        reg_rdata_next[0] = loc_alert_cause_0_qs;
       end
 
       addr_hit[311]: begin
-        reg_rdata_next[0] = loc_alert_cause_4_qs;
+        reg_rdata_next[0] = loc_alert_cause_1_qs;
       end
 
       addr_hit[312]: begin
-        reg_rdata_next[0] = loc_alert_cause_5_qs;
+        reg_rdata_next[0] = loc_alert_cause_2_qs;
       end
 
       addr_hit[313]: begin
-        reg_rdata_next[0] = loc_alert_cause_6_qs;
+        reg_rdata_next[0] = loc_alert_cause_3_qs;
       end
 
       addr_hit[314]: begin
-        reg_rdata_next[0] = classa_regwen_qs;
+        reg_rdata_next[0] = loc_alert_cause_4_qs;
       end
 
       addr_hit[315]: begin
+        reg_rdata_next[0] = loc_alert_cause_5_qs;
+      end
+
+      addr_hit[316]: begin
+        reg_rdata_next[0] = loc_alert_cause_6_qs;
+      end
+
+      addr_hit[317]: begin
+        reg_rdata_next[0] = loc_alert_cause_compact_la_0_qs;
+        reg_rdata_next[1] = loc_alert_cause_compact_la_1_qs;
+        reg_rdata_next[2] = loc_alert_cause_compact_la_2_qs;
+        reg_rdata_next[3] = loc_alert_cause_compact_la_3_qs;
+        reg_rdata_next[4] = loc_alert_cause_compact_la_4_qs;
+        reg_rdata_next[5] = loc_alert_cause_compact_la_5_qs;
+        reg_rdata_next[6] = loc_alert_cause_compact_la_6_qs;
+        reg_rdata_next[7] = loc_alert_cause_compact_la_7_qs;
+        reg_rdata_next[8] = loc_alert_cause_compact_la_8_qs;
+        reg_rdata_next[9] = loc_alert_cause_compact_la_9_qs;
+        reg_rdata_next[10] = loc_alert_cause_compact_la_10_qs;
+        reg_rdata_next[11] = loc_alert_cause_compact_la_11_qs;
+        reg_rdata_next[12] = loc_alert_cause_compact_la_12_qs;
+        reg_rdata_next[13] = loc_alert_cause_compact_la_13_qs;
+        reg_rdata_next[14] = loc_alert_cause_compact_la_14_qs;
+        reg_rdata_next[15] = loc_alert_cause_compact_la_15_qs;
+        reg_rdata_next[16] = loc_alert_cause_compact_la_16_qs;
+        reg_rdata_next[17] = loc_alert_cause_compact_la_17_qs;
+        reg_rdata_next[18] = loc_alert_cause_compact_la_18_qs;
+        reg_rdata_next[19] = loc_alert_cause_compact_la_19_qs;
+        reg_rdata_next[20] = loc_alert_cause_compact_la_20_qs;
+        reg_rdata_next[21] = loc_alert_cause_compact_la_21_qs;
+        reg_rdata_next[22] = loc_alert_cause_compact_la_22_qs;
+        reg_rdata_next[23] = loc_alert_cause_compact_la_23_qs;
+        reg_rdata_next[24] = loc_alert_cause_compact_la_24_qs;
+        reg_rdata_next[25] = loc_alert_cause_compact_la_25_qs;
+        reg_rdata_next[26] = loc_alert_cause_compact_la_26_qs;
+        reg_rdata_next[27] = loc_alert_cause_compact_la_27_qs;
+        reg_rdata_next[28] = loc_alert_cause_compact_la_28_qs;
+        reg_rdata_next[29] = loc_alert_cause_compact_la_29_qs;
+        reg_rdata_next[30] = loc_alert_cause_compact_la_30_qs;
+        reg_rdata_next[31] = loc_alert_cause_compact_la_31_qs;
+      end
+
+      addr_hit[318]: begin
+        reg_rdata_next[0] = classa_regwen_qs;
+      end
+
+      addr_hit[319]: begin
         reg_rdata_next[0] = classa_ctrl_shadowed_en_qs;
         reg_rdata_next[1] = classa_ctrl_shadowed_lock_qs;
         reg_rdata_next[2] = classa_ctrl_shadowed_en_e0_qs;
@@ -20304,59 +22524,59 @@ module alert_handler_reg_top (
         reg_rdata_next[13:12] = classa_ctrl_shadowed_map_e3_qs;
       end
 
-      addr_hit[316]: begin
+      addr_hit[320]: begin
         reg_rdata_next[0] = classa_clr_regwen_qs;
       end
 
-      addr_hit[317]: begin
+      addr_hit[321]: begin
         reg_rdata_next[0] = classa_clr_shadowed_qs;
       end
 
-      addr_hit[318]: begin
+      addr_hit[322]: begin
         reg_rdata_next[15:0] = classa_accum_cnt_qs;
       end
 
-      addr_hit[319]: begin
+      addr_hit[323]: begin
         reg_rdata_next[15:0] = classa_accum_thresh_shadowed_qs;
       end
 
-      addr_hit[320]: begin
+      addr_hit[324]: begin
         reg_rdata_next[31:0] = classa_timeout_cyc_shadowed_qs;
       end
 
-      addr_hit[321]: begin
+      addr_hit[325]: begin
         reg_rdata_next[1:0] = classa_crashdump_trigger_shadowed_qs;
       end
 
-      addr_hit[322]: begin
+      addr_hit[326]: begin
         reg_rdata_next[31:0] = classa_phase0_cyc_shadowed_qs;
       end
 
-      addr_hit[323]: begin
+      addr_hit[327]: begin
         reg_rdata_next[31:0] = classa_phase1_cyc_shadowed_qs;
       end
 
-      addr_hit[324]: begin
+      addr_hit[328]: begin
         reg_rdata_next[31:0] = classa_phase2_cyc_shadowed_qs;
       end
 
-      addr_hit[325]: begin
+      addr_hit[329]: begin
         reg_rdata_next[31:0] = classa_phase3_cyc_shadowed_qs;
       end
 
-      addr_hit[326]: begin
+      addr_hit[330]: begin
         reg_rdata_next[31:0] = classa_esc_cnt_qs;
       end
 
-      addr_hit[327]: begin
+      addr_hit[331]: begin
         reg_rdata_next[2:0] = classa_state_qs;
       end
 
-      addr_hit[328]: begin
+      addr_hit[332]: begin
         reg_rdata_next[0] = classb_regwen_qs;
       end
 
-      addr_hit[329]: begin
+      addr_hit[333]: begin
         reg_rdata_next[0] = classb_ctrl_shadowed_en_qs;
         reg_rdata_next[1] = classb_ctrl_shadowed_lock_qs;
         reg_rdata_next[2] = classb_ctrl_shadowed_en_e0_qs;
@@ -20369,59 +22589,59 @@ module alert_handler_reg_top (
         reg_rdata_next[13:12] = classb_ctrl_shadowed_map_e3_qs;
       end
 
-      addr_hit[330]: begin
+      addr_hit[334]: begin
         reg_rdata_next[0] = classb_clr_regwen_qs;
       end
 
-      addr_hit[331]: begin
+      addr_hit[335]: begin
         reg_rdata_next[0] = classb_clr_shadowed_qs;
       end
 
-      addr_hit[332]: begin
+      addr_hit[336]: begin
         reg_rdata_next[15:0] = classb_accum_cnt_qs;
       end
 
-      addr_hit[333]: begin
+      addr_hit[337]: begin
         reg_rdata_next[15:0] = classb_accum_thresh_shadowed_qs;
       end
 
-      addr_hit[334]: begin
+      addr_hit[338]: begin
         reg_rdata_next[31:0] = classb_timeout_cyc_shadowed_qs;
       end
 
-      addr_hit[335]: begin
+      addr_hit[339]: begin
         reg_rdata_next[1:0] = classb_crashdump_trigger_shadowed_qs;
       end
 
-      addr_hit[336]: begin
+      addr_hit[340]: begin
         reg_rdata_next[31:0] = classb_phase0_cyc_shadowed_qs;
       end
 
-      addr_hit[337]: begin
+      addr_hit[341]: begin
         reg_rdata_next[31:0] = classb_phase1_cyc_shadowed_qs;
       end
 
-      addr_hit[338]: begin
+      addr_hit[342]: begin
         reg_rdata_next[31:0] = classb_phase2_cyc_shadowed_qs;
       end
 
-      addr_hit[339]: begin
+      addr_hit[343]: begin
         reg_rdata_next[31:0] = classb_phase3_cyc_shadowed_qs;
       end
 
-      addr_hit[340]: begin
+      addr_hit[344]: begin
         reg_rdata_next[31:0] = classb_esc_cnt_qs;
       end
 
-      addr_hit[341]: begin
+      addr_hit[345]: begin
         reg_rdata_next[2:0] = classb_state_qs;
       end
 
-      addr_hit[342]: begin
+      addr_hit[346]: begin
         reg_rdata_next[0] = classc_regwen_qs;
       end
 
-      addr_hit[343]: begin
+      addr_hit[347]: begin
         reg_rdata_next[0] = classc_ctrl_shadowed_en_qs;
         reg_rdata_next[1] = classc_ctrl_shadowed_lock_qs;
         reg_rdata_next[2] = classc_ctrl_shadowed_en_e0_qs;
@@ -20434,59 +22654,59 @@ module alert_handler_reg_top (
         reg_rdata_next[13:12] = classc_ctrl_shadowed_map_e3_qs;
       end
 
-      addr_hit[344]: begin
+      addr_hit[348]: begin
         reg_rdata_next[0] = classc_clr_regwen_qs;
       end
 
-      addr_hit[345]: begin
+      addr_hit[349]: begin
         reg_rdata_next[0] = classc_clr_shadowed_qs;
       end
 
-      addr_hit[346]: begin
+      addr_hit[350]: begin
         reg_rdata_next[15:0] = classc_accum_cnt_qs;
       end
 
-      addr_hit[347]: begin
+      addr_hit[351]: begin
         reg_rdata_next[15:0] = classc_accum_thresh_shadowed_qs;
       end
 
-      addr_hit[348]: begin
+      addr_hit[352]: begin
         reg_rdata_next[31:0] = classc_timeout_cyc_shadowed_qs;
       end
 
-      addr_hit[349]: begin
+      addr_hit[353]: begin
         reg_rdata_next[1:0] = classc_crashdump_trigger_shadowed_qs;
       end
 
-      addr_hit[350]: begin
+      addr_hit[354]: begin
         reg_rdata_next[31:0] = classc_phase0_cyc_shadowed_qs;
       end
 
-      addr_hit[351]: begin
+      addr_hit[355]: begin
         reg_rdata_next[31:0] = classc_phase1_cyc_shadowed_qs;
       end
 
-      addr_hit[352]: begin
+      addr_hit[356]: begin
         reg_rdata_next[31:0] = classc_phase2_cyc_shadowed_qs;
       end
 
-      addr_hit[353]: begin
+      addr_hit[357]: begin
         reg_rdata_next[31:0] = classc_phase3_cyc_shadowed_qs;
       end
 
-      addr_hit[354]: begin
+      addr_hit[358]: begin
         reg_rdata_next[31:0] = classc_esc_cnt_qs;
       end
 
-      addr_hit[355]: begin
+      addr_hit[359]: begin
         reg_rdata_next[2:0] = classc_state_qs;
       end
 
-      addr_hit[356]: begin
+      addr_hit[360]: begin
         reg_rdata_next[0] = classd_regwen_qs;
       end
 
-      addr_hit[357]: begin
+      addr_hit[361]: begin
         reg_rdata_next[0] = classd_ctrl_shadowed_en_qs;
         reg_rdata_next[1] = classd_ctrl_shadowed_lock_qs;
         reg_rdata_next[2] = classd_ctrl_shadowed_en_e0_qs;
@@ -20499,51 +22719,51 @@ module alert_handler_reg_top (
         reg_rdata_next[13:12] = classd_ctrl_shadowed_map_e3_qs;
       end
 
-      addr_hit[358]: begin
+      addr_hit[362]: begin
         reg_rdata_next[0] = classd_clr_regwen_qs;
       end
 
-      addr_hit[359]: begin
+      addr_hit[363]: begin
         reg_rdata_next[0] = classd_clr_shadowed_qs;
       end
 
-      addr_hit[360]: begin
+      addr_hit[364]: begin
         reg_rdata_next[15:0] = classd_accum_cnt_qs;
       end
 
-      addr_hit[361]: begin
+      addr_hit[365]: begin
         reg_rdata_next[15:0] = classd_accum_thresh_shadowed_qs;
       end
 
-      addr_hit[362]: begin
+      addr_hit[366]: begin
         reg_rdata_next[31:0] = classd_timeout_cyc_shadowed_qs;
       end
 
-      addr_hit[363]: begin
+      addr_hit[367]: begin
         reg_rdata_next[1:0] = classd_crashdump_trigger_shadowed_qs;
       end
 
-      addr_hit[364]: begin
+      addr_hit[368]: begin
         reg_rdata_next[31:0] = classd_phase0_cyc_shadowed_qs;
       end
 
-      addr_hit[365]: begin
+      addr_hit[369]: begin
         reg_rdata_next[31:0] = classd_phase1_cyc_shadowed_qs;
       end
 
-      addr_hit[366]: begin
+      addr_hit[370]: begin
         reg_rdata_next[31:0] = classd_phase2_cyc_shadowed_qs;
       end
 
-      addr_hit[367]: begin
+      addr_hit[371]: begin
         reg_rdata_next[31:0] = classd_phase3_cyc_shadowed_qs;
       end
 
-      addr_hit[368]: begin
+      addr_hit[372]: begin
         reg_rdata_next[31:0] = classd_esc_cnt_qs;
       end
 
-      addr_hit[369]: begin
+      addr_hit[373]: begin
         reg_rdata_next[2:0] = classd_state_qs;
       end
 

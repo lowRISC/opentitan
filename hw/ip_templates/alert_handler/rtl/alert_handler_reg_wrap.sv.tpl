@@ -150,6 +150,15 @@ module ${module_instance_name}_reg_wrap import ${module_instance_name}_pkg::*; (
     assign hw2reg.alert_cause[k].d  = 1'b1;
     assign hw2reg.alert_cause[k].de = reg2hw.alert_cause[k].q |
                                       hw2reg_wrap.alert_cause[k];
+    // alert_cause_compact just gives a compact view into alert_cause.
+    assign hw2reg.alert_cause_compact[k].d = reg2hw.alert_cause[k].q;
+  end
+
+  if (alert_handler_reg_pkg::NAlertsPadded > NAlerts) begin : gen_a_compact_pad
+    // Pad unused alert_cause_compact bits.
+    for (genvar k = NAlerts; k < alert_handler_reg_pkg::NAlertsPadded; k++) begin : gen_pad
+      assign hw2reg.alert_cause_compact[k].d = 1'b0;
+    end
   end
 
   // if a local alert is enabled and it fires,
@@ -158,6 +167,15 @@ module ${module_instance_name}_reg_wrap import ${module_instance_name}_pkg::*; (
     assign hw2reg.loc_alert_cause[k].d  = 1'b1;
     assign hw2reg.loc_alert_cause[k].de = reg2hw.loc_alert_cause[k].q |
                                           hw2reg_wrap.loc_alert_cause[k];
+    // loc_alert_cause_compact just gives a compact view into loc_alert_cause.
+    assign hw2reg.loc_alert_cause_compact[k].d = reg2hw.loc_alert_cause[k].q;
+  end
+
+  if (alert_handler_reg_pkg::N_LOC_ALERT_PADDED > N_LOC_ALERT) begin : gen_la_compact_pad
+    // Pad unused loc_alert_cause_compact bits.
+    for (genvar k = N_LOC_ALERT; k < alert_handler_reg_pkg::N_LOC_ALERT_PADDED; k++) begin : gen_pad
+      assign hw2reg.loc_alert_cause_compact[k].d = 1'b0;
+    end
   end
 
   // ping timeout in cycles

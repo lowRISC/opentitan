@@ -771,6 +771,40 @@ TEST_F(PingTimerLockTest, NullArgs) {
   EXPECT_DIF_BADARG(dif_alert_handler_lock_ping_timer(nullptr));
 }
 
+class AnyAlertCauseTest : public AlertHandlerTest,
+                          public testing::WithParamInterface<int> {};
+
+TEST_P(AnyAlertCauseTest, Success) {
+  int any = GetParam();
+  bool is_cause;
+  ptrdiff_t cause_compact_offset =
+      ALERT_HANDLER_ALERT_CAUSE_COMPACT_0_REG_OFFSET;
+  for (size_t i = 0; i < ALERT_HANDLER_ALERT_CAUSE_COMPACT_MULTIREG_COUNT;
+       ++i) {
+    EXPECT_READ32(cause_compact_offset, any);
+    cause_compact_offset += (ptrdiff_t)sizeof(uint32_t);
+  }
+
+  EXPECT_DIF_OK(
+      dif_alert_handler_check_any_alert_cause(&alert_handler_, &is_cause));
+  if (any) {
+    EXPECT_TRUE(is_cause);
+  } else {
+    EXPECT_FALSE(is_cause);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(AnyCauseAndNone, AnyAlertCauseTest,
+                         testing::Range(0, 1));
+
+TEST_F(AnyAlertCauseTest, NullArgs) {
+  bool is_cause;
+  EXPECT_DIF_BADARG(
+      dif_alert_handler_check_any_alert_cause(nullptr, &is_cause));
+  EXPECT_DIF_BADARG(
+      dif_alert_handler_check_any_alert_cause(&alert_handler_, nullptr));
+}
+
 class AlertCauseTest : public AlertHandlerTest,
                        public testing::WithParamInterface<int> {};
 
@@ -819,6 +853,34 @@ TEST_F(AlertCauseTest, NullArgs) {
   EXPECT_DIF_BADARG(
       dif_alert_handler_alert_is_cause(&alert_handler_, 5, nullptr));
   EXPECT_DIF_BADARG(dif_alert_handler_alert_acknowledge(nullptr, 11));
+}
+
+class AnyLocalAlertCauseTest : public AlertHandlerTest,
+                               public testing::WithParamInterface<int> {};
+
+TEST_P(AnyLocalAlertCauseTest, Success) {
+  int any = GetParam();
+  bool is_cause;
+  EXPECT_READ32(ALERT_HANDLER_LOC_ALERT_CAUSE_COMPACT_REG_OFFSET, any);
+
+  EXPECT_DIF_OK(dif_alert_handler_check_any_local_alert_cause(&alert_handler_,
+                                                              &is_cause));
+  if (any) {
+    EXPECT_TRUE(is_cause);
+  } else {
+    EXPECT_FALSE(is_cause);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(AnyLocalCauseAndNone, AnyLocalAlertCauseTest,
+                         testing::Range(0, 1));
+
+TEST_F(AnyLocalAlertCauseTest, NullArgs) {
+  bool is_cause;
+  EXPECT_DIF_BADARG(
+      dif_alert_handler_check_any_local_alert_cause(nullptr, &is_cause));
+  EXPECT_DIF_BADARG(
+      dif_alert_handler_check_any_local_alert_cause(&alert_handler_, nullptr));
 }
 
 class LocalAlertCauseTest
