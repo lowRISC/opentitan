@@ -320,11 +320,12 @@ module tb;
 
   // Check that if the modelled EDN requests are matching with the requests from DUT
   `ASSERT(MatchingReqRND_A, dut.u_otbn_core.edn_rnd_req_o == edn_rnd_req_model, clk, !rst_n)
-  // Disable checking URND in the case of Locked status since it's modelling is not exactly accurate
-  // for that state.
+  // Disable checking URND while locking or locked, since its modelling is not exactly accurate then.
+  // For example, the model expects a second secure wipe round, which is skipped when locking.
   // TODO (#15710): Fix modelling of URND in the locked state.
-  `ASSERT(MatchingReqURND_A, dut.u_otbn_core.edn_urnd_o.edn_req == edn_urnd_req_model,
-    clk, !rst_n || model_if.status == otbn_pkg::StatusLocked)
+  `ASSERT(MatchingReqURND_A, dut.u_otbn_core.edn_urnd_o.edn_req == edn_urnd_req_model, clk,
+    !rst_n || model_if.status == otbn_pkg::StatusLocked ||
+    dut.u_otbn_core.u_otbn_start_stop_control.should_lock_q)
 
   initial begin
     sram_ctrl_bkdr_util imem_util, dmem_util;
