@@ -146,6 +146,8 @@ module kmac_app
                               (AppDigestW == 256) ? 2 :
                               (AppDigestW == 384) ? 3 :
                               (AppDigestW == 512) ? 4 : 0 ;
+
+  // When using the sideload key, the key length is fixed to 256 bits (see AppKeyW).
   localparam key_len_e SideloadedKey = KeyLengths[SelKeySize];
 
   // Define right_encode(outlen) value here

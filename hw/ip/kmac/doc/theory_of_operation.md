@@ -23,6 +23,16 @@ KMAC core prepends the encoded secret key as described in the SHA3 Derived Funct
 It is expected that the software writes the encoded output length at the end of the message.
 For hashing operations triggered by an IP through the application interface, the encoded output length is appended inside the AppIntf module in the KMAC HWIP.
 
+There are two ways for a key to be supplied to the KMAC core.
+One way is to let software pass the key in two shares to the [`KEY_SHARE0`](registers.md#key_share0) and [`KEY_SHARE1`](registers.md#key_share1) registers and configure the effective key length via the [`KEY_LEN`](registers.md#key_len) register.
+
+The other way is to use the key sideload interface that is connected to the key manager.
+This interface is always active for hardware application interfaces using KMAC mode.
+To use this interface for software initiated KMAC operations, software can set the [`CFG_SHADOWED.sideload`](registers.md#cfg_shadowed) bit to 1.
+When using the key sideload interface, the key length is fixed to 256 bits (see `kmac_pkg::AppKeyW`) irrespective of the value of the [`KEY_LEN`](registers.md#key_len) register.
+The key manager always provides the sideloaded key in two-share masked form regardless of the compile-time Verilog parameter `EnMasking`.
+If `EnMasking` is false, the KMAC converts the shared key to the unmasked form before the key is used.
+
 The SHA3 core is the main Keccak processing module.
 It supports SHA3 hashing functions, SHAKE128, SHAKE256 extended output functions, and also cSHAKE128, cSHAKE256 functions in order to support KMAC operation.
 To support multiple hashing functions, it has the padding logic inside.
@@ -201,12 +211,6 @@ In addition to that, the KMAC/SHA3 blocks the software access to the Keccak stat
 ### Application Interface
 
 ![](../doc/application-interface.svg)
-
-KMAC/SHA3 HWIP has an option to receive the secret key from the KeyMgr via sideload key interface.
-The software should set [`CFG_SHADOWED.sideload`](registers.md#cfg_shadowed) to use the KeyMgr sideloaded key for the SW-initiated KMAC operation.
-`keymgr_pkg::hw_key_t` defines the structure of the sideloaded key.
-KeyMgr provides the sideloaded key in two-share masked form regardless of the compile-time parameter `EnMasking`.
-If `EnMasking` is not defined, the KMAC merges the shared key to the unmasked form before uses the key.
 
 The IP has N number of the application interface. The apps connected to the KMAC IP may initiate the SHA3/cSHAKE/KMAC hashing operation via the application interface `kmac_pkg::app_{req|rsp}_t`.
 The type of the hashing operation is determined in the compile-time parameter `kmac_pkg::AppCfg`.
