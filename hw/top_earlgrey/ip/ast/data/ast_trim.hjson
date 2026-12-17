@@ -253,11 +253,13 @@
       // Window 1, for each of the two blocks behind the bridge: version, end
       // of the run started by reset, delay setting (byte 2 * i of AST_CFG
       // word 37 if group 23 is valid, else 1). With the OTP setting, the
-      // alarms of that run are acknowledged. Then the PRNG of the block is
-      // seeded with 8 random words, which it needs before any run that is
-      // started later, here or by the hardware control. With the OTP
-      // setting, both runs are started again. Then select the run mode used
-      // later and check that no alarm is reported.
+      // alarms of that run, which used the reset delay setting, are
+      // acknowledged. The runs are not started again here: an alarm of the
+      // run started by reset is reported by the alert of the block before it
+      // is acknowledged, and later runs are started by the hardware control.
+      // Then the PRNG of the block is seeded with 8 random words, which it
+      // needs before those runs. Then select the run mode used later and
+      // check that no alarm is reported.
       {
         repeat: { count: 2, addr_stride: "0x100", otp_bit_stride: 16 }
         ops: [
@@ -278,18 +280,6 @@
           { op: "bridge_write", window: 1, addr: "0x04", value: "0x1" }
           { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
             value: "0x1", poll_us: 10000 }
-          { op: "bridge_write", window: 1, addr: "0x08", value: 0,
-            if_group: 23 }
-          { op: "bridge_write", window: 1, addr: "0x04", value: "0x1",
-            if_group: 23 }
-          { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
-            value: "0x1", poll_us: 10000, if_group: 23 }
-          { op: "bridge_write", window: 1, addr: "0x08", value: 1,
-            if_group: 23 }
-          { op: "bridge_write", window: 1, addr: "0x04", value: "0x1",
-            if_group: 23 }
-          { op: "bridge_poll", window: 1, addr: "0x0c", mask: "0x1",
-            value: "0x1", poll_us: 10000, if_group: 23 }
           { op: "bridge_write", window: 1, addr: "0x08", value: 1 }
           { op: "bridge_expect", window: 1, addr: "0x10", count: 2,
             addr_stride: 4, value: 0 }
