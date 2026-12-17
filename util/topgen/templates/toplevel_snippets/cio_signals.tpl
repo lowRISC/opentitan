@@ -5,12 +5,12 @@
 <%page args="top, feature_info, cio_info, domain"/>\
   // Signals
 % if domain in feature_info["pinmux_domains"]:
-  logic [${cio_info["num_mio_inputs"] - 1}:0] mio_to_periph;
-  logic [${cio_info["num_mio_outputs"] - 1}:0] periph_to_mio;
-  logic [${cio_info["num_mio_outputs"] - 1}:0] periph_to_mio_oe;
-  logic [${cio_info["num_dio_total"] - 1}:0] dio_to_periph;
-  logic [${cio_info["num_dio_total"] - 1}:0] periph_to_dio;
-  logic [${cio_info["num_dio_total"] - 1}:0] periph_to_dio_oe;
+  logic  [pinmux_reg_pkg::NMioPeriphIn-1:0] mio_to_periph;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio_oe;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] dio_to_periph;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio_oe;
 % for m in lib.get_all_modules(top, domain=domain):
   % if not lib.is_inst(m):
 <% continue %>
