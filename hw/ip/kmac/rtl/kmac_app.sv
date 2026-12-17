@@ -221,7 +221,7 @@ module kmac_app
     StAppMsg = 10'b1110001011,
 
     // In StKeyOutLen, this module pushes encoded outlen to the MSG_FIFO.
-    // Assume the length is 256 bit, the data will be 48'h 02_0100
+    // Assume the output length is 384 bits, the data will be 48'h 02_8001.
     StAppOutLen  = 10'b1010011000,
     StAppProcess = 10'b1110110010,
     StAppWait    = 10'b1001010000,
@@ -669,7 +669,9 @@ module kmac_app
   // Datapath //
   //////////////
 
-  // Encoded output length
+  // All hardware application interfaces use a fixed output length of 384 bits (see AppDigestW). On
+  // the software interface only, software explicitly writes the encoded output length to the
+  // message FIFO after the message.
   assign encoded_outlen      = EncodedOutLen[SelDigSize];
   assign encoded_outlen_mask = EncodedOutLenMask[SelKeySize];
 

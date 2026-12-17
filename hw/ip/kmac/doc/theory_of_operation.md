@@ -21,7 +21,7 @@ The fed messages go into the KMAC core regardless of KMAC enabled or not.
 The KMAC core forwards the messages to SHA3 core in case KMAC hash functionality is disabled.
 KMAC core prepends the encoded secret key as described in the SHA3 Derived Functions specification.
 It is expected that the software writes the encoded output length at the end of the message.
-For hashing operations triggered by an IP through the application interface, the encoded output length is appended inside the AppIntf module in the KMAC HWIP.
+For hashing operations triggered by an IP through the application interface, the encoded output length is fixed to 384 bits (see `kmac_pkg::AppDigestW`) and appended inside the AppIntf module in the KMAC HWIP.
 
 There are two ways for a key to be supplied to the KMAC core.
 One way is to let software pass the key in two shares to the [`KEY_SHARE0`](registers.md#key_share0) and [`KEY_SHARE1`](registers.md#key_share1) registers and configure the effective key length via the [`KEY_LEN`](registers.md#key_len) register.
@@ -136,6 +136,8 @@ The KMAC padding logic prepends a block containing the encoded secret key to the
 The KMAC first sends the block of secret key then accepts the incoming message bitstream.
 At the end of the message, the software writes `right_encode(output_length)` to MSG_FIFO prior to issue Process command.
 
+Note that when using a hardware application interface, the output length is fixed to 384 bits (see `kmac_pkg::AppDigestW`).
+
 ### Message FIFO
 
 The KMAC HWIP has a compile-time configurable depth message FIFO inside.
@@ -235,8 +237,8 @@ Also it ignores the command issued from the software.
 Instead it generates the commands and sends them to the KMAC core.
 
 The last beat of the App data moves the state machine to append the encoded output length if the hashing operation is KMAC.
-The output length is the digest width, which is 256 bit always.
-It means that the logic appends `0x020100` (little-endian) to the end of the message.
+The output length is fixed and equal to the digest width, which is 384 bits (see `kmac_pkg::AppDigestW`).
+It means that the logic appends `0x028001` (little-endian) to the end of the message.
 The output data from this logic goes to MSG_FIFO.
 Because the MSG_FIFO handles un-aligned data inside, KeyMgr interface logic sends the encoded output length value in a separate beat.
 
