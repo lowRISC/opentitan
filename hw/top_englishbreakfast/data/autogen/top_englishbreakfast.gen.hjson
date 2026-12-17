@@ -3130,6 +3130,228 @@
           index: -1
         }
         {
+          name: periph_to_mio
+          desc: Peripheral outputs towards the muxing matrix (primary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 35
+          inst_name: pinmux
+          index: -1
+          top_signame: periph_to_mio
+        }
+        {
+          name: periph_to_mio_oe
+          desc: Output enables of the muxed peripheral outputs (primary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 35
+          inst_name: pinmux
+          index: -1
+          top_signame: periph_to_mio_oe
+        }
+        {
+          name: mio_to_periph
+          desc: Results of muxing towards peripheral inputs (primary partition).
+          struct: logic
+          type: uni
+          act: req
+          width: 38
+          inst_name: pinmux
+          index: -1
+          top_signame: mio_to_periph
+        }
+        {
+          name: periph_to_dio
+          desc: Dedicated peripheral outputs towards the pads (primary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 14
+          inst_name: pinmux
+          index: -1
+          top_signame: periph_to_dio
+        }
+        {
+          name: periph_to_dio_oe
+          desc: Output enables of the dedicated peripheral outputs (primary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 14
+          inst_name: pinmux
+          index: -1
+          top_signame: periph_to_dio_oe
+        }
+        {
+          name: dio_to_periph
+          desc: Pad values towards the dedicated peripheral inputs (primary partition).
+          struct: logic
+          type: uni
+          act: req
+          width: 14
+          inst_name: pinmux
+          index: -1
+          top_signame: dio_to_periph
+        }
+        {
+          name: periph_to_mio
+          desc: Peripheral outputs towards the muxing matrix (secondary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 35
+          partition: secondary
+          inst_name: pinmux
+          index: -1
+        }
+        {
+          name: periph_to_mio_oe
+          desc: Output enables of the muxed peripheral outputs (secondary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 35
+          partition: secondary
+          inst_name: pinmux
+          index: -1
+        }
+        {
+          name: mio_to_periph
+          desc: Results of muxing towards peripheral inputs (secondary partition).
+          struct: logic
+          type: uni
+          act: req
+          width: 38
+          partition: secondary
+          inst_name: pinmux
+          index: -1
+        }
+        {
+          name: periph_to_dio
+          desc: Dedicated peripheral outputs towards the pads (secondary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 14
+          partition: secondary
+          inst_name: pinmux
+          index: -1
+        }
+        {
+          name: periph_to_dio_oe
+          desc: Output enables of the dedicated peripheral outputs (secondary partition).
+          struct: logic
+          type: uni
+          act: rcv
+          width: 14
+          partition: secondary
+          inst_name: pinmux
+          index: -1
+        }
+        {
+          name: dio_to_periph
+          desc: Pad values towards the dedicated peripheral inputs (secondary partition).
+          struct: logic
+          type: uni
+          act: req
+          width: 14
+          partition: secondary
+          inst_name: pinmux
+          index: -1
+        }
+        {
+          name: mio_attr
+          desc: Pad attributes of the muxed pads.
+          struct: pad_attr
+          package: prim_pad_wrapper_pkg
+          type: uni
+          act: req
+          width: 47
+          inst_name: pinmux
+          index: -1
+          top_signame: mio_attr_o
+        }
+        {
+          name: mio_out
+          desc: Outputs to the muxed pads.
+          struct: logic
+          type: uni
+          act: req
+          width: 47
+          inst_name: pinmux
+          index: -1
+          top_signame: mio_out_o
+        }
+        {
+          name: mio_oe
+          desc: Output enables of the muxed pads.
+          struct: logic
+          type: uni
+          act: req
+          width: 47
+          inst_name: pinmux
+          index: -1
+          top_signame: mio_oe_o
+        }
+        {
+          name: mio_in
+          desc: Inputs from the muxed pads.
+          struct: logic
+          type: uni
+          act: rcv
+          width: 47
+          inst_name: pinmux
+          index: -1
+          top_signame: mio_in_i
+        }
+        {
+          name: dio_attr
+          desc: Pad attributes of the dedicated pads.
+          struct: pad_attr
+          package: prim_pad_wrapper_pkg
+          type: uni
+          act: req
+          width: 14
+          inst_name: pinmux
+          index: -1
+          top_signame: dio_attr_o
+        }
+        {
+          name: dio_out
+          desc: Outputs to the dedicated pads.
+          struct: logic
+          type: uni
+          act: req
+          width: 14
+          inst_name: pinmux
+          index: -1
+          top_signame: dio_out_o
+        }
+        {
+          name: dio_oe
+          desc: Output enables of the dedicated pads.
+          struct: logic
+          type: uni
+          act: req
+          width: 14
+          inst_name: pinmux
+          index: -1
+          top_signame: dio_oe_o
+        }
+        {
+          name: dio_in
+          desc: Inputs from the dedicated pads.
+          struct: logic
+          type: uni
+          act: rcv
+          width: 14
+          inst_name: pinmux
+          index: -1
+          top_signame: dio_in_i
+        }
+        {
           name: p2s
           desc: Primary-to-secondary partition communication.
           struct: p2s
@@ -12483,6 +12705,228 @@
         top_type: broadcast
         top_signame: pinmux_usbdev_wake_detect_active
         index: -1
+      }
+      {
+        name: periph_to_mio
+        desc: Peripheral outputs towards the muxing matrix (primary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 35
+        inst_name: pinmux
+        index: -1
+        top_signame: periph_to_mio
+      }
+      {
+        name: periph_to_mio_oe
+        desc: Output enables of the muxed peripheral outputs (primary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 35
+        inst_name: pinmux
+        index: -1
+        top_signame: periph_to_mio_oe
+      }
+      {
+        name: mio_to_periph
+        desc: Results of muxing towards peripheral inputs (primary partition).
+        struct: logic
+        type: uni
+        act: req
+        width: 38
+        inst_name: pinmux
+        index: -1
+        top_signame: mio_to_periph
+      }
+      {
+        name: periph_to_dio
+        desc: Dedicated peripheral outputs towards the pads (primary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 14
+        inst_name: pinmux
+        index: -1
+        top_signame: periph_to_dio
+      }
+      {
+        name: periph_to_dio_oe
+        desc: Output enables of the dedicated peripheral outputs (primary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 14
+        inst_name: pinmux
+        index: -1
+        top_signame: periph_to_dio_oe
+      }
+      {
+        name: dio_to_periph
+        desc: Pad values towards the dedicated peripheral inputs (primary partition).
+        struct: logic
+        type: uni
+        act: req
+        width: 14
+        inst_name: pinmux
+        index: -1
+        top_signame: dio_to_periph
+      }
+      {
+        name: periph_to_mio
+        desc: Peripheral outputs towards the muxing matrix (secondary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 35
+        partition: secondary
+        inst_name: pinmux
+        index: -1
+      }
+      {
+        name: periph_to_mio_oe
+        desc: Output enables of the muxed peripheral outputs (secondary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 35
+        partition: secondary
+        inst_name: pinmux
+        index: -1
+      }
+      {
+        name: mio_to_periph
+        desc: Results of muxing towards peripheral inputs (secondary partition).
+        struct: logic
+        type: uni
+        act: req
+        width: 38
+        partition: secondary
+        inst_name: pinmux
+        index: -1
+      }
+      {
+        name: periph_to_dio
+        desc: Dedicated peripheral outputs towards the pads (secondary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 14
+        partition: secondary
+        inst_name: pinmux
+        index: -1
+      }
+      {
+        name: periph_to_dio_oe
+        desc: Output enables of the dedicated peripheral outputs (secondary partition).
+        struct: logic
+        type: uni
+        act: rcv
+        width: 14
+        partition: secondary
+        inst_name: pinmux
+        index: -1
+      }
+      {
+        name: dio_to_periph
+        desc: Pad values towards the dedicated peripheral inputs (secondary partition).
+        struct: logic
+        type: uni
+        act: req
+        width: 14
+        partition: secondary
+        inst_name: pinmux
+        index: -1
+      }
+      {
+        name: mio_attr
+        desc: Pad attributes of the muxed pads.
+        struct: pad_attr
+        package: prim_pad_wrapper_pkg
+        type: uni
+        act: req
+        width: 47
+        inst_name: pinmux
+        index: -1
+        top_signame: mio_attr_o
+      }
+      {
+        name: mio_out
+        desc: Outputs to the muxed pads.
+        struct: logic
+        type: uni
+        act: req
+        width: 47
+        inst_name: pinmux
+        index: -1
+        top_signame: mio_out_o
+      }
+      {
+        name: mio_oe
+        desc: Output enables of the muxed pads.
+        struct: logic
+        type: uni
+        act: req
+        width: 47
+        inst_name: pinmux
+        index: -1
+        top_signame: mio_oe_o
+      }
+      {
+        name: mio_in
+        desc: Inputs from the muxed pads.
+        struct: logic
+        type: uni
+        act: rcv
+        width: 47
+        inst_name: pinmux
+        index: -1
+        top_signame: mio_in_i
+      }
+      {
+        name: dio_attr
+        desc: Pad attributes of the dedicated pads.
+        struct: pad_attr
+        package: prim_pad_wrapper_pkg
+        type: uni
+        act: req
+        width: 14
+        inst_name: pinmux
+        index: -1
+        top_signame: dio_attr_o
+      }
+      {
+        name: dio_out
+        desc: Outputs to the dedicated pads.
+        struct: logic
+        type: uni
+        act: req
+        width: 14
+        inst_name: pinmux
+        index: -1
+        top_signame: dio_out_o
+      }
+      {
+        name: dio_oe
+        desc: Output enables of the dedicated pads.
+        struct: logic
+        type: uni
+        act: req
+        width: 14
+        inst_name: pinmux
+        index: -1
+        top_signame: dio_oe_o
+      }
+      {
+        name: dio_in
+        desc: Inputs from the dedicated pads.
+        struct: logic
+        type: uni
+        act: rcv
+        width: 14
+        inst_name: pinmux
+        index: -1
+        top_signame: dio_in_i
       }
       {
         name: p2s

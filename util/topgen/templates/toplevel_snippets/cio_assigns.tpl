@@ -41,44 +41,44 @@
   // All muxed inputs
   % for sig in mio_ins:
     % for cio in p2d_cios(sig):
-  assign ${cio} = mio_p2d[${lib.get_io_enum_literal(sig, 'mio_in')}];
+  assign ${cio} = mio_to_periph[${lib.get_io_enum_literal(sig, 'mio_in')}];
     % endfor
   % endfor
   % if unused_mio_ins:
-  logic unused_mio_p2d;
-  assign unused_mio_p2d = ^{
+  logic unused_mio_to_periph;
+  assign unused_mio_to_periph = ^{
     % for sig in unused_mio_ins:
-    mio_p2d[${lib.get_io_enum_literal(sig, 'mio_in')}]${"" if loop.last else ","}
+    mio_to_periph[${lib.get_io_enum_literal(sig, 'mio_in')}]${"" if loop.last else ","}
     % endfor
   };
   % endif
 
   // All muxed outputs
   % for sig in mio_outs:
-  assign mio_d2p[${lib.get_io_enum_literal(sig, 'mio_out')}] = ${d2p_conn(sig, "d2p")};
+  assign periph_to_mio[${lib.get_io_enum_literal(sig, 'mio_out')}] = ${d2p_conn(sig, "d2p")};
   % endfor
 
   // All muxed output enables
   % for sig in mio_outs:
-  assign mio_en_d2p[${lib.get_io_enum_literal(sig, 'mio_out')}] = ${d2p_conn(sig, "en_d2p")};
+  assign periph_to_mio_oe[${lib.get_io_enum_literal(sig, 'mio_out')}] = ${d2p_conn(sig, "en_d2p")};
   % endfor
 
   // All dedicated inputs
-  logic [${cio_info["num_dio_total"]-1}:0] unused_dio_p2d;
-  assign unused_dio_p2d = dio_p2d;
+  logic [${cio_info["num_dio_total"]-1}:0] unused_dio_to_periph;
+  assign unused_dio_to_periph = dio_to_periph;
   % for sig in dios:
     % if sig["type"] in ["input", "inout"] and handled_here(sig):
-  assign ${cio_signal(sig, "p2d")} = dio_p2d[${lib.get_io_enum_literal(sig, 'dio')}];
+  assign ${cio_signal(sig, "p2d")} = dio_to_periph[${lib.get_io_enum_literal(sig, 'dio')}];
     % endif
   % endfor
 
   // All dedicated outputs
   % for sig in dios:
-  assign dio_d2p[${lib.get_io_enum_literal(sig, 'dio')}] = ${d2p_conn(sig, "d2p")};
+  assign periph_to_dio[${lib.get_io_enum_literal(sig, 'dio')}] = ${d2p_conn(sig, "d2p")};
   % endfor
 
   // All dedicated output enables
   % for sig in dios:
-  assign dio_en_d2p[${lib.get_io_enum_literal(sig, 'dio')}] = ${d2p_conn(sig, "en_d2p")};
+  assign periph_to_dio_oe[${lib.get_io_enum_literal(sig, 'dio')}] = ${d2p_conn(sig, "en_d2p")};
   % endfor
 % endif\

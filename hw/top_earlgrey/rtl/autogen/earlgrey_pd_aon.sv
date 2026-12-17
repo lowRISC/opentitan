@@ -160,12 +160,12 @@ module earlgrey_pd_aon #(
   localparam int SramCtrlRetOutstanding = 2;
 
   // Signals
-  logic [101:0] mio_p2d;
-  logic [115:0] mio_d2p;
-  logic [115:0] mio_en_d2p;
-  logic [1:0] dio_p2d;
-  logic [1:0] dio_d2p;
-  logic [1:0] dio_en_d2p;
+  logic [101:0] mio_to_periph;
+  logic [115:0] periph_to_mio;
+  logic [115:0] periph_to_mio_oe;
+  logic [1:0] dio_to_periph;
+  logic [1:0] periph_to_dio;
+  logic [1:0] periph_to_dio_oe;
   // i3c0
   logic        cio_i3c0_rstdet_scl_p2d;
   logic        cio_i3c0_rstdet_sda_p2d;
@@ -501,28 +501,24 @@ module earlgrey_pd_aon #(
     .usbdev_bus_reset_o(usbdev_usb_aon_bus_reset_o),
     .usbdev_sense_lost_o(usbdev_usb_aon_sense_lost_o),
     .usbdev_wake_detect_active_o(pinmux_usbdev_wake_detect_active_o),
+    .periph_to_mio_i(periph_to_mio),
+    .periph_to_mio_oe_i(periph_to_mio_oe),
+    .mio_to_periph_o(mio_to_periph),
+    .periph_to_dio_i(periph_to_dio),
+    .periph_to_dio_oe_i(periph_to_dio_oe),
+    .dio_to_periph_o(dio_to_periph),
+    .mio_attr_o(mio_attr_o),
+    .mio_out_o(mio_out_o),
+    .mio_oe_o(mio_oe_o),
+    .mio_in_i(mio_in_i),
+    .dio_attr_o(dio_attr_o),
+    .dio_out_o(dio_out_o),
+    .dio_oe_o(dio_oe_o),
+    .dio_in_i(dio_in_i),
     .p2s_o(pinmux_p2s_o),
     .s2p_i(pinmux_s2p_i),
     .tl_i(pinmux_tl_req_i),
-    .tl_o(pinmux_tl_rsp_o),
-
-    .periph_to_mio_i   (mio_d2p),
-    .periph_to_mio_oe_i(mio_en_d2p),
-    .mio_to_periph_o   (mio_p2d),
-
-    .mio_attr_o,
-    .mio_out_o,
-    .mio_oe_o,
-    .mio_in_i,
-
-    .periph_to_dio_i   (dio_d2p),
-    .periph_to_dio_oe_i(dio_en_d2p),
-    .dio_to_periph_o   (dio_p2d),
-
-    .dio_attr_o,
-    .dio_out_o,
-    .dio_oe_o,
-    .dio_in_i
+    .tl_o(pinmux_tl_rsp_o)
   );
 
   aon_timer #(
@@ -706,359 +702,359 @@ module earlgrey_pd_aon #(
 
   // Pinmux connections
   // All muxed inputs
-  assign cio_i3c0_rstdet_scl_p2d = mio_p2d[MioInI3c0Scl];
-  assign cio_i3c0_rstdet_sda_p2d = mio_p2d[MioInI3c0Sda];
-  assign cio_sysrst_ctrl_ec_rst_l_p2d = mio_p2d[MioInSysrstCtrlEcRstL];
-  assign cio_sysrst_ctrl_flash_wp_l_p2d = mio_p2d[MioInSysrstCtrlFlashWpL];
-  assign cio_sysrst_ctrl_ac_present_p2d = mio_p2d[MioInSysrstCtrlAcPresent];
-  assign cio_sysrst_ctrl_key0_in_p2d = mio_p2d[MioInSysrstCtrlKey0In];
-  assign cio_sysrst_ctrl_key1_in_p2d = mio_p2d[MioInSysrstCtrlKey1In];
-  assign cio_sysrst_ctrl_key2_in_p2d = mio_p2d[MioInSysrstCtrlKey2In];
-  assign cio_sysrst_ctrl_pwrb_in_p2d = mio_p2d[MioInSysrstCtrlPwrbIn];
-  assign cio_sysrst_ctrl_lid_open_p2d = mio_p2d[MioInSysrstCtrlLidOpen];
-  logic unused_mio_p2d;
-  assign unused_mio_p2d = ^{
-    mio_p2d[MioInSpiHost0Sd0],
-    mio_p2d[MioInSpiHost0Sd1],
-    mio_p2d[MioInSpiHost0Sd2],
-    mio_p2d[MioInSpiHost0Sd3],
-    mio_p2d[MioInSpiHost1Sd0],
-    mio_p2d[MioInSpiHost1Sd1],
-    mio_p2d[MioInSpiHost1Sd2],
-    mio_p2d[MioInSpiHost1Sd3],
-    mio_p2d[MioInSpiDeviceSd0],
-    mio_p2d[MioInSpiDeviceSd1],
-    mio_p2d[MioInSpiDeviceSd2],
-    mio_p2d[MioInSpiDeviceSd3],
-    mio_p2d[MioInGpio0Gpio0],
-    mio_p2d[MioInGpio0Gpio1],
-    mio_p2d[MioInGpio0Gpio2],
-    mio_p2d[MioInGpio0Gpio3],
-    mio_p2d[MioInGpio0Gpio4],
-    mio_p2d[MioInGpio0Gpio5],
-    mio_p2d[MioInGpio0Gpio6],
-    mio_p2d[MioInGpio0Gpio7],
-    mio_p2d[MioInGpio0Gpio8],
-    mio_p2d[MioInGpio0Gpio9],
-    mio_p2d[MioInGpio0Gpio10],
-    mio_p2d[MioInGpio0Gpio11],
-    mio_p2d[MioInGpio0Gpio12],
-    mio_p2d[MioInGpio0Gpio13],
-    mio_p2d[MioInGpio0Gpio14],
-    mio_p2d[MioInGpio0Gpio15],
-    mio_p2d[MioInGpio0Gpio16],
-    mio_p2d[MioInGpio0Gpio17],
-    mio_p2d[MioInGpio0Gpio18],
-    mio_p2d[MioInGpio0Gpio19],
-    mio_p2d[MioInGpio0Gpio20],
-    mio_p2d[MioInGpio0Gpio21],
-    mio_p2d[MioInGpio0Gpio22],
-    mio_p2d[MioInGpio0Gpio23],
-    mio_p2d[MioInGpio0Gpio24],
-    mio_p2d[MioInGpio0Gpio25],
-    mio_p2d[MioInGpio0Gpio26],
-    mio_p2d[MioInGpio0Gpio27],
-    mio_p2d[MioInGpio0Gpio28],
-    mio_p2d[MioInGpio0Gpio29],
-    mio_p2d[MioInGpio0Gpio30],
-    mio_p2d[MioInGpio0Gpio31],
-    mio_p2d[MioInGpio1Gpio0],
-    mio_p2d[MioInGpio1Gpio1],
-    mio_p2d[MioInGpio1Gpio2],
-    mio_p2d[MioInGpio1Gpio3],
-    mio_p2d[MioInGpio1Gpio4],
-    mio_p2d[MioInGpio1Gpio5],
-    mio_p2d[MioInGpio1Gpio6],
-    mio_p2d[MioInGpio1Gpio7],
-    mio_p2d[MioInGpio1Gpio8],
-    mio_p2d[MioInGpio1Gpio9],
-    mio_p2d[MioInGpio1Gpio10],
-    mio_p2d[MioInGpio1Gpio11],
-    mio_p2d[MioInGpio1Gpio12],
-    mio_p2d[MioInGpio1Gpio13],
-    mio_p2d[MioInGpio1Gpio14],
-    mio_p2d[MioInGpio1Gpio15],
-    mio_p2d[MioInGpio1Gpio16],
-    mio_p2d[MioInGpio1Gpio17],
-    mio_p2d[MioInGpio1Gpio18],
-    mio_p2d[MioInGpio1Gpio19],
-    mio_p2d[MioInGpio1Gpio20],
-    mio_p2d[MioInGpio1Gpio21],
-    mio_p2d[MioInGpio1Gpio22],
-    mio_p2d[MioInGpio1Gpio23],
-    mio_p2d[MioInGpio1Gpio24],
-    mio_p2d[MioInGpio1Gpio25],
-    mio_p2d[MioInGpio1Gpio26],
-    mio_p2d[MioInGpio1Gpio27],
-    mio_p2d[MioInGpio1Gpio28],
-    mio_p2d[MioInGpio1Gpio29],
-    mio_p2d[MioInGpio1Gpio30],
-    mio_p2d[MioInGpio1Gpio31],
-    mio_p2d[MioInI2c0Sda],
-    mio_p2d[MioInI2c0Scl],
-    mio_p2d[MioInI2c1Sda],
-    mio_p2d[MioInI2c1Scl],
-    mio_p2d[MioInI2c2Sda],
-    mio_p2d[MioInI2c2Scl],
-    mio_p2d[MioInI3c1Scl],
-    mio_p2d[MioInI3c1Sda],
-    mio_p2d[MioInUsbdevSense],
-    mio_p2d[MioInSpiDeviceSck],
-    mio_p2d[MioInSpiDeviceCsb],
-    mio_p2d[MioInSpiDeviceTpmCsb],
-    mio_p2d[MioInUart0Rx],
-    mio_p2d[MioInUart1Rx],
-    mio_p2d[MioInUart2Rx],
-    mio_p2d[MioInUart3Rx]
+  assign cio_i3c0_rstdet_scl_p2d = mio_to_periph[MioInI3c0Scl];
+  assign cio_i3c0_rstdet_sda_p2d = mio_to_periph[MioInI3c0Sda];
+  assign cio_sysrst_ctrl_ec_rst_l_p2d = mio_to_periph[MioInSysrstCtrlEcRstL];
+  assign cio_sysrst_ctrl_flash_wp_l_p2d = mio_to_periph[MioInSysrstCtrlFlashWpL];
+  assign cio_sysrst_ctrl_ac_present_p2d = mio_to_periph[MioInSysrstCtrlAcPresent];
+  assign cio_sysrst_ctrl_key0_in_p2d = mio_to_periph[MioInSysrstCtrlKey0In];
+  assign cio_sysrst_ctrl_key1_in_p2d = mio_to_periph[MioInSysrstCtrlKey1In];
+  assign cio_sysrst_ctrl_key2_in_p2d = mio_to_periph[MioInSysrstCtrlKey2In];
+  assign cio_sysrst_ctrl_pwrb_in_p2d = mio_to_periph[MioInSysrstCtrlPwrbIn];
+  assign cio_sysrst_ctrl_lid_open_p2d = mio_to_periph[MioInSysrstCtrlLidOpen];
+  logic unused_mio_to_periph;
+  assign unused_mio_to_periph = ^{
+    mio_to_periph[MioInSpiHost0Sd0],
+    mio_to_periph[MioInSpiHost0Sd1],
+    mio_to_periph[MioInSpiHost0Sd2],
+    mio_to_periph[MioInSpiHost0Sd3],
+    mio_to_periph[MioInSpiHost1Sd0],
+    mio_to_periph[MioInSpiHost1Sd1],
+    mio_to_periph[MioInSpiHost1Sd2],
+    mio_to_periph[MioInSpiHost1Sd3],
+    mio_to_periph[MioInSpiDeviceSd0],
+    mio_to_periph[MioInSpiDeviceSd1],
+    mio_to_periph[MioInSpiDeviceSd2],
+    mio_to_periph[MioInSpiDeviceSd3],
+    mio_to_periph[MioInGpio0Gpio0],
+    mio_to_periph[MioInGpio0Gpio1],
+    mio_to_periph[MioInGpio0Gpio2],
+    mio_to_periph[MioInGpio0Gpio3],
+    mio_to_periph[MioInGpio0Gpio4],
+    mio_to_periph[MioInGpio0Gpio5],
+    mio_to_periph[MioInGpio0Gpio6],
+    mio_to_periph[MioInGpio0Gpio7],
+    mio_to_periph[MioInGpio0Gpio8],
+    mio_to_periph[MioInGpio0Gpio9],
+    mio_to_periph[MioInGpio0Gpio10],
+    mio_to_periph[MioInGpio0Gpio11],
+    mio_to_periph[MioInGpio0Gpio12],
+    mio_to_periph[MioInGpio0Gpio13],
+    mio_to_periph[MioInGpio0Gpio14],
+    mio_to_periph[MioInGpio0Gpio15],
+    mio_to_periph[MioInGpio0Gpio16],
+    mio_to_periph[MioInGpio0Gpio17],
+    mio_to_periph[MioInGpio0Gpio18],
+    mio_to_periph[MioInGpio0Gpio19],
+    mio_to_periph[MioInGpio0Gpio20],
+    mio_to_periph[MioInGpio0Gpio21],
+    mio_to_periph[MioInGpio0Gpio22],
+    mio_to_periph[MioInGpio0Gpio23],
+    mio_to_periph[MioInGpio0Gpio24],
+    mio_to_periph[MioInGpio0Gpio25],
+    mio_to_periph[MioInGpio0Gpio26],
+    mio_to_periph[MioInGpio0Gpio27],
+    mio_to_periph[MioInGpio0Gpio28],
+    mio_to_periph[MioInGpio0Gpio29],
+    mio_to_periph[MioInGpio0Gpio30],
+    mio_to_periph[MioInGpio0Gpio31],
+    mio_to_periph[MioInGpio1Gpio0],
+    mio_to_periph[MioInGpio1Gpio1],
+    mio_to_periph[MioInGpio1Gpio2],
+    mio_to_periph[MioInGpio1Gpio3],
+    mio_to_periph[MioInGpio1Gpio4],
+    mio_to_periph[MioInGpio1Gpio5],
+    mio_to_periph[MioInGpio1Gpio6],
+    mio_to_periph[MioInGpio1Gpio7],
+    mio_to_periph[MioInGpio1Gpio8],
+    mio_to_periph[MioInGpio1Gpio9],
+    mio_to_periph[MioInGpio1Gpio10],
+    mio_to_periph[MioInGpio1Gpio11],
+    mio_to_periph[MioInGpio1Gpio12],
+    mio_to_periph[MioInGpio1Gpio13],
+    mio_to_periph[MioInGpio1Gpio14],
+    mio_to_periph[MioInGpio1Gpio15],
+    mio_to_periph[MioInGpio1Gpio16],
+    mio_to_periph[MioInGpio1Gpio17],
+    mio_to_periph[MioInGpio1Gpio18],
+    mio_to_periph[MioInGpio1Gpio19],
+    mio_to_periph[MioInGpio1Gpio20],
+    mio_to_periph[MioInGpio1Gpio21],
+    mio_to_periph[MioInGpio1Gpio22],
+    mio_to_periph[MioInGpio1Gpio23],
+    mio_to_periph[MioInGpio1Gpio24],
+    mio_to_periph[MioInGpio1Gpio25],
+    mio_to_periph[MioInGpio1Gpio26],
+    mio_to_periph[MioInGpio1Gpio27],
+    mio_to_periph[MioInGpio1Gpio28],
+    mio_to_periph[MioInGpio1Gpio29],
+    mio_to_periph[MioInGpio1Gpio30],
+    mio_to_periph[MioInGpio1Gpio31],
+    mio_to_periph[MioInI2c0Sda],
+    mio_to_periph[MioInI2c0Scl],
+    mio_to_periph[MioInI2c1Sda],
+    mio_to_periph[MioInI2c1Scl],
+    mio_to_periph[MioInI2c2Sda],
+    mio_to_periph[MioInI2c2Scl],
+    mio_to_periph[MioInI3c1Scl],
+    mio_to_periph[MioInI3c1Sda],
+    mio_to_periph[MioInUsbdevSense],
+    mio_to_periph[MioInSpiDeviceSck],
+    mio_to_periph[MioInSpiDeviceCsb],
+    mio_to_periph[MioInSpiDeviceTpmCsb],
+    mio_to_periph[MioInUart0Rx],
+    mio_to_periph[MioInUart1Rx],
+    mio_to_periph[MioInUart2Rx],
+    mio_to_periph[MioInUart3Rx]
   };
 
   // All muxed outputs
-  assign mio_d2p[MioOutSpiHost0Sd0] = 1'b0;
-  assign mio_d2p[MioOutSpiHost0Sd1] = 1'b0;
-  assign mio_d2p[MioOutSpiHost0Sd2] = 1'b0;
-  assign mio_d2p[MioOutSpiHost0Sd3] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Sd0] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Sd1] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Sd2] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Sd3] = 1'b0;
-  assign mio_d2p[MioOutSpiDeviceSd0] = 1'b0;
-  assign mio_d2p[MioOutSpiDeviceSd1] = 1'b0;
-  assign mio_d2p[MioOutSpiDeviceSd2] = 1'b0;
-  assign mio_d2p[MioOutSpiDeviceSd3] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio0] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio1] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio2] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio3] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio4] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio5] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio6] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio7] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio8] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio9] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio10] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio11] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio12] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio13] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio14] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio15] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio16] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio17] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio18] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio19] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio20] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio21] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio22] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio23] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio24] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio25] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio26] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio27] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio28] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio29] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio30] = 1'b0;
-  assign mio_d2p[MioOutGpio0Gpio31] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio0] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio1] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio2] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio3] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio4] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio5] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio6] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio7] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio8] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio9] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio10] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio11] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio12] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio13] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio14] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio15] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio16] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio17] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio18] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio19] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio20] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio21] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio22] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio23] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio24] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio25] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio26] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio27] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio28] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio29] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio30] = 1'b0;
-  assign mio_d2p[MioOutGpio1Gpio31] = 1'b0;
-  assign mio_d2p[MioOutI2c0Sda] = 1'b0;
-  assign mio_d2p[MioOutI2c0Scl] = 1'b0;
-  assign mio_d2p[MioOutI2c1Sda] = 1'b0;
-  assign mio_d2p[MioOutI2c1Scl] = 1'b0;
-  assign mio_d2p[MioOutI2c2Sda] = 1'b0;
-  assign mio_d2p[MioOutI2c2Scl] = 1'b0;
-  assign mio_d2p[MioOutI3c0Scl] = 1'b0;
-  assign mio_d2p[MioOutI3c0Sda] = 1'b0;
-  assign mio_d2p[MioOutI3c1Scl] = 1'b0;
-  assign mio_d2p[MioOutI3c1Sda] = 1'b0;
-  assign mio_d2p[MioOutSysrstCtrlEcRstL] = cio_sysrst_ctrl_ec_rst_l_d2p;
-  assign mio_d2p[MioOutSysrstCtrlFlashWpL] = cio_sysrst_ctrl_flash_wp_l_d2p;
-  assign mio_d2p[MioOutSpiHost0Sck] = 1'b0;
-  assign mio_d2p[MioOutSpiHost0Csb0] = 1'b0;
-  assign mio_d2p[MioOutSpiHost0Csb1] = 1'b0;
-  assign mio_d2p[MioOutSpiHost0Csb2] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Sck] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Csb0] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Csb1] = 1'b0;
-  assign mio_d2p[MioOutSpiHost1Csb2] = 1'b0;
-  assign mio_d2p[MioOutUart0Tx] = 1'b0;
-  assign mio_d2p[MioOutUart1Tx] = 1'b0;
-  assign mio_d2p[MioOutUart2Tx] = 1'b0;
-  assign mio_d2p[MioOutUart3Tx] = 1'b0;
-  assign mio_d2p[MioOutI3c0CtrlSdaPu] = 1'b0;
-  assign mio_d2p[MioOutI3c1CtrlSdaPu] = 1'b0;
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut0] = cio_sensor_ctrl_ast_debug_out_d2p[0];
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut1] = cio_sensor_ctrl_ast_debug_out_d2p[1];
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut2] = cio_sensor_ctrl_ast_debug_out_d2p[2];
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut3] = cio_sensor_ctrl_ast_debug_out_d2p[3];
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut4] = cio_sensor_ctrl_ast_debug_out_d2p[4];
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut5] = cio_sensor_ctrl_ast_debug_out_d2p[5];
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut6] = cio_sensor_ctrl_ast_debug_out_d2p[6];
-  assign mio_d2p[MioOutSensorCtrlAstDebugOut7] = cio_sensor_ctrl_ast_debug_out_d2p[7];
-  assign mio_d2p[MioOutSysrstCtrlBatDisable] = cio_sysrst_ctrl_bat_disable_d2p;
-  assign mio_d2p[MioOutSysrstCtrlKey0Out] = cio_sysrst_ctrl_key0_out_d2p;
-  assign mio_d2p[MioOutSysrstCtrlKey1Out] = cio_sysrst_ctrl_key1_out_d2p;
-  assign mio_d2p[MioOutSysrstCtrlKey2Out] = cio_sysrst_ctrl_key2_out_d2p;
-  assign mio_d2p[MioOutSysrstCtrlPwrbOut] = cio_sysrst_ctrl_pwrb_out_d2p;
-  assign mio_d2p[MioOutSysrstCtrlZ3Wakeup] = cio_sysrst_ctrl_z3_wakeup_d2p;
+  assign periph_to_mio[MioOutSpiHost0Sd0] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost0Sd1] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost0Sd2] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost0Sd3] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Sd0] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Sd1] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Sd2] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Sd3] = 1'b0;
+  assign periph_to_mio[MioOutSpiDeviceSd0] = 1'b0;
+  assign periph_to_mio[MioOutSpiDeviceSd1] = 1'b0;
+  assign periph_to_mio[MioOutSpiDeviceSd2] = 1'b0;
+  assign periph_to_mio[MioOutSpiDeviceSd3] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio0] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio1] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio2] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio3] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio4] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio5] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio6] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio7] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio8] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio9] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio10] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio11] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio12] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio13] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio14] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio15] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio16] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio17] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio18] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio19] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio20] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio21] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio22] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio23] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio24] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio25] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio26] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio27] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio28] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio29] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio30] = 1'b0;
+  assign periph_to_mio[MioOutGpio0Gpio31] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio0] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio1] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio2] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio3] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio4] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio5] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio6] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio7] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio8] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio9] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio10] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio11] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio12] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio13] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio14] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio15] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio16] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio17] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio18] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio19] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio20] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio21] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio22] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio23] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio24] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio25] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio26] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio27] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio28] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio29] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio30] = 1'b0;
+  assign periph_to_mio[MioOutGpio1Gpio31] = 1'b0;
+  assign periph_to_mio[MioOutI2c0Sda] = 1'b0;
+  assign periph_to_mio[MioOutI2c0Scl] = 1'b0;
+  assign periph_to_mio[MioOutI2c1Sda] = 1'b0;
+  assign periph_to_mio[MioOutI2c1Scl] = 1'b0;
+  assign periph_to_mio[MioOutI2c2Sda] = 1'b0;
+  assign periph_to_mio[MioOutI2c2Scl] = 1'b0;
+  assign periph_to_mio[MioOutI3c0Scl] = 1'b0;
+  assign periph_to_mio[MioOutI3c0Sda] = 1'b0;
+  assign periph_to_mio[MioOutI3c1Scl] = 1'b0;
+  assign periph_to_mio[MioOutI3c1Sda] = 1'b0;
+  assign periph_to_mio[MioOutSysrstCtrlEcRstL] = cio_sysrst_ctrl_ec_rst_l_d2p;
+  assign periph_to_mio[MioOutSysrstCtrlFlashWpL] = cio_sysrst_ctrl_flash_wp_l_d2p;
+  assign periph_to_mio[MioOutSpiHost0Sck] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost0Csb0] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost0Csb1] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost0Csb2] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Sck] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Csb0] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Csb1] = 1'b0;
+  assign periph_to_mio[MioOutSpiHost1Csb2] = 1'b0;
+  assign periph_to_mio[MioOutUart0Tx] = 1'b0;
+  assign periph_to_mio[MioOutUart1Tx] = 1'b0;
+  assign periph_to_mio[MioOutUart2Tx] = 1'b0;
+  assign periph_to_mio[MioOutUart3Tx] = 1'b0;
+  assign periph_to_mio[MioOutI3c0CtrlSdaPu] = 1'b0;
+  assign periph_to_mio[MioOutI3c1CtrlSdaPu] = 1'b0;
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut0] = cio_sensor_ctrl_ast_debug_out_d2p[0];
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut1] = cio_sensor_ctrl_ast_debug_out_d2p[1];
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut2] = cio_sensor_ctrl_ast_debug_out_d2p[2];
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut3] = cio_sensor_ctrl_ast_debug_out_d2p[3];
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut4] = cio_sensor_ctrl_ast_debug_out_d2p[4];
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut5] = cio_sensor_ctrl_ast_debug_out_d2p[5];
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut6] = cio_sensor_ctrl_ast_debug_out_d2p[6];
+  assign periph_to_mio[MioOutSensorCtrlAstDebugOut7] = cio_sensor_ctrl_ast_debug_out_d2p[7];
+  assign periph_to_mio[MioOutSysrstCtrlBatDisable] = cio_sysrst_ctrl_bat_disable_d2p;
+  assign periph_to_mio[MioOutSysrstCtrlKey0Out] = cio_sysrst_ctrl_key0_out_d2p;
+  assign periph_to_mio[MioOutSysrstCtrlKey1Out] = cio_sysrst_ctrl_key1_out_d2p;
+  assign periph_to_mio[MioOutSysrstCtrlKey2Out] = cio_sysrst_ctrl_key2_out_d2p;
+  assign periph_to_mio[MioOutSysrstCtrlPwrbOut] = cio_sysrst_ctrl_pwrb_out_d2p;
+  assign periph_to_mio[MioOutSysrstCtrlZ3Wakeup] = cio_sysrst_ctrl_z3_wakeup_d2p;
 
   // All muxed output enables
-  assign mio_en_d2p[MioOutSpiHost0Sd0] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost0Sd1] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost0Sd2] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost0Sd3] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Sd0] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Sd1] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Sd2] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Sd3] = 1'b0;
-  assign mio_en_d2p[MioOutSpiDeviceSd0] = 1'b0;
-  assign mio_en_d2p[MioOutSpiDeviceSd1] = 1'b0;
-  assign mio_en_d2p[MioOutSpiDeviceSd2] = 1'b0;
-  assign mio_en_d2p[MioOutSpiDeviceSd3] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio0] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio1] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio2] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio3] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio4] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio5] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio6] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio7] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio8] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio9] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio10] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio11] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio12] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio13] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio14] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio15] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio16] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio17] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio18] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio19] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio20] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio21] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio22] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio23] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio24] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio25] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio26] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio27] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio28] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio29] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio30] = 1'b0;
-  assign mio_en_d2p[MioOutGpio0Gpio31] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio0] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio1] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio2] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio3] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio4] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio5] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio6] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio7] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio8] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio9] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio10] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio11] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio12] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio13] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio14] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio15] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio16] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio17] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio18] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio19] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio20] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio21] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio22] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio23] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio24] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio25] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio26] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio27] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio28] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio29] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio30] = 1'b0;
-  assign mio_en_d2p[MioOutGpio1Gpio31] = 1'b0;
-  assign mio_en_d2p[MioOutI2c0Sda] = 1'b0;
-  assign mio_en_d2p[MioOutI2c0Scl] = 1'b0;
-  assign mio_en_d2p[MioOutI2c1Sda] = 1'b0;
-  assign mio_en_d2p[MioOutI2c1Scl] = 1'b0;
-  assign mio_en_d2p[MioOutI2c2Sda] = 1'b0;
-  assign mio_en_d2p[MioOutI2c2Scl] = 1'b0;
-  assign mio_en_d2p[MioOutI3c0Scl] = 1'b0;
-  assign mio_en_d2p[MioOutI3c0Sda] = 1'b0;
-  assign mio_en_d2p[MioOutI3c1Scl] = 1'b0;
-  assign mio_en_d2p[MioOutI3c1Sda] = 1'b0;
-  assign mio_en_d2p[MioOutSysrstCtrlEcRstL] = cio_sysrst_ctrl_ec_rst_l_en_d2p;
-  assign mio_en_d2p[MioOutSysrstCtrlFlashWpL] = cio_sysrst_ctrl_flash_wp_l_en_d2p;
-  assign mio_en_d2p[MioOutSpiHost0Sck] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost0Csb0] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost0Csb1] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost0Csb2] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Sck] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Csb0] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Csb1] = 1'b0;
-  assign mio_en_d2p[MioOutSpiHost1Csb2] = 1'b0;
-  assign mio_en_d2p[MioOutUart0Tx] = 1'b0;
-  assign mio_en_d2p[MioOutUart1Tx] = 1'b0;
-  assign mio_en_d2p[MioOutUart2Tx] = 1'b0;
-  assign mio_en_d2p[MioOutUart3Tx] = 1'b0;
-  assign mio_en_d2p[MioOutI3c0CtrlSdaPu] = 1'b0;
-  assign mio_en_d2p[MioOutI3c1CtrlSdaPu] = 1'b0;
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut0] = cio_sensor_ctrl_ast_debug_out_en_d2p[0];
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut1] = cio_sensor_ctrl_ast_debug_out_en_d2p[1];
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut2] = cio_sensor_ctrl_ast_debug_out_en_d2p[2];
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut3] = cio_sensor_ctrl_ast_debug_out_en_d2p[3];
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut4] = cio_sensor_ctrl_ast_debug_out_en_d2p[4];
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut5] = cio_sensor_ctrl_ast_debug_out_en_d2p[5];
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut6] = cio_sensor_ctrl_ast_debug_out_en_d2p[6];
-  assign mio_en_d2p[MioOutSensorCtrlAstDebugOut7] = cio_sensor_ctrl_ast_debug_out_en_d2p[7];
-  assign mio_en_d2p[MioOutSysrstCtrlBatDisable] = cio_sysrst_ctrl_bat_disable_en_d2p;
-  assign mio_en_d2p[MioOutSysrstCtrlKey0Out] = cio_sysrst_ctrl_key0_out_en_d2p;
-  assign mio_en_d2p[MioOutSysrstCtrlKey1Out] = cio_sysrst_ctrl_key1_out_en_d2p;
-  assign mio_en_d2p[MioOutSysrstCtrlKey2Out] = cio_sysrst_ctrl_key2_out_en_d2p;
-  assign mio_en_d2p[MioOutSysrstCtrlPwrbOut] = cio_sysrst_ctrl_pwrb_out_en_d2p;
-  assign mio_en_d2p[MioOutSysrstCtrlZ3Wakeup] = cio_sysrst_ctrl_z3_wakeup_en_d2p;
+  assign periph_to_mio_oe[MioOutSpiHost0Sd0] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost0Sd1] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost0Sd2] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost0Sd3] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Sd0] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Sd1] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Sd2] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Sd3] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiDeviceSd0] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiDeviceSd1] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiDeviceSd2] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiDeviceSd3] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio0] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio1] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio2] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio3] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio4] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio5] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio6] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio7] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio8] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio9] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio10] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio11] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio12] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio13] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio14] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio15] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio16] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio17] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio18] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio19] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio20] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio21] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio22] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio23] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio24] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio25] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio26] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio27] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio28] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio29] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio30] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio0Gpio31] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio0] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio1] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio2] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio3] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio4] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio5] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio6] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio7] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio8] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio9] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio10] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio11] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio12] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio13] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio14] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio15] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio16] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio17] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio18] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio19] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio20] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio21] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio22] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio23] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio24] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio25] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio26] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio27] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio28] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio29] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio30] = 1'b0;
+  assign periph_to_mio_oe[MioOutGpio1Gpio31] = 1'b0;
+  assign periph_to_mio_oe[MioOutI2c0Sda] = 1'b0;
+  assign periph_to_mio_oe[MioOutI2c0Scl] = 1'b0;
+  assign periph_to_mio_oe[MioOutI2c1Sda] = 1'b0;
+  assign periph_to_mio_oe[MioOutI2c1Scl] = 1'b0;
+  assign periph_to_mio_oe[MioOutI2c2Sda] = 1'b0;
+  assign periph_to_mio_oe[MioOutI2c2Scl] = 1'b0;
+  assign periph_to_mio_oe[MioOutI3c0Scl] = 1'b0;
+  assign periph_to_mio_oe[MioOutI3c0Sda] = 1'b0;
+  assign periph_to_mio_oe[MioOutI3c1Scl] = 1'b0;
+  assign periph_to_mio_oe[MioOutI3c1Sda] = 1'b0;
+  assign periph_to_mio_oe[MioOutSysrstCtrlEcRstL] = cio_sysrst_ctrl_ec_rst_l_en_d2p;
+  assign periph_to_mio_oe[MioOutSysrstCtrlFlashWpL] = cio_sysrst_ctrl_flash_wp_l_en_d2p;
+  assign periph_to_mio_oe[MioOutSpiHost0Sck] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost0Csb0] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost0Csb1] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost0Csb2] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Sck] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Csb0] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Csb1] = 1'b0;
+  assign periph_to_mio_oe[MioOutSpiHost1Csb2] = 1'b0;
+  assign periph_to_mio_oe[MioOutUart0Tx] = 1'b0;
+  assign periph_to_mio_oe[MioOutUart1Tx] = 1'b0;
+  assign periph_to_mio_oe[MioOutUart2Tx] = 1'b0;
+  assign periph_to_mio_oe[MioOutUart3Tx] = 1'b0;
+  assign periph_to_mio_oe[MioOutI3c0CtrlSdaPu] = 1'b0;
+  assign periph_to_mio_oe[MioOutI3c1CtrlSdaPu] = 1'b0;
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut0] = cio_sensor_ctrl_ast_debug_out_en_d2p[0];
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut1] = cio_sensor_ctrl_ast_debug_out_en_d2p[1];
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut2] = cio_sensor_ctrl_ast_debug_out_en_d2p[2];
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut3] = cio_sensor_ctrl_ast_debug_out_en_d2p[3];
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut4] = cio_sensor_ctrl_ast_debug_out_en_d2p[4];
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut5] = cio_sensor_ctrl_ast_debug_out_en_d2p[5];
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut6] = cio_sensor_ctrl_ast_debug_out_en_d2p[6];
+  assign periph_to_mio_oe[MioOutSensorCtrlAstDebugOut7] = cio_sensor_ctrl_ast_debug_out_en_d2p[7];
+  assign periph_to_mio_oe[MioOutSysrstCtrlBatDisable] = cio_sysrst_ctrl_bat_disable_en_d2p;
+  assign periph_to_mio_oe[MioOutSysrstCtrlKey0Out] = cio_sysrst_ctrl_key0_out_en_d2p;
+  assign periph_to_mio_oe[MioOutSysrstCtrlKey1Out] = cio_sysrst_ctrl_key1_out_en_d2p;
+  assign periph_to_mio_oe[MioOutSysrstCtrlKey2Out] = cio_sysrst_ctrl_key2_out_en_d2p;
+  assign periph_to_mio_oe[MioOutSysrstCtrlPwrbOut] = cio_sysrst_ctrl_pwrb_out_en_d2p;
+  assign periph_to_mio_oe[MioOutSysrstCtrlZ3Wakeup] = cio_sysrst_ctrl_z3_wakeup_en_d2p;
 
   // All dedicated inputs
-  logic [1:0] unused_dio_p2d;
-  assign unused_dio_p2d = dio_p2d;
+  logic [1:0] unused_dio_to_periph;
+  assign unused_dio_to_periph = dio_to_periph;
 
   // All dedicated outputs
-  assign dio_d2p[DioUsbdevUsbDp] = 1'b0;
-  assign dio_d2p[DioUsbdevUsbDn] = 1'b0;
+  assign periph_to_dio[DioUsbdevUsbDp] = 1'b0;
+  assign periph_to_dio[DioUsbdevUsbDn] = 1'b0;
 
   // All dedicated output enables
-  assign dio_en_d2p[DioUsbdevUsbDp] = 1'b0;
-  assign dio_en_d2p[DioUsbdevUsbDn] = 1'b0;
+  assign periph_to_dio_oe[DioUsbdevUsbDp] = 1'b0;
+  assign periph_to_dio_oe[DioUsbdevUsbDn] = 1'b0;
 
   // Connect the sense inputs of the AST to the clocks and resets of the secondary partitions of the
   // clkmgr and the rstmgr.

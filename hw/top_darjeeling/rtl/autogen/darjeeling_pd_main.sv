@@ -357,12 +357,12 @@ module darjeeling_pd_main #(
   localparam bit RvCoreIbexInstructionPipeline = 1;
 
   // Signals
-  logic [3:0] mio_p2d;
-  logic [4:0] mio_d2p;
-  logic [4:0] mio_en_d2p;
-  logic [72:0] dio_p2d;
-  logic [72:0] dio_d2p;
-  logic [72:0] dio_en_d2p;
+  logic [3:0] mio_to_periph;
+  logic [4:0] periph_to_mio;
+  logic [4:0] periph_to_mio_oe;
+  logic [72:0] dio_to_periph;
+  logic [72:0] periph_to_dio;
+  logic [72:0] periph_to_dio_oe;
   // uart0
   logic        cio_uart0_rx_p2d;
   logic        cio_uart0_tx_d2p;
@@ -1410,28 +1410,24 @@ module darjeeling_pd_main #(
     // Inter-module signals
     .sleep_en_i(pwrmgr_low_power_i),
     .pin_wkup_req_o(pwrmgr_wakeups_o),
+    .periph_to_mio_i(periph_to_mio),
+    .periph_to_mio_oe_i(periph_to_mio_oe),
+    .mio_to_periph_o(mio_to_periph),
+    .periph_to_dio_i(periph_to_dio),
+    .periph_to_dio_oe_i(periph_to_dio_oe),
+    .dio_to_periph_o(dio_to_periph),
+    .mio_attr_o(mio_attr_o),
+    .mio_out_o(mio_out_o),
+    .mio_oe_o(mio_oe_o),
+    .mio_in_i(mio_in_i),
+    .dio_attr_o(dio_attr_o),
+    .dio_out_o(dio_out_o),
+    .dio_oe_o(dio_oe_o),
+    .dio_in_i(dio_in_i),
     .p2s_o(pinmux_p2s),
     .s2p_i(pinmux_s2p),
     .tl_i(pinmux_tl_req),
-    .tl_o(pinmux_tl_rsp),
-
-    .periph_to_mio_i   (mio_d2p),
-    .periph_to_mio_oe_i(mio_en_d2p),
-    .mio_to_periph_o   (mio_p2d),
-
-    .mio_attr_o,
-    .mio_out_o,
-    .mio_oe_o,
-    .mio_in_i,
-
-    .periph_to_dio_i   (dio_d2p),
-    .periph_to_dio_oe_i(dio_en_d2p),
-    .dio_to_periph_o   (dio_p2d),
-
-    .dio_attr_o,
-    .dio_out_o,
-    .dio_oe_o,
-    .dio_in_i
+    .tl_o(pinmux_tl_rsp)
   );
 
   pinmux_part_secondary u_pinmux_part_secondary (
@@ -1441,16 +1437,14 @@ module darjeeling_pd_main #(
 
 
     // Inter-module signals
-    .p2s_i(pinmux_p2s),
-    .s2p_o(pinmux_s2p),
-
-    .periph_to_mio_i   ('0),
+    .periph_to_mio_i('0),
     .periph_to_mio_oe_i('0),
-    .mio_to_periph_o   (),
-
-    .periph_to_dio_i   ('0),
+    .mio_to_periph_o(),
+    .periph_to_dio_i('0),
     .periph_to_dio_oe_i('0),
-    .dio_to_periph_o   ()
+    .dio_to_periph_o(),
+    .p2s_i(pinmux_p2s),
+    .s2p_o(pinmux_s2p)
   );
 
   rv_dm #(
@@ -3137,235 +3131,235 @@ module darjeeling_pd_main #(
 
   // Pinmux connections
   // All muxed inputs
-  assign cio_soc_proxy_soc_gpi_p2d_o[12] = mio_p2d[MioInSocProxySocGpi12];
-  assign cio_soc_proxy_soc_gpi_p2d_o[13] = mio_p2d[MioInSocProxySocGpi13];
-  assign cio_soc_proxy_soc_gpi_p2d_o[14] = mio_p2d[MioInSocProxySocGpi14];
-  assign cio_soc_proxy_soc_gpi_p2d_o[15] = mio_p2d[MioInSocProxySocGpi15];
+  assign cio_soc_proxy_soc_gpi_p2d_o[12] = mio_to_periph[MioInSocProxySocGpi12];
+  assign cio_soc_proxy_soc_gpi_p2d_o[13] = mio_to_periph[MioInSocProxySocGpi13];
+  assign cio_soc_proxy_soc_gpi_p2d_o[14] = mio_to_periph[MioInSocProxySocGpi14];
+  assign cio_soc_proxy_soc_gpi_p2d_o[15] = mio_to_periph[MioInSocProxySocGpi15];
 
   // All muxed outputs
-  assign mio_d2p[MioOutSocProxySocGpo12] = cio_soc_proxy_soc_gpo_d2p_i[12];
-  assign mio_d2p[MioOutSocProxySocGpo13] = cio_soc_proxy_soc_gpo_d2p_i[13];
-  assign mio_d2p[MioOutSocProxySocGpo14] = cio_soc_proxy_soc_gpo_d2p_i[14];
-  assign mio_d2p[MioOutSocProxySocGpo15] = cio_soc_proxy_soc_gpo_d2p_i[15];
-  assign mio_d2p[MioOutOtpMacroTest0] = cio_otp_macro_test_d2p[0];
+  assign periph_to_mio[MioOutSocProxySocGpo12] = cio_soc_proxy_soc_gpo_d2p_i[12];
+  assign periph_to_mio[MioOutSocProxySocGpo13] = cio_soc_proxy_soc_gpo_d2p_i[13];
+  assign periph_to_mio[MioOutSocProxySocGpo14] = cio_soc_proxy_soc_gpo_d2p_i[14];
+  assign periph_to_mio[MioOutSocProxySocGpo15] = cio_soc_proxy_soc_gpo_d2p_i[15];
+  assign periph_to_mio[MioOutOtpMacroTest0] = cio_otp_macro_test_d2p[0];
 
   // All muxed output enables
-  assign mio_en_d2p[MioOutSocProxySocGpo12] = cio_soc_proxy_soc_gpo_en_d2p_i[12];
-  assign mio_en_d2p[MioOutSocProxySocGpo13] = cio_soc_proxy_soc_gpo_en_d2p_i[13];
-  assign mio_en_d2p[MioOutSocProxySocGpo14] = cio_soc_proxy_soc_gpo_en_d2p_i[14];
-  assign mio_en_d2p[MioOutSocProxySocGpo15] = cio_soc_proxy_soc_gpo_en_d2p_i[15];
-  assign mio_en_d2p[MioOutOtpMacroTest0] = cio_otp_macro_test_en_d2p[0];
+  assign periph_to_mio_oe[MioOutSocProxySocGpo12] = cio_soc_proxy_soc_gpo_en_d2p_i[12];
+  assign periph_to_mio_oe[MioOutSocProxySocGpo13] = cio_soc_proxy_soc_gpo_en_d2p_i[13];
+  assign periph_to_mio_oe[MioOutSocProxySocGpo14] = cio_soc_proxy_soc_gpo_en_d2p_i[14];
+  assign periph_to_mio_oe[MioOutSocProxySocGpo15] = cio_soc_proxy_soc_gpo_en_d2p_i[15];
+  assign periph_to_mio_oe[MioOutOtpMacroTest0] = cio_otp_macro_test_en_d2p[0];
 
   // All dedicated inputs
-  logic [72:0] unused_dio_p2d;
-  assign unused_dio_p2d = dio_p2d;
-  assign cio_spi_host0_sd_p2d[0] = dio_p2d[DioSpiHost0Sd0];
-  assign cio_spi_host0_sd_p2d[1] = dio_p2d[DioSpiHost0Sd1];
-  assign cio_spi_host0_sd_p2d[2] = dio_p2d[DioSpiHost0Sd2];
-  assign cio_spi_host0_sd_p2d[3] = dio_p2d[DioSpiHost0Sd3];
-  assign cio_spi_device_sd_p2d[0] = dio_p2d[DioSpiDeviceSd0];
-  assign cio_spi_device_sd_p2d[1] = dio_p2d[DioSpiDeviceSd1];
-  assign cio_spi_device_sd_p2d[2] = dio_p2d[DioSpiDeviceSd2];
-  assign cio_spi_device_sd_p2d[3] = dio_p2d[DioSpiDeviceSd3];
-  assign cio_i2c0_scl_p2d = dio_p2d[DioI2c0Scl];
-  assign cio_i2c0_sda_p2d = dio_p2d[DioI2c0Sda];
-  assign cio_gpio0_gpio_p2d[0] = dio_p2d[DioGpio0Gpio0];
-  assign cio_gpio0_gpio_p2d[1] = dio_p2d[DioGpio0Gpio1];
-  assign cio_gpio0_gpio_p2d[2] = dio_p2d[DioGpio0Gpio2];
-  assign cio_gpio0_gpio_p2d[3] = dio_p2d[DioGpio0Gpio3];
-  assign cio_gpio0_gpio_p2d[4] = dio_p2d[DioGpio0Gpio4];
-  assign cio_gpio0_gpio_p2d[5] = dio_p2d[DioGpio0Gpio5];
-  assign cio_gpio0_gpio_p2d[6] = dio_p2d[DioGpio0Gpio6];
-  assign cio_gpio0_gpio_p2d[7] = dio_p2d[DioGpio0Gpio7];
-  assign cio_gpio0_gpio_p2d[8] = dio_p2d[DioGpio0Gpio8];
-  assign cio_gpio0_gpio_p2d[9] = dio_p2d[DioGpio0Gpio9];
-  assign cio_gpio0_gpio_p2d[10] = dio_p2d[DioGpio0Gpio10];
-  assign cio_gpio0_gpio_p2d[11] = dio_p2d[DioGpio0Gpio11];
-  assign cio_gpio0_gpio_p2d[12] = dio_p2d[DioGpio0Gpio12];
-  assign cio_gpio0_gpio_p2d[13] = dio_p2d[DioGpio0Gpio13];
-  assign cio_gpio0_gpio_p2d[14] = dio_p2d[DioGpio0Gpio14];
-  assign cio_gpio0_gpio_p2d[15] = dio_p2d[DioGpio0Gpio15];
-  assign cio_gpio0_gpio_p2d[16] = dio_p2d[DioGpio0Gpio16];
-  assign cio_gpio0_gpio_p2d[17] = dio_p2d[DioGpio0Gpio17];
-  assign cio_gpio0_gpio_p2d[18] = dio_p2d[DioGpio0Gpio18];
-  assign cio_gpio0_gpio_p2d[19] = dio_p2d[DioGpio0Gpio19];
-  assign cio_gpio0_gpio_p2d[20] = dio_p2d[DioGpio0Gpio20];
-  assign cio_gpio0_gpio_p2d[21] = dio_p2d[DioGpio0Gpio21];
-  assign cio_gpio0_gpio_p2d[22] = dio_p2d[DioGpio0Gpio22];
-  assign cio_gpio0_gpio_p2d[23] = dio_p2d[DioGpio0Gpio23];
-  assign cio_gpio0_gpio_p2d[24] = dio_p2d[DioGpio0Gpio24];
-  assign cio_gpio0_gpio_p2d[25] = dio_p2d[DioGpio0Gpio25];
-  assign cio_gpio0_gpio_p2d[26] = dio_p2d[DioGpio0Gpio26];
-  assign cio_gpio0_gpio_p2d[27] = dio_p2d[DioGpio0Gpio27];
-  assign cio_gpio0_gpio_p2d[28] = dio_p2d[DioGpio0Gpio28];
-  assign cio_gpio0_gpio_p2d[29] = dio_p2d[DioGpio0Gpio29];
-  assign cio_gpio0_gpio_p2d[30] = dio_p2d[DioGpio0Gpio30];
-  assign cio_gpio0_gpio_p2d[31] = dio_p2d[DioGpio0Gpio31];
-  assign cio_spi_device_sck_p2d = dio_p2d[DioSpiDeviceSck];
-  assign cio_spi_device_csb_p2d = dio_p2d[DioSpiDeviceCsb];
-  assign cio_spi_device_tpm_csb_p2d = dio_p2d[DioSpiDeviceTpmCsb];
-  assign cio_uart0_rx_p2d = dio_p2d[DioUart0Rx];
-  assign cio_soc_proxy_soc_gpi_p2d_o[0] = dio_p2d[DioSocProxySocGpi0];
-  assign cio_soc_proxy_soc_gpi_p2d_o[1] = dio_p2d[DioSocProxySocGpi1];
-  assign cio_soc_proxy_soc_gpi_p2d_o[2] = dio_p2d[DioSocProxySocGpi2];
-  assign cio_soc_proxy_soc_gpi_p2d_o[3] = dio_p2d[DioSocProxySocGpi3];
-  assign cio_soc_proxy_soc_gpi_p2d_o[4] = dio_p2d[DioSocProxySocGpi4];
-  assign cio_soc_proxy_soc_gpi_p2d_o[5] = dio_p2d[DioSocProxySocGpi5];
-  assign cio_soc_proxy_soc_gpi_p2d_o[6] = dio_p2d[DioSocProxySocGpi6];
-  assign cio_soc_proxy_soc_gpi_p2d_o[7] = dio_p2d[DioSocProxySocGpi7];
-  assign cio_soc_proxy_soc_gpi_p2d_o[8] = dio_p2d[DioSocProxySocGpi8];
-  assign cio_soc_proxy_soc_gpi_p2d_o[9] = dio_p2d[DioSocProxySocGpi9];
-  assign cio_soc_proxy_soc_gpi_p2d_o[10] = dio_p2d[DioSocProxySocGpi10];
-  assign cio_soc_proxy_soc_gpi_p2d_o[11] = dio_p2d[DioSocProxySocGpi11];
+  logic [72:0] unused_dio_to_periph;
+  assign unused_dio_to_periph = dio_to_periph;
+  assign cio_spi_host0_sd_p2d[0] = dio_to_periph[DioSpiHost0Sd0];
+  assign cio_spi_host0_sd_p2d[1] = dio_to_periph[DioSpiHost0Sd1];
+  assign cio_spi_host0_sd_p2d[2] = dio_to_periph[DioSpiHost0Sd2];
+  assign cio_spi_host0_sd_p2d[3] = dio_to_periph[DioSpiHost0Sd3];
+  assign cio_spi_device_sd_p2d[0] = dio_to_periph[DioSpiDeviceSd0];
+  assign cio_spi_device_sd_p2d[1] = dio_to_periph[DioSpiDeviceSd1];
+  assign cio_spi_device_sd_p2d[2] = dio_to_periph[DioSpiDeviceSd2];
+  assign cio_spi_device_sd_p2d[3] = dio_to_periph[DioSpiDeviceSd3];
+  assign cio_i2c0_scl_p2d = dio_to_periph[DioI2c0Scl];
+  assign cio_i2c0_sda_p2d = dio_to_periph[DioI2c0Sda];
+  assign cio_gpio0_gpio_p2d[0] = dio_to_periph[DioGpio0Gpio0];
+  assign cio_gpio0_gpio_p2d[1] = dio_to_periph[DioGpio0Gpio1];
+  assign cio_gpio0_gpio_p2d[2] = dio_to_periph[DioGpio0Gpio2];
+  assign cio_gpio0_gpio_p2d[3] = dio_to_periph[DioGpio0Gpio3];
+  assign cio_gpio0_gpio_p2d[4] = dio_to_periph[DioGpio0Gpio4];
+  assign cio_gpio0_gpio_p2d[5] = dio_to_periph[DioGpio0Gpio5];
+  assign cio_gpio0_gpio_p2d[6] = dio_to_periph[DioGpio0Gpio6];
+  assign cio_gpio0_gpio_p2d[7] = dio_to_periph[DioGpio0Gpio7];
+  assign cio_gpio0_gpio_p2d[8] = dio_to_periph[DioGpio0Gpio8];
+  assign cio_gpio0_gpio_p2d[9] = dio_to_periph[DioGpio0Gpio9];
+  assign cio_gpio0_gpio_p2d[10] = dio_to_periph[DioGpio0Gpio10];
+  assign cio_gpio0_gpio_p2d[11] = dio_to_periph[DioGpio0Gpio11];
+  assign cio_gpio0_gpio_p2d[12] = dio_to_periph[DioGpio0Gpio12];
+  assign cio_gpio0_gpio_p2d[13] = dio_to_periph[DioGpio0Gpio13];
+  assign cio_gpio0_gpio_p2d[14] = dio_to_periph[DioGpio0Gpio14];
+  assign cio_gpio0_gpio_p2d[15] = dio_to_periph[DioGpio0Gpio15];
+  assign cio_gpio0_gpio_p2d[16] = dio_to_periph[DioGpio0Gpio16];
+  assign cio_gpio0_gpio_p2d[17] = dio_to_periph[DioGpio0Gpio17];
+  assign cio_gpio0_gpio_p2d[18] = dio_to_periph[DioGpio0Gpio18];
+  assign cio_gpio0_gpio_p2d[19] = dio_to_periph[DioGpio0Gpio19];
+  assign cio_gpio0_gpio_p2d[20] = dio_to_periph[DioGpio0Gpio20];
+  assign cio_gpio0_gpio_p2d[21] = dio_to_periph[DioGpio0Gpio21];
+  assign cio_gpio0_gpio_p2d[22] = dio_to_periph[DioGpio0Gpio22];
+  assign cio_gpio0_gpio_p2d[23] = dio_to_periph[DioGpio0Gpio23];
+  assign cio_gpio0_gpio_p2d[24] = dio_to_periph[DioGpio0Gpio24];
+  assign cio_gpio0_gpio_p2d[25] = dio_to_periph[DioGpio0Gpio25];
+  assign cio_gpio0_gpio_p2d[26] = dio_to_periph[DioGpio0Gpio26];
+  assign cio_gpio0_gpio_p2d[27] = dio_to_periph[DioGpio0Gpio27];
+  assign cio_gpio0_gpio_p2d[28] = dio_to_periph[DioGpio0Gpio28];
+  assign cio_gpio0_gpio_p2d[29] = dio_to_periph[DioGpio0Gpio29];
+  assign cio_gpio0_gpio_p2d[30] = dio_to_periph[DioGpio0Gpio30];
+  assign cio_gpio0_gpio_p2d[31] = dio_to_periph[DioGpio0Gpio31];
+  assign cio_spi_device_sck_p2d = dio_to_periph[DioSpiDeviceSck];
+  assign cio_spi_device_csb_p2d = dio_to_periph[DioSpiDeviceCsb];
+  assign cio_spi_device_tpm_csb_p2d = dio_to_periph[DioSpiDeviceTpmCsb];
+  assign cio_uart0_rx_p2d = dio_to_periph[DioUart0Rx];
+  assign cio_soc_proxy_soc_gpi_p2d_o[0] = dio_to_periph[DioSocProxySocGpi0];
+  assign cio_soc_proxy_soc_gpi_p2d_o[1] = dio_to_periph[DioSocProxySocGpi1];
+  assign cio_soc_proxy_soc_gpi_p2d_o[2] = dio_to_periph[DioSocProxySocGpi2];
+  assign cio_soc_proxy_soc_gpi_p2d_o[3] = dio_to_periph[DioSocProxySocGpi3];
+  assign cio_soc_proxy_soc_gpi_p2d_o[4] = dio_to_periph[DioSocProxySocGpi4];
+  assign cio_soc_proxy_soc_gpi_p2d_o[5] = dio_to_periph[DioSocProxySocGpi5];
+  assign cio_soc_proxy_soc_gpi_p2d_o[6] = dio_to_periph[DioSocProxySocGpi6];
+  assign cio_soc_proxy_soc_gpi_p2d_o[7] = dio_to_periph[DioSocProxySocGpi7];
+  assign cio_soc_proxy_soc_gpi_p2d_o[8] = dio_to_periph[DioSocProxySocGpi8];
+  assign cio_soc_proxy_soc_gpi_p2d_o[9] = dio_to_periph[DioSocProxySocGpi9];
+  assign cio_soc_proxy_soc_gpi_p2d_o[10] = dio_to_periph[DioSocProxySocGpi10];
+  assign cio_soc_proxy_soc_gpi_p2d_o[11] = dio_to_periph[DioSocProxySocGpi11];
 
   // All dedicated outputs
-  assign dio_d2p[DioSpiHost0Sd0] = cio_spi_host0_sd_d2p[0];
-  assign dio_d2p[DioSpiHost0Sd1] = cio_spi_host0_sd_d2p[1];
-  assign dio_d2p[DioSpiHost0Sd2] = cio_spi_host0_sd_d2p[2];
-  assign dio_d2p[DioSpiHost0Sd3] = cio_spi_host0_sd_d2p[3];
-  assign dio_d2p[DioSpiDeviceSd0] = cio_spi_device_sd_d2p[0];
-  assign dio_d2p[DioSpiDeviceSd1] = cio_spi_device_sd_d2p[1];
-  assign dio_d2p[DioSpiDeviceSd2] = cio_spi_device_sd_d2p[2];
-  assign dio_d2p[DioSpiDeviceSd3] = cio_spi_device_sd_d2p[3];
-  assign dio_d2p[DioI2c0Scl] = cio_i2c0_scl_d2p;
-  assign dio_d2p[DioI2c0Sda] = cio_i2c0_sda_d2p;
-  assign dio_d2p[DioGpio0Gpio0] = cio_gpio0_gpio_d2p[0];
-  assign dio_d2p[DioGpio0Gpio1] = cio_gpio0_gpio_d2p[1];
-  assign dio_d2p[DioGpio0Gpio2] = cio_gpio0_gpio_d2p[2];
-  assign dio_d2p[DioGpio0Gpio3] = cio_gpio0_gpio_d2p[3];
-  assign dio_d2p[DioGpio0Gpio4] = cio_gpio0_gpio_d2p[4];
-  assign dio_d2p[DioGpio0Gpio5] = cio_gpio0_gpio_d2p[5];
-  assign dio_d2p[DioGpio0Gpio6] = cio_gpio0_gpio_d2p[6];
-  assign dio_d2p[DioGpio0Gpio7] = cio_gpio0_gpio_d2p[7];
-  assign dio_d2p[DioGpio0Gpio8] = cio_gpio0_gpio_d2p[8];
-  assign dio_d2p[DioGpio0Gpio9] = cio_gpio0_gpio_d2p[9];
-  assign dio_d2p[DioGpio0Gpio10] = cio_gpio0_gpio_d2p[10];
-  assign dio_d2p[DioGpio0Gpio11] = cio_gpio0_gpio_d2p[11];
-  assign dio_d2p[DioGpio0Gpio12] = cio_gpio0_gpio_d2p[12];
-  assign dio_d2p[DioGpio0Gpio13] = cio_gpio0_gpio_d2p[13];
-  assign dio_d2p[DioGpio0Gpio14] = cio_gpio0_gpio_d2p[14];
-  assign dio_d2p[DioGpio0Gpio15] = cio_gpio0_gpio_d2p[15];
-  assign dio_d2p[DioGpio0Gpio16] = cio_gpio0_gpio_d2p[16];
-  assign dio_d2p[DioGpio0Gpio17] = cio_gpio0_gpio_d2p[17];
-  assign dio_d2p[DioGpio0Gpio18] = cio_gpio0_gpio_d2p[18];
-  assign dio_d2p[DioGpio0Gpio19] = cio_gpio0_gpio_d2p[19];
-  assign dio_d2p[DioGpio0Gpio20] = cio_gpio0_gpio_d2p[20];
-  assign dio_d2p[DioGpio0Gpio21] = cio_gpio0_gpio_d2p[21];
-  assign dio_d2p[DioGpio0Gpio22] = cio_gpio0_gpio_d2p[22];
-  assign dio_d2p[DioGpio0Gpio23] = cio_gpio0_gpio_d2p[23];
-  assign dio_d2p[DioGpio0Gpio24] = cio_gpio0_gpio_d2p[24];
-  assign dio_d2p[DioGpio0Gpio25] = cio_gpio0_gpio_d2p[25];
-  assign dio_d2p[DioGpio0Gpio26] = cio_gpio0_gpio_d2p[26];
-  assign dio_d2p[DioGpio0Gpio27] = cio_gpio0_gpio_d2p[27];
-  assign dio_d2p[DioGpio0Gpio28] = cio_gpio0_gpio_d2p[28];
-  assign dio_d2p[DioGpio0Gpio29] = cio_gpio0_gpio_d2p[29];
-  assign dio_d2p[DioGpio0Gpio30] = cio_gpio0_gpio_d2p[30];
-  assign dio_d2p[DioGpio0Gpio31] = cio_gpio0_gpio_d2p[31];
-  assign dio_d2p[DioSpiDeviceSck] = 1'b0;
-  assign dio_d2p[DioSpiDeviceCsb] = 1'b0;
-  assign dio_d2p[DioSpiDeviceTpmCsb] = 1'b0;
-  assign dio_d2p[DioUart0Rx] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi0] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi1] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi2] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi3] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi4] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi5] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi6] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi7] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi8] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi9] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi10] = 1'b0;
-  assign dio_d2p[DioSocProxySocGpi11] = 1'b0;
-  assign dio_d2p[DioSpiHost0Sck] = cio_spi_host0_sck_d2p;
-  assign dio_d2p[DioSpiHost0Csb] = cio_spi_host0_csb_d2p;
-  assign dio_d2p[DioUart0Tx] = cio_uart0_tx_d2p;
-  assign dio_d2p[DioSocProxySocGpo0] = cio_soc_proxy_soc_gpo_d2p_i[0];
-  assign dio_d2p[DioSocProxySocGpo1] = cio_soc_proxy_soc_gpo_d2p_i[1];
-  assign dio_d2p[DioSocProxySocGpo2] = cio_soc_proxy_soc_gpo_d2p_i[2];
-  assign dio_d2p[DioSocProxySocGpo3] = cio_soc_proxy_soc_gpo_d2p_i[3];
-  assign dio_d2p[DioSocProxySocGpo4] = cio_soc_proxy_soc_gpo_d2p_i[4];
-  assign dio_d2p[DioSocProxySocGpo5] = cio_soc_proxy_soc_gpo_d2p_i[5];
-  assign dio_d2p[DioSocProxySocGpo6] = cio_soc_proxy_soc_gpo_d2p_i[6];
-  assign dio_d2p[DioSocProxySocGpo7] = cio_soc_proxy_soc_gpo_d2p_i[7];
-  assign dio_d2p[DioSocProxySocGpo8] = cio_soc_proxy_soc_gpo_d2p_i[8];
-  assign dio_d2p[DioSocProxySocGpo9] = cio_soc_proxy_soc_gpo_d2p_i[9];
-  assign dio_d2p[DioSocProxySocGpo10] = cio_soc_proxy_soc_gpo_d2p_i[10];
-  assign dio_d2p[DioSocProxySocGpo11] = cio_soc_proxy_soc_gpo_d2p_i[11];
+  assign periph_to_dio[DioSpiHost0Sd0] = cio_spi_host0_sd_d2p[0];
+  assign periph_to_dio[DioSpiHost0Sd1] = cio_spi_host0_sd_d2p[1];
+  assign periph_to_dio[DioSpiHost0Sd2] = cio_spi_host0_sd_d2p[2];
+  assign periph_to_dio[DioSpiHost0Sd3] = cio_spi_host0_sd_d2p[3];
+  assign periph_to_dio[DioSpiDeviceSd0] = cio_spi_device_sd_d2p[0];
+  assign periph_to_dio[DioSpiDeviceSd1] = cio_spi_device_sd_d2p[1];
+  assign periph_to_dio[DioSpiDeviceSd2] = cio_spi_device_sd_d2p[2];
+  assign periph_to_dio[DioSpiDeviceSd3] = cio_spi_device_sd_d2p[3];
+  assign periph_to_dio[DioI2c0Scl] = cio_i2c0_scl_d2p;
+  assign periph_to_dio[DioI2c0Sda] = cio_i2c0_sda_d2p;
+  assign periph_to_dio[DioGpio0Gpio0] = cio_gpio0_gpio_d2p[0];
+  assign periph_to_dio[DioGpio0Gpio1] = cio_gpio0_gpio_d2p[1];
+  assign periph_to_dio[DioGpio0Gpio2] = cio_gpio0_gpio_d2p[2];
+  assign periph_to_dio[DioGpio0Gpio3] = cio_gpio0_gpio_d2p[3];
+  assign periph_to_dio[DioGpio0Gpio4] = cio_gpio0_gpio_d2p[4];
+  assign periph_to_dio[DioGpio0Gpio5] = cio_gpio0_gpio_d2p[5];
+  assign periph_to_dio[DioGpio0Gpio6] = cio_gpio0_gpio_d2p[6];
+  assign periph_to_dio[DioGpio0Gpio7] = cio_gpio0_gpio_d2p[7];
+  assign periph_to_dio[DioGpio0Gpio8] = cio_gpio0_gpio_d2p[8];
+  assign periph_to_dio[DioGpio0Gpio9] = cio_gpio0_gpio_d2p[9];
+  assign periph_to_dio[DioGpio0Gpio10] = cio_gpio0_gpio_d2p[10];
+  assign periph_to_dio[DioGpio0Gpio11] = cio_gpio0_gpio_d2p[11];
+  assign periph_to_dio[DioGpio0Gpio12] = cio_gpio0_gpio_d2p[12];
+  assign periph_to_dio[DioGpio0Gpio13] = cio_gpio0_gpio_d2p[13];
+  assign periph_to_dio[DioGpio0Gpio14] = cio_gpio0_gpio_d2p[14];
+  assign periph_to_dio[DioGpio0Gpio15] = cio_gpio0_gpio_d2p[15];
+  assign periph_to_dio[DioGpio0Gpio16] = cio_gpio0_gpio_d2p[16];
+  assign periph_to_dio[DioGpio0Gpio17] = cio_gpio0_gpio_d2p[17];
+  assign periph_to_dio[DioGpio0Gpio18] = cio_gpio0_gpio_d2p[18];
+  assign periph_to_dio[DioGpio0Gpio19] = cio_gpio0_gpio_d2p[19];
+  assign periph_to_dio[DioGpio0Gpio20] = cio_gpio0_gpio_d2p[20];
+  assign periph_to_dio[DioGpio0Gpio21] = cio_gpio0_gpio_d2p[21];
+  assign periph_to_dio[DioGpio0Gpio22] = cio_gpio0_gpio_d2p[22];
+  assign periph_to_dio[DioGpio0Gpio23] = cio_gpio0_gpio_d2p[23];
+  assign periph_to_dio[DioGpio0Gpio24] = cio_gpio0_gpio_d2p[24];
+  assign periph_to_dio[DioGpio0Gpio25] = cio_gpio0_gpio_d2p[25];
+  assign periph_to_dio[DioGpio0Gpio26] = cio_gpio0_gpio_d2p[26];
+  assign periph_to_dio[DioGpio0Gpio27] = cio_gpio0_gpio_d2p[27];
+  assign periph_to_dio[DioGpio0Gpio28] = cio_gpio0_gpio_d2p[28];
+  assign periph_to_dio[DioGpio0Gpio29] = cio_gpio0_gpio_d2p[29];
+  assign periph_to_dio[DioGpio0Gpio30] = cio_gpio0_gpio_d2p[30];
+  assign periph_to_dio[DioGpio0Gpio31] = cio_gpio0_gpio_d2p[31];
+  assign periph_to_dio[DioSpiDeviceSck] = 1'b0;
+  assign periph_to_dio[DioSpiDeviceCsb] = 1'b0;
+  assign periph_to_dio[DioSpiDeviceTpmCsb] = 1'b0;
+  assign periph_to_dio[DioUart0Rx] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi0] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi1] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi2] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi3] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi4] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi5] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi6] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi7] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi8] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi9] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi10] = 1'b0;
+  assign periph_to_dio[DioSocProxySocGpi11] = 1'b0;
+  assign periph_to_dio[DioSpiHost0Sck] = cio_spi_host0_sck_d2p;
+  assign periph_to_dio[DioSpiHost0Csb] = cio_spi_host0_csb_d2p;
+  assign periph_to_dio[DioUart0Tx] = cio_uart0_tx_d2p;
+  assign periph_to_dio[DioSocProxySocGpo0] = cio_soc_proxy_soc_gpo_d2p_i[0];
+  assign periph_to_dio[DioSocProxySocGpo1] = cio_soc_proxy_soc_gpo_d2p_i[1];
+  assign periph_to_dio[DioSocProxySocGpo2] = cio_soc_proxy_soc_gpo_d2p_i[2];
+  assign periph_to_dio[DioSocProxySocGpo3] = cio_soc_proxy_soc_gpo_d2p_i[3];
+  assign periph_to_dio[DioSocProxySocGpo4] = cio_soc_proxy_soc_gpo_d2p_i[4];
+  assign periph_to_dio[DioSocProxySocGpo5] = cio_soc_proxy_soc_gpo_d2p_i[5];
+  assign periph_to_dio[DioSocProxySocGpo6] = cio_soc_proxy_soc_gpo_d2p_i[6];
+  assign periph_to_dio[DioSocProxySocGpo7] = cio_soc_proxy_soc_gpo_d2p_i[7];
+  assign periph_to_dio[DioSocProxySocGpo8] = cio_soc_proxy_soc_gpo_d2p_i[8];
+  assign periph_to_dio[DioSocProxySocGpo9] = cio_soc_proxy_soc_gpo_d2p_i[9];
+  assign periph_to_dio[DioSocProxySocGpo10] = cio_soc_proxy_soc_gpo_d2p_i[10];
+  assign periph_to_dio[DioSocProxySocGpo11] = cio_soc_proxy_soc_gpo_d2p_i[11];
 
   // All dedicated output enables
-  assign dio_en_d2p[DioSpiHost0Sd0] = cio_spi_host0_sd_en_d2p[0];
-  assign dio_en_d2p[DioSpiHost0Sd1] = cio_spi_host0_sd_en_d2p[1];
-  assign dio_en_d2p[DioSpiHost0Sd2] = cio_spi_host0_sd_en_d2p[2];
-  assign dio_en_d2p[DioSpiHost0Sd3] = cio_spi_host0_sd_en_d2p[3];
-  assign dio_en_d2p[DioSpiDeviceSd0] = cio_spi_device_sd_en_d2p[0];
-  assign dio_en_d2p[DioSpiDeviceSd1] = cio_spi_device_sd_en_d2p[1];
-  assign dio_en_d2p[DioSpiDeviceSd2] = cio_spi_device_sd_en_d2p[2];
-  assign dio_en_d2p[DioSpiDeviceSd3] = cio_spi_device_sd_en_d2p[3];
-  assign dio_en_d2p[DioI2c0Scl] = cio_i2c0_scl_en_d2p;
-  assign dio_en_d2p[DioI2c0Sda] = cio_i2c0_sda_en_d2p;
-  assign dio_en_d2p[DioGpio0Gpio0] = cio_gpio0_gpio_en_d2p[0];
-  assign dio_en_d2p[DioGpio0Gpio1] = cio_gpio0_gpio_en_d2p[1];
-  assign dio_en_d2p[DioGpio0Gpio2] = cio_gpio0_gpio_en_d2p[2];
-  assign dio_en_d2p[DioGpio0Gpio3] = cio_gpio0_gpio_en_d2p[3];
-  assign dio_en_d2p[DioGpio0Gpio4] = cio_gpio0_gpio_en_d2p[4];
-  assign dio_en_d2p[DioGpio0Gpio5] = cio_gpio0_gpio_en_d2p[5];
-  assign dio_en_d2p[DioGpio0Gpio6] = cio_gpio0_gpio_en_d2p[6];
-  assign dio_en_d2p[DioGpio0Gpio7] = cio_gpio0_gpio_en_d2p[7];
-  assign dio_en_d2p[DioGpio0Gpio8] = cio_gpio0_gpio_en_d2p[8];
-  assign dio_en_d2p[DioGpio0Gpio9] = cio_gpio0_gpio_en_d2p[9];
-  assign dio_en_d2p[DioGpio0Gpio10] = cio_gpio0_gpio_en_d2p[10];
-  assign dio_en_d2p[DioGpio0Gpio11] = cio_gpio0_gpio_en_d2p[11];
-  assign dio_en_d2p[DioGpio0Gpio12] = cio_gpio0_gpio_en_d2p[12];
-  assign dio_en_d2p[DioGpio0Gpio13] = cio_gpio0_gpio_en_d2p[13];
-  assign dio_en_d2p[DioGpio0Gpio14] = cio_gpio0_gpio_en_d2p[14];
-  assign dio_en_d2p[DioGpio0Gpio15] = cio_gpio0_gpio_en_d2p[15];
-  assign dio_en_d2p[DioGpio0Gpio16] = cio_gpio0_gpio_en_d2p[16];
-  assign dio_en_d2p[DioGpio0Gpio17] = cio_gpio0_gpio_en_d2p[17];
-  assign dio_en_d2p[DioGpio0Gpio18] = cio_gpio0_gpio_en_d2p[18];
-  assign dio_en_d2p[DioGpio0Gpio19] = cio_gpio0_gpio_en_d2p[19];
-  assign dio_en_d2p[DioGpio0Gpio20] = cio_gpio0_gpio_en_d2p[20];
-  assign dio_en_d2p[DioGpio0Gpio21] = cio_gpio0_gpio_en_d2p[21];
-  assign dio_en_d2p[DioGpio0Gpio22] = cio_gpio0_gpio_en_d2p[22];
-  assign dio_en_d2p[DioGpio0Gpio23] = cio_gpio0_gpio_en_d2p[23];
-  assign dio_en_d2p[DioGpio0Gpio24] = cio_gpio0_gpio_en_d2p[24];
-  assign dio_en_d2p[DioGpio0Gpio25] = cio_gpio0_gpio_en_d2p[25];
-  assign dio_en_d2p[DioGpio0Gpio26] = cio_gpio0_gpio_en_d2p[26];
-  assign dio_en_d2p[DioGpio0Gpio27] = cio_gpio0_gpio_en_d2p[27];
-  assign dio_en_d2p[DioGpio0Gpio28] = cio_gpio0_gpio_en_d2p[28];
-  assign dio_en_d2p[DioGpio0Gpio29] = cio_gpio0_gpio_en_d2p[29];
-  assign dio_en_d2p[DioGpio0Gpio30] = cio_gpio0_gpio_en_d2p[30];
-  assign dio_en_d2p[DioGpio0Gpio31] = cio_gpio0_gpio_en_d2p[31];
-  assign dio_en_d2p[DioSpiDeviceSck] = 1'b0;
-  assign dio_en_d2p[DioSpiDeviceCsb] = 1'b0;
-  assign dio_en_d2p[DioSpiDeviceTpmCsb] = 1'b0;
-  assign dio_en_d2p[DioUart0Rx] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi0] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi1] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi2] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi3] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi4] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi5] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi6] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi7] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi8] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi9] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi10] = 1'b0;
-  assign dio_en_d2p[DioSocProxySocGpi11] = 1'b0;
-  assign dio_en_d2p[DioSpiHost0Sck] = cio_spi_host0_sck_en_d2p;
-  assign dio_en_d2p[DioSpiHost0Csb] = cio_spi_host0_csb_en_d2p;
-  assign dio_en_d2p[DioUart0Tx] = cio_uart0_tx_en_d2p;
-  assign dio_en_d2p[DioSocProxySocGpo0] = cio_soc_proxy_soc_gpo_en_d2p_i[0];
-  assign dio_en_d2p[DioSocProxySocGpo1] = cio_soc_proxy_soc_gpo_en_d2p_i[1];
-  assign dio_en_d2p[DioSocProxySocGpo2] = cio_soc_proxy_soc_gpo_en_d2p_i[2];
-  assign dio_en_d2p[DioSocProxySocGpo3] = cio_soc_proxy_soc_gpo_en_d2p_i[3];
-  assign dio_en_d2p[DioSocProxySocGpo4] = cio_soc_proxy_soc_gpo_en_d2p_i[4];
-  assign dio_en_d2p[DioSocProxySocGpo5] = cio_soc_proxy_soc_gpo_en_d2p_i[5];
-  assign dio_en_d2p[DioSocProxySocGpo6] = cio_soc_proxy_soc_gpo_en_d2p_i[6];
-  assign dio_en_d2p[DioSocProxySocGpo7] = cio_soc_proxy_soc_gpo_en_d2p_i[7];
-  assign dio_en_d2p[DioSocProxySocGpo8] = cio_soc_proxy_soc_gpo_en_d2p_i[8];
-  assign dio_en_d2p[DioSocProxySocGpo9] = cio_soc_proxy_soc_gpo_en_d2p_i[9];
-  assign dio_en_d2p[DioSocProxySocGpo10] = cio_soc_proxy_soc_gpo_en_d2p_i[10];
-  assign dio_en_d2p[DioSocProxySocGpo11] = cio_soc_proxy_soc_gpo_en_d2p_i[11];
+  assign periph_to_dio_oe[DioSpiHost0Sd0] = cio_spi_host0_sd_en_d2p[0];
+  assign periph_to_dio_oe[DioSpiHost0Sd1] = cio_spi_host0_sd_en_d2p[1];
+  assign periph_to_dio_oe[DioSpiHost0Sd2] = cio_spi_host0_sd_en_d2p[2];
+  assign periph_to_dio_oe[DioSpiHost0Sd3] = cio_spi_host0_sd_en_d2p[3];
+  assign periph_to_dio_oe[DioSpiDeviceSd0] = cio_spi_device_sd_en_d2p[0];
+  assign periph_to_dio_oe[DioSpiDeviceSd1] = cio_spi_device_sd_en_d2p[1];
+  assign periph_to_dio_oe[DioSpiDeviceSd2] = cio_spi_device_sd_en_d2p[2];
+  assign periph_to_dio_oe[DioSpiDeviceSd3] = cio_spi_device_sd_en_d2p[3];
+  assign periph_to_dio_oe[DioI2c0Scl] = cio_i2c0_scl_en_d2p;
+  assign periph_to_dio_oe[DioI2c0Sda] = cio_i2c0_sda_en_d2p;
+  assign periph_to_dio_oe[DioGpio0Gpio0] = cio_gpio0_gpio_en_d2p[0];
+  assign periph_to_dio_oe[DioGpio0Gpio1] = cio_gpio0_gpio_en_d2p[1];
+  assign periph_to_dio_oe[DioGpio0Gpio2] = cio_gpio0_gpio_en_d2p[2];
+  assign periph_to_dio_oe[DioGpio0Gpio3] = cio_gpio0_gpio_en_d2p[3];
+  assign periph_to_dio_oe[DioGpio0Gpio4] = cio_gpio0_gpio_en_d2p[4];
+  assign periph_to_dio_oe[DioGpio0Gpio5] = cio_gpio0_gpio_en_d2p[5];
+  assign periph_to_dio_oe[DioGpio0Gpio6] = cio_gpio0_gpio_en_d2p[6];
+  assign periph_to_dio_oe[DioGpio0Gpio7] = cio_gpio0_gpio_en_d2p[7];
+  assign periph_to_dio_oe[DioGpio0Gpio8] = cio_gpio0_gpio_en_d2p[8];
+  assign periph_to_dio_oe[DioGpio0Gpio9] = cio_gpio0_gpio_en_d2p[9];
+  assign periph_to_dio_oe[DioGpio0Gpio10] = cio_gpio0_gpio_en_d2p[10];
+  assign periph_to_dio_oe[DioGpio0Gpio11] = cio_gpio0_gpio_en_d2p[11];
+  assign periph_to_dio_oe[DioGpio0Gpio12] = cio_gpio0_gpio_en_d2p[12];
+  assign periph_to_dio_oe[DioGpio0Gpio13] = cio_gpio0_gpio_en_d2p[13];
+  assign periph_to_dio_oe[DioGpio0Gpio14] = cio_gpio0_gpio_en_d2p[14];
+  assign periph_to_dio_oe[DioGpio0Gpio15] = cio_gpio0_gpio_en_d2p[15];
+  assign periph_to_dio_oe[DioGpio0Gpio16] = cio_gpio0_gpio_en_d2p[16];
+  assign periph_to_dio_oe[DioGpio0Gpio17] = cio_gpio0_gpio_en_d2p[17];
+  assign periph_to_dio_oe[DioGpio0Gpio18] = cio_gpio0_gpio_en_d2p[18];
+  assign periph_to_dio_oe[DioGpio0Gpio19] = cio_gpio0_gpio_en_d2p[19];
+  assign periph_to_dio_oe[DioGpio0Gpio20] = cio_gpio0_gpio_en_d2p[20];
+  assign periph_to_dio_oe[DioGpio0Gpio21] = cio_gpio0_gpio_en_d2p[21];
+  assign periph_to_dio_oe[DioGpio0Gpio22] = cio_gpio0_gpio_en_d2p[22];
+  assign periph_to_dio_oe[DioGpio0Gpio23] = cio_gpio0_gpio_en_d2p[23];
+  assign periph_to_dio_oe[DioGpio0Gpio24] = cio_gpio0_gpio_en_d2p[24];
+  assign periph_to_dio_oe[DioGpio0Gpio25] = cio_gpio0_gpio_en_d2p[25];
+  assign periph_to_dio_oe[DioGpio0Gpio26] = cio_gpio0_gpio_en_d2p[26];
+  assign periph_to_dio_oe[DioGpio0Gpio27] = cio_gpio0_gpio_en_d2p[27];
+  assign periph_to_dio_oe[DioGpio0Gpio28] = cio_gpio0_gpio_en_d2p[28];
+  assign periph_to_dio_oe[DioGpio0Gpio29] = cio_gpio0_gpio_en_d2p[29];
+  assign periph_to_dio_oe[DioGpio0Gpio30] = cio_gpio0_gpio_en_d2p[30];
+  assign periph_to_dio_oe[DioGpio0Gpio31] = cio_gpio0_gpio_en_d2p[31];
+  assign periph_to_dio_oe[DioSpiDeviceSck] = 1'b0;
+  assign periph_to_dio_oe[DioSpiDeviceCsb] = 1'b0;
+  assign periph_to_dio_oe[DioSpiDeviceTpmCsb] = 1'b0;
+  assign periph_to_dio_oe[DioUart0Rx] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi0] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi1] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi2] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi3] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi4] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi5] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi6] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi7] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi8] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi9] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi10] = 1'b0;
+  assign periph_to_dio_oe[DioSocProxySocGpi11] = 1'b0;
+  assign periph_to_dio_oe[DioSpiHost0Sck] = cio_spi_host0_sck_en_d2p;
+  assign periph_to_dio_oe[DioSpiHost0Csb] = cio_spi_host0_csb_en_d2p;
+  assign periph_to_dio_oe[DioUart0Tx] = cio_uart0_tx_en_d2p;
+  assign periph_to_dio_oe[DioSocProxySocGpo0] = cio_soc_proxy_soc_gpo_en_d2p_i[0];
+  assign periph_to_dio_oe[DioSocProxySocGpo1] = cio_soc_proxy_soc_gpo_en_d2p_i[1];
+  assign periph_to_dio_oe[DioSocProxySocGpo2] = cio_soc_proxy_soc_gpo_en_d2p_i[2];
+  assign periph_to_dio_oe[DioSocProxySocGpo3] = cio_soc_proxy_soc_gpo_en_d2p_i[3];
+  assign periph_to_dio_oe[DioSocProxySocGpo4] = cio_soc_proxy_soc_gpo_en_d2p_i[4];
+  assign periph_to_dio_oe[DioSocProxySocGpo5] = cio_soc_proxy_soc_gpo_en_d2p_i[5];
+  assign periph_to_dio_oe[DioSocProxySocGpo6] = cio_soc_proxy_soc_gpo_en_d2p_i[6];
+  assign periph_to_dio_oe[DioSocProxySocGpo7] = cio_soc_proxy_soc_gpo_en_d2p_i[7];
+  assign periph_to_dio_oe[DioSocProxySocGpo8] = cio_soc_proxy_soc_gpo_en_d2p_i[8];
+  assign periph_to_dio_oe[DioSocProxySocGpo9] = cio_soc_proxy_soc_gpo_en_d2p_i[9];
+  assign periph_to_dio_oe[DioSocProxySocGpo10] = cio_soc_proxy_soc_gpo_en_d2p_i[10];
+  assign periph_to_dio_oe[DioSocProxySocGpo11] = cio_soc_proxy_soc_gpo_en_d2p_i[11];
 
 endmodule
