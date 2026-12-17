@@ -80,6 +80,8 @@ class spi_agent_cfg extends dv_reactive_agent_cfg;
   virtual spi_if vif;
 
   `uvm_object_utils_begin(spi_agent_cfg)
+    `uvm_field_int (csid,           UVM_DEFAULT)
+    `uvm_field_int (csb_sel_in_cfg, UVM_DEFAULT)
     `uvm_field_int (sck_period_ps,  UVM_DEFAULT)
     `uvm_field_int (host_bit_dir,   UVM_DEFAULT)
     `uvm_field_int (device_bit_dir, UVM_DEFAULT)
