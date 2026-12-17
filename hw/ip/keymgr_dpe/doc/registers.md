@@ -866,7 +866,7 @@ invoked, while asynchronous refers to faults that can happen at any time.
 | 31:15  |        |         |               | Reserved                                                                                                                       |
 |   14   |   ro   |   0x0   | SLOT_UPDATE   | Slot update error, asynchronous fault                                                                                          |
 |   13   |   ro   |   0x0   | KEY_ECC       | Secret key ecc error, asynchronous fault                                                                                       |
-|   12   |   ro   |   0x0   | SIDE_CTRL_SEL | Sideload control key select error, synchronous fault                                                                           |
+|   12   |   ro   |   0x0   | SIDE_CTRL_SEL | Sideload control key select error, asynchronous fault                                                                          |
 |   11   |   ro   |   0x0   | SIDE_CTRL_FSM | Sideload control FSM integrity error, asynchronous fault                                                                       |
 |   10   |   ro   |   0x0   | RESEED_CNT    | Reseed counter integrity error, asynchronous fault                                                                             |
 |   9    |   ro   |   0x0   | CTRL_FSM_CNT  | Control FSM counter integrity error, asynchronous fault                                                                        |

@@ -118,7 +118,7 @@ However, previously generated sideload key slots and the software key stored in 
 This allows the software to keep the last valid keys while preventing keymgr_DPE to compute further versioned keys.
 
 ### Invalid
-`Invalid` state is entered whenever key manager is deactivated through the [life cycle connection](#life-cycle-connection) or when an operation encounters a [fault](#errors-and-faults).
+`Invalid` state is entered whenever key manager is deactivated through the [life cycle connection](#life-cycle-connection) or when a [fault](#errors-and-faults) is detected, independent of whether an operation is ongoing.
 Upon `Invalid` entry, the internal key, the sideload key slots and the software key are all wiped.
 
 ### Invalid and Disabled State
@@ -126,7 +126,7 @@ Upon `Invalid` entry, the internal key, the sideload key slots and the software 
 `Invalid` and `Disabled` states are functionally very similar.
 The main difference between the two is how the states are reached and the entry behavior.
 
-`Disabled` state is reached through intentional software commands where the sideload key slots and software key are not wiped, while `Invalid` state is reached through life cycle deactivation or operational faults where the internal key, sideload key slots and the software key are wiped.
+`Disabled` state is reached through intentional software commands where the sideload key slots and software key are not wiped, while `Invalid` state is reached through life cycle deactivation or a fault where the internal key, sideload key slots and the software key are wiped.
 
 This also means that only `Invalid` is a terminal state.
 If after entering `Disabled` life cycle is deactivated or a fault is encountered, the same [invalid entry procedure](#Invalid) is followed to bring the system to a terminal `Invalid` state.

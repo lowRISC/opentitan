@@ -101,7 +101,6 @@ module keymgr_dpe_err
   // sync faults
   assign sync_fault[SyncFaultKmacOp] = err_vld & kmac_op_err_i;
   assign sync_fault[SyncFaultKmacOut] = err_vld & invalid_kmac_out_i;
-  assign sync_fault[SyncFaultSideSel] = err_vld & sideload_sel_err_i;
 
   // sync faults are sticky until the operation is done
   assign sync_fault_d = sync_fault_q | sync_fault;
@@ -140,6 +139,7 @@ module keymgr_dpe_err
   assign async_fault_d[AsyncFaultCntErr ]    = cnt_err_i;
   assign async_fault_d[AsyncFaultRCntErr]    = reseed_cnt_err_i;
   assign async_fault_d[AsyncFaultSideErr]    = sideload_fsm_err_i;
+  assign async_fault_d[AsyncFaultSideSel]    = sideload_sel_err_i;
   assign async_fault_d[AsyncFaultSlotUpdate] = slot_update_err_i;
 
   // certain errors/faults can only happen when there's an actual kmac transaction,
@@ -151,7 +151,6 @@ module keymgr_dpe_err
   // output to fault code register
   assign fault_o[FaultKmacOp]     = op_done_i & sync_fault_o[SyncFaultKmacOp];
   assign fault_o[FaultKmacOut]    = op_done_i & sync_fault_o[SyncFaultKmacOut];
-  assign fault_o[FaultSideSel]    = op_done_i & sync_fault_o[SyncFaultSideSel];
   assign fault_o[FaultKmacCmd]    = async_fault_o[AsyncFaultKmacCmd];
   assign fault_o[FaultKmacFsm]    = async_fault_o[AsyncFaultKmacFsm];
   assign fault_o[FaultKmacDone]   = async_fault_o[AsyncFaultKmacDone];
@@ -162,6 +161,7 @@ module keymgr_dpe_err
   assign fault_o[FaultCtrlCnt]    = async_fault_o[AsyncFaultCntErr];
   assign fault_o[FaultReseedCnt]  = async_fault_o[AsyncFaultRCntErr];
   assign fault_o[FaultSideFsm]    = async_fault_o[AsyncFaultSideErr];
+  assign fault_o[FaultSideSel]    = async_fault_o[AsyncFaultSideSel];
   assign fault_o[FaultKeyEcc]     = async_fault_o[AsyncFaultKeyEcc];
   assign fault_o[FaultSlotUpdate] = async_fault_o[AsyncFaultSlotUpdate];
 

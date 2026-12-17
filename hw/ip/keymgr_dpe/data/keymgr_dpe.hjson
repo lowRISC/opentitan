@@ -1556,7 +1556,7 @@
         { bits: "12",
           name: "SIDE_CTRL_SEL",
           resval: "0x0"
-          desc: "Sideload control key select error, synchronous fault",
+          desc: "Sideload control key select error, asynchronous fault",
         },
         { bits: "13",
           name: "KEY_ECC",
