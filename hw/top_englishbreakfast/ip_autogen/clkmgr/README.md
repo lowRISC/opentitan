@@ -72,6 +72,7 @@ The design and verification stages are set in the template, so every top's clock
 - Partitions: a top places the primary partition in the power domain given by `domain` on the clock manager's entry in its modules, and the secondary partition in the one given by `domain_secondary`.
   topgen connects the two partitions through `intraip_s2p` and `intraip_p2s`, see [Signals Between the Partitions](doc/interfaces.md#signals-between-the-partitions).
 - Power manager: it drives `main_pd_aon_clk_en`, which gates the copy of the clock from the always-on source for the primary partition.
-  It opens the gate before it releases the clamp of the Main power domain, and closes the gate no later than the clamp asserts.
+  It closes the gate one cycle before the clamp of the Main power domain asserts, and only when the domain powers down.
+  It opens the gate one cycle after it releases the clamp.
 - Scan: the scan mode enters the secondary partition only, and passes through it unchanged to the primary partition, in `intraip_s2p`.
 - Deep sleep: the reset connections of the primary partition are currently not described for top_englishbreakfast.
