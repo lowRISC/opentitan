@@ -3446,6 +3446,30 @@ opentitan_test(
 )
 
 opentitan_test(
+    name = "otp_ctrl_zeroization_test",
+    srcs = ["otp_ctrl_zeroization_test.c"],
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_test_rom": None,
+        "//hw/top_earlgrey:sim_dv": None,
+        "//hw/top_earlgrey:sim_verilator": None,
+    },
+    deps = [
+        "//hw/top:otp_ctrl_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/dif:otp_ctrl",
+        "//sw/device/lib/dif:rstmgr",
+        "//sw/device/lib/runtime:hart",
+        "//sw/device/lib/runtime:ibex",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing:otp_ctrl_testutils",
+        "//sw/device/lib/testing:rstmgr_testutils",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+    ],
+)
+
+opentitan_test(
     name = "plic_sw_irq_test",
     srcs = ["plic_sw_irq_test.c"],
     exec_env = dicts.add(
