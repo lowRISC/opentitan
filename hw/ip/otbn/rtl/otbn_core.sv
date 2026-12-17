@@ -107,7 +107,7 @@ module otbn_core
   input prim_mubi_pkg::mubi4_t escalate_en_i,
 
   // Indicates an incoming RMA request. The core needs to halt, trigger a secure wipe immediately
-  // and then enter a locked state.
+  // (unless it is idle) and then enter a locked state.
   input  prim_mubi_pkg::mubi4_t rma_req_i,
   output prim_mubi_pkg::mubi4_t rma_ack_o,
 

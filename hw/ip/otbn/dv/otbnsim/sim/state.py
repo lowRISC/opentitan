@@ -169,28 +169,11 @@ class OTBNState:
         # current fsm_state.
         self.cycles_in_this_state = 0
 
-        # An RMA request is seen if the rma_req_i signal (tracked as rma_req
-        # here) is ON at a particular time.
-        #
-        # The signal is observed by OTBN at a few specific times:
-        #
-        #   - When OTBN is idle (the 'initial' and 'halt' states in
-        #     otbn_start_stop_control)
-        #
-        #   - At the end of a secure wipe (the 'wipe complete' state in
-        #     otbn_start_stop_control). It gets sampled at that particular
-        #     point to allow an RMA to be chosen after triggering an error but
-        #     before the secure wipe is completed and the module locks
-        #     completely.
-        #
-        # When the signal is observed to be LcTx.ON, the response is to change
-        # state to LOCKED (a bit like an escalation from lifecycle controller).
+        # The rma_req_i signal. When it is LcTx.ON, OTBN locks, like on an
+        # escalation from the lifecycle controller. If OTBN is executing,
+        # paused or in a secure wipe, it wipes its internal state before
+        # locking.
         self.rma_req = LcTx.OFF
-
-        # This flag gets set as soon as we leave the Idle state for the first
-        # time. It reflects the behaviour of wipe_after_urnd_refresh_q in
-        # otbn_start_stop_control.sv, which skips a round of secure wiping
-        self.has_state_to_wipe = False
 
         # If this flag is set, jump straight to the LOCKED state when we step
         # in IDLE.
@@ -413,7 +396,6 @@ class OTBNState:
 
         self._fsm_state = FsmState.PRE_EXEC
         self._next_fsm_state = FsmState.PRE_EXEC
-        self.has_state_to_wipe = True
 
         self.pc = 0
 
