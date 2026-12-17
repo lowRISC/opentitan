@@ -154,33 +154,11 @@ _start:
   li   t1, MULTIBIT_ASM_BOOL4_TRUE
   bne  t0, t1, .L_ast_init_skip
 
-  // Copy the AST configuration from OTP.
-  li   a0, (TOP_EARLGREY_AST_BASE_ADDR)
-  li   a1, (TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET + 4)
-  li   a2, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
-            OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET + \
-            OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET)
-  call crt_section_copy
-
-  // Wait for AST initialization to complete.
-  li   a0, TOP_EARLGREY_SENSOR_CTRL_AON_BASE_ADDR
-.L_ast_done_loop:
-  lw   t0, SENSOR_CTRL_STATUS_REG_OFFSET(a0)
-  srli t0, t0, SENSOR_CTRL_STATUS_AST_INIT_DONE_BIT // no-op as bit index is currently 0
-  andi t0, t0, 0x1
-  beqz t0, .L_ast_done_loop
-
-  // Enable jittery clock if not strictly disabled in OTP.
-  // Use hardcoded MULTIBIT_ASM_BOOL4_TRUE as the enable word to reduce all
-  // other possible OTP values to true.
-  li   a0, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
-            OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
-  lw   t0, OTP_CTRL_PARAM_CREATOR_SW_CFG_JITTER_EN_OFFSET(a0)
-  li   t1, MULTIBIT_ASM_BOOL4_FALSE
-  beq  t0, t1, .L_ast_init_skip
-  li   a0, TOP_EARLGREY_CLKMGR_AON_BASE_ADDR
-  li   t1, MULTIBIT_ASM_BOOL4_TRUE
-  sw   t1, CLKMGR_JITTER_ENABLE_REG_OFFSET(a0)
+  // As in the ROM, the phases of the AST configuration map (ast_trim.h) are
+  // applied here, before `entropy_src` is enabled below, and
+  // `ast_trim_apply()`, called from `rom_test_main()`, does the rest. See
+  // rom_start.S and ast_trim_phases.S.
+  call ast_trim_phases_apply
 
 .L_ast_init_skip:
   // The following sequence enables the minimum level of entropy required to
