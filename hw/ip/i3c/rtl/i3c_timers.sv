@@ -59,7 +59,7 @@ module i3c_timers #(
     // - this permits adjustment of the timer intervals in the presence of oscillator inaccuracy,
     //   but may also be used to shorten simulation times when testing, e.g. the handling of the
     //   Bus Idle condition (200us by default).
-    localparam int unsigned TimerW = $clog2(1 + TmInit + (8'h7f << Shift));
+    localparam int unsigned TimerW = $clog2(1 + TmInit + (32'h7f << Shift));
     logic signed [TimerW:0] tm_raw_val;
     assign tm_raw_val = $signed((TimerW + 1)'(TmInit)) +
                         ((TimerW + 1)'($signed(tm_int_i[t])) << Shift);
