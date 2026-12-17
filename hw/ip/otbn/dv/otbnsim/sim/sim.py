@@ -59,6 +59,10 @@ class OTBNSim:
         Use run() or step() to actually execute the program.
 
         '''
+        # STATUS lags the FSM state by a cycle, so OTBN might already be locked.
+        if self.state.get_fsm_state() == FsmState.LOCKED:
+            return
+
         self.stats = ExecutionStats(self.program) if collect_stats else None
         self._execute_generator = None
         self._next_insn = None
@@ -321,7 +325,6 @@ class OTBNSim:
             self.state.stop_at_end_of_cycle(1)
             self.state.set_fsm_state(FsmState.PRE_WIPE)
             self.state.lock_after_wipe = True
-            self._execute_generator = None
 
         # Whether or not we're currently executing an instruction, we fetched
         # an instruction on the previous cycle. If that fetch failed then
