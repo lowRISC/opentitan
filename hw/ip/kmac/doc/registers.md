@@ -241,6 +241,8 @@ operation. KMAC uses the sideloaded key regardless of this
 configuration when KeyMgr initiates the KMAC operation for
 Key Derivation Function (KDF).
 
+Note that when this bit is set, the effective key length is fixed to 256 bits (see `kmac_pkg::AppKeyW`) and [`KEY_LEN`](#key_len) is ignored.
+
 ### CFG_SHADOWED . state_endianness
 State Endianness.
 
@@ -640,8 +642,7 @@ The registers are allowed to be updated when the engine is in Idle state.
 If the engine computes the hash, it discards any attempts to update the secret keys
 and report an error.
 
-Current KMAC supports up to 512 bit secret key. It is the sw
-responsibility to keep upper bits of the secret key to 0.
+Note that while KMAC supports key lengths up to 512 bits, the effective key length is controlled by the [`KEY_LEN`](#key_len) register.
 - Reset default: `0x0`
 - Reset mask: `0xffffffff`
 - Register enable: [`CFG_REGWEN`](#cfg_regwen)
@@ -689,8 +690,7 @@ The registers are allowed to be updated when the engine is in Idle state.
 If the engine computes the hash, it discards any attempts to update the secret keys
 and report an error.
 
-Current KMAC supports up to 512 bit secret key. It is the sw
-responsibility to keep upper bits of the secret key to 0.
+Note that while KMAC supports key lengths up to 512 bits, the effective key length is controlled by the [`KEY_LEN`](#key_len) register.
 - Reset default: `0x0`
 - Reset mask: `0xffffffff`
 - Register enable: [`CFG_REGWEN`](#cfg_regwen)
@@ -733,6 +733,8 @@ Secret Key length in bit.
 This value is used to make encoded secret key in KMAC.
 KMAC supports certain lengths of the secret key. Currently it
 supports 128b, 192b, 256b, 384b, and 512b secret keys.
+
+Note that if key sideloading is enabled, i.e., if the [`CFG_SHADOWED.sideload`](#cfg_shadowed) bit is set to 1, the key length is fixed to 256 bits (see `kmac_pkg::AppKeyW`) and this register is ignored.
 - Offset: `0xb4`
 - Reset default: `0x0`
 - Reset mask: `0x7`
