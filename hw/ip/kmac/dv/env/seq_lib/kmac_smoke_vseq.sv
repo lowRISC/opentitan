@@ -15,6 +15,9 @@ class kmac_smoke_vseq extends kmac_base_vseq;
 
   rand bit en_app;
 
+  // Set to write the STATE window without a claim while the hash absorbs
+  rand bit write_unclaimed_state_en;
+
   rand kmac_app_e app_mode;
 
   // Set this bit to one if entropy fetched successfully without timeout error.
@@ -274,13 +277,22 @@ class kmac_smoke_vseq extends kmac_base_vseq;
 
         read_regwen_and_rand_write_locked_regs();
 
-        // write the message into msgfifo
-        `uvm_info(`gfn, $sformatf("msg: %0p", msg), UVM_HIGH)
-        if (burst_write) begin
-          burst_write_msg(msg);
-        end else begin
-          write_msg(msg);
-        end
+        // Write the message into msgfifo, while writing the STATE window without a claim
+        fork
+          begin : unclaimed_state_writes
+            if (write_unclaimed_state_en) begin
+              write_unclaimed_state();
+            end
+          end : unclaimed_state_writes
+          begin : msgfifo_writes
+            `uvm_info(`gfn, $sformatf("msg: %0p", msg), UVM_HIGH)
+            if (burst_write) begin
+              burst_write_msg(msg);
+            end else begin
+              write_msg(msg);
+            end
+          end : msgfifo_writes
+        join
 
         // if using KMAC, need to write either encoded output length or 0 to msgfifo
         if (kmac_en) begin

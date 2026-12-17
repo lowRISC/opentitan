@@ -12,6 +12,8 @@
         (app_mode == AppKeymgr && (kmac_app_msg.size() + 3) % 8 > 0) || \
         (app_mode != AppKeymgr && kmac_app_msg.size() % 8 > 0))
 
+`uvm_analysis_imp_decl(_tl_cmd)
+
 class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                                                     .RAL_T(kmac_reg_block),
                                                     .COV_T(kmac_env_cov));
@@ -168,6 +170,13 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   // sees a request.
   uvm_tlm_analysis_fifo #(kmac_app_req_item) m_app_req_fifos[NUM_APP_INTF];
 
+  // TL-UL A channel items, to see CMD writes while the scoreboard is disabled
+  uvm_analysis_imp_tl_cmd #(tl_seq_item, kmac_scoreboard) tl_cmd_imp;
+
+  // Set while the Keccak state is still the cleared state of a reset. Any command or app session
+  // makes it unknown to the scoreboard until the next reset.
+  local bit state_window_cleared;
+
   function new(string name, uvm_component parent);
     super.new(name, parent);
   endfunction
@@ -178,10 +187,16 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       kmac_app_fifo[i] = new($sformatf("kmac_app_fifo[%0d]", i), this);
       m_app_req_fifos[i] = new($sformatf("m_app_req_fifos[%0d]", i), this);
     end
+    tl_cmd_imp = new("tl_cmd_imp", this);
   endfunction
 
   task run_phase(uvm_phase phase);
     super.run_phase(phase);
+    // The generic memory tests run with the scoreboard disabled
+    for (int unsigned i_ = 0; i_ < NUM_APP_INTF; i_++) begin
+      automatic int i = i_;
+      fork track_state_window_app(i); join_none
+    end
     if (cfg.en_scb) begin
       fork : isolation_fork begin
         fork
@@ -641,6 +656,73 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       end join
     end
   endtask
+
+  // Clears state_window_cleared on any write of a command to CMD
+  function void write_tl_cmd(tl_seq_item item);
+    if (!cfg.under_reset && item.is_write() &&
+        (ral.default_map.get_reg_by_offset(ral.get_normalized_addr(item.a_addr)) == ral.cmd) &&
+        (item.a_data[KmacCmdIdx:0] != CmdNone)) begin
+      state_window_cleared = 0;
+    end
+  endfunction : write_tl_cmd
+
+  // Clears state_window_cleared when the app interface with index app_idx starts a session
+  protected task track_state_window_app(int app_idx);
+    forever begin
+      wait (!cfg.under_reset && cfg.m_kmac_app_agent_cfg[app_idx].vif.mon_cb.req_valid);
+      state_window_cleared = 0;
+      wait (cfg.under_reset);
+    end
+  endtask : track_state_window_app
+
+  // Returns 1 and the offset in the register block if addr is in the STATE window
+  protected function bit get_state_window_offset(bit [TL_AW-1:0] addr, string ral_name,
+                                                 output uvm_reg_addr_t offset);
+    dv_base_reg_block block      = cfg.ral_models[ral_name];
+    uvm_reg_addr_t    window_end = KMAC_STATE_SHARE0_BASE + ral.state.get_size() * TL_DBW - 1;
+
+    offset = block.get_normalized_addr(addr) - block.get_default_map().get_base_addr();
+    return offset inside {[KMAC_STATE_SHARE0_BASE : window_end]};
+  endfunction : get_state_window_offset
+
+  // STATE accepts writes only while SW holds the block through the state_write command, which the
+  // scoreboard does not model, and ignores them otherwise
+  virtual task process_mem_write(tl_seq_item item, string ral_name);
+    uvm_reg_addr_t offset;
+    if (!get_state_window_offset(item.a_addr, ral_name, offset)) begin
+      super.process_mem_write(item, ral_name);
+    end
+  endtask : process_mem_write
+
+  // STATE reads as zero while the block is idle or absorbing, and without masking the second share
+  // always reads as zero (theory of operation, Keccak State Access). With the scoreboard enabled,
+  // process_tl_access() follows the commands and checks the idle and absorbing reads. Without it,
+  // only the idle state after a reset is known, until a command or an app session runs. The words
+  // after the end of each share are not checked.
+  virtual task process_mem_read(tl_seq_item item, string ral_name);
+    uvm_reg_addr_t  offset;
+    bit [TL_DW-1:0] byte_mask;
+
+    if (!get_state_window_offset(item.a_addr, ral_name, offset)) begin
+      super.process_mem_read(item, ral_name);
+    end else if (!cfg.under_reset && state_read_is_zero(offset)) begin
+      for (int i = 0; i < TL_DBW; i++) begin
+        byte_mask[i * 8 +: 8] = {8{item.a_mask[i]}};
+      end
+      if ((item.d_data & byte_mask) != 0) begin
+        `uvm_error("state_read", $sformatf("STATE read at offset 0x%0h. Seen: 0x%0h; expected: 0.",
+                                           offset, item.d_data & byte_mask))
+      end
+    end
+  endtask : process_mem_read
+
+  // Returns 1 if a read of STATE at offset must return zero, as far as process_mem_read() knows
+  protected function bit state_read_is_zero(uvm_reg_addr_t offset);
+    return (offset inside {[KMAC_STATE_SHARE0_BASE : KMAC_STATE_SHARE0_END],
+                           [KMAC_STATE_SHARE1_BASE : KMAC_STATE_SHARE1_END]}) &&
+           ((!cfg.en_scb && state_window_cleared) ||
+            ((offset >= KMAC_STATE_SHARE1_BASE) && !cfg.enable_masking));
+  endfunction : state_read_is_zero
 
   virtual task process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
     uvm_reg csr;
@@ -1373,6 +1455,8 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
   virtual function void reset(string kind = "HARD");
     super.reset(kind);
+
+    state_window_cleared = 1;
 
     clear_state();
 
