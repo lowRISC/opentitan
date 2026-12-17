@@ -56,7 +56,7 @@ has_cio_outputs = len(outputs + inouts) > 0
 ## The inter-module signal loop normally emits the comma-less last port. A split IP's secondary
 ## partition may have neither, so find the earlier section that holds the last port and drop its
 ## trailing comma. last_section is None for every non-split instance, so their output is unchanged.
-emits_terminator = bool(inter_signals) or m.get("template_type") in ["rv_plic", "pinmux", "alert_handler"]
+emits_terminator = bool(inter_signals) or m.get("template_type") in ["rv_plic", "alert_handler"]
 if emits_terminator:
   last_section = None
 elif has_cio_outputs:
@@ -164,7 +164,7 @@ else:
     // Inter-module signals
   % for sig in inter_signals:
 <%
-if m.get("template_type") in ["rv_plic", "pinmux", "alert_handler"]:
+if m.get("template_type") in ["rv_plic", "alert_handler"]:
   term = ","
 elif loop.last:
   term = ""
@@ -188,38 +188,6 @@ else:
 
     // Interrupt source vector
     .intr_src_i(${prefix}intr_vector)
-% elif m.get("template_type") == "pinmux":
-<%
-  ## The partition handling the CIOs of this domain connects to the CIO vectors. If both pinmux
-  ## partitions reside in the same domain, all CIOs connect to the primary partition. The secondary
-  ## partition is tied off in this case.
-  is_pinmux_primary = partition == lib.PART_PRIMARY
-  pinmux_connects_cios = lib.get_pinmux_cio_partition(top, domain) == partition
-  def periph_conn(cio, tie_off):
-    return cio if pinmux_connects_cios else tie_off
-%>\
-
-    .periph_to_mio_i   (${periph_conn("mio_d2p", "'0")}),
-    .periph_to_mio_oe_i(${periph_conn("mio_en_d2p", "'0")}),
-    .mio_to_periph_o   (${periph_conn("mio_p2d", "")}),
-  % if is_pinmux_primary:
-
-    .mio_attr_o,
-    .mio_out_o,
-    .mio_oe_o,
-    .mio_in_i,
-  % endif
-
-    .periph_to_dio_i   (${periph_conn("dio_d2p", "'0")}),
-    .periph_to_dio_oe_i(${periph_conn("dio_en_d2p", "'0")}),
-    .dio_to_periph_o   (${periph_conn("dio_p2d", "")})${"," if is_pinmux_primary else ""}
-  % if is_pinmux_primary:
-
-    .dio_attr_o,
-    .dio_out_o,
-    .dio_oe_o,
-    .dio_in_i
-  % endif
 % elif m.get("template_type") == "alert_handler":
 <% alert_tx, alert_rx = alert_handler_signals(m["type"]) %>\
 
