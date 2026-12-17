@@ -182,6 +182,25 @@ class Model:
     following the instruction stream to this point.
 
     '''
+    # CSRs and WSRs that the model never marks as known, whatever instructions
+    # access them. The random instruction generators only use CSRs and WSRs
+    # that are known, so they never access these. Using them needs a protocol
+    # that only a dedicated snippet generator follows (see the Mai generator).
+    # The keys are memory types, as in _known_mem.
+    _NEVER_KNOWN = {
+        'csr': {
+            0x7e0,                  # MAI_CTRL
+        },
+        'wsr': {
+            10,                     # MAI_RES_S0
+            11,                     # MAI_RES_S1
+            12,                     # MAI_IN0_S0
+            13,                     # MAI_IN0_S1
+            14,                     # MAI_IN1_S0
+            15,                     # MAI_IN1_S1
+        }
+    }  # type: Dict[str, Set[int]]
+
     def __init__(self, dmem_size: int, fuel: int) -> None:
         assert fuel >= 0
         self.initial_fuel = fuel
@@ -395,8 +414,15 @@ class Model:
         return self._known_regs.setdefault(reg_type, {}).get(idx)
 
     def touch_mem(self, mem_type: str, base: int, width: int) -> None:
-        '''Mark {base .. base+width} as known for given memory type'''
+        '''Mark {base .. base+width} as known for given memory type
+
+        This does nothing for CSRs and WSRs in _NEVER_KNOWN.
+
+        '''
         assert mem_type in self._known_mem
+        never_known = self._NEVER_KNOWN.get(mem_type, set())
+        if any(addr in never_known for addr in range(base, base + width)):
+            return
         self._known_mem[mem_type].touch_range(base, width)
 
     def pick_operand_value(self,
