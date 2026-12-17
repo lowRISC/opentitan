@@ -62,6 +62,7 @@ rust_binary(
         "//sw/host/sphincsplus",
         "//util:bfv_decoder",
         "@crate_index//:anyhow",
+        "@crate_index//:chrono",
         "@crate_index//:clap",
         "@crate_index//:directories",
         "@crate_index//:env_logger",
