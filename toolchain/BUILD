@@ -28,6 +28,7 @@ COMMON_TOOLCHAIN_ARGS = [
     ":constructor_destructor",
     ":nostdinc",
     ":discard_locals",
+    ":c_std",
 ]
 
 COMMON_ENABLED_FEATURES = [
@@ -426,6 +427,14 @@ cc_feature_constraint(
 cc_feature_constraint(
     name = "constraint_no_bitmanip",
     none_of = [":feat_rv32_bitmanip"],
+)
+
+cc_args(
+    name = "c_std",
+    actions = [
+        "@rules_cc//cc/toolchains/actions:c_compile",
+    ],
+    args = ["-std=gnu11"],
 )
 
 cc_args(
