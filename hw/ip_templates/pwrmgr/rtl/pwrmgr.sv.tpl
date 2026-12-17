@@ -615,19 +615,13 @@ module pwrmgr
   % endif
 % endfor
 
+    // Control to clkmgr for aon clock gating
+    .main_pd_aon_clk_en_o (main_pd_aon_clk_en_o),
+
     // outputs to AST - These are on the slow clock domain
     // TBD - need to check this with partners
     .ast_o                (pwr_ast_o)
   );
-
-  // The clkmgr gates the always-on clock that enters the power domain that powers down with
-  // main_pd_aon_clk_en_o. The early clamp brackets the clamp, with one slow clock cycle on each
-  // side. The gate closes before the clamp asserts and before the power of the domain is requested
-  // off. The gate opens only when the power of the domain is good again, one cycle before the clamp
-  // releases. Thus the gate is closed while the power of that domain is requested off. The slow
-  // FSM's terminal state is the one exception to that order. It asserts both clamps at once, so the
-  // gate closes in the same cycle as the clamp.
-  assign main_pd_aon_clk_en_o = ~pwr_ast_o.pwr_clamp_env;
 
   lc_ctrl_pkg::lc_tx_t lc_dft_en;
   prim_lc_sync u_prim_lc_sync_dft_en (
@@ -838,5 +832,14 @@ module pwrmgr
   // The gate opens only once the power of the domain is good.
   `ASSERT(MainPdAonClkEnOnlyWhenMainPok_A,
           $rose(main_pd_aon_clk_en_o) |-> $past(u_slow_fsm.main_pok_st), clk_slow_i, !rst_slow_ni)
-
+  // The gate opens only after the clamp has released.
+  `ASSERT(MainPdAonClkEnAfterClampOff_A,
+          $rose(main_pd_aon_clk_en_o) |-> $past(!pwr_ast_o.pwr_clamp), clk_slow_i, !rst_slow_ni)
+  // The gate is closed before the clamp asserts, except in the slow FSM's terminal state.
+  `ASSERT(MainPdAonClkEnOffBeforeClampOn_A,
+          $rose(pwr_ast_o.pwr_clamp) |-> $past(!main_pd_aon_clk_en_o) || u_slow_fsm.fsm_invalid_o,
+          clk_slow_i, !rst_slow_ni)
+  // The gate closes only when the domain powers down, with the early clamp.
+  `ASSERT(MainPdAonClkEnOffOnlyWithClampEnv_A,
+          $fell(main_pd_aon_clk_en_o) |-> pwr_ast_o.pwr_clamp_env, clk_slow_i, !rst_slow_ni)
 endmodule // pwrmgr

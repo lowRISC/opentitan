@@ -32,6 +32,9 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
   input main_clk_en_i,
   input io_clk_en_i,
 
+  // Control to clkmgr for aon clock gating
+  output logic main_pd_aon_clk_en_o,
+
   // AST interface
   input pwr_ast_rsp_t ast_i,
   output pwr_ast_req_t ast_o
@@ -44,6 +47,12 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
   logic cause_toggle_q, cause_toggle_d;
   logic req_pwrup_q, req_pwrup_d;
   logic ack_pwrdn_q, ack_pwrdn_d;
+  // The clkmgr gates the always-on clock that enters the power domain that powers down with
+  // main_pd_aon_clk_en_o. The gate brackets the clamp by one slow clock cycle on each side: it
+  // closes one cycle before the clamp asserts, and opens one cycle after the clamp releases. It
+  // closes only when the domain powers down. The slow FSM's terminal state is the one exception
+  // to that order: it closes the gate in the same cycle as it asserts the clamps.
+  logic main_pd_aon_clk_en_q, main_pd_aon_clk_en_d;
 
   logic clk_active;
 
@@ -108,6 +117,7 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
       pd_nq          <= 1'b1;
       pwr_clamp_q    <= 1'b1;
       pwr_clamp_env_q <= 1'b1;
+      main_pd_aon_clk_en_q <= 1'b0;
       main_clk_en_q  <= 1'b0;
       io_clk_en_q  <= 1'b0;
       req_pwrup_q    <= 1'b0;
@@ -119,6 +129,7 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
       pd_nq          <= pd_nd;
       pwr_clamp_q    <= pwr_clamp_d;
       pwr_clamp_env_q <= pwr_clamp_env_d;
+      main_pd_aon_clk_en_q <= main_pd_aon_clk_en_d;
       main_clk_en_q  <= main_clk_en_d;
       io_clk_en_q  <= io_clk_en_d;
       req_pwrup_q    <= req_pwrup_d;
@@ -137,6 +148,7 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
     cause_toggle_d = cause_toggle_q;
     pwr_clamp_d    = pwr_clamp_q;
     pwr_clamp_env_d = pwr_clamp_env_q;
+    main_pd_aon_clk_en_d = main_pd_aon_clk_en_q;
 
     req_pwrup_d    = req_pwrup_q;
     ack_pwrdn_d    = ack_pwrdn_q;
@@ -180,6 +192,7 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
 
       SlowPwrStateClocksOn: begin
         clk_active = 1'b1;
+        main_pd_aon_clk_en_d = 1'b1;
 
         if (all_clks_valid) begin
           state_d = SlowPwrStateReqPwrUp;
@@ -222,6 +235,8 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
         if (all_clks_invalid) begin
           // if main power is turned off, assert early clamp ahead
           pwr_clamp_env_d = ~main_pd_ni;
+          // and close the gate of the always-on clock into the domain
+          main_pd_aon_clk_en_d = main_pd_ni;
           state_d = SlowPwrStatePwrClampOn;
         end
       end
@@ -252,6 +267,7 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
         pd_nd           = 1'b0;
         pwr_clamp_env_d = 1'b1;
         pwr_clamp_d     = 1'b1;
+        main_pd_aon_clk_en_d = 1'b0;
       end
     endcase // unique case (state_q)
   end // always_comb
@@ -305,6 +321,7 @@ module pwrmgr_slow_fsm import pwrmgr_pkg::*; (
     end
   end
 
+  assign main_pd_aon_clk_en_o = main_pd_aon_clk_en_q;
   assign pwrup_cause_o = cause_q;
   assign pwrup_cause_toggle_o = cause_toggle_q;
   assign req_pwrup_o = req_pwrup_q;
