@@ -114,14 +114,14 @@ module englishbreakfast_pd_main #(
   output logic       sck_monitor_o,
 
   // Multiplexed I/O
-  input  logic [46:0] mio_in_i,
-  output logic [46:0] mio_out_o,
-  output logic [46:0] mio_oe_o,
+  input  logic [pinmux_reg_pkg::NMioPads-1:0] mio_in_i,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_out_o,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_oe_o,
 
   // Dedicated I/O
-  input  logic [13:0] dio_in_i,
-  output logic [13:0] dio_out_o,
-  output logic [13:0] dio_oe_o,
+  input  logic [pinmux_reg_pkg::NDioPads-1:0] dio_in_i,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_out_o,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_oe_o,
 
   // Pad attributes to padring
   output prim_pad_wrapper_pkg::pad_attr_t [pinmux_reg_pkg::NMioPads-1:0] mio_attr_o,
@@ -161,12 +161,12 @@ module englishbreakfast_pd_main #(
   localparam bit RvCoreIbexInstructionPipeline = 1'b0;
 
   // Signals
-  logic [37:0] mio_to_periph;
-  logic [34:0] periph_to_mio;
-  logic [34:0] periph_to_mio_oe;
-  logic [13:0] dio_to_periph;
-  logic [13:0] periph_to_dio;
-  logic [13:0] periph_to_dio_oe;
+  logic  [pinmux_reg_pkg::NMioPeriphIn-1:0] mio_to_periph;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio_oe;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] dio_to_periph;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio_oe;
   // uart0
   logic        cio_uart0_rx_p2d;
   logic        cio_uart0_tx_d2p;
@@ -1378,7 +1378,7 @@ module englishbreakfast_pd_main #(
   assign periph_to_mio_oe[MioOutFlashCtrlTdo] = cio_flash_ctrl_tdo_en_d2p;
 
   // All dedicated inputs
-  logic [13:0] unused_dio_to_periph;
+  logic [pinmux_reg_pkg::NDioPads-1:0] unused_dio_to_periph;
   assign unused_dio_to_periph = dio_to_periph;
   assign cio_spi_host0_sd_p2d[0] = dio_to_periph[DioSpiHost0Sd0];
   assign cio_spi_host0_sd_p2d[1] = dio_to_periph[DioSpiHost0Sd1];

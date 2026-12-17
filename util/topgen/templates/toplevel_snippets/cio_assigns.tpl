@@ -64,7 +64,7 @@
   % endfor
 
   // All dedicated inputs
-  logic [${cio_info["num_dio_total"]-1}:0] unused_dio_to_periph;
+  logic [pinmux_reg_pkg::NDioPads-1:0] unused_dio_to_periph;
   assign unused_dio_to_periph = dio_to_periph;
   % for sig in dios:
     % if sig["type"] in ["input", "inout"] and handled_here(sig):

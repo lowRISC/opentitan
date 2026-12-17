@@ -45,17 +45,17 @@
 % if feature_info["has_pinmux"]:
 % if cio_info["num_mio_pads"] != 0:
   // Multiplexed I/O
-  input  logic ${lib.bitarray(cio_info["num_mio_pads"], cio_info["max_sigwidth"])} mio_in_i,
-  output logic ${lib.bitarray(cio_info["num_mio_pads"], cio_info["max_sigwidth"])} mio_out_o,
-  output logic ${lib.bitarray(cio_info["num_mio_pads"], cio_info["max_sigwidth"])} mio_oe_o,
+  input  logic [pinmux_reg_pkg::NMioPads-1:0] mio_in_i,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_out_o,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_oe_o,
 
 % endif\
 
 % if cio_info["num_dio_total"] != 0:
   // Dedicated I/O
-  input  logic ${lib.bitarray(cio_info["num_dio_total"], cio_info["max_sigwidth"])} dio_in_i,
-  output logic ${lib.bitarray(cio_info["num_dio_total"], cio_info["max_sigwidth"])} dio_out_o,
-  output logic ${lib.bitarray(cio_info["num_dio_total"], cio_info["max_sigwidth"])} dio_oe_o,
+  input  logic [pinmux_reg_pkg::NDioPads-1:0] dio_in_i,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_out_o,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_oe_o,
 
 % endif\
 

@@ -162,14 +162,14 @@ module top_darjeeling #(
   input prim_mubi_pkg::mubi4_t scanmode_i,  // lc_ctrl_pkg::On for Scan
 
   // Multiplexed I/O
-  input  logic [11:0] mio_in_i,
-  output logic [11:0] mio_out_o,
-  output logic [11:0] mio_oe_o,
+  input  logic [pinmux_reg_pkg::NMioPads-1:0] mio_in_i,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_out_o,
+  output logic [pinmux_reg_pkg::NMioPads-1:0] mio_oe_o,
 
   // Dedicated I/O
-  input  logic [72:0] dio_in_i,
-  output logic [72:0] dio_out_o,
-  output logic [72:0] dio_oe_o,
+  input  logic [pinmux_reg_pkg::NDioPads-1:0] dio_in_i,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_out_o,
+  output logic [pinmux_reg_pkg::NDioPads-1:0] dio_oe_o,
 
   // Pad attributes to padring
   output prim_pad_wrapper_pkg::pad_attr_t [pinmux_reg_pkg::NMioPads-1:0] mio_attr_o,

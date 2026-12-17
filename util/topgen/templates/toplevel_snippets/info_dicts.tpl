@@ -49,16 +49,7 @@ for m in top['module']:
     feature_info['has_scan_en'][scan_domain] = True
 
 if feature_info['has_pinmux']:
-  cio_info['num_mio_inputs'] = top['pinmux']['io_counts']['muxed']['inouts'] + \
-                              top['pinmux']['io_counts']['muxed']['inputs']
-  cio_info['num_mio_outputs'] = top['pinmux']['io_counts']['muxed']['inouts'] + \
-                              top['pinmux']['io_counts']['muxed']['outputs']
   cio_info['num_mio_pads'] = top['pinmux']['io_counts']['muxed']['pads']
-
-  cio_info['num_dio_inputs'] = top['pinmux']['io_counts']['dedicated']['inouts'] + \
-                              top['pinmux']['io_counts']['dedicated']['inputs']
-  cio_info['num_dio_outputs'] = top['pinmux']['io_counts']['dedicated']['inouts'] + \
-                              top['pinmux']['io_counts']['dedicated']['outputs']
   cio_info['num_dio_total'] = top['pinmux']['io_counts']['dedicated']['inouts'] + \
                               top['pinmux']['io_counts']['dedicated']['inputs'] + \
                               top['pinmux']['io_counts']['dedicated']['outputs']

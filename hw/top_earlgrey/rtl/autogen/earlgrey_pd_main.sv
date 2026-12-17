@@ -334,12 +334,12 @@ module earlgrey_pd_main #(
   localparam int SramCtrlMetaOutstanding = 2;
 
   // Signals
-  logic [101:0] mio_to_periph;
-  logic [115:0] periph_to_mio;
-  logic [115:0] periph_to_mio_oe;
-  logic [1:0] dio_to_periph;
-  logic [1:0] periph_to_dio;
-  logic [1:0] periph_to_dio_oe;
+  logic  [pinmux_reg_pkg::NMioPeriphIn-1:0] mio_to_periph;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio;
+  logic [pinmux_reg_pkg::NMioPeriphOut-1:0] periph_to_mio_oe;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] dio_to_periph;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio;
+  logic      [pinmux_reg_pkg::NDioPads-1:0] periph_to_dio_oe;
   // uart0
   logic        cio_uart0_rx_p2d;
   logic        cio_uart0_tx_d2p;
@@ -3795,7 +3795,7 @@ module earlgrey_pd_main #(
   assign periph_to_mio_oe[MioOutSysrstCtrlZ3Wakeup] = 1'b0;
 
   // All dedicated inputs
-  logic [1:0] unused_dio_to_periph;
+  logic [pinmux_reg_pkg::NDioPads-1:0] unused_dio_to_periph;
   assign unused_dio_to_periph = dio_to_periph;
   assign cio_usbdev_usb_dp_p2d = dio_to_periph[DioUsbdevUsbDp];
   assign cio_usbdev_usb_dn_p2d = dio_to_periph[DioUsbdevUsbDn];
