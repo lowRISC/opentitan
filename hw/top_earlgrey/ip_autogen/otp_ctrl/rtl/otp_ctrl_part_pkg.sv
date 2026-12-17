@@ -170,7 +170,7 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_STATE
     '{
       variant:          Unbuffered,
-      offset:           12'd1624,
+      offset:           12'd1632,
       size:             40,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -187,7 +187,7 @@ package otp_ctrl_part_pkg;
     // HW_CFG0
     '{
       variant:          Buffered,
-      offset:           12'd1664,
+      offset:           12'd1680,
       size:             72,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -204,7 +204,7 @@ package otp_ctrl_part_pkg;
     // HW_CFG1
     '{
       variant:          Buffered,
-      offset:           12'd1736,
+      offset:           12'd1760,
       size:             16,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -221,7 +221,7 @@ package otp_ctrl_part_pkg;
     // SECRET0
     '{
       variant:          Buffered,
-      offset:           12'd1752,
+      offset:           12'd1776,
       size:             48,
       key_sel:          Secret0Key,
       secret:           1'b1,
@@ -238,7 +238,7 @@ package otp_ctrl_part_pkg;
     // SECRET1
     '{
       variant:          Buffered,
-      offset:           12'd1800,
+      offset:           12'd1824,
       size:             96,
       key_sel:          Secret1Key,
       secret:           1'b1,
@@ -255,7 +255,7 @@ package otp_ctrl_part_pkg;
     // SECRET2
     '{
       variant:          Buffered,
-      offset:           12'd1896,
+      offset:           12'd1920,
       size:             128,
       key_sel:          Secret2Key,
       secret:           1'b1,
@@ -272,7 +272,7 @@ package otp_ctrl_part_pkg;
     // SECRET3
     '{
       variant:          Buffered,
-      offset:           12'd2024,
+      offset:           12'd2048,
       size:             144,
       key_sel:          Secret3Key,
       secret:           1'b1,
@@ -289,7 +289,7 @@ package otp_ctrl_part_pkg;
     // LIFE_CYCLE
     '{
       variant:          LifeCycle,
-      offset:           12'd2168,
+      offset:           12'd2192,
       size:             88,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -407,7 +407,7 @@ package otp_ctrl_part_pkg;
 
   function automatic otp_broadcast_t named_broadcast_assign(
       logic [NumPart-1:0] part_init_done,
-      logic [2255:0][7:0] part_buf_data);
+      logic [2279:0][7:0] part_buf_data);
     otp_broadcast_t otp_broadcast;
     logic valid, unused;
     unused = 1'b0;
@@ -424,12 +424,18 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_CODESIGN
     unused ^= ^{part_init_done[RotCreatorAuthCodesignIdx],
                 part_buf_data[RotCreatorAuthCodesignOffset +: RotCreatorAuthCodesignSize]};
+    // Unallocated space
+    unused ^= ^part_buf_data[1631:1624];
     // ROT_CREATOR_AUTH_STATE
     unused ^= ^{part_init_done[RotCreatorAuthStateIdx],
                 part_buf_data[RotCreatorAuthStateOffset +: RotCreatorAuthStateSize]};
+    // Unallocated space
+    unused ^= ^part_buf_data[1679:1672];
     // HW_CFG0
     valid &= part_init_done[HwCfg0Idx];
     otp_broadcast.hw_cfg0_data = otp_hw_cfg0_data_t'(part_buf_data[HwCfg0Offset +: HwCfg0Size]);
+    // Unallocated space
+    unused ^= ^part_buf_data[1759:1752];
     // HW_CFG1
     valid &= part_init_done[HwCfg1Idx];
     otp_broadcast.hw_cfg1_data = otp_hw_cfg1_data_t'(part_buf_data[HwCfg1Offset +: HwCfg1Size]);
@@ -454,8 +460,8 @@ package otp_ctrl_part_pkg;
 
   function automatic otp_keymgr_key_t named_keymgr_key_assign(
       logic [NumPart-1:0][ScrmblBlockWidth-1:0] part_digest,
-      logic [2255:0][7:0] part_buf_data,
-      logic [18047:0] part_inv_default,
+      logic [2279:0][7:0] part_buf_data,
+      logic [18239:0] part_inv_default,
       lc_ctrl_pkg::lc_tx_t lc_seed_hw_rd_en);
     otp_keymgr_key_t otp_keymgr_key;
     logic valid, unused;
@@ -476,12 +482,18 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_CODESIGN
     unused ^= ^{part_digest[RotCreatorAuthCodesignIdx],
                 part_buf_data[RotCreatorAuthCodesignOffset +: RotCreatorAuthCodesignSize]};
+    // Unallocated space
+    unused ^= ^part_buf_data[1631:1624];
     // ROT_CREATOR_AUTH_STATE
     unused ^= ^{part_digest[RotCreatorAuthStateIdx],
                 part_buf_data[RotCreatorAuthStateOffset +: RotCreatorAuthStateSize]};
+    // Unallocated space
+    unused ^= ^part_buf_data[1679:1672];
     // HW_CFG0
     unused ^= ^{part_digest[HwCfg0Idx],
                 part_buf_data[HwCfg0Offset +: HwCfg0Size]};
+    // Unallocated space
+    unused ^= ^part_buf_data[1759:1752];
     // HW_CFG1
     unused ^= ^{part_digest[HwCfg1Idx],
                 part_buf_data[HwCfg1Offset +: HwCfg1Size]};

@@ -16,7 +16,12 @@
 {
     otp: {
         width: "2", // bytes
-        depth: "1128"
+        depth: "1140"
+        // The OTP is emulated in RRAM, which is written in words of 16 bytes.
+        // With this alignment, a write to one partition never rewrites the
+        // data of another partition. The integrity bytes of two partitions can
+        // still be in the same RRAM word.
+        part_align: "16" // bytes
     }
 
     // Definition of scrambling and digest constants and keys.
