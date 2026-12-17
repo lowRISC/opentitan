@@ -36,14 +36,11 @@ uint32_t read_alert_registers(void) {
       alert_handler, ALERT_HANDLER_CLASSC_ACCUM_CNT_REG_OFFSET);
   combined_alerts |= mmio_region_read32(
       alert_handler, ALERT_HANDLER_CLASSD_ACCUM_CNT_REG_OFFSET);
+
   // Read out the local alerts
-  for (uint32_t local_alert = 0; local_alert < ALERT_HANDLER_PARAM_N_LOC_ALERT;
-       local_alert++) {
-    uint32_t local_cause = mmio_region_read32(
-        alert_handler, (ptrdiff_t)(local_alert * sizeof(uint32_t)) +
-                           ALERT_HANDLER_LOC_ALERT_CAUSE_0_REG_OFFSET);
-    combined_alerts |= local_cause;
-  }
+  combined_alerts |= mmio_region_read32(
+      alert_handler, ALERT_HANDLER_LOC_ALERT_CAUSE_COMPACT_REG_OFFSET);
+
   return combined_alerts;
 }
 

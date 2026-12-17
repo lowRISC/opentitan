@@ -351,6 +351,18 @@
       default: "6",
       local: "true"
     },
+    { name: "NAlertsPadded",
+      desc: "Number of alert channels NAlerts rounded up to the next integer multiple of 32.",
+      type: "int",
+      default: "96",
+      local: "true"
+    },
+    { name: "N_LOC_ALERT_PADDED",
+      desc: "Number of local alert N_LOC_ALERT channels rounded up to the next integer multiple of 32.",
+      type: "int",
+      default: "32",
+      local: "true"
+    },
   ],
 
   inter_signal_list: [
@@ -686,6 +698,24 @@
       ],
       }
     },
+    { multireg: {
+      name: "ALERT_CAUSE_COMPACT",
+      desc: '''
+            Compact and read-only Alert Cause Register
+
+            Bits A_i for i greater than or equal to 70 always read as 0.
+            ''',
+      count: "NAlertsPadded",
+      compact:  "true",
+      cname: "ALERT",
+      swaccess: "ro",
+      hwaccess: "hwo",
+      hwext: "true",
+      fields: [
+        { bits: "0", name: "A", desc: "Cause bit ", resval: 0}
+      ],
+      }
+    },
 # local alerts
     { multireg: { name:     "LOC_ALERT_REGWEN",
                   desc:     "Register write enable for alert enable bits.",
@@ -782,6 +812,32 @@
       cname: "LOC_ALERT",
       swaccess: "rw1c",
       hwaccess: "hrw",
+      tags: [// Top level CSR automation test, CPU clock is disabled, so escalation response will
+             // not send back to alert handler. This will set loc_alert_cause and could not predict
+             // automatically.
+             "excl:CsrNonInitTests:CsrExclCheck"],
+      fields: [
+        { bits: "0", name: "LA", desc: "Cause bit ", resval: 0}
+      ]
+      }
+    },
+    { multireg: {
+      name: "LOC_ALERT_CAUSE_COMPACT",
+      desc: '''
+            Compact and read-only Alert Cause Register for the local alerts
+            "alert pingfail" (0), "escalation pingfail" (1),
+            "alert integfail" (2), "escalation integfail" (3),
+            "bus integrity failure" (4), "shadow reg update error" (5)
+            and "shadow reg storage error" (6).
+
+            Bits LA_i for i greater than or equal to 7 always read as 0.
+            ''',
+      count: "N_LOC_ALERT_PADDED",
+      compact:  "true",
+      cname: "LOC_ALERT",
+      swaccess: "ro",
+      hwaccess: "hwo",
+      hwext: "true",
       tags: [// Top level CSR automation test, CPU clock is disabled, so escalation response will
              // not send back to alert handler. This will set loc_alert_cause and could not predict
              // automatically.

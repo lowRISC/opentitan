@@ -686,6 +686,30 @@ dif_result_t dif_alert_handler_is_ping_timer_locked(
   return kDifOk;
 }
 
+dif_result_t dif_alert_handler_check_any_alert_cause(
+    const dif_alert_handler_t *alert_handler, bool *is_cause) {
+  if (alert_handler == NULL || is_cause == NULL) {
+    return kDifBadArg;
+  }
+
+  uint32_t any_alert_cause = 0;
+  ptrdiff_t cause_compact_offset =
+      ALERT_HANDLER_ALERT_CAUSE_COMPACT_0_REG_OFFSET;
+  for (unsigned int i = 0; i < ALERT_HANDLER_ALERT_CAUSE_COMPACT_MULTIREG_COUNT;
+       ++i) {
+    any_alert_cause |=
+        mmio_region_read32(alert_handler->base_addr, cause_compact_offset);
+    cause_compact_offset += (ptrdiff_t)sizeof(uint32_t);
+  }
+  if (any_alert_cause) {
+    *is_cause = true;
+  } else {
+    *is_cause = false;
+  }
+
+  return kDifOk;
+}
+
 dif_result_t dif_alert_handler_alert_is_cause(
     const dif_alert_handler_t *alert_handler, dif_alert_handler_alert_t alert,
     bool *is_cause) {
@@ -710,6 +734,24 @@ dif_result_t dif_alert_handler_alert_acknowledge(
   ptrdiff_t cause_reg_offset = ALERT_HANDLER_ALERT_CAUSE_0_REG_OFFSET +
                                (ptrdiff_t)alert * (ptrdiff_t)sizeof(uint32_t);
   mmio_region_write32(alert_handler->base_addr, cause_reg_offset, 0x1);
+
+  return kDifOk;
+}
+
+dif_result_t dif_alert_handler_check_any_local_alert_cause(
+    const dif_alert_handler_t *alert_handler, bool *is_cause) {
+  if (alert_handler == NULL || is_cause == NULL) {
+    return kDifBadArg;
+  }
+
+  uint32_t any_loc_alert_cause =
+      mmio_region_read32(alert_handler->base_addr,
+                         ALERT_HANDLER_LOC_ALERT_CAUSE_COMPACT_REG_OFFSET);
+  if (any_loc_alert_cause) {
+    *is_cause = true;
+  } else {
+    *is_cause = false;
+  }
 
   return kDifOk;
 }
