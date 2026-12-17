@@ -328,24 +328,27 @@ rom_error_t ast_trim_apply(void) {
     reg &= ~(mask << dst_lsb);
     reg |= (value & mask) << dst_lsb;
     abs_mmio_write32(addr, reg);
-    // A patch of a register written by rom_start.S changes a value that
-    // sec_mmio already holds: update sec_mmio with the new value, so that
-    // `sec_mmio_check_values()` compares against the patched value, and check
-    // it. A patch of any other register is not registered, because the
-    // register may have hardware-written fields. No write is counted, so the
-    // sec_mmio write count does not depend on OTP.
+    // Every entry is read back, and the bits that it sets are compared. A
+    // patch of a register written by rom_start.S changes a value that
+    // sec_mmio already holds: the read-back updates sec_mmio with the new
+    // value, so that `sec_mmio_check_values()` later compares the whole
+    // register against the patched value. A patch of any other register is
+    // not registered, because the register may have hardware-written fields.
+    // No write is counted, so the sec_mmio write count does not depend on OTP.
     //
-    // A value that does not read back, for example because the entry sets
+    // A field that does not read back, for example because the entry sets
     // bits that the register does not implement, is a configuration error
     // like a field mismatch: it is returned before REGAL is written, so
     // `ast_check()` decides by life cycle state whether the boot stops.
-    if (bitfield_bit32_read(kAstTrimRegs[reg_idx >> 5], reg_idx & 31)) {
-      uint32_t readback = sec_mmio_read32(addr);
-      if (launder32(readback) != reg) {
-        return kErrorAstTrimMismatch;
-      }
-      HARDENED_CHECK_EQ(readback, reg);
+    uint32_t readback =
+        bitfield_bit32_read(kAstTrimRegs[reg_idx >> 5], reg_idx & 31)
+            ? sec_mmio_read32(addr)
+            : abs_mmio_read32(addr);
+    uint32_t diff = ((readback ^ reg) >> dst_lsb) & mask;
+    if (launder32(diff) != 0) {
+      return kErrorAstTrimMismatch;
     }
+    HARDENED_CHECK_EQ(diff, 0);
   }
 
   // Writing REGAL sets AST_INIT_DONE; per the AST's regal_we logic this is

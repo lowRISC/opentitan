@@ -259,10 +259,47 @@ TEST_F(AstTrimApplyTest, PatchEnabledByWidth) {
   ExpectPatchRead();
   EXPECT_ABS_READ32(Rega(5), 0x5f5f5f5f);
   EXPECT_ABS_WRITE32(Rega(5), 0x5f5fab5f);
+  EXPECT_ABS_READ32(Rega(5), 0x5f5fab5f);
   EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
   ExpectSettle();
 
   EXPECT_EQ(ast_trim_apply(), kErrorOk);
+}
+
+TEST_F(AstTrimApplyTest, PatchReadbackComparesEntryBits) {
+  // Entry 0 sets REGA30[28], a register that is not in the map. Only the bit
+  // of the entry is compared: here bit 1 of the register changes between the
+  // write and the read-back, as a hardware-written field could.
+  patch_ = {0x0000001e, 0x0000001c, 0x00000001, 1, 0, 0, 0};
+
+  testing::InSequence seq;
+  ExpectVerify({});
+  ExpectTrimRegs({});
+  ExpectPatchRead();
+  EXPECT_ABS_READ32(Rega(30), 0x00000005);
+  EXPECT_ABS_WRITE32(Rega(30), 0x10000005);
+  EXPECT_ABS_READ32(Rega(30), 0x10000007);
+  EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
+  ExpectSettle();
+
+  EXPECT_EQ(ast_trim_apply(), kErrorOk);
+}
+
+TEST_F(AstTrimApplyTest, PatchReadbackMismatchNotInMap) {
+  // Entry 0 sets REGA30[28], a register that is not in the map, but the bit
+  // reads back 0: the function fails before REGAL, so AST_INIT_DONE stays
+  // clear and `ast_check()` decides by life cycle state.
+  patch_ = {0x0000001e, 0x0000001c, 0x00000001, 1, 0, 0, 0};
+
+  testing::InSequence seq;
+  ExpectVerify({});
+  ExpectTrimRegs({});
+  ExpectPatchRead();
+  EXPECT_ABS_READ32(Rega(30), 0x00000005);
+  EXPECT_ABS_WRITE32(Rega(30), 0x10000005);
+  EXPECT_ABS_READ32(Rega(30), 0x00000005);
+
+  EXPECT_EQ(ast_trim_apply(), kErrorAstTrimMismatch);
 }
 
 class AstTrimFieldsTest : public AstTrimApplyTest {
@@ -306,9 +343,10 @@ TEST_F(AstTrimFieldsTest, FieldsAndPatch) {
   EXPECT_ABS_READ32(Rega(25), 0x48d159e3);
   EXPECT_ABS_WRITE32(Rega(25), 0x48d159e2);
   EXPECT_SEC_READ32(Rega(25), 0x48d159e2);
-  // Entry 2 patches another register without sec_mmio.
+  // Entry 2 patches another register: it is read back without sec_mmio.
   EXPECT_ABS_READ32(Rega(5), 0x5f5f5f5f);
   EXPECT_ABS_WRITE32(Rega(5), 0x5f5fab5f);
+  EXPECT_ABS_READ32(Rega(5), 0x5f5fab5f);
   EXPECT_ABS_WRITE32(TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET, 0);
   ExpectSettle();
 
