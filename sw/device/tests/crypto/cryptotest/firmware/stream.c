@@ -470,8 +470,8 @@ static status_t handle_stream_gcm_final(ujson_t *uj) {
 }
 
 // ---------------------------------------------------------------------------
-// KMAC / cSHAKE (chunked input via hash_state.sha3_buf, chunked output via
-// xof_out_buf)
+// KMAC / cSHAKE / SHAKE (chunked input via hash_state.sha3_buf, chunked output
+// via xof_out_buf)
 // ---------------------------------------------------------------------------
 
 static uint32_t xof_out_buf[STREAM_CMD_MAX_XOF_OUT_BYTES / sizeof(uint32_t)];
@@ -499,6 +499,13 @@ static struct {
   size_t msg_len;
 } cshake_state;
 
+static struct {
+  bool active;
+  bool is_shake256;
+  size_t out_len;
+  size_t msg_len;
+} shake_state;
+
 static status_t handle_stream_kmac_init(ujson_t *uj) {
   cryptotest_stream_kmac_init_t init;
   TRY(ujson_deserialize_cryptotest_stream_kmac_init_t(uj, &init));
@@ -510,6 +517,7 @@ static status_t handle_stream_kmac_init(ujson_t *uj) {
   memset(&kmac_state, 0, sizeof(kmac_state));
   hash_state.active = false;
   cshake_state.active = false;
+  shake_state.active = false;
   kmac_state.is_kmac256 = init.is_kmac256;
   memcpy(kmac_state.key, init.key, init.key_len);
   kmac_state.key_len = init.key_len;
@@ -601,6 +609,7 @@ static status_t handle_stream_cshake_init(ujson_t *uj) {
   memset(&cshake_state, 0, sizeof(cshake_state));
   hash_state.active = false;
   kmac_state.active = false;
+  shake_state.active = false;
   cshake_state.is_cshake256 = init.is_cshake256;
   memcpy(cshake_state.func_name, init.func_name, init.func_name_len);
   cshake_state.func_name_len = init.func_name_len;
@@ -734,6 +743,58 @@ static status_t handle_stream_cshake_mct_iter(ujson_t *uj) {
   return OK_STATUS();
 }
 
+static status_t handle_stream_shake_init(ujson_t *uj) {
+  cryptotest_stream_shake_init_t init;
+  TRY(ujson_deserialize_cryptotest_stream_shake_init_t(uj, &init));
+  if (init.out_len == 0 || init.out_len > STREAM_CMD_MAX_XOF_OUT_BYTES) {
+    return INVALID_ARGUMENT();
+  }
+  memset(&shake_state, 0, sizeof(shake_state));
+  hash_state.active = false;
+  kmac_state.active = false;
+  cshake_state.active = false;
+  shake_state.is_shake256 = init.is_shake256;
+  shake_state.out_len = init.out_len;
+  shake_state.active = true;
+  return stream_send_ack(uj, 0);
+}
+
+static status_t handle_stream_shake_update(ujson_t *uj) {
+  cryptotest_stream_chunk_t chunk;
+  TRY(ujson_deserialize_cryptotest_stream_chunk_t(uj, &chunk));
+  if (!shake_state.active || chunk.data_len > STREAM_CMD_CHUNK_BYTES) {
+    return FAILED_PRECONDITION();
+  }
+  if (shake_state.msg_len + chunk.data_len >
+      STREAM_CMD_MAX_BUFFERED_HASH_BYTES) {
+    return OUT_OF_RANGE();
+  }
+  memcpy(&hash_state.sha3_buf[shake_state.msg_len], chunk.data, chunk.data_len);
+  shake_state.msg_len += chunk.data_len;
+  return stream_send_ack(uj, shake_state.msg_len);
+}
+
+static status_t handle_stream_shake_final(ujson_t *uj) {
+  if (!shake_state.active) {
+    return FAILED_PRECONDITION();
+  }
+  otcrypto_const_byte_buf_t msg = OTCRYPTO_MAKE_BUF(
+      otcrypto_const_byte_buf_t, hash_state.sha3_buf, shake_state.msg_len);
+  // The cryptolib produces whole words; round up and truncate on read.
+  otcrypto_hash_digest_t digest = {
+      .data = xof_out_buf,
+      .len = ceil_div(shake_state.out_len, sizeof(uint32_t)),
+  };
+  if (shake_state.is_shake256) {
+    TRY(otcrypto_shake256(&msg, &digest));
+  } else {
+    TRY(otcrypto_shake128(&msg, &digest));
+  }
+  xof_out_len = shake_state.out_len;
+  memset(&shake_state, 0, sizeof(shake_state));
+  return stream_send_ack(uj, xof_out_len);
+}
+
 static status_t handle_stream_read_output(ujson_t *uj) {
   cryptotest_stream_read_output_req_t req;
   TRY(ujson_deserialize_cryptotest_stream_read_output_req_t(uj, &req));
@@ -787,6 +848,12 @@ status_t handle_stream(ujson_t *uj) {
       return handle_stream_cshake_final(uj);
     case kCryptotestStreamSubcommandCshakeMctIter:
       return handle_stream_cshake_mct_iter(uj);
+    case kCryptotestStreamSubcommandShakeInit:
+      return handle_stream_shake_init(uj);
+    case kCryptotestStreamSubcommandShakeUpdate:
+      return handle_stream_shake_update(uj);
+    case kCryptotestStreamSubcommandShakeFinal:
+      return handle_stream_shake_final(uj);
     case kCryptotestStreamSubcommandReadOutput:
       return handle_stream_read_output(uj);
     default:
