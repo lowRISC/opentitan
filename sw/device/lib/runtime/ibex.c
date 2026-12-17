@@ -18,11 +18,19 @@ uint32_t ibex_mtval_read(void) {
   return mtval;
 }
 
+#if defined(__CHERIOT__)
+uintptr_t ibex_mepc_read(void) {
+  uintptr_t mepcc;
+  asm volatile("cspecialr %0, mepcc;" : "=C"(mepcc));
+  return mepcc;
+}
+#else
 uint32_t ibex_mepc_read(void) {
   uint32_t mepc;
   CSR_READ(CSR_REG_MEPC, &mepc);
   return mepc;
 }
+#endif  // defined(__CHERIOT__)
 
 // `extern` declarations to give the inline functions in the
 // corresponding header a link location.

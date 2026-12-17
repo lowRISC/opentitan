@@ -70,7 +70,7 @@ static const char *exc_frame[kOttfTrapframeRegs] = {
 void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
                               uint32_t mcause) {
   uint32_t mtval = ibex_mtval_read();
-  uint32_t mepc = ibex_mepc_read();
+  uintptr_t mepc = ibex_mepc_read();
   if (exc_info) {
     base_printf("===== Exception Frame @ %08x =====\n", exc_info);
     base_printf(" mepc=%08x", exc_info->mepc);

@@ -144,8 +144,13 @@ uint32_t ibex_mtval_read(void);
  *
  * @return The mepc register value.
  */
+#if defined(__CHERIOT__)
+OT_WARN_UNUSED_RESULT
+uintptr_t ibex_mepc_read(void);
+#else
 OT_WARN_UNUSED_RESULT
 uint32_t ibex_mepc_read(void);
+#endif  // defined(__CHERIOT__)
 
 /**
  * Initializes the ibex timeout based on current mcycle count.
