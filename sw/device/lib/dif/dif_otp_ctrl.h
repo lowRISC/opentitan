@@ -707,6 +707,27 @@ dif_result_t dif_otp_ctrl_dai_digest(const dif_otp_ctrl_t *otp,
                                      uint64_t digest);
 
 /**
+ * Schedules a zeroization of a single word on the Direct Access Interface.
+ *
+ * Zeroization sets all bits of the addressed word, including its ECC bits, to
+ * one. In contrast to writes, the entire partition can be zeroized; this
+ * includes the digest and the zeroization marker. An error is returned if
+ * `partition` is not zeroizable.
+ *
+ * The number of set bits in the zeroized word can be retrieved with
+ * `dif_otp_ctrl_dai_read32_end()`.
+ *
+ * @param otp An OTP handle.
+ * @param partition The partition to zeroize a word of.
+ * @param address A The address of the word to zeroize.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_otp_ctrl_dai_zeroize(const dif_otp_ctrl_t *otp,
+                                      dif_otp_ctrl_partition_t partition,
+                                      uint32_t address);
+
+/**
  * Checks if the digest value for the given partition has been computed. Once a
  * digest has been computed for a partition, the partition is write-locked
  * (additionally, read-locked if the partition is secret).
