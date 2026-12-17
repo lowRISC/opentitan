@@ -991,8 +991,9 @@ module kmac_app
   // Datapath //
   //////////////
 
-  // Encoded output length for the KMAC operation. The length is based upon the full app interface
-  // response width.
+  // All hardware application interfaces use a fixed output length of 512 bits (see AppDigestW). On
+  // the software interface only, software explicitly writes the encoded output length to the
+  // message FIFO after the the message.
   assign encoded_outlen      = EncodedOutLen[SelDigSize];
   assign encoded_outlen_strb = EncodedOutLenStrb[SelDigSize];
 
