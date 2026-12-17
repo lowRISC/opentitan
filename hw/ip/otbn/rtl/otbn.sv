@@ -1438,8 +1438,9 @@ module otbn
             u_otbn_core.u_otbn_alu_bignum.ispr_acc_intg_i != EccWideZeroWord,
           clk_i, sec_wipe_assert_disable)
 
+  // Flags are cleared through the flopped predecoder, so they reach 0 a cycle after the wipe ends.
   `ASSERT(SecWipeNonZeroFlags_A,
-          $fell(busy_secure_wipe) |-> (!u_otbn_core.u_otbn_alu_bignum.flags_flattened),
+          $fell(busy_secure_wipe) |=> (!u_otbn_core.u_otbn_alu_bignum.flags_flattened),
           clk_i, sec_wipe_assert_disable)
 
   // Secure wipe of IMEM and DMEM first happens with a key change from URND (while valid is zero)
