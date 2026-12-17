@@ -180,15 +180,11 @@ module otbn_idle_checker
           (status_q_i == otbn_pkg::StatusLocked && !busy_secure_wipe) |->
           !running_d)
 
-  // When OTBN locks bus read data integrity is forced to the correct value for 0 data (so reads to
-  // a locked OTBN don't cause an integrity error). There is a small window where running_q is set
-  // with status_q reporting 'StatusLocked'. So expected bus read data depends upon locked status
-  // when running.
+  // While OTBN is running, bus read data is blanked to 0 with valid integrity. The blanking starts a
+  // cycle after OTBN starts running.
   `ASSERT(NoMemRdataWhenBusy_A,
-    running_q && !(status_q_i == otbn_pkg::StatusBusySecWipeInt) |->
-      ((status_q_i == otbn_pkg::StatusLocked) ?
-      imem_rdata_bus == EccZeroWord && dmem_rdata_bus == EccWideZeroWord :
-      imem_rdata_bus == 'b0 && dmem_rdata_bus == 'b0))
+    running_q && running_qq && !(status_q_i == otbn_pkg::StatusBusySecWipeInt) |->
+      imem_rdata_bus == EccZeroWord && dmem_rdata_bus == EccWideZeroWord)
 
 
 endmodule
