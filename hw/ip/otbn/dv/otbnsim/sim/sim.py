@@ -303,6 +303,8 @@ class OTBNSim:
 
         insn = self._next_insn
         if insn is None:
+            if self.state.rma_req == LcTx.ON:
+                self.state.pending_halt = True
             self.state.take_injected_err_bits()
             return (None, self._on_stall(verbose, fetch_next=True))
 
@@ -389,15 +391,9 @@ class OTBNSim:
     def _step_pre_wipe(self, verbose: bool) -> StepRes:
         '''Step the simulation when waiting for a URND seed for wipe'''
 
-        # If we get an RMA request before we've managed to run any rounds of
-        # wiping then we are waiting for our first URND seed. The entropy
-        # complex might not be up, so we don't want to wait for a seed. Handle
-        # this by jumping straight to the WIPING state and setting the number
-        # of rounds to 1 (so that we don't wait again for a seed afterwards)
-        if self.state.rma_req == LcTx.ON and not self.state.edn_seen_running:
+        # An RMA request or an escalation locks OTBN.
+        if self.state.rma_req == LcTx.ON or self.state.pending_halt:
             self.state.lock_after_wipe = True
-            self.state.wipe_rounds_to_do = 1
-            self.state.set_fsm_state(FsmState.WIPING)
 
         # Clear the WIPE_START register if it was set.
         if self.state.ext_regs.read('WIPE_START', True):
@@ -406,7 +402,14 @@ class OTBNSim:
         # Zero INSN_CNT once if we're going to lock after wipe.
         self._delayed_insn_cnt_zero(0)
 
-        if self.state.wsrs.URND.reseed_done:
+        # When OTBN locks, the round about to start is the last one and OTBN
+        # does not wait for a URND reseed, as the entropy complex might not
+        # provide one.
+        if self.state.lock_after_wipe:
+            self.state.wipe_rounds_to_do = min(self.state.wipe_rounds_to_do,
+                                               self.state.wipe_rounds_done + 1)
+
+        if self.state.wsrs.URND.reseed_done or self.state.lock_after_wipe:
             # Reflect wiping in STATUS register if it has not been updated yet.
             if ((self.state.ext_regs.read('STATUS', True) not in
                  [Status.BUSY_SEC_WIPE_INT, Status.LOCKED])):
@@ -414,6 +417,10 @@ class OTBNSim:
                                           Status.BUSY_SEC_WIPE_INT, True)
 
             self.state.set_fsm_state(FsmState.WIPING)
+            # After an execution, the RTL already started wiping this cycle.
+            if self.state.old_state == FsmState.EXEC:
+                self.state.wipe_cycles -= 1
+            self.state.wipe_cycles -= self.state.wipe_head_start
 
         return (None, self._on_stall(verbose, fetch_next=False))
 
@@ -433,8 +440,7 @@ class OTBNSim:
             # MAI's cnt bits captured in on_sec_wipe_zero_step() match in_cnt_load_val_q.
             self.state.wsrs.URND.step()
 
-        is_good = not self.state.lock_after_wipe
-        locking = self.state.rma_req == LcTx.ON or not is_good
+        was_locking = self.state.lock_after_wipe
 
         # If there is an RMA request, ensure lock_after_wipe is set (since
         # we're going to lock when we're done)
@@ -446,6 +452,16 @@ class OTBNSim:
         # this end, turn this into a "wipe because something bad happended".
         if self.state.pending_halt:
             self.state.lock_after_wipe = True
+
+        locking = self.state.lock_after_wipe
+
+        # When OTBN locks, the round that is running is the last one, unless
+        # the decision to start another round has already been made.
+        if self.state.lock_after_wipe and self.state.wipe_cycles >= 3:
+            self.state.wipe_rounds_to_do = min(self.state.wipe_rounds_to_do,
+                                               self.state.wipe_rounds_done + 1)
+        elif locking and not was_locking:
+            self.state.wipe_head_start = min(self.state.wipe_cycles + 1, 2)
 
         # Zero INSN_CNT once if we're going to lock after wipe.
         # The exact cycle when the zeroing happens depends on when we decide
@@ -611,6 +627,7 @@ class OTBNSim:
         request that can complete. If not, we should immediately jump to the
         locked state.
         '''
+        reseed_pending = not self.state.wsrs.URND.reseed_done
         self.state.urnd_completed()
         # There should only be a URND response if one of the following is true:
         #
@@ -620,14 +637,19 @@ class OTBNSim:
         #  2. We are in the middle of a secure wipe round and are waiting for
         #     the seed to run the second round.
         #
+        #  3. OTBN locked while waiting for a seed and started the secure wipe
+        #     without it.
+        #
         # If we get a response at another time, we should treat it as
         # "unsolicited" and lock immediately.
         #
-        # To distinguish (3) from "a URND ack appeared when we were in the
+        # To distinguish (2) from "a URND ack appeared when we were in the
         # middle of the actual wipe operation", we can check the wipe_cycles
         # counter. This will be zero when the first round wipe operation is
         # done and we are waiting for the second round seed.
 
         cur_state = self.state.get_fsm_state()
+        if cur_state == FsmState.WIPING and reseed_pending:
+            return
         if cur_state not in [FsmState.PRE_EXEC, FsmState.PRE_WIPE]:
             self.lock_immediately()
