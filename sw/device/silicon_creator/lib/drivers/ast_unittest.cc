@@ -765,10 +765,11 @@ TEST_F(AstSeqTest, CsrWriteShadowed) {
   {
     testing::InSequence seq;
     ExpectValidMask(0);
+    // The read-back registers the committed value with sec_mmio.
     for (uint32_t addr : {0x34, 0x38}) {
       EXPECT_ABS_READ32(kBase1 + addr, 0);
       EXPECT_ABS_WRITE32_SHADOWED(kBase1 + addr, 0x1);
-      EXPECT_ABS_READ32(kBase1 + addr, 0x1);
+      EXPECT_SEC_READ32(kBase1 + addr, 0x1);
     }
     EXPECT_EQ(Run(ops), kErrorOk);
   }
@@ -778,7 +779,7 @@ TEST_F(AstSeqTest, CsrWriteShadowed) {
     ExpectValidMask(0);
     EXPECT_ABS_READ32(kBase1 + 0x34, 0);
     EXPECT_ABS_WRITE32_SHADOWED(kBase1 + 0x34, 0x1);
-    EXPECT_ABS_READ32(kBase1 + 0x34, 0);
+    EXPECT_SEC_READ32(kBase1 + 0x34, 0);
     EXPECT_EQ(Run(ops), kErrorAstSeqCheck);
   }
 }

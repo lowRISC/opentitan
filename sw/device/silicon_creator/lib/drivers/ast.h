@@ -181,7 +181,7 @@ typedef struct ast_seq_op {
  *   poll timeout ends.
  * - `AST_SEQ_OP_CSR_READ`: read a CSR of the window and compare it.
  * - `AST_SEQ_OP_CSR_WRITE_SHADOWED`: write a shadowed CSR of the window twice
- *   and compare the committed value.
+ *   and compare the committed value, which is also registered with sec_mmio.
  * - `AST_SEQ_OP_REPEAT`: run the ops that follow it several times, with
  *   their addresses and OTP bit positions moved in each repetition. Repeat
  *   ops do not nest.

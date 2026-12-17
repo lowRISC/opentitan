@@ -522,8 +522,16 @@ static rom_error_t ast_seq_step(const ast_seq_op_t *op, const uint32_t *bases,
       // a known phase. The read-back below shows that the value was committed.
       OT_DISCARD(abs_mmio_read32(base + addr));
       abs_mmio_write32_shadowed(base + addr, value);
+      // The read-back also registers the register with sec_mmio, so that
+      // `sec_mmio_check_values()` checks it later in the ROM and in ROM_EXT,
+      // for example that the blocks are still under hardware control.
+      // `sec_mmio_read32()` counts no write, so the sec_mmio write count does
+      // not depend on OTP. This needs the register to keep the committed
+      // value and to have no hardware-written field.
+      got = sec_mmio_read32(base + addr);
+    } else {
+      got = abs_mmio_read32(base + addr);
     }
-    got = abs_mmio_read32(base + addr);
   } else {
     bool write = kind <= AST_SEQ_OP_BRIDGE_WRITE;
     uint32_t ctrl =

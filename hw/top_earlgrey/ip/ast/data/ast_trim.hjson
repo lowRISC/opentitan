@@ -153,9 +153,11 @@
   //   op:          bridge_write, bridge_write_random, bridge_expect,
   //                bridge_poll (through the bridge of the window), csr_expect
   //                or csr_write_shadowed (a CSR of the window itself, read
-  //                back after the write). bridge_write_random writes a new
-  //                value from rnd_uint32() to each register and takes no
-  //                `value` or `otp`.
+  //                back after the write and registered with sec_mmio, so it
+  //                must keep the written value and have no hardware-written
+  //                field). bridge_write_random writes a new value from
+  //                rnd_uint32() to each register and takes no `value` or
+  //                `otp`.
   //   window:      index in `windows`.
   //   addr:        register address behind the bridge, or CSR offset.
   //   count:       number of registers, `addr_stride` bytes apart (default 1,
