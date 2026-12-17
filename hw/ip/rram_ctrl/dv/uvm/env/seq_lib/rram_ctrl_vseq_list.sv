@@ -19,3 +19,4 @@
 `include "rram_ctrl_base_vseq.sv"
 `include "rram_ctrl_common_vseq.sv"
 `include "rram_ctrl_smoke_vseq.sv"
+`include "rram_ctrl_uncorr_double_read_vseq.sv"

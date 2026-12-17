@@ -175,8 +175,9 @@ module rram_phy_rd
     assign buf_verified[i] = rd_buf[i].attr == Verified;
     assign buf_wip[i]      = rd_buf[i].attr == Alloc;
 
-    // If a buffer contains an error, it is considered invalid
-    assign buf_invalid[i] = (rd_buf[i].attr == Invalid) | rd_buf[i].err;
+    // A buffer with an error stays allocated until its shadow read verifies it, as any valid
+    // buffer: a queued read and the shadow read can still depend on it.
+    assign buf_invalid[i] = rd_buf[i].attr == Invalid;
   end
 
   assign buf_invalid_alloc[0] = buf_invalid[0];
