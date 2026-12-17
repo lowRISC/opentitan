@@ -37,7 +37,7 @@ module otp_ctrl
   parameter digest_iv_t RndCnstDigestIV1 = '0,
   parameter digest_iv_t RndCnstDigestIV2 = '0,
   parameter digest_iv_t RndCnstDigestIV3 = '0,
-  parameter logic [18047:0] RndCnstPartInvDefault = '0,
+  parameter logic [18239:0] RndCnstPartInvDefault = '0,
   parameter lfsr_seed_t RndCnstLfsrSeed = RndCnstLfsrSeedDefault,
   parameter lfsr_perm_t RndCnstLfsrPerm = RndCnstLfsrPermDefault,
   parameter scrmbl_key_init_t RndCnstScrmblKeyInit = RndCnstScrmblKeyInitDefault
@@ -1219,6 +1219,15 @@ end
   /////////////////////////
 
   logic [$bits(RndCnstPartInvDefault)/8-1:0][7:0] part_buf_data;
+
+  // Unallocated space in front of the ROT_CREATOR_AUTH_STATE partition.
+  assign part_buf_data[1631:1624] = '0;
+
+  // Unallocated space in front of the HW_CFG0 partition.
+  assign part_buf_data[1679:1672] = '0;
+
+  // Unallocated space in front of the HW_CFG1 partition.
+  assign part_buf_data[1759:1752] = '0;
 
   for (genvar k = 0; k < NumPart; k ++) begin : gen_partitions
     ////////////////////////////////////////////////////////////////////////////////////////////////

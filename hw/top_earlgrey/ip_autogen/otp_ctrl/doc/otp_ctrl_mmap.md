@@ -96,39 +96,39 @@ It has been generated with ./util/topgen.py -t hw/top_earlgrey/data/top_earlgrey
 |         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG3                  |     0x62C      |     4      |
 |         |                           |            |              |      32bit       |                ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH                |     0x630      |     32     |
 |         |                           |            |              |      64bit       | [ROT_CREATOR_AUTH_CODESIGN_DIGEST](#Reg_rot_creator_auth_codesign_digest_0) |     0x650      |     8      |
-|    4    |  ROT_CREATOR_AUTH_STATE   |     40     |      no      |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY0                      |     0x658      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY1                      |     0x65C      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY2                      |     0x660      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY3                      |     0x664      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY0                       |     0x668      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY1                       |     0x66C      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY2                       |     0x670      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY3                       |     0x674      |     4      |
-|         |                           |            |              |      64bit       |    [ROT_CREATOR_AUTH_STATE_DIGEST](#Reg_rot_creator_auth_state_digest_0)    |     0x678      |     8      |
-|    5    |          HW_CFG0          |     72     |      no      |      32bit       |                                  DEVICE_ID                                  |     0x680      |     32     |
-|         |                           |            |              |      32bit       |                                 MANUF_STATE                                 |     0x6A0      |     32     |
-|         |                           |            |              |      64bit       |                   [HW_CFG0_DIGEST](#Reg_hw_cfg0_digest_0)                   |     0x6C0      |     8      |
-|    6    |          HW_CFG1          |     16     |      no      |      32bit       |                               EN_SRAM_IFETCH                                |     0x6C8      |     1      |
-|         |                           |            |              |      32bit       |                            DIS_RV_DM_LATE_DEBUG                             |     0x6C9      |     1      |
-|         |                           |            |              |      64bit       |                   [HW_CFG1_DIGEST](#Reg_hw_cfg1_digest_0)                   |     0x6D0      |     8      |
-|    7    |          SECRET0          |     48     |     yes      |      64bit       |                              TEST_UNLOCK_TOKEN                              |     0x6D8      |     16     |
-|         |                           |            |              |      64bit       |                               TEST_EXIT_TOKEN                               |     0x6E8      |     16     |
-|         |                           |            |              |      64bit       |                   [SECRET0_DIGEST](#Reg_secret0_digest_0)                   |     0x6F8      |     8      |
-|         |                           |            |              |      64bit       |                                 SECRET0_ZER                                 |     0x700      |     8      |
-|    8    |          SECRET1          |     96     |     yes      |      64bit       |                              NVM_ADDR_KEY_SEED                              |     0x708      |     32     |
-|         |                           |            |              |      64bit       |                              NVM_DATA_KEY_SEED                              |     0x728      |     32     |
-|         |                           |            |              |      64bit       |                             SRAM_DATA_KEY_SEED                              |     0x748      |     16     |
-|         |                           |            |              |      64bit       |                   [SECRET1_DIGEST](#Reg_secret1_digest_0)                   |     0x758      |     8      |
-|         |                           |            |              |      64bit       |                                 SECRET1_ZER                                 |     0x760      |     8      |
-|    9    |          SECRET2          |    128     |     yes      |      64bit       |                                  RMA_TOKEN                                  |     0x768      |     16     |
-|         |                           |            |              |      64bit       |                           CREATOR_ROOT_KEY_SHARE0                           |     0x778      |     48     |
-|         |                           |            |              |      64bit       |                           CREATOR_ROOT_KEY_SHARE1                           |     0x7A8      |     48     |
-|         |                           |            |              |      64bit       |                   [SECRET2_DIGEST](#Reg_secret2_digest_0)                   |     0x7D8      |     8      |
-|         |                           |            |              |      64bit       |                                 SECRET2_ZER                                 |     0x7E0      |     8      |
-|   10    |          SECRET3          |    144     |     yes      |      64bit       |                                FIELD_ENTROPY                                |     0x7E8      |     32     |
-|         |                           |            |              |      64bit       |                          SECONDARY_ROOT_KEY_SHARE0                          |     0x808      |     48     |
-|         |                           |            |              |      64bit       |                          SECONDARY_ROOT_KEY_SHARE1                          |     0x838      |     48     |
-|         |                           |            |              |      64bit       |                   [SECRET3_DIGEST](#Reg_secret3_digest_0)                   |     0x868      |     8      |
-|         |                           |            |              |      64bit       |                                 SECRET3_ZER                                 |     0x870      |     8      |
-|   11    |        LIFE_CYCLE         |     88     |      no      |      32bit       |                              LC_TRANSITION_CNT                              |     0x878      |     48     |
-|         |                           |            |              |      32bit       |                                  LC_STATE                                   |     0x8A8      |     40     |
+|    4    |  ROT_CREATOR_AUTH_STATE   |     40     |      no      |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY0                      |     0x660      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY1                      |     0x664      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY2                      |     0x668      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY3                      |     0x66C      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY0                       |     0x670      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY1                       |     0x674      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY2                       |     0x678      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY3                       |     0x67C      |     4      |
+|         |                           |            |              |      64bit       |    [ROT_CREATOR_AUTH_STATE_DIGEST](#Reg_rot_creator_auth_state_digest_0)    |     0x680      |     8      |
+|    5    |          HW_CFG0          |     72     |      no      |      32bit       |                                  DEVICE_ID                                  |     0x690      |     32     |
+|         |                           |            |              |      32bit       |                                 MANUF_STATE                                 |     0x6B0      |     32     |
+|         |                           |            |              |      64bit       |                   [HW_CFG0_DIGEST](#Reg_hw_cfg0_digest_0)                   |     0x6D0      |     8      |
+|    6    |          HW_CFG1          |     16     |      no      |      32bit       |                               EN_SRAM_IFETCH                                |     0x6E0      |     1      |
+|         |                           |            |              |      32bit       |                            DIS_RV_DM_LATE_DEBUG                             |     0x6E1      |     1      |
+|         |                           |            |              |      64bit       |                   [HW_CFG1_DIGEST](#Reg_hw_cfg1_digest_0)                   |     0x6E8      |     8      |
+|    7    |          SECRET0          |     48     |     yes      |      64bit       |                              TEST_UNLOCK_TOKEN                              |     0x6F0      |     16     |
+|         |                           |            |              |      64bit       |                               TEST_EXIT_TOKEN                               |     0x700      |     16     |
+|         |                           |            |              |      64bit       |                   [SECRET0_DIGEST](#Reg_secret0_digest_0)                   |     0x710      |     8      |
+|         |                           |            |              |      64bit       |                                 SECRET0_ZER                                 |     0x718      |     8      |
+|    8    |          SECRET1          |     96     |     yes      |      64bit       |                              NVM_ADDR_KEY_SEED                              |     0x720      |     32     |
+|         |                           |            |              |      64bit       |                              NVM_DATA_KEY_SEED                              |     0x740      |     32     |
+|         |                           |            |              |      64bit       |                             SRAM_DATA_KEY_SEED                              |     0x760      |     16     |
+|         |                           |            |              |      64bit       |                   [SECRET1_DIGEST](#Reg_secret1_digest_0)                   |     0x770      |     8      |
+|         |                           |            |              |      64bit       |                                 SECRET1_ZER                                 |     0x778      |     8      |
+|    9    |          SECRET2          |    128     |     yes      |      64bit       |                                  RMA_TOKEN                                  |     0x780      |     16     |
+|         |                           |            |              |      64bit       |                           CREATOR_ROOT_KEY_SHARE0                           |     0x790      |     48     |
+|         |                           |            |              |      64bit       |                           CREATOR_ROOT_KEY_SHARE1                           |     0x7C0      |     48     |
+|         |                           |            |              |      64bit       |                   [SECRET2_DIGEST](#Reg_secret2_digest_0)                   |     0x7F0      |     8      |
+|         |                           |            |              |      64bit       |                                 SECRET2_ZER                                 |     0x7F8      |     8      |
+|   10    |          SECRET3          |    144     |     yes      |      64bit       |                                FIELD_ENTROPY                                |     0x800      |     32     |
+|         |                           |            |              |      64bit       |                          SECONDARY_ROOT_KEY_SHARE0                          |     0x820      |     48     |
+|         |                           |            |              |      64bit       |                          SECONDARY_ROOT_KEY_SHARE1                          |     0x850      |     48     |
+|         |                           |            |              |      64bit       |                   [SECRET3_DIGEST](#Reg_secret3_digest_0)                   |     0x880      |     8      |
+|         |                           |            |              |      64bit       |                                 SECRET3_ZER                                 |     0x888      |     8      |
+|   11    |        LIFE_CYCLE         |     88     |      no      |      32bit       |                              LC_TRANSITION_CNT                              |     0x890      |     48     |
+|         |                           |            |              |      32bit       |                                  LC_STATE                                   |     0x8C0      |     40     |

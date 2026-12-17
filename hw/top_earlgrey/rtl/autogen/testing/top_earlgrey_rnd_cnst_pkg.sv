@@ -93,7 +93,7 @@ package top_earlgrey_rnd_cnst_pkg;
   };
 
   // OTP invalid partition default for buffered partitions
-  parameter logic [18047:0] RndCnstOtpCtrlPartInvDefault = {
+  parameter logic [18239:0] RndCnstOtpCtrlPartInvDefault = {
     704'({
       320'h5F9ECE1612DE6FCF215F5CC2AB60A853BE770CFD47428325B5A9D2D6492024081FE53934CAE1D79C,
       384'hA73E019FDF0F217FFD525678046C71F4B2959D9D965AF479EB2533EA295276BB9208B6F0158C37CA6B0F944AD5A2CC42
@@ -131,10 +131,16 @@ package top_earlgrey_rnd_cnst_pkg;
       8'h69,
       8'h69
     }),
+    64'({
+      64'h0 // unallocated space
+    }),
     576'({
       64'hD62FD2D6F44672C3,
       256'h49ED0676AB1F6572524428A0879D484BC73FF007467C44C76F4B377799D1370,
       256'h74213FA290F7E13E7B043E2CC06839DB175F8287DD7E95A4D3C1C4A25C32887E
+    }),
+    64'({
+      64'h0 // unallocated space
     }),
     320'({
       64'h5CE47FE5C13D03F3,
@@ -146,6 +152,9 @@ package top_earlgrey_rnd_cnst_pkg;
       32'h0,
       32'h0,
       32'h0
+    }),
+    64'({
+      64'h0 // unallocated space
     }),
     3776'({
       64'h3D290F7CD1014763,
