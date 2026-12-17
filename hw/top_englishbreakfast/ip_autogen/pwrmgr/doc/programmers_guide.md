@@ -17,8 +17,8 @@ Assume first the system has the power states described [above](theory_of_operati
    - Interrupt checks (if something became pending prior to disable)
 5. Configure low power mode configuration in [`CONTROL`](registers.md#control).
    - [`LOW_POWER_HINT`](registers.md#control--low_power_hint) must be set to trigger low power entry when the CPU sleeps.
-7. Set and poll [`CFG_CDC_SYNC`](registers.md#cfg_cdc_sync) to ensure above settings propagate across clock domains.
-8. Execute wait-for-interrupt instruction on the processing host.
+6. Set and poll [`CFG_CDC_SYNC`](registers.md#cfg_cdc_sync) to ensure above settings propagate across clock domains.
+7. Execute wait-for-interrupt instruction on the processing host.
 
 Note that entering low power mode requires that pwrmgr's `pwr_cpu_i.core_sleeping` input be at logic high long enough to be sampled.
 A wait-for-interrupt instruction does not guarantee entry into low power, since the CPU could immediately resume execution in some cases.
@@ -26,6 +26,7 @@ A wait-for-interrupt instruction does not guarantee entry into low power, since 
 ### Possible Exits
 
 Once low power is initiated, the system may exit due to several reasons.
+
 1. Graceful low power exit - This exit occurs when some source in the system gracefully wakes up the power manager.
 2. System reset request - This exit occurs when either software or a peripheral requests the pwrmgr to reset the system.
 3. [Fall through exit](theory_of_operation.md#fall-through-handling) - This exit occurs when an interrupt manages to break the wait-for-interrupt loop.
@@ -38,6 +39,7 @@ In addition, a CPU's sleeping signal that is too short for the power manager to 
 In such cases, there will be no bits set in [`WAKE_INFO`](registers.md#wake_info), and no side effects of pwrmgr entering low power mode will trigger.
 
 To check the exit condition, software can follow these steps:
+
 1. Clear low power hint in [`CONTROL`](registers.md#control) and poll until it becomes cleared.
 <!-- As of this writing, the CONTROL REGWEN locks out writes to CONTROL once pwrmgr receives the trigger to enable low power mode.
      pwrmgr enables writes again upon exiting low power mode.
@@ -56,8 +58,9 @@ One is exiting from deep sleep, and the other is exiting from normal sleep.
 When exiting from deep sleep, the system begins execution in ROM.
 
 1. Complete normal preparation steps.
-2. Check reset cause in [rstmgr](../../rstmgr/README.md)
+2. Check the reset cause in the reset manager's [`RESET_INFO`](../../rstmgr/doc/registers.md#reset_info).
 3. Re-enable modules that have powered down.
+   - The clock and reset managers' primary partitions are reset in a deep sleep, see their [Deep Sleep](../../clkmgr/doc/programmers_guide.md#deep-sleep) [sections](../../rstmgr/doc/programmers_guide.md#deep-sleep).
 4. Disable wakeup recording through [`WAKE_INFO_CAPTURE_DIS`](registers.md#wake_info_capture_dis).
 5. Check which source woke up the system through [`WAKE_INFO`](registers.md#wake_info).
 6. Take appropriate steps to handle the wake and resume normal operation.
@@ -74,8 +77,6 @@ Since in these scenarios the system was not reset, software continues executing 
 4. Disable wakeup sources and stop recording.
 5. Re-enable interrupts for normal operation and wakeup handling.
 6. Once wake is handled, clear the wake indication in [`WAKE_INFO`](registers.md#wake_info).
-
-For an in-depth discussion, please see [power management programmers model](https://docs.google.com/document/d/1w86rmvylJgZVmmQ6Q1YBcCp2VFctkQT3zJ408SJMLPE/edit?usp=sharing) for additional details.
 
 ## Device Interface Functions (DIFs)
 
