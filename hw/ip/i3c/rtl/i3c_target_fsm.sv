@@ -744,7 +744,7 @@ module i3c_target_fsm
           reg_state[TargCR_Status][TargStat_HasDEFB] <= 1'b0;
         end
         TargCR_DEFB: reg_state[TargCR_Status][TargStat_HasDEFB] <= 1'b1;
-        // Some CCCs need to know whether the addresses is a Group or an individual Target.
+        // Some CCCs need to know whether the address is a Group or an individual Target.
         TargCR_Targets: reg_state[TargCR_Status][TargStat_IsGroup] <= trx_rxd_i.is_group;
         default: begin end
       endcase

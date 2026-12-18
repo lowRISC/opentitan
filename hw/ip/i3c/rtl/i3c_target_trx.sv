@@ -108,10 +108,15 @@ module i3c_target_trx
   // line directly.
   localparam bit UseTokens = 1'b1;
 
-  logic start_det, stop_det;
+  // SDR signaling events.
+  logic rep_start_det;  // Sr
+  logic start_det;      // S
+  logic stop_det;       // P
 
-  // Track whether we are currently in HDR-DDR mode.
+  // Track whether we are currently in HDR-DDR mode; SDR signaling events must be ignored...
   logic ddr_mode;
+  // ... and we must also avoid responding to our own SDA output traffic.
+  logic sda_driven;
 
   // SDR sto(P) detection.
   always_ff @(posedge sda0_clk_i or negedge rst_ni) begin
@@ -137,14 +142,13 @@ module i3c_target_trx
   end
 
   // SDR (S)tart and Repeated Start detection.
-  logic rep_start_det;
   always_ff @(posedge sda0_clk_ni or negedge rst_ni) begin
     if (!rst_ni) begin
       start_det     <= 1'b0;
       rep_start_det <= 1'b0;
     end else if (!ddr_mode) begin
-      start_det     <= scl_i & !rep_start_pre;
-      rep_start_det <= scl_i &  rep_start_pre;
+      start_det     <= scl_i & !rep_start_pre & !sda_driven;
+      rep_start_det <= scl_i &  rep_start_pre & !sda_driven;
     end
   end
   // The Target core needs informing of Repeated Starts too.
@@ -1153,14 +1157,12 @@ module i3c_target_trx
     end
   end
 
-  // Detection of conflict on the SDA line; this detects arbitration loss or a driver conflict with
-  // the Active Controller.
-  logic sda_driven;
-  if (DrvSeparatedEn) begin : gen_sda_driven_sep_drv
-    assign sda_driven = (bus_drv_o.sda_pp_en | bus_drv_o.sda_od_en);
-  end else begin : gen_sda_driven_vod_drv
-    assign sda_driven = bus_drv_o.sda_en;
-  end
+  // Are we trying to drive SDA ourselves?
+  // Note: this is our internal knowledge of whether we are driving onto SDA, not whether the
+  //       external output driver is enabled; for Virtual Open Drain signaling, the output driver
+  //       itself is disabled for Open Drain '1'.
+  assign sda_driven = scl_i ? (sda_pp_en_pq | sda_od_en_pq) : (sda_pp_en_nq | sda_od_en_nq);
+
   assign sda_diff = &{sda_driven, sda_i != bus_drv_o.sda[0]};
 
   // -------------------------------- Response to Target core --------------------------------------
