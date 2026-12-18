@@ -277,7 +277,8 @@ class otbn_common_vseq extends otbn_base_vseq;
       begin
         err_bits_reg_t err_bits = '{bad_internal_state: 1'b1, default: 1'b0};
         `uvm_info(`gfn, "injecting fsm error into ISS", UVM_HIGH)
-        if (!uvm_re_match("*u_otbn_start_stop_control*", if_proxy.path)) begin
+        if (!uvm_re_match("*u_otbn_start_stop_control*", if_proxy.path) ||
+            !uvm_re_match("*u_otbn_op_ctrl*", if_proxy.path)) begin
           cfg.model_agent_cfg.vif.lock_immediately(err_bits);
         end else begin
           cfg.model_agent_cfg.vif.send_err_escalation(err_bits);

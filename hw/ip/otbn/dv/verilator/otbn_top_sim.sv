@@ -192,6 +192,7 @@ module otbn_top_sim (
 
   assign u_otbn_core.i_otbn_trace_if.scramble_state_err_i = '0;
   assign u_otbn_core.i_otbn_trace_if.missed_gnt_i = '0;
+  assign u_otbn_core.i_otbn_trace_if.op_ctrl_bad_int_i = '0;
 
   // Convert from core_err_bits_t to err_bits_t
   assign otbn_err_bits = '{

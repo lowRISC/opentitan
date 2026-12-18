@@ -617,6 +617,7 @@ interface otbn_trace_if
   predec_err_t predec_err_i, predec_err_d, predec_err_q;
   start_stop_bad_int_t start_stop_bad_int_i, start_stop_bad_int_d, start_stop_bad_int_q;
   controller_bad_int_t controller_bad_int_i, controller_bad_int_d, controller_bad_int_q;
+  op_ctrl_bad_int_t op_ctrl_bad_int_i, op_ctrl_bad_int_d, op_ctrl_bad_int_q;
   missed_gnt_t missed_gnt_i, missed_gnt_d, missed_gnt_q;
   logic scramble_state_err_i, scramble_state_err_d, scramble_state_err_q;
   logic urnd_all_zero_d, urnd_all_zero_q;
@@ -630,6 +631,7 @@ interface otbn_trace_if
   assign insn_addr_err_d = (locking_o) ? '0 : (insn_addr_err_q | insn_addr_err);
   assign start_stop_bad_int_d = (locking_o) ? '0 : (start_stop_bad_int_q | start_stop_bad_int_i);
   assign controller_bad_int_d = (locking_o) ? '0 : (controller_bad_int_q | controller_bad_int_i);
+  assign op_ctrl_bad_int_d = (locking_o) ? '0 : (op_ctrl_bad_int_q | op_ctrl_bad_int_i);
   assign scramble_state_err_d = (locking_o) ? '0 : (scramble_state_err_q | scramble_state_err_i);
   assign rf_base_spurious_we_err_d = (locking_o) ? '0 :
    (rf_base_spurious_we_err_q | rf_base_spurious_we_err);
@@ -644,6 +646,7 @@ interface otbn_trace_if
       insn_addr_err_q <= '0;
       start_stop_bad_int_q <= '0;
       controller_bad_int_q <= '0;
+      op_ctrl_bad_int_q <= '0;
       scramble_state_err_q <= '0;
       rf_bignum_spurious_we_err_q <= '0;
       rf_base_spurious_we_err_q <= '0;
@@ -655,6 +658,7 @@ interface otbn_trace_if
       scramble_state_err_q <= scramble_state_err_d;
       start_stop_bad_int_q <= start_stop_bad_int_d;
       controller_bad_int_q <= controller_bad_int_d;
+      op_ctrl_bad_int_q <= op_ctrl_bad_int_d;
       rf_base_spurious_we_err_q <= rf_base_spurious_we_err_d;
       rf_bignum_spurious_we_err_q <= rf_bignum_spurious_we_err_d;
     end
