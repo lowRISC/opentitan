@@ -4,52 +4,102 @@
 #
 # Design constraints for the Earlgrey 2 ASIC (chip_earlgrey_asic)
 #
+# Sets the parameters of the constraint set to the OpenTitan defaults and reads its files, in
+# this order:
+# - earlgrey_asic_config.sdc:     Defines paths and global parameters, sources util.tcl
+# - earlgrey_asic_clocks.sdc:     All clock definitions
+# - earlgrey_asic_spi.sdc:        SPI specific top level constraints
+# - earlgrey_asic_i3c.sdc:        I3C specific top level constraints
+# - earlgrey_asic_cdc.sdc:        CDC related constraints
+# - earlgrey_asic_io.sdc:         IO drive/load constraints
+# - earlgrey_asic_exceptions.sdc: Case analysis for quasi-static signals, false paths, etc.
+#
+# earlgrey_asic_config.sdc lists all parameters. Each parameter below is only a default: a value
+# set before this file, e.g. by the technology setup of the flow, is kept. Technology specific
+# constraints that only add to these (e.g. FOUNDRY_CONSTRAINT of the OpenTitan flows) are read
+# after this file. A flow that has to add constraints between the files, e.g. clocks that join the
+# clock groups of earlgrey_asic_cdc.sdc, must read the files directly instead of through this one.
+#
 # Note that we do not fix hold timing in this flow.
+
+puts "Applying constraints for chip_earlgrey_asic"
 
 #########
 # Tools #
 #########
 
-# Set default value for variables that are not predefined.
+# Several constraints differ per Synopsys tool. Other tools take the generic branches.
 if {! [info exists synopsys_program_name]} {
-    set synopsys_program_name ""
+  set synopsys_program_name ""
 }
 
 ##########
 # Clocks #
 ##########
 
-if { $synopsys_program_name eq "pt_shell" } {
-set SETUP_CLOCK_UNCERTAINTY 0.05
-} else {
-set SETUP_CLOCK_UNCERTAINTY 0.5
+if {! [info exists SETUP_CLOCK_UNCERTAINTY]} {
+  if {${synopsys_program_name} eq "pt_shell"} {
+    set SETUP_CLOCK_UNCERTAINTY 0.05
+  } else {
+    set SETUP_CLOCK_UNCERTAINTY 0.5
+  }
+}
+
+# Target periods in ns. The clocks of earlgrey_asic_clocks.sdc are overconstrained by
+# MAIN_TCK_FACTOR (MAIN_CLK) and CLK_PERIOD_FACTOR (the others), see earlgrey_asic_config.sdc:
+# - MAIN 100 MHz, USB 48 MHz, IO 96 MHz, AON 200 kHz, JTAG 30 MHz
+# The SPI device periods are used as they are, already overconstrained:
+# - 50 MHz with full-cycle sampling (target 48 MHz), 25 MHz with half-cycle sampling (target
+#   24 MHz), passthrough 25 MHz (slow) and 40 MHz (fast)
+# - SYSRST_MAXDELAY: maximum delay of the sysrst_ctrl paths between pads
+foreach {CHIP_SDC_PARAM CHIP_SDC_VALUE} {
+  MAIN_TCK_TARGET_PERIOD 10.0
+  USB_TCK_TARGET_PERIOD  20.8
+  IO_TCK_TARGET_PERIOD   10.416
+  AON_TCK_TARGET_PERIOD  5000.0
+  JTAG_TCK_TARGET_PERIOD 33.3
+  SPI_DEV_TCK            20.0
+  SPI_DEV_HC_TCK         40.0
+  SPI_DEV_SLOW_PASS_TCK  40.0
+  SPI_DEV_FAST_PASS_TCK  25.0
+  SYSRST_MAXDELAY        70.0
+} {
+  if {! [info exists ${CHIP_SDC_PARAM}]} {
+    set ${CHIP_SDC_PARAM} ${CHIP_SDC_VALUE}
+  }
 }
 
 #########
 # Files #
 #########
 
-# Directory of the constraint files, unless set before this file. Checked for in this order:
-# - sdc/ below the working directory, so a flow that copies the SDCs into a build directory
-#   stays reproducible
-# - sdc/ in the pwd of this file: `info script` is set if the file is sourced.
-#   Alternatively, the dvsim flow passes the path of this top level sdc through the CONSTRAINT
-#   env var (`read_sdc` does not set `info script`).
-# - Last, the working directory itself.
+# Determine the directory of the constraint files (CHIP_SDC_DIR), unless set before this file.
+# The first of the directories below which holds earlgrey_asic_config.sdc "wins".
+# Each base directory is tried with sdc/ below it first, then on its own (to support flows
+# that make a flat sdc copy).
+# The base directories are, in this order:
+# - The directory of this file, if it got sourced. `read_sdc` does not set `info script`.
+# - The directory of each file in CONSTRAINT, the Tcl variable of the dvsim CDC and RDC
+#   flows. These flows load the constraints with `read_sdc`.
+# - The working directory.
+# All other scripts are looked up relative to CHIP_SDC_DIR, see earlgrey_asic_config.sdc.
 if {! [info exists CHIP_SDC_DIR]} {
-  set CHIP_SDC_DIR_CANDIDATES [list [file join [pwd] sdc]]
+  set CHIP_SDC_BASES {}
   if {[info script] ne ""} {
-    lappend CHIP_SDC_DIR_CANDIDATES \
-        [file join [file dirname [file normalize [info script]]] sdc]
+    lappend CHIP_SDC_BASES [file dirname [file normalize [info script]]]
   }
   if {[info exists CONSTRAINT]} {
     foreach CHIP_SDC_FILE ${CONSTRAINT} {
-      lappend CHIP_SDC_DIR_CANDIDATES \
-          [file join [file dirname [file normalize ${CHIP_SDC_FILE}]] sdc]
+      lappend CHIP_SDC_BASES [file dirname [file normalize ${CHIP_SDC_FILE}]]
     }
   }
-  lappend CHIP_SDC_DIR_CANDIDATES [pwd]
-  # Go through each candidate directory and check for the config part of the sdc set.
+  lappend CHIP_SDC_BASES [pwd]
+
+  set CHIP_SDC_DIR_CANDIDATES {}
+  # For each BASE_DIR, add BASE_DIR plus BASE_DIR/sdc to candidate lists
+  foreach CHIP_SDC_BASE ${CHIP_SDC_BASES} {
+    lappend CHIP_SDC_DIR_CANDIDATES [file join ${CHIP_SDC_BASE} sdc] ${CHIP_SDC_BASE}
+  }
   foreach CHIP_SDC_DIR_CANDIDATE ${CHIP_SDC_DIR_CANDIDATES} {
     if {[file exists [file join ${CHIP_SDC_DIR_CANDIDATE} earlgrey_asic_config.sdc]]} {
       set CHIP_SDC_DIR [file normalize ${CHIP_SDC_DIR_CANDIDATE}]
