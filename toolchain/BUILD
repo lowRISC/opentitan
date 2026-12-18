@@ -231,12 +231,13 @@ cc_action_type(
     action_name = OT_ACTION_OBJDUMP,
 )
 
+# This is just for me. Do not put this in the final PR.
 DISASSEMBLE_ARGS = [
     "-wx",
-    "--disassemble",
-    "--line-numbers",
+    "--disassemble-all",
+    #"--line-numbers",
     "--disassemble-zeroes",
-    "--source",
+    #"--source",
 ]
 
 cc_args(

@@ -11,6 +11,9 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
+#if defined(__CHERIOT__)
+#include "sw/device/lib/base/cheri.h""
+#endif  // defined(__CHERIOT__)
 
 #ifdef __cplusplus
 // The <type_traits> header is required for the C++-only `SignConverter` class.
@@ -18,7 +21,7 @@
 extern "C++" {
 #include <type_traits>
 }
-#endif
+#endif  // __cplusplus
 
 /**
  * An unsigned integer as wide as an address, and its signed counterpart.
@@ -31,9 +34,34 @@ extern "C++" {
 typedef __PTRADDR_TYPE__ ot_word_t;
 #else
 typedef uintptr_t ot_word_t;
-#endif
+#endif  // defined(__CHERI_PURE_CAPABILITY)
 typedef ptrdiff_t ot_sword_t;
-#endif
+
+/**
+ * Convert the integer address `addr` into a valid pointer of type `type`.
+ *
+ * In CHERIoT mode, this derives a capability pointing to `addr` from
+ * `_infinite_memory_cap`, which the crt initialises with the root/infinite
+ * memory capability.
+ *
+ * In RV32 this is just a regular cast.
+ */
+#if defined(__CHERIOT__)
+
+extern void *_infinite_memory_cap;
+
+#define OT_ADDR_TO_PTR(type, addr) \
+  ((type)__builtin_cheri_address_set(_infinite_memory_cap, (ot_word_t)(addr)))
+#else
+#define OT_ADDR_TO_PTR(type, addr) ((type)(uintptr_t)(addr))
+#endif  // defined(__CHERIOT__)
+
+/**
+ * Returns the address of the pointer `ptr` as an `ot_word_t`.
+ */
+#define OT_PTR_TO_ADDR(ptr) ((ot_word_t)(ptr))
+
+#endif  // !defined(__ASSEMBLER__)
 
 /**
  * @file

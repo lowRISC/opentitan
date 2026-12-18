@@ -191,6 +191,15 @@ void *OT_PREFIX_IF_NOT_RV32(memchr)(const void *ptr, int value, size_t len) {
   const unsigned char *ptr8 = (const unsigned char *)ptr;
   const uint8_t value8 = (uint8_t)value;
 
+#if defined(__CHERIOT__)
+  // TODO this is a hack
+  size_t avail =
+      __builtin_cheri_length_get(ptr) - __builtin_cheri_offset_get(ptr);
+  if (len > avail) {
+    len = avail;
+  }
+#endif  // defined(__CHERIOT__)
+
   size_t body_offset, tail_offset;
   compute_alignment(ptr, NULL, len, &body_offset, &tail_offset);
   size_t i = 0;

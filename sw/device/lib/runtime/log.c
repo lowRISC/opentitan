@@ -17,8 +17,12 @@
  * The assertion below helps prevent inadvertant changes to the struct.
  * Please see the description of log_fields_t in log.h for more details.
  */
+#if !defined(__CHERIOT__)
+// TODO: CHERIoT stub. The pointers in `log_fields_t` are capabilities there,
+// and DV logging is disabled (see `LOG` in log.h).
 static_assert(sizeof(log_fields_t) == 20,
               "log_fields_t must always be 20 bytes.");
+#endif  // !defined(__CHERIOT__)
 
 /**
  * Converts a severity to a static string.
@@ -85,7 +89,7 @@ void base_log_internal_core(const log_fields_t *log, ...) {
 void base_log_internal_dv(const log_fields_t *log, uint32_t nargs, ...) {
   mmio_region_t log_device =
       mmio_region_from_addr(device_log_bypass_uart_address());
-  mmio_region_write32(log_device, 0x0, (uintptr_t)log);
+  mmio_region_write32(log_device, 0x0, (uint32_t)OT_PTR_TO_ADDR(log));
 
   va_list args;
   va_start(args, nargs);

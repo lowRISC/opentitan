@@ -15,7 +15,31 @@ static const uint8_t kSendData[] = "Smoke test!";
 OTTF_DEFINE_TEST_CONFIG(.enable_concurrency = false,
                         .console.test_may_clobber = true, );
 
+#ifdef __CHERIOT__
+/**
+ * More than 4 KiB of globals, so that some accesses fall outside the +/-2 KiB
+ * range of `cgp` and the linker must load their capabilities from the
+ * captable in the `.got` section (see `cheriot/ottf_common.ld`).
+ */
+static volatile uint32_t far_buffer[2048];
+static volatile uint32_t far_value = 0xa5a5a5a5;
+
+static void check_far_globals(void) {
+  for (size_t i = 0; i < sizeof(far_buffer) / sizeof(far_buffer[0]); ++i) {
+    far_buffer[i] = (uint32_t)i ^ 0x5a5a5a5a;
+  }
+  CHECK(far_buffer[0] == 0x5a5a5a5a);
+  CHECK(far_buffer[1024] == (1024 ^ 0x5a5a5a5a));
+  CHECK(far_buffer[2047] == (2047 ^ 0x5a5a5a5a));
+  CHECK(far_value == 0xa5a5a5a5);
+}
+#endif  // __CHERIOT__
+
 bool test_main(void) {
+#ifdef __CHERIOT__
+  check_far_globals();
+#endif  // __CHERIOT__
+
   dif_uart_t uart;
   CHECK_DIF_OK(dif_uart_init_from_dt(kDtUart0, &uart));
   CHECK(kUartBaudrate <= UINT32_MAX, "kUartBaudrate must fit in uint32_t");
