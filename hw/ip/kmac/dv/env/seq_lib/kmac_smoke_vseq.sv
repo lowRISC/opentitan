@@ -158,6 +158,10 @@ class kmac_smoke_vseq extends kmac_base_vseq;
         provide_sw_entropy();
       end
 
+      if (kmac_en) begin
+        wait_entropy_ready();
+      end
+
       // Only send a KMAC_APP request when in KMAC mode
       if (en_app) begin
         // Handle an injected error while the app operation is still running, or let it finish
