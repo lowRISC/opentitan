@@ -505,11 +505,12 @@ package keymgr_dpe_pkg;
   // perm_data
   function automatic logic[RandWidth-1:0] perm_data (logic [RandWidth-1:0] data,
     rand_perm_t perm_sel);
+    logic [RandWidth-1:0] perm;
 
     for (int k = 0; k < RandWidth; k++) begin : gen_data_loop
-      perm_data[k] = data[perm_sel[k]];
+      perm[k] = data[perm_sel[k]];
     end
-
+    return perm;
   endfunction
 
   // Truncate each share of an internal key to the lower `MinSharedDigestWidth` bits
