@@ -867,12 +867,12 @@
     { multireg: {
       name: "EXP_IMEM_DIGEST",
       desc: '''
-        Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.
+        Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.
 
-        If keymgr provides a sensitive key at the start of execution and !!EXP_IMEM_DIGEST_SKIP is not kMultiBitBool4True, OTBN computes the SHA3-256 hash of the first !!EXP_IMEM_DIGEST_LEN words of IMEM using KMAC and compares the result against this digest.
+        If keymgr provides a sensitive key at the start of execution and !!EXP_IMEM_DIGEST_SKIP is not kMultiBitBool4True, OTBN computes the SHA3-384 hash of the first !!EXP_IMEM_DIGEST_LEN words of IMEM using KMAC and compares the result against this digest.
         !!EXP_IMEM_DIGEST_0 holds digest bytes 0 to 3 with byte 0 in bits 7:0, !!EXP_IMEM_DIGEST_1 holds bytes 4 to 7, and so on.
       '''
-      count: "8",
+      count: "12",
       cname: "EXP_IMEM_DIGEST",
       swaccess: "rw",
       hwaccess: "hro",

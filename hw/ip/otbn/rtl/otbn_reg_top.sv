@@ -57,9 +57,9 @@ module otbn_reg_top (
 
   // also check for spurious write enables
   logic reg_we_err;
-  logic [25:0] reg_we_check;
+  logic [29:0] reg_we_check;
   prim_reg_we_check #(
-    .OneHotWidth(26)
+    .OneHotWidth(30)
   ) u_prim_reg_we_check (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -276,6 +276,18 @@ module otbn_reg_top (
   logic exp_imem_digest_7_we;
   logic [31:0] exp_imem_digest_7_qs;
   logic [31:0] exp_imem_digest_7_wd;
+  logic exp_imem_digest_8_we;
+  logic [31:0] exp_imem_digest_8_qs;
+  logic [31:0] exp_imem_digest_8_wd;
+  logic exp_imem_digest_9_we;
+  logic [31:0] exp_imem_digest_9_qs;
+  logic [31:0] exp_imem_digest_9_wd;
+  logic exp_imem_digest_10_we;
+  logic [31:0] exp_imem_digest_10_qs;
+  logic [31:0] exp_imem_digest_10_wd;
+  logic exp_imem_digest_11_we;
+  logic [31:0] exp_imem_digest_11_qs;
+  logic [31:0] exp_imem_digest_11_wd;
   logic exp_imem_digest_len_we;
   logic [12:0] exp_imem_digest_len_qs;
   logic [12:0] exp_imem_digest_len_wd;
@@ -1380,6 +1392,138 @@ module otbn_reg_top (
   );
 
 
+  // Subregister 8 of Multireg exp_imem_digest
+  // R[exp_imem_digest_8]: V(False)
+  // Create REGWEN-gated WE signal
+  logic exp_imem_digest_8_gated_we;
+  assign exp_imem_digest_8_gated_we = exp_imem_digest_8_we & exp_imem_digest_regwen_qs;
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h0),
+    .Mubi    (1'b0)
+  ) u_exp_imem_digest_8 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (exp_imem_digest_8_gated_we),
+    .wd     (exp_imem_digest_8_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.exp_imem_digest[8].q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (exp_imem_digest_8_qs)
+  );
+
+
+  // Subregister 9 of Multireg exp_imem_digest
+  // R[exp_imem_digest_9]: V(False)
+  // Create REGWEN-gated WE signal
+  logic exp_imem_digest_9_gated_we;
+  assign exp_imem_digest_9_gated_we = exp_imem_digest_9_we & exp_imem_digest_regwen_qs;
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h0),
+    .Mubi    (1'b0)
+  ) u_exp_imem_digest_9 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (exp_imem_digest_9_gated_we),
+    .wd     (exp_imem_digest_9_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.exp_imem_digest[9].q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (exp_imem_digest_9_qs)
+  );
+
+
+  // Subregister 10 of Multireg exp_imem_digest
+  // R[exp_imem_digest_10]: V(False)
+  // Create REGWEN-gated WE signal
+  logic exp_imem_digest_10_gated_we;
+  assign exp_imem_digest_10_gated_we = exp_imem_digest_10_we & exp_imem_digest_regwen_qs;
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h0),
+    .Mubi    (1'b0)
+  ) u_exp_imem_digest_10 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (exp_imem_digest_10_gated_we),
+    .wd     (exp_imem_digest_10_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.exp_imem_digest[10].q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (exp_imem_digest_10_qs)
+  );
+
+
+  // Subregister 11 of Multireg exp_imem_digest
+  // R[exp_imem_digest_11]: V(False)
+  // Create REGWEN-gated WE signal
+  logic exp_imem_digest_11_gated_we;
+  assign exp_imem_digest_11_gated_we = exp_imem_digest_11_we & exp_imem_digest_regwen_qs;
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h0),
+    .Mubi    (1'b0)
+  ) u_exp_imem_digest_11 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (exp_imem_digest_11_gated_we),
+    .wd     (exp_imem_digest_11_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.exp_imem_digest[11].q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (exp_imem_digest_11_qs)
+  );
+
+
   // R[exp_imem_digest_len]: V(False)
   // Create REGWEN-gated WE signal
   logic exp_imem_digest_len_gated_we;
@@ -1565,7 +1709,7 @@ module otbn_reg_top (
 
 
 
-  logic [25:0] addr_hit;
+  logic [29:0] addr_hit;
   always_comb begin
     addr_hit[ 0] = (reg_addr == OTBN_INTR_STATE_OFFSET);
     addr_hit[ 1] = (reg_addr == OTBN_INTR_ENABLE_OFFSET);
@@ -1587,12 +1731,16 @@ module otbn_reg_top (
     addr_hit[17] = (reg_addr == OTBN_EXP_IMEM_DIGEST_5_OFFSET);
     addr_hit[18] = (reg_addr == OTBN_EXP_IMEM_DIGEST_6_OFFSET);
     addr_hit[19] = (reg_addr == OTBN_EXP_IMEM_DIGEST_7_OFFSET);
-    addr_hit[20] = (reg_addr == OTBN_EXP_IMEM_DIGEST_LEN_OFFSET);
-    addr_hit[21] = (reg_addr == OTBN_EXP_IMEM_DIGEST_SKIP_OFFSET);
-    addr_hit[22] = (reg_addr == OTBN_SCRATCH_0_OFFSET);
-    addr_hit[23] = (reg_addr == OTBN_SCRATCH_1_OFFSET);
-    addr_hit[24] = (reg_addr == OTBN_SCRATCH_2_OFFSET);
-    addr_hit[25] = (reg_addr == OTBN_SCRATCH_3_OFFSET);
+    addr_hit[20] = (reg_addr == OTBN_EXP_IMEM_DIGEST_8_OFFSET);
+    addr_hit[21] = (reg_addr == OTBN_EXP_IMEM_DIGEST_9_OFFSET);
+    addr_hit[22] = (reg_addr == OTBN_EXP_IMEM_DIGEST_10_OFFSET);
+    addr_hit[23] = (reg_addr == OTBN_EXP_IMEM_DIGEST_11_OFFSET);
+    addr_hit[24] = (reg_addr == OTBN_EXP_IMEM_DIGEST_LEN_OFFSET);
+    addr_hit[25] = (reg_addr == OTBN_EXP_IMEM_DIGEST_SKIP_OFFSET);
+    addr_hit[26] = (reg_addr == OTBN_SCRATCH_0_OFFSET);
+    addr_hit[27] = (reg_addr == OTBN_SCRATCH_1_OFFSET);
+    addr_hit[28] = (reg_addr == OTBN_SCRATCH_2_OFFSET);
+    addr_hit[29] = (reg_addr == OTBN_SCRATCH_3_OFFSET);
   end
 
   assign addrmiss = (reg_re || reg_we) ? ~|addr_hit : 1'b0 ;
@@ -1625,7 +1773,11 @@ module otbn_reg_top (
                (addr_hit[22] & (|(OTBN_PERMIT[22] & ~reg_be))) |
                (addr_hit[23] & (|(OTBN_PERMIT[23] & ~reg_be))) |
                (addr_hit[24] & (|(OTBN_PERMIT[24] & ~reg_be))) |
-               (addr_hit[25] & (|(OTBN_PERMIT[25] & ~reg_be)))));
+               (addr_hit[25] & (|(OTBN_PERMIT[25] & ~reg_be))) |
+               (addr_hit[26] & (|(OTBN_PERMIT[26] & ~reg_be))) |
+               (addr_hit[27] & (|(OTBN_PERMIT[27] & ~reg_be))) |
+               (addr_hit[28] & (|(OTBN_PERMIT[28] & ~reg_be))) |
+               (addr_hit[29] & (|(OTBN_PERMIT[29] & ~reg_be)))));
   end
 
   // Generate write-enables
@@ -1727,22 +1879,34 @@ module otbn_reg_top (
   assign exp_imem_digest_7_we = addr_hit[19] & reg_we & !reg_error;
 
   assign exp_imem_digest_7_wd = reg_wdata[31:0];
-  assign exp_imem_digest_len_we = addr_hit[20] & reg_we & !reg_error;
+  assign exp_imem_digest_8_we = addr_hit[20] & reg_we & !reg_error;
+
+  assign exp_imem_digest_8_wd = reg_wdata[31:0];
+  assign exp_imem_digest_9_we = addr_hit[21] & reg_we & !reg_error;
+
+  assign exp_imem_digest_9_wd = reg_wdata[31:0];
+  assign exp_imem_digest_10_we = addr_hit[22] & reg_we & !reg_error;
+
+  assign exp_imem_digest_10_wd = reg_wdata[31:0];
+  assign exp_imem_digest_11_we = addr_hit[23] & reg_we & !reg_error;
+
+  assign exp_imem_digest_11_wd = reg_wdata[31:0];
+  assign exp_imem_digest_len_we = addr_hit[24] & reg_we & !reg_error;
 
   assign exp_imem_digest_len_wd = reg_wdata[12:0];
-  assign exp_imem_digest_skip_we = addr_hit[21] & reg_we & !reg_error;
+  assign exp_imem_digest_skip_we = addr_hit[25] & reg_we & !reg_error;
 
   assign exp_imem_digest_skip_wd = reg_wdata[3:0];
-  assign scratch_0_we = addr_hit[22] & reg_we & !reg_error;
+  assign scratch_0_we = addr_hit[26] & reg_we & !reg_error;
 
   assign scratch_0_wd = reg_wdata[31:0];
-  assign scratch_1_we = addr_hit[23] & reg_we & !reg_error;
+  assign scratch_1_we = addr_hit[27] & reg_we & !reg_error;
 
   assign scratch_1_wd = reg_wdata[31:0];
-  assign scratch_2_we = addr_hit[24] & reg_we & !reg_error;
+  assign scratch_2_we = addr_hit[28] & reg_we & !reg_error;
 
   assign scratch_2_wd = reg_wdata[31:0];
-  assign scratch_3_we = addr_hit[25] & reg_we & !reg_error;
+  assign scratch_3_we = addr_hit[29] & reg_we & !reg_error;
 
   assign scratch_3_wd = reg_wdata[31:0];
 
@@ -1768,12 +1932,16 @@ module otbn_reg_top (
     reg_we_check[17] = exp_imem_digest_5_gated_we;
     reg_we_check[18] = exp_imem_digest_6_gated_we;
     reg_we_check[19] = exp_imem_digest_7_gated_we;
-    reg_we_check[20] = exp_imem_digest_len_gated_we;
-    reg_we_check[21] = exp_imem_digest_skip_gated_we;
-    reg_we_check[22] = scratch_0_we;
-    reg_we_check[23] = scratch_1_we;
-    reg_we_check[24] = scratch_2_we;
-    reg_we_check[25] = scratch_3_we;
+    reg_we_check[20] = exp_imem_digest_8_gated_we;
+    reg_we_check[21] = exp_imem_digest_9_gated_we;
+    reg_we_check[22] = exp_imem_digest_10_gated_we;
+    reg_we_check[23] = exp_imem_digest_11_gated_we;
+    reg_we_check[24] = exp_imem_digest_len_gated_we;
+    reg_we_check[25] = exp_imem_digest_skip_gated_we;
+    reg_we_check[26] = scratch_0_we;
+    reg_we_check[27] = scratch_1_we;
+    reg_we_check[28] = scratch_2_we;
+    reg_we_check[29] = scratch_3_we;
   end
 
   // Read data return
@@ -1888,26 +2056,42 @@ module otbn_reg_top (
       end
 
       addr_hit[20]: begin
-        reg_rdata_next[12:0] = exp_imem_digest_len_qs;
+        reg_rdata_next[31:0] = exp_imem_digest_8_qs;
       end
 
       addr_hit[21]: begin
-        reg_rdata_next[3:0] = exp_imem_digest_skip_qs;
+        reg_rdata_next[31:0] = exp_imem_digest_9_qs;
       end
 
       addr_hit[22]: begin
-        reg_rdata_next[31:0] = scratch_0_qs;
+        reg_rdata_next[31:0] = exp_imem_digest_10_qs;
       end
 
       addr_hit[23]: begin
-        reg_rdata_next[31:0] = scratch_1_qs;
+        reg_rdata_next[31:0] = exp_imem_digest_11_qs;
       end
 
       addr_hit[24]: begin
-        reg_rdata_next[31:0] = scratch_2_qs;
+        reg_rdata_next[12:0] = exp_imem_digest_len_qs;
       end
 
       addr_hit[25]: begin
+        reg_rdata_next[3:0] = exp_imem_digest_skip_qs;
+      end
+
+      addr_hit[26]: begin
+        reg_rdata_next[31:0] = scratch_0_qs;
+      end
+
+      addr_hit[27]: begin
+        reg_rdata_next[31:0] = scratch_1_qs;
+      end
+
+      addr_hit[28]: begin
+        reg_rdata_next[31:0] = scratch_2_qs;
+      end
+
+      addr_hit[29]: begin
         reg_rdata_next[31:0] = scratch_3_qs;
       end
 
