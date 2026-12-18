@@ -35,7 +35,8 @@
 #define kAlertVal8 8
 #define kDifNoWakeup 0
 
-OTTF_DEFINE_TEST_CONFIG();
+// The test configures and checks the sensor_ctrl alerts itself.
+OTTF_DEFINE_TEST_CONFIG(.ignore_alerts = true);
 
 static volatile const uint8_t kNumLowPowerSamples;
 static volatile const uint8_t kNumNormalPowerSamples;
@@ -300,6 +301,15 @@ void adc_setup(bool first_adc_setup) {
   }
 }
 
+/**
+ * Clears the wakeup reason and returns whether it reads back as clear.
+ * pwrmgr sees adc_ctrl's request through a synchronizer, a few cycles late.
+ */
+static bool wakeup_reason_cleared(void) {
+  CHECK_DIF_OK(dif_pwrmgr_wakeup_reason_clear(&pwrmgr));
+  return UNWRAP(pwrmgr_testutils_is_wakeup_reason(&pwrmgr, kDifNoWakeup));
+}
+
 void ast_enter_sleep_states_and_check_functionality(
     dif_pwrmgr_domain_config_t pwrmgr_config, uint32_t alert_idx) {
   bool deepsleep;
@@ -398,7 +408,8 @@ void ast_enter_sleep_states_and_check_functionality(
 
   test_event(alert_idx, kDifToggleDisabled, kAlertClear);
 
-  CHECK_DIF_OK(dif_pwrmgr_wakeup_reason_clear(&pwrmgr));
+  // pwrmgr can record the ADC wakeup again just after it is cleared.
+  IBEX_SPIN_FOR(wakeup_reason_cleared(), 1000);
 
   // test event after exit from low power
   test_event(alert_idx, kDifToggleDisabled, kAlertSet);
@@ -564,14 +575,12 @@ bool test_main(void) {
   ast_enter_sleep_states_and_check_functionality(pwrmgr_config, kAlertVal7);
 
   LOG_INFO("2 test alert/rng after regular sleep (usb clk enabled)");
-  LOG_INFO("force new adc conv set");
   pwrmgr_config = kDifPwrmgrDomainOptionUsbClockInActivePower |
                   kDifPwrmgrDomainOptionUsbClockInLowPower |
                   kDifPwrmgrDomainOptionMainPowerInLowPower;
   ast_enter_sleep_states_and_check_functionality(pwrmgr_config, kAlertVal8);
 
   LOG_INFO("3 test alert/rng after regular sleep (all clk disabled in lp)");
-  LOG_INFO("force new adc conv set");
   pwrmgr_config = kDifPwrmgrDomainOptionMainPowerInLowPower |
                   kDifPwrmgrDomainOptionUsbClockInActivePower;
   ast_enter_sleep_states_and_check_functionality(pwrmgr_config, kAlertVal7);
