@@ -22,20 +22,32 @@
     {
       name: sv_flist_gen_flags
       value: ["--mapping=partner:prim_tech:all",
-              "--mapping=lowrisc:systems:chip_earlgrey_asic:0.1"]
+              "--mapping=lowrisc:systems:chip_earlgrey_asic:0.1",
+              "--mapping=partner:ip:rram_macro",
+              "--mapping=partner:dv:rram_ctrl_bkdr_util",
+              "--mapping=partner:dv:rom_ctrl_bkdr_util_hier",
+              "--mapping=partner:dv:mem_bkdr_util_hier"]
     }
     // The first mapping selects the technology library. It replaces the mapping
     // of the open-source prim library, because FuseSoC rejects two mappings for
     // the same virtual core. The second mapping is unchanged from
     // chip_sim_cfg.hjson and resolves the chip-specific cores (AST, pad
-    // orientation, scan roles, physical pads, JTAG ID); it has to be repeated
-    // here because the override replaces the entire list.
+    // orientation, scan roles, physical pads, JTAG ID). The third selects the
+    // RRAM macro. The last three describe the backdoor layout of the RRAM, the
+    // ROM and the prim_ram_1p memories of the partner implementations. A
+    // partner that keeps an open-source implementation maps the lowrisc core
+    // from chip_sim_cfg.hjson instead. Every mapping has to be listed here
+    // because the override replaces the entire list.
     //
     // The equivalent on the command line, which does not need this file at all,
     // is
     //
     //   dvsim --fusesoc-mapping lowrisc:prim_generic:all:0.1=partner:prim_tech:all \
-    //         --fusesoc-extra-cores-root /path/to/prim_tech \
+    //         --fusesoc-mapping lowrisc:ip:rram_macro:0.1=partner:ip:rram_macro \
+    //         --fusesoc-mapping lowrisc:dv:rram_ctrl_bkdr_util:0.1=partner:dv:rram_ctrl_bkdr_util \
+    //         --fusesoc-mapping lowrisc:dv:rom_ctrl_bkdr_util_hier:0.1=partner:dv:rom_ctrl_bkdr_util_hier \
+    //         --fusesoc-mapping lowrisc:dv:mem_bkdr_util_hier:0.1=partner:dv:mem_bkdr_util_hier \
+    //         --fusesoc-extra-cores-root /path/to/partner_cores \
     //         {proj_root}/hw/top_earlgrey/dv/chip_sim_cfg.hjson
     //
     // or, to avoid repeating it, a dvsim.hjson file in a parent directory of the

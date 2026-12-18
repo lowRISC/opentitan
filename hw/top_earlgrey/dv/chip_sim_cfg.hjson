@@ -25,6 +25,7 @@
   // build resolves them correctly either way, but naming the top mapping makes
   // the choice explicit and keeps the FuseSoC log free of
   // non-deterministic-selection warnings.
+  // The RRAM macro is virtual too, and the flow selects it.
   // The DV environment additionally depends on the virtual rram_ctrl_bkdr_util,
   // rom_ctrl_bkdr_util_hier and mem_bkdr_util_hier cores, which describe the
   // layout of the RRAM, ROM and every prim_ram_1p-backed memory array (main
@@ -34,7 +35,8 @@
   sv_flist_gen_flags: ["--mapping=lowrisc:systems:chip_earlgrey_asic:0.1",
                        "--mapping=lowrisc:dv:rram_ctrl_bkdr_util:0.1",
                        "--mapping=lowrisc:dv:rom_ctrl_bkdr_util_hier:0.1",
-                       "--mapping=lowrisc:dv:mem_bkdr_util_hier:0.1"]
+                       "--mapping=lowrisc:dv:mem_bkdr_util_hier:0.1",
+                       "--mapping=lowrisc:ip:rram_macro:0.1"]
 
   // Testplan hjson file, excluding the connectivity tests.
   testplan: "{proj_root}/hw/top_earlgrey/data/chip_testplan.hjson:-conn:-no_dv"
