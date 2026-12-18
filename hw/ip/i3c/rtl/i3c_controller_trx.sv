@@ -399,10 +399,30 @@ module i3c_controller_trx
   wire sdr_par_bit  = (req_q.req == CReqType_SDRBytes) & penult_bit;
 
   // Target Start request received.
-  assign trx_sreq_o = &{advance, state_q == State_Idle, !sreq_sda_i & !trx_dvalid_i};
+  // - `sreq_sda_i` is already qualified by Bus Available, so a Target START may appear as a single
+  //   low cycle (the bus ceases to be available as soon as SDA falls). That cycle need not coincide
+  //   with `phase_end`, so the request is captured and held until the transceiver leaves Idle.
+  logic sreq_pend_q;
+  assign trx_sreq_o = &{advance, state_q == State_Idle, !trx_dvalid_i,
+                        sreq_pend_q | !sreq_sda_i};
 
   // Any request from the Controller core whilst we're Idle leads to Start signaling.
   wire starting   = &{advance, state_q == State_Idle, trx_dvalid_i};
+
+  // Pending Target Start request.
+  // - captured only whilst Idle and enabled.
+  // - a request from the Controller core takes priority; its START serves the Target too, which
+  //   then arbitrates in the address header, so the pending request is dropped when Idle is left.
+  // - never survives reset, sw reset, disabling or any non-Idle state, so it cannot become stale.
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      sreq_pend_q <= 1'b0;
+    end else if (sw_reset_i | ~enable_i | (state_q != State_Idle) | starting) begin
+      sreq_pend_q <= 1'b0;
+    end else if (!sreq_sda_i) begin
+      sreq_pend_q <= 1'b1;
+    end
+  end
   // We must lower SDA for the second part of HDR Restart/SDR Repeated Start signaling.
   wire restarting = &{advance, state_q inside {State_RepStart, State_RepStartHiD}};
   // We must lower SDA before we can raise it for STOP signaling.
