@@ -486,13 +486,23 @@ class OTBNState:
                 assert should_lock
                 self.set_fsm_state(FsmState.LOCKED)
                 self.ext_regs.write('STATUS', Status.LOCKED, True)
-            elif self._fsm_state == FsmState.PRE_EXEC:
-                # The core ignores the start or locks while waiting for the
-                # URND reseed, so there is no secure wipe. _step_idle updates
-                # STATUS to LOCKED.
+            elif (self._fsm_state == FsmState.PRE_EXEC and
+                  self.cycles_in_this_state == 1):
+                # The core ignores the start, so there is no secure wipe.
+                # _step_idle updates STATUS to LOCKED.
                 assert should_lock
                 self.set_fsm_state(FsmState.LOCKED)
                 self.ext_regs.write('STATUS', Status.BUSY_SEC_WIPE_INT, True)
+            elif self._fsm_state == FsmState.PRE_EXEC:
+                # The start has reached the core, which wipes its internal
+                # state in a single round before locking, without waiting for
+                # the URND reseed.
+                assert should_lock
+                self.set_fsm_state(FsmState.WIPING)
+                self.ext_regs.write('STATUS', Status.BUSY_SEC_WIPE_INT, True)
+                self.lock_after_wipe = True
+                self.wipe_rounds_done = 0
+                self.wipe_rounds_to_do = 1
             elif self._fsm_state in [FsmState.PRE_WIPE, FsmState.WIPING]:
                 assert should_lock
                 self.lock_after_wipe = True

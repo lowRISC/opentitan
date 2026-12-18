@@ -88,7 +88,6 @@ module otbn_start_stop_control
   `ASSERT_STATIC_LINT_ERROR(OtbnSecSkipUrndReseedAtStartNonDefault, SecSkipUrndReseedAtStart == 0)
 
   otbn_start_stop_state_e state_q, state_d;
-  logic init_sec_wipe_done_q, init_sec_wipe_done_d;
   mubi4_t wipe_after_urnd_refresh_q, wipe_after_urnd_refresh_d;
   mubi4_t rma_ack_d, rma_ack_q;
   logic state_error_q, state_error_d;
@@ -104,6 +103,7 @@ module otbn_start_stop_control
 
   logic spurious_urnd_ack_error;
   logic spurious_secure_wipe_req, dropped_secure_wipe_req;
+  logic wipe_req_seen_q, wipe_req_seen_d;
   logic urnd_reseed_req, urnd_reseed_pending_q, urnd_reseed_pending_d;
 
   // There are three ways in which the start/stop controller can be told to stop.
@@ -162,7 +162,7 @@ module otbn_start_stop_control
     .mubi_o(rma_ack_q)
   );
 
-  logic allow_secure_wipe, expect_secure_wipe;
+  logic allow_secure_wipe;
 
   // SEC_CM: START_STOP_CTRL.FSM.SPARSE
   `PRIM_FLOP_SPARSE_FSM(u_state_regs, state_d, state_q,
@@ -200,7 +200,6 @@ module otbn_start_stop_control
     secure_wipe_running_d           = 1'b0;
     state_error_d                   = state_error_q;
     allow_secure_wipe               = 1'b0;
-    expect_secure_wipe              = 1'b0;
     spurious_urnd_ack_error         = 1'b0;
     wipe_after_urnd_refresh_d       = wipe_after_urnd_refresh_q;
     rma_ack_d                       = rma_ack_q;
@@ -235,22 +234,11 @@ module otbn_start_stop_control
       end
       OtbnStartStopStateUrndRefresh: begin
         urnd_reseed_req = ~skip_reseed_q;
-        if (stop) begin
-          if (mubi4_test_false_strict(wipe_after_urnd_refresh_q)) begin
-            // We are told to stop and don't have to wipe after the current URND refresh is ack'd,
-            // so we lock immediately.
-            state_d   = OtbnStartStopStateLocked;
-            rma_ack_d = rma_req_i;
-          end else begin
-            // We are told to stop but should wipe after the current URND refresh is ack'd, so we
-            // wait for the ACK and then do a secure wipe. When locking, we don't wait for the ACK.
-            allow_secure_wipe     = 1'b1;
-            expect_secure_wipe    = 1'b1;
-            secure_wipe_running_d = 1'b1;
-            if (urnd_reseed_ack_i || should_lock_d) begin
-              state_d = OtbnStartStopSecureWipeWdrUrnd;
-            end
-          end
+        if (should_lock_d) begin
+          // We are told to lock, so we run the last wipe round without waiting for the ACK.
+          allow_secure_wipe     = 1'b1;
+          secure_wipe_running_d = 1'b1;
+          state_d               = OtbnStartStopSecureWipeWdrUrnd;
         end else begin
           if (mubi4_test_false_strict(wipe_after_urnd_refresh_q)) begin
             // We are not stopping and we don't have to wipe after the current URND refresh is
@@ -262,7 +250,6 @@ module otbn_start_stop_control
             // We are not stopping but should wipe after the current URND refresh is ack'd, so we
             // wait for the ACK and then do a secure wipe. When locking, we don't wait for the ACK.
             allow_secure_wipe     = 1'b1;
-            expect_secure_wipe    = 1'b1;
             secure_wipe_running_d = 1'b1;
             if (urnd_reseed_ack_i || should_lock_d) begin
               state_d = OtbnStartStopSecureWipeWdrUrnd;
@@ -288,7 +275,6 @@ module otbn_start_stop_control
         sec_wipe_wdr_o        = 1'b1;
         sec_wipe_wdr_urnd_o   = 1'b1;
         allow_secure_wipe     = 1'b1;
-        expect_secure_wipe    = 1'b1;
         secure_wipe_running_d = 1'b1;
 
         // Count one extra cycle when wiping the WDR, because the wipe signals to the WDR
@@ -313,7 +299,6 @@ module otbn_start_stop_control
         urnd_advance_o        = 1'b1;
         addr_cnt_inc          = 1'b1;
         allow_secure_wipe     = 1'b1;
-        expect_secure_wipe    = 1'b1;
         secure_wipe_running_d = 1'b1;
         // The first two clock cycles are used to clear the internal MAC state (including the
         // accumulator) and the modulus by overwriting it with random data.
@@ -333,7 +318,6 @@ module otbn_start_stop_control
         urnd_advance_o        = 1'b1;
         addr_cnt_inc          = 1'b1;
         allow_secure_wipe     = 1'b1;
-        expect_secure_wipe    = 1'b1;
         secure_wipe_running_d = 1'b1;
         // reset registers in sequence
         sec_wipe_kmac_data_s0_urnd_o    = (addr_cnt_q == 6'b000000);
@@ -359,9 +343,8 @@ module otbn_start_stop_control
       // Writing zeros to the CSRs and reset the stack. The other registers are intentionally not
       // overwritten with zero.
        OtbnStartStopSecureWipeAllZero: begin
-        sec_wipe_zero_o    = 1'b1;
-        allow_secure_wipe  = 1'b1;
-        expect_secure_wipe = 1'b1;
+        sec_wipe_zero_o   = 1'b1;
+        allow_secure_wipe = 1'b1;
 
         // Leave this state after a single cycle, which is sufficient to reset the CSRs and the
         // stack.
@@ -434,10 +417,6 @@ module otbn_start_stop_control
     end
   end
 
-  // Latch initial secure wipe done.
-  assign init_sec_wipe_done_d = (state_q == OtbnStartStopSecureWipeComplete) ? 1'b1 : // set
-                                init_sec_wipe_done_q; // keep
-
   // Logic separate from main FSM code to avoid false combinational loop warning from verilator
   assign controller_start_o =
     // The controller start pulse is fired when finishing the initial URND reseed.
@@ -449,11 +428,9 @@ module otbn_start_stop_control
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       addr_cnt_q            <= 6'd0;
-      init_sec_wipe_done_q  <= 1'b0;
       secure_wipe_running_q <= 1'b1;
     end else begin
       addr_cnt_q            <= addr_cnt_d;
-      init_sec_wipe_done_q  <= init_sec_wipe_done_d;
       secure_wipe_running_q <= secure_wipe_running_d;
     end
   end
@@ -478,9 +455,11 @@ module otbn_start_stop_control
   // We only expect to start a secure wipe when running.
   assign spurious_secure_wipe_req = secure_wipe_req_i & ~allow_secure_wipe;
   // Once we've started a secure wipe, the controller should not drop the request until we tell it
-  // we're done. This does not apply for the *initial* secure wipe, though, which is controlled by
-  // this module rather than the controller.
-  assign dropped_secure_wipe_req  = expect_secure_wipe & init_sec_wipe_done_d & ~secure_wipe_req_i;
+  // we're done. This does not apply for secure wipes controlled by this module rather than the
+  // controller.
+  assign wipe_req_seen_d = secure_wipe_ack_o ? 1'b0 :
+                           (wipe_req_seen_q | (secure_wipe_req_i & allow_secure_wipe));
+  assign dropped_secure_wipe_req = wipe_req_seen_q & ~secure_wipe_req_i;
 
   // A reseed is pending from its request until its ACK. Keep requesting while it is pending, even if
   // the FSM has moved on to lock.
@@ -499,12 +478,14 @@ module otbn_start_stop_control
       mubi_err_q            <= 1'b0;
       secure_wipe_error_q   <= 1'b0;
       urnd_reseed_err_q     <= 1'b0;
+      wipe_req_seen_q       <= 1'b0;
       urnd_reseed_pending_q <= 1'b0;
     end else begin
       state_error_q         <= state_error_d;
       mubi_err_q            <= mubi_err_d;
       secure_wipe_error_q   <= secure_wipe_error_d;
       urnd_reseed_err_q     <= urnd_reseed_err_d;
+      wipe_req_seen_q       <= wipe_req_seen_d;
       urnd_reseed_pending_q <= urnd_reseed_pending_d;
     end
   end

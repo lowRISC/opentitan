@@ -274,7 +274,8 @@ class OTBNSim:
         if self.state.wsrs.URND.reseed_done:
             self.state.set_fsm_state(FsmState.EXEC)
 
-        # An RMA request locks OTBN like an escalation.
+        # An RMA request locks OTBN like an escalation: stop() starts a single
+        # round of secure wipe.
         if self.state.rma_req == LcTx.ON:
             self.state.pending_halt = True
 
