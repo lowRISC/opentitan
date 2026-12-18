@@ -188,6 +188,11 @@ def _validate_part(part: Dict, key_names: List[str], is_last: bool, generate_fre
                 "A partition can only be write/read lockable if it has a hw or sw digest."
             )
 
+    if part["write_lock"].lower() == "csr" and (part["sw_digest"] or
+                                                part["hw_digest"]):
+        raise RuntimeError(
+            "A partition with a CSR write lock cannot have a digest.")
+
     if not isinstance(part['items'], list):
         raise RuntimeError('the "items" key must contain a list')
 
