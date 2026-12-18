@@ -535,6 +535,10 @@
           name: "lc_io_div4",
           domain: "0",
         },
+        rst_ast_tlul_shadowed_ni: {
+          name: "lc_io_div4",
+          domain: "0",
+        },
         rst_ast_adc_ni: {
           name: "lc_aon",
           domain: "Aon"

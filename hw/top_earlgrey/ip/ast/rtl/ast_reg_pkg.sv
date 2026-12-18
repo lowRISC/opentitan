@@ -51,10 +51,6 @@ package ast_reg_pkg;
 
   typedef struct packed {
     logic [31:0] q;
-  } ast_reg2hw_rega8_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
   } ast_reg2hw_rega9_reg_t;
 
   typedef struct packed {
@@ -67,31 +63,11 @@ package ast_reg_pkg;
 
   typedef struct packed {
     logic [31:0] q;
-  } ast_reg2hw_rega12_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
-  } ast_reg2hw_rega13_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
-  } ast_reg2hw_rega14_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
   } ast_reg2hw_rega15_reg_t;
 
   typedef struct packed {
     logic [31:0] q;
   } ast_reg2hw_rega16_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
-  } ast_reg2hw_rega17_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
-  } ast_reg2hw_rega18_reg_t;
 
   typedef struct packed {
     logic [31:0] q;
@@ -112,10 +88,6 @@ package ast_reg_pkg;
   typedef struct packed {
     logic [31:0] q;
   } ast_reg2hw_rega23_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
-  } ast_reg2hw_rega24_reg_t;
 
   typedef struct packed {
     logic [31:0] q;
@@ -143,14 +115,6 @@ package ast_reg_pkg;
 
   typedef struct packed {
     logic [31:0] q;
-  } ast_reg2hw_rega31_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
-  } ast_reg2hw_rega32_reg_t;
-
-  typedef struct packed {
-    logic [31:0] q;
   } ast_reg2hw_rega33_reg_t;
 
   typedef struct packed {
@@ -167,7 +131,35 @@ package ast_reg_pkg;
 
   typedef struct packed {
     logic [31:0] q;
-  } ast_reg2hw_rega37_reg_t;
+  } ast_reg2hw_rega38_shadowed_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } ast_reg2hw_rega39_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } ast_reg2hw_rega40_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } ast_reg2hw_rega41_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } ast_reg2hw_rega42_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } ast_reg2hw_rega43_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } ast_reg2hw_rega44_reg_t;
+
+  typedef struct packed {
+    logic [31:0] q;
+  } ast_reg2hw_rega45_reg_t;
 
   typedef struct packed {
     logic [31:0] q;
@@ -180,54 +172,112 @@ package ast_reg_pkg;
 
   typedef struct packed {
     logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega8_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega12_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega13_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega14_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega17_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega18_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega24_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega31_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega32_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
+    logic        de;
+  } ast_hw2reg_rega37_reg_t;
+
+  typedef struct packed {
+    logic [31:0] d;
   } ast_hw2reg_regal_reg_t;
 
   // Register -> HW type
   typedef struct packed {
-    ast_reg2hw_rega0_reg_t rega0; // [1408:1377]
-    ast_reg2hw_rega1_reg_t rega1; // [1376:1345]
-    ast_reg2hw_rega2_reg_t rega2; // [1344:1313]
-    ast_reg2hw_rega3_reg_t rega3; // [1312:1281]
-    ast_reg2hw_rega4_reg_t rega4; // [1280:1249]
-    ast_reg2hw_rega5_reg_t rega5; // [1248:1217]
-    ast_reg2hw_rega6_reg_t rega6; // [1216:1185]
-    ast_reg2hw_rega7_reg_t rega7; // [1184:1153]
-    ast_reg2hw_rega8_reg_t rega8; // [1152:1121]
-    ast_reg2hw_rega9_reg_t rega9; // [1120:1089]
-    ast_reg2hw_rega10_reg_t rega10; // [1088:1057]
-    ast_reg2hw_rega11_reg_t rega11; // [1056:1025]
-    ast_reg2hw_rega12_reg_t rega12; // [1024:993]
-    ast_reg2hw_rega13_reg_t rega13; // [992:961]
-    ast_reg2hw_rega14_reg_t rega14; // [960:929]
-    ast_reg2hw_rega15_reg_t rega15; // [928:897]
-    ast_reg2hw_rega16_reg_t rega16; // [896:865]
-    ast_reg2hw_rega17_reg_t rega17; // [864:833]
-    ast_reg2hw_rega18_reg_t rega18; // [832:801]
-    ast_reg2hw_rega19_reg_t rega19; // [800:769]
-    ast_reg2hw_rega20_reg_t rega20; // [768:737]
-    ast_reg2hw_rega21_reg_t rega21; // [736:705]
-    ast_reg2hw_rega22_reg_t rega22; // [704:673]
-    ast_reg2hw_rega23_reg_t rega23; // [672:641]
-    ast_reg2hw_rega24_reg_t rega24; // [640:609]
-    ast_reg2hw_rega25_reg_t rega25; // [608:577]
-    ast_reg2hw_rega26_reg_t rega26; // [576:545]
-    ast_reg2hw_rega27_reg_t rega27; // [544:513]
-    ast_reg2hw_rega28_reg_t rega28; // [512:481]
-    ast_reg2hw_rega29_reg_t rega29; // [480:449]
-    ast_reg2hw_rega30_reg_t rega30; // [448:417]
-    ast_reg2hw_rega31_reg_t rega31; // [416:385]
-    ast_reg2hw_rega32_reg_t rega32; // [384:353]
-    ast_reg2hw_rega33_reg_t rega33; // [352:321]
-    ast_reg2hw_rega34_reg_t rega34; // [320:289]
-    ast_reg2hw_rega35_reg_t rega35; // [288:257]
-    ast_reg2hw_rega36_reg_t rega36; // [256:225]
-    ast_reg2hw_rega37_reg_t rega37; // [224:193]
+    ast_reg2hw_rega0_reg_t rega0; // [1344:1313]
+    ast_reg2hw_rega1_reg_t rega1; // [1312:1281]
+    ast_reg2hw_rega2_reg_t rega2; // [1280:1249]
+    ast_reg2hw_rega3_reg_t rega3; // [1248:1217]
+    ast_reg2hw_rega4_reg_t rega4; // [1216:1185]
+    ast_reg2hw_rega5_reg_t rega5; // [1184:1153]
+    ast_reg2hw_rega6_reg_t rega6; // [1152:1121]
+    ast_reg2hw_rega7_reg_t rega7; // [1120:1089]
+    ast_reg2hw_rega9_reg_t rega9; // [1088:1057]
+    ast_reg2hw_rega10_reg_t rega10; // [1056:1025]
+    ast_reg2hw_rega11_reg_t rega11; // [1024:993]
+    ast_reg2hw_rega15_reg_t rega15; // [992:961]
+    ast_reg2hw_rega16_reg_t rega16; // [960:929]
+    ast_reg2hw_rega19_reg_t rega19; // [928:897]
+    ast_reg2hw_rega20_reg_t rega20; // [896:865]
+    ast_reg2hw_rega21_reg_t rega21; // [864:833]
+    ast_reg2hw_rega22_reg_t rega22; // [832:801]
+    ast_reg2hw_rega23_reg_t rega23; // [800:769]
+    ast_reg2hw_rega25_reg_t rega25; // [768:737]
+    ast_reg2hw_rega26_reg_t rega26; // [736:705]
+    ast_reg2hw_rega27_reg_t rega27; // [704:673]
+    ast_reg2hw_rega28_reg_t rega28; // [672:641]
+    ast_reg2hw_rega29_reg_t rega29; // [640:609]
+    ast_reg2hw_rega30_reg_t rega30; // [608:577]
+    ast_reg2hw_rega33_reg_t rega33; // [576:545]
+    ast_reg2hw_rega34_reg_t rega34; // [544:513]
+    ast_reg2hw_rega35_reg_t rega35; // [512:481]
+    ast_reg2hw_rega36_reg_t rega36; // [480:449]
+    ast_reg2hw_rega38_shadowed_reg_t rega38_shadowed; // [448:417]
+    ast_reg2hw_rega39_reg_t rega39; // [416:385]
+    ast_reg2hw_rega40_reg_t rega40; // [384:353]
+    ast_reg2hw_rega41_reg_t rega41; // [352:321]
+    ast_reg2hw_rega42_reg_t rega42; // [320:289]
+    ast_reg2hw_rega43_reg_t rega43; // [288:257]
+    ast_reg2hw_rega44_reg_t rega44; // [256:225]
+    ast_reg2hw_rega45_reg_t rega45; // [224:193]
     ast_reg2hw_regal_reg_t regal; // [192:160]
     ast_reg2hw_regb_mreg_t [4:0] regb; // [159:0]
   } ast_reg2hw_t;
 
   // HW -> register type
   typedef struct packed {
+    ast_hw2reg_rega8_reg_t rega8; // [361:329]
+    ast_hw2reg_rega12_reg_t rega12; // [328:296]
+    ast_hw2reg_rega13_reg_t rega13; // [295:263]
+    ast_hw2reg_rega14_reg_t rega14; // [262:230]
+    ast_hw2reg_rega17_reg_t rega17; // [229:197]
+    ast_hw2reg_rega18_reg_t rega18; // [196:164]
+    ast_hw2reg_rega24_reg_t rega24; // [163:131]
+    ast_hw2reg_rega31_reg_t rega31; // [130:98]
+    ast_hw2reg_rega32_reg_t rega32; // [97:65]
+    ast_hw2reg_rega37_reg_t rega37; // [64:32]
     ast_hw2reg_regal_reg_t regal; // [31:0]
   } ast_hw2reg_t;
 
@@ -270,7 +320,15 @@ package ast_reg_pkg;
   parameter logic [BlockAw-1:0] AST_REGA35_OFFSET = 10'h 8c;
   parameter logic [BlockAw-1:0] AST_REGA36_OFFSET = 10'h 90;
   parameter logic [BlockAw-1:0] AST_REGA37_OFFSET = 10'h 94;
-  parameter logic [BlockAw-1:0] AST_REGAL_OFFSET = 10'h 98;
+  parameter logic [BlockAw-1:0] AST_REGA38_SHADOWED_OFFSET = 10'h 98;
+  parameter logic [BlockAw-1:0] AST_REGA39_OFFSET = 10'h 9c;
+  parameter logic [BlockAw-1:0] AST_REGA40_OFFSET = 10'h a0;
+  parameter logic [BlockAw-1:0] AST_REGA41_OFFSET = 10'h a4;
+  parameter logic [BlockAw-1:0] AST_REGA42_OFFSET = 10'h a8;
+  parameter logic [BlockAw-1:0] AST_REGA43_OFFSET = 10'h ac;
+  parameter logic [BlockAw-1:0] AST_REGA44_OFFSET = 10'h b0;
+  parameter logic [BlockAw-1:0] AST_REGA45_OFFSET = 10'h b4;
+  parameter logic [BlockAw-1:0] AST_REGAL_OFFSET = 10'h b8;
   parameter logic [BlockAw-1:0] AST_REGB_0_OFFSET = 10'h 200;
   parameter logic [BlockAw-1:0] AST_REGB_1_OFFSET = 10'h 204;
   parameter logic [BlockAw-1:0] AST_REGB_2_OFFSET = 10'h 208;
@@ -278,8 +336,8 @@ package ast_reg_pkg;
   parameter logic [BlockAw-1:0] AST_REGB_4_OFFSET = 10'h 210;
 
   // Reset values for hwext registers and their fields
-  parameter logic [31:0] AST_REGAL_RESVAL = 32'h 26;
-  parameter logic [31:0] AST_REGAL_REG32_RESVAL = 32'h 26;
+  parameter logic [31:0] AST_REGAL_RESVAL = 32'h 2e;
+  parameter logic [31:0] AST_REGAL_REG32_RESVAL = 32'h 2e;
 
   // Register index
   typedef enum int {
@@ -321,6 +379,14 @@ package ast_reg_pkg;
     AST_REGA35,
     AST_REGA36,
     AST_REGA37,
+    AST_REGA38_SHADOWED,
+    AST_REGA39,
+    AST_REGA40,
+    AST_REGA41,
+    AST_REGA42,
+    AST_REGA43,
+    AST_REGA44,
+    AST_REGA45,
     AST_REGAL,
     AST_REGB_0,
     AST_REGB_1,
@@ -330,7 +396,7 @@ package ast_reg_pkg;
   } ast_id_e;
 
   // Register width information to check illegal writes
-  parameter logic [3:0] AST_PERMIT [44] = '{
+  parameter logic [3:0] AST_PERMIT [52] = '{
     4'b 1111, // index[ 0] AST_REGA0
     4'b 1111, // index[ 1] AST_REGA1
     4'b 1111, // index[ 2] AST_REGA2
@@ -369,12 +435,20 @@ package ast_reg_pkg;
     4'b 1111, // index[35] AST_REGA35
     4'b 1111, // index[36] AST_REGA36
     4'b 1111, // index[37] AST_REGA37
-    4'b 1111, // index[38] AST_REGAL
-    4'b 1111, // index[39] AST_REGB_0
-    4'b 1111, // index[40] AST_REGB_1
-    4'b 1111, // index[41] AST_REGB_2
-    4'b 1111, // index[42] AST_REGB_3
-    4'b 1111  // index[43] AST_REGB_4
+    4'b 1111, // index[38] AST_REGA38_SHADOWED
+    4'b 1111, // index[39] AST_REGA39
+    4'b 1111, // index[40] AST_REGA40
+    4'b 1111, // index[41] AST_REGA41
+    4'b 1111, // index[42] AST_REGA42
+    4'b 1111, // index[43] AST_REGA43
+    4'b 1111, // index[44] AST_REGA44
+    4'b 1111, // index[45] AST_REGA45
+    4'b 1111, // index[46] AST_REGAL
+    4'b 1111, // index[47] AST_REGB_0
+    4'b 1111, // index[48] AST_REGB_1
+    4'b 1111, // index[49] AST_REGB_2
+    4'b 1111, // index[50] AST_REGB_3
+    4'b 1111  // index[51] AST_REGB_4
   };
 
 endpackage
