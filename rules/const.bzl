@@ -18,15 +18,16 @@ CONST = struct(
     OWNER = 0x3042544f,
     MANIFEST_SIZE = 1024,
     ROM_EXT_SIZE_MIN = 1024,
-    ROM_EXT_SIZE_MAX = 0x10000,
+    ROM_EXT_SIZE_MAX = 0x20000,
     # ROM_EXT_SIZE_MAX + BL0_SIZE_MAX
     ROM_EXT_RESIZABLE_SIZE_MAX = 0x80000,
     BL0_SIZE_MIN = 1024,
-    BL0_SIZE_MAX = 0x70000,
+    BL0_SIZE_MAX = 0x60000,
     DEFAULT_USAGE_CONSTRAINTS = 0xa5a5a5a5,
-    # Must match the definition in spx_verify.h
+    # Must match the definition in spx_verify.h / sigverify_otp_keys.h
     SPX_DISABLED = 0x8d6c8c17,
     SPX_SUCCESS = 0x8d6c8c17,
+    MLDSA_ONLY_ALLOW_GATE = 0x8d6c8c17,
     # SPX+ signature verification parameters are mapped to specific config IDs.
     # Must match the definitions in //sw/device/silicon_creator/lib/sigverify/spx_key.h
     SPX_CONFIG_ID = struct(
@@ -42,6 +43,12 @@ CONST = struct(
             TEST = 0x3ff0c819,
             DEV = 0x7a01a471,
             PROD = 0x43a839ad,
+            TEST_MLDSA_ONLY = 0x3368b341,
+            TEST_HYBRID = 0xe08f1e6a,
+            DEV_MLDSA_ONLY = 0x47b4df30,
+            DEV_HYBRID = 0xbf9fc275,
+            PROD_MLDSA_ONLY = 0x4f4e554e,
+            PROD_HYBRID = 0x1854fe8c,
         ),
         KEY_STATE = struct(
             BLANK = 0x0,
@@ -99,6 +106,8 @@ CONST = struct(
             BAD_ECDSA_SIGNATURE = 0x07535603,
             BAD_ECDSA_KEY = 0x09535603,
             BAD_SPX_KEY = 0x05535603,
+            BAD_MLDSA_SIGNATURE = 0x0d535603,
+            BAD_MLDSA_KEY = 0x0e535603,
         ),
         BOOT_POLICY = struct(
             BAD_IDENTIFIER = 0x0142500d,
@@ -108,6 +117,7 @@ CONST = struct(
         MANIFEST = struct(
             BAD_ENTRY_POINT = 0x014d410d,
             BAD_CODE_REGION = 0x024d410d,
+            BAD_EXTENSION = 0x044d410d,
         ),
         BOOT_DATA = struct(
             NOT_FOUND = 0x0142440d,
@@ -120,6 +130,9 @@ CONST = struct(
         ISFB = struct(
             STRIKE_MASK = 0x624f5707,
             PRODUCT_EXP = 0x634f5707,
+        ),
+        OWNERSHIP = struct(
+            KEY_NOT_FOUND = 0x0c4f5705,
         ),
         UNKNOWN = 0xffffffff,
         OK = 0x739,

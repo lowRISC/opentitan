@@ -40,9 +40,9 @@ signature_test(
     srcs = [
         ":signed_spx_binaries",
     ],
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
-    spx_domain = "Pure",  # "Pure", "PrehashedSha256"
-    spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_2"},
+    spx_domain = "PreHashedSha384",
+    spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_0"},
 )
 
 string_flag(
@@ -206,6 +206,7 @@ cc_library(
     hdrs = ["rom_ext_verify.h"],
     deps = [
         ":rom_ext_boot_policy",
+        "//sw/device/lib/base:hardened_memory",
         "//sw/device/silicon_creator/lib:boot_data",
         "//sw/device/silicon_creator/lib:dbg_print",
         "//sw/device/silicon_creator/lib:error",
@@ -214,6 +215,10 @@ cc_library(
         "//sw/device/silicon_creator/lib/ownership:isfb",
         "//sw/device/silicon_creator/lib/ownership:owner_block",
         "//sw/device/silicon_creator/lib/ownership:owner_verify",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_commitment",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify",
         "//sw/device/silicon_creator/lib/sigverify:usage_constraints",
     ],
 )
@@ -310,7 +315,9 @@ cc_library(
             "//sw/device/silicon_creator/lib/drivers:epmp",
             "//sw/device/silicon_creator/lib/drivers:hmac",
             "//sw/device/silicon_creator/lib/drivers:ibex",
+            "//sw/device/silicon_creator/lib/drivers:kmac",
             "//sw/device/silicon_creator/lib/drivers:lifecycle",
+            "//sw/device/silicon_creator/lib/drivers:otbn",
             "//sw/device/silicon_creator/lib/drivers:otp",
             "//sw/device/silicon_creator/lib/drivers:pinmux",
             "//sw/device/silicon_creator/lib/drivers:retention_sram",
@@ -351,8 +358,6 @@ ROM_EXT_FEATURES = [
     opentitan_binary(
         name = "rom_ext_{}_slot_{}".format(variation_name, slot),
         testonly = True,
-        # TODO(#22780): Integrate real keys for A1 flows.
-        ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
         # "virtual" slot is only supported for FPGA targets.
         exec_env = ["//hw/top_earlgrey:fpga_cw340"] if slot == "virtual" else [
             "//hw/top_earlgrey:fpga_cw340",
@@ -362,8 +367,10 @@ ROM_EXT_FEATURES = [
         ],
         linker_script = ":ld_slot_{}".format(slot),
         manifest = ":manifest",
+        # TODO(#22780): Integrate real keys for A1 flows.
+        mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_2"},
         slot = slot,
-        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
+        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_0"},
         transitive_features = ROM_EXT_FEATURES,
         deps = [
             ":rom_ext_{}".format(variation_name),
@@ -397,12 +404,12 @@ ROM_EXT_FEATURES = [
     opentitan_binary(
         name = "rom_ext_{}".format(name),
         testonly = True,
-        ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
         exec_env = [
             "//hw/top_earlgrey:fpga_cw340",
         ],
         linker_script = ":ld_slot_a",
         manifest = ":manifest",
+        mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
         transitive_features = ROM_EXT_FEATURES,
         deps = [
             ":rom_ext_dice_x509",
@@ -425,7 +432,6 @@ manifest(d = {
 opentitan_binary(
     name = "rom_ext_dice_x509_slot_a_bad_address_translation",
     testonly = True,
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "test_key_0"},
     exec_env = [
         "//hw/top_earlgrey:fpga_cw340",
         "//hw/top_earlgrey:sim_dv_base",
@@ -433,6 +439,7 @@ opentitan_binary(
     ],
     linker_script = ":ld_slot_a",
     manifest = ":manifest_bad_address_translation",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "test_key_0"},
     transitive_features = ROM_EXT_FEATURES,
     deps = [
         ":rom_ext_dice_x509",

@@ -91,6 +91,17 @@ const uint8_t kSpxVerifyPrehashDomainSep[] = {0x01, 0x00, 0x06, 0x09, 0x60,
 const size_t kSpxVerifyPrehashDomainSepSize =
     sizeof(kSpxVerifyPrehashDomainSep);
 
+/**
+ * Domain-separation prefix for SLH-DSA with SHA-384 prehashing (FIPS 205
+ * §10.2): `0x01 || 0x00 || DER(OID 2.16.840.1.101.3.4.2.2)`.
+ */
+const uint8_t kSpxVerifyPrehashSha384DomainSep[] = {
+    0x01, 0x00, 0x06, 0x09, 0x60, 0x86, 0x48,
+    0x01, 0x65, 0x03, 0x04, 0x02, 0x02,
+};
+const size_t kSpxVerifyPrehashSha384DomainSepSize =
+    sizeof(kSpxVerifyPrehashSha384DomainSep);
+
 rom_error_t sigverify_spx_verify(
     const sigverify_spx_signature_t *signature, const sigverify_spx_key_t *key,
     const sigverify_spx_config_id_t config, lifecycle_state_t lc_state,
@@ -156,6 +167,56 @@ rom_error_t sigverify_spx_verify(
   if (error != kErrorOk) {
     return kErrorSigverifyBadSpxSignature;
   }
+  return error;
+}
+
+rom_error_t sigverify_spx_verify_prehash_sha384(
+    const sigverify_spx_signature_t *signature, const sigverify_spx_key_t *key,
+    const hmac_sha384_digest_t *digest, uint32_t *flash_exec) {
+  if (signature == NULL || key == NULL || digest == NULL ||
+      flash_exec == NULL) {
+    return kErrorSigverifyBadSpxSignature;
+  }
+
+  sigverify_spx_root_t expected_root;
+  spx_public_key_root(key->data, expected_root.data);
+  sigverify_spx_root_t actual_root;
+  size_t i = 0;
+  for (; launder32(i) < kSigverifySpxRootNumWords; ++i) {
+    actual_root.data[i] = launder32(~expected_root.data[i]);
+  }
+  HARDENED_CHECK_EQ(i, kSigverifySpxRootNumWords);
+
+  HARDENED_RETURN_IF_ERROR(
+      spx_verify(signature->data, kSpxVerifyPrehashSha384DomainSep,
+                 sizeof(kSpxVerifyPrehashSha384DomainSep),
+                 /*msg_prefix_2=*/NULL, /*msg_prefix_2_len=*/0,
+                 /*msg_prefix_3=*/NULL, /*msg_prefix_3_len=*/0,
+                 (const unsigned char *)digest->digest, sizeof(digest->digest),
+                 key->data, actual_root.data));
+
+  i = 0;
+  for (; launder32(i) < kSigverifySpxRootNumWords; ++i) {
+    actual_root.data[i] ^= expected_root.data[i] ^ kSpxVerifyShares[i];
+  }
+  HARDENED_CHECK_EQ(i, kSigverifySpxRootNumWords);
+  uint32_t flash_exec_spx = 0;
+  uint32_t diff = 0;
+  for (--i; launder32(i) < kSigverifySpxRootNumWords; --i) {
+    diff |= actual_root.data[i] ^ kSpxVerifyShares[i];
+    diff |= ~diff + 1;
+    diff |= ~(diff >> 31) + 1;
+
+    flash_exec_spx ^= actual_root.data[i];
+    flash_exec_spx |= diff;
+  }
+  HARDENED_CHECK_EQ(i, SIZE_MAX);
+  rom_error_t error = sigverify_spx_success_to_ok(flash_exec_spx);
+  *flash_exec ^= flash_exec_spx;
+  if (launder32(error) != kErrorOk) {
+    return kErrorSigverifyBadSpxSignature;
+  }
+  HARDENED_CHECK_EQ(error, kErrorOk);
   return error;
 }
 

@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@bazel_skylib//lib:dicts.bzl", "dicts")
+load("//hw/top:defs.bzl", "opentitan_select_top")
 load("//rules:const.bzl", "CONST", "hex_digits")
 load("//rules/opentitan:legacy.bzl", "scramble_flash_vmem", "scramble_rram_vmem", "vmem_file")
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS", "MLDSA_KEY_STRUCTS")
 load(
     "//rules:otp.bzl",
     "OTP_SIGVERIFY_FAKE_KEYS",
@@ -27,6 +28,7 @@ load(
     "dv_params",
     "ecdsa_key_by_name",
     "fpga_params",
+    "mldsa_key_by_name",
     "opentitan_binary",
     "opentitan_test",
     "verilator_params",
@@ -152,7 +154,10 @@ opentitan_test(
         name = "empty_test_slot_{}_{}".format(slot, key),
         testonly = True,
         srcs = [":empty_test"],
-        ecdsa_key = ecdsa_key_by_name(ECDSA_ONLY_KEY_STRUCTS, key),
+        ecdsa_key = opentitan_select_top(
+            {"earlgrey": {}},
+            ecdsa_key_by_name(ECDSA_ONLY_KEY_STRUCTS, key),
+        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
             "//hw/top_earlgrey:sim_dv": None,
@@ -163,6 +168,10 @@ opentitan_test(
         # We need to specify the manifest because the simulation environments do not
         # specify one by default.
         manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+        mldsa_key = opentitan_select_top(
+            {"earlgrey": mldsa_key_by_name(MLDSA_KEY_STRUCTS, key)},
+            {},
+        ),
         slot = slot,
         deps = [
             "//hw/top:otp_ctrl_c_regs",
@@ -330,7 +339,6 @@ opentitan_test(
     dv = dv_params(
         rom = "//hw/top:rom",
     ),
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     exec_env = {
         "//hw/top_earlgrey:sim_dv": None,
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
@@ -343,6 +351,7 @@ opentitan_test(
         exit_success = MSG_TEMPLATE_BFV.format(hex_digits(CONST.BFV.INTERRUPT.INSTRUCTION_ACCESS)),
     ),
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     verilator = verilator_params(
         timeout = "eternal",
         exit_failure = "NO_FAILURE_MESSAGE",
@@ -361,7 +370,6 @@ opentitan_test(
     dv = dv_params(
         rom = "//hw/top:rom",
     ),
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     exec_env = {
         "//hw/top_earlgrey:fpga_cw340_sival": None,
         "//hw/top_earlgrey:silicon_creator": None,
@@ -369,6 +377,7 @@ opentitan_test(
         "//hw/top_earlgrey:sim_verilator": None,
     },
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     verilator = verilator_params(
         timeout = "eternal",
         rom = "//hw/top:rom",
@@ -385,13 +394,13 @@ opentitan_test(
     dv = dv_params(
         rom = "//hw/top:rom",
     ),
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     exec_env = {
         "//hw/top_earlgrey:sim_dv": None,
         "//hw/top_earlgrey:sim_verilator": None,
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
     },
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     verilator = verilator_params(
         timeout = "eternal",
         rom = "//hw/top:rom",
@@ -456,17 +465,17 @@ opentitan_test(
 opentitan_test(
     name = "sigverify_key_auth",
     srcs = [":empty_test"],
-    ecdsa_key = {
-        "//sw/device/silicon_creator/rom/keys/unauthorized/ecdsa:ecdsa_keyset": "unauthorized_key_0",
-    },
     exec_env = {
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
     },
     fpga = fpga_params(
         exit_failure = MSG_PASS,
-        exit_success = MSG_TEMPLATE_BFV.format(hex_digits(CONST.BFV.SIGVERIFY.BAD_ECDSA_KEY)),
+        exit_success = MSG_TEMPLATE_BFV.format(hex_digits(CONST.BFV.SIGVERIFY.BAD_MLDSA_KEY)),
     ),
     linker_script = "//sw/device/lib/testing/test_framework:ottf_ld_silicon_creator_slot_a",
+    mldsa_key = {
+        "//sw/device/silicon_creator/rom/keys/unauthorized/mldsa:mldsa_keyset": "unauthorized_key_0",
+    },
     deps = [
         "//hw/top:otp_ctrl_c_regs",
         "//hw/top/dt",

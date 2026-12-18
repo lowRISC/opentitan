@@ -145,6 +145,13 @@ impl OwnerBlock {
     }
 
     pub fn write(&self, dest: &mut impl Write) -> Result<()> {
+        ensure!(
+            !self.ownership_key_alg.is_mldsa(),
+            CryptoError::InvalidPublicKey(anyhow!(
+                "Algorithm {} is only supported for application keys",
+                self.ownership_key_alg
+            ))
+        );
         self.header.write(dest)?;
         dest.write_u32::<LittleEndian>(self.config_version)?;
         dest.write_u32::<LittleEndian>(u32::from(self.sram_exec))?;
@@ -186,6 +193,13 @@ impl OwnerBlock {
         let config_version = src.read_u32::<LittleEndian>()?;
         let sram_exec = SramExecMode(src.read_u32::<LittleEndian>()?);
         let ownership_key_alg = OwnershipKeyAlg(src.read_u32::<LittleEndian>()?);
+        ensure!(
+            !ownership_key_alg.is_mldsa(),
+            CryptoError::InvalidPublicKey(anyhow!(
+                "Algorithm {} is only supported for application keys",
+                ownership_key_alg
+            ))
+        );
         let update_mode = OwnershipUpdateMode(src.read_u32::<LittleEndian>()?);
         let min_security_version_bl0 = MinSecurityVersion(src.read_u32::<LittleEndian>()?);
         let lock_constraint = src.read_u32::<LittleEndian>()?;
@@ -384,7 +398,7 @@ r#"00000000: 4f 57 4e 52 00 08 00 00 00 00 00 00 4c 4e 45 58  OWNR........LNEX
 00000220: 66 06 00 00 00 01 00 02 77 17 11 88 77 17 11 11  f.......w...w...
 00000230: 49 4e 46 4f 20 00 00 00 00 01 00 00 66 06 00 99  INFO .......f...
 00000240: 66 06 00 00 01 05 00 00 77 17 11 88 77 17 11 11  f.......w...w...
-00000250: 52 45 53 51 50 00 00 00 58 00 00 40 20 00 e0 00  RESQP...X..@ ...
+00000250: 52 45 53 51 50 00 00 00 58 00 00 40 40 00 c0 00  RESQP...X..@@...
 00000260: 45 4d 50 54 4d 53 45 43 4e 45 58 54 55 4e 4c 4b  EMPTMSECNEXTUNLK
 00000270: 41 43 54 56 51 53 45 52 42 53 45 52 4f 42 45 52  ACTVQSERBSEROBER
 00000280: 47 4f 4c 42 51 45 52 42 50 53 52 42 52 4e 57 4f  GOLBQERBPSRBRNWO
@@ -598,8 +612,8 @@ r#"00000000: 4f 57 4e 52 00 08 00 00 00 00 00 00 4c 4e 45 58  OWNR........LNEX
         enter_on_watchdog: false,
         enter_on_failure: false,
         timeout: 0,
-        start: 32,
-        size: 224,
+        start: 64,
+        size: 192,
         command_allow: [
           "Empty",
           "MinBl0SecVerRequest",
@@ -725,6 +739,32 @@ r#"00000000: 4f 57 4e 52 00 08 00 00 00 00 00 00 4c 4e 45 58  OWNR........LNEX
         let doc = serde_annotate::serialize(&own)?.to_json5().to_string();
         eprintln!("{}", doc);
         assert_eq!(doc, OWNER_JSON);
+        Ok(())
+    }
+
+    #[test]
+    fn test_owner_rejects_mldsa_algs() -> Result<()> {
+        let buf = hexdump_parse(OWNER_BIN)?;
+        let expected = "only supported for application keys";
+        for alg in [OwnershipKeyAlg::Mldsa87Only, OwnershipKeyAlg::Mldsa87Hybrid] {
+            let mut cur = std::io::Cursor::new(&buf);
+            let header = TlvHeader::read(&mut cur)?;
+            let mut own = OwnerBlock::read(&mut cur, header)?;
+            own.ownership_key_alg = alg;
+            let mut out = Vec::new();
+            let err = own.write(&mut out).unwrap_err().to_string();
+            assert!(err.contains(expected), "{alg:?} write: {err}");
+
+            let mut bad_buf = buf.clone();
+            bad_buf[16..20].copy_from_slice(&u32::from(alg).to_le_bytes());
+            let mut cur = std::io::Cursor::new(&bad_buf);
+            let header = TlvHeader::read(&mut cur)?;
+            let err = OwnerBlock::read(&mut cur, header).unwrap_err().to_string();
+            assert!(err.contains(expected), "{alg:?} read: {err}");
+
+            let err = own.detached_sign(0, None, None).unwrap_err().to_string();
+            assert!(err.contains(expected), "{alg:?} detached_sign: {err}");
+        }
         Ok(())
     }
 }

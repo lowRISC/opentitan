@@ -4,13 +4,19 @@
 
 use anyhow::{Result, anyhow};
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
-use serde::{Deserialize, Serialize};
+use ml_dsa::MlDsa87;
+use serde::de::{self, MapAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_annotate::Annotate;
 use std::cmp::Ordering;
+use std::fmt;
 use std::io::{Read, Write};
+use std::path::Path;
+use std::str::FromStr;
 
 use crate::crypto::Error;
 use crate::crypto::ecdsa::EcdsaRawPublicKey;
+use crate::crypto::mldsa::{MLDSA87_ALG_HYBRID, MLDSA87_ALG_ONLY, MldsaRawDigest, load_mldsa_key};
 use crate::crypto::rsa::RsaRawPublicKey;
 use crate::crypto::spx::SpxRawPublicKey;
 use crate::util::serde::string_or_struct;
@@ -37,6 +43,8 @@ with_unknown! {
         SpxPrehash = u32::from_le_bytes(*b"S+S2"),
         HybridSpxPure = u32::from_le_bytes(*b"H+Pu"),
         HybridSpxPrehash = u32::from_le_bytes(*b"H+S2"),
+        Mldsa87Only = MLDSA87_ALG_ONLY,
+        Mldsa87Hybrid = MLDSA87_ALG_HYBRID,
     }
     pub enum DetachedSignatureCommand: u32 [default = Self::Unknown] {
         Unknown = 0,
@@ -61,16 +69,30 @@ impl OwnershipKeyAlg {
     pub fn is_spx(self) -> bool {
         matches!(
             self,
-            Self::SpxPure | Self::SpxPrehash | Self::HybridSpxPure | Self::HybridSpxPrehash
+            Self::SpxPure
+                | Self::SpxPrehash
+                | Self::HybridSpxPure
+                | Self::HybridSpxPrehash
+                | Self::Mldsa87Hybrid
         )
     }
 
+    pub fn is_mldsa(self) -> bool {
+        matches!(self, Self::Mldsa87Only | Self::Mldsa87Hybrid)
+    }
+
     pub fn is_hybrid(self) -> bool {
-        matches!(self, Self::HybridSpxPure | Self::HybridSpxPrehash)
+        matches!(
+            self,
+            Self::HybridSpxPure | Self::HybridSpxPrehash | Self::Mldsa87Hybrid
+        )
     }
 
     pub fn is_prehashed(self) -> bool {
-        matches!(self, Self::SpxPrehash | Self::HybridSpxPrehash)
+        matches!(
+            self,
+            Self::SpxPrehash | Self::HybridSpxPrehash | Self::Mldsa87Hybrid
+        )
     }
 }
 
@@ -193,6 +215,77 @@ impl HybridRawPublicKey {
     }
 }
 
+fn opt_spx_string_or_struct<'de, D>(deserializer: D) -> Result<Option<SpxRawPublicKey>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    struct Wrapper(#[serde(deserialize_with = "string_or_struct")] SpxRawPublicKey);
+
+    Option::<Wrapper>::deserialize(deserializer).map(|opt| opt.map(|w| w.0))
+}
+
+fn deserialize_mldsa_appk_commitment<'de, D>(deserializer: D) -> Result<MldsaRawDigest, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct MldsaCommitmentMap {
+        #[serde(default)]
+        digest: Option<serde_bytes::ByteBuf>,
+        #[serde(default)]
+        mldsa: Option<String>,
+        #[serde(default, deserialize_with = "opt_spx_string_or_struct")]
+        spx: Option<SpxRawPublicKey>,
+    }
+
+    struct MldsaCommitmentVisitor;
+
+    impl<'de> Visitor<'de> for MldsaCommitmentVisitor {
+        type Value = MldsaRawDigest;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+            formatter.write_str("an ML-DSA key path, { digest }, or { mldsa, spx } map")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+            E: de::Error,
+        {
+            MldsaRawDigest::from_str(value).map_err(|e| E::custom(format!("{e:?}")))
+        }
+
+        fn visit_map<M>(self, map: M) -> Result<Self::Value, M::Error>
+        where
+            M: MapAccess<'de>,
+        {
+            let parsed =
+                MldsaCommitmentMap::deserialize(de::value::MapAccessDeserializer::new(map))?;
+            match (parsed.digest, parsed.mldsa, parsed.spx) {
+                (Some(digest), None, None) => Ok(MldsaRawDigest {
+                    digest: digest.into_vec(),
+                }),
+                (None, Some(mldsa_path), None) => {
+                    let (vk, _) = load_mldsa_key::<MlDsa87>(Path::new(&mldsa_path))
+                        .map_err(de::Error::custom)?;
+                    MldsaRawDigest::appk_only(&vk).map_err(de::Error::custom)
+                }
+                (None, Some(mldsa_path), Some(spx)) => {
+                    let (vk, _) = load_mldsa_key::<MlDsa87>(Path::new(&mldsa_path))
+                        .map_err(de::Error::custom)?;
+                    MldsaRawDigest::appk_hybrid(&vk, &spx.key).map_err(de::Error::custom)
+                }
+                _ => Err(de::Error::custom(
+                    "expected { digest }, { mldsa }, or { mldsa, spx }",
+                )),
+            }
+        }
+    }
+
+    deserializer.deserialize_any(MldsaCommitmentVisitor)
+}
+
 /// Low-level key material (ie: bit representation).
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 #[allow(clippy::len_without_is_empty)]
@@ -207,6 +300,8 @@ pub enum KeyMaterial {
     Spx(#[serde(deserialize_with = "string_or_struct")] SpxRawPublicKey),
     #[serde(alias = "hybrid")]
     Hybrid(HybridRawPublicKey),
+    #[serde(alias = "mldsa87", alias = "mldsa87_hybrid")]
+    Mldsa87(#[serde(deserialize_with = "deserialize_mldsa_appk_commitment")] MldsaRawDigest),
 }
 
 impl Default for KeyMaterial {
@@ -222,6 +317,7 @@ impl KeyMaterial {
             KeyMaterial::Rsa(_) => RsaRawPublicKey::SIZE,
             KeyMaterial::Spx(_) => SpxRawPublicKey::SIZE,
             KeyMaterial::Hybrid(_) => HybridRawPublicKey::SIZE,
+            KeyMaterial::Mldsa87(_) => MldsaRawDigest::SIZE,
             KeyMaterial::Unknown(u) => u.len(),
         }
     }
@@ -232,6 +328,7 @@ impl KeyMaterial {
             KeyMaterial::Rsa(_) => OwnershipKeyAlg::Rsa,
             KeyMaterial::Spx(_) => OwnershipKeyAlg::SpxPure,
             KeyMaterial::Hybrid(_) => OwnershipKeyAlg::HybridSpxPure,
+            KeyMaterial::Mldsa87(_) => OwnershipKeyAlg::Mldsa87Only,
             KeyMaterial::Unknown(_) => OwnershipKeyAlg::Unknown,
         }
     }
@@ -245,6 +342,9 @@ impl KeyMaterial {
             }
             OwnershipKeyAlg::HybridSpxPure | OwnershipKeyAlg::HybridSpxPrehash => {
                 KeyMaterial::Hybrid(HybridRawPublicKey::read(src)?)
+            }
+            OwnershipKeyAlg::Mldsa87Only | OwnershipKeyAlg::Mldsa87Hybrid => {
+                KeyMaterial::Mldsa87(MldsaRawDigest::read(src)?)
             }
             _ => {
                 return Err(
@@ -279,6 +379,7 @@ impl KeyMaterial {
             KeyMaterial::Rsa(k) => k.write(dest)?,
             KeyMaterial::Spx(k) => k.write(dest)?,
             KeyMaterial::Hybrid(k) => k.write(dest)?,
+            KeyMaterial::Mldsa87(k) => k.write(dest)?,
             _ => {
                 return Err(Error::InvalidPublicKey(anyhow!("Unknown key type")).into());
             }

@@ -4,8 +4,8 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
 load(
@@ -13,7 +13,7 @@ load(
     "CONST",
     "get_lc_items",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load(
     "//rules:otp.bzl",
     "STD_OTP_OVERLAYS",
@@ -99,10 +99,6 @@ SHUTDOWN_WATCHDOG_CASES = [
             t["bite_threshold"],
         ),
         srcs = ["hang_test.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            t["lc_state_val"],
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
@@ -120,6 +116,10 @@ SHUTDOWN_WATCHDOG_CASES = [
         local_defines = [
             "HANG_SECS=2",
         ],
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            t["lc_state_val"],
+        ),
         deps = [
             "//sw/device/lib/base:memory",
             "//sw/device/lib/dif:aon_timer",

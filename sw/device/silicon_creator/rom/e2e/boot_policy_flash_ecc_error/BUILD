@@ -108,8 +108,6 @@ otp_image(
         name = "uncorrupted_test_slot_{}".format(slot),
         testonly = True,
         srcs = [":uncorrupted_test_src"],
-        # Use the prod key because it is valid in every LC state.
-        ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
         exec_env = [
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys",
         ],
@@ -117,7 +115,11 @@ otp_image(
         # This image always get the lower security version as we want the image that self-corrupts the ECC
         # of the manifest identifier to always boot first, befause attempting to boot this (known-good) image.
         manifest = ":manifest_sec_ver_0",
-        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
+        # Use the prod key because it is valid in every LC state.
+        # TODO(#30897): Update FLASH_ECC_ERROR_CAUSES to cover active ML-DSA-87
+        # manifest extensions when re-enabling these tests on RRAM.
+        mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_2"},
+        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_0"},
         deps = [
             "//sw/device/lib/runtime:log",
             "//sw/device/lib/testing/test_framework:ottf_main",
@@ -136,8 +138,6 @@ otp_image(
         ),
         testonly = True,
         srcs = ["flash_ecc_error_test_src"],
-        # Use the prod key because it is valid in every LC state.
-        ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
         exec_env = [
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys",
         ],
@@ -147,7 +147,11 @@ otp_image(
         ],
         # This image always get the higher security version as we want it to always boot first.
         manifest = ":manifest_sec_ver_1",
-        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
+        # Use the prod key because it is valid in every LC state.
+        # TODO(#30897): Update FLASH_ECC_ERROR_CAUSES to cover active ML-DSA-87
+        # manifest extensions when re-enabling these tests on RRAM.
+        mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_2"},
+        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_0"},
         deps = [
             "//hw/top:flash_ctrl_c_regs",
             "//hw/top:otp_ctrl_c_regs",

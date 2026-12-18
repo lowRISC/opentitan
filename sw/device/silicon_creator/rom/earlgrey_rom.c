@@ -11,13 +11,13 @@
 #include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/csr.h"
 #include "sw/device/lib/base/hardened.h"
+#include "sw/device/lib/base/hardened_memory.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/base/stdasm.h"
 #include "sw/device/silicon_creator/lib/base/boot_measurements.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
 #include "sw/device/silicon_creator/lib/base/static_critical_version.h"
-#include "sw/device/silicon_creator/lib/base/util.h"
 #include "sw/device/silicon_creator/lib/boot_data.h"
 #include "sw/device/silicon_creator/lib/boot_log.h"
 #include "sw/device/silicon_creator/lib/build_info.h"
@@ -29,6 +29,7 @@
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/kmac.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
+#include "sw/device/silicon_creator/lib/drivers/otbn.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 #include "sw/device/silicon_creator/lib/drivers/pwrmgr.h"
@@ -40,9 +41,13 @@
 #include "sw/device/silicon_creator/lib/drivers/watchdog.h"
 #include "sw/device/silicon_creator/lib/error.h"
 #include "sw/device/silicon_creator/lib/nvm_ctrl.h"
-#include "sw/device/silicon_creator/lib/otbn_boot_services.h"
 #include "sw/device/silicon_creator/lib/shutdown.h"
-#include "sw/device/silicon_creator/lib/sigverify/sigverify.h"
+#include "sw/device/silicon_creator/lib/sigverify/flash_exec.h"
+#include "sw/device/silicon_creator/lib/sigverify/mldsa_mu.h"
+#include "sw/device/silicon_creator/lib/sigverify/mldsa_verify.h"
+#include "sw/device/silicon_creator/lib/sigverify/spx_key.h"
+#include "sw/device/silicon_creator/lib/sigverify/spx_verify.h"
+#include "sw/device/silicon_creator/lib/sigverify/usage_constraints.h"
 #include "sw/device/silicon_creator/lib/stack_utilization.h"
 #include "sw/device/silicon_creator/rom/boot_policy.h"
 #include "sw/device/silicon_creator/rom/boot_policy_ptrs.h"
@@ -50,8 +55,7 @@
 #include "sw/device/silicon_creator/rom/rom.h"
 #include "sw/device/silicon_creator/rom/rom_epmp.h"
 #include "sw/device/silicon_creator/rom/rom_state.h"
-#include "sw/device/silicon_creator/rom/sigverify_keys_ecdsa_p256.h"
-#include "sw/device/silicon_creator/rom/sigverify_keys_spx.h"
+#include "sw/device/silicon_creator/rom/sigverify_keys_mldsa.h"
 #include "sw/device/silicon_creator/rom/sigverify_otp_keys.h"
 
 #include "hw/top/hmac_regs.h"  // Generated.
@@ -349,39 +353,54 @@ static rom_error_t rom_verify(const manifest_t *manifest, uint32_t *nvm_exec) {
   }
   *nvm_exec = 0;
   HARDENED_RETURN_IF_ERROR(boot_policy_manifest_check(manifest, &boot_data));
-
-  // Load OTBN boot services app.
-  //
-  // This will be reused by later boot stages.
-  HARDENED_RETURN_IF_ERROR(otbn_boot_app_load());
   CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomVerify, 1);
 
   // Load secure boot keys from OTP into RAM.
   HARDENED_RETURN_IF_ERROR(sigverify_otp_keys_init(&sigverify_ctx));
-  // ECDSA key.
-  const ecdsa_p256_public_key_t *ecdsa_key = NULL;
-  HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_key_get(
-      &sigverify_ctx,
-      sigverify_ecdsa_p256_key_id_get(&manifest->ecdsa_public_key), lc_state,
-      &ecdsa_key));
-  // SPX+ key.
+  // ML-DSA-87 public key and signature extensions (mandatory).
+  const manifest_ext_mldsa87_key_t *ext_mldsa_key = NULL;
+  HARDENED_RETURN_IF_ERROR(
+      manifest_ext_get_mldsa87_key(manifest, &ext_mldsa_key));
+  const manifest_ext_mldsa87_signature_t *ext_mldsa_signature = NULL;
+  HARDENED_RETURN_IF_ERROR(
+      manifest_ext_get_mldsa87_signature(manifest, &ext_mldsa_signature));
+
+  // Optional SLH-DSA public key and signature extensions (Hybrid slots only):
+  // both must be present or both absent.
+  const manifest_ext_spx_key_t *ext_spx_key = NULL;
+  const manifest_ext_spx_signature_t *ext_spx_signature = NULL;
   const sigverify_spx_key_t *spx_key = NULL;
-  sigverify_spx_config_id_t spx_config = 0;
   const sigverify_spx_signature_t *spx_signature = NULL;
-  uint32_t sigverify_spx_en = sigverify_spx_verify_enabled(lc_state);
-  if (launder32(sigverify_spx_en) != kSigverifySpxDisabledOtp) {
-    const manifest_ext_spx_key_t *ext_spx_key;
-    HARDENED_RETURN_IF_ERROR(manifest_ext_get_spx_key(manifest, &ext_spx_key));
-    HARDENED_RETURN_IF_ERROR(sigverify_spx_key_get(
-        &sigverify_ctx, sigverify_spx_key_id_get(&ext_spx_key->key), lc_state,
-        &spx_key, &spx_config));
-    const manifest_ext_spx_signature_t *ext_spx_signature;
-    HARDENED_RETURN_IF_ERROR(
-        manifest_ext_get_spx_signature(manifest, &ext_spx_signature));
-    spx_signature = &ext_spx_signature->signature;
-  } else {
-    HARDENED_CHECK_EQ(sigverify_spx_en, kSigverifySpxDisabledOtp);
+  uint32_t spx_ext_err =
+      (uint32_t)manifest_ext_get_spx_key(manifest, &ext_spx_key) +
+      (uint32_t)manifest_ext_get_spx_signature(manifest, &ext_spx_signature);
+  switch (launder32(spx_ext_err)) {
+    case (uint32_t)kErrorOk * 2:
+      HARDENED_CHECK_EQ(spx_ext_err, (uint32_t)kErrorOk * 2);
+      spx_key = &ext_spx_key->key;
+      spx_signature = &ext_spx_signature->signature;
+      break;
+    case (uint32_t)kErrorManifestBadExtension * 2:
+      HARDENED_CHECK_EQ(spx_ext_err, (uint32_t)kErrorManifestBadExtension * 2);
+      if (manifest->extensions.entries[0].identifier != 0 ||
+          manifest->extensions.entries[1].identifier != 0) {
+        return kErrorManifestBadExtension;
+      }
+      break;
+    default:
+      return kErrorManifestBadExtension;
   }
+
+  // Match the `"OT-ROOT-v1"` commitment across all 8 unified OTP slots and
+  // rebuild `second_share` dynamically for ML-DSA-only slots (0 for Hybrid).
+  uint32_t mldsa_tr[kMldsa87TrWords];
+  hardened_memshred(mldsa_tr, kMldsa87TrWords);
+  const sigverify_rom_mldsa_key_t *mldsa_key = NULL;
+  uint32_t second_share = 0;
+  HARDENED_RETURN_IF_ERROR(
+      sigverify_mldsa_key_get(&sigverify_ctx, &ext_mldsa_key->key, spx_key,
+                              lc_state, mldsa_tr, &mldsa_key, &second_share));
+  HARDENED_CHECK_NE(mldsa_key, NULL);
 
   // Measure ROM_EXT and portions of manifest via SHA256 digest.
   // Initialize ROM_EXT measurement in .static_critical with garbage.
@@ -400,49 +419,124 @@ static rom_error_t rom_verify(const manifest_t *manifest, uint32_t *nvm_exec) {
                      sizeof(usage_constraints_from_hw));
   // Add remaining part of manifest / ROM_EXT image to the measurement.
   manifest_digest_region_t digest_region = manifest_digest_region_get(manifest);
-  // Add remaining part of manifest / ROM_EXT image to the measurement.
   hmac_sha256_update(digest_region.start, digest_region.length);
   hmac_sha256_process();
-  // The ECDSA verify function expects the digest in reverse order, which
-  // is what hmac_sha256_final produces.
+  // `hmac_sha256_final` produces the digest in reverse byte order, matching
+  // `.static_critical` `boot_measurements.rom_ext`.
   hmac_digest_t rev_digest;
   hmac_sha256_final(&rev_digest);
-  // The SPHINCS+ verify function expects the digest in the natural order,
-  // so we copy and reverse the bytes.
-  hmac_digest_t fwd_digest = rev_digest;
-  util_reverse_bytes(&fwd_digest, sizeof(fwd_digest));
   // Copy the ROM_EXT measurement to the .static_critical section.
   static_assert(sizeof(boot_measurements.rom_ext) == sizeof(rev_digest),
                 "Unexpected ROM_EXT digest size.");
   memcpy(&boot_measurements.rom_ext, &rev_digest,
          sizeof(boot_measurements.rom_ext));
 
+  // Compute FIPS 204 Pure ML-DSA-87 message representative `mu`.
+  uint32_t mldsa_mu[kMldsa87MuWords];
+  hardened_memshred(mldsa_mu, kMldsa87MuWords);
+  rom_error_t mu_err = mldsa87_compute_mu(
+      mldsa_tr, &usage_constraints_from_hw, sizeof(usage_constraints_from_hw),
+      anti_rollback, anti_rollback_len, digest_region.start,
+      digest_region.length, mldsa_mu);
+  hardened_memshred(mldsa_tr, kMldsa87TrWords);
+  if (launder32(mu_err) != kErrorOk) {
+    hardened_memshred(mldsa_mu, kMldsa87MuWords);
+    return mu_err;
+  }
+  HARDENED_CHECK_EQ(mu_err, kErrorOk);
+
   CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomVerify, 2);
 
-  /**
-   * Verify the ECDSA/SPX+ signatures of ROM_EXT.
-   *
-   * We swap the order of signature verifications randomly.
-   */
+  // Dispatch verification mode from the trusted OTP `key_type` word.
+  sigverify_key_type_t slot_key_type =
+      ((const sigverify_rom_mldsa_key_t *)launderw((uintptr_t)mldsa_key))
+          ->entry.key_type;
   *nvm_exec = 0;
-  if (rnd_uint32() < 0x80000000) {
-    HARDENED_RETURN_IF_ERROR(sigverify_ecdsa_p256_verify(
-        &manifest->ecdsa_signature, ecdsa_key, &rev_digest, nvm_exec));
+  switch (launder32(slot_key_type)) {
+    case kSigverifyKeyTypeTestMldsaOnly:
+    case kSigverifyKeyTypeDevMldsaOnly:
+    case kSigverifyKeyTypeProdMldsaOnly: {
+      HARDENED_CHECK_EQ(spx_key, NULL);
+      HARDENED_CHECK_EQ(spx_signature, NULL);
+      uint32_t mldsa_exec = 0;
+      rom_error_t err = sigverify_mldsa87_verify(
+          &ext_mldsa_key->key, &ext_mldsa_signature->signature, mldsa_mu,
+          /*double_verify=*/kHardenedBoolTrue, &mldsa_exec);
+      hardened_memshred(mldsa_mu, kMldsa87MuWords);
+      HARDENED_RETURN_IF_ERROR(err);
 
-    return sigverify_spx_verify(
-        spx_signature, spx_key, spx_config, lc_state,
-        &usage_constraints_from_hw, sizeof(usage_constraints_from_hw),
-        anti_rollback, anti_rollback_len, digest_region.start,
-        digest_region.length, &fwd_digest, nvm_exec);
-  } else {
-    HARDENED_RETURN_IF_ERROR(sigverify_spx_verify(
-        spx_signature, spx_key, spx_config, lc_state,
-        &usage_constraints_from_hw, sizeof(usage_constraints_from_hw),
-        anti_rollback, anti_rollback_len, digest_region.start,
-        digest_region.length, &fwd_digest, nvm_exec));
+      uint32_t exec = mldsa_exec ^ second_share;
+      HARDENED_CHECK_EQ(exec, kSigverifyFlashExec);
+      *nvm_exec = exec;
+      return kErrorOk;
+    }
 
-    return sigverify_ecdsa_p256_verify(&manifest->ecdsa_signature, ecdsa_key,
-                                       &rev_digest, nvm_exec);
+    case kSigverifyKeyTypeTestHybrid:
+    case kSigverifyKeyTypeDevHybrid:
+    case kSigverifyKeyTypeProdHybrid: {
+      HARDENED_CHECK_NE(spx_key, NULL);
+      HARDENED_CHECK_NE(spx_signature, NULL);
+      HARDENED_CHECK_EQ(second_share, 0);
+
+      // Compute the big-endian SHA-384 prehash digest before starting either
+      // verification so both message digests complete first.
+      hmac_sha384_digest_t sha384_digest;
+      hmac_sha384_init();
+      if (anti_rollback_len > 0) {
+        hmac_sha384_update(anti_rollback, anti_rollback_len);
+      }
+      hmac_sha384_update(&usage_constraints_from_hw,
+                         sizeof(usage_constraints_from_hw));
+      hmac_sha384_update(digest_region.start, digest_region.length);
+      hmac_sha384_process();
+      hmac_sha384_final(&sha384_digest);
+
+      // Verify ML-DSA-87 and SHA-384 prehash SLH-DSA sequentially in random
+      // order.
+      uint32_t mldsa_exec = 0;
+      uint32_t spx_exec = 0;
+      rom_error_t err;
+      if (rnd_uint32() < 0x80000000) {
+        err = sigverify_mldsa87_verify(
+            &ext_mldsa_key->key, &ext_mldsa_signature->signature, mldsa_mu,
+            /*double_verify=*/kHardenedBoolFalse, &mldsa_exec);
+        hardened_memshred(mldsa_mu, kMldsa87MuWords);
+        if (launder32(err) != kErrorOk) {
+          hardened_memshred(sha384_digest.digest, kHmacSha384DigestNumWords);
+          return err;
+        }
+        HARDENED_CHECK_EQ(err, kErrorOk);
+
+        err = sigverify_spx_verify_prehash_sha384(spx_signature, spx_key,
+                                                  &sha384_digest, &spx_exec);
+        hardened_memshred(sha384_digest.digest, kHmacSha384DigestNumWords);
+        HARDENED_RETURN_IF_ERROR(err);
+      } else {
+        err = sigverify_spx_verify_prehash_sha384(spx_signature, spx_key,
+                                                  &sha384_digest, &spx_exec);
+        hardened_memshred(sha384_digest.digest, kHmacSha384DigestNumWords);
+        if (launder32(err) != kErrorOk) {
+          hardened_memshred(mldsa_mu, kMldsa87MuWords);
+          return err;
+        }
+        HARDENED_CHECK_EQ(err, kErrorOk);
+
+        err = sigverify_mldsa87_verify(
+            &ext_mldsa_key->key, &ext_mldsa_signature->signature, mldsa_mu,
+            /*double_verify=*/kHardenedBoolFalse, &mldsa_exec);
+        hardened_memshred(mldsa_mu, kMldsa87MuWords);
+        HARDENED_RETURN_IF_ERROR(err);
+      }
+
+      uint32_t exec = mldsa_exec ^ spx_exec;
+      HARDENED_CHECK_EQ(exec, kSigverifyFlashExec);
+      *nvm_exec = exec;
+      return kErrorOk;
+    }
+
+    default:
+      hardened_memshred(mldsa_mu, kMldsa87MuWords);
+      return kErrorSigverifyBadMldsaKey;
   }
 }
 
@@ -554,7 +648,7 @@ static rom_error_t rom_measure_otp_partitions(
                         OTP_CTRL_PARAM_OWNER_SW_CFG_DIGEST_OFFSET),
       sizeof(uint64_t));
   hmac_sha256_update(sigverify_ctx.keys.integrity_measurement.digest,
-                     kHmacDigestNumBytes);
+                     kHmacSha384DigestNumBytes);
   hmac_sha256_process();
   hmac_digest_t otp_measurement;
   hmac_sha256_final(&otp_measurement);
@@ -969,6 +1063,14 @@ static rom_error_t rom_try_boot(void) {
     HARDENED_RETURN_IF_ERROR(
         rom_boot(manifests.ordered[0], imm_section_entry_point, nvm_exec));
     return kErrorRomBootFailed;
+  }
+
+  // Abort any in-progress HMAC or KMAC operation, wait until OTBN is idle or
+  // locked, and wipe OTBN DMEM before attempting Slot B (leaving IMEM loaded).
+  hmac_sha256_configure(/*big_endian_digest=*/false);
+  kmac_shake256_abort();
+  if (sc_otbn_busy_wait_for_done() == kErrorOk) {
+    OT_DISCARD(sc_otbn_dmem_sec_wipe());
   }
 
   CFI_FUNC_COUNTER_PREPCALL(rom_counters, kCfiRomTryBoot, 7, kCfiRomVerify);

@@ -60,8 +60,12 @@ typedef struct owner_config {
 typedef struct owner_application_keyring {
   /** The number of application keys found. */
   size_t length;
-  /** Pointers to the application keys. */
-  const owner_application_key_t *key[16];
+  /**
+   * Pointers to the application keys. Sized to 32 (up to 16 96-byte APPKs per
+   * 1536-byte owner block across both owner pages during unlocked two-page
+   * keyring merging).
+   */
+  const owner_application_key_t *key[32];
 } owner_application_keyring_t;
 
 /**
@@ -189,6 +193,23 @@ rom_error_t owner_block_info_isfb_erase_enable(
 
 rom_error_t owner_keyring_find_key(const owner_application_keyring_t *keyring,
                                    uint32_t key_id, size_t *index);
+
+/**
+ * Finds an ML-DSA-87 or hybrid ML-DSA-87 + SLH-DSA application key in the
+ * keyring by matching the full 32-bit `key_alg` and all 48 bytes of the
+ * `OT-APPK-v1` SHA-384 commitment.
+ *
+ * @param keyring The application keyring to search.
+ * @param key_alg Exact algorithm (`kOwnershipKeyAlgMldsa87Only` or
+ *                `kOwnershipKeyAlgMldsa87Hybrid`).
+ * @param commitment Expected 48-byte big-endian `OT-APPK-v1` commitment.
+ * @param[out] index Index of the matching key on success.
+ * @return `kErrorOk` if found, else `kErrorOwnershipKeyNotFound`.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t owner_keyring_find_mldsa_key(
+    const owner_application_keyring_t *keyring, uint32_t key_alg,
+    const hmac_sha384_digest_t *commitment, size_t *index);
 
 /**
  * Apply the rescue configuration parameters in the owner block.

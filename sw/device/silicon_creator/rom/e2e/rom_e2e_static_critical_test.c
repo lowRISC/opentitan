@@ -35,7 +35,7 @@ void boot_measurements_test(void) {
   const char *signed_region_start =
       (const char *)manifest + offsetof(manifest_t, usage_constraints);
   const char *manifest_end = (const char *)manifest + sizeof(manifest_t);
-  const char *image_end = (const char *)manifest + manifest->length;
+  const char *image_end = (const char *)manifest + manifest->signed_region_end;
   ptrdiff_t signed_region_size = image_end - signed_region_start;
 
   CHECK_WORD_ALIGNED(manifest);

@@ -4,11 +4,11 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load(
     "//rules:const.bzl",
     "CONST",
@@ -61,10 +61,6 @@ otp_json(
     opentitan_test(
         name = "rom_ext_upgrade_interrupt_{}".format(lc_state),
         srcs = ["rom_ext_upgrade_interrupt.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
         },
@@ -73,6 +69,10 @@ otp_json(
             tags = maybe_skip_in_ci(lc_state_val),
         ),
         manifest = ":manifest_rom_ext_upgrade_interrupt",
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
+        ),
         deps = [
             "//sw/device/lib/testing:nv_counter_testutils",
             "//sw/device/lib/testing:nvm_testutils",

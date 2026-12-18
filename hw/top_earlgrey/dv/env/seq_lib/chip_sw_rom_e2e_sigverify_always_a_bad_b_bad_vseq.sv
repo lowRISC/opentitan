@@ -15,7 +15,7 @@ class chip_sw_rom_e2e_sigverify_always_a_bad_b_bad_vseq extends
     lc_state = otp_read_lc_partition_state(cfg.mem_bkdr_util_h[Otp]);
     check_uart_output_msg($sformatf("%0s\x0d\n", ROM_BANNER));
     check_uart_output_msg(
-      $sformatf("BFV:%0s\x0d\nLCV:%0s\x0d\n", ROM_BFV_BAD_ECDSA_SIGNATURE,
+      $sformatf("BFV:%0s\x0d\nLCV:%0s\x0d\n", ROM_BFV_BAD_MLDSA_SIGNATURE,
       lc_state_2_rom_lcv[lc_state]));
     disconnect_rom_uart_agent();
     rom_e2e_test_boot_fault_success();

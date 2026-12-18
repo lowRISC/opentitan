@@ -4,6 +4,8 @@
 
 #include "sw/device/silicon_creator/lib/ownership/owner_block.h"
 
+#include <stddef.h>
+
 #include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/base/hardened_memory.h"
@@ -143,17 +145,27 @@ hardened_bool_t rom_ext_nvm_exclusive(uint32_t start, uint32_t end) {
 
 rom_error_t owner_block_application_key_check(
     const owner_application_key_t *key) {
-  if (key->header.length < offsetof(owner_application_key_t, data) ||
-      key->header.length > sizeof(owner_application_key_t)) {
+  if (key->header.length < offsetof(owner_application_key_t, data)) {
     return kErrorOwnershipInvalidTagLength;
   }
+  size_t expected_len = 0;
   switch (key->key_alg) {
     case kOwnershipKeyAlgEcdsaP256:
+      expected_len = kTlvLenApplicationKeyEcdsa;
+      break;
     case kOwnershipKeyAlgHybridSpxPure:
     case kOwnershipKeyAlgHybridSpxPrehash:
+      expected_len = kTlvLenApplicationKeyHybrid;
+      break;
+    case kOwnershipKeyAlgMldsa87Only:
+    case kOwnershipKeyAlgMldsa87Hybrid:
+      expected_len = kTlvLenApplicationKeyMldsa87;
       break;
     default:
       return kErrorOwnershipInvalidAlgorithm;
+  }
+  if (key->header.length != expected_len) {
+    return kErrorOwnershipInvalidTagLength;
   }
   return kErrorOk;
 }
@@ -238,14 +250,14 @@ rom_error_t owner_block_parse(const owner_block_t *block,
         if (item->version.major != 0)
           return kErrorOwnershipAPPKVersion;
 
+        HARDENED_RETURN_IF_ERROR(owner_block_application_key_check(
+            (const owner_application_key_t *)item));
         if (check_only == kHardenedBoolFalse) {
-          if (keyring->length < ARRAYSIZE(keyring->key)) {
-            keyring->key[keyring->length++] =
-                (const owner_application_key_t *)item;
+          if (keyring->length >= ARRAYSIZE(keyring->key)) {
+            return kErrorOwnershipInvalidTagLength;
           }
-        } else {
-          HARDENED_RETURN_IF_ERROR(owner_block_application_key_check(
-              (const owner_application_key_t *)item));
+          keyring->key[keyring->length++] =
+              (const owner_application_key_t *)item;
         }
         break;
       case kTlvTagNvmConfig:
@@ -596,12 +608,64 @@ rom_error_t owner_keyring_find_key(const owner_application_keyring_t *keyring,
                                    uint32_t key_id, size_t *index) {
   for (size_t i = 0; i < keyring->length && i < ARRAYSIZE(keyring->key); ++i) {
     uint32_t id = keyring->key[i]->data.id;
-    if ((keyring->key[i]->key_alg & kOwnershipKeyAlgCategoryMask) ==
-        kOwnershipKeyAlgCategoryHybrid) {
-      // The ID of a hybrid key is the xor of the IDs of each key.
-      id ^= keyring->key[i]->data.hybrid.spx.data[0];
+    switch (keyring->key[i]->key_alg) {
+      case kOwnershipKeyAlgEcdsaP256:
+      case kOwnershipKeyAlgSpxPure:
+      case kOwnershipKeyAlgSpxPrehash:
+        break;
+      case kOwnershipKeyAlgHybridSpxPure:
+      case kOwnershipKeyAlgHybridSpxPrehash:
+        // The ID of a hybrid key is the xor of the IDs of each key.
+        id ^= keyring->key[i]->data.hybrid.spx.data[0];
+        break;
+      default:
+        continue;
     }
     if (id == key_id) {
+      *index = i;
+      return kErrorOk;
+    }
+  }
+  return kErrorOwnershipKeyNotFound;
+}
+
+rom_error_t owner_keyring_find_mldsa_key(
+    const owner_application_keyring_t *keyring, uint32_t key_alg,
+    const hmac_sha384_digest_t *commitment, size_t *index) {
+  if (keyring == NULL || commitment == NULL || index == NULL) {
+    return kErrorOwnershipKeyNotFound;
+  }
+  switch (launder32(key_alg)) {
+    case kOwnershipKeyAlgMldsa87Only:
+      HARDENED_CHECK_EQ(key_alg, kOwnershipKeyAlgMldsa87Only);
+      break;
+    case kOwnershipKeyAlgMldsa87Hybrid:
+      HARDENED_CHECK_EQ(key_alg, kOwnershipKeyAlgMldsa87Hybrid);
+      break;
+    default:
+      return kErrorOwnershipInvalidAlgorithm;
+  }
+
+  static_assert(sizeof(keyring->key[0]->data.commitment.digest) ==
+                    sizeof(commitment->digest),
+                "APPK commitment size must match SHA-384 digest size");
+
+  size_t limit = keyring->length < ARRAYSIZE(keyring->key)
+                     ? keyring->length
+                     : ARRAYSIZE(keyring->key);
+  for (size_t i = 0; launder32(i) < limit; ++i) {
+    const owner_application_key_t *cand = keyring->key[i];
+    if (launder32(cand->key_alg) != key_alg) {
+      continue;
+    }
+    if (launder32(
+            hardened_memeq(cand->data.commitment.digest, commitment->digest,
+                           kHmacSha384DigestNumWords)) == kHardenedBoolTrue) {
+      HARDENED_CHECK_EQ(cand->key_alg, key_alg);
+      HARDENED_CHECK_EQ(
+          hardened_memeq(cand->data.commitment.digest, commitment->digest,
+                         kHmacSha384DigestNumWords),
+          kHardenedBoolTrue);
       *index = i;
       return kErrorOk;
     }

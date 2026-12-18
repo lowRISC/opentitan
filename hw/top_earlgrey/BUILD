@@ -81,9 +81,9 @@ sim_qemu(
     name = "sim_qemu_rom_with_fake_keys",
     testonly = True,
     base = ":sim_qemu_base",
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "test_key_0"},
     exec_env = "sim_qemu_rom_with_fake_keys",
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "test_key_0"},
     rom = "//hw/top:rom",
 )
 
@@ -175,9 +175,9 @@ fpga_cw340(
     testonly = True,
     base = ":fpga_cw340",
     base_bitstream = "//hw/bitstream/cw340:bitstream",
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "test_key_0"},
     exec_env = "fpga_cw340_rom_with_fake_keys",
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "test_key_0"},
     mmi = "//hw/bitstream/cw340:mmi",
     otp = "//hw/top_earlgrey/data/otp:img_rma",
     param = {
@@ -192,7 +192,7 @@ fpga_cw340(
     testonly = True,
     base = ":fpga_cw340_rom_with_fake_keys",
     ecdsa_key = select({
-        "//signing:test_keys": {"//sw/device/silicon_creator/lib/ownership/keys/fake:ecdsa_keyset": "app_prod_0"},
+        "//signing:test_keys": {},
         # We choose key zero in the appkey's keyset, which should be app-key-prod-0.
         "//conditions:default": {"//signing:appkey": "0"},
     }),
@@ -207,6 +207,10 @@ fpga_cw340(
         "//conditions:default": "//sw/device/lib/testing/test_framework:ottf_ld_silicon_owner_slot_a",
     }),
     manifest = "//sw/device/silicon_owner:manifest",
+    mldsa_key = select({
+        "//signing:test_keys": {"//sw/device/silicon_creator/lib/ownership/keys/fake:mldsa_keyset": "app_prod_0"},
+        "//conditions:default": {},
+    }),
     otp = "//sw/device/silicon_creator/rom_ext/e2e:otp_img_secret2_locked_rma",
     param = {
         "assemble": "{rom_ext}@{rom_ext_slot_a} {firmware}@{owner_slot_a}",
@@ -227,10 +231,10 @@ fpga_cw340(
     # PROD keys are allowed to run across all life cycle stages. This prod key
     # is used to enable execution across life cycle stages with a single
     # binary.
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     exec_env = "fpga_cw340_sival",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_2"},
     otp = "//hw/top_earlgrey/data/otp/emulation:otp_img_prod_manuf_personalized",
-    spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
+    spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_0"},
     tags = ["cw340_sival"],
 )
 
@@ -267,8 +271,9 @@ silicon(
     ],
     design = "earlgrey",
     ecdsa_key = select({
-        "//signing:test_keys": {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "test_key_0"},
-        # We choose key zero in the keyset, which should be `*-earlgrey-a1-root-ecdsa-prod-0`.
+        "//signing:test_keys": {},
+        # TODO: Replace temporary ECDSA placeholder once production ML-DSA-87
+        # root key labels are provisioned (Earl Grey ROM rejects ECDSA-only).
         "//conditions:default": {"//signing:appkey": "0"},
     }),
     exec_env = "silicon_creator",
@@ -281,6 +286,10 @@ silicon(
     ],
     linker_script = "//sw/device/lib/testing/test_framework:ottf_ld_silicon_creator_slot_a",
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+    mldsa_key = select({
+        "//signing:test_keys": {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "test_key_0"},
+        "//conditions:default": {},
+    }),
     param = {
         "interface": "teacup",
         "exit_success": DEFAULT_TEST_SUCCESS_MSG,
@@ -403,8 +412,8 @@ sim_verilator(
     name = "sim_verilator_rom_with_fake_keys",
     testonly = True,
     base = ":sim_verilator",
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     rom = "//hw/top:rom",
 )
 

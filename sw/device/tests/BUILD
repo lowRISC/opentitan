@@ -26,15 +26,15 @@ load(
     "EARLGREY_TEST_ENVS",
     "OPENTITAN_CPU",
     "dv_params",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_binary",
     "opentitan_test",
     "qemu_params",
     "silicon_params",
     "verilator_params",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load("//hw/top:defs.bzl", "opentitan_if_ip", "opentitan_select_top")
 load("//rules/opentitan:util.bzl", "flatten")
 load("//rules:linker.bzl", "ld_library")
@@ -2008,10 +2008,6 @@ _FLASH_CTRL_INFO_ACCESS_LC_STATES = get_lc_items(
     opentitan_test(
         name = "flash_ctrl_info_access_lc_{}".format(lc_state.lower()),
         srcs = ["flash_ctrl_info_access_lc.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
             "//hw/top_earlgrey:fpga_cw340_sival": None,
@@ -2019,6 +2015,10 @@ _FLASH_CTRL_INFO_ACCESS_LC_STATES = get_lc_items(
         },
         fpga = fpga_params(
             otp = "//hw/top_earlgrey/data/otp:img_{}".format(lc_state),
+        ),
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
         ),
         deps = [
             "//hw/top/dt",

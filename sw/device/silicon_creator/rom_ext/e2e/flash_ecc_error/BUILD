@@ -88,10 +88,10 @@ opentitan_binary(
     name = "secret_page_setup",
     testonly = True,
     srcs = ["secret_page_setup.c"],
-    ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
     exec_env = [
         "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys",
     ],
+    mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_0"},
     deps = [
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/testing:keymgr_dpe_testutils",
@@ -180,8 +180,8 @@ opentitan_binary(
             otp = ":otp_img_flash_ecc_error",
             primary = t["primary"],
             rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_dice_x509_slot_virtual",
-            slot_a = "0x10000",
-            slot_b = "0x90000",
+            slot_a = "0x20000",
+            slot_b = "0xa0000",
             # No longer relevant on RRAM; exclude all FPGA variants from CI entirely.
             # https://github.com/lowRISC/opentitan/issues/30897
             tags = ["skip_in_ci"],
@@ -228,8 +228,8 @@ opentitan_test(
         otp = ":otp_img_flash_exc_handler_disabled",
         primary = "SlotA",
         rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_dice_x509_slot_virtual",
-        slot_a = "0x10000",
-        slot_b = "0x90000",
+        slot_a = "0x20000",
+        slot_b = "0xa0000",
         # No longer relevant on RRAM; exclude all FPGA variants from CI entirely.
         # https://github.com/lowRISC/opentitan/issues/30897
         tags = ["skip_in_ci"],

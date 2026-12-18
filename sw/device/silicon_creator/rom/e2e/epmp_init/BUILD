@@ -4,8 +4,8 @@
 
 load(
     "//rules/opentitan:defs.bzl",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
     "verilator_params",
 )
@@ -14,7 +14,7 @@ load(
     "CONST",
     "get_lc_items",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load("//rules:rom_e2e.bzl", "maybe_skip_in_ci")
 
 package(default_visibility = ["//visibility:public"])
@@ -23,10 +23,6 @@ package(default_visibility = ["//visibility:public"])
     opentitan_test(
         name = "epmp_init_otp_" + lc_state,
         srcs = ["epmp_init_test.c"],
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
             "//hw/top_earlgrey:sim_verilator": None,
@@ -43,6 +39,10 @@ package(default_visibility = ["//visibility:public"])
             ] else 0),
         ],
         manifest = "//sw/device/silicon_creator/rom_ext:manifest",
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
+        ),
         verilator = verilator_params(
             timeout = "eternal",
             otp = "//hw/top_earlgrey/data/otp:img_" + lc_state,

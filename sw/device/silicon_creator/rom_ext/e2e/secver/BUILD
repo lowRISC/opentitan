@@ -75,13 +75,13 @@ _TEST_ROM_EXTS = {
     opentitan_binary(
         name = "rom_ext_{}".format(name),
         testonly = True,
-        ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
         exec_env = [
             "//hw/top_earlgrey:fpga_cw340",
         ],
         linker_script = "//sw/device/silicon_creator/rom_ext:ld_slot_virtual",
         manifest = param["manifest"],
-        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_keyset": "prod_key_0"},
+        mldsa_key = {"//sw/device/silicon_creator/rom/keys/fake/mldsa:mldsa_keyset": "prod_key_2"},
+        spx_key = {"//sw/device/silicon_creator/rom/keys/fake/spx:spx_sha384_keyset": "prod_key_0"},
         transitive_features = [
             "minsize",
             "use_lld",
@@ -106,7 +106,7 @@ opentitan_test(
     },
     fpga = fpga_params(
         timeout = "moderate",
-        assemble = "{rom_ext}@0 {boot_test_a}@0x10000",
+        assemble = "{rom_ext}@{rom_ext_slot_a} {boot_test_a}@{owner_slot_a}",
         binaries = {
             ":boot_test_slot_a": "boot_test_a",
             ":boot_test_slot_b": "boot_test_b",
@@ -118,9 +118,9 @@ opentitan_test(
         rom_ext = ":rom_ext_0",
         test_cmd = """
             # First, assemble the additional images we'll need for this test.
-            --exec="image assemble -s 131072 --mirror=false -o fw1.bin {rom_ext1}@0 {boot_test_b}@0x10000"
-            --exec="image assemble -s 131072 --mirror=false -o fw2.bin {rom_ext2}@0 {boot_test_a}@0x10000"
-            --exec="image assemble -s 131072 --mirror=false -o fw3.bin {rom_ext3}@0 {boot_test_b}@0x10000"
+            --exec="image assemble -s 262144 --mirror=false -o fw1.bin {rom_ext1}@0 {boot_test_b}@0x20000"
+            --exec="image assemble -s 262144 --mirror=false -o fw2.bin {rom_ext2}@0 {boot_test_a}@0x20000"
+            --exec="image assemble -s 262144 --mirror=false -o fw3.bin {rom_ext3}@0 {boot_test_b}@0x20000"
 
             # Check the initial version 0 has been bootstrapped into SlotA
             --exec="console --non-interactive --exit-success='rom_ext_min_sec_ver = 0'"

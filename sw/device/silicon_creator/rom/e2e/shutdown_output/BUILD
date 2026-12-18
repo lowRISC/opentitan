@@ -5,11 +5,11 @@
 load(
     "//rules/opentitan:defs.bzl",
     "dv_params",
-    "ecdsa_key_for_lc_state",
     "fpga_params",
+    "mldsa_key_for_lc_state",
     "opentitan_test",
 )
-load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
+load("//rules/opentitan:keyutils.bzl", "MLDSA_KEY_STRUCTS")
 load(
     "//rules:const.bzl",
     "CONST",
@@ -63,10 +63,6 @@ manifest(
             otp = ":otp_img_shutdown_output_{}".format(lc_state),
             rom = "//hw/top:rom",
         ),
-        ecdsa_key = ecdsa_key_for_lc_state(
-            ECDSA_ONLY_KEY_STRUCTS,
-            lc_state_val,
-        ),
         exec_env = {
             "//hw/top_earlgrey:fpga_cw340_rom_with_fake_keys": None,
             "//hw/top_earlgrey:sim_dv": None,
@@ -82,6 +78,10 @@ manifest(
             tags = maybe_skip_in_ci(lc_state_val),
         ),
         manifest = ":manifest_bad_identifier",
+        mldsa_key = mldsa_key_for_lc_state(
+            MLDSA_KEY_STRUCTS,
+            lc_state_val,
+        ),
     )
     for lc_state, lc_state_val in get_lc_items()
 ]

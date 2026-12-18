@@ -3,105 +3,103 @@
 GitHub Tracking Issue:
 [#21204](https://github.com/lowRISC/opentitan/issues/21204)
 
-Earl Grey's secure boot root keys are now provisioned in OTP memory at
-manufacturing time, similar to the Darjeeling architecture. This allows the
-Silicon Creator to assign keys based on SKU configuration, enabling key rotation
-and also provisioning of keys for Silicon Owners that act as effective Silicon
-Creators.
+Earl Grey's secure boot root keys are provisioned in OTP memory at manufacturing
+time, similar to the Darjeeling architecture. This allows the Silicon Creator to
+assign keys based on SKU configuration, enabling key rotation and provisioning
+of keys for Silicon Owners that act as effective Silicon Creators.
 
 ## Supported Keys
 
-OpenTitan is required to support hybrid signature schemes for secure boot. For
-Earl Grey, this is based on ECDSA-P256-SHA256 and SLH-DSA. In this document and
-in the code base we use "SPHINCS+", "spx", and/or "spx+" to refer to SLH-DSA.
+Earl Grey Gen 2 replaces ECDSA P-256 and standalone SPHINCS+ with eight unified
+root key slots. Each slot is provisioned at manufacturing time as either:
 
-The following sections cover the data structures used to support these signature
-verification schemes.
+*   **ML-DSA-only:** pins one ML-DSA-87 public key (FIPS 204 pure mode with
+    External μ). Images signed for the slot carry `ML8K` and `ML8S`.
+*   **Hybrid:** pins one ML-DSA-87 public key together with one
+    SLH-DSA-SHA2-128s public key (FIPS 205 SHA-384 prehash). Images signed for
+    the slot carry `ML8K`, `ML8S`, `EXT0`, and `EXT1`.
 
-### Common Key Header
+No slot holds an SLH-DSA key alone.
 
-All keys in the current Earl Grey implementation use a common `key_type` and a
-`key_id` field. The `key_id` represents the first `uint32_t` word of the public
-key, independent of whether the key is ECDSA-P256 or SLH-DSA.
+### Unified Slot Entry & Key Commitment
 
-The `key_type` determines the life cycle states in which the key is enabled for
-secure boot verification. The value can be one of the following:
+Because an ML-DSA-87 public key is 2,592 bytes, each OTP slot stores a 4-byte
+`key_type` followed by a 48-byte big-endian SHA-384 `"OT-ROOT-v1"` key
+commitment (`52 B` per slot):
 
-*   `kSigverifyKeyTypeInvalid`: Applicable to empty key slots.
-*   `kSigverifyKeyTypeTest`: Applicable to devices in TEST\_UNLOCKED and RMA
-    states.
-*   `kSigverifyKeyTypeProd`: Applicable to devices in PROD, PROD\_END or DEV
-    states.
-    *   In DEV state, debug unlock functionality is allowed after the ROM\_EXT
-        hands over execution to the first Silicon Owner code partition.
-*   `kSigverifyKeyTypeDev`: Applicable to devices in DEV state and signed with a
-    key that allows debugging of the ROM and ROM\_EXT.
+```
+H_root = SHA-384("OT-ROOT-v1\0\0" || LE32(alg_id) || pk_mldsa [2592 B] || pk_slhdsa)
+```
 
-The following data structure represents the common key header:
+where `alg_id` is `kSigverifyMldsa87AlgOnly` (`0x90c76d6c`, `pk_slhdsa` empty)
+or `kSigverifyMldsa87AlgHybrid` (`0x030accaf`, `pk_slhdsa` 32 B). The full raw
+public keys travel in the image manifest extensions. Word 0 of the commitment
+acts as a `key_id` lookup hint; ROM always compares all 48 bytes with
+`hardened_memeq()`.
 
-### ECDSA-P256 Key
+Each slot's `key_type` is one of six sparse `(life cycle, slot mode)` values
+(Hamming distance >= 15):
 
-Each ECDSA-P256 Key requires 68 bytes of OTP storage.
+*   `kSigverifyKeyTypeTestMldsaOnly` (`0x3368b341`) /
+    `kSigverifyKeyTypeTestHybrid` (`0xe08f1e6a`): valid in `TEST_UNLOCKED*` and
+    `RMA`.
+*   `kSigverifyKeyTypeDevMldsaOnly` (`0x47b4df30`) /
+    `kSigverifyKeyTypeDevHybrid` (`0xbf9fc275`): valid in `TEST_UNLOCKED*`,
+    `DEV`, and `RMA`.
+*   `kSigverifyKeyTypeProdMldsaOnly` (`0x4f4e554e`) /
+    `kSigverifyKeyTypeProdHybrid` (`0x1854fe8c`): valid in all operational life
+    cycle states (`TEST_UNLOCKED*`, `DEV`, `PROD`, `PROD_END`, `RMA`).
 
-The `key_type` determines the life cycle states in which the key is enabled for
-secure boot verification.
+### ML-DSA-Only Allow Gate
 
-### SLH-DSA Key
+`CREATOR_SW_CFG_SIGVERIFY_SPX_EN` (keeping its legacy OTP item name for
+compatibility) gates ML-DSA-only slots:
 
-Each SLH-DSA key requires 40 bytes of OTP storage.
-
-The `key_type` determines the life cycle states in which the key is enabled for
-secure boot verification.
-
-The config parameter is used to select the configuration parameters between
-SPHINCS+-SHA2-128s and SPHINCS+-SHA2-128s-q20. More details on configuration
-options can be found in https://eprint.iacr.org/2022/1725.pdf.
+*   `0x8d6c8c17`: allows ML-DSA-only slots.
+*   Any other value (including blank / `0x0`): allows Hybrid slots only, except
+    that `kSigverifyKeyTypeTestMldsaOnly` remains accepted in `TEST_UNLOCKED*`
+    states so test bring-up works before `CREATOR_SW_CFG` is provisioned.
+    `DevMldsaOnly` and `ProdMldsaOnly` still require `0x8d6c8c17`, even in
+    `TEST_UNLOCKED*`.
 
 ## OTP
 
 ### Code Sign Partitions
 
-The `ROT_CREATOR_AUTH_CODESIGN` OTP partition is used to store four P-256 keys
-and four SLH-DSA keys. The partition requires 464 bytes of software visible
-storage. The partition is locked at manufacturing time to protect against
-malicious write attempts. The likelihood of a successful write is low, but the
-attacker may be able to weaken the key by finding a write value that results in
-a valid integrity code update.
+The `ROT_CREATOR_AUTH_CODESIGN` OTP partition stores eight unified root key
+slots (`8 × 52 B = 416 B`) followed by a 48-byte big-endian SHA2-384 partition
+integrity hash (`ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_384_HASH`), for 464 bytes
+of software-visible storage total (472 bytes including the 8-byte partition
+digest, matching Gen 1 partition geometry with zero RTL changes).
 
-The `ROT_CREATOR_AUTH_STATE` OTP partition is used to capture the state of each
-key slot. Each key can be in one of the following states: `BLANK`,
-`PROVISIONED`, `REVOKED`. The encoded values are such that transitions between
-`BLANK` → `PROVISIONED` → `REVOKED` are possible without causing ECC errors
-(this is a mechanism similar to how we manage life cycle state transitions). The
-partition is left unlocked to allow `STATE` updates in the field. The `ROM_EXT`
-is required to lock access to the OTP Direct Access Interface to prevent DoS
-attacks from malicious code executing on Silicon Owner partitions. DAI write
-locking is available in Earl Grey (see
-[#20348](https://github.com/lowRISC/opentitan/issues/20348)) for more details.
+The default fake-key slot map is:
+
+*   `KEY0`: Test ML-DSA-only (`test_key_0`)
+*   `KEY1`: Test Hybrid (`test_key_1` + SLH-DSA `test_key_0`, for RMA on
+    Hybrid-only products)
+*   `KEY2`: Dev ML-DSA-only (`dev_key_0`)
+*   `KEY3`: Dev Hybrid (`dev_key_1` + SLH-DSA `dev_key_0`)
+*   `KEY4`: Prod ML-DSA-only (`prod_key_0`)
+*   `KEY5`: Prod ML-DSA-only (`prod_key_1`)
+*   `KEY6`: Prod Hybrid (`prod_key_2` + SLH-DSA `prod_key_0`)
+*   `KEY7`: Prod Hybrid (`prod_key_3` + SLH-DSA `prod_key_1`)
+
+The `ROT_CREATOR_AUTH_STATE` OTP partition holds one 4-byte state word per slot
+(`ROT_CREATOR_AUTH_STATE_KEY0..7`, 32 bytes + 8-byte digest = 40 bytes total).
+Each slot transitions one-directionally `BLANK` → `PROVISIONED` → `REVOKED`
+without triggering OTP ECC errors. Unprovisioned (`BLANK`) slots fail closed,
+and ROM checks revocation via a separate hardened check.
 
 ### Integrity Protection
 
-Since the keys are stored in a software partition, there is no runtime mechanism
-available in hardware to perform continuous integrity checks. Similarly, there
-is no support for detecting any integrity issues propagated through the bus. The
-ROM is required to implement integrity checks before using any key material.
+`ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_384_HASH` stores the big-endian SHA2-384
+digest of all 416 bytes preceding it (`KEY_TYPE0`/`KEY0` through
+`KEY_TYPE7`/`KEY7`). ROM verifies this digest after loading the partition into
+SRAM and before using any key slot. `util/design/gen-otp-rot-auth-json.py`
+computes the digest, rejects duplicate non-zero key commitments across slots,
+and checks that `CREATOR_SW_CFG_SIGVERIFY_SPX_EN == 0x8d6c8c17` when a
+`ProdMldsaOnly` slot is provisioned alongside `CREATOR_SW_CFG` (or with
+`--check-prod-gate`).
 
-The `ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH`field inside the
-`ROT_CREATOR_AUTH_CODESIGN` partition must be provisioned with the SHA2-256
-digest calculated from all the key slots processed as one contiguous block. The
-ROM must verify the hash after loading the keys into SRAM and before any key
-operations. Once the keys are loaded into SRAM, the ROM relies on the SRAM and
-the integrity protection mechanism to perform detection and escalation of any
-potential attacks.
-
-## Key Provisioning
-
-The keys are provisioned at manufacturing time when the device is in one of the
-`TEST_UNLOCKED` states. `KEY0` will be provisioned with a key for
-`TEST_UNLOCKED` and `RMA` life cycle states. `KEY1` to `KEY3` are provisioned
-with mission mode keys (i.e. `kSigverifyKeyTypeProd` or `kSigverifyKeyTypeDev`).
-Mission mode keys are managed by the SKU owner, which may be an entity
-representing the Silicon Creator or the Silicon Owner.
-
-> **There must be at least one valid key provisioned in the device before enabling
-> ROM execution.**
+> **There must be at least one valid key provisioned in the device before
+> enabling ROM execution.**

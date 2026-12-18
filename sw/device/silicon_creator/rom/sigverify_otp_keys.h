@@ -5,6 +5,7 @@
 #ifndef OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_SIGVERIFY_OTP_KEYS_H_
 #define OPENTITAN_SW_DEVICE_SILICON_CREATOR_ROM_SIGVERIFY_OTP_KEYS_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "sw/device/lib/base/macros.h"
@@ -18,10 +19,14 @@ extern "C" {
 #endif  // __cplusplus
 
 enum {
-  /**Maximum number of ECDSA keys supported in OTP. */
-  kSigVerifyOtpKeysEcdsaCount = 4,
-  /**Maximum number of SPX keys supported in OTP. */
-  kSigVerifyOtpKeysSpxCount = 4,
+  /** Maximum number of unified ML-DSA-87 / Hybrid root key slots in OTP. */
+  kSigVerifyOtpKeysCount = 8,
+  /**
+   * Value in `CREATOR_SW_CFG_SIGVERIFY_SPX_EN` that allows ML-DSA-only root
+   * key slots. Any other value (including blank / 0) permits Hybrid slots only,
+   * except `kSigverifyKeyTypeTestMldsaOnly` in `TEST_UNLOCKED*` states.
+   */
+  kSigverifyMldsaOnlyAllowGate = 0x8d6c8c17,
 };
 
 /**
@@ -35,17 +40,13 @@ enum {
  */
 typedef struct sigverify_otp_keys {
   /**
-   * ECDSA P-256 keys.
+   * Unified ML-DSA-87 / Hybrid root key slots (4 B key_type + 48 B commitment).
    */
-  sigverify_rom_ecdsa_p256_key_t ecdsa[kSigVerifyOtpKeysEcdsaCount];
+  sigverify_rom_mldsa_key_t keys[kSigVerifyOtpKeysCount];
   /**
-   * SPX keys.
+   * Big-endian SHA-384 digest of all 8 root key slots (416 B).
    */
-  sigverify_rom_spx_key_t spx[kSigVerifyOtpKeysSpxCount];
-  /**
-   * HMAC digest of the ECDSA and SPX keys.
-   */
-  hmac_digest_t integrity_measurement;
+  hmac_sha384_digest_t integrity_measurement;
 } sigverify_otp_keys_t;
 
 /**
@@ -59,13 +60,9 @@ typedef struct sigverify_otp_keys {
  */
 typedef struct sigverify_otp_key_states {
   /**
-   * State of the ECDSA P-256 keys.
+   * Revocation state of each root key slot (`ROT_CREATOR_AUTH_STATE_KEY0..7`).
    */
-  uint32_t ecdsa[kSigVerifyOtpKeysEcdsaCount];
-  /**
-   * State of the SPX keys.
-   */
-  uint32_t spx[kSigVerifyOtpKeysSpxCount];
+  uint32_t keys[kSigVerifyOtpKeysCount];
 } sigverify_otp_key_states_t;
 
 /**
@@ -73,7 +70,7 @@ typedef struct sigverify_otp_key_states {
  */
 typedef struct sigverify_otp_key_ctx {
   /**
-   * ECDSA and SPX keys.
+   * Unified ML-DSA-87 / Hybrid root key slots and integrity digest.
    */
   sigverify_otp_keys_t keys;
   /**
@@ -87,13 +84,18 @@ typedef struct sigverify_otp_key_ctx {
  */
 typedef struct sigverify_otp_keys_get_params {
   /**
-   * A key ID.
+   * A key ID (first 32-bit word of the commitment).
    */
   uint32_t key_id;
   /**
    * Life cycle state of the device.
    */
   lifecycle_state_t lc_state;
+  /**
+   * Expected algorithm mode (`kSigverifyMldsa87AlgOnly` or
+   * `kSigverifyMldsa87AlgHybrid`) that was hashed into the commitment.
+   */
+  uint32_t expected_alg_id;
   /**
    * Array in which the requested key is searched for.
    */
@@ -109,6 +111,19 @@ typedef struct sigverify_otp_keys_get_params {
   size_t key_size;
 
   uint32_t *key_states;
+  /**
+   * Optional extended digest to disambiguate colliding `key_id` entries (e.g.,
+   * 48 B ML-DSA SHA-384 key digest). Ignored when `extra_digest_words == 0`.
+   */
+  const uint32_t *extra_digest;
+  /**
+   * Byte offset of the extended digest within each entry of `key_array`.
+   */
+  size_t extra_digest_offset;
+  /**
+   * Number of 32-bit words in `extra_digest` (0 to skip extended matching).
+   */
+  size_t extra_digest_words;
 } sigverify_otp_keys_get_params_t;
 
 /**

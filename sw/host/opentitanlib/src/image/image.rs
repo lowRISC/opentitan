@@ -19,11 +19,13 @@ use zerocopy::FromBytes;
 use crate::crypto::ecdsa::{EcdsaPublicKey, EcdsaRawPublicKey, EcdsaRawSignature};
 use crate::crypto::mldsa::mldsa_verify;
 use crate::crypto::sha256::Sha256Digest;
+use crate::crypto::sha384::Sha384Digest;
 use crate::image::manifest::{
     CHIP_MANIFEST_VERSION_MAJOR2, CHIP_ROM_EXT_IDENTIFIER, CHIP_ROM_EXT_SIZE_MAX,
     MANIFEST_EXT_ID_MLDSA87_KEY, MANIFEST_EXT_ID_MLDSA87_SIGNATURE, MANIFEST_EXT_ID_SPX_KEY,
     MANIFEST_EXT_ID_SPX_SIGNATURE, MLDSA87_IMAGE_CONTEXT, MLDSA87_PUBLIC_KEY_BYTES,
-    MLDSA87_SIGNATURE_BYTES, Manifest, ManifestExtHeader, ManifestKind, SigverifySpxSignature,
+    MLDSA87_SIGNATURE_BYTES, Manifest, ManifestExtHeader, ManifestKind, SigverifyMldsa87Signature,
+    SigverifySpxSignature,
 };
 use crate::image::manifest_def::{ManifestSigverifyBuffer, ManifestSpec};
 use crate::image::manifest_ext::{ManifestExtEntry, ManifestExtEntrySpec};
@@ -50,6 +52,8 @@ pub enum ImageError {
     InvalidManifestVersionforEcdsa(u16, u16),
     #[error("Invalid signed region end 0x{0:x}.")]
     BadSignedRegionEnd(u32),
+    #[error("Non-zero ML-DSA-87 signature padding byte: 0x{0:02x}.")]
+    BadMldsa87SignaturePadding(u8),
 }
 
 pub enum MainSignatureParams {
@@ -65,6 +69,7 @@ pub struct SpxSignatureParams {
 pub struct Mldsa87SignatureParams {
     key: VerifyingKey<MlDsa87>,
     signature: [u8; MLDSA87_SIGNATURE_BYTES],
+    padding: u8,
 }
 
 /// The manifest always holds an ECDSA-P256 public key and signature whereas the
@@ -114,6 +119,13 @@ impl SigverifyParams {
                 } else {
                     Sha256Digest::hash(b).to_vec()
                 }),
+                SpxDomain::PreHashedSha384 => {
+                    ensure!(
+                        !self.spx_hash_reversal_bug,
+                        "SPX hash reversal bug is not supported for PreHashedSha384"
+                    );
+                    Cow::from(Sha384Digest::hash(b).to_vec())
+                }
                 _ => Cow::from(b),
             };
             spx.key.verify(domain, &spx.signature, &msg)?;
@@ -130,6 +142,10 @@ impl SigverifyParams {
             .mldsa87_sig_params
             .as_ref()
             .context("No ML-DSA-87 signature found")?;
+        ensure!(
+            mldsa.padding == 0,
+            ImageError::BadMldsa87SignaturePadding(mldsa.padding)
+        );
         mldsa_verify(&mldsa.key, MLDSA87_IMAGE_CONTEXT, &mldsa.signature, b)
     }
 }
@@ -224,7 +240,7 @@ impl Image {
         if (manifest.identifier == CHIP_ROM_EXT_IDENTIFIER)
             && (manifest.length > CHIP_ROM_EXT_SIZE_MAX)
         {
-            log::warn!("ROM_EXT is larger than 64k. Link offsets may need recalculating.");
+            log::warn!("ROM_EXT is larger than 128k. Link offsets may need recalculating.");
         }
 
         Ok(())
@@ -280,11 +296,15 @@ impl Image {
 
         match (
             ext_data(MANIFEST_EXT_ID_MLDSA87_KEY, MLDSA87_PUBLIC_KEY_BYTES)?,
-            ext_data(MANIFEST_EXT_ID_MLDSA87_SIGNATURE, MLDSA87_SIGNATURE_BYTES)?,
+            ext_data(
+                MANIFEST_EXT_ID_MLDSA87_SIGNATURE,
+                size_of::<SigverifyMldsa87Signature>(),
+            )?,
         ) {
             (Some(key), Some(signature)) => Ok(Some(Mldsa87SignatureParams {
                 key: VerifyingKey::decode(&key.try_into()?),
-                signature: signature.try_into()?,
+                signature: signature[..MLDSA87_SIGNATURE_BYTES].try_into()?,
+                padding: signature[MLDSA87_SIGNATURE_BYTES],
             })),
             (_, _) => Ok(None),
         }
@@ -616,6 +636,11 @@ impl Image {
     pub fn compute_digest(&self) -> Result<Sha256Digest> {
         self.map_signed_region(|v| Sha256Digest::hash(v))
     }
+
+    /// Compute the SHA384 digest for the signed portion of the `Image`.
+    pub fn compute_sha384_digest(&self) -> Result<Sha384Digest> {
+        self.map_signed_region(|v| Sha384Digest::hash(v))
+    }
 }
 
 impl SubImage<'_> {
@@ -635,6 +660,11 @@ impl SubImage<'_> {
     /// Compute the SHA256 digest for the signed portion of the `Image`.
     pub fn compute_digest(&self) -> Result<Sha256Digest> {
         self.map_signed_region(|v| Sha256Digest::hash(v))
+    }
+
+    /// Compute the SHA384 digest for the signed portion of the `Image`.
+    pub fn compute_sha384_digest(&self) -> Result<Sha384Digest> {
+        self.map_signed_region(|v| Sha384Digest::hash(v))
     }
 }
 
@@ -791,5 +821,89 @@ mod tests {
             .read_to_end(&mut res_bytes)
             .unwrap();
         assert_eq!(orig_bytes, res_bytes);
+    }
+
+    #[test]
+    fn test_mldsa87_signature_padding_check() -> Result<()> {
+        let mut image = Image::read_from_file(&testdata("image/test_image.bin"))?;
+        let key_bytes = [0u8; MLDSA87_PUBLIC_KEY_BYTES];
+        let key = VerifyingKey::<MlDsa87>::decode(&key_bytes.into());
+        let sig_bytes = [0u8; MLDSA87_SIGNATURE_BYTES];
+
+        // Register extension table entries for ML-DSA-87 key and signature.
+        {
+            let manifest = image.borrow_manifest_mut()?;
+            manifest.extensions.entries[0].identifier = MANIFEST_EXT_ID_MLDSA87_KEY;
+            manifest.extensions.entries[0].offset = 0;
+            manifest.extensions.entries[1].identifier = MANIFEST_EXT_ID_MLDSA87_SIGNATURE;
+            manifest.extensions.entries[1].offset = 0;
+        }
+        image.add_manifest_extension(ManifestExtEntry::new_mldsa87_key_entry(&key)?)?;
+        image.add_manifest_extension(ManifestExtEntry::new_mldsa87_signature_entry(&sig_bytes)?)?;
+
+        assert!(image.get_mldsa87_signature()?.is_some());
+
+        // Corrupt padding byte 4627: parsing must still succeed (so ECDSA/SPX-only
+        // verification is unaffected), while ML-DSA-87 verification must reject it.
+        let sig_ofs = image
+            .borrow_manifest()?
+            .extensions
+            .entries
+            .iter()
+            .find(|e| e.identifier == MANIFEST_EXT_ID_MLDSA87_SIGNATURE)
+            .unwrap()
+            .offset as usize;
+        image.data.bytes[sig_ofs + size_of::<ManifestExtHeader>() + MLDSA87_SIGNATURE_BYTES] = 0x5a;
+        let params = image.get_sigverify_params_from_manifest()?;
+        let err = params.mldsa87_verify(&[]).err().unwrap();
+        assert!(
+            matches!(
+                err.downcast_ref::<ImageError>(),
+                Some(ImageError::BadMldsa87SignaturePadding(0x5a))
+            ),
+            "unexpected error: {err:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_spx_verify_prehashed_sha384() -> Result<()> {
+        use sphincsplus::SpxSecretKey;
+
+        let mut image = Image::read_from_file(&testdata("image/test_image.bin"))?;
+        let (sk, pk) = SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+
+        {
+            let manifest = image.borrow_manifest_mut()?;
+            manifest.extensions.entries[0].identifier = MANIFEST_EXT_ID_SPX_KEY;
+            manifest.extensions.entries[0].offset = 0;
+            manifest.extensions.entries[1].identifier = MANIFEST_EXT_ID_SPX_SIGNATURE;
+            manifest.extensions.entries[1].offset = 0;
+        }
+        image.add_manifest_extension(ManifestExtEntry::new_spx_key_entry(&pk)?)?;
+        image.allocate_manifest_extension(
+            MANIFEST_EXT_ID_SPX_SIGNATURE,
+            size_of::<crate::image::manifest::ManifestExtSpxSignature>(),
+        )?;
+        image.update_length()?;
+        let signed_ids = HashSet::from([MANIFEST_EXT_ID_SPX_KEY]);
+        image.update_signed_region(&signed_ids)?;
+
+        let digest = image.compute_sha384_digest()?;
+        let sig = sk.sign(SpxDomain::PreHashedSha384, digest.as_ref())?;
+        image.add_manifest_extension(ManifestExtEntry::new_spx_signature_entry(&sig)?)?;
+
+        let params = image.get_sigverify_params_from_manifest()?;
+        image.map_signed_region(|b| params.spx_verify(b, SpxDomain::PreHashedSha384))??;
+
+        let reversed_params = image
+            .get_sigverify_params_from_manifest()?
+            .with_hash_reversal_bug(true);
+        assert!(
+            image
+                .map_signed_region(|b| reversed_params.spx_verify(b, SpxDomain::PreHashedSha384))?
+                .is_err()
+        );
+        Ok(())
     }
 }
