@@ -531,9 +531,9 @@ rom_error_t sc_keymgr_dpe_advance_initial(const uint32_t sel_dst_slot_uds);
  *
  * First the sealing key is generated from the preloaded UDS while the UDS
  * is manually loaded a second time to generate the attestation key.
- * Additionally, the retain parent policy bit must be cleared to avoid leaving
- * the creator keys existing beyond its designated boot stage. This
- * function blocks until the advance operation was successfully.
+ * The sealing slot must clear `retain_parent`, while the attestation slot may
+ * either erase or retain its parent depending on the caller's schedule. This
+ * function blocks until the advance operation completes.
  *
  * After the advance the destination slots are verified: they must hold valid
  * DPE contexts with the requested max key version, policy and boot stage
@@ -557,10 +557,10 @@ rom_error_t sc_keymgr_dpe_advance_creator(
  * Sets the binding registers / key version registers and advances the
  * creator keys to the creator int keys (sealing and attestation).
  *
- * The retain parent policy bit must be cleared to avoid leaving the creator
- * int keys existing beyond its designated boot stage. Due to the retain parent
- * policy on the creator keys the source and destination slot have to be equal.
- * This function blocks until the advance operation was successfully.
+ * The sealing slot must advance in-place (`sel_src_slot == sel_dst_slot`) with
+ * `retain_parent` cleared. The attestation slot may erase or retain its parent
+ * and advance in-place or into another slot per its source slot's stored
+ * policy. This function blocks until the advance operation completes.
  *
  * After the advance the destination slots are verified: they must hold valid
  * DPE contexts with the requested max key version, policy and boot stage
@@ -582,11 +582,10 @@ rom_error_t sc_keymgr_dpe_advance_creator_int(
  * Sets the binding registers / key version registers and advances the
  * creator int keys to the owner int keys (sealing and attestation).
  *
- * The retain parent policy bit must be cleared to avoid leaving the owner int
- * keys existing beyond its designated boot stage. Due to the retain parent
- * policy on the creator int keys the source and destination slot have to be
- * equal.
- * This function blocks until the advance operation was successfully.
+ * The sealing slot must advance in-place (`sel_src_slot == sel_dst_slot`) with
+ * `retain_parent` cleared. The attestation slot may erase or retain its parent
+ * and advance in-place or into another slot per its source slot's stored
+ * policy. This function blocks until the advance operation completes.
  *
  * After the advance the destination slots are verified: they must hold valid
  * DPE contexts with the requested max key version, policy and boot stage
@@ -608,9 +607,10 @@ rom_error_t sc_keymgr_dpe_advance_owner_int(
  * Sets the binding registers / key version registers and advances the
  * owner int keys to the owner keys (sealing and attestation).
  *
- * Due to the retain parent policy on the owner int the source and
- * destination slot have to be equal. This function is blocking until the
- * advance operation was successfully.
+ * The sealing slot must advance in-place (`sel_src_slot == sel_dst_slot`). The
+ * attestation slot may advance in-place or into another slot per its source
+ * slot's stored policy. This function blocks until the advance operation
+ * completes.
  *
  * After the advance the destination slots are verified: they must hold valid
  * DPE contexts with the requested max key version, policy and boot stage
