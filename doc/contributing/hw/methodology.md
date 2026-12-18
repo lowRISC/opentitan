@@ -139,22 +139,13 @@ Our general strategy is threefold:
 maintain a list of proven domain crossing submodules;
 enforce the usage of these submodules;
 use a production-worthy tool to check all signals within the design conform to correct crossing rules.
-The *CDC Methodology document* (TODO:Coming Soon) gives details on the submodules and explains more rationale for the designs chosen.
 
-The tool chosen for this program is not finalized.
-We will choose a sign-off-grade CDC checking tool that provides the features needed for CDC assurance.
-It is understandable that not all partner members will have access to the tool.
-Once chosen, the project will use it as its sign-off tool, and results will be shared in some form (TODO: final decision).
+CDC and RDC sign-off runs outside of this repository.
 CDC checking errors can be closed by fixing the code in question (preferred), or waiving the error.
 CDC waivers should be reviewed as part of the pull request review process.
-Details on how to run the tool will be provided once the decision has been finalized.
 
 The team will standardize on a suite of clock-crossing modules that can be used for most multi-clock designs.
 Many of those will be documented in the `hw/ip/prim/doc` directory.
-
-Similar to the linting tool, due to the proprietary nature of the CDC tool, it is possible that not all content towards running the tool will be checked in the open source repository.
-For those items, we will work with the tool provider to allow other partners to also use the tool.
-When this methodology is finalized the details will be given here. (TODO)
 
 ## DFT
 
