@@ -36,6 +36,11 @@ class kmac_env_cfg extends cip_base_env_cfg #(.RAL_T(kmac_reg_block));
   // Tracks if a sha3 sw control error is expected to occur.
   bit expect_sha3_sw_ctrl_err = 0;
 
+  // Set by kmac_mubi_vseq when it deposits invalid MuBi values on the SHA3 done and absorbed
+  // signals. A deposit holds until the driver of the signal changes, which a reset does not cause,
+  // so kmac_base_vseq removes it before each reset.
+  bit sha3_mubi_fault_deposited = 0;
+
   // These values are used by the test vector tests to select the correct vector text files.
   // These are unused by all other tests.
   int sha3_variant;
