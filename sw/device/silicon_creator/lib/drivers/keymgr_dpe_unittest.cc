@@ -90,7 +90,8 @@ class KeymgrDpeTest : public rom_test::RomTest {
    */
   void ExpectWaitUntilDone(size_t busy_cycles, uint32_t end_status) {
     for (size_t i = 0; i < busy_cycles; i++) {
-      ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+      EXPECT_ABS_READ32(base_ + KEYMGR_DPE_OP_STATUS_REG_OFFSET,
+                        KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
     }
     ExpectOpStatusReadClear(end_status);
   }
@@ -384,7 +385,8 @@ TEST_F(KeymgrDpeTest, CheckState) {
 TEST_F(KeymgrDpeTest, CheckStatePolling) {
   // The status check polls while the OP_STATUS register reads either WIP or
   // DONE_SUCCESS.
-  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_OP_STATUS_REG_OFFSET,
+                    KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
   ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
@@ -1202,7 +1204,8 @@ TEST_F(KeymgrDpeTest, Disable) {
   ExpectStartOperation();
   // The final state check polls through the WIP and DONE_SUCCESS statuses
   // of the disable operation.
-  ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+  EXPECT_ABS_READ32(base_ + KEYMGR_DPE_OP_STATUS_REG_OFFSET,
+                    KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
   ExpectOpStatusReadClear(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
   ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
                     KEYMGR_DPE_WORKING_STATE_STATE_VALUE_DISABLED,
