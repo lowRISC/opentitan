@@ -57,7 +57,7 @@ SUITES = {
     "retry": ("ctrl_halt_retry",),
     "length": ("ctrl_read_nack_length",),
     "ibi_diagnostics": ("ctrl_ibi_payload", "ctrl_ibi_no_payload"),
-    "ccc": ("ctrl_getpid",),
+    "ccc": ("ctrl_getpid", "ctrl_setdasa", "ctrl_setdasa_invalid"),
 }
 # Select whole modules so cocotb discovery still reports skips and unexpected cases.
 CONTROLLER_SUITES = ("controller", "controller_extra", "queues_reset",

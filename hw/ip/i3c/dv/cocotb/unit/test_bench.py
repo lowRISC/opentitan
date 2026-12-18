@@ -54,13 +54,15 @@ class ResultsTest(unittest.TestCase):
             ("test_ibi_diagnostics", "ctrl_ibi_payload"),
             ("test_ibi_diagnostics", "ctrl_ibi_no_payload"),
             ("test_ccc", "ctrl_getpid"),
+            ("test_ccc", "ctrl_setdasa"),
+            ("test_ccc", "ctrl_setdasa_invalid"),
         ]
         self.assertEqual(select_tests(), smoke)
         self.assertEqual(select_tests("extended"), extended)
         self.assertEqual(select_tests("target"), smoke + extended)
         self.assertEqual(select_tests("controller"), controller)
         self.assertEqual(select_tests("regression"), smoke + extended + controller)
-        self.assertEqual(len(controller), 25)
+        self.assertEqual(len(controller), 27)
         for module, name in smoke + extended + controller:
             self.assertEqual(select_tests(test=name), [(module, name)])
 

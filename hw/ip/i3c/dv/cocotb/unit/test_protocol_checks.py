@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 
 from ibi import check_ibi_frame
-from ccc import ccc_command
+from ccc import address_assignment, ccc_command
 from monitor import Bit, Cond, Expect, check_frames, decode
 
 
@@ -37,3 +37,4 @@ class ProtocolCheckTest(unittest.TestCase):
 
     def test_ccc_commands(self):
         self.assertEqual(ccc_command(1, 0, 0x8d, read=True, length=6), (0xe000c688, 0x60000))
+        self.assertEqual(address_assignment(4, 0, 0x87), (0xc40043a2, 0))

@@ -450,7 +450,9 @@ module i3c_controller_fsm
   // Send the CCC (and optional Defining Byte) before the directed transfer.
   // Only the directed header starts a response.
   wire ccc_read = cmd_attrs.is_ccc & cmd_attrs.rnw & direct_get(cmd_attrs.ccc);
-  wire ccc_header = ccc_read & cmd_attrs.addr_bcst;
+  wire setdasa = (cmd_attrs.attr == CmdAttr_AddrAssignment) &
+                 (cmd_daa.cmd == SETDASA) & (cmd_daa.dev_count == 1);
+  wire ccc_header = (ccc_read | setdasa) & cmd_attrs.addr_bcst;
 
   // Transition to the next state?
   // - most of these states are waiting on the occurrence of an external event that occurs on a
@@ -809,6 +811,8 @@ module i3c_controller_fsm
             data_len  <= next_len;
             txd_imm   <= 1'b0;
           end
+          // The directed SETDASA byte has been accepted by the transceiver.
+          CCC: if (setdasa & cmd_state.rep_start) data_len <= '0;
           // Track when we've generated a Repeated Start (Sr).
           // - used within CCC transfers to decide whether we're targeting a specific address.
           // - used with Private Transfers that have been commenced using the I3C Broadcast Address.
