@@ -120,7 +120,7 @@ package otp_ctrl_part_pkg;
     '{
       variant:          Unbuffered,
       offset:           12'd64,
-      size:             416,
+      size:             432,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
       sw_digest:        1'b1,
@@ -136,7 +136,7 @@ package otp_ctrl_part_pkg;
     // OWNER_SW_CFG
     '{
       variant:          Unbuffered,
-      offset:           12'd480,
+      offset:           12'd496,
       size:             672,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -153,7 +153,7 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_CODESIGN
     '{
       variant:          Unbuffered,
-      offset:           12'd1152,
+      offset:           12'd1168,
       size:             472,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -170,11 +170,11 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_STATE
     '{
       variant:          Unbuffered,
-      offset:           12'd1632,
-      size:             40,
+      offset:           12'd1648,
+      size:             32,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
-      sw_digest:        1'b1,
+      sw_digest:        1'b0,
       hw_digest:        1'b0,
       write_lock:       1'b0,
       read_lock:        1'b0,
@@ -363,7 +363,6 @@ package otp_ctrl_part_pkg;
     hw2reg.creator_sw_cfg_digest = part_digest[CreatorSwCfgIdx];
     hw2reg.owner_sw_cfg_digest = part_digest[OwnerSwCfgIdx];
     hw2reg.rot_creator_auth_codesign_digest = part_digest[RotCreatorAuthCodesignIdx];
-    hw2reg.rot_creator_auth_state_digest = part_digest[RotCreatorAuthStateIdx];
     hw2reg.hw_cfg0_digest = part_digest[HwCfg0Idx];
     hw2reg.hw_cfg1_digest = part_digest[HwCfg1Idx];
     hw2reg.secret0_digest = part_digest[Secret0Idx];
@@ -430,12 +429,10 @@ package otp_ctrl_part_pkg;
     unused ^= ^{part_init_done[RotCreatorAuthCodesignIdx],
                 part_buf_data[RotCreatorAuthCodesignOffset +: RotCreatorAuthCodesignSize]};
     // Unallocated space
-    unused ^= ^part_buf_data[1631:1624];
+    unused ^= ^part_buf_data[1647:1640];
     // ROT_CREATOR_AUTH_STATE
     unused ^= ^{part_init_done[RotCreatorAuthStateIdx],
                 part_buf_data[RotCreatorAuthStateOffset +: RotCreatorAuthStateSize]};
-    // Unallocated space
-    unused ^= ^part_buf_data[1679:1672];
     // HW_CFG0
     valid &= part_init_done[HwCfg0Idx];
     otp_broadcast.hw_cfg0_data = otp_hw_cfg0_data_t'(part_buf_data[HwCfg0Offset +: HwCfg0Size]);
@@ -488,12 +485,10 @@ package otp_ctrl_part_pkg;
     unused ^= ^{part_digest[RotCreatorAuthCodesignIdx],
                 part_buf_data[RotCreatorAuthCodesignOffset +: RotCreatorAuthCodesignSize]};
     // Unallocated space
-    unused ^= ^part_buf_data[1631:1624];
+    unused ^= ^part_buf_data[1647:1640];
     // ROT_CREATOR_AUTH_STATE
     unused ^= ^{part_digest[RotCreatorAuthStateIdx],
                 part_buf_data[RotCreatorAuthStateOffset +: RotCreatorAuthStateSize]};
-    // Unallocated space
-    unused ^= ^part_buf_data[1679:1672];
     // HW_CFG0
     unused ^= ^{part_digest[HwCfg0Idx],
                 part_buf_data[HwCfg0Offset +: HwCfg0Size]};

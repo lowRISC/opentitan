@@ -133,19 +133,13 @@ status_t manuf_util_hash_otp_partition(const dif_otp_ctrl_t *otp_ctrl,
     } break;
     case kDifOtpCtrlPartitionRotCreatorAuthState: {
       uint32_t rot_creator_auth_state_32bit_array
-          [(OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE -
-            OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_DIGEST_SIZE) /
-           sizeof(uint32_t)];
+          [OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE / sizeof(uint32_t)];
       TRY(otp_ctrl_testutils_dai_read32_array(
           otp_ctrl, kDifOtpCtrlPartitionRotCreatorAuthState, 0,
           rot_creator_auth_state_32bit_array,
-          (OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE -
-           OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_DIGEST_SIZE) /
-              sizeof(uint32_t)));
+          OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE / sizeof(uint32_t)));
       hmac_sha256(rot_creator_auth_state_32bit_array,
-                  OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE -
-                      OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_DIGEST_SIZE,
-                  digest);
+                  OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE, digest);
     } break;
     default:
       return INVALID_ARGUMENT();

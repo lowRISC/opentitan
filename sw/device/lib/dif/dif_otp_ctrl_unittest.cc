@@ -1047,17 +1047,6 @@ TEST_F(DaiDigestTest, DigestSw) {
   EXPECT_DIF_OK(
       dif_otp_ctrl_dai_digest(&otp_, kDifOtpCtrlPartitionRotCreatorAuthCodesign,
                               /*digest=*/0xabcdef0000abcdef));
-
-  EXPECT_WRITE32(OTP_CTRL_DIRECT_ACCESS_ADDRESS_REG_OFFSET,
-                 OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_DIGEST_OFFSET);
-  EXPECT_WRITE32(OTP_CTRL_DIRECT_ACCESS_WDATA_0_REG_OFFSET, 0x00abcdef);
-  EXPECT_WRITE32(OTP_CTRL_DIRECT_ACCESS_WDATA_1_REG_OFFSET, 0xabcdef00);
-  EXPECT_WRITE32(OTP_CTRL_DIRECT_ACCESS_CMD_REG_OFFSET,
-                 {{OTP_CTRL_DIRECT_ACCESS_CMD_WR_BIT, true}});
-
-  EXPECT_DIF_OK(dif_otp_ctrl_dai_digest(&otp_,
-                                        kDifOtpCtrlPartitionRotCreatorAuthState,
-                                        /*digest=*/0xabcdef0000abcdef));
 }
 
 TEST_F(DaiDigestTest, DigestHw) {
@@ -1114,6 +1103,10 @@ TEST_F(DaiDigestTest, BadPartition) {
   EXPECT_EQ(dif_otp_ctrl_dai_digest(&otp_, kDifOtpCtrlPartitionLifeCycle,
                                     /*digest=*/0),
             kDifError);
+  EXPECT_EQ(
+      dif_otp_ctrl_dai_digest(&otp_, kDifOtpCtrlPartitionRotCreatorAuthState,
+                              /*digest=*/0),
+      kDifError);
 }
 
 TEST_F(DaiDigestTest, BadDigest) {
@@ -1242,9 +1235,9 @@ INSTANTIATE_TEST_SUITE_P(
         },
         DigestParams{
             kDifOtpCtrlPartitionRotCreatorAuthState,
-            true,
-            OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_REG_OFFSET,
-            OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_REG_OFFSET,
+            false,
+            0,
+            0,
         },
         DigestParams{
             kDifOtpCtrlPartitionHwCfg0,

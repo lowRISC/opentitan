@@ -1015,7 +1015,7 @@
                     variant:    "Unbuffered",
                     absorb:     false,
                     secret:     false,
-                    sw_digest:  true,
+                    sw_digest:  false,
                     hw_digest:  false,
                     write_lock: "CSR",
                     read_lock:  "CSR",
@@ -1065,14 +1065,13 @@
                          BLANK -> ENABLED ->  DISABLED are possible without
                          causing ECC errors (this is a mechanism similar to
                          how we manage life cycle state transitions). The
-                         partition has no integrity protection. The
-                         partition is write-locked at runtime via the
-                         ROT_CREATOR_AUTH_STATE_WRITE_LOCK CSR rather than
-                         by its digest, so that STATE updates remain
-                         possible in the field. The ROM is required to set
-                         the write lock after checking and updating the key
-                         states, to prevent DoS attacks from code executing
-                         later in the boot flow. Without
+                         partition has no integrity protection and no
+                         digest. The partition is write-locked at runtime via
+                         the ROT_CREATOR_AUTH_STATE_WRITE_LOCK CSR, so that
+                         STATE updates remain possible in the field. The ROM
+                         is required to set the write lock after checking and
+                         updating the key states, to prevent DoS attacks from
+                         code executing later in the boot flow. Without
                          integrity protection, the DAI does not report ECC
                          errors for this partition, so a failed write can look
                          successful. Software must read back and compare each
