@@ -86,7 +86,7 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_addr_nack` | Absent address and forced write NACK, untransferred length, empty RX, TX FIFO reset and recovery |
 | `ctrl_resp_interrupt` | `RESP_READY` set while masked and not cleared by writing 1, pin on unmask, held with one response left, cleared after draining |
 | `ctrl_imm_wroc` | Immediate and regular writes, with and without success responses |
-| `ctrl_short_read` | Target ends an eight-byte request after five bytes, followed by another read |
+| `ctrl_short_read` | Target ends after 5/8, 3/5, 4/9 or 1/12 bytes, each followed by a fresh read |
 | `ctrl_word_boundaries` | Queued write/read pairs of three, four and five bytes and response ordering |
 | `ctrl_repeated_start` | A write followed by a read without an intervening STOP |
 | `ctrl_write_nack_retry` | Forced address NACK followed by software retry of the same write |

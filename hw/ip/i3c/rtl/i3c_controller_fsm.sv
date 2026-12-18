@@ -440,6 +440,10 @@ module i3c_controller_fsm
 
   logic hj_crr_captured;
 
+  // RxData offers the next DWORD while the transceiver finishes the previous one.
+  // Cancel that request if the Target ended the transfer with a low T-bit.
+  wire rx_end = (state_q == RxData) & trx_rdvalid_i & trx_rdata_i.rearly;
+
   // Transition to the next state?
   // - most of these states are waiting on the occurrence of an external event that occurs on a
   //   slower timescale than the state transitions of the FSM which operates on the main IP clock.
@@ -608,7 +612,8 @@ module i3c_controller_fsm
       CmdWord:  state_d = cmd_attrs.rnw ? RxData : TxData;
       TxData:   state_d = data_last ? (cmd_attrs.ddr ? TxCRC : (cmd_attrs.toc ? StopSDR : RepStSDR))
                                     : TxData;
-      RxData:   state_d = data_last ? (cmd_attrs.ddr ? RxCRC : (cmd_attrs.toc ? StopSDR : RepStSDR))
+      RxData:   state_d = rx_end ? (cmd_attrs.toc ? StopSDR : RepStSDR) :
+                          data_last ? (cmd_attrs.ddr ? RxCRC : (cmd_attrs.toc ? StopSDR : RepStSDR))
                                     : RxData;
       TxCRC,
       RxCRC:    state_d = cmd_attrs.toc ? ExitHDR : Idle;
@@ -1021,6 +1026,9 @@ module i3c_controller_fsm
 
   // Generate request to the transceiver logic; this is a purely combinational module that
   // constructs the request from the current FSM state and the data to be transferred.
+  logic req_valid;
+  assign trx_dvalid_o = req_valid & ~rx_end;
+
   i3c_ctrl_req_gen #(
     .ClkFreq   (ClkFreq),
     .DataWidth (DataWidth),
@@ -1059,7 +1067,7 @@ module i3c_controller_fsm
     .tcbp_d2_o      (tcbp_d2_o),
 
     // Request to the transceiver logic.
-    .trx_dvalid_o   (trx_dvalid_o),
+    .trx_dvalid_o   (req_valid),
     .trx_dreq_o     (trx_dreq_o)
   );
 
@@ -1582,7 +1590,7 @@ module i3c_controller_fsm
                                stby_bcst_wvalid_i, stby_bcst_wdata_i};
   // - transceiver response fields that are not used yet.
   logic unused_trx_rsp;
-  assign unused_trx_rsp = ^{trx_rdata_i.rearly, trx_rdata_i.rerr, trx_rsp_i.wearly,
+  assign unused_trx_rsp = ^{trx_rdata_i.rerr, trx_rsp_i.wearly,
                             trx_rsp_i.werr, trx_rsp_i.wlen};
   // - reporting of data loss not yet implemented.
   logic unused_rxdata_loss;

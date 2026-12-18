@@ -44,26 +44,29 @@ async def ctrl_imm_wroc(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def ctrl_short_read(dut):
-    """8-byte read ended by the peer after 5: SHORT_READ_ERR=0 gives SUCCESS, length 5."""
+    """An allowed short read ends at the Target's T-bit, including before the last DWORD."""
     env = await setup_controller(dut)
     idle = await idle_levels(env)
-    supplied, follow = bytes.fromhex("5a0f3cc3a5"), b"\x42\x43\x44"
-    if fault("x_short_full"):
-        supplied += b"\x11\x22\x33"
-    env.peer._mem.write(list(supplied), len(supplied))
     ledger = Ledger()
-    await queue_read(env, ledger, 9, 8, got=5)  # regular_command leaves bit 24 clear
-    await service(env, ledger, 1)
-    await check_rx(env, supplied)
-    # The next read starts on a fresh RX DWORD and is unaffected.
-    env.peer._mem.write(list(follow), len(follow))
-    await queue_read(env, ledger, 10, len(follow))
-    await service(env, ledger, 1)
-    await check_rx(env, follow)
-    check_private(await env.monitor.collect(), [
-        Expect(PEER_ADDR, True, data=supplied), Expect(PEER_ADDR, True, data=follow),
-    ])
-    await env.check_controller_idle(idle)
+    follow = bytes.fromhex("424344")
+    for requested, count in ((8, 5), (5, 3), (9, 4), (12, 1)):
+        supplied = bytes.fromhex("5a0f3cc3a5")[:count]
+        if fault("x_short_full"):
+            supplied += bytes.fromhex("112233")
+        env.peer._mem.write(list(supplied), len(supplied))
+        await queue_read(env, ledger, 9, requested, got=count)
+        await service(env, ledger, 1)
+        await check_rx(env, supplied)
+
+        # Residual data or a stale response would corrupt the next read.
+        env.peer._mem.write(list(follow), len(follow))
+        await queue_read(env, ledger, 10, len(follow))
+        await service(env, ledger, 1)
+        await check_rx(env, follow)
+        check_private(await env.monitor.collect(), [
+            Expect(PEER_ADDR, True, data=supplied), Expect(PEER_ADDR, True, data=follow),
+        ])
+        await env.check_controller_idle(idle)
 
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
