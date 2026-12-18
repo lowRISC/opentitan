@@ -149,6 +149,7 @@ module otbn
   logic imem_sec_wipe;
   logic core_fatal_err;
   logic mem_lock;
+  logic secure_wipe_done;
   mubi4_t core_lock;
   logic req_sec_wipe_urnd_keys;
   logic [127:0] dmem_sec_wipe_urnd_key, imem_sec_wipe_urnd_key;
@@ -837,9 +838,13 @@ module otbn
     .cmd_valid_i         (reg2hw.cmd.qe),
     .cmd_i               (reg2hw.cmd.q),
 
+    .rma_req_i           (mubi_rma_req),
+    .rma_ack_o           (mubi_rma_ack),
+
     .ext_lock_req_i      (core_escalate_en),
     .core_lock_req_i     (core_fatal_err),
     .sec_wipe_running_i  (busy_secure_wipe),
+    .sec_wipe_done_i     (secure_wipe_done),
     .wfi_pending_i       (wfi_pending),
     .dmem_key_req_busy_i (otbn_dmem_scramble_key_req_busy),
     .imem_key_req_busy_i (otbn_imem_scramble_key_req_busy),
@@ -1128,7 +1133,7 @@ module otbn
 
     .start_i                     (start),
     .secure_wipe_running_o       (busy_secure_wipe),
-    .secure_wipe_done_o          (),
+    .secure_wipe_done_o          (secure_wipe_done),
 
     .err_bits_o                  (core_err_bits),
     .recoverable_err_o           (core_recoverable_err),
@@ -1173,8 +1178,6 @@ module otbn
 
     .escalate_en_i               (core_escalate_en),
     .lock_i                      (core_lock),
-    .rma_req_i                   (mubi_rma_req),
-    .rma_ack_o                   (mubi_rma_ack),
 
     .software_errs_fatal_i       (software_errs_fatal_q),
 

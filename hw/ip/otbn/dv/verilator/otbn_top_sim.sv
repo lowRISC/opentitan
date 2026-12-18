@@ -128,8 +128,6 @@ module otbn_top_sim (
 
     .escalate_en_i               ( prim_mubi_pkg::MuBi4False  ),
     .lock_i                      ( prim_mubi_pkg::MuBi4False  ),
-    .rma_req_i                   ( prim_mubi_pkg::MuBi4False  ),
-    .rma_ack_o                   (                            ),
 
     .software_errs_fatal_i       ( 1'b0                       ),
 

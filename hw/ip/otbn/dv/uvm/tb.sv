@@ -160,7 +160,10 @@ module tb;
   assign dut.u_otbn_core.i_otbn_trace_if.scramble_state_err_i = dut.otbn_scramble_state_error;
   assign dut.u_otbn_core.i_otbn_trace_if.missed_gnt_i.imem_gnt_missed_err = dut.imem_missed_gnt;
   assign dut.u_otbn_core.i_otbn_trace_if.missed_gnt_i.dmem_gnt_missed_err = dut.dmem_missed_gnt;
-  assign dut.u_otbn_core.i_otbn_trace_if.op_ctrl_bad_int_i.state_err = dut.op_ctrl_state_error;
+  assign dut.u_otbn_core.i_otbn_trace_if.op_ctrl_bad_int_i.mubi_rma_err =
+    prim_mubi_pkg::mubi4_test_invalid(dut.u_otbn_op_ctrl.rma_ack_q);
+  assign dut.u_otbn_core.i_otbn_trace_if.op_ctrl_bad_int_i.state_err = dut.op_ctrl_state_error &&
+    !prim_mubi_pkg::mubi4_test_invalid(dut.u_otbn_op_ctrl.rma_ack_q);
 
   bind dut.u_otbn_core otbn_tracer u_otbn_tracer(.*, .otbn_trace(i_otbn_trace_if));
 

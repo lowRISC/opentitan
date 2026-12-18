@@ -26,7 +26,6 @@ module otbn_controller
 
   input prim_mubi_pkg::mubi4_t fatal_escalate_en_i,
   input prim_mubi_pkg::mubi4_t recov_escalate_en_i,
-  input prim_mubi_pkg::mubi4_t rma_req_i,
   output controller_err_bits_t err_bits_o,
   output logic                 recoverable_err_o,
   output logic                 fatal_err_o,
@@ -683,15 +682,8 @@ module otbn_controller
                                 bad_internal_state_err,
                                 reg_intg_violation_err};
 
-  // In case of an RMA request, just lock up the controller. This makes the operation control lock
-  // OTBN, which triggers the rotation of the scrambling keys. The start/stop controller takes care
-  // of initiating the internal secure wipe and eventually acknowledging the RMA request.
-  // rma_req_i is always On or Off, because its synchronizer maps invalid values to Off.
-  assign fatal_err_o = |{internal_fatal_err,
-                         mubi4_test_true_loose(fatal_escalate_en_i),
-                         mubi4_test_true_strict(rma_req_i)};
-
   assign recoverable_err_o = recoverable_err | (software_err & ~software_errs_fatal_i);
+  assign fatal_err_o       = |{internal_fatal_err, mubi4_test_true_loose(fatal_escalate_en_i)};
 
   assign internal_err = software_err | internal_fatal_err;
   assign err          = software_err | recoverable_err | fatal_err_o;
@@ -703,8 +695,7 @@ module otbn_controller
 
   `ASSERT(ErrBitSetOnErr,
       err & (mubi4_test_false_strict(fatal_escalate_en_i) &
-             mubi4_test_false_strict(recov_escalate_en_i) &
-             mubi4_test_false_loose(rma_req_i)) |=>
+             mubi4_test_false_strict(recov_escalate_en_i)) |=>
           err_bits_o)
   `ASSERT(ErrSetOnFatalErr, fatal_err_o |-> err)
   `ASSERT(SoftwareErrIfNonInsnAddrSoftwareErr, non_insn_addr_software_err |-> software_err)

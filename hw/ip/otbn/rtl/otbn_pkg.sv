@@ -157,12 +157,12 @@ package otbn_pkg;
     logic spr_urnd_acks;
     logic spr_rnd_acks;
     logic spr_secwipe_reqs;
-    logic mubi_rma_err;
     logic mubi_urnd_err;
     logic state_err;
   } start_stop_bad_int_t;
 
   typedef struct packed {
+    logic mubi_rma_err;
     logic state_err;
   } op_ctrl_bad_int_t;
 

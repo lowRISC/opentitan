@@ -35,8 +35,6 @@ module otbn_start_stop_control
 
   input  logic   start_i,
   input  mubi4_t escalate_en_i,
-  input  mubi4_t rma_req_i,
-  output mubi4_t rma_ack_o,
 
   output logic controller_start_o,
 
@@ -89,7 +87,6 @@ module otbn_start_stop_control
 
   otbn_start_stop_state_e state_q, state_d;
   mubi4_t wipe_after_urnd_refresh_q, wipe_after_urnd_refresh_d;
-  mubi4_t rma_ack_d, rma_ack_q;
   logic state_error_q, state_error_d;
   logic mubi_err_q, mubi_err_d;
   logic urnd_reseed_err_q, urnd_reseed_err_d;
@@ -106,24 +103,20 @@ module otbn_start_stop_control
   logic wipe_req_seen_q, wipe_req_seen_d;
   logic urnd_reseed_req, urnd_reseed_pending_q, urnd_reseed_pending_d;
 
-  // There are three ways in which the start/stop controller can be told to stop.
+  // There are two ways in which the start/stop controller can be told to stop.
   // 1. secure_wipe_req_i comes from the controller (which means "I've run some instructions and
   //    I've hit an ECALL or error").
   // 2. escalate_en_i can be asserted (which means "Someone else has told us to stop immediately").
-  // 3. rma_req_i can be asserted (which means "Lifecycle wants to transition to the RMA state").
-  // If running, all three can be true at once.
+  // If running, both can be true at once.
   //
-  // An escalation signal as well as RMA requests get latched into should_lock. We'll then go
-  // through the secure wipe process (unless we weren't running any instructions). We'll see the
-  // should_lock_q signal when done and go into the local locked state. If necessary, the RMA request
-  // is acknowledged when entering the locked state.
+  // An escalation signal gets latched into should_lock. We'll then go through the secure wipe
+  // process. We'll see the should_lock_q signal when done and go into the local locked state.
 
   // SEC_CM: CONTROLLER.FSM.GLOBAL_ESC
-  logic esc_request, rma_request, should_lock_d, should_lock_q, stop;
+  logic esc_request, should_lock_d, should_lock_q, stop;
   assign esc_request   = mubi4_test_true_loose(escalate_en_i);
-  assign rma_request   = mubi4_test_true_strict(rma_req_i);
-  assign stop          = esc_request | rma_request | secure_wipe_req_i;
-  assign should_lock_d = should_lock_q | esc_request | rma_request;
+  assign stop          = esc_request | secure_wipe_req_i;
+  assign should_lock_d = should_lock_q | esc_request;
 
   // Only if SecSkipUrndReseedAtStart is set, the controller start pulse is sent
   // one cycle after leaving the Halt state.
@@ -150,17 +143,6 @@ module otbn_start_stop_control
       should_lock_q <= should_lock_d;
     end
   end
-
-  prim_mubi4_sender #(
-    .AsyncOn(1'b1),
-    .EnSecBuf(1'b1),
-    .ResetValue(prim_mubi_pkg::MuBi4False)
-  ) u_prim_mubi4_sender_rma_ack (
-    .clk_i,
-    .rst_ni,
-    .mubi_i(rma_ack_d),
-    .mubi_o(rma_ack_q)
-  );
 
   logic allow_secure_wipe;
 
@@ -202,7 +184,6 @@ module otbn_start_stop_control
     allow_secure_wipe               = 1'b0;
     spurious_urnd_ack_error         = 1'b0;
     wipe_after_urnd_refresh_d       = wipe_after_urnd_refresh_q;
-    rma_ack_d                       = rma_ack_q;
     mubi_err_d                      = mubi_err_q;
 
     unique case (state_q)
@@ -222,9 +203,7 @@ module otbn_start_stop_control
         state_reset_o = 1'b1;
 
         if (stop) begin
-          // The internal state was already wiped at the end of the last secure wipe.
-          state_d   = OtbnStartStopStateLocked;
-          rma_ack_d = rma_req_i;
+          state_d = OtbnStartStopStateLocked;
         end else if (start_i) begin
           ispr_init_o          = 1'b1;
           insn_cnt_clear_int_o = 1'b1;
@@ -364,7 +343,6 @@ module otbn_start_stop_control
       end
       OtbnStartStopSecureWipeComplete: begin
         urnd_advance_o = 1'b1;
-        rma_ack_d = rma_req_i;
         state_d = should_lock_d ? OtbnStartStopStateLocked : OtbnStartStopStateHalt;
         wipe_after_urnd_refresh_d = MuBi4False;
       end
@@ -378,7 +356,6 @@ module otbn_start_stop_control
       default: begin
         // We should never get here. If we do (e.g. via a malicious glitch), error out immediately.
         state_error_d = 1'b1;
-        rma_ack_d = MuBi4False;
         state_d = OtbnStartStopStateLocked;
       end
     endcase
@@ -398,20 +375,12 @@ module otbn_start_stop_control
 
     // If the MuBi signals take on invalid values, something bad is happening. Put them back to
     // a safe value (if possible) and signal an error.
-    // rma_req_i is synchronized with a stability check in otbn.sv, so it is always On or Off.
-    // rma_ack_d/q is driven by rma_req_i when entering the locked state.
-    // An invalid rma_ack_q can therefore only come from a fault.
     if (mubi4_test_invalid(escalate_en_i)) begin
       mubi_err_d = 1'b1;
       state_d = OtbnStartStopStateLocked;
     end
     if (mubi4_test_invalid(wipe_after_urnd_refresh_q)) begin
       wipe_after_urnd_refresh_d = MuBi4False;
-      mubi_err_d = 1'b1;
-      state_d = OtbnStartStopStateLocked;
-    end
-    if (mubi4_test_invalid(rma_ack_q)) begin
-      rma_ack_d = MuBi4False;
       mubi_err_d = 1'b1;
       state_d = OtbnStartStopStateLocked;
     end
@@ -497,8 +466,6 @@ module otbn_start_stop_control
   assign urnd_must_advance_o = !urnd_control_allowed && urnd_advance_o;
 
   assign fatal_error_o = urnd_reseed_err_d | state_error_d | secure_wipe_error_q | mubi_err_q;
-
-  assign rma_ack_o = rma_ack_q;
 
   assign secure_wipe_running_o = secure_wipe_running_q;
 

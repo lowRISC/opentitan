@@ -5,8 +5,8 @@
 /**
  * Operation control for OTBN
  *
- * Tracks the operational state of OTBN, accepts commands from software, handles lock requests and
- * provides the value of the STATUS register.
+ * Tracks the operational state of OTBN, accepts commands from software, handles lock and RMA
+ * requests and provides the value of the STATUS register.
  */
 module otbn_op_ctrl
   import otbn_pkg::*;
@@ -17,9 +17,13 @@ module otbn_op_ctrl
   input  logic                  cmd_valid_i,
   input  logic [7:0]            cmd_i,
 
+  input  prim_mubi_pkg::mubi4_t rma_req_i,
+  output prim_mubi_pkg::mubi4_t rma_ack_o,
+
   input  prim_mubi_pkg::mubi4_t ext_lock_req_i,
   input  logic                  core_lock_req_i,
   input  logic                  sec_wipe_running_i,
+  input  logic                  sec_wipe_done_i,
   input  logic                  wfi_pending_i,
   input  logic                  dmem_key_req_busy_i,
   input  logic                  imem_key_req_busy_i,
@@ -43,11 +47,16 @@ module otbn_op_ctrl
   logic           wfi_resume_d, wfi_resume_q;
   logic           op_running_d, op_running_q;
   logic           idle_d, idle_q;
+  logic           wiped_d, wiped_q;
+  logic           rma_ack;
 
-  // OTBN locks on an escalation or a fatal error reported by the core.
+  prim_mubi_pkg::mubi4_t rma_ack_d, rma_ack_q;
+
+  // OTBN locks on an escalation, a fatal error reported by the core or an RMA request.
   // Commands are ignored once OTBN is locking.
-  logic top_lock_req, lock_req;
-  assign top_lock_req = prim_mubi_pkg::mubi4_test_true_loose(ext_lock_req_i);
+  logic rma_req, top_lock_req, lock_req;
+  assign rma_req      = prim_mubi_pkg::mubi4_test_true_strict(rma_req_i);
+  assign top_lock_req = prim_mubi_pkg::mubi4_test_true_loose(ext_lock_req_i) | rma_req;
   assign lock_req     = top_lock_req | core_lock_req_i;
   assign lock_d       = lock_q | lock_req;
 
@@ -60,6 +69,9 @@ module otbn_op_ctrl
   // The lock command to the core is registered so that it does not depend combinationally on the
   // core's own fatal error.
   assign core_lock_o = prim_mubi_pkg::mubi4_bool_to_mubi(lock_q | top_lock_req);
+
+  // The internal state is wiped from the end of a secure wipe until the next execution starts.
+  assign wiped_d = sec_wipe_done_i | (wiped_q & ~(start_o & ~lock_req));
 
   logic cmd_execute, cmd_sec_wipe_dmem, cmd_sec_wipe_imem, cmd_resume;
   assign cmd_execute       = cmd_valid_i && !lock_d && (cmd_i == CmdExecute);
@@ -77,12 +89,14 @@ module otbn_op_ctrl
       wfi_resume_q <= 1'b0;
       op_running_q <= 1'b0;
       idle_q       <= 1'b0;
+      wiped_q      <= 1'b0;
     end else begin
       lock_q       <= lock_d;
       start_q      <= start_d;
       wfi_resume_q <= wfi_resume_d;
       op_running_q <= op_running_d;
       idle_q       <= idle_d;
+      wiped_q      <= wiped_d;
     end
   end
 
@@ -176,13 +190,37 @@ module otbn_op_ctrl
         state_d = OpCtrlLocked;
       end
     end
+
+    // An invalid RMA acknowledge is a fault and locks OTBN.
+    if (prim_mubi_pkg::mubi4_test_invalid(rma_ack_q)) begin
+      state_d = OpCtrlLocked;
+    end
   end
 
-  // An invalid state is a fault. This is kept out of the FSM's always_comb, which reads lock_req,
-  // as the error feeds back into lock_req through the escalation in otbn.sv.
+  // An invalid state or RMA acknowledge is a fault. This is kept out of the FSM's always_comb,
+  // which reads lock_req, as the error feeds back into lock_req through the escalation in otbn.sv.
   assign state_error_o = !(state_q inside {OpCtrlIdle, OpCtrlBusyExecute, OpCtrlPaused,
                                            OpCtrlBusySecWipeDmem, OpCtrlBusySecWipeImem,
-                                           OpCtrlBusySecWipeInt, OpCtrlLocked});
+                                           OpCtrlBusySecWipeInt, OpCtrlLocked}) ||
+                         prim_mubi_pkg::mubi4_test_invalid(rma_ack_q);
+
+  // RMA is acknowledged once OTBN is locked with its internal state wiped.
+  assign rma_ack   = prim_mubi_pkg::mubi4_test_true_strict(rma_ack_q);
+  assign rma_ack_d = prim_mubi_pkg::mubi4_bool_to_mubi(
+      rma_ack || (rma_req && wiped_q && (state_q == OpCtrlLocked)));
+
+  prim_mubi4_sender #(
+    .AsyncOn(1'b1),
+    .EnSecBuf(1'b1),
+    .ResetValue(prim_mubi_pkg::MuBi4False)
+  ) u_prim_mubi4_sender_rma_ack (
+    .clk_i,
+    .rst_ni,
+    .mubi_i(rma_ack_d),
+    .mubi_o(rma_ack_q)
+  );
+
+  assign rma_ack_o = rma_ack_q;
 
   // Done is raised when an operation becomes idle, paused or locked.
   assign intr_done_o = op_running_q & (state_d != state_q) &
