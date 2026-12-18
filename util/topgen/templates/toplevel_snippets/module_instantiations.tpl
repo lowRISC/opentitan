@@ -88,12 +88,12 @@ else:
   % endfor
   % for port, reset in reset_connections.items():
 <%
-    is_shadowed_port = lib.is_shadowed_port(block, port)
+    shadowed_port = block.shadowed_reset_port(port)
     unmanaged_reset = is_unmanaged_reset(top, reset['name'])
     reset_port = lib.get_reset_path(top, reset, domain, False, unmanaged_reset)
 %>\
-  % if is_shadowed_port:
-    .${lib.shadow_name(port)}(${lib.get_reset_path(top, reset, domain, True, unmanaged_reset)}),
+  % if shadowed_port:
+    .${shadowed_port}(${lib.get_reset_path(top, reset, domain, True, unmanaged_reset)}),
   % endif
     .${port}(${reset_port})${"" if (last_section == "reset" and loop.last) else ","}
   % endfor
