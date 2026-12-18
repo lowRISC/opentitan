@@ -25,6 +25,9 @@ If this functionality is not needed, it is recommended to lock down the trigger 
 
 Later on during the boot process, SW may also choose to block read access to the SW managed partitions via the associated partition lock registers, e.g. [`CREATOR_SW_CFG_READ_LOCK`](registers.md#creator_sw_cfg_read_lock) or [`OWNER_SW_CFG_READ_LOCK`](registers.md#owner_sw_cfg_read_lock).
 
+Some SW partitions are write locked by a `<PARTITION>_WRITE_LOCK` register instead of a digest.
+SW cannot unlock the partition again, the lock is only released by the next reset.
+
 ### Reset Considerations
 
 It is important to note that values in OTP **can be corrupted** if a reset occurs during a programming operation.

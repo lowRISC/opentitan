@@ -11,6 +11,7 @@
 #include "gtest/gtest.h"
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/base/mock_mmio.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/dif/dif_test_base.h"
 
 #include "hw/top/otp_ctrl_regs.h"  // Generated.
@@ -364,6 +365,65 @@ TEST_F(ReadLockTest, NullArgs) {
   EXPECT_DIF_BADARG(dif_otp_ctrl_reading_is_locked(
       &otp_, kDifOtpCtrlPartitionRotCreatorAuthState, nullptr));
   EXPECT_DIF_BADARG(dif_otp_ctrl_lock_reading(
+      nullptr, kDifOtpCtrlPartitionRotCreatorAuthState));
+}
+
+class WriteLockTest : public OtpTest {};
+
+TEST_F(WriteLockTest, IsLocked) {
+  bool flag;
+
+  EXPECT_READ32(OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_REG_OFFSET,
+                kMultiBitBool4True);
+  EXPECT_DIF_OK(dif_otp_ctrl_writing_is_locked(
+      &otp_, kDifOtpCtrlPartitionRotCreatorAuthState, &flag));
+  EXPECT_FALSE(flag);
+
+  EXPECT_READ32(OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_REG_OFFSET,
+                kMultiBitBool4False);
+  EXPECT_DIF_OK(dif_otp_ctrl_writing_is_locked(
+      &otp_, kDifOtpCtrlPartitionRotCreatorAuthState, &flag));
+  EXPECT_TRUE(flag);
+
+  // Any value other than kMultiBitBool4True reads back as locked.
+  EXPECT_READ32(OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_REG_OFFSET, 0x0);
+  EXPECT_DIF_OK(dif_otp_ctrl_writing_is_locked(
+      &otp_, kDifOtpCtrlPartitionRotCreatorAuthState, &flag));
+  EXPECT_TRUE(flag);
+}
+
+TEST_F(WriteLockTest, Lock) {
+  EXPECT_WRITE32(OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_REG_OFFSET,
+                 kMultiBitBool4False);
+  EXPECT_DIF_OK(dif_otp_ctrl_lock_writing(
+      &otp_, kDifOtpCtrlPartitionRotCreatorAuthState));
+}
+
+TEST_F(WriteLockTest, NotLockablePartitions) {
+  bool flag;
+  EXPECT_DIF_BADARG(
+      dif_otp_ctrl_lock_writing(&otp_, kDifOtpCtrlPartitionCreatorSwCfg));
+  EXPECT_DIF_BADARG(dif_otp_ctrl_writing_is_locked(
+      &otp_, kDifOtpCtrlPartitionCreatorSwCfg, &flag));
+
+  EXPECT_DIF_BADARG(dif_otp_ctrl_lock_writing(
+      &otp_, kDifOtpCtrlPartitionRotCreatorAuthCodesign));
+  EXPECT_DIF_BADARG(dif_otp_ctrl_writing_is_locked(
+      &otp_, kDifOtpCtrlPartitionRotCreatorAuthCodesign, &flag));
+
+  EXPECT_DIF_BADARG(
+      dif_otp_ctrl_lock_writing(&otp_, kDifOtpCtrlPartitionSecret0));
+  EXPECT_DIF_BADARG(dif_otp_ctrl_writing_is_locked(
+      &otp_, kDifOtpCtrlPartitionSecret0, &flag));
+}
+
+TEST_F(WriteLockTest, NullArgs) {
+  bool flag;
+  EXPECT_DIF_BADARG(dif_otp_ctrl_writing_is_locked(
+      nullptr, kDifOtpCtrlPartitionRotCreatorAuthState, &flag));
+  EXPECT_DIF_BADARG(dif_otp_ctrl_writing_is_locked(
+      &otp_, kDifOtpCtrlPartitionRotCreatorAuthState, nullptr));
+  EXPECT_DIF_BADARG(dif_otp_ctrl_lock_writing(
       nullptr, kDifOtpCtrlPartitionRotCreatorAuthState));
 }
 

@@ -3027,6 +3027,28 @@
           },
         ]
       },
+      { name: "ROT_CREATOR_AUTH_STATE_WRITE_LOCK",
+        desc: '''
+              Runtime write lock for the ROT_CREATOR_AUTH_STATE partition.
+              ''',
+        swaccess: "rw0c",
+        hwaccess: "hro",
+        regwen:   "DIRECT_ACCESS_REGWEN",
+        tags:     [ // The value of this register can affect the write access of this
+                    // partition through the DAI. Excluding this register from writing can ensure
+                    // the partition remains writable.
+                    "excl:CsrNonInitTests:CsrExclWrite"],
+        fields: [
+          { bits:   "3:0",
+            mubi:   true,
+            desc: '''
+            Write access to the ROT_CREATOR_AUTH_STATE partition is only unlocked while this field is kMultiBitBool4True.
+            Any other value locks it, e.g. write kMultiBitBool4False.
+            '''
+            resval: true,
+          },
+        ]
+      },
 
       ///////////////////////
       // Integrity Digests //
@@ -3127,10 +3149,10 @@
           name:     "ROT_CREATOR_AUTH_STATE_DIGEST",
           desc:     '''
                     Integrity digest for the ROT_CREATOR_AUTH_STATE partition.
-                    The integrity digest is 0 by default. Software must write a non-zero
-                    digest value via the direct access interface in order to lock the partition.
-                    After a reset, write access to the ROT_CREATOR_AUTH_STATE partition is locked and
-                    the digest becomes visible in this CSR.
+                    The integrity digest is 0 by default. Software may write a digest value via
+                    the direct access interface, which becomes visible in this CSR after a reset.
+                    The digest does not lock the partition, write access is controlled by
+                    !!ROT_CREATOR_AUTH_STATE_WRITE_LOCK instead.
                     ''',
           count:     "NumDigestWords",
           swaccess:  "ro",

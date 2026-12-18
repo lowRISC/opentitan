@@ -7,6 +7,7 @@
 
 #include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/macros.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/dif/dif_base.h"
 
 #include "hw/top/otp_ctrl_regs.h"  // Generated.
@@ -327,6 +328,60 @@ dif_result_t dif_otp_ctrl_reading_is_locked(const dif_otp_ctrl_t *otp,
 
   uint32_t reg = mmio_region_read32(otp->base_addr, offset);
   *is_locked = !bitfield_bit32_read(reg, index);
+  return kDifOk;
+}
+
+static bool sw_write_lock_reg_offset(dif_otp_ctrl_partition_t partition,
+                                     ptrdiff_t *reg_offset,
+                                     bitfield_field32_t *field) {
+  switch (partition) {
+#if defined(OPENTITAN_IS_EARLGREY)
+    case kDifOtpCtrlPartitionRotCreatorAuthState:
+      *reg_offset = OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_REG_OFFSET;
+      *field =
+          OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_FIELD;
+      break;
+#endif
+    default:
+      return false;
+  }
+  return true;
+}
+
+dif_result_t dif_otp_ctrl_lock_writing(const dif_otp_ctrl_t *otp,
+                                       dif_otp_ctrl_partition_t partition) {
+  if (otp == NULL) {
+    return kDifBadArg;
+  }
+
+  ptrdiff_t offset;
+  bitfield_field32_t field;
+  if (!sw_write_lock_reg_offset(partition, &offset, &field)) {
+    return kDifBadArg;
+  }
+
+  uint32_t reg = bitfield_field32_write(0, field, kMultiBitBool4False);
+  mmio_region_write32(otp->base_addr, offset, reg);
+
+  return kDifOk;
+}
+
+dif_result_t dif_otp_ctrl_writing_is_locked(const dif_otp_ctrl_t *otp,
+                                            dif_otp_ctrl_partition_t partition,
+                                            bool *is_locked) {
+  if (otp == NULL || is_locked == NULL) {
+    return kDifBadArg;
+  }
+
+  ptrdiff_t offset;
+  bitfield_field32_t field;
+  if (!sw_write_lock_reg_offset(partition, &offset, &field)) {
+    return kDifBadArg;
+  }
+
+  // The hardware treats any value other than kMultiBitBool4True as locked.
+  uint32_t reg = mmio_region_read32(otp->base_addr, offset);
+  *is_locked = bitfield_field32_read(reg, field) != kMultiBitBool4True;
   return kDifOk;
 }
 

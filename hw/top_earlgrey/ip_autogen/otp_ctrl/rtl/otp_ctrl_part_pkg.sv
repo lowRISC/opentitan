@@ -176,9 +176,9 @@ package otp_ctrl_part_pkg;
       secret:           1'b0,
       sw_digest:        1'b1,
       hw_digest:        1'b0,
-      write_lock:       1'b1,
+      write_lock:       1'b0,
       read_lock:        1'b0,
-      integrity:        1'b1,
+      integrity:        1'b0,
       iskeymgr_creator: 1'b0,
       iskeymgr_owner:   1'b0,
       zeroizable:       1'b0,
@@ -380,8 +380,7 @@ package otp_ctrl_part_pkg;
     unused_sigs = ^reg2hw;
     // Default (this will be overridden by partition-internal settings).
     part_access_pre = {{32'(2*NumPart)}{prim_mubi_pkg::MuBi8False}};
-    // Note: these could be made a MuBi CSRs in the future.
-    // The main thing that is missing right now is proper support for W0C.
+    // Note: the read lock CSRs could be made MuBi CSRs in the future, like the write lock CSRs.
     // VENDOR_TEST
     if (!reg2hw.vendor_test_read_lock) begin
       part_access_pre[VendorTestIdx].read_lock = prim_mubi_pkg::MuBi8True;
@@ -401,6 +400,12 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_STATE
     if (!reg2hw.rot_creator_auth_state_read_lock) begin
       part_access_pre[RotCreatorAuthStateIdx].read_lock = prim_mubi_pkg::MuBi8True;
+    end
+    // ROT_CREATOR_AUTH_STATE
+    // Any value other than MuBi4True locks the partition.
+    if (!prim_mubi_pkg::mubi4_test_true_strict(
+        prim_mubi_pkg::mubi4_t'(reg2hw.rot_creator_auth_state_write_lock.q))) begin
+      part_access_pre[RotCreatorAuthStateIdx].write_lock = prim_mubi_pkg::MuBi8True;
     end
     return part_access_pre;
   endfunction : named_part_access_pre

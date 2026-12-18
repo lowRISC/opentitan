@@ -671,7 +671,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
 
         if (part_has_digest(part_idx) && cfg.en_cov) begin
           cov.unbuf_access_lock_cg_wrap[part_idx].sample(.read_lock(0),
-              .write_lock(get_digest_reg_val(part_idx) != 0), .is_write(0));
+              .write_lock(is_part_write_locked(part_idx)), .is_write(0));
         end
 
         // Any alert that indicates the OTP block is in the final error state should not enter the
@@ -809,7 +809,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
               end else if (is_sw_part_idx(part_idx) && part_has_digest(part_idx) &&
                            item.a_data inside {DaiRead, DaiWrite}) begin
                 cov.unbuf_access_lock_cg_wrap[part_idx].sample(.read_lock(sw_read_lock),
-                    .write_lock(get_digest_reg_val(part_idx) != 0),
+                    .write_lock(is_part_write_locked(part_idx)),
                     .is_write(item.a_data == DaiWrite));
 
               end
@@ -912,13 +912,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
               end
               DaiWrite: begin
                 bit[TL_AW-1:0] otp_addr = get_scb_otp_addr();
-                bit is_write_locked;
-                // check if write locked
-                if (part_has_digest(part_idx)) begin
-                  is_write_locked = get_digest_reg_val(part_idx) != 0;
-                end else begin
-                  is_write_locked = 0;
-                end
+                bit is_write_locked = is_part_write_locked(part_idx);
 
                 if (is_write_locked || (PartInfo[part_idx].iskeymgr_creator &&
                     !is_digest(dai_addr) &&
@@ -1253,6 +1247,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
       "owner_sw_cfg_read_lock",
       "rot_creator_auth_codesign_read_lock",
       "rot_creator_auth_state_read_lock",
+      "rot_creator_auth_state_write_lock",
       "direct_access_wdata_0",
       "direct_access_wdata_1",
       "direct_access_address",
@@ -1762,6 +1757,14 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
     return digest;
   endfunction
 
+  // Returns whether DAI writes to the partition are locked.
+  virtual function bit is_part_write_locked(int part_idx);
+    if (PartInfo[part_idx].write_lock && get_digest_reg_val(part_idx) != 0) return 1;
+    if (part_idx == RotCreatorAuthStateIdx &&
+        `gmv(ral.rot_creator_auth_state_write_lock) != prim_mubi_pkg::MuBi4True) return 1;
+    return 0;
+  endfunction
+
   protected function bit is_tl_mem_access_allowed(tl_seq_item       item,
                                                   dv_base_reg_block block,
                                                   output bit        mem_byte_access_err,
@@ -1798,7 +1801,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
           custom_err = 1;
           if (cfg.en_cov) begin
             cov.unbuf_access_lock_cg_wrap[VendorTestIdx].sample(.read_lock(1),
-                .write_lock(get_digest_reg_val(VendorTestIdx) != 0), .is_write(0));
+                .write_lock(is_part_write_locked(VendorTestIdx)), .is_write(0));
           end
           return 0;
         end
@@ -1814,7 +1817,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
           custom_err = 1;
           if (cfg.en_cov) begin
             cov.unbuf_access_lock_cg_wrap[CreatorSwCfgIdx].sample(.read_lock(1),
-                .write_lock(get_digest_reg_val(CreatorSwCfgIdx) != 0), .is_write(0));
+                .write_lock(is_part_write_locked(CreatorSwCfgIdx)), .is_write(0));
           end
           return 0;
         end
@@ -1830,7 +1833,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
           custom_err = 1;
           if (cfg.en_cov) begin
             cov.unbuf_access_lock_cg_wrap[OwnerSwCfgIdx].sample(.read_lock(1),
-                .write_lock(get_digest_reg_val(OwnerSwCfgIdx) != 0), .is_write(0));
+                .write_lock(is_part_write_locked(OwnerSwCfgIdx)), .is_write(0));
           end
           return 0;
         end
@@ -1846,7 +1849,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
           custom_err = 1;
           if (cfg.en_cov) begin
             cov.unbuf_access_lock_cg_wrap[RotCreatorAuthCodesignIdx].sample(.read_lock(1),
-                .write_lock(get_digest_reg_val(RotCreatorAuthCodesignIdx) != 0), .is_write(0));
+                .write_lock(is_part_write_locked(RotCreatorAuthCodesignIdx)), .is_write(0));
           end
           return 0;
         end
@@ -1862,7 +1865,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
           custom_err = 1;
           if (cfg.en_cov) begin
             cov.unbuf_access_lock_cg_wrap[RotCreatorAuthStateIdx].sample(.read_lock(1),
-                .write_lock(get_digest_reg_val(RotCreatorAuthStateIdx) != 0), .is_write(0));
+                .write_lock(is_part_write_locked(RotCreatorAuthStateIdx)), .is_write(0));
           end
           return 0;
         end

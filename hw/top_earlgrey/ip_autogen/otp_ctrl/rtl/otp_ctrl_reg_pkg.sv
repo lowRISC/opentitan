@@ -303,7 +303,7 @@ package otp_ctrl_reg_pkg;
   parameter int CoreAw = 13;
 
   // Number of registers for every interface
-  parameter int NumRegsCore = 60;
+  parameter int NumRegsCore = 61;
 
   // Alert indices
   typedef enum int {
@@ -446,6 +446,10 @@ package otp_ctrl_reg_pkg;
   } otp_ctrl_reg2hw_rot_creator_auth_state_read_lock_reg_t;
 
   typedef struct packed {
+    logic [3:0]  q;
+  } otp_ctrl_reg2hw_rot_creator_auth_state_write_lock_reg_t;
+
+  typedef struct packed {
     struct packed {
       logic        d;
       logic        de;
@@ -586,25 +590,27 @@ package otp_ctrl_reg_pkg;
 
   // Register -> HW type for core interface
   typedef struct packed {
-    otp_ctrl_reg2hw_intr_state_reg_t intr_state; // [208:207]
-    otp_ctrl_reg2hw_intr_enable_reg_t intr_enable; // [206:205]
-    otp_ctrl_reg2hw_intr_test_reg_t intr_test; // [204:201]
-    otp_ctrl_reg2hw_alert_test_reg_t alert_test; // [200:191]
-    otp_ctrl_reg2hw_direct_access_regwen_reg_t direct_access_regwen; // [190:189]
-    otp_ctrl_reg2hw_direct_access_cmd_reg_t direct_access_cmd; // [188:181]
-    otp_ctrl_reg2hw_direct_access_address_reg_t direct_access_address; // [180:169]
-    otp_ctrl_reg2hw_direct_access_wdata_mreg_t [1:0] direct_access_wdata; // [168:105]
-    otp_ctrl_reg2hw_check_trigger_reg_t check_trigger; // [104:101]
-    otp_ctrl_reg2hw_check_timeout_reg_t check_timeout; // [100:69]
-    otp_ctrl_reg2hw_integrity_check_period_reg_t integrity_check_period; // [68:37]
-    otp_ctrl_reg2hw_consistency_check_period_reg_t consistency_check_period; // [36:5]
-    otp_ctrl_reg2hw_vendor_test_read_lock_reg_t vendor_test_read_lock; // [4:4]
-    otp_ctrl_reg2hw_creator_sw_cfg_read_lock_reg_t creator_sw_cfg_read_lock; // [3:3]
-    otp_ctrl_reg2hw_owner_sw_cfg_read_lock_reg_t owner_sw_cfg_read_lock; // [2:2]
+    otp_ctrl_reg2hw_intr_state_reg_t intr_state; // [212:211]
+    otp_ctrl_reg2hw_intr_enable_reg_t intr_enable; // [210:209]
+    otp_ctrl_reg2hw_intr_test_reg_t intr_test; // [208:205]
+    otp_ctrl_reg2hw_alert_test_reg_t alert_test; // [204:195]
+    otp_ctrl_reg2hw_direct_access_regwen_reg_t direct_access_regwen; // [194:193]
+    otp_ctrl_reg2hw_direct_access_cmd_reg_t direct_access_cmd; // [192:185]
+    otp_ctrl_reg2hw_direct_access_address_reg_t direct_access_address; // [184:173]
+    otp_ctrl_reg2hw_direct_access_wdata_mreg_t [1:0] direct_access_wdata; // [172:109]
+    otp_ctrl_reg2hw_check_trigger_reg_t check_trigger; // [108:105]
+    otp_ctrl_reg2hw_check_timeout_reg_t check_timeout; // [104:73]
+    otp_ctrl_reg2hw_integrity_check_period_reg_t integrity_check_period; // [72:41]
+    otp_ctrl_reg2hw_consistency_check_period_reg_t consistency_check_period; // [40:9]
+    otp_ctrl_reg2hw_vendor_test_read_lock_reg_t vendor_test_read_lock; // [8:8]
+    otp_ctrl_reg2hw_creator_sw_cfg_read_lock_reg_t creator_sw_cfg_read_lock; // [7:7]
+    otp_ctrl_reg2hw_owner_sw_cfg_read_lock_reg_t owner_sw_cfg_read_lock; // [6:6]
     otp_ctrl_reg2hw_rot_creator_auth_codesign_read_lock_reg_t
-        rot_creator_auth_codesign_read_lock; // [1:1]
+        rot_creator_auth_codesign_read_lock; // [5:5]
     otp_ctrl_reg2hw_rot_creator_auth_state_read_lock_reg_t
-        rot_creator_auth_state_read_lock; // [0:0]
+        rot_creator_auth_state_read_lock; // [4:4]
+    otp_ctrl_reg2hw_rot_creator_auth_state_write_lock_reg_t
+        rot_creator_auth_state_write_lock; // [3:0]
   } otp_ctrl_core_reg2hw_t;
 
   // HW -> register type for core interface
@@ -669,28 +675,29 @@ package otp_ctrl_reg_pkg;
   parameter logic [CoreAw-1:0] OTP_CTRL_OWNER_SW_CFG_READ_LOCK_OFFSET = 13'h 8c;
   parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_READ_LOCK_OFFSET = 13'h 90;
   parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_READ_LOCK_OFFSET = 13'h 94;
-  parameter logic [CoreAw-1:0] OTP_CTRL_VENDOR_TEST_DIGEST_0_OFFSET = 13'h 98;
-  parameter logic [CoreAw-1:0] OTP_CTRL_VENDOR_TEST_DIGEST_1_OFFSET = 13'h 9c;
-  parameter logic [CoreAw-1:0] OTP_CTRL_CREATOR_SW_CFG_DIGEST_0_OFFSET = 13'h a0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_CREATOR_SW_CFG_DIGEST_1_OFFSET = 13'h a4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_OWNER_SW_CFG_DIGEST_0_OFFSET = 13'h a8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_OWNER_SW_CFG_DIGEST_1_OFFSET = 13'h ac;
-  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_OFFSET = 13'h b0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_OFFSET = 13'h b4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_OFFSET = 13'h b8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_OFFSET = 13'h bc;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_0_OFFSET = 13'h c0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_1_OFFSET = 13'h c4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_0_OFFSET = 13'h c8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_1_OFFSET = 13'h cc;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_0_OFFSET = 13'h d0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_1_OFFSET = 13'h d4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_0_OFFSET = 13'h d8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_1_OFFSET = 13'h dc;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_0_OFFSET = 13'h e0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_1_OFFSET = 13'h e4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_0_OFFSET = 13'h e8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_1_OFFSET = 13'h ec;
+  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_OFFSET = 13'h 98;
+  parameter logic [CoreAw-1:0] OTP_CTRL_VENDOR_TEST_DIGEST_0_OFFSET = 13'h 9c;
+  parameter logic [CoreAw-1:0] OTP_CTRL_VENDOR_TEST_DIGEST_1_OFFSET = 13'h a0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_CREATOR_SW_CFG_DIGEST_0_OFFSET = 13'h a4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_CREATOR_SW_CFG_DIGEST_1_OFFSET = 13'h a8;
+  parameter logic [CoreAw-1:0] OTP_CTRL_OWNER_SW_CFG_DIGEST_0_OFFSET = 13'h ac;
+  parameter logic [CoreAw-1:0] OTP_CTRL_OWNER_SW_CFG_DIGEST_1_OFFSET = 13'h b0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_OFFSET = 13'h b4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_OFFSET = 13'h b8;
+  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_OFFSET = 13'h bc;
+  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_OFFSET = 13'h c0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_0_OFFSET = 13'h c4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_1_OFFSET = 13'h c8;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_0_OFFSET = 13'h cc;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_1_OFFSET = 13'h d0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_0_OFFSET = 13'h d4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_1_OFFSET = 13'h d8;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_0_OFFSET = 13'h dc;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_1_OFFSET = 13'h e0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_0_OFFSET = 13'h e4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_1_OFFSET = 13'h e8;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_0_OFFSET = 13'h ec;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_1_OFFSET = 13'h f0;
 
   // Reset values for hwext registers and their fields for core interface
   parameter logic [1:0] OTP_CTRL_INTR_TEST_RESVAL = 2'h 0;
@@ -867,6 +874,7 @@ package otp_ctrl_reg_pkg;
     OTP_CTRL_OWNER_SW_CFG_READ_LOCK,
     OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_READ_LOCK,
     OTP_CTRL_ROT_CREATOR_AUTH_STATE_READ_LOCK,
+    OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK,
     OTP_CTRL_VENDOR_TEST_DIGEST_0,
     OTP_CTRL_VENDOR_TEST_DIGEST_1,
     OTP_CTRL_CREATOR_SW_CFG_DIGEST_0,
@@ -892,7 +900,7 @@ package otp_ctrl_reg_pkg;
   } otp_ctrl_core_id_e;
 
   // Register width information to check illegal writes for core interface
-  parameter logic [3:0] OTP_CTRL_CORE_PERMIT [60] = '{
+  parameter logic [3:0] OTP_CTRL_CORE_PERMIT [61] = '{
     4'b 0001, // index[ 0] OTP_CTRL_INTR_STATE
     4'b 0001, // index[ 1] OTP_CTRL_INTR_ENABLE
     4'b 0001, // index[ 2] OTP_CTRL_INTR_TEST
@@ -931,28 +939,29 @@ package otp_ctrl_reg_pkg;
     4'b 0001, // index[35] OTP_CTRL_OWNER_SW_CFG_READ_LOCK
     4'b 0001, // index[36] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_READ_LOCK
     4'b 0001, // index[37] OTP_CTRL_ROT_CREATOR_AUTH_STATE_READ_LOCK
-    4'b 1111, // index[38] OTP_CTRL_VENDOR_TEST_DIGEST_0
-    4'b 1111, // index[39] OTP_CTRL_VENDOR_TEST_DIGEST_1
-    4'b 1111, // index[40] OTP_CTRL_CREATOR_SW_CFG_DIGEST_0
-    4'b 1111, // index[41] OTP_CTRL_CREATOR_SW_CFG_DIGEST_1
-    4'b 1111, // index[42] OTP_CTRL_OWNER_SW_CFG_DIGEST_0
-    4'b 1111, // index[43] OTP_CTRL_OWNER_SW_CFG_DIGEST_1
-    4'b 1111, // index[44] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0
-    4'b 1111, // index[45] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1
-    4'b 1111, // index[46] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0
-    4'b 1111, // index[47] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1
-    4'b 1111, // index[48] OTP_CTRL_HW_CFG0_DIGEST_0
-    4'b 1111, // index[49] OTP_CTRL_HW_CFG0_DIGEST_1
-    4'b 1111, // index[50] OTP_CTRL_HW_CFG1_DIGEST_0
-    4'b 1111, // index[51] OTP_CTRL_HW_CFG1_DIGEST_1
-    4'b 1111, // index[52] OTP_CTRL_SECRET0_DIGEST_0
-    4'b 1111, // index[53] OTP_CTRL_SECRET0_DIGEST_1
-    4'b 1111, // index[54] OTP_CTRL_SECRET1_DIGEST_0
-    4'b 1111, // index[55] OTP_CTRL_SECRET1_DIGEST_1
-    4'b 1111, // index[56] OTP_CTRL_SECRET2_DIGEST_0
-    4'b 1111, // index[57] OTP_CTRL_SECRET2_DIGEST_1
-    4'b 1111, // index[58] OTP_CTRL_SECRET3_DIGEST_0
-    4'b 1111  // index[59] OTP_CTRL_SECRET3_DIGEST_1
+    4'b 0001, // index[38] OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK
+    4'b 1111, // index[39] OTP_CTRL_VENDOR_TEST_DIGEST_0
+    4'b 1111, // index[40] OTP_CTRL_VENDOR_TEST_DIGEST_1
+    4'b 1111, // index[41] OTP_CTRL_CREATOR_SW_CFG_DIGEST_0
+    4'b 1111, // index[42] OTP_CTRL_CREATOR_SW_CFG_DIGEST_1
+    4'b 1111, // index[43] OTP_CTRL_OWNER_SW_CFG_DIGEST_0
+    4'b 1111, // index[44] OTP_CTRL_OWNER_SW_CFG_DIGEST_1
+    4'b 1111, // index[45] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0
+    4'b 1111, // index[46] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1
+    4'b 1111, // index[47] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0
+    4'b 1111, // index[48] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1
+    4'b 1111, // index[49] OTP_CTRL_HW_CFG0_DIGEST_0
+    4'b 1111, // index[50] OTP_CTRL_HW_CFG0_DIGEST_1
+    4'b 1111, // index[51] OTP_CTRL_HW_CFG1_DIGEST_0
+    4'b 1111, // index[52] OTP_CTRL_HW_CFG1_DIGEST_1
+    4'b 1111, // index[53] OTP_CTRL_SECRET0_DIGEST_0
+    4'b 1111, // index[54] OTP_CTRL_SECRET0_DIGEST_1
+    4'b 1111, // index[55] OTP_CTRL_SECRET1_DIGEST_0
+    4'b 1111, // index[56] OTP_CTRL_SECRET1_DIGEST_1
+    4'b 1111, // index[57] OTP_CTRL_SECRET2_DIGEST_0
+    4'b 1111, // index[58] OTP_CTRL_SECRET2_DIGEST_1
+    4'b 1111, // index[59] OTP_CTRL_SECRET3_DIGEST_0
+    4'b 1111  // index[60] OTP_CTRL_SECRET3_DIGEST_1
   };
 
 endpackage

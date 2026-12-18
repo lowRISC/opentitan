@@ -1218,6 +1218,32 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
       },
     % endif
   % endfor
+  % for part in otp_mmap["partitions"]:
+    % if part["write_lock"].lower() == "csr":
+      { name: "${part["name"]}_WRITE_LOCK",
+        desc: '''
+              Runtime write lock for the ${part["name"]} partition.
+              ''',
+        swaccess: "rw0c",
+        hwaccess: "hro",
+        regwen:   "DIRECT_ACCESS_REGWEN",
+        tags:     [ // The value of this register can affect the write access of this
+                    // partition through the DAI. Excluding this register from writing can ensure
+                    // the partition remains writable.
+                    "excl:CsrNonInitTests:CsrExclWrite"],
+        fields: [
+          { bits:   "3:0",
+            mubi:   true,
+            desc: '''
+            Write access to the ${part["name"]} partition is only unlocked while this field is kMultiBitBool4True.
+            Any other value locks it, e.g. write kMultiBitBool4False.
+            '''
+            resval: true,
+          },
+        ]
+      },
+    % endif
+  % endfor
 
       ///////////////////////
       // Integrity Digests //
@@ -1228,10 +1254,17 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
           name:     "${part["name"]}_DIGEST",
           desc:     '''
                     Integrity digest for the ${part["name"]} partition.
+      % if part["write_lock"].lower() == "csr":
+                    The integrity digest is 0 by default. Software may write a digest value via
+                    the direct access interface, which becomes visible in this CSR after a reset.
+                    The digest does not lock the partition, write access is controlled by
+                    !!${part["name"]}_WRITE_LOCK instead.
+      % else:
                     The integrity digest is 0 by default. Software must write a non-zero
                     digest value via the direct access interface in order to lock the partition.
                     After a reset, write access to the ${part["name"]} partition is locked and
                     the digest becomes visible in this CSR.
+      % endif
                     ''',
           count:     "NumDigestWords",
           swaccess:  "ro",

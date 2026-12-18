@@ -561,6 +561,40 @@ dif_result_t dif_otp_ctrl_reading_is_locked(const dif_otp_ctrl_t *otp,
                                             bool *is_locked);
 
 /**
+ * Locks out DAI writes to a SW partition with a write lock CSR.
+ *
+ * Note that this is distinct from the write-locking performed by calling
+ * `dif_otp_ctrl_dai_digest()`. In particular, the effects of this function will
+ * not persist past a reset.
+ *
+ * This function is idempotent: calling it while functionality is locked will
+ * have no effect and return `kDifOk`.
+ *
+ * @param otp An OTP handle.
+ * @param partition The SW partition to lock.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_otp_ctrl_lock_writing(const dif_otp_ctrl_t *otp,
+                                       dif_otp_ctrl_partition_t partition);
+
+/**
+ * Checks whether DAI writes to a SW partition are locked out by its write lock
+ * CSR.
+ *
+ * This function should only be called on partitions with a CSR write lock.
+ *
+ * @param otp An OTP handle.
+ * @param partition the SW partition to check for locking.
+ * @param[out] is_locked Out-param for the locked state.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_otp_ctrl_writing_is_locked(const dif_otp_ctrl_t *otp,
+                                            dif_otp_ctrl_partition_t partition,
+                                            bool *is_locked);
+
+/**
  * Gets the current status of the OTP controller.
  *
  * @param otp An OTP handle.
