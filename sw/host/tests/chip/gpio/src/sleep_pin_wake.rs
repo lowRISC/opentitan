@@ -4,7 +4,6 @@
 
 use anyhow::Result;
 use clap::Parser;
-use fpga_pads::{MIO_PADS, Pad, is_valid_pad};
 use opentitanlib::app::TransportWrapper;
 use opentitanlib::execute_test;
 use opentitanlib::io::gpio::PinMode;
@@ -12,6 +11,7 @@ use opentitanlib::test_utils;
 use opentitanlib::test_utils::init::InitializeTest;
 use opentitanlib::test_utils::mem::MemWriteReq;
 use opentitanlib::uart::console::UartConsole;
+use pads::{MIO_PADS, Pad, is_valid_pad};
 use rand::Rng;
 use std::fs;
 use std::path::PathBuf;

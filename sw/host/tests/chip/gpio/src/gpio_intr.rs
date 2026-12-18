@@ -44,20 +44,21 @@ struct Config {
 //  (c) Testing for the presence of a known interface is useful anyway.
 //
 // In the sparse pinmux every GPIO pin can only reach one pad, see
-// fpga_pads::GPIO_PIN_PADS. So the config is a list of pads, and each instance
+// pads::GPIO_PIN_PADS. So the config is a list of pads, and each instance
 // tests the pads it reaches. All interfaces use the CW340 pads, the device side
 // expects their pins.
 static CONFIG: LazyLock<HashMap<&'static str, Vec<PinmuxMioOut>>> = LazyLock::new(|| {
     collection! {
-        "hyper310" => fpga_pads::cw340_pads(),
-        "hyper340" => fpga_pads::cw340_pads(),
-        "teacup" => fpga_pads::cw340_pads(),
+        "hyper310" => pads::cw340_pads(),
+        "hyper340" => pads::cw340_pads(),
+        "teacup" => pads::cw340_pads(),
+        "verilator" => pads::verilator_pads(),
     }
 });
 
 /// Returns the interface's pin configuration for the given GPIO instance.
 fn get_config(opts: &Opts, instance: u8) -> Config {
-    let pads = CONFIG
+    let interface_pads = CONFIG
         .get(opts.init.backend_opts.interface.as_str())
         .unwrap_or_else(|| panic!("Unknown interface {:?}", opts.init.backend_opts.interface));
     let mut config = Config {
@@ -65,8 +66,8 @@ fn get_config(opts: &Opts, instance: u8) -> Config {
         output: HashMap::new(),
         pins: Vec::new(),
     };
-    for &pad in pads {
-        match fpga_pads::gpio_pin_of_pad(pad) {
+    for &pad in interface_pads {
+        match pads::gpio_pin_of_pad(pad) {
             Some((i, pin)) if i == instance => {
                 // The INSEL value of a pad is its MIO index plus 2.
                 config.input.insert(

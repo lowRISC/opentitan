@@ -34,7 +34,7 @@ static dif_uart_t uart0;
 static dif_rv_plic_t plic;
 // The pins of each GPIO instance in the order the host walks them. Must match
 // the CW340 pads (valid_cw340) of each instance in MIO_PADS of
-// sw/host/tests/chip/gpio/src/fpga_pads.rs.
+// sw/host/tests/chip/gpio/src/pads.rs.
 static const uint32_t kExpectedIntrGpio0[] = {14, 15, 27, 29};
 static const uint32_t kExpectedIntrGpio1[] = {12, 13, 14, 15, 16, 17,
                                               22, 25, 26, 27, 28};
@@ -109,7 +109,6 @@ void ottf_external_isr(ottf_trapframe_t *exc_info) {
     intr_index[gpio_dt] += 1;
     if (intr_index[gpio_dt] == kExpectedIntr[gpio_dt].len) {
       intr_index[gpio_dt] = 0;
-      LOG_INFO("gpio%d index back to 0", gpio_dt);
     }
 
     // To test low frequency level interrupt,

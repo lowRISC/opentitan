@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@bazel_skylib//lib:dicts.bzl", "dicts")
-load("//hw/top:defs.bzl", "opentitan_select_top")
-load("//hw/top:defs.bzl", "opentitan_require_top")
+load("//hw/top:defs.bzl", "opentitan_if_ip", "opentitan_require_top", "opentitan_select_top")
 load(
     "//rules:const.bzl",
     "CONST",
     "get_lc_items",
 )
+load("//rules:linker.bzl", "ld_library")
 load(
     "//rules:otp.bzl",
     "STD_OTP_OVERLAYS",
@@ -20,6 +20,7 @@ load(
 load(
     "//rules/opentitan:defs.bzl",
     "CHERIOT_PLATFORM",
+    "CLEAR_TEST_CMD",
     "DARJEELING_TEST_ENVS",
     "EARLGREY_CW340_TEST_ENVS",
     "EARLGREY_SILICON_OWNER_ROM_EXT_ENVS",
@@ -35,9 +36,7 @@ load(
     "verilator_params",
 )
 load("//rules/opentitan:keyutils.bzl", "ECDSA_ONLY_KEY_STRUCTS")
-load("//hw/top:defs.bzl", "opentitan_if_ip", "opentitan_select_top")
 load("//rules/opentitan:util.bzl", "flatten")
-load("//rules:linker.bzl", "ld_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -2246,13 +2245,9 @@ opentitan_test(
     exec_env = dicts.add(
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
         DARJEELING_TEST_ENVS,
-        # Not compatible with the verilated top level.
-        dicts.omit(
-            EARLGREY_TEST_ENVS,
-            ["//hw/top_earlgrey:sim_verilator"],
-        ),
         {
             "//hw/top_earlgrey:silicon_creator": None,
+            "//hw/top_earlgrey:sim_verilator": None,
         },
     ),
     silicon = silicon_params(tags = ["broken"]),
@@ -2272,6 +2267,7 @@ opentitan_test(
         {
             "//hw/top_earlgrey:fpga_cw340_sival": None,
             "//hw/top_earlgrey:fpga_cw340_sival_rom_ext": None,
+            "//hw/top_earlgrey:sim_verilator": None,
         },
     ),
     fpga = fpga_params(
@@ -2284,6 +2280,14 @@ opentitan_test(
         test_cmd = """
             --bootstrap={firmware}
         """,
+        test_harness = "//sw/host/tests/chip/gpio:gpio_pinmux",
+    ),
+    verilator = verilator_params(
+        tags = [
+            "nightly",
+            "skip_in_ci",
+        ],
+        test_cmd = CLEAR_TEST_CMD,
         test_harness = "//sw/host/tests/chip/gpio:gpio_pinmux",
     ),
     deps = [
@@ -2304,6 +2308,7 @@ opentitan_test(
         {
             "//hw/top_earlgrey:fpga_cw340_sival": None,
             "//hw/top_earlgrey:fpga_cw340_sival_rom_ext": None,
+            "//hw/top_earlgrey:sim_verilator": None,
         },
     ),
     fpga = fpga_params(
@@ -2317,6 +2322,14 @@ opentitan_test(
         test_cmd = """
             --bootstrap={firmware}
         """,
+        test_harness = "//sw/host/tests/chip/gpio:gpio_intr",
+    ),
+    verilator = verilator_params(
+        tags = [
+            "nightly",
+            "skip_in_ci",
+        ],
+        test_cmd = CLEAR_TEST_CMD,
         test_harness = "//sw/host/tests/chip/gpio:gpio_intr",
     ),
     deps = [
@@ -3401,8 +3414,6 @@ opentitan_test(
         "//hw/top_earlgrey:sim_dv": None,
         "//hw/top_earlgrey:sim_verilator": None,
     },
-    fpga = fpga_params(
-    ),
     # This test can take > 40 minutes, so mark it manual as it shouldn't run
     # in CI/nightlies.
     verilator = verilator_params(tags = ["manual"]),
@@ -3431,8 +3442,6 @@ opentitan_test(
         "//hw/top_earlgrey:sim_verilator": None,
         "//hw/top_darjeeling:sim_dv": None,
     },
-    fpga = fpga_params(
-    ),
     deps = [
         "//hw/top/dt",
         "//sw/device/lib/base:bitfield",
@@ -3964,6 +3973,7 @@ opentitan_test(
         """,
         test_harness = "//sw/host/tests/chip/gpio:sleep_pin_wake",
     ),
+    # This test is broken on Verilator. See #33016
     deps = [
         "//hw/top:top_lib",
         "//sw/device/lib/base:macros",
