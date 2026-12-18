@@ -814,7 +814,7 @@ module chip_${top["name"]}_${target["name"]} #(
     .${port} (${clk}),
     % endfor
     % for port, reset in ast["reset_connections"].items():
-    .${port} (${lib.get_reset_path(top, reset)}),
+    .${port} (${lib.get_reset_path(top, reset, port.endswith("_shadowed_ni"))}),
     % endfor
     .clk_ast_ext_i         ( ext_clk ),
 

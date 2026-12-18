@@ -24,6 +24,7 @@
     { clock: "clk_ast_es_i",    reset: "rst_ast_es_ni"},
     { clock: "clk_ast_rng_i",   reset: "rst_ast_rng_ni"},
     { clock: "clk_ast_usb_i",   reset: "rst_ast_usb_ni"},
+    { reset: "rst_ast_tlul_shadowed_ni"},
   ],
   bus_interfaces: [
     { protocol: "tlul",
@@ -49,7 +50,7 @@
   registers: [
     { name: "REGA0",
       desc: "AST Register 0 for OTP/ROM Write Testing",
-      swaccess: "ro",
+      swaccess: "rw",
       hwaccess: "hro",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclAll" ],
@@ -63,7 +64,7 @@
     }, //----------------------------------------------------------------------
     { name: "REGA1",
       desc: "AST 1 Register for OTP/ROM Write Testing",
-      swaccess: "ro",
+      swaccess: "rw",
       hwaccess: "hro",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclAll" ],
@@ -161,8 +162,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA8",
       desc: "AST 8 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -216,9 +217,9 @@
       ],
     }, //----------------------------------------------------------------------
     { name: "REGA12",
-      desc: "AST 13 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      desc: "AST 12 Register for OTP/ROM Write Testing",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -231,8 +232,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA13",
       desc: "AST 13 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -245,8 +246,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA14",
       desc: "AST 14 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -287,8 +288,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA17",
       desc: "AST 17 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -301,8 +302,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA18",
       desc: "AST 18 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -371,7 +372,7 @@
     }, //----------------------------------------------------------------------
     { name: "REGA23",
       desc: "AST 23 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
+      swaccess: "r0w1c",
       hwaccess: "hro",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
@@ -385,8 +386,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA24",
       desc: "AST 24 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -441,7 +442,7 @@
     }, //----------------------------------------------------------------------
     { name: "REGA28",
       desc: "AST 28 Register for OTP/ROM Write Testing",
-      swaccess: "ro",
+      swaccess: "rw",
       hwaccess: "hro",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
@@ -483,8 +484,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA31",
       desc: "AST 31 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -497,8 +498,8 @@
     }, //----------------------------------------------------------------------
     { name: "REGA32",
       desc: "AST 32 Register for OTP/ROM Write Testing",
-      swaccess: "rw",
-      hwaccess: "hro",
+      swaccess: "ro",
+      hwaccess: "hwo",
       tags: [ // don't write random data to any of the AST registers
               "excl:CsrAllTests:CsrExclWrite" ],
       fields: [
@@ -567,6 +568,35 @@
     }, //----------------------------------------------------------------------
     { name: "REGA37",
       desc: "AST 37 Register for OTP/ROM Write Testing",
+      swaccess: "ro",
+      hwaccess: "hwo",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x25",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA38_SHADOWED",
+      desc: "AST 38 Register for OTP/ROM Write Testing",
+      swaccess: "rw1s",
+      hwaccess: "hro",
+      shadowed: "true",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x26",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA39",
+      desc: "AST 39 Register for OTP/ROM Write Testing",
       swaccess: "rw",
       hwaccess: "hro",
       tags: [ // don't write random data to any of the AST registers
@@ -575,7 +605,91 @@
         { bits: "31:0",
           name: "reg32",
           desc: "32-bit Register",
-          resval: "0x25",
+          resval: "0x27",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA40",
+      desc: "AST 40 Register for OTP/ROM Write Testing",
+      swaccess: "rw",
+      hwaccess: "hro",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x28",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA41",
+      desc: "AST 41 Register for OTP/ROM Write Testing",
+      swaccess: "rw",
+      hwaccess: "hro",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x29",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA42",
+      desc: "AST 42 Register for OTP/ROM Write Testing",
+      swaccess: "rw",
+      hwaccess: "hro",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x2a",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA43",
+      desc: "AST 43 Register for OTP/ROM Write Testing",
+      swaccess: "rw",
+      hwaccess: "hro",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x2b",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA44",
+      desc: "AST 44 Register for OTP/ROM Write Testing",
+      swaccess: "rw",
+      hwaccess: "hro",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x2c",
+        },
+      ],
+    }, //----------------------------------------------------------------------
+    { name: "REGA45",
+      desc: "AST 45 Register for OTP/ROM Write Testing",
+      swaccess: "rw",
+      hwaccess: "hro",
+      tags: [ // don't write random data to any of the AST registers
+              "excl:CsrAllTests:CsrExclWrite" ],
+      fields: [
+        { bits: "31:0",
+          name: "reg32",
+          desc: "32-bit Register",
+          resval: "0x2d",
         },
       ],
     }, //----------------------------------------------------------------------
@@ -591,7 +705,7 @@
         { bits: "31:0",
           name: "reg32",
           desc: "32-bit Register",
-          resval: "0x26",
+          resval: "0x2e",
         },
       ],
     }, //----------------------------------------------------------------------

@@ -36,6 +36,7 @@ module ast #(
   input rst_ast_rng_ni,                       // Buffered AST RNG Reset
   input clk_ast_tlul_i,                       // Buffered AST TLUL Clock
   input rst_ast_tlul_ni,                      // Buffered AST TLUL Reset
+  input rst_ast_tlul_shadowed_ni,             // Buffered AST TLUL Shadowed Reset
   input clk_ast_usb_i,                        // Buffered AST USB Clock
   input rst_ast_usb_ni,                       // Buffered AST USB Reset
   input clk_ast_ext_i,                        // Buffered AST External Clock
@@ -840,16 +841,36 @@ assign ot5_alert_src   = '{p: 1'b0, n: 1'b1};
 ast_reg_pkg::ast_reg2hw_t reg2hw; // Write (To HW)
 ast_reg_pkg::ast_hw2reg_t hw2reg; // Read  (From HW)
 logic intg_err;
+logic shadowed_storage_err, shadowed_update_err;
 
 ast_reg_top u_reg (
   .clk_i ( clk_ast_tlul_i ),
   .rst_ni ( rst_ast_tlul_ni ),
+  .rst_shadowed_ni (rst_ast_tlul_shadowed_ni),
   .tl_i ( tl_i ),
   .tl_o ( tl_o ),
   .reg2hw ( reg2hw ),
   .hw2reg ( hw2reg ),
+  .shadowed_storage_err_o (shadowed_storage_err),
+  .shadowed_update_err_o (shadowed_update_err),
   .intg_err_o ( intg_err )
 );
+
+///////////////////////////////////////
+// HW-written registers
+///////////////////////////////////////
+// The generic model has no hardware source for these registers, so they keep
+// their reset values.
+assign hw2reg.rega8  = '{d: '0, de: 1'b0};
+assign hw2reg.rega12 = '{d: '0, de: 1'b0};
+assign hw2reg.rega13 = '{d: '0, de: 1'b0};
+assign hw2reg.rega14 = '{d: '0, de: 1'b0};
+assign hw2reg.rega17 = '{d: '0, de: 1'b0};
+assign hw2reg.rega18 = '{d: '0, de: 1'b0};
+assign hw2reg.rega24 = '{d: '0, de: 1'b0};
+assign hw2reg.rega31 = '{d: '0, de: 1'b0};
+assign hw2reg.rega32 = '{d: '0, de: 1'b0};
+assign hw2reg.rega37 = '{d: '0, de: 1'b0};
 
 
 ///////////////////////////////////////
@@ -1010,6 +1031,8 @@ assign unused_sigs = ^{ clk_ast_usb_i,
                         sns_clks_i,
                         sns_rsts_i,
                         intg_err,
+                        shadowed_storage_err,
+                        shadowed_update_err,
                         shift_en,
                         main_env_iso_en_i,
                         rst_vcmpp_aon_n,
@@ -1029,36 +1052,34 @@ assign unused_sigs = ^{ clk_ast_usb_i,
                         reg2hw.rega5,
                         reg2hw.rega6,
                         reg2hw.rega7,
-                        reg2hw.rega8,
                         reg2hw.rega9,
                         reg2hw.rega10,
                         reg2hw.rega11,
-                        reg2hw.rega12,
-                        reg2hw.rega13,
-                        reg2hw.rega14,
                         reg2hw.rega15,
                         reg2hw.rega16,
-                        reg2hw.rega17,
-                        reg2hw.rega18,
                         reg2hw.rega19,
                         reg2hw.rega20,
                         reg2hw.rega21,
                         reg2hw.rega22,
                         reg2hw.rega23,
-                        reg2hw.rega24,
                         reg2hw.rega25,
                         reg2hw.rega26,
                         reg2hw.rega27,
                         reg2hw.rega28,
                         reg2hw.rega29,
                         reg2hw.rega30,
-                        reg2hw.rega31,
-                        reg2hw.rega32,
                         reg2hw.rega33,
                         reg2hw.rega34,
                         reg2hw.rega35,
                         reg2hw.rega36,
-                        reg2hw.rega37,
+                        reg2hw.rega38_shadowed,
+                        reg2hw.rega39,
+                        reg2hw.rega40,
+                        reg2hw.rega41,
+                        reg2hw.rega42,
+                        reg2hw.rega43,
+                        reg2hw.rega44,
+                        reg2hw.rega45,
                         reg2hw.regb   // [0:3]
                       };
 
