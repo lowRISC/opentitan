@@ -56,13 +56,14 @@ class ResultsTest(unittest.TestCase):
             ("test_ccc", "ctrl_getpid"),
             ("test_ccc", "ctrl_setdasa"),
             ("test_ccc", "ctrl_setdasa_invalid"),
+            ("test_hdr", "ctrl_hdr_write"),
         ]
         self.assertEqual(select_tests(), smoke)
         self.assertEqual(select_tests("extended"), extended)
         self.assertEqual(select_tests("target"), smoke + extended)
         self.assertEqual(select_tests("controller"), controller)
         self.assertEqual(select_tests("regression"), smoke + extended + controller)
-        self.assertEqual(len(controller), 27)
+        self.assertEqual(len(controller), 28)
         for module, name in smoke + extended + controller:
             self.assertEqual(select_tests(test=name), [(module, name)])
 

@@ -30,8 +30,8 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
 | `make target` | All 13 target tests |
-| `make controller` | 27 controller tests |
-| `make regression` | All 40 directed tests |
+| `make controller` | 28 controller tests |
+| `make regression` | All 41 directed tests |
 | `make faults` | Clean hosts and 23 deliberate fault cases |
 | `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
@@ -107,6 +107,7 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_getpid` | Direct GETPID framing, six PID bytes in bus order and subsequent private write and read |
 | `ctrl_setdasa` | Single-device address assignment, old address refusal and data readback at the new address |
 | `ctrl_setdasa_invalid` | Reject malformed WROC, TOC and DWORD1 without bus traffic |
+| `ctrl_hdr_write` | Default HDR-DDR write, preamble ownership, words, parity, CRC setup, Exit and return to SDR |
 
 ### What the checks establish
 

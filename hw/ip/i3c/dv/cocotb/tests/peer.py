@@ -9,6 +9,16 @@ from cocotbext_i3c.i3c_target import I3CTarget as BaseTarget
 
 
 class I3CTarget(BaseTarget):
+    async def send_ddr(self, word, bits_num, msb=True, stop_on_mismath=False):
+        # The pinned model tries to ACK every HDR write. Without ENDXFER
+        # the target must leave the preamble to the controller (Basic 6.2.3.4).
+        # Keep the model's parallel receiver, parity and CRC checks active.
+        if self.state == I3cState.HDR_DDR_WRITE:
+            assert bits_num == 2, "Unexpected target data during an HDR write"
+            self.sda = 1
+            return
+        await super().send_ddr(word, bits_num, msb, stop_on_mismath)
+
     async def handle_write(self):
         # The pinned model checks for repeated START immediately after parity,
         # while SCL is still low. Watch the next high period so a repeated
