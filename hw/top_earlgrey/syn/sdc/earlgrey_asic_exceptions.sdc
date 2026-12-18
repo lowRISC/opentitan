@@ -7,37 +7,51 @@
 ##########################################################
 # This is to be used with earlgrey_asic_config.sdc (see there for the file order).
 
-# assume a value of 0 for the open drain pad attribute
+# assume a value of 0 for the (virtual) open drain pad attribute
 set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?od_en*]
+set_case_analysis 0 [get_pins u_padring/*_pad/attr_i?virt_od_en*]
 
-#SPI propagation through flop
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_main/u_spi_device/u_reg/u_control_mode/q_reg*/Q
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/dio_pad_attr_q_reg_*__invert/Q
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/dio_out_retreg_q_reg*/Q
-set_sense -stop_propagation top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_reg/u_dio_pad_sleep_status_en*/q_reg*/Q
+# SPI propagation through flop.
+#
+# The constraints are applied to the elaborated, unmapped netlist, so the
+# object names are the RTL ones, not the mapped-netlist naming:
+# an inferred register is <signal>_reg[<index>][<field>] and the unmapped
+# sequential cell has lower case 'clk'/'d'/'q' pins rather than 'CLK'/'D'/'Q'.
+# Where the register sits inside a prim, constrain the prim's own boundary pin:
+# the level below it differs between the generic and the vendor prim mappings.
+set STRAPS ${PINMUX_INSTANCE}/u_pinmux_strap_sampling
 
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sync_lc_dft_en/gen_flops_u_prim_flop_2sync/gen_generic_u_impl_generic/u_sync_2/gen_techlib_u_impl_techlib/gen_flops*_u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops_u_prim_flop/u_secure_anchor_flop/gen_techlib_u_impl_techlib/gen_flops*_u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg_*input_disable/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/tap_strap_q_reg*/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*invert/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*input_disable/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops_u_prim_flop/u_secure_anchor_flop/gen_techlib_u_impl_techlib/gen_flops_*u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/u_prim_lc_sync_lc_dft_en/gen_flops_u_prim_flop_2sync/gen_generic_u_impl_generic/u_sync_2/gen_techlib_u_impl_techlib/gen_flops_*u_size_only_reg/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/u_pinmux_strap_sampling/tap_strap_q_reg*/CK -to [get_ports IO*]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/dio_pad_attr_q_reg*input_disable/CK -to [get_ports IO*]
-# The SPI pads are muxed pads as well, IO* does not match their ports.
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*invert/CK \
-    -to [get_ports {SPI_HOST_* SPI_DEV_*}]
-set_false_path -from top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/mio_pad_attr_q_reg*input_disable/CK \
-    -to [get_ports {SPI_HOST_* SPI_DEV_*}]
+set_sense -stop_propagation \
+    [get_pins ${SPI_DEVICE_INSTANCE}/u_reg/u_control_mode/q*]
+set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/dio_pad_attr_q_reg*invert*/q]
+# Covers both the mio and the dio retention registers.
+set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/*io_out_retreg_q_reg*/q]
+set_sense -stop_propagation [get_pins ${PINMUX_INSTANCE}/u_reg/u_dio_pad_sleep_status_en*/q*]
+
+# A hierarchical clock pin is not a timing startpoint, so start from the
+# sequential cells themselves. Which leaf cells those are depends on the prim
+# mapping, hence the filter rather than a hard coded path.
+set_false_path -to [get_ports IO*] -from [get_cells -filter "@is_sequential" \
+    ${STRAPS}/u_prim_lc_sync_lc_dft_en/gen_flops.u_prim_flop_2sync/u_sync_2/*]
+set_false_path -to [get_ports IO*] -from [get_cells -filter "@is_sequential" \
+    ${STRAPS}/u_prim_lc_sender_pinmux_hw_debug_en/gen_flops.u_prim_flop/u_secure_anchor_flop/*]
+set_false_path -to [get_ports IO*] -from [get_pins ${STRAPS}/tap_strap_q_reg*/clk]
+
+# Disable timing arcs through invert and input disable pad attributes.
+set_false_path -to [get_ports {IO* SPI_HOST_* SPI_DEV_*}] \
+    -from [get_pins ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*invert*/clk]
+set_false_path -to [get_ports {IO* SPI_HOST_* SPI_DEV_*}] \
+    -from [get_pins ${PINMUX_INSTANCE}/mio_pad_attr_q_reg*input_disable*/clk]
+set_false_path -to [get_ports IO*] -from [get_pins ${PINMUX_INSTANCE}/dio_pad_attr_q_reg*input_disable*/clk]
 
 if { $synopsys_program_name  == "pt_shell" } {
-  set_max_delay 5 -from [get_pins top_earlgrey/earlgrey_pd_main/u_usbdev/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx/u_*_flop/${FLOP_PATH}/Q] \
+  # Flop of the technology prim_flop in the mapped netlist
+  set FLOP_PATH gen_*u_impl*/gen_flops?0?*?u_size_only_reg
+  set_max_delay 5 -from [get_pins ${USB_INSTANCE}/usbdev_impl/u_usb_fs_nb_pe/u_usb_fs_tx/u_*_flop/${FLOP_PATH}/Q] \
                   -to   [get_ports USB_*] -probe
   set_max_delay 5 -from [get_ports USB_*] \
-                  -to   [get_pins top_earlgrey/earlgrey_pd_main/u_usbdev/i_usbdev_iomux/cdc_io_to_usb/gen_generic_u_impl_generic/u_sync_1/gen_techlib_u_impl_techlib/gen_flops_0__gen_reset_to_0_u_size_only_reg/D] -probe
-  set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_cells top_earlgrey/earlgrey_pd_aon/u_sysrst_ctrl/*] ${SYSRST_MAXDELAY} -probe
+                  -to   [get_pins ${USB_INSTANCE}/i_usbdev_iomux/cdc_io_to_usb/gen_generic.u_impl_generic/u_sync_1/gen_generic.u_impl_generic/q_o*/clk] -probe
+  set_max_delay -from ${IO_BANKS} -to ${IO_BANKS} -through [get_pins ${SYSRST_CTRL_INSTANCE}/*] ${SYSRST_MAXDELAY} -probe
 }
 
 # Prevent that clocks that are defined on a muxed pad (the I3C SCL and SDA clocks, SPI_HOST1's SCK)
@@ -54,7 +68,7 @@ if {![info exists MIO_PERIPH_CLOCK_INPUTS]} {
   set MIO_PERIPH_CLOCK_INPUTS {}
 }
 set MIO_PERIPH_DATA_INPUTS {}
-foreach_in_collection pin [get_pins top_earlgrey/earlgrey_pd_*/u_pinmux_part_*/mio_to_periph_o*] {
+foreach_in_collection pin [get_pins ${PINMUX_PARTITIONS}/mio_to_periph_o*] {
   if {[regexp {\[([0-9]+)\]$} [get_object_name ${pin}] -> idx] &&
       [lsearch -exact ${MIO_PERIPH_CLOCK_INPUTS} ${idx}] < 0} {
     lappend MIO_PERIPH_DATA_INPUTS [get_object_name ${pin}]
