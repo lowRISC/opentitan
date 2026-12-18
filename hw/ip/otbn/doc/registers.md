@@ -17,16 +17,20 @@
 | otbn.[`INSN_CNT`](#insn_cnt)                             | 0x24     |        4 | Instruction Count Register                                                                                                                                          |
 | otbn.[`LOAD_CHECKSUM`](#load_checksum)                   | 0x28     |        4 | A 32-bit CRC checksum of data written to memory                                                                                                                     |
 | otbn.[`EXP_IMEM_DIGEST_REGWEN`](#exp_imem_digest_regwen) | 0x2c     |        4 | Register write enable for [`EXP_IMEM_DIGEST`](#exp_imem_digest), [`EXP_IMEM_DIGEST_LEN`](#exp_imem_digest_len) and [`EXP_IMEM_DIGEST_SKIP.`](#exp_imem_digest_skip) |
-| otbn.[`EXP_IMEM_DIGEST_0`](#exp_imem_digest)             | 0x30     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_1`](#exp_imem_digest)             | 0x34     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_2`](#exp_imem_digest)             | 0x38     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_3`](#exp_imem_digest)             | 0x3c     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_4`](#exp_imem_digest)             | 0x40     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_5`](#exp_imem_digest)             | 0x44     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_6`](#exp_imem_digest)             | 0x48     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_7`](#exp_imem_digest)             | 0x4c     |        4 | Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
-| otbn.[`EXP_IMEM_DIGEST_LEN`](#exp_imem_digest_len)       | 0x50     |        4 | Number of IMEM words covered by [`EXP_IMEM_DIGEST.`](#exp_imem_digest)                                                                                              |
-| otbn.[`EXP_IMEM_DIGEST_SKIP`](#exp_imem_digest_skip)     | 0x54     |        4 | Disable the IMEM digest check against [`EXP_IMEM_DIGEST.`](#exp_imem_digest)                                                                                        |
+| otbn.[`EXP_IMEM_DIGEST_0`](#exp_imem_digest)             | 0x30     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_1`](#exp_imem_digest)             | 0x34     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_2`](#exp_imem_digest)             | 0x38     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_3`](#exp_imem_digest)             | 0x3c     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_4`](#exp_imem_digest)             | 0x40     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_5`](#exp_imem_digest)             | 0x44     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_6`](#exp_imem_digest)             | 0x48     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_7`](#exp_imem_digest)             | 0x4c     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_8`](#exp_imem_digest)             | 0x50     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_9`](#exp_imem_digest)             | 0x54     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_10`](#exp_imem_digest)            | 0x58     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_11`](#exp_imem_digest)            | 0x5c     |        4 | Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.                                                                 |
+| otbn.[`EXP_IMEM_DIGEST_LEN`](#exp_imem_digest_len)       | 0x60     |        4 | Number of IMEM words covered by [`EXP_IMEM_DIGEST.`](#exp_imem_digest)                                                                                              |
+| otbn.[`EXP_IMEM_DIGEST_SKIP`](#exp_imem_digest_skip)     | 0x64     |        4 | Disable the IMEM digest check against [`EXP_IMEM_DIGEST.`](#exp_imem_digest)                                                                                        |
 | otbn.[`SCRATCH_0`](#scratch)                             | 0x2000   |        4 | General-purpose 128-bit scratch storage for software use.                                                                                                           |
 | otbn.[`SCRATCH_1`](#scratch)                             | 0x2004   |        4 | General-purpose 128-bit scratch storage for software use.                                                                                                           |
 | otbn.[`SCRATCH_2`](#scratch)                             | 0x2008   |        4 | General-purpose 128-bit scratch storage for software use.                                                                                                           |
@@ -332,9 +336,9 @@ Register write enable for [`EXP_IMEM_DIGEST`](#exp_imem_digest), [`EXP_IMEM_DIGE
 |   0    |  rw0c  |   0x1   | en     | When true, [`EXP_IMEM_DIGEST`](#exp_imem_digest), [`EXP_IMEM_DIGEST_LEN`](#exp_imem_digest_len) and [`EXP_IMEM_DIGEST_SKIP`](#exp_imem_digest_skip) can be written. When false, they cannot be written until the next reset. |
 
 ## EXP_IMEM_DIGEST
-Golden SHA3-256 digest of the IMEM contents that may execute while keymgr provides a sensitive key.
+Golden SHA3-384 digest of the IMEM contents that may execute while keymgr provides a sensitive key.
 
-If keymgr provides a sensitive key at the start of execution and [`EXP_IMEM_DIGEST_SKIP`](#exp_imem_digest_skip) is not kMultiBitBool4True, OTBN computes the SHA3-256 hash of the first [`EXP_IMEM_DIGEST_LEN`](#exp_imem_digest_len) words of IMEM using KMAC and compares the result against this digest.
+If keymgr provides a sensitive key at the start of execution and [`EXP_IMEM_DIGEST_SKIP`](#exp_imem_digest_skip) is not kMultiBitBool4True, OTBN computes the SHA3-384 hash of the first [`EXP_IMEM_DIGEST_LEN`](#exp_imem_digest_len) words of IMEM using KMAC and compares the result against this digest.
 [`EXP_IMEM_DIGEST_0`](#exp_imem_digest_0) holds digest bytes 0 to 3 with byte 0 in bits 7:0, [`EXP_IMEM_DIGEST_1`](#exp_imem_digest_1) holds bytes 4 to 7, and so on.
 - Reset default: `0x0`
 - Reset mask: `0xffffffff`
@@ -342,16 +346,20 @@ If keymgr provides a sensitive key at the start of execution and [`EXP_IMEM_DIGE
 
 ### Instances
 
-| Name              | Offset   |
-|:------------------|:---------|
-| EXP_IMEM_DIGEST_0 | 0x30     |
-| EXP_IMEM_DIGEST_1 | 0x34     |
-| EXP_IMEM_DIGEST_2 | 0x38     |
-| EXP_IMEM_DIGEST_3 | 0x3c     |
-| EXP_IMEM_DIGEST_4 | 0x40     |
-| EXP_IMEM_DIGEST_5 | 0x44     |
-| EXP_IMEM_DIGEST_6 | 0x48     |
-| EXP_IMEM_DIGEST_7 | 0x4c     |
+| Name               | Offset   |
+|:-------------------|:---------|
+| EXP_IMEM_DIGEST_0  | 0x30     |
+| EXP_IMEM_DIGEST_1  | 0x34     |
+| EXP_IMEM_DIGEST_2  | 0x38     |
+| EXP_IMEM_DIGEST_3  | 0x3c     |
+| EXP_IMEM_DIGEST_4  | 0x40     |
+| EXP_IMEM_DIGEST_5  | 0x44     |
+| EXP_IMEM_DIGEST_6  | 0x48     |
+| EXP_IMEM_DIGEST_7  | 0x4c     |
+| EXP_IMEM_DIGEST_8  | 0x50     |
+| EXP_IMEM_DIGEST_9  | 0x54     |
+| EXP_IMEM_DIGEST_10 | 0x58     |
+| EXP_IMEM_DIGEST_11 | 0x5c     |
 
 
 ### Fields
@@ -366,7 +374,7 @@ If keymgr provides a sensitive key at the start of execution and [`EXP_IMEM_DIGE
 
 ## EXP_IMEM_DIGEST_LEN
 Number of IMEM words covered by [`EXP_IMEM_DIGEST.`](#exp_imem_digest)
-- Offset: `0x50`
+- Offset: `0x60`
 - Reset default: `0x0`
 - Reset mask: `0x1fff`
 - Register enable: [`EXP_IMEM_DIGEST_REGWEN`](#exp_imem_digest_regwen)
@@ -384,7 +392,7 @@ Number of IMEM words covered by [`EXP_IMEM_DIGEST.`](#exp_imem_digest)
 
 ## EXP_IMEM_DIGEST_SKIP
 Disable the IMEM digest check against [`EXP_IMEM_DIGEST.`](#exp_imem_digest)
-- Offset: `0x54`
+- Offset: `0x64`
 - Reset default: `0x6`
 - Reset mask: `0xf`
 - Register enable: [`EXP_IMEM_DIGEST_REGWEN`](#exp_imem_digest_regwen)

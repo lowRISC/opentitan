@@ -13,7 +13,7 @@ package otbn_reg_pkg;
   parameter int BlockAw = 16;
 
   // Number of registers for every interface
-  parameter int NumRegs = 26;
+  parameter int NumRegs = 30;
 
   // Alert indices
   typedef enum int {
@@ -283,16 +283,16 @@ package otbn_reg_pkg;
 
   // Register -> HW type
   typedef struct packed {
-    otbn_reg2hw_intr_state_reg_t intr_state; // [395:395]
-    otbn_reg2hw_intr_enable_reg_t intr_enable; // [394:394]
-    otbn_reg2hw_intr_test_reg_t intr_test; // [393:392]
-    otbn_reg2hw_alert_test_reg_t alert_test; // [391:388]
-    otbn_reg2hw_cmd_reg_t cmd; // [387:379]
-    otbn_reg2hw_ctrl_reg_t ctrl; // [378:373]
-    otbn_reg2hw_err_bits_reg_t err_bits; // [372:339]
-    otbn_reg2hw_insn_cnt_reg_t insn_cnt; // [338:306]
-    otbn_reg2hw_load_checksum_reg_t load_checksum; // [305:273]
-    otbn_reg2hw_exp_imem_digest_mreg_t [7:0] exp_imem_digest; // [272:17]
+    otbn_reg2hw_intr_state_reg_t intr_state; // [523:523]
+    otbn_reg2hw_intr_enable_reg_t intr_enable; // [522:522]
+    otbn_reg2hw_intr_test_reg_t intr_test; // [521:520]
+    otbn_reg2hw_alert_test_reg_t alert_test; // [519:516]
+    otbn_reg2hw_cmd_reg_t cmd; // [515:507]
+    otbn_reg2hw_ctrl_reg_t ctrl; // [506:501]
+    otbn_reg2hw_err_bits_reg_t err_bits; // [500:467]
+    otbn_reg2hw_insn_cnt_reg_t insn_cnt; // [466:434]
+    otbn_reg2hw_load_checksum_reg_t load_checksum; // [433:401]
+    otbn_reg2hw_exp_imem_digest_mreg_t [11:0] exp_imem_digest; // [400:17]
     otbn_reg2hw_exp_imem_digest_len_reg_t exp_imem_digest_len; // [16:4]
     otbn_reg2hw_exp_imem_digest_skip_reg_t exp_imem_digest_skip; // [3:0]
   } otbn_reg2hw_t;
@@ -329,8 +329,12 @@ package otbn_reg_pkg;
   parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_5_OFFSET = 16'h 44;
   parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_6_OFFSET = 16'h 48;
   parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_7_OFFSET = 16'h 4c;
-  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_LEN_OFFSET = 16'h 50;
-  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_SKIP_OFFSET = 16'h 54;
+  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_8_OFFSET = 16'h 50;
+  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_9_OFFSET = 16'h 54;
+  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_10_OFFSET = 16'h 58;
+  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_11_OFFSET = 16'h 5c;
+  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_LEN_OFFSET = 16'h 60;
+  parameter logic [BlockAw-1:0] OTBN_EXP_IMEM_DIGEST_SKIP_OFFSET = 16'h 64;
   parameter logic [BlockAw-1:0] OTBN_SCRATCH_0_OFFSET = 16'h 2000;
   parameter logic [BlockAw-1:0] OTBN_SCRATCH_1_OFFSET = 16'h 2004;
   parameter logic [BlockAw-1:0] OTBN_SCRATCH_2_OFFSET = 16'h 2008;
@@ -402,6 +406,10 @@ package otbn_reg_pkg;
     OTBN_EXP_IMEM_DIGEST_5,
     OTBN_EXP_IMEM_DIGEST_6,
     OTBN_EXP_IMEM_DIGEST_7,
+    OTBN_EXP_IMEM_DIGEST_8,
+    OTBN_EXP_IMEM_DIGEST_9,
+    OTBN_EXP_IMEM_DIGEST_10,
+    OTBN_EXP_IMEM_DIGEST_11,
     OTBN_EXP_IMEM_DIGEST_LEN,
     OTBN_EXP_IMEM_DIGEST_SKIP,
     OTBN_SCRATCH_0,
@@ -411,7 +419,7 @@ package otbn_reg_pkg;
   } otbn_id_e;
 
   // Register width information to check illegal writes
-  parameter logic [3:0] OTBN_PERMIT [26] = '{
+  parameter logic [3:0] OTBN_PERMIT [30] = '{
     4'b 0001, // index[ 0] OTBN_INTR_STATE
     4'b 0001, // index[ 1] OTBN_INTR_ENABLE
     4'b 0001, // index[ 2] OTBN_INTR_TEST
@@ -432,12 +440,16 @@ package otbn_reg_pkg;
     4'b 1111, // index[17] OTBN_EXP_IMEM_DIGEST_5
     4'b 1111, // index[18] OTBN_EXP_IMEM_DIGEST_6
     4'b 1111, // index[19] OTBN_EXP_IMEM_DIGEST_7
-    4'b 0011, // index[20] OTBN_EXP_IMEM_DIGEST_LEN
-    4'b 0001, // index[21] OTBN_EXP_IMEM_DIGEST_SKIP
-    4'b 1111, // index[22] OTBN_SCRATCH_0
-    4'b 1111, // index[23] OTBN_SCRATCH_1
-    4'b 1111, // index[24] OTBN_SCRATCH_2
-    4'b 1111  // index[25] OTBN_SCRATCH_3
+    4'b 1111, // index[20] OTBN_EXP_IMEM_DIGEST_8
+    4'b 1111, // index[21] OTBN_EXP_IMEM_DIGEST_9
+    4'b 1111, // index[22] OTBN_EXP_IMEM_DIGEST_10
+    4'b 1111, // index[23] OTBN_EXP_IMEM_DIGEST_11
+    4'b 0011, // index[24] OTBN_EXP_IMEM_DIGEST_LEN
+    4'b 0001, // index[25] OTBN_EXP_IMEM_DIGEST_SKIP
+    4'b 1111, // index[26] OTBN_SCRATCH_0
+    4'b 1111, // index[27] OTBN_SCRATCH_1
+    4'b 1111, // index[28] OTBN_SCRATCH_2
+    4'b 1111  // index[29] OTBN_SCRATCH_3
   };
 
 endpackage
