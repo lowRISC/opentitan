@@ -110,13 +110,14 @@ filesets:
       - lowrisc:lint:common
       - lowrisc:lint:comportable
 
+# The RRAM macro is not mapped here.
+# Each flow selects it with --mapping, so that a partner can map its own macro.
 mapping:
   "lowrisc:virtual_constants:top_pkg": "lowrisc:earlgrey_constants:top_pkg"
   "lowrisc:virtual_constants:top_racl_pkg": "lowrisc:earlgrey_constants:top_racl_pkg"
   "lowrisc:systems:ast_pkg": "lowrisc:systems:top_earlgrey_ast_pkg"
   "lowrisc:virtual_constants:lc_ctrl_token_pkg": "lowrisc:earlgrey_constants:testing_lc_ctrl_token_pkg"
   "lowrisc:virtual_constants:rnd_cnst_pkg": "lowrisc:earlgrey_constants:testing_rnd_cnst_pkg"
-  "lowrisc:virtual_ip:rram_macro": "lowrisc:ip:rram_macro"
 
 parameters:
   SYNTHESIS:

@@ -15,8 +15,10 @@
   // the AST and flash-controller packages; the JTAG ID it also depends on is a
   // chip-level choice, so that mapping lives in the chip core.  The two blocks
   // map disjoint sets, so both can be applied at once.
+  // The RRAM macro is virtual, and the flow selects it.
   sv_flist_gen_flags: ["--mapping=lowrisc:systems:top_earlgrey:0.1",
-                       "--mapping=lowrisc:systems:chip_earlgrey_asic:0.1"]
+                       "--mapping=lowrisc:systems:chip_earlgrey_asic:0.1",
+                       "--mapping=lowrisc:ip:rram_macro:0.1"]
 
   overrides: [
     { // Deletes black-boxed hierarchies before writing out the unmapped netlist

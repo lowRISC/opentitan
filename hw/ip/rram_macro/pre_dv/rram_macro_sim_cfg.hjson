@@ -17,6 +17,10 @@
   // Fusesoc core file used for building the file list.
   fusesoc_core: lowrisc:pre_dv:rram_macro_sim:0.1
 
+  // The RRAM macro and its vendor tests are virtual, and the flow selects them.
+  sv_flist_gen_flags: ["--mapping=lowrisc:ip:rram_macro:0.1",
+                       "--mapping=lowrisc:dv:rram_macro_vendor_tests:0.1"]
+
   // Testplan hjson file.
   testplan: ""
 
