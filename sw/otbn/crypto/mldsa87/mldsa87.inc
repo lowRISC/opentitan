@@ -31,6 +31,47 @@
 .equ MLDSA87_L, 7            /* Columns of A. */
 .equ MLDSA87_BETA, 120       /* tau * eta. */
 .equ MLDSA87_OMEGA, 75       /* Max number of 1's in the hint h. */
+.equ MLDSA87_GAMMA1_MINUS_BETA, 524168 /* MLDSA87_GAMMA1 - MLDSA87_BETA (0x7ff88). */
+
+/*
+ * Hardened sparse constants and dedicated GPR contract for ML-DSA-87 verify.
+ *
+ * Dedicated verify-hardening GPRs (unused across all mldsa87 callees & xof.s):
+ *   x19: Control-flow state accumulator (derives MLDSA87_VERIFY_OK on exit).
+ *   x27: Immutable stack-pointer anchor (`mldsa87_stack`).
+ *   x23, x26: Callee-immune shadow pointers (e.g., RHO/C in `compute_w_approx`,
+ *             entry stack pointer in `sample_in_ball`).
+ *
+ * `MLDSA87_VERIFY_OK` and `MLDSA87_VERIFY_FAIL` match the values expected by
+ * `sw/device/lib/crypto/impl/mldsa/mldsa.c` and the NIST ACVP test vectors.
+ * Internal check and step tokens are 11-bit sparse values (pairwise Hamming
+ * distance >= 5, Hamming weight 5-6, and distance >= 19 from any 32-bit
+ * `val ^ 0x7fffffff` bit-flip corruption) so they fit in a single `addi`/`xori`
+ * instruction to preserve OTBN IMEM headroom.
+ */
+.equ MLDSA87_VERIFY_OK,               0x7baf73d2
+.equ MLDSA87_VERIFY_FAIL,             0xadf1aebd
+.equ MLDSA87_CHECK_NORM_OK_1,         0x10f
+.equ MLDSA87_CHECK_NORM_OK_2,         0x171
+.equ MLDSA87_CHECK_NORM_FAIL,         0x1b6
+.equ MLDSA87_CHECK_NORM_DELTA_1,      0x0b9
+.equ MLDSA87_CHECK_NORM_DELTA_2,      0x0c7
+.equ MLDSA87_CHECK_HINT_OK_1,         0x23a
+.equ MLDSA87_CHECK_HINT_OK_2,         0x257
+.equ MLDSA87_CHECK_HINT_FAIL,         0x2a5
+.equ MLDSA87_CHECK_HWC_OK_1,          0x36c
+.equ MLDSA87_CHECK_HWC_OK_2,          0x399
+.equ MLDSA87_VERIFY_STEP_MOD,         0x3c2
+.equ MLDSA87_VERIFY_STEP_SAMPLE_C,    0x466
+.equ MLDSA87_VERIFY_STEP_W_APPROX,    0x493
+.equ MLDSA87_VERIFY_STEP_USE_HINT,    0x55a
+.equ MLDSA87_VERIFY_STEP_CHALL_HASH,  0x5a8
+.equ MLDSA87_VERIFY_STATE_INIT,       0x871d8dc2
+/* STATE_INIT ^ STEP_MOD ^ NORM_OK_{1,2} ^ HINT_OK_{1,2} ^ STEP_SAMPLE_C ^
+   HWC_OK_{1,2} ^ STEP_W_APPROX ^ STEP_USE_HINT ^ STEP_CHALL_HASH. */
+.equ MLDSA87_VERIFY_STATE_EXPECTED,   0x871d8ee1
+/* MLDSA87_VERIFY_OK ^ MLDSA87_VERIFY_STATE_EXPECTED. */
+.equ MLDSA87_VERIFY_OK_MASK,          0xfcb2fd33
 
 /**
  * Wrap a `jal` instruction and perform an instruction count check on the called
@@ -93,6 +134,37 @@
     addi x31, x31, -4
     lw \reg, 0(x31)
   .endr
+.endm
+
+/**
+ * Dual-checked equality assertion that branches to a nearby `fatal_lbl`
+ * trampoline (which jumps to `fatal_error`) if `ra != rb`.
+ *
+ * Immune to single-instruction `skip` and `zero_read` faults on either branch,
+ * and occupies/executes exactly 2 instructions.
+ *
+ * @param ra First GPR to compare.
+ * @param rb Second GPR to compare.
+ * @param fatal_lbl Nearby trampoline label within +-4 KiB.
+ */
+.macro check_eq_fi, ra, rb, fatal_lbl
+  bne \ra, \rb, \fatal_lbl
+  bne \ra, \rb, \fatal_lbl
+.endm
+
+/**
+ * Redundantly load a DMEM symbol address into `rd` and trap via `fatal_lbl` on
+ * mismatch (single `bne` is sufficient under single-fault since `la` and `bne`
+ * cannot both be faulted). Clobbers `x20`.
+ *
+ * @param rd Destination GPR.
+ * @param sym DMEM symbol name.
+ * @param fatal_lbl Nearby trampoline label within +-4 KiB.
+ */
+.macro la_fi, rd, sym, fatal_lbl
+  la \rd, \sym
+  la x20, \sym
+  bne \rd, x20, \fatal_lbl
 .endm
 
 .endif /* MLDSA87_INC */
