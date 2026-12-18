@@ -15,6 +15,15 @@
 # - earlgrey_asic_exceptions.sdc: Case analysis for quasi-static signals, false paths, etc.
 #
 # The files are read in this order by chip_earlgrey_asic.sdc.
+#
+# Optional:
+# - CHIP_SDC_DIR: directory of these files, used to find the scripts below
+#
+# The generic constraint helpers (hw/syn/util.tcl) and the I3C procedures
+# (hw/ip/i3c/syn/i3c_constraints.tcl) are required. They are automatically found based on
+# CHIP_SDC_DIR, which either points to the directory into which a flow copies all constraint files
+# including these two (e.g., <rundir>/sdc), or to hw/top_earlgrey/syn/sdc, which enables relative
+# lookup from there.
 
 # Set default value for variables that are not predefined.
 if {! [info exists spec_constr]} {
@@ -24,25 +33,42 @@ if {! [info exists spec_constr]} {
 set CLK_PERIOD_FACTOR $CLK_PERIOD_FACTOR ;# clock period over constraining factor
 puts "Applying constraints for top level"
 
-# Generic constraint helpers, used here and by the IP-specific constraint files
-# sourced below. Looked for next to this file first, so a flow that copies the
-# SDC into a build directory stays reproducible, then in the repository.
-# `info script` is not usable here because `read_sdc` (called on this file)
-# does not set it.
-set SDC_UTIL ""
-foreach SDC_UTIL_CANDIDATE [list \
-    [file join [pwd] sdc util.tcl] \
-    [file join [pwd] .. .. syn util.tcl]] {
-  if {[file exists ${SDC_UTIL_CANDIDATE}]} {
-    set SDC_UTIL [file normalize ${SDC_UTIL_CANDIDATE}]
-    break
+##############################
+# Generic constraint helpers #
+##############################
+# Directory which contains the constraint chunks (including this file). If the top-level sdc did
+# not set it, derive it here. Either from `info script`, which is available if this file has
+# been loaded with `source`, or through `pwd` as a fallback.
+if {! [info exists CHIP_SDC_DIR]} {
+  if {[info script] ne ""} {
+    set CHIP_SDC_DIR [file dirname [file normalize [info script]]]
+  } else {
+    set CHIP_SDC_DIR [pwd]
   }
 }
-if {${SDC_UTIL} eq ""} {
+
+# Find the path of a script or sdc, in two possible locations:
+# - `sdc_dir` (CHIP_SDC_DIR) for synthesis flows that do a flat copy of all required files
+#   into one directory
+# - construct the path of the requested file within the OpenTitan repository, relative to
+#   `sdc_dir` (CHIP_SDC_DIR). For this, repo_dir/name must be the path of the requested
+#   file in the hw/ directory tree of the repo.
+proc chip_sdc_find_script {sdc_dir name repo_dir} {
+  foreach dir [list ${sdc_dir} [file join ${sdc_dir} .. .. .. {*}${repo_dir}]] {
+    set path [file join ${dir} ${name}]
+    if {[file exists ${path}]} {
+      set path [file normalize ${path}]
+      puts "INFO: using ${path}"
+      return ${path}
+    }
+  }
   # read_sdc swallows a bare `error`, so report it where it will be seen.
-  puts "ERROR: cannot find the generic constraint helpers (util.tcl)"
-  error "cannot find the generic constraint helpers"
+  puts "ERROR: cannot find ${name} in ${sdc_dir} or the repository"
+  error "cannot find ${name}"
 }
+
+# Used by the SPI and I3C constraints and by the I3C procedures.
+set SDC_UTIL [chip_sdc_find_script ${CHIP_SDC_DIR} util.tcl {syn}]
 
 # Netlist naming used by the helpers.
 # Bit of a prim_subreg: its output port, kept by every tool as the hierarchy is
@@ -57,5 +83,4 @@ if {${synopsys_program_name} eq "pt_shell"} {
   set ::sdc_cfg(pad_attr_pin) {mio_pad_attr_q_reg[%d][%s]/Q}
 }
 
-puts "INFO: sourcing the generic constraint helpers from ${SDC_UTIL}"
 source ${SDC_UTIL}

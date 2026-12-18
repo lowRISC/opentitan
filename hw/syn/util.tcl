@@ -43,29 +43,6 @@ sdc_cfg_default reg_q_pin {q[%d]}
 sdc_cfg_default pad_attr_pin {mio_pad_attr_q_reg[%d][%s]/q}
 
 #############################
-# Script lookup             #
-#############################
-
-# Path of a constraint script, looked for in `sdc/` below the working directory
-# first, so a flow that copies the SDCs into a build directory stays
-# reproducible, then in each of `dirs`, given as path components relative to
-# the working directory. `info script` is not usable for this because
-# `read_sdc` does not set it.
-proc sdc_find_script {name args} {
-  foreach dir [concat [list sdc] $args] {
-    set path [file join [pwd] {*}$dir $name]
-    if {[file exists $path]} {
-      set path [file normalize $path]
-      puts "INFO: using ${path}"
-      return $path
-    }
-  }
-  # read_sdc swallows a bare `error`, so report it where it will be seen.
-  puts "ERROR: cannot find ${name}"
-  error "cannot find ${name}"
-}
-
-#############################
 # Lookups                   #
 #############################
 
