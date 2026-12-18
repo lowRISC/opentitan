@@ -10,7 +10,7 @@ package rram_macro_reg_pkg;
   parameter int PrimAw = 6;
 
   // Number of registers for every interface
-  parameter int NumRegsPrim = 10;
+  parameter int NumRegsPrim = 11;
 
   ///////////////////////////////////////////////
   // Typedefs for registers for prim interface //
@@ -119,6 +119,7 @@ package rram_macro_reg_pkg;
   parameter logic [PrimAw-1:0] RRAM_MACRO_CSR6_OFFSET = 6'h 1c;
   parameter logic [PrimAw-1:0] RRAM_MACRO_CSR7_OFFSET = 6'h 20;
   parameter logic [PrimAw-1:0] RRAM_MACRO_CSR8_OFFSET = 6'h 24;
+  parameter logic [PrimAw-1:0] RRAM_MACRO_CSR1_REGWEN_OFFSET = 6'h 28;
 
   // Reset values for hwext registers and their fields for prim interface
   parameter logic [1:0] RRAM_MACRO_CSR4_RESVAL = 2'h 0;
@@ -136,21 +137,23 @@ package rram_macro_reg_pkg;
     RRAM_MACRO_CSR5,
     RRAM_MACRO_CSR6,
     RRAM_MACRO_CSR7,
-    RRAM_MACRO_CSR8
+    RRAM_MACRO_CSR8,
+    RRAM_MACRO_CSR1_REGWEN
   } rram_macro_prim_id_e;
 
   // Register width information to check illegal writes for prim interface
-  parameter logic [3:0] RRAM_MACRO_PRIM_PERMIT [10] = '{
-    4'b 0001, // index[0] RRAM_MACRO_CSR0
-    4'b 0001, // index[1] RRAM_MACRO_CSR1
-    4'b 0001, // index[2] RRAM_MACRO_CSR_REGWEN
-    4'b 1111, // index[3] RRAM_MACRO_CSR2
-    4'b 1111, // index[4] RRAM_MACRO_CSR3
-    4'b 0001, // index[5] RRAM_MACRO_CSR4
-    4'b 0001, // index[6] RRAM_MACRO_CSR5
-    4'b 1111, // index[7] RRAM_MACRO_CSR6
-    4'b 1111, // index[8] RRAM_MACRO_CSR7
-    4'b 1111  // index[9] RRAM_MACRO_CSR8
+  parameter logic [3:0] RRAM_MACRO_PRIM_PERMIT [11] = '{
+    4'b 0001, // index[ 0] RRAM_MACRO_CSR0
+    4'b 0001, // index[ 1] RRAM_MACRO_CSR1
+    4'b 0001, // index[ 2] RRAM_MACRO_CSR_REGWEN
+    4'b 1111, // index[ 3] RRAM_MACRO_CSR2
+    4'b 1111, // index[ 4] RRAM_MACRO_CSR3
+    4'b 0001, // index[ 5] RRAM_MACRO_CSR4
+    4'b 0001, // index[ 6] RRAM_MACRO_CSR5
+    4'b 1111, // index[ 7] RRAM_MACRO_CSR6
+    4'b 1111, // index[ 8] RRAM_MACRO_CSR7
+    4'b 1111, // index[ 9] RRAM_MACRO_CSR8
+    4'b 0001  // index[10] RRAM_MACRO_CSR1_REGWEN
   };
 
 endpackage

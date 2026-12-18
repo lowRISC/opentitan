@@ -81,14 +81,17 @@
 <text class="mono s" x="150" y="188">scanmode</text>
 <path class="w" d="M380 196 L380 360" marker-end="url(#ah)"/>
 <text class="mono s e" x="372" y="348">scanmode</text>
-<rect class="box" x="330" y="420" width="192" height="60" fill="#ffffff" rx="3"/>
-<text class="c b" x="426" y="446">measurement</text>
-<text class="c s" x="426" y="466">per clock</text>
-<rect class="box" x="555" y="420" width="195" height="60" fill="#ffffff" rx="3"/>
-<text class="c b" x="652" y="446">root CG + status</text>
-<text class="c s" x="652" y="466">per source</text>
+<rect class="box" x="330" y="420" width="160" height="60" fill="#ffffff" rx="3"/>
+<text class="c b" x="410" y="446">measurement</text>
+<text class="c s" x="410" y="466">per clock</text>
+<rect class="box" x="502" y="420" width="76" height="60" fill="#ffffff" rx="3"/>
+<text class="c b" x="540" y="446">divider</text>
+<text class="c s" x="540" y="466">main</text>
+<rect class="box" x="590" y="420" width="160" height="60" fill="#ffffff" rx="3"/>
+<text class="c b" x="670" y="446">root CG + status</text>
+<text class="c s" x="670" y="466">per source</text>
 <rect class="box" x="330" y="525" width="420" height="70" fill="#ffffff" rx="3"/>
-<text class="c b" x="540" y="565">CSRs</text>
+<text class="c b" x="540" y="572">CSRs</text>
 <rect class="box" x="555" y="650" width="195" height="90" fill="#ffffff" rx="3"/>
 <text class="c b" x="652" y="691">SW CG, HW CG</text>
 <text class="c s" x="652" y="711">per gated clock</text>
@@ -104,6 +107,9 @@
 <text class="mono s" x="140" y="552">jitter_en</text>
 <path class="w bus" d="M394 525 L394 480" marker-end="url(#ahb)"/>
 <path class="w bus" d="M458 480 L458 525" marker-end="url(#ahb)"/>
+<path class="w" d="M522 525 L522 480" marker-end="url(#ah)"/>
+<path class="w bus" d="M558 480 L558 525" marker-end="url(#ahb)"/>
+<text class="mono s c" x="540" y="543">MAIN_CLK_DIV</text>
 <path class="w" d="M132 450 L330 450" marker-end="url(#ah)"/>
 <text class="mono s" x="140" y="442">calib_rdy</text>
 <path class="w bus" d="M620 595 L620 650" marker-end="url(#ahb)"/>

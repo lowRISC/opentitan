@@ -707,6 +707,9 @@
       base_addr: {
         hart: "0x40420000",
       },
+      ipgen_params: {
+        main_clk_div: true
+      },
       attr: "ipgen",
     },
     { name: "sysrst_ctrl",
@@ -1317,6 +1320,8 @@
                                    'sensor_ctrl.ast_init_done'],
       'ast.ast2padmux'          : ['sensor_ctrl.ast2pinmux'],
       'ast.io_pwr_st'           : ['sensor_ctrl.ast_status'],
+      'ast.temp_heat_warn'      : ['sensor_ctrl.temp_heat_warn'],
+      'ast.temp_cool_warn'      : ['sensor_ctrl.temp_cool_warn'],
       'usbdev.usb_ref_pulse'    : ['ast.usb_ref_pulse'],
       'usbdev.usb_ref_val'      : ['ast.usb_ref_val'],
       'pinmux.dft_strap_test'   : ['ast.dft_strap_test'],

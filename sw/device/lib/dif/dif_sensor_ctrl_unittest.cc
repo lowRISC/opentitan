@@ -75,6 +75,14 @@ TEST_F(SensorCtrlTest, BadArgs) {
 
   EXPECT_DIF_BADARG(dif_sensor_ctrl_get_io_power_status(nullptr, &power_arg));
   EXPECT_DIF_BADARG(dif_sensor_ctrl_get_io_power_status(&sensor_ctrl, nullptr));
+
+  bool heat, cool;
+  EXPECT_DIF_BADARG(
+      dif_sensor_ctrl_get_temp_warn_status(nullptr, &heat, &cool));
+  EXPECT_DIF_BADARG(
+      dif_sensor_ctrl_get_temp_warn_status(&sensor_ctrl, nullptr, &cool));
+  EXPECT_DIF_BADARG(
+      dif_sensor_ctrl_get_temp_warn_status(&sensor_ctrl, &heat, nullptr));
 }
 
 TEST_F(SensorCtrlTest, TriggerEvents) {
@@ -221,6 +229,23 @@ TEST_F(SensorCtrlTest, GetIoPowerStatus) {
         dif_sensor_ctrl_get_io_power_status(&sensor_ctrl, &io_power_status));
     EXPECT_EQ(bitfield_field32_read(exp[i], SENSOR_CTRL_STATUS_IO_POK_FIELD),
               io_power_status);
+  }
+}
+
+TEST_F(SensorCtrlTest, GetTempWarnStatus) {
+  for (bool exp_heat : {false, true}) {
+    for (bool exp_cool : {false, true}) {
+      EXPECT_READ32(SENSOR_CTRL_STATUS_REG_OFFSET,
+                    {{SENSOR_CTRL_STATUS_AST_INIT_DONE_BIT, !exp_heat},
+                     {SENSOR_CTRL_STATUS_TEMP_HEAT_WARN_BIT, exp_heat},
+                     {SENSOR_CTRL_STATUS_TEMP_COOL_WARN_BIT, exp_cool}});
+      bool heat = !exp_heat;
+      bool cool = !exp_cool;
+      EXPECT_DIF_OK(
+          dif_sensor_ctrl_get_temp_warn_status(&sensor_ctrl, &heat, &cool));
+      EXPECT_EQ(heat, exp_heat);
+      EXPECT_EQ(cool, exp_cool);
+    }
   }
 }
 

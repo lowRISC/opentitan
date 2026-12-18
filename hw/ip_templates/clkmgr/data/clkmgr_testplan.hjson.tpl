@@ -183,6 +183,29 @@
       stage: V2
       tests: ["clkmgr_smoke"]
     }
+  % if main_clk_div:
+    {
+      name: main_clk_div
+      desc: '''This tests the software controlled division of the main clock.
+
+            **Stimulus**:
+            - Switch the divider on and off through `main_clk_div`, with the measurement of the
+              main clock disabled during the switch.
+            - Program the measurement thresholds for the new frequency and enable the measurement.
+            - Clear `main_clk_div_regwen` and write `main_clk_div`.
+            - Apply a reset that is not a power-on reset.
+
+            **Checks**:
+            - The number of divided clock cycles matches the divider value.
+            - There is no measurement error with matching thresholds, and no fatal error.
+            - The divider value does not change once it is locked.
+            - The reset turns the divider off and releases the lock.
+            - SVA assertions check the pulses of the divided clock.
+            '''
+      stage: V2
+      tests: ["clkmgr_main_clk_div"]
+    }
+  % endif
     {
       name: frequency
       desc: '''This tests the frequency counters measured count functionality.

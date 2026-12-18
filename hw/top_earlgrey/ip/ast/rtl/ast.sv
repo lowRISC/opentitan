@@ -111,6 +111,10 @@ module ast (
   input ast_pkg::ast_alert_rsp_t alert_rsp_i,  // Alerts Trigger & Acknowledge Inputs
   output ast_pkg::ast_alert_req_t alert_req_o, // Alerts Output
 
+  // temperature warnings
+  output logic temp_heat_warn_o,              // Temperature above the high warning threshold
+  output logic temp_cool_warn_o,              // Temperature below the low warning threshold
+
   // dft interface
   input pinmux_pkg::dft_strap_test_req_t dft_strap_test_i,  // DFT Straps
   input lc_ctrl_pkg::lc_tx_t lc_dft_en_i,     // DFT enable (secure bus)
@@ -308,6 +312,8 @@ ast_part_secondary #(
   .adc_a1_a_i              ( adc_a1_ai ),
   .alert_i                 ( alert_rsp_i ),
   .alert_o                 ( alert_req_o ),
+  .temp_heat_warn_o        ( temp_heat_warn_o ),
+  .temp_cool_warn_o        ( temp_cool_warn_o ),
   .dft_strap_test_i        ( dft_strap_test_i ),
   .lc_dft_en_i             ( lc_dft_en_i ),
   .obs_i                   ( obs ),

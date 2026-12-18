@@ -126,6 +126,17 @@ typedef enum dif_clkmgr_fatal_err_type {
    * A fatal error for a shadow register storage.
    */
   kDifClkmgrFatalErrTypeShadowStorage = 1u << 2,
+#if defined(OPENTITAN_IS_EARLGREY)
+  /**
+   * A fatal error for a mismatch between the two copies of the main clock
+   * divider.
+   */
+  kDifClkmgrFatalErrTypeMainClkDivCycle = 1u << 3,
+  /**
+   * A fatal error for an invalid main clock divider value.
+   */
+  kDifClkmgrFatalErrTypeMainClkDivValue = 1u << 4,
+#endif
 } dif_clkmgr_fatal_err_type_t;
 
 /**

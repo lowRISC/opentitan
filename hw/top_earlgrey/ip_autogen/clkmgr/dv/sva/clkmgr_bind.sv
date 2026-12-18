@@ -82,7 +82,8 @@ module clkmgr_bind;
 
   // Assertions for transactional clocks.
   bind clkmgr_part_primary clkmgr_trans_sva_if clkmgr_aes_trans_sva_if (
-    .clk(clk_main_i),
+    // The clock after the software controlled divider.
+    .clk(clk_main),
     .rst_n(rst_main_ni),
     // A single hint makes each hint register a single field.
     .hint(reg2hw.clk_hints.clk_main_aes_hint.q),
@@ -93,7 +94,8 @@ module clkmgr_bind;
   );
 
   bind clkmgr_part_primary clkmgr_trans_sva_if clkmgr_hmac_trans_sva_if (
-    .clk(clk_main_i),
+    // The clock after the software controlled divider.
+    .clk(clk_main),
     .rst_n(rst_main_ni),
     // A single hint makes each hint register a single field.
     .hint(reg2hw.clk_hints.clk_main_hmac_hint.q),
@@ -104,7 +106,8 @@ module clkmgr_bind;
   );
 
   bind clkmgr_part_primary clkmgr_trans_sva_if clkmgr_kmac_trans_sva_if (
-    .clk(clk_main_i),
+    // The clock after the software controlled divider.
+    .clk(clk_main),
     .rst_n(rst_main_ni),
     // A single hint makes each hint register a single field.
     .hint(reg2hw.clk_hints.clk_main_kmac_hint.q),
@@ -115,7 +118,8 @@ module clkmgr_bind;
   );
 
   bind clkmgr_part_primary clkmgr_trans_sva_if clkmgr_otbn_trans_sva_if (
-    .clk(clk_main_i),
+    // The clock after the software controlled divider.
+    .clk(clk_main),
     .rst_n(rst_main_ni),
     // A single hint makes each hint register a single field.
     .hint(reg2hw.clk_hints.clk_main_otbn_hint.q),
@@ -145,6 +149,15 @@ module clkmgr_bind;
     .maybe_divided_clk(clocks_o.clk_io_div4_powerup),
     .div_step_down_req_i(div_step_down_req_i == prim_mubi_pkg::MuBi4True),
     .scanmode(intraip_s2p_i.scanmode == prim_mubi_pkg::MuBi4True)
+  );
+
+  bind clkmgr_sw_div clkmgr_sw_div_sva_if clkmgr_sw_div_sva_if (
+    .clk(clk_i),
+    .rst_n(rst_ni),
+    .div(gen_copies[0].div_q),
+    .div_invalid(div_invalid),
+    .divided_clk(clk_o),
+    .scanmode(scanmode_i == prim_mubi_pkg::MuBi4True)
   );
 
   // AON clock gating enables.

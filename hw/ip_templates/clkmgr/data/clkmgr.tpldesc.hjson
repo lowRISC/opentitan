@@ -93,6 +93,12 @@
       default: "1"
     }
     {
+      name: "main_clk_div"
+      desc: "Support a software controlled divide-by-2 of the main clock"
+      type: "bool"
+      default: "0"
+    }
+    {
       name: "number_of_clock_groups"
       desc: "The count of clock groups, as in 'ast', 'infra', 'secure', etc."
       type: "int"

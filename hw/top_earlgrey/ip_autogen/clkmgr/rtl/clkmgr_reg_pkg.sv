@@ -18,7 +18,7 @@ package clkmgr_reg_pkg;
   parameter int BlockAw = 7;
 
   // Number of registers for every interface
-  parameter int NumRegs = 20;
+  parameter int NumRegs = 22;
 
   // Alert indices
   typedef enum int {
@@ -143,6 +143,12 @@ package clkmgr_reg_pkg;
   typedef struct packed {
     struct packed {
       logic        q;
+    } main_clk_div_value_err;
+    struct packed {
+      logic        q;
+    } main_clk_div_cycle_err;
+    struct packed {
+      logic        q;
     } shadow_storage_err;
     struct packed {
       logic        q;
@@ -151,6 +157,10 @@ package clkmgr_reg_pkg;
       logic        q;
     } reg_intg;
   } clkmgr_reg2hw_fatal_err_code_reg_t;
+
+  typedef struct packed {
+    logic [3:0]  q;
+  } clkmgr_reg2hw_main_clk_div_reg_t;
 
   typedef struct packed {
     logic [3:0]  d;
@@ -243,6 +253,14 @@ package clkmgr_reg_pkg;
     struct packed {
       logic        d;
       logic        de;
+    } main_clk_div_value_err;
+    struct packed {
+      logic        d;
+      logic        de;
+    } main_clk_div_cycle_err;
+    struct packed {
+      logic        d;
+      logic        de;
     } shadow_storage_err;
     struct packed {
       logic        d;
@@ -256,34 +274,35 @@ package clkmgr_reg_pkg;
 
   // Register -> HW type
   typedef struct packed {
-    clkmgr_reg2hw_alert_test_reg_t alert_test; // [117:114]
-    clkmgr_reg2hw_extclk_ctrl_reg_t extclk_ctrl; // [113:106]
-    clkmgr_reg2hw_jitter_enable_reg_t jitter_enable; // [105:102]
-    clkmgr_reg2hw_clk_enables_reg_t clk_enables; // [101:98]
-    clkmgr_reg2hw_clk_hints_reg_t clk_hints; // [97:94]
-    clkmgr_reg2hw_measure_ctrl_regwen_reg_t measure_ctrl_regwen; // [93:93]
-    clkmgr_reg2hw_io_meas_ctrl_en_reg_t io_meas_ctrl_en; // [92:89]
-    clkmgr_reg2hw_io_meas_ctrl_shadowed_reg_t io_meas_ctrl_shadowed; // [88:69]
-    clkmgr_reg2hw_io_div4_meas_ctrl_en_reg_t io_div4_meas_ctrl_en; // [68:65]
-    clkmgr_reg2hw_io_div4_meas_ctrl_shadowed_reg_t io_div4_meas_ctrl_shadowed; // [64:49]
-    clkmgr_reg2hw_main_meas_ctrl_en_reg_t main_meas_ctrl_en; // [48:45]
-    clkmgr_reg2hw_main_meas_ctrl_shadowed_reg_t main_meas_ctrl_shadowed; // [44:25]
-    clkmgr_reg2hw_usb_meas_ctrl_en_reg_t usb_meas_ctrl_en; // [24:21]
-    clkmgr_reg2hw_usb_meas_ctrl_shadowed_reg_t usb_meas_ctrl_shadowed; // [20:3]
-    clkmgr_reg2hw_fatal_err_code_reg_t fatal_err_code; // [2:0]
+    clkmgr_reg2hw_alert_test_reg_t alert_test; // [123:120]
+    clkmgr_reg2hw_extclk_ctrl_reg_t extclk_ctrl; // [119:112]
+    clkmgr_reg2hw_jitter_enable_reg_t jitter_enable; // [111:108]
+    clkmgr_reg2hw_clk_enables_reg_t clk_enables; // [107:104]
+    clkmgr_reg2hw_clk_hints_reg_t clk_hints; // [103:100]
+    clkmgr_reg2hw_measure_ctrl_regwen_reg_t measure_ctrl_regwen; // [99:99]
+    clkmgr_reg2hw_io_meas_ctrl_en_reg_t io_meas_ctrl_en; // [98:95]
+    clkmgr_reg2hw_io_meas_ctrl_shadowed_reg_t io_meas_ctrl_shadowed; // [94:75]
+    clkmgr_reg2hw_io_div4_meas_ctrl_en_reg_t io_div4_meas_ctrl_en; // [74:71]
+    clkmgr_reg2hw_io_div4_meas_ctrl_shadowed_reg_t io_div4_meas_ctrl_shadowed; // [70:55]
+    clkmgr_reg2hw_main_meas_ctrl_en_reg_t main_meas_ctrl_en; // [54:51]
+    clkmgr_reg2hw_main_meas_ctrl_shadowed_reg_t main_meas_ctrl_shadowed; // [50:31]
+    clkmgr_reg2hw_usb_meas_ctrl_en_reg_t usb_meas_ctrl_en; // [30:27]
+    clkmgr_reg2hw_usb_meas_ctrl_shadowed_reg_t usb_meas_ctrl_shadowed; // [26:9]
+    clkmgr_reg2hw_fatal_err_code_reg_t fatal_err_code; // [8:4]
+    clkmgr_reg2hw_main_clk_div_reg_t main_clk_div; // [3:0]
   } clkmgr_reg2hw_t;
 
   // HW -> register type
   typedef struct packed {
-    clkmgr_hw2reg_extclk_status_reg_t extclk_status; // [57:54]
-    clkmgr_hw2reg_clk_hints_status_reg_t clk_hints_status; // [53:46]
-    clkmgr_hw2reg_measure_ctrl_regwen_reg_t measure_ctrl_regwen; // [45:44]
-    clkmgr_hw2reg_io_meas_ctrl_en_reg_t io_meas_ctrl_en; // [43:39]
-    clkmgr_hw2reg_io_div4_meas_ctrl_en_reg_t io_div4_meas_ctrl_en; // [38:34]
-    clkmgr_hw2reg_main_meas_ctrl_en_reg_t main_meas_ctrl_en; // [33:29]
-    clkmgr_hw2reg_usb_meas_ctrl_en_reg_t usb_meas_ctrl_en; // [28:24]
-    clkmgr_hw2reg_recov_err_code_reg_t recov_err_code; // [23:6]
-    clkmgr_hw2reg_fatal_err_code_reg_t fatal_err_code; // [5:0]
+    clkmgr_hw2reg_extclk_status_reg_t extclk_status; // [61:58]
+    clkmgr_hw2reg_clk_hints_status_reg_t clk_hints_status; // [57:50]
+    clkmgr_hw2reg_measure_ctrl_regwen_reg_t measure_ctrl_regwen; // [49:48]
+    clkmgr_hw2reg_io_meas_ctrl_en_reg_t io_meas_ctrl_en; // [47:43]
+    clkmgr_hw2reg_io_div4_meas_ctrl_en_reg_t io_div4_meas_ctrl_en; // [42:38]
+    clkmgr_hw2reg_main_meas_ctrl_en_reg_t main_meas_ctrl_en; // [37:33]
+    clkmgr_hw2reg_usb_meas_ctrl_en_reg_t usb_meas_ctrl_en; // [32:28]
+    clkmgr_hw2reg_recov_err_code_reg_t recov_err_code; // [27:10]
+    clkmgr_hw2reg_fatal_err_code_reg_t fatal_err_code; // [9:0]
   } clkmgr_hw2reg_t;
 
   // Register offsets
@@ -307,6 +326,8 @@ package clkmgr_reg_pkg;
   parameter logic [BlockAw-1:0] CLKMGR_USB_MEAS_CTRL_SHADOWED_OFFSET = 7'h 44;
   parameter logic [BlockAw-1:0] CLKMGR_RECOV_ERR_CODE_OFFSET = 7'h 48;
   parameter logic [BlockAw-1:0] CLKMGR_FATAL_ERR_CODE_OFFSET = 7'h 4c;
+  parameter logic [BlockAw-1:0] CLKMGR_MAIN_CLK_DIV_REGWEN_OFFSET = 7'h 50;
+  parameter logic [BlockAw-1:0] CLKMGR_MAIN_CLK_DIV_OFFSET = 7'h 54;
 
   // Reset values for hwext registers and their fields
   parameter logic [31:0] CLKMGR_ALERT_TEST_RESVAL = 32'h 80000000;
@@ -337,11 +358,13 @@ package clkmgr_reg_pkg;
     CLKMGR_USB_MEAS_CTRL_EN,
     CLKMGR_USB_MEAS_CTRL_SHADOWED,
     CLKMGR_RECOV_ERR_CODE,
-    CLKMGR_FATAL_ERR_CODE
+    CLKMGR_FATAL_ERR_CODE,
+    CLKMGR_MAIN_CLK_DIV_REGWEN,
+    CLKMGR_MAIN_CLK_DIV
   } clkmgr_id_e;
 
   // Register width information to check illegal writes
-  parameter logic [3:0] CLKMGR_PERMIT [20] = '{
+  parameter logic [3:0] CLKMGR_PERMIT [22] = '{
     4'b 1111, // index[ 0] CLKMGR_ALERT_TEST
     4'b 0001, // index[ 1] CLKMGR_EXTCLK_CTRL_REGWEN
     4'b 0001, // index[ 2] CLKMGR_EXTCLK_CTRL
@@ -361,7 +384,9 @@ package clkmgr_reg_pkg;
     4'b 0001, // index[16] CLKMGR_USB_MEAS_CTRL_EN
     4'b 0111, // index[17] CLKMGR_USB_MEAS_CTRL_SHADOWED
     4'b 0011, // index[18] CLKMGR_RECOV_ERR_CODE
-    4'b 0001  // index[19] CLKMGR_FATAL_ERR_CODE
+    4'b 0001, // index[19] CLKMGR_FATAL_ERR_CODE
+    4'b 0001, // index[20] CLKMGR_MAIN_CLK_DIV_REGWEN
+    4'b 0001  // index[21] CLKMGR_MAIN_CLK_DIV
   };
 
 endpackage

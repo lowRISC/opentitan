@@ -52,9 +52,9 @@ module rram_macro_prim_reg_top (
 
   // also check for spurious write enables
   logic reg_we_err;
-  logic [9:0] reg_we_check;
+  logic [10:0] reg_we_check;
   prim_reg_we_check #(
-    .OneHotWidth(10)
+    .OneHotWidth(11)
   ) u_prim_reg_we_check (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -161,6 +161,9 @@ module rram_macro_prim_reg_top (
   logic [31:0] csr7_qs;
   logic csr8_re;
   logic [31:0] csr8_qs;
+  logic csr1_regwen_we;
+  logic csr1_regwen_qs;
+  logic csr1_regwen_wd;
 
   // Register instances
   // R[csr0]: V(False)
@@ -224,7 +227,7 @@ module rram_macro_prim_reg_top (
   // R[csr1]: V(False)
   // Create REGWEN-gated WE signal
   logic csr1_gated_we;
-  assign csr1_gated_we = csr1_we & csr_regwen_qs;
+  assign csr1_gated_we = csr1_we & csr1_regwen_qs;
   prim_subreg #(
     .DW      (4),
     .SwAccess(prim_subreg_pkg::SwAccessRW),
@@ -613,19 +616,49 @@ module rram_macro_prim_reg_top (
   );
 
 
+  // R[csr1_regwen]: V(False)
+  prim_subreg #(
+    .DW      (1),
+    .SwAccess(prim_subreg_pkg::SwAccessW0C),
+    .RESVAL  (1'h1),
+    .Mubi    (1'b0)
+  ) u_csr1_regwen (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
 
-  logic [9:0] addr_hit;
+    // from register interface
+    .we     (csr1_regwen_we),
+    .wd     (csr1_regwen_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (csr1_regwen_qs)
+  );
+
+
+
+  logic [10:0] addr_hit;
   always_comb begin
-    addr_hit[0] = (reg_addr == RRAM_MACRO_CSR0_OFFSET);
-    addr_hit[1] = (reg_addr == RRAM_MACRO_CSR1_OFFSET);
-    addr_hit[2] = (reg_addr == RRAM_MACRO_CSR_REGWEN_OFFSET);
-    addr_hit[3] = (reg_addr == RRAM_MACRO_CSR2_OFFSET);
-    addr_hit[4] = (reg_addr == RRAM_MACRO_CSR3_OFFSET);
-    addr_hit[5] = (reg_addr == RRAM_MACRO_CSR4_OFFSET);
-    addr_hit[6] = (reg_addr == RRAM_MACRO_CSR5_OFFSET);
-    addr_hit[7] = (reg_addr == RRAM_MACRO_CSR6_OFFSET);
-    addr_hit[8] = (reg_addr == RRAM_MACRO_CSR7_OFFSET);
-    addr_hit[9] = (reg_addr == RRAM_MACRO_CSR8_OFFSET);
+    addr_hit[ 0] = (reg_addr == RRAM_MACRO_CSR0_OFFSET);
+    addr_hit[ 1] = (reg_addr == RRAM_MACRO_CSR1_OFFSET);
+    addr_hit[ 2] = (reg_addr == RRAM_MACRO_CSR_REGWEN_OFFSET);
+    addr_hit[ 3] = (reg_addr == RRAM_MACRO_CSR2_OFFSET);
+    addr_hit[ 4] = (reg_addr == RRAM_MACRO_CSR3_OFFSET);
+    addr_hit[ 5] = (reg_addr == RRAM_MACRO_CSR4_OFFSET);
+    addr_hit[ 6] = (reg_addr == RRAM_MACRO_CSR5_OFFSET);
+    addr_hit[ 7] = (reg_addr == RRAM_MACRO_CSR6_OFFSET);
+    addr_hit[ 8] = (reg_addr == RRAM_MACRO_CSR7_OFFSET);
+    addr_hit[ 9] = (reg_addr == RRAM_MACRO_CSR8_OFFSET);
+    addr_hit[10] = (reg_addr == RRAM_MACRO_CSR1_REGWEN_OFFSET);
   end
 
   assign addrmiss = (reg_re || reg_we) ? ~|addr_hit : 1'b0 ;
@@ -633,16 +666,17 @@ module rram_macro_prim_reg_top (
   // Check sub-word write is permitted
   always_comb begin
     wr_err = (reg_we &
-              ((addr_hit[0] & (|(RRAM_MACRO_PRIM_PERMIT[0] & ~reg_be))) |
-               (addr_hit[1] & (|(RRAM_MACRO_PRIM_PERMIT[1] & ~reg_be))) |
-               (addr_hit[2] & (|(RRAM_MACRO_PRIM_PERMIT[2] & ~reg_be))) |
-               (addr_hit[3] & (|(RRAM_MACRO_PRIM_PERMIT[3] & ~reg_be))) |
-               (addr_hit[4] & (|(RRAM_MACRO_PRIM_PERMIT[4] & ~reg_be))) |
-               (addr_hit[5] & (|(RRAM_MACRO_PRIM_PERMIT[5] & ~reg_be))) |
-               (addr_hit[6] & (|(RRAM_MACRO_PRIM_PERMIT[6] & ~reg_be))) |
-               (addr_hit[7] & (|(RRAM_MACRO_PRIM_PERMIT[7] & ~reg_be))) |
-               (addr_hit[8] & (|(RRAM_MACRO_PRIM_PERMIT[8] & ~reg_be))) |
-               (addr_hit[9] & (|(RRAM_MACRO_PRIM_PERMIT[9] & ~reg_be)))));
+              ((addr_hit[ 0] & (|(RRAM_MACRO_PRIM_PERMIT[ 0] & ~reg_be))) |
+               (addr_hit[ 1] & (|(RRAM_MACRO_PRIM_PERMIT[ 1] & ~reg_be))) |
+               (addr_hit[ 2] & (|(RRAM_MACRO_PRIM_PERMIT[ 2] & ~reg_be))) |
+               (addr_hit[ 3] & (|(RRAM_MACRO_PRIM_PERMIT[ 3] & ~reg_be))) |
+               (addr_hit[ 4] & (|(RRAM_MACRO_PRIM_PERMIT[ 4] & ~reg_be))) |
+               (addr_hit[ 5] & (|(RRAM_MACRO_PRIM_PERMIT[ 5] & ~reg_be))) |
+               (addr_hit[ 6] & (|(RRAM_MACRO_PRIM_PERMIT[ 6] & ~reg_be))) |
+               (addr_hit[ 7] & (|(RRAM_MACRO_PRIM_PERMIT[ 7] & ~reg_be))) |
+               (addr_hit[ 8] & (|(RRAM_MACRO_PRIM_PERMIT[ 8] & ~reg_be))) |
+               (addr_hit[ 9] & (|(RRAM_MACRO_PRIM_PERMIT[ 9] & ~reg_be))) |
+               (addr_hit[10] & (|(RRAM_MACRO_PRIM_PERMIT[10] & ~reg_be)))));
   end
 
   // Generate write-enables
@@ -682,6 +716,9 @@ module rram_macro_prim_reg_top (
   assign csr6_wd = reg_wdata[31:0];
   assign csr7_re = addr_hit[8] & reg_re & !reg_error;
   assign csr8_re = addr_hit[9] & reg_re & !reg_error;
+  assign csr1_regwen_we = addr_hit[10] & reg_we & !reg_error;
+
+  assign csr1_regwen_wd = reg_wdata[0];
 
   // Assign write-enables to checker logic vector.
   always_comb begin
@@ -695,6 +732,7 @@ module rram_macro_prim_reg_top (
     reg_we_check[7] = csr6_gated_we;
     reg_we_check[8] = 1'b0;
     reg_we_check[9] = 1'b0;
+    reg_we_check[10] = csr1_regwen_we;
   end
 
   // Read data return
@@ -746,6 +784,10 @@ module rram_macro_prim_reg_top (
 
       addr_hit[9]: begin
         reg_rdata_next[31:0] = csr8_qs;
+      end
+
+      addr_hit[10]: begin
+        reg_rdata_next[0] = csr1_regwen_qs;
       end
 
       default: begin

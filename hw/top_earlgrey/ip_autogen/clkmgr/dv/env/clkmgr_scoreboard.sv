@@ -249,6 +249,8 @@ class clkmgr_scoreboard extends cip_base_scoreboard #(
       forever
         @cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr if (cfg.en_cov) begin
           cov.fatal_err_cg.sample(
+              cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[4],
+              cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[3],
               cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[2],
               cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[1],
               cfg.clkmgr_csrs_vif.csrs_cb.fatal_err_csr[0]);
@@ -353,6 +355,10 @@ class clkmgr_scoreboard extends cip_base_scoreboard #(
       end
       "fatal_err_code": begin
         do_read_check = 1'b0;
+      end
+      "main_clk_div_regwen": begin
+      end
+      "main_clk_div": begin
       end
       default: begin
         `uvm_fatal(`gfn, $sformatf("invalid csr: %0s", csr.get_full_name()))
