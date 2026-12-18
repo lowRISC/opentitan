@@ -161,6 +161,15 @@ name:
         "{gen_fixed} --src-dir {urnd_ctrl_dir} {otbn_elf_dir}"
       ]
     }
+
+    // Generate a random MAI program for this seed (dv/mai/gen_mai_random_ops.py) and build the
+    // resulting binary in {otbn_elf_dir}.
+    {
+      name: build_otbn_mai_random_ops_binary_mode
+      pre_run_cmds: [
+        "{gen_binaries_py} --mai --seed {seed} --count 1 {otbn_elf_dir}"
+      ]
+    }
   ]
 
   // List of test specifications.
@@ -413,6 +422,14 @@ name:
       uvm_test_seq: "otbn_urnd_ctrl_vseq"
       en_run_modes: ["build_otbn_urnd_ctrl_binary_mode"]
       reseed: 1
+    }
+
+    // Testpoint mai_random_ops: random programs using the MAI through its ISPRs.
+    {
+      name: "otbn_mai_random_ops"
+      uvm_test_seq: "otbn_single_vseq"
+      en_run_modes: ["build_otbn_mai_random_ops_binary_mode"]
+      reseed: 50
     }
   ]
 
