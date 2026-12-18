@@ -163,6 +163,12 @@ module mbx_ombx #(
                            aborting                   |   // Abort requested by SoC side
                            hostif_control_abort_clear_i;  // Abort ack or FW reset from host side
 
+  // Load SRAM read data only while a response is being transferred: the first DWORD arrives while
+  // the mailbox is empty, the others while the requester reads it. A read that is still in flight
+  // when an error ends the transfer is dropped, so that RDATA reads zero while Ready is clear.
+  logic load_read_data;
+  assign load_read_data = ombx_sram_read_resp_valid_i & (mbx_empty | mbx_read);
+
   // Retain the data read from the SRAM; clear the read data when the complete response
   // has been read or an error/abort condition has occurred.
   prim_flop_en #(
@@ -170,7 +176,7 @@ module mbx_ombx #(
   ) u_sram_read_data (
     .clk_i ( clk_i                                                        ),
     .rst_ni( rst_ni                                                       ),
-    .en_i  ( ombx_sram_read_resp_valid_i | clear_read_data                ),
+    .en_i  ( load_read_data | clear_read_data                             ),
     .d_i   ( {CfgSramDataWidth{~clear_read_data}} & ombx_sram_read_resp_i ),
     .q_o   ( ombx_read_data_o                                             )
   );
@@ -232,15 +238,16 @@ module mbx_ombx #(
   // Only starts the transmitting if the mailbox is configured properly
   // (SRAM range is valid and the object size has been written to a non-zero)
   // value. mbx_empty means that nothing has been read but the range is valid.
+  // CONTROL.abort cancels a first read that has not been granted yet.
   assign set_first_req   = mbx_empty & host_write_object_size_q & (|hostif_ombx_object_size_i);
-  assign clear_first_req = ombx_sram_read_gnt_i;
+  assign clear_first_req = ombx_sram_read_gnt_i | hostif_control_abort_clear_i;
 
   prim_flop #(
     .Width(1)
   ) u_pop_entry (
     .clk_i ( clk_i                                            ),
     .rst_ni( rst_ni                                           ),
-    .d_i   ( set_first_req | (first_req_q & ~clear_first_req) ),
+    .d_i   ( ~clear_first_req & (set_first_req | first_req_q) ),
     .q_o   ( first_req_q                                      )
   );
 
@@ -283,8 +290,10 @@ module mbx_ombx #(
   //////////////////////////////////////////////////////////////////////////////
 
   // When reading from the ombx doe_status.ready must have been asserted
-  `ASSERT_NEVER(ReadyAssertedWhenRead_A, ombx_sram_read_req_o &
+  `ASSERT_NEVER(ReadyAssertedWhenRead_A, read_req &
                 ~(first_req_q | sysif_status_ready_i))
+  // RDATA reads zero while Ready is clear
+  `ASSERT_NEVER(ReadDataZeroWhenNotReady_A, (|ombx_read_data_o) & ~sysif_status_ready_i)
   // System write-to-read data is non-posted.  No subsequent read or write comes before the
   // write is ACKed
   `ASSERT_NEVER(NoReadBeforeWriteAcked_A, ombx_pending_o &
@@ -298,20 +307,9 @@ module mbx_ombx #(
   `ASSERT_NEVER(NeverRunOutOfLimit_A, |{first_req_q, mbx_read} &
                 (sram_read_ptr_q > sram_read_ptr_limit_q))
 
-`ifdef INC_ASSERT
-  logic[CfgSramAddrWidth-1:0] sram_read_ptr_assert_q;
-  prim_flop #(
-    .Width(CfgSramAddrWidth)
-  ) u_sram_ptr_assert (
-    .clk_i ( clk_i                  ),
-    .rst_ni( rst_ni                 ),
-    .d_i   ( sram_read_ptr_d        ),
-    .q_o   ( sram_read_ptr_assert_q )
-  );
-
-  // A granted read by the host adapter must advance the read pointer
-  `ASSERT_IF(GntMustAdvanceReadPtr_A, advance_read_ptr &
-             (sram_read_ptr_d == sram_read_ptr_assert_q + LCFG_SRM_ADDRINC),
+  // A granted read by the host adapter must advance the read pointer, unless it's being reloaded
+  // because an abort request has been processed.
+  `ASSERT_IF(GntMustAdvanceReadPtr_A, (advance_read_ptr &
+             (sram_read_ptr_d == sram_read_ptr_q + LCFG_SRM_ADDRINC)) | host_clear_abort,
              ombx_sram_read_gnt_i)
-`endif
 endmodule

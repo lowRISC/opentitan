@@ -30,6 +30,10 @@
       act:     "req",
       package: "",
       default: "1'b0"
+      desc:    '''
+        DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+        Constant, set by the DoeIrqSupport parameter, 1 by default.
+      '''
     }
     { struct:  "logic",
       type:    "uni",
@@ -37,6 +41,10 @@
       act:     "req",
       package: "",
       default: "1'b0"
+      desc:    '''
+        Value of SOC_CONTROL.doe_intr_en.
+        It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+      '''
     }
     { struct:  "logic",
       type:    "uni",
@@ -44,6 +52,9 @@
       act:     "req",
       package: "",
       default: "1'b0"
+      desc:    '''
+        DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
+      '''
     }
     { struct:  "logic",
       type:    "uni",
@@ -51,6 +62,10 @@
       act:     "req",
       package: "",
       default: "1'b0"
+      desc:    '''
+        DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+        Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+      '''
     }
     { struct:  "racl_policy_vec",
       type:    "uni",
@@ -81,7 +96,10 @@
       desc: "An abort request was received from the requester."
     }
     { name: "mbx_error"
-      desc: "The mailbox instance generated an error."
+      desc: '''
+            The requester wrote WDATA with the inbound memory full, which sets SOC_STATUS.error.
+            A firmware write of 1 to CONTROL.error does not raise it.
+            '''
     }
   ]
   alert_list: [
@@ -97,7 +115,7 @@
       desc: "End-to-end bus integrity scheme."
     }
     { name: "ADDRESS_RANGE.CONFIG.REGWEN_MUBI",
-      desc: "Private SRAM memory range is software multibit lockable."
+      desc: "Private SRAM memory range and its validity are software multibit lockable."
     }
   ]
   regwidth: "32"
@@ -108,7 +126,11 @@
         hwext: "true"
         fields: [
           { name: "abort"
-            desc: "Alias of the DoE mailbox abort bit"
+            desc: '''
+                  Reads 1 while a SoC abort waits for the firmware to acknowledge it.
+                  Write 1 to acknowledge the abort, or at any time to reset the mailbox, see the firmware-initiated reset in the programmer's guide.
+                  Writing 1 also clears all INTR_STATE bits, including one set on the same clock edge.
+                  '''
             bits: "0"
             resval: "0x0"
             swaccess: "rw"
@@ -118,8 +140,9 @@
           { name: "error"
             desc: '''
                   Set by firmware to signal an error, e.g. unable to provide a response to request.
-                  Set by hardware, on SYS.WDATA or SYS.RDATA performing an invalid access.
-                  Cleared by the hardware when SYS sets CONTROL.ABORT.
+                  A firmware write of 1 sets SOC_STATUS.error but does not raise the mbx_error interrupt.
+                  Set by hardware when SYS.WDATA is written with the inbound memory full, which also raises mbx_error.
+                  Cleared by the hardware on a SoC abort (SOC_CONTROL.abort) and on a firmware-initiated reset.
                   '''
             bits: "1"
             resval: "0x0"
@@ -128,7 +151,13 @@
             hwqe: "true"
           }
           { name: "sys_async_msg"
-            desc: "Indicates an async message request"
+            desc: '''
+                  Write 1 to signal an asynchronous message to the requester, which sets SOC_STATUS.doe_async_msg_status.
+                  The write has no effect while the requester has not set SOC_CONTROL.doe_async_msg_en.
+                  A SOC_CONTROL write on the same clock edge changes the enable only after this write.
+                  Write 0 to withdraw the message, which clears SOC_STATUS.doe_async_msg_status.
+                  Every write to this register writes this bit, so a write that sets error also withdraws a pending message unless it writes 1 here.
+                  '''
             bits: "3"
             resval: "0x0"
             swaccess: "wo"
@@ -174,13 +203,13 @@
         tags: ["excl:CsrAllTests:CsrExclAll"] // alias of another register; no automated CSR tests applicable
       }
       { name: "ADDRESS_RANGE_REGWEN"
-        desc: "Used to lock the inbound/outbound base/limit configuration registers."
+        desc: "Used to lock the inbound/outbound base/limit configuration registers and ADDRESS_RANGE_VALID."
         swaccess: "rw0c"
         hwaccess: "none"
         fields: [
           { name: "regwen"
             desc: '''
-                  Once cleared the mailbox inbound/outbound base/limit registers will be locked until the next reset.
+                  Once cleared the mailbox inbound/outbound base/limit registers and ADDRESS_RANGE_VALID will be locked until the next reset.
 
                   Default Value = kMultiBitBool4True -> Unlocked at reset.
                   '''
@@ -193,12 +222,16 @@
       }
       { name: "ADDRESS_RANGE_VALID"
         desc: "Used to mark the inbound/outbound base/limit configuration registers to have a valid configuration."
+        regwen: "ADDRESS_RANGE_REGWEN"
         swaccess: "rw"
         hwaccess: "hro"
         hwqe: "true"
         fields: [
           { name: "range_valid"
-            desc: "Once set the mailbox inbound/outbound base/limit registers are valid."
+            desc: '''
+                  Once set the mailbox inbound/outbound base/limit registers are valid.
+                  Firmware must not write it while a transfer is in progress or a SoC abort waits for its acknowledgement, see the initialization in the programmer's guide.
+                  '''
             bits: "0"
             resval: "0"
           }
@@ -239,6 +272,7 @@
       { name: "INBOUND_WRITE_PTR"
         desc: '''Write pointer for the next inbound DWORD write (32 bits).
               Pointer is initialized to the Inbox memory base address before the start of a transfer.
+              Between transfers its value is undefined, and firmware must not use it.
               Inbox handler maintains the updated pointer as data DWORDs are received by the DOE inbox.
               This pointer is 4-byte aligned; the lower 2 bits are always zero.
               '''
@@ -286,9 +320,9 @@
       }
       { name: "OUTBOUND_READ_PTR"
         desc: '''Read pointer for the next outbound DWORD read.
-              Pointer is initialized to the Outbox memory base address before the start of an outgoing
-              object transfer. Outbox handler maintains the updated pointer as data DWORDs are read
-              from the DOE instance by the requester.
+              A non-zero write to OUTBOUND_OBJECT_SIZE that starts a response loads it with the Outbox memory base address.
+              During the response it holds the address of the next DWORD read from the Outbox memory, one DWORD ahead of the DWORD that RDATA returns.
+              Between transfers its value is undefined, and firmware must not use it.
               This pointer is 4-byte aligned; the lower 2 bits are always zero.
               '''
         hwext: "true"
@@ -306,6 +340,10 @@
         desc: '''Indicates the size of the data object to be transferred out.
               Note that this size specifies the number of DWORDs (32 bits).
               Maximum size supported by any OT DOE instance is 1024 DWORDs.
+              Firmware must not write a larger size, and a write of 0 starts no transfer.
+              The hardware decrements it for each DWORD it reads from the outbound memory, and a firmware-initiated reset clears it.
+              A write while ADDRESS_RANGE_VALID is clear, while SOC_STATUS.error is set or while a SoC abort waits for its acknowledgement starts no transfer.
+              Firmware must not write it again during a response.
               '''
         fields: [
           { name: "cnt"
@@ -364,6 +402,8 @@
           { name: "abort"
             desc: '''
                   A write of 1 to this bit causes all data object transfer operations associated with this DOE instance to be aborted.
+                  It sets busy, clears ready, error and doe_async_msg_status, and raises the mbx_abort interrupt to the RoT firmware unless an abort already waits for its acknowledgement.
+                  A write of 1 to CONTROL.error or CONTROL.sys_async_msg on the same clock edge has no effect.
                   '''
             bits: "0"
             resval: "0x0"
@@ -371,7 +411,9 @@
           }
           { name: "doe_intr_en"
             desc: '''
-                  If DOE interrupt support is set, when this bit is set and MSI/MSI-X is enabled in MSI capability registers, the DOE instance must issue an MSI/MSI-X interrupt.
+                  DOE Interrupt Enable, set by the requester to receive the DOE interrupt.
+                  The mailbox drives this bit out on doe_intr_en_o and does not gate doe_intr_o with it, so the integration gates the interrupt with doe_intr_en_o, for example before converting it into an MSI/MSI-X.
+                  It reads 0 and cannot be set while the DoeIrqSupport parameter is 0.
                   '''
             bits: "1"
             resval: "0x0"
@@ -381,6 +423,7 @@
             desc: '''
                   If DOE Async Message Support is Set, this bit, when Set, enables the use of the DOE Async Message mechanism.
                   When this bit is set, it allows the DOE instance to raise the SOC_STATUS.doe_async_msg_status, indicating an asynchronous message request.
+                  It reads 0 and cannot be set while the DoeAsyncMsgSupport parameter is 0.
                   '''
             bits: "3"
             resval: "0x0"
@@ -389,6 +432,8 @@
           { name: "go"
             desc: '''
                   A write of 1 to this bit indicates to the DOE instance that it can start consuming the data object transferred through the DOE Write Data Mailbox register.
+                  Zero-length requests are not supported: a write of 1 before any DWORD has been written is ignored, busy stays clear and the RoT firmware is not notified.
+                  A write of 1 while busy is Set is ignored, and so is a write of 1 together with abort or on the clock edge of an error.
                   '''
             bits: "31"
             resval: "0x0"
@@ -404,6 +449,10 @@
             desc: '''
                   When Set, this bit indicates the DOE instance is temporarily unable to receive a new data object through the DOE Write Data Mailbox register.
                   This bit is also set by the DOE instance when processing an abort command and remains set until abort handling is complete.
+                  It reads 1 until the RoT firmware declares the address ranges valid.
+                  It is set when the requester writes Go, and clears, together with ready, when the requester writes RDATA to acknowledge the final DWORD of the response.
+                  An error leaves it as it was.
+                  A firmware-initiated reset clears it while the address ranges are valid.
                   '''
             bits: "0"
             resval: "0x1"
@@ -411,7 +460,13 @@
             hwaccess: "hrw"
           }
           { name: "doe_intr_status"
-            desc: "This bit is set when an interrupt event occurs. Writing a value of 1 to this bit clears the status bit."
+            desc: '''
+                  This bit is set when an interrupt event occurs, as described for ready, error and doe_async_msg_status.
+                  Writing a value of 1 to this bit clears it, also when an event occurs on the same clock edge.
+                  An interrupt handler therefore writes 1 to this bit before it reads ready, error and doe_async_msg_status, and handles every one of them that is set.
+                  A firmware-initiated reset also clears it, but a SoC abort does not.
+                  The mailbox drives doe_intr_o high while this bit is Set, and the bit never sets while the DoeIrqSupport parameter is 0.
+                  '''
             bits: "1"
             resval: "0x0"
             swaccess: "rw1c"
@@ -420,7 +475,9 @@
           { name: "error"
             desc: '''
                   When Set, this bit indicates that there has been an internal error associated with data object received, or that a data object has been received for which the DOE instance is unable to provide a response.
-                  The transition of this bit from Clear to Set is an interrupt-triggering event.
+                  It is set by a firmware write of 1 to CONTROL.error, and when the requester writes WDATA with the inbound memory full.
+                  Each of these is an interrupt-triggering event, also while the bit is already Set.
+                  It clears on a SoC abort and on a firmware-initiated reset.
                   '''
             bits: "2"
             resval: "0x0"
@@ -430,8 +487,9 @@
           { name: "doe_async_msg_status"
             desc: '''
                   This bit, when Set, indicates the DOE instance has one or more asynchronous messages to transfer.
-                  The transition of this bit from Clear to Set is an interrupt-triggering event.
-                  This bit is set when an interrupt event occurs.
+                  Each firmware write that sets it is an interrupt-triggering event, also while the bit is already Set.
+                  The RoT firmware can set it only while doe_async_msg_en is Set.
+                  It clears when the RoT firmware withdraws the message, on a SoC abort and on a firmware-initiated reset, whether doe_async_msg_en is Set or not.
                   '''
             bits: "3"
             resval: "0x0"
@@ -442,6 +500,8 @@
             desc: '''
                   When Set, this bit indicates the DOE instance has a data object available to be read by SoC firmware/software.
                   The transition of this bit from Clear to Set is an interrupt-triggering event.
+                  It clears, together with busy, when the requester writes RDATA to acknowledge the final DWORD of the object.
+                  It also clears on a SoC abort, when error is set and on a firmware-initiated reset.
                   '''
             bits: "31"
             resval: "0x0"
@@ -460,6 +520,9 @@
                 A successful full-word write adds one DWORD to the data object being assembled in the DOE instance.
                 A narrower write returns an error and has no effect.
                 A write of 1 to the DOE Go bit in the DOE Control Register marks the completion of the data transfer, i.e, final DWORD for the object has been written.
+                The requester must not write this register while the busy bit is Set.
+                Such a write is discarded, gets no error response and does not set the error bit.
+                A read of this register returns zero and has no other effect.
                 '''
         }
       }
@@ -480,6 +543,7 @@
         desc: '''
               Utilized by the mailbox responder to send an interrupt message to the requester via a write to the configured address.
               Defined only for FW-to-FW mailboxes.
+              The hardware only stores the value, which the RoT firmware reads through DOE_INTR_MSG_ADDR to send the message itself.
               '''
         swaccess: "rw"
         hwaccess: "hro"
@@ -495,6 +559,7 @@
         desc: '''
               Interrupt message data to be sent to the address configured in the DOE_INTR_MSG_ADDR register.
               Defined only for FW-to-FW mailboxes.
+              The hardware only stores the value, which the RoT firmware reads through DOE_INTR_MSG_DATA to send the message itself.
               '''
         swaccess: "rw"
         hwaccess: "hro"

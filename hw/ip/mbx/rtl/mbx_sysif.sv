@@ -186,9 +186,11 @@ module mbx_sysif
   assign hw2reg.soc_status.busy.de = sysif_status_busy_valid_i;
   assign hw2reg.soc_status.busy.d  = sysif_status_busy_i;
 
-  // Gate the async msg setter with the feature strap and the enable bit
+  // Gate the async msg setter with the feature strap and the enable bit. An abort or a FW-based
+  // reset on the same clock edge overrules it, as both clear the async message status.
   logic async_msg_set_gated;
-  assign async_msg_set_gated = DoeAsyncMsgSupport & doe_async_msg_en_o & doe_async_msg_set_i;
+  assign async_msg_set_gated = DoeAsyncMsgSupport & doe_async_msg_en_o & doe_async_msg_set_i &
+                               ~sysif_control_abort_set_o & ~sysif_abort_ack_i;
 
   // Interrupt is triggered by the outbound handler if the message has been written to
   // the memory and can be read by the system, or an error is raised, or if there is an asynchronous
@@ -205,20 +207,20 @@ module mbx_sysif
                                                  async_msg_set_gated)              &
                                                  ~sysif_abort_ack_i;
 
-  // Async message status is updated by the host interface when enabled
-  // and cleared in all cases on an abort and abort ack/FW reset
-  assign hw2reg.soc_status.doe_async_msg_status.de = (DoeAsyncMsgSupport & doe_async_msg_en_o &
-                                                     (doe_async_msg_set_i |
-                                                      doe_async_msg_clear_i))  |
+  // Async message status is set by the host interface when enabled, and cleared by the host
+  // interface, an abort or an abort ack/FW reset in all cases
+  assign hw2reg.soc_status.doe_async_msg_status.de = async_msg_set_gated       |
+                                                     doe_async_msg_clear_i     |
                                                      sysif_control_abort_set_o |
                                                      sysif_abort_ack_i;
-  assign hw2reg.soc_status.doe_async_msg_status.d  = doe_async_msg_set_i;
+  assign hw2reg.soc_status.doe_async_msg_status.d  = async_msg_set_gated;
 
-  // Error is cleared when writing the abort bit or on a FW-based reset
+  // Error is cleared when writing the abort bit or on a FW-based reset. A FW-based reset
+  // overrules an error on the same clock edge, so that the mailbox ends up idle without error.
   assign hw2reg.soc_status.error.de = sysif_status_error_set_i |
                                       sysif_control_abort_set_o |
                                       sysif_abort_ack_i;
-  assign hw2reg.soc_status.error.d  = sysif_status_error_set_i;
+  assign hw2reg.soc_status.error.d  = sysif_status_error_set_i & ~sysif_abort_ack_i;
 
   // Set by OT firmware (w1s)
   // Cleared by SoC firmware (w1c)

@@ -217,9 +217,11 @@ module mbx
   logic sysif_read_data_read_valid, sysif_read_data_write_valid;
 
   // Combine error outputs of all modules and distribute back error to them to bring all
-  // modules to the error state if needed
+  // modules to the error state if needed. A SoC abort on the same clock edge overrules the
+  // error, which it would clear anyway, so that the firmware sees the abort.
   logic mbx_error_set;
-  assign mbx_error_set = hostif_control_error_set | imbx_overflow_error_set;
+  assign mbx_error_set = (hostif_control_error_set | imbx_overflow_error_set) &
+                         ~sysif_control_abort_set;
 
   mbx_sysif #(
     .CfgSramAddrWidth         ( CfgSramAddrWidth         ),
@@ -404,4 +406,11 @@ module mbx
   `ASSERT_KNOWN(SramTlAValidKnownO_A, sram_tl_h_o.a_valid)
   `ASSERT_KNOWN(SramTlDReadyKnownO_A, sram_tl_h_o.d_ready)
   `ASSERT_KNOWN(RaclErrorValidKnown_A, racl_error_o.valid)
+
+  // A firmware-initiated reset leaves SOC_STATUS as for an idle mailbox, whatever else happens on
+  // the same clock edge: no error, no response ready, no DOE interrupt, and busy only while the
+  // memory ranges are not valid.
+  `ASSERT(FwResetIdlesSocStatus_A, hostif_control_abort_clear |=>
+          ~sysif_status_error & ~sysif_status_ready & ~doe_intr_o &
+          (sysif_status_busy == ~$past(hostif_address_range_valid)))
 endmodule

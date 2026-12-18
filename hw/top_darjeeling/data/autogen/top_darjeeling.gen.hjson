@@ -8768,6 +8768,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -8782,6 +8787,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -8796,6 +8806,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -8810,6 +8821,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -8957,6 +8973,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -8971,6 +8992,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -8985,6 +9011,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -8999,6 +9026,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9146,6 +9178,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9160,6 +9197,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9174,6 +9216,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -9188,6 +9231,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9335,6 +9383,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9349,6 +9402,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9363,6 +9421,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -9377,6 +9436,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9524,6 +9588,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9538,6 +9607,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9552,6 +9626,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -9566,6 +9641,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9713,6 +9793,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9727,6 +9812,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9741,6 +9831,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -9755,6 +9846,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9902,6 +9998,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9916,6 +10017,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -9930,6 +10036,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -9944,6 +10051,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10091,6 +10203,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10105,6 +10222,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10119,6 +10241,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -10133,6 +10256,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10280,6 +10408,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10294,6 +10427,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10308,6 +10446,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -10322,6 +10461,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10469,6 +10613,11 @@
       [
         {
           name: doe_intr_support
+          desc:
+            '''
+            DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeIrqSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10483,6 +10632,11 @@
         }
         {
           name: doe_intr_en
+          desc:
+            '''
+            Value of SOC_CONTROL.doe_intr_en.
+            It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+            '''
           struct: logic
           type: uni
           act: req
@@ -10497,6 +10651,7 @@
         }
         {
           name: doe_intr
+          desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
           struct: logic
           type: uni
           act: req
@@ -10511,6 +10666,11 @@
         }
         {
           name: doe_async_msg_support
+          desc:
+            '''
+            DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+            Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+            '''
           struct: logic
           type: uni
           act: req
@@ -29179,6 +29339,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29193,6 +29358,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29207,6 +29377,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -29221,6 +29392,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29308,6 +29484,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29322,6 +29503,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29336,6 +29522,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -29350,6 +29537,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29437,6 +29629,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29451,6 +29648,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29465,6 +29667,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -29479,6 +29682,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29566,6 +29774,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29580,6 +29793,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29594,6 +29812,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -29608,6 +29827,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29695,6 +29919,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29709,6 +29938,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29723,6 +29957,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -29737,6 +29972,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29824,6 +30064,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29838,6 +30083,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29852,6 +30102,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -29866,6 +30117,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29953,6 +30209,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29967,6 +30228,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -29981,6 +30247,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -29995,6 +30262,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30082,6 +30354,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30096,6 +30373,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30110,6 +30392,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -30124,6 +30407,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30211,6 +30499,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30225,6 +30518,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30239,6 +30537,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -30253,6 +30552,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30340,6 +30644,11 @@
       }
       {
         name: doe_intr_support
+        desc:
+          '''
+          DOE Interrupt Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeIrqSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30354,6 +30663,11 @@
       }
       {
         name: doe_intr_en
+        desc:
+          '''
+          Value of SOC_CONTROL.doe_intr_en.
+          It does not gate doe_intr, so an integration that lets the requester enable the interrupt gates doe_intr with it.
+          '''
         struct: logic
         type: uni
         act: req
@@ -30368,6 +30682,7 @@
       }
       {
         name: doe_intr
+        desc: DOE interrupt to the requester, a level that is high while SOC_STATUS.doe_intr_status is set.
         struct: logic
         type: uni
         act: req
@@ -30382,6 +30697,11 @@
       }
       {
         name: doe_async_msg_support
+        desc:
+          '''
+          DOE Async Message Support bit for a DOE Capability Header implemented outside the mailbox.
+          Constant, set by the DoeAsyncMsgSupport parameter, 1 by default.
+          '''
         struct: logic
         type: uni
         act: req

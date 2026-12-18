@@ -90,13 +90,19 @@ module mbx_imbx #(
   // Advance the write pointer when the valid write command is granted by the tlul_adapter_host
   assign advance_write_ptr = hostif_sram_write_req_o & hostif_sram_write_gnt_i;
 
+  // The SRAM address of the next write. The first DWORD of a request always goes to the base
+  // address, as the write pointer can still hold its value from before a firmware-initiated reset
+  // or from before the memory ranges became valid.
+  logic [CfgSramAddrWidth-1:0] sram_write_addr;
+  assign sram_write_addr = mbx_empty ? hostif_base_i : sram_write_ptr_q;
+
   always_comb begin
     sram_write_ptr_d = sram_write_ptr_q;
 
     if (load_write_ptr) begin
       sram_write_ptr_d = hostif_base_i;
     end else if (advance_write_ptr) begin
-      sram_write_ptr_d = sram_write_ptr_q + LCFG_SRM_ADDRINC;
+      sram_write_ptr_d = sram_write_addr + LCFG_SRM_ADDRINC;
     end
   end
 
@@ -109,7 +115,7 @@ module mbx_imbx #(
     .d_i   ( sram_write_ptr_d                   ),
     .q_o   ( sram_write_ptr_q                   )
   );
-  assign hostif_sram_write_ptr_o = sram_write_ptr_q;
+  assign hostif_sram_write_ptr_o = sram_write_addr;
 
   // Backpressure the next write data until the current write data is granted by the TL-UL adapter
   logic set_pending, clear_pending;
@@ -139,16 +145,19 @@ module mbx_imbx #(
    sysif_control_abort_set_i | ~hostif_range_valid_i;
 
   // Clear the busy signal if
-  // - the private SRAM range becomes valid
+  // - the private SRAM range becomes valid, except while a SoC abort waits for its
+  //   acknowledgement: busy tells the requester that the abort is still being handled
   // - all data has been been read from the outbound mailbox
   // - the host acknowledges an abort request from the sys
-  assign imbx_clear_busy = (hostif_range_valid_write_i & hostif_range_valid_i) |
-                           sys_read_all_i                                      |
+  assign imbx_clear_busy = (hostif_range_valid_write_i & hostif_range_valid_i & ~mbx_sys_abort) |
+                           sys_read_all_i                                                       |
                            hostif_control_abort_clear_i;
 
-  // External busy update interface
+  // External busy update interface. A firmware-initiated reset overrules a set on the same
+  // clock edge, so that the mailbox ends up idle with busy clear while the ranges are valid.
   assign imbx_status_busy_update_o = imbx_set_busy | imbx_clear_busy;
-  assign imbx_status_busy_o        = imbx_set_busy;
+  assign imbx_status_busy_o        = imbx_set_busy &
+                                     ~(hostif_control_abort_clear_i & hostif_range_valid_i);
 
   mbx_fsm #(
     .CfgOmbx ( 0 )
@@ -181,24 +190,13 @@ module mbx_imbx #(
 
   // Don't write to the mailbox if it is full
   `ASSERT_NEVER(NeverWriteMbxIfFull_A, hostif_sram_write_req_o &
-                (sram_write_ptr_q > hostif_limit_i))
+                (sram_write_addr > hostif_limit_i))
 
-`ifdef INC_ASSERT
-  logic[CfgSramAddrWidth-1:0] sram_write_ptr_assert_q;
-  prim_flop #(
-    .Width(CfgSramAddrWidth)
-  ) u_sram_write_ptr_assert (
-    .clk_i ( clk_i             ),
-    .rst_ni( rst_ni            ),
-    .d_i   ( sram_write_ptr_d        ),
-    .q_o   ( sram_write_ptr_assert_q )
-  );
-  // A granted write by the host adapter must advance the write pointer unless it's being reloaded
-  // because an abort request has been processed.
+  // A granted write by the host adapter must advance the write pointer past the address it wrote,
+  // unless it's being reloaded because an abort request has been processed.
   `ASSERT_IF(GntMustAdvanceWritePtr_A, (advance_write_ptr &
-             (sram_write_ptr_d == sram_write_ptr_assert_q + LCFG_SRM_ADDRINC)) | host_clear_abort,
+             (sram_write_ptr_d == sram_write_addr + LCFG_SRM_ADDRINC)) | host_clear_abort,
              hostif_sram_write_gnt_i)
-`endif
 
   // Ready IRQ to core should not be asserted whilst there is still pending write traffic
   `ASSERT_NEVER(WrEverythingBeforeReadyIRQ, imbx_irq_ready_o &
@@ -207,5 +205,17 @@ module mbx_imbx #(
   // The write pointer should not be advanced if the request has not yet been granted.
   `ASSERT_IF(WrPtrShouldNotAdvanceIfNoAck_A, hostif_sram_write_gnt_i,
              advance_write_ptr & imbx_pending_o)
+
+  // An idle inbox with valid memory ranges is never busy. Busy clears at the end of the cycle in
+  // which ADDRESS_RANGE_VALID is written, so that cycle is excluded.
+  `ASSERT(EmptyMbxNotBusy_A, mbx_empty & ~hostif_range_valid_write_i |-> ~sysif_status_busy_i)
+
+  // A SoC abort always reaches the firmware: unless a firmware-initiated reset happens on the same
+  // clock edge, it takes the inbox to the abort state.
+  `ASSERT(SocAbortReachesFw_A, sysif_control_abort_set_i & ~hostif_control_abort_clear_i |=>
+          mbx_sys_abort)
+
+  // A SoC abort keeps busy set until the firmware acknowledges it.
+  `ASSERT(SysAbortKeepsBusy_A, mbx_sys_abort |-> sysif_status_busy_i)
 
 endmodule
