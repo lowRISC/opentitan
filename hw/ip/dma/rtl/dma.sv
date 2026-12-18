@@ -811,8 +811,9 @@ module dma
               (chunk_byte_q == '0 && reg2hw.src_config.wrap.q == AddrWrapChunk)) begin
             src_addr_d = {reg2hw.src_addr_hi.q, reg2hw.src_addr_lo.q};
           end else begin
-            // Advance from the previous transaction within this chunk
-            src_addr_d = src_addr_q + SYS_ADDR_WIDTH'(transfer_width_d);
+            // Advance past the previous transaction by its own width: in linear mode it may
+            // end the previous chunk, before software changed TRANSFER_WIDTH
+            src_addr_d = src_addr_q + SYS_ADDR_WIDTH'(transfer_width_q);
           end
 
           // Use start address on first byte of transaction
@@ -823,8 +824,9 @@ module dma
               (chunk_byte_q == '0 && reg2hw.dst_config.wrap.q == AddrWrapChunk)) begin
             dst_addr_d = {reg2hw.dst_addr_hi.q, reg2hw.dst_addr_lo.q};
           end else begin
-            // Advance from the previous transaction within this chunk
-            dst_addr_d = dst_addr_q + SYS_ADDR_WIDTH'(transfer_width_d);
+            // Advance past the previous transaction by its own width: in linear mode it may
+            // end the previous chunk, before software changed TRANSFER_WIDTH
+            dst_addr_d = dst_addr_q + SYS_ADDR_WIDTH'(transfer_width_q);
           end
 
           unique case (transfer_width_d)
@@ -896,20 +898,22 @@ module dma
             next_error[DmaBaseLimitErr] = 1'b1;
           end
 
+          // Check the addresses of this transaction rather than the address registers: in linear
+          // mode a chunk continues from the previous transaction, and software may change
+          // TRANSFER_WIDTH between chunks.
           // In 4-byte transfers, source and destination address must be 4-byte aligned
-          if (reg2hw.transfer_width.q == DmaXfer4BperTxn && |reg2hw.src_addr_lo.q[1:0]) begin
+          if (reg2hw.transfer_width.q == DmaXfer4BperTxn && |src_addr_d[1:0]) begin
             next_error[DmaSrcAddrErr] = 1'b1;
           end
-          if (reg2hw.transfer_width.q == DmaXfer4BperTxn && |reg2hw.dst_addr_lo.q[1:0]) begin
+          if (reg2hw.transfer_width.q == DmaXfer4BperTxn && |dst_addr_d[1:0]) begin
             next_error[DmaDstAddrErr] = 1'b1;
           end
 
           // In 2-byte transfers, source and destination address must be 2-byte aligned
-          if (reg2hw.transfer_width.q == DmaXfer2BperTxn && reg2hw.src_addr_lo.q[0]) begin
+          if (reg2hw.transfer_width.q == DmaXfer2BperTxn && src_addr_d[0]) begin
             next_error[DmaSrcAddrErr] = 1'b1;
           end
-          if (reg2hw.transfer_width.q == DmaXfer2BperTxn &&
-              reg2hw.dst_addr_lo.q[0]) begin
+          if (reg2hw.transfer_width.q == DmaXfer2BperTxn && dst_addr_d[0]) begin
             next_error[DmaDstAddrErr] = 1'b1;
           end
 
