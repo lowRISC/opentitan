@@ -106,8 +106,11 @@ void sc_keymgr_dpe_start_operation(void) {
  * operation, reads and clears the error code and returns
  * `kErrorKeymgrInternal`.
  *
- * @return `kErrorOk` if the status is either "idle" or the operation
- * finished with "done_successfully", `kErrorKeymgrInternal` otherwise.
+ * This function must only be called after the caller has started an operation.
+ * If the status is "idle", the function traps.
+ *
+ * @return `kErrorOk` if the operation finished with "done_successfully",
+ * `kErrorKeymgrInternal` if it finished with "done_error".
  */
 rom_error_t sc_keymgr_dpe_wait_until_done(void) {
   // Poll the OP_STATUS register until it is different than "WIP".
@@ -443,7 +446,7 @@ rom_error_t sc_keymgr_dpe_generate_key(
   sc_keymgr_dpe_control_reg_set(kScKeymgrDPEUseAdditionalHwBinding, ops,
                                 destination, diversification.sel_src_slot, 0);
 
-  // Start the advance operation
+  // Start the generate operation
   sc_keymgr_dpe_start_operation();
 
   // Blocks until the key is generated
@@ -548,6 +551,10 @@ rom_error_t sc_keymgr_dpe_enforce_sw_binding(void) {
  * Load the UDS into the provided destination slot.
  */
 rom_error_t sc_keymgr_dpe_load_uds(uint32_t sel_dst_slot) {
+  // Wait until any previous operation has finished, because CFG_REGWEN drops
+  // the writes below while an operation is running.
+  HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+
   // Verify the destination slot is empty.
   sc_keymgr_dpe_metadata_t metadata;
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_get_metadata(sel_dst_slot, &metadata));
@@ -747,13 +754,17 @@ rom_error_t sc_keymgr_dpe_advance_owner(
  * Erase the DPE context of any slot.
  */
 rom_error_t sc_keymgr_dpe_erase_slot(uint32_t sel_dst_slot) {
+  // Wait until any previous operation has finished, because CFG_REGWEN drops
+  // the writes below while an operation is running.
+  HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+
   // Set the control register entries
   sc_keymgr_dpe_control_reg_set(
       kScKeymgrDPEUseAdditionalHwBinding,
       KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_ERASE_SLOT,
       KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE, 0, sel_dst_slot);
 
-  // Start the advance operation
+  // Start the erase operation
   sc_keymgr_dpe_start_operation();
 
   // Wait until the erase operation has finished
@@ -835,17 +846,27 @@ rom_error_t sc_keymgr_dpe_check_metadata(
 }
 
 /**
- * Advances the keymgr dpe into the disable state. All keys store in the
- * sideloaded interface are continuously scrambled.
+ * Advances the keymgr dpe into the disable state. Requests continuous clearing
+ * of all sideload keys, even if keymgr_dpe reports an error before the disable
+ * or is already disabled.
  */
 rom_error_t sc_keymgr_dpe_disable(void) {
-  // Check if we are in the available state (Stalls until all ops are done)
-  HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+  // Wait until all operations are done and clear any stale status.
+  OT_DISCARD(expected_state_check(kScKeymgrDPEStateAvailable));
 
   // According to the documentation for the SIDELOAD_CLEAR register, an invalid
   // destination will enable continuous clearing of all destinations.
   abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_SIDELOAD_CLEAR_REG_OFFSET,
                    UINT32_MAX);
+
+  // A disabled keymgr_dpe rejects any operation with an invalid operation
+  // error, so do not disable it a second time.
+  uint32_t state = abs_mmio_read32(sc_keymgr_dpe_base() +
+                                   KEYMGR_DPE_WORKING_STATE_REG_OFFSET);
+  if (launder32(state) == kScKeymgrDPEStateDisabled) {
+    HARDENED_CHECK_EQ(state, kScKeymgrDPEStateDisabled);
+    return expected_state_check(kScKeymgrDPEStateDisabled);
+  }
 
   // Set the control register entries
   sc_keymgr_dpe_control_reg_set(
@@ -853,9 +874,9 @@ rom_error_t sc_keymgr_dpe_disable(void) {
       KEYMGR_DPE_CONTROL_SHADOWED_OPERATION_VALUE_DISABLE,
       KEYMGR_DPE_CONTROL_SHADOWED_DEST_SEL_VALUE_NONE, 0, 0);
 
-  // Start the advance operation
+  // Start the disable operation
   sc_keymgr_dpe_start_operation();
-  // Wait until keymgr_dpe is finished and verify if state if disabled
+  // Wait until keymgr_dpe is finished and verify if state is disabled
   return expected_state_check(kScKeymgrDPEStateDisabled);
 }
 
