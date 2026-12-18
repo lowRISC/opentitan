@@ -4,6 +4,7 @@
 '''Code representing an IP block for reggen'''
 
 import logging as log
+import re
 from typing import Any, Mapping, Optional, Sequence
 from dataclasses import dataclass
 
@@ -810,6 +811,20 @@ class IpBlock:
 
         # if we are here, then no one has a shadowed register
         return False
+
+    def shadowed_reset_port(self, port: str) -> Optional[str]:
+        '''Return the shadowed reset port of the given port if it exists, otherwise None'''
+        # Only a block with shadowed registers has a shadowed reset.
+        if not self.has_shadowed_reg():
+            return None
+        # The shadowed reset only comes with the primary reset.
+        if port != self.clocking.primary.reset:
+            return None
+
+        match = re.match(r'^rst_([A-Za-z0-9_]+)_ni?', port)
+        if match:
+            return f'rst_{match.group(1)}_shadowed_ni'
+        return 'rst_shadowed_ni'
 
     def get_primary_clock(self, partition: str = PART_PRIMARY) -> Optional[ClockingItem]:
         '''Return the primary clock of the given partition of a block'''
