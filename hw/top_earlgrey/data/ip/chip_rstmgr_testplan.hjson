@@ -179,8 +179,14 @@
         "RSTMGR.SW_RST.SPI_DEVICE_ENABLE",
         "RSTMGR.SW_RST.SPI_DEVICE_REQUEST",
       ]
-      tests: ["chip_sw_rstmgr_sw_rst"]
-      bazel: ["//sw/device/tests:rstmgr_sw_rst_ctrl_test"]
+      tests: [
+        "chip_sw_rstmgr_sw_rst",
+        "chip_sw_clkmgr_rstmgr_deep_sleep",
+      ]
+      bazel: [
+        "//sw/device/tests:rstmgr_sw_rst_ctrl_test",
+        "//sw/device/tests:clkmgr_rstmgr_deep_sleep_test",
+      ]
     }
     {
       name: chip_sw_rstmgr_escalation_reset
