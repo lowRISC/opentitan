@@ -108,6 +108,46 @@ static status_t otp_img_write(const dif_otp_ctrl_t *otp,
 }
 
 /**
+ * Checks that the OTP values in `kv` have been written to `partition`.
+ *
+ * @param otp OTP Controller instance.
+ * @param partition Target OTP partition.
+ * @param kv Array of expected OTP key values.
+ * @param len Length of the `kv` array.
+ * @return OK_STATUS if all values match.
+ */
+OT_WARN_UNUSED_RESULT
+static status_t otp_img_check(const dif_otp_ctrl_t *otp,
+                              dif_otp_ctrl_partition_t partition,
+                              const otp_kv_t *kv, size_t len) {
+  for (size_t i = 0; i < len; ++i) {
+    uint32_t offset;
+    TRY(dif_otp_ctrl_relative_address(partition, kv[i].offset, &offset));
+    switch (kv[i].type) {
+      case kOptValTypeUint32Buff:
+        for (size_t j = 0; j < kv[i].num_values; ++j) {
+          uint32_t val;
+          TRY(otp_ctrl_testutils_dai_read32(
+              otp, partition, offset + j * sizeof(uint32_t), &val));
+          TRY_CHECK(val == kv[i].value32[j]);
+        }
+        break;
+      case kOptValTypeUint64Buff:
+        for (size_t j = 0; j < kv[i].num_values; ++j) {
+          uint64_t val;
+          TRY(otp_ctrl_testutils_dai_read64(
+              otp, partition, offset + j * sizeof(uint64_t), &val));
+          TRY_CHECK(val == kv[i].value64[j]);
+        }
+        break;
+      default:
+        return INTERNAL();
+    }
+  }
+  return OK_STATUS();
+}
+
+/**
  * Overwrites the target field with its expected final value in a buffer
  * representing the provided partition.
  *
@@ -369,7 +409,6 @@ status_t manuf_individualize_device_rot_creator_auth_state(
     const dif_otp_ctrl_t *otp_ctrl) {
   TRY(otp_img_write(otp_ctrl, kDifOtpCtrlPartitionRotCreatorAuthState,
                     kOtpKvRotCreatorAuthState, kOtpKvRotCreatorAuthStateSize));
-  TRY(lock_otp_partition(otp_ctrl, kDifOtpCtrlPartitionRotCreatorAuthState));
   return OK_STATUS();
 }
 
@@ -383,8 +422,7 @@ status_t manuf_individualize_device_rot_creator_auth_codesign_check(
 
 status_t manuf_individualize_device_rot_creator_auth_state_check(
     const dif_otp_ctrl_t *otp_ctrl) {
-  bool is_locked;
-  TRY(dif_otp_ctrl_is_digest_computed(
-      otp_ctrl, kDifOtpCtrlPartitionRotCreatorAuthState, &is_locked));
-  return is_locked ? OK_STATUS() : INTERNAL();
+  return otp_img_check(otp_ctrl, kDifOtpCtrlPartitionRotCreatorAuthState,
+                       kOtpKvRotCreatorAuthState,
+                       kOtpKvRotCreatorAuthStateSize);
 }
