@@ -856,6 +856,22 @@ ast_reg_top u_reg (
   .intg_err_o ( intg_err )
 );
 
+///////////////////////////////////////
+// HW-written registers
+///////////////////////////////////////
+// The generic model has no hardware source for these registers, so they keep
+// their reset values.
+assign hw2reg.rega8  = '{d: '0, de: 1'b0};
+assign hw2reg.rega12 = '{d: '0, de: 1'b0};
+assign hw2reg.rega13 = '{d: '0, de: 1'b0};
+assign hw2reg.rega14 = '{d: '0, de: 1'b0};
+assign hw2reg.rega17 = '{d: '0, de: 1'b0};
+assign hw2reg.rega18 = '{d: '0, de: 1'b0};
+assign hw2reg.rega24 = '{d: '0, de: 1'b0};
+assign hw2reg.rega31 = '{d: '0, de: 1'b0};
+assign hw2reg.rega32 = '{d: '0, de: 1'b0};
+assign hw2reg.rega37 = '{d: '0, de: 1'b0};
+
 
 ///////////////////////////////////////
 // REGAL Register
@@ -1036,36 +1052,26 @@ assign unused_sigs = ^{ clk_ast_usb_i,
                         reg2hw.rega5,
                         reg2hw.rega6,
                         reg2hw.rega7,
-                        reg2hw.rega8,
                         reg2hw.rega9,
                         reg2hw.rega10,
                         reg2hw.rega11,
-                        reg2hw.rega12,
-                        reg2hw.rega13,
-                        reg2hw.rega14,
                         reg2hw.rega15,
                         reg2hw.rega16,
-                        reg2hw.rega17,
-                        reg2hw.rega18,
                         reg2hw.rega19,
                         reg2hw.rega20,
                         reg2hw.rega21,
                         reg2hw.rega22,
                         reg2hw.rega23,
-                        reg2hw.rega24,
                         reg2hw.rega25,
                         reg2hw.rega26,
                         reg2hw.rega27,
                         reg2hw.rega28,
                         reg2hw.rega29,
                         reg2hw.rega30,
-                        reg2hw.rega31,
-                        reg2hw.rega32,
                         reg2hw.rega33,
                         reg2hw.rega34,
                         reg2hw.rega35,
                         reg2hw.rega36,
-                        reg2hw.rega37,
                         reg2hw.rega38_shadowed,
                         reg2hw.rega39,
                         reg2hw.rega40,
