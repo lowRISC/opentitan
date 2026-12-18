@@ -1435,10 +1435,6 @@ module i3c_controller_fsm
 
   // Capture the IBI Status Descriptor.
   //
-  // Should we NACK an IBI request if there is no slot available for a status descriptor?
-  // TODO(#31304): Check the semantics of IBI NACK. Normally the Controller is required to send
-  // `DISEC` afterwards which means that retrying will not occur, so perhaps it's a bit
-  // heavy-handed.
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       ibi_stat_captured_q <= 1'b0;
@@ -1491,7 +1487,9 @@ module i3c_controller_fsm
   logic datc_hit;
   assign trx_aready_o = trx_avalid_i & (datc_gnt | ~trx_arb_i.arb_lost);
   // TODO(#31308) Controller Role Requests are always rejected, pending Handoff implementation.
-  assign arb_nack = (ibi_req ? ibi_reject : reg2hw_i.hc_control.hot_join_ctrl.q) | cr_role_req;
+  // No request can be reported without a free status slot (HCI 6.9).
+  assign arb_nack = ibi_stat_wfull_i | cr_role_req |
+                    (ibi_req ? ibi_reject : reg2hw_i.hc_control.hot_join_ctrl.q);
 
   i3c_dat_cache #(
     .NumDATEntries  (NumDATEntries),  // Number of entries in the DAT.

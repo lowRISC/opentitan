@@ -77,3 +77,38 @@ async def ctrl_ibi_no_payload(dut):
     check_pio_ibi_status(status, PEER_ADDR, length=0)
     assert await ibi_levels(env) == (0, 0)
     await env.check_controller_idle(idle)
+
+
+@cocotb.test(timeout_time=700, timeout_unit="us")
+async def ctrl_ibi_full(dut):
+    """HCI PIO admission when no further IBI status descriptor can be stored."""
+    env = await setup_controller(dut, peer=False, enable=False)
+    r, tl = env.reg, env.tl
+    # Use the first eight slots in the default status allocation.
+    cfg = (0x1B7 << 12) | 0x1B0
+    await tl.write(r.IBI_STAT_CONFIG, cfg)
+    assert await tl.read(r.IBI_STAT_CONFIG) == cfg
+    await env.hci.enable()
+
+    for i in range(10):
+        await bus_available(env)
+        full = bool(await tl.read(r.IBI_STAT_STATE) & (1 << 31))
+        before = i if i < 9 else 0
+        assert full == (i == 8)
+        assert await ibi_levels(env) == (before, 0)
+        requester = IbiRequester(dut, PEER_ADDR)
+        # The status read after draining adds an extra TL access.
+        if i == 9:
+            await Timer(20, units="ns")
+        dut._log.info("IBI request %d, full=%s, status count=%d", i + 1, full, before)
+        ack = await requester.request()
+        await Timer(3, units="us")
+        check_ibi_frame(await ibi_events(env), requester, acked=not full)
+        assert ack == (not full), f"Request {i + 1}, full={full}, ACK={ack}"
+        count = before + int(not full)
+        assert await ibi_levels(env) == (count, 0)
+        if i >= 8:
+            for _ in range(count):
+                status = await tl.read(env.hci.cmd_port + 12)
+                check_pio_ibi_status(status, PEER_ADDR, length=0)
+            assert await ibi_levels(env) == (0, 0)

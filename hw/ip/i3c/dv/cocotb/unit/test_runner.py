@@ -19,8 +19,8 @@ def names(suite):
 
 class SelectionTest(unittest.TestCase):
     def test_counts_and_names(self):
-        self.assertEqual(len(ALL_TESTS), 41)
-        self.assertEqual(len(set(ALL_TESTS)), 41)
+        self.assertEqual(len(ALL_TESTS), 42)
+        self.assertEqual(len(set(ALL_TESTS)), 42)
         self.assertEqual(sorted(names("regression")), sorted(ALL_TESTS))
         self.assertEqual(select_tests("ctrl_basic"), select_tests("controller")[:5])
 

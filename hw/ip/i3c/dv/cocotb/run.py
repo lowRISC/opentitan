@@ -56,7 +56,8 @@ SUITES = {
     "halt": ("ctrl_halt_write", "ctrl_halt_reset", "ctrl_halt_invalid", "ctrl_halt_masked"),
     "retry": ("ctrl_halt_retry",),
     "length": ("ctrl_read_nack_length",),
-    "ibi_diagnostics": ("ctrl_ibi_payload", "ctrl_ibi_no_payload"),
+    "ibi_diagnostics": ("ctrl_ibi_payload", "ctrl_ibi_no_payload",
+                        "ctrl_ibi_full"),
     "ccc": ("ctrl_getpid", "ctrl_setdasa", "ctrl_setdasa_invalid"),
     "hdr": ("ctrl_hdr_write",),
 }
