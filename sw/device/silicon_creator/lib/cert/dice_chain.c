@@ -355,14 +355,15 @@ rom_error_t dice_chain_attestation_creator(
 }
 
 rom_error_t dice_chain_attestation_creator_keygen(void) {
-  // Generate an ECC P256 keypair
-  HARDENED_RETURN_IF_ERROR(otbn_boot_cert_ecc_p256_keygen(
-      kDiceKeyUds, &static_dice_cdi_0.uds_pubkey_id,
-      &static_dice_cdi_0.uds_pubkey));
+  // Load `boot.s` and save the UDS private key first so the subsequent keygen
+  // reuses the loaded app without wiping and reloading IMEM/DMEM twice.
+  HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
+      kDiceKeyUds.keygen_seed_idx, *kDiceKeyUds.keymgr_dpe_diversifier));
 
-  // Save UDS key for signing next stage cert.
-  return otbn_boot_attestation_key_save(kDiceKeyUds.keygen_seed_idx,
-                                        *kDiceKeyUds.keymgr_dpe_diversifier);
+  // Generate an ECC P256 keypair.
+  return otbn_boot_cert_ecc_p256_keygen(kDiceKeyUds,
+                                        &static_dice_cdi_0.uds_pubkey_id,
+                                        &static_dice_cdi_0.uds_pubkey);
 }
 
 // TODO(#31823): Verify these static sw binding values for the CreatorIntKey.
@@ -612,6 +613,14 @@ rom_error_t dice_chain_attestation_owner(
   adv_attestation_data.binding_value =
       (keymgr_dpe_binding_value_t *)&attest_measurement;
   adv_attestation_data.version = owner_manifest->max_key_version;
+
+  // Reload `boot.s` and re-save CDI_0 in OTBN DMEM before advancing keymgr_dpe
+  // to CDI_1, since earlier verification (e.g., stateless sigverify) wipes DMEM.
+  sc_keymgr_dpe_diversification_t cdi0_div =
+      *kDiceKeyCdi0.keymgr_dpe_diversifier;
+  cdi0_div.sel_src_slot = adv_attestation_data.sel_src_slot;
+  HARDENED_RETURN_IF_ERROR(
+      otbn_boot_attestation_key_save(kDiceKeyCdi0.keygen_seed_idx, cdi0_div));
 
   // Derive the OwnerKeys from the OwnerIntKeys
   SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +

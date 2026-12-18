@@ -18,3 +18,16 @@ keyset(
     profile = "local",
     tool = "//signing/tokens:local",
 )
+
+keyset(
+    name = "spx_sha384_keyset",
+    build_setting_default = "",
+    keys = {
+        "test_key_0_spx.pem": "test_key_0:domain=PreHashedSha384",
+        "dev_key_0_spx.pem": "dev_key_0:domain=PreHashedSha384",
+        "prod_key_0_spx.pem": "prod_key_0:domain=PreHashedSha384",
+        "prod_key_1_spx.pem": "prod_key_1:domain=PreHashedSha384",
+    },
+    profile = "local",
+    tool = "//signing/tokens:local",
+)

@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use clap::{Args, Subcommand};
 use serde_annotate::Annotate;
 use std::any::Any;
@@ -116,7 +116,7 @@ pub struct SpxSignCommand {
     /// Set to true if signing for a target that uses a byte-reversed representation of the hash.
     #[arg(short='r', long, action = clap::ArgAction::Set, default_value = "false")]
     spx_hash_reversal_bug: bool,
-    /// The signature domain (Raw, Pure, PreHashedSha256)
+    /// The signature domain (None, Pure, PreHashedSha256, PreHashedSha384)
     #[arg(long, default_value_t = SpxDomain::default())]
     domain: SpxDomain,
     /// The filename for the message to sign.
@@ -137,6 +137,10 @@ impl CommandDispatch for SpxSignCommand {
     ) -> Result<Option<Box<dyn erased_serde::Serialize>>> {
         let mut message = std::fs::read(&self.message)?;
         if self.spx_hash_reversal_bug {
+            ensure!(
+                self.domain != SpxDomain::PreHashedSha384,
+                "SPX hash reversal bug is not supported for PreHashedSha384"
+            );
             message.reverse();
         }
         let private_key = SpxSecretKey::read_pem_file(&self.private_key)?;
@@ -154,7 +158,7 @@ pub struct SpxVerifyCommand {
     /// Set to true if verifying for a target that uses a byte-reversed representation of the hash.
     #[arg(short='r', long, action = clap::ArgAction::Set, default_value = "false")]
     spx_hash_reversal_bug: bool,
-    /// The signature domain (Raw, Pure, PreHashedSha256)
+    /// The signature domain (None, Pure, PreHashedSha256, PreHashedSha384)
     #[arg(long, default_value_t = SpxDomain::default())]
     domain: SpxDomain,
     /// The signature algorithm (Shake128sSimple, Sha2128sSimple)
@@ -177,6 +181,10 @@ impl CommandDispatch for SpxVerifyCommand {
     ) -> Result<Option<Box<dyn erased_serde::Serialize>>> {
         let mut message = std::fs::read(&self.message)?;
         if self.spx_hash_reversal_bug {
+            ensure!(
+                self.domain != SpxDomain::PreHashedSha384,
+                "SPX hash reversal bug is not supported for PreHashedSha384"
+            );
             message.reverse();
         }
         let public_key = SpxPublicKey::read_pem_file(&self.public_key)?;
