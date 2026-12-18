@@ -120,7 +120,7 @@ package otp_ctrl_part_pkg;
     '{
       variant:          Unbuffered,
       offset:           12'd64,
-      size:             408,
+      size:             416,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
       sw_digest:        1'b1,
@@ -136,7 +136,7 @@ package otp_ctrl_part_pkg;
     // OWNER_SW_CFG
     '{
       variant:          Unbuffered,
-      offset:           12'd472,
+      offset:           12'd480,
       size:             680,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -153,7 +153,7 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_CODESIGN
     '{
       variant:          Unbuffered,
-      offset:           12'd1152,
+      offset:           12'd1160,
       size:             472,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -170,11 +170,11 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_STATE
     '{
       variant:          Unbuffered,
-      offset:           12'd1624,
-      size:             40,
+      offset:           12'd1632,
+      size:             32,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
-      sw_digest:        1'b1,
+      sw_digest:        1'b0,
       hw_digest:        1'b0,
       write_lock:       1'b0,
       read_lock:        1'b0,
@@ -363,7 +363,6 @@ package otp_ctrl_part_pkg;
     hw2reg.creator_sw_cfg_digest = part_digest[CreatorSwCfgIdx];
     hw2reg.owner_sw_cfg_digest = part_digest[OwnerSwCfgIdx];
     hw2reg.rot_creator_auth_codesign_digest = part_digest[RotCreatorAuthCodesignIdx];
-    hw2reg.rot_creator_auth_state_digest = part_digest[RotCreatorAuthStateIdx];
     hw2reg.hw_cfg0_digest = part_digest[HwCfg0Idx];
     hw2reg.hw_cfg1_digest = part_digest[HwCfg1Idx];
     hw2reg.secret0_digest = part_digest[Secret0Idx];

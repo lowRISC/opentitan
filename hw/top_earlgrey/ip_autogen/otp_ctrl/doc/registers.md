@@ -52,20 +52,18 @@
 | otp_ctrl.[`OWNER_SW_CFG_DIGEST_1`](#owner_sw_cfg_digest)                               | 0xb0     |        4 | Integrity digest for the OWNER_SW_CFG partition.                                                                                           |
 | otp_ctrl.[`ROT_CREATOR_AUTH_CODESIGN_DIGEST_0`](#rot_creator_auth_codesign_digest)     | 0xb4     |        4 | Integrity digest for the ROT_CREATOR_AUTH_CODESIGN partition.                                                                              |
 | otp_ctrl.[`ROT_CREATOR_AUTH_CODESIGN_DIGEST_1`](#rot_creator_auth_codesign_digest)     | 0xb8     |        4 | Integrity digest for the ROT_CREATOR_AUTH_CODESIGN partition.                                                                              |
-| otp_ctrl.[`ROT_CREATOR_AUTH_STATE_DIGEST_0`](#rot_creator_auth_state_digest)           | 0xbc     |        4 | Integrity digest for the ROT_CREATOR_AUTH_STATE partition.                                                                                 |
-| otp_ctrl.[`ROT_CREATOR_AUTH_STATE_DIGEST_1`](#rot_creator_auth_state_digest)           | 0xc0     |        4 | Integrity digest for the ROT_CREATOR_AUTH_STATE partition.                                                                                 |
-| otp_ctrl.[`HW_CFG0_DIGEST_0`](#hw_cfg0_digest)                                         | 0xc4     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
-| otp_ctrl.[`HW_CFG0_DIGEST_1`](#hw_cfg0_digest)                                         | 0xc8     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
-| otp_ctrl.[`HW_CFG1_DIGEST_0`](#hw_cfg1_digest)                                         | 0xcc     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
-| otp_ctrl.[`HW_CFG1_DIGEST_1`](#hw_cfg1_digest)                                         | 0xd0     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
-| otp_ctrl.[`SECRET0_DIGEST_0`](#secret0_digest)                                         | 0xd4     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
-| otp_ctrl.[`SECRET0_DIGEST_1`](#secret0_digest)                                         | 0xd8     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
-| otp_ctrl.[`SECRET1_DIGEST_0`](#secret1_digest)                                         | 0xdc     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
-| otp_ctrl.[`SECRET1_DIGEST_1`](#secret1_digest)                                         | 0xe0     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
-| otp_ctrl.[`SECRET2_DIGEST_0`](#secret2_digest)                                         | 0xe4     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
-| otp_ctrl.[`SECRET2_DIGEST_1`](#secret2_digest)                                         | 0xe8     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
-| otp_ctrl.[`SECRET3_DIGEST_0`](#secret3_digest)                                         | 0xec     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
-| otp_ctrl.[`SECRET3_DIGEST_1`](#secret3_digest)                                         | 0xf0     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
+| otp_ctrl.[`HW_CFG0_DIGEST_0`](#hw_cfg0_digest)                                         | 0xbc     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
+| otp_ctrl.[`HW_CFG0_DIGEST_1`](#hw_cfg0_digest)                                         | 0xc0     |        4 | Integrity digest for the HW_CFG0 partition.                                                                                                |
+| otp_ctrl.[`HW_CFG1_DIGEST_0`](#hw_cfg1_digest)                                         | 0xc4     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
+| otp_ctrl.[`HW_CFG1_DIGEST_1`](#hw_cfg1_digest)                                         | 0xc8     |        4 | Integrity digest for the HW_CFG1 partition.                                                                                                |
+| otp_ctrl.[`SECRET0_DIGEST_0`](#secret0_digest)                                         | 0xcc     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
+| otp_ctrl.[`SECRET0_DIGEST_1`](#secret0_digest)                                         | 0xd0     |        4 | Integrity digest for the SECRET0 partition.                                                                                                |
+| otp_ctrl.[`SECRET1_DIGEST_0`](#secret1_digest)                                         | 0xd4     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
+| otp_ctrl.[`SECRET1_DIGEST_1`](#secret1_digest)                                         | 0xd8     |        4 | Integrity digest for the SECRET1 partition.                                                                                                |
+| otp_ctrl.[`SECRET2_DIGEST_0`](#secret2_digest)                                         | 0xdc     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
+| otp_ctrl.[`SECRET2_DIGEST_1`](#secret2_digest)                                         | 0xe0     |        4 | Integrity digest for the SECRET2 partition.                                                                                                |
+| otp_ctrl.[`SECRET3_DIGEST_0`](#secret3_digest)                                         | 0xe4     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
+| otp_ctrl.[`SECRET3_DIGEST_1`](#secret3_digest)                                         | 0xe8     |        4 | Integrity digest for the SECRET3 partition.                                                                                                |
 | otp_ctrl.[`SW_CFG_WINDOW`](#sw_cfg_window)                                             | 0x1000   |     4096 | Any read to this window maps to the corresponding offset in an unbuffered partition.                                                       |
 
 ## INTR_STATE
@@ -734,33 +732,6 @@ the digest becomes visible in this CSR.
 |:------:|:------:|:-------:|:---------------------------------|:--------------|
 |  31:0  |   ro   |   0x0   | ROT_CREATOR_AUTH_CODESIGN_DIGEST |               |
 
-## ROT_CREATOR_AUTH_STATE_DIGEST
-Integrity digest for the ROT_CREATOR_AUTH_STATE partition.
-The integrity digest is 0 by default. Software must write a non-zero
-digest value via the direct access interface in order to lock the partition.
-After a reset, write access to the ROT_CREATOR_AUTH_STATE partition is locked and
-the digest becomes visible in this CSR.
-- Reset default: `0x0`
-- Reset mask: `0xffffffff`
-
-### Instances
-
-| Name                            | Offset   |
-|:--------------------------------|:---------|
-| ROT_CREATOR_AUTH_STATE_DIGEST_0 | 0xbc     |
-| ROT_CREATOR_AUTH_STATE_DIGEST_1 | 0xc0     |
-
-
-### Fields
-
-```wavejson
-{"reg": [{"name": "ROT_CREATOR_AUTH_STATE_DIGEST", "bits": 32, "attr": ["ro"], "rotate": 0}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
-```
-
-|  Bits  |  Type  |  Reset  | Name                          | Description   |
-|:------:|:------:|:-------:|:------------------------------|:--------------|
-|  31:0  |   ro   |   0x0   | ROT_CREATOR_AUTH_STATE_DIGEST |               |
-
 ## HW_CFG0_DIGEST
 Integrity digest for the HW_CFG0 partition.
 The integrity digest is 0 by default. The digest calculation can be triggered via the [`DIRECT_ACCESS_CMD.`](#direct_access_cmd)
@@ -772,8 +743,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| HW_CFG0_DIGEST_0 | 0xc4     |
-| HW_CFG0_DIGEST_1 | 0xc8     |
+| HW_CFG0_DIGEST_0 | 0xbc     |
+| HW_CFG0_DIGEST_1 | 0xc0     |
 
 
 ### Fields
@@ -797,8 +768,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| HW_CFG1_DIGEST_0 | 0xcc     |
-| HW_CFG1_DIGEST_1 | 0xd0     |
+| HW_CFG1_DIGEST_0 | 0xc4     |
+| HW_CFG1_DIGEST_1 | 0xc8     |
 
 
 ### Fields
@@ -822,8 +793,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET0_DIGEST_0 | 0xd4     |
-| SECRET0_DIGEST_1 | 0xd8     |
+| SECRET0_DIGEST_0 | 0xcc     |
+| SECRET0_DIGEST_1 | 0xd0     |
 
 
 ### Fields
@@ -847,8 +818,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET1_DIGEST_0 | 0xdc     |
-| SECRET1_DIGEST_1 | 0xe0     |
+| SECRET1_DIGEST_0 | 0xd4     |
+| SECRET1_DIGEST_1 | 0xd8     |
 
 
 ### Fields
@@ -872,8 +843,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET2_DIGEST_0 | 0xe4     |
-| SECRET2_DIGEST_1 | 0xe8     |
+| SECRET2_DIGEST_0 | 0xdc     |
+| SECRET2_DIGEST_1 | 0xe0     |
 
 
 ### Fields
@@ -897,8 +868,8 @@ After a reset, the digest then becomes visible in this CSR, and the correspondin
 
 | Name             | Offset   |
 |:-----------------|:---------|
-| SECRET3_DIGEST_0 | 0xec     |
-| SECRET3_DIGEST_1 | 0xf0     |
+| SECRET3_DIGEST_0 | 0xe4     |
+| SECRET3_DIGEST_1 | 0xe8     |
 
 
 ### Fields

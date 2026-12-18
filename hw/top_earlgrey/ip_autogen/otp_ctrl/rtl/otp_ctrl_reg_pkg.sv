@@ -26,7 +26,7 @@ package otp_ctrl_reg_pkg;
   parameter int VendorTestDigestOffset = 56;
   parameter int VendorTestDigestSize = 8;
   parameter int CreatorSwCfgOffset = 64;
-  parameter int CreatorSwCfgSize = 408;
+  parameter int CreatorSwCfgSize = 416;
   parameter int CreatorSwCfgAstCfgOffset = 64;
   parameter int CreatorSwCfgAstCfgSize = 216;
   parameter int CreatorSwCfgAstInitEnOffset = 280;
@@ -93,134 +93,132 @@ package otp_ctrl_reg_pkg;
   parameter int CreatorSwCfgImmutableRomExtLengthSize = 4;
   parameter int CreatorSwCfgImmutableRomExtSha384HashOffset = 404;
   parameter int CreatorSwCfgImmutableRomExtSha384HashSize = 48;
-  parameter int CreatorSwCfgDigestOffset = 464;
+  parameter int CreatorSwCfgDigestOffset = 472;
   parameter int CreatorSwCfgDigestSize = 8;
-  parameter int OwnerSwCfgOffset = 472;
+  parameter int OwnerSwCfgOffset = 480;
   parameter int OwnerSwCfgSize = 680;
-  parameter int OwnerSwCfgRomErrorReportingOffset = 472;
+  parameter int OwnerSwCfgRomErrorReportingOffset = 480;
   parameter int OwnerSwCfgRomErrorReportingSize = 4;
-  parameter int OwnerSwCfgRomBootstrapDisOffset = 476;
+  parameter int OwnerSwCfgRomBootstrapDisOffset = 484;
   parameter int OwnerSwCfgRomBootstrapDisSize = 4;
-  parameter int OwnerSwCfgRomAlertClassEnOffset = 480;
+  parameter int OwnerSwCfgRomAlertClassEnOffset = 488;
   parameter int OwnerSwCfgRomAlertClassEnSize = 4;
-  parameter int OwnerSwCfgRomAlertEscalationOffset = 484;
+  parameter int OwnerSwCfgRomAlertEscalationOffset = 492;
   parameter int OwnerSwCfgRomAlertEscalationSize = 4;
-  parameter int OwnerSwCfgRomAlertClassificationOffset = 488;
+  parameter int OwnerSwCfgRomAlertClassificationOffset = 496;
   parameter int OwnerSwCfgRomAlertClassificationSize = 320;
-  parameter int OwnerSwCfgRomLocalAlertClassificationOffset = 808;
+  parameter int OwnerSwCfgRomLocalAlertClassificationOffset = 816;
   parameter int OwnerSwCfgRomLocalAlertClassificationSize = 64;
-  parameter int OwnerSwCfgRomAlertAccumThreshOffset = 872;
+  parameter int OwnerSwCfgRomAlertAccumThreshOffset = 880;
   parameter int OwnerSwCfgRomAlertAccumThreshSize = 16;
-  parameter int OwnerSwCfgRomAlertTimeoutCyclesOffset = 888;
+  parameter int OwnerSwCfgRomAlertTimeoutCyclesOffset = 896;
   parameter int OwnerSwCfgRomAlertTimeoutCyclesSize = 16;
-  parameter int OwnerSwCfgRomAlertPhaseCyclesOffset = 904;
+  parameter int OwnerSwCfgRomAlertPhaseCyclesOffset = 912;
   parameter int OwnerSwCfgRomAlertPhaseCyclesSize = 64;
-  parameter int OwnerSwCfgRomAlertDigestProdOffset = 968;
+  parameter int OwnerSwCfgRomAlertDigestProdOffset = 976;
   parameter int OwnerSwCfgRomAlertDigestProdSize = 4;
-  parameter int OwnerSwCfgRomAlertDigestProdEndOffset = 972;
+  parameter int OwnerSwCfgRomAlertDigestProdEndOffset = 980;
   parameter int OwnerSwCfgRomAlertDigestProdEndSize = 4;
-  parameter int OwnerSwCfgRomAlertDigestDevOffset = 976;
+  parameter int OwnerSwCfgRomAlertDigestDevOffset = 984;
   parameter int OwnerSwCfgRomAlertDigestDevSize = 4;
-  parameter int OwnerSwCfgRomAlertDigestRmaOffset = 980;
+  parameter int OwnerSwCfgRomAlertDigestRmaOffset = 988;
   parameter int OwnerSwCfgRomAlertDigestRmaSize = 4;
-  parameter int OwnerSwCfgRomWatchdogBiteThresholdCyclesOffset = 984;
+  parameter int OwnerSwCfgRomWatchdogBiteThresholdCyclesOffset = 992;
   parameter int OwnerSwCfgRomWatchdogBiteThresholdCyclesSize = 4;
-  parameter int OwnerSwCfgRomKeymgrOtpMeasEnOffset = 988;
+  parameter int OwnerSwCfgRomKeymgrOtpMeasEnOffset = 996;
   parameter int OwnerSwCfgRomKeymgrOtpMeasEnSize = 4;
-  parameter int OwnerSwCfgRomKeymgrKdfEngineSelectionOffset = 992;
+  parameter int OwnerSwCfgRomKeymgrKdfEngineSelectionOffset = 1000;
   parameter int OwnerSwCfgRomKeymgrKdfEngineSelectionSize = 4;
-  parameter int OwnerSwCfgRomKeymgrKdfEngineSelectionRegwenOffset = 996;
+  parameter int OwnerSwCfgRomKeymgrKdfEngineSelectionRegwenOffset = 1004;
   parameter int OwnerSwCfgRomKeymgrKdfEngineSelectionRegwenSize = 4;
-  parameter int OwnerSwCfgRomKeymgrLoadRootKeyLockEnOffset = 1000;
+  parameter int OwnerSwCfgRomKeymgrLoadRootKeyLockEnOffset = 1008;
   parameter int OwnerSwCfgRomKeymgrLoadRootKeyLockEnSize = 4;
-  parameter int OwnerSwCfgManufStateOffset = 1004;
+  parameter int OwnerSwCfgManufStateOffset = 1012;
   parameter int OwnerSwCfgManufStateSize = 4;
-  parameter int OwnerSwCfgRomRstmgrInfoEnOffset = 1008;
+  parameter int OwnerSwCfgRomRstmgrInfoEnOffset = 1016;
   parameter int OwnerSwCfgRomRstmgrInfoEnSize = 4;
-  parameter int OwnerSwCfgRomExtBootstrapEnOffset = 1012;
+  parameter int OwnerSwCfgRomExtBootstrapEnOffset = 1020;
   parameter int OwnerSwCfgRomExtBootstrapEnSize = 4;
-  parameter int OwnerSwCfgRomSensorCtrlAlertCfgOffset = 1016;
+  parameter int OwnerSwCfgRomSensorCtrlAlertCfgOffset = 1024;
   parameter int OwnerSwCfgRomSensorCtrlAlertCfgSize = 12;
-  parameter int OwnerSwCfgRomSramReadbackEnOffset = 1028;
+  parameter int OwnerSwCfgRomSramReadbackEnOffset = 1036;
   parameter int OwnerSwCfgRomSramReadbackEnSize = 4;
-  parameter int OwnerSwCfgRomPreserveResetReasonEnOffset = 1032;
+  parameter int OwnerSwCfgRomPreserveResetReasonEnOffset = 1040;
   parameter int OwnerSwCfgRomPreserveResetReasonEnSize = 4;
-  parameter int OwnerSwCfgRomResetReasonCheckValueOffset = 1036;
+  parameter int OwnerSwCfgRomResetReasonCheckValueOffset = 1044;
   parameter int OwnerSwCfgRomResetReasonCheckValueSize = 4;
-  parameter int OwnerSwCfgRomBannerEnOffset = 1040;
+  parameter int OwnerSwCfgRomBannerEnOffset = 1048;
   parameter int OwnerSwCfgRomBannerEnSize = 4;
-  parameter int OwnerSwCfgRomNvmEccExcHandlerEnOffset = 1044;
+  parameter int OwnerSwCfgRomNvmEccExcHandlerEnOffset = 1052;
   parameter int OwnerSwCfgRomNvmEccExcHandlerEnSize = 4;
-  parameter int OwnerSwCfgReservedOffset = 1048;
+  parameter int OwnerSwCfgReservedOffset = 1056;
   parameter int OwnerSwCfgReservedSize = 84;
-  parameter int OwnerSwCfgDigestOffset = 1144;
+  parameter int OwnerSwCfgDigestOffset = 1152;
   parameter int OwnerSwCfgDigestSize = 8;
-  parameter int RotCreatorAuthCodesignOffset = 1152;
+  parameter int RotCreatorAuthCodesignOffset = 1160;
   parameter int RotCreatorAuthCodesignSize = 472;
-  parameter int RotCreatorAuthCodesignEcdsaKeyType0Offset = 1152;
+  parameter int RotCreatorAuthCodesignEcdsaKeyType0Offset = 1160;
   parameter int RotCreatorAuthCodesignEcdsaKeyType0Size = 4;
-  parameter int RotCreatorAuthCodesignEcdsaKey0Offset = 1156;
+  parameter int RotCreatorAuthCodesignEcdsaKey0Offset = 1164;
   parameter int RotCreatorAuthCodesignEcdsaKey0Size = 64;
-  parameter int RotCreatorAuthCodesignEcdsaKeyType1Offset = 1220;
+  parameter int RotCreatorAuthCodesignEcdsaKeyType1Offset = 1228;
   parameter int RotCreatorAuthCodesignEcdsaKeyType1Size = 4;
-  parameter int RotCreatorAuthCodesignEcdsaKey1Offset = 1224;
+  parameter int RotCreatorAuthCodesignEcdsaKey1Offset = 1232;
   parameter int RotCreatorAuthCodesignEcdsaKey1Size = 64;
-  parameter int RotCreatorAuthCodesignEcdsaKeyType2Offset = 1288;
+  parameter int RotCreatorAuthCodesignEcdsaKeyType2Offset = 1296;
   parameter int RotCreatorAuthCodesignEcdsaKeyType2Size = 4;
-  parameter int RotCreatorAuthCodesignEcdsaKey2Offset = 1292;
+  parameter int RotCreatorAuthCodesignEcdsaKey2Offset = 1300;
   parameter int RotCreatorAuthCodesignEcdsaKey2Size = 64;
-  parameter int RotCreatorAuthCodesignEcdsaKeyType3Offset = 1356;
+  parameter int RotCreatorAuthCodesignEcdsaKeyType3Offset = 1364;
   parameter int RotCreatorAuthCodesignEcdsaKeyType3Size = 4;
-  parameter int RotCreatorAuthCodesignEcdsaKey3Offset = 1360;
+  parameter int RotCreatorAuthCodesignEcdsaKey3Offset = 1368;
   parameter int RotCreatorAuthCodesignEcdsaKey3Size = 64;
-  parameter int RotCreatorAuthCodesignSpxKeyType0Offset = 1424;
+  parameter int RotCreatorAuthCodesignSpxKeyType0Offset = 1432;
   parameter int RotCreatorAuthCodesignSpxKeyType0Size = 4;
-  parameter int RotCreatorAuthCodesignSpxKey0Offset = 1428;
+  parameter int RotCreatorAuthCodesignSpxKey0Offset = 1436;
   parameter int RotCreatorAuthCodesignSpxKey0Size = 32;
-  parameter int RotCreatorAuthCodesignSpxKeyConfig0Offset = 1460;
+  parameter int RotCreatorAuthCodesignSpxKeyConfig0Offset = 1468;
   parameter int RotCreatorAuthCodesignSpxKeyConfig0Size = 4;
-  parameter int RotCreatorAuthCodesignSpxKeyType1Offset = 1464;
+  parameter int RotCreatorAuthCodesignSpxKeyType1Offset = 1472;
   parameter int RotCreatorAuthCodesignSpxKeyType1Size = 4;
-  parameter int RotCreatorAuthCodesignSpxKey1Offset = 1468;
+  parameter int RotCreatorAuthCodesignSpxKey1Offset = 1476;
   parameter int RotCreatorAuthCodesignSpxKey1Size = 32;
-  parameter int RotCreatorAuthCodesignSpxKeyConfig1Offset = 1500;
+  parameter int RotCreatorAuthCodesignSpxKeyConfig1Offset = 1508;
   parameter int RotCreatorAuthCodesignSpxKeyConfig1Size = 4;
-  parameter int RotCreatorAuthCodesignSpxKeyType2Offset = 1504;
+  parameter int RotCreatorAuthCodesignSpxKeyType2Offset = 1512;
   parameter int RotCreatorAuthCodesignSpxKeyType2Size = 4;
-  parameter int RotCreatorAuthCodesignSpxKey2Offset = 1508;
+  parameter int RotCreatorAuthCodesignSpxKey2Offset = 1516;
   parameter int RotCreatorAuthCodesignSpxKey2Size = 32;
-  parameter int RotCreatorAuthCodesignSpxKeyConfig2Offset = 1540;
+  parameter int RotCreatorAuthCodesignSpxKeyConfig2Offset = 1548;
   parameter int RotCreatorAuthCodesignSpxKeyConfig2Size = 4;
-  parameter int RotCreatorAuthCodesignSpxKeyType3Offset = 1544;
+  parameter int RotCreatorAuthCodesignSpxKeyType3Offset = 1552;
   parameter int RotCreatorAuthCodesignSpxKeyType3Size = 4;
-  parameter int RotCreatorAuthCodesignSpxKey3Offset = 1548;
+  parameter int RotCreatorAuthCodesignSpxKey3Offset = 1556;
   parameter int RotCreatorAuthCodesignSpxKey3Size = 32;
-  parameter int RotCreatorAuthCodesignSpxKeyConfig3Offset = 1580;
+  parameter int RotCreatorAuthCodesignSpxKeyConfig3Offset = 1588;
   parameter int RotCreatorAuthCodesignSpxKeyConfig3Size = 4;
-  parameter int RotCreatorAuthCodesignBlockSha2_256HashOffset = 1584;
+  parameter int RotCreatorAuthCodesignBlockSha2_256HashOffset = 1592;
   parameter int RotCreatorAuthCodesignBlockSha2_256HashSize = 32;
-  parameter int RotCreatorAuthCodesignDigestOffset = 1616;
+  parameter int RotCreatorAuthCodesignDigestOffset = 1624;
   parameter int RotCreatorAuthCodesignDigestSize = 8;
-  parameter int RotCreatorAuthStateOffset = 1624;
-  parameter int RotCreatorAuthStateSize = 40;
-  parameter int RotCreatorAuthStateEcdsaKey0Offset = 1624;
+  parameter int RotCreatorAuthStateOffset = 1632;
+  parameter int RotCreatorAuthStateSize = 32;
+  parameter int RotCreatorAuthStateEcdsaKey0Offset = 1632;
   parameter int RotCreatorAuthStateEcdsaKey0Size = 4;
-  parameter int RotCreatorAuthStateEcdsaKey1Offset = 1628;
+  parameter int RotCreatorAuthStateEcdsaKey1Offset = 1636;
   parameter int RotCreatorAuthStateEcdsaKey1Size = 4;
-  parameter int RotCreatorAuthStateEcdsaKey2Offset = 1632;
+  parameter int RotCreatorAuthStateEcdsaKey2Offset = 1640;
   parameter int RotCreatorAuthStateEcdsaKey2Size = 4;
-  parameter int RotCreatorAuthStateEcdsaKey3Offset = 1636;
+  parameter int RotCreatorAuthStateEcdsaKey3Offset = 1644;
   parameter int RotCreatorAuthStateEcdsaKey3Size = 4;
-  parameter int RotCreatorAuthStateSpxKey0Offset = 1640;
+  parameter int RotCreatorAuthStateSpxKey0Offset = 1648;
   parameter int RotCreatorAuthStateSpxKey0Size = 4;
-  parameter int RotCreatorAuthStateSpxKey1Offset = 1644;
+  parameter int RotCreatorAuthStateSpxKey1Offset = 1652;
   parameter int RotCreatorAuthStateSpxKey1Size = 4;
-  parameter int RotCreatorAuthStateSpxKey2Offset = 1648;
+  parameter int RotCreatorAuthStateSpxKey2Offset = 1656;
   parameter int RotCreatorAuthStateSpxKey2Size = 4;
-  parameter int RotCreatorAuthStateSpxKey3Offset = 1652;
+  parameter int RotCreatorAuthStateSpxKey3Offset = 1660;
   parameter int RotCreatorAuthStateSpxKey3Size = 4;
-  parameter int RotCreatorAuthStateDigestOffset = 1656;
-  parameter int RotCreatorAuthStateDigestSize = 8;
   parameter int HwCfg0Offset = 1664;
   parameter int HwCfg0Size = 72;
   parameter int DeviceIdOffset = 1664;
@@ -295,7 +293,7 @@ package otp_ctrl_reg_pkg;
   parameter int CoreAw = 13;
 
   // Number of registers for every interface
-  parameter int NumRegsCore = 61;
+  parameter int NumRegsCore = 59;
 
   // Alert indices
   typedef enum int {
@@ -554,10 +552,6 @@ package otp_ctrl_reg_pkg;
 
   typedef struct packed {
     logic [31:0] d;
-  } otp_ctrl_hw2reg_rot_creator_auth_state_digest_mreg_t;
-
-  typedef struct packed {
-    logic [31:0] d;
   } otp_ctrl_hw2reg_hw_cfg0_digest_mreg_t;
 
   typedef struct packed {
@@ -607,19 +601,17 @@ package otp_ctrl_reg_pkg;
 
   // HW -> register type for core interface
   typedef struct packed {
-    otp_ctrl_hw2reg_intr_state_reg_t intr_state; // [836:833]
-    otp_ctrl_hw2reg_status_reg_t status; // [832:823]
-    otp_ctrl_hw2reg_partition_status_0_reg_t partition_status_0; // [822:811]
-    otp_ctrl_hw2reg_err_code_mreg_t [13:0] err_code; // [810:769]
-    otp_ctrl_hw2reg_direct_access_regwen_reg_t direct_access_regwen; // [768:768]
-    otp_ctrl_hw2reg_direct_access_rdata_mreg_t [1:0] direct_access_rdata; // [767:704]
-    otp_ctrl_hw2reg_vendor_test_digest_mreg_t [1:0] vendor_test_digest; // [703:640]
-    otp_ctrl_hw2reg_creator_sw_cfg_digest_mreg_t [1:0] creator_sw_cfg_digest; // [639:576]
-    otp_ctrl_hw2reg_owner_sw_cfg_digest_mreg_t [1:0] owner_sw_cfg_digest; // [575:512]
+    otp_ctrl_hw2reg_intr_state_reg_t intr_state; // [772:769]
+    otp_ctrl_hw2reg_status_reg_t status; // [768:759]
+    otp_ctrl_hw2reg_partition_status_0_reg_t partition_status_0; // [758:747]
+    otp_ctrl_hw2reg_err_code_mreg_t [13:0] err_code; // [746:705]
+    otp_ctrl_hw2reg_direct_access_regwen_reg_t direct_access_regwen; // [704:704]
+    otp_ctrl_hw2reg_direct_access_rdata_mreg_t [1:0] direct_access_rdata; // [703:640]
+    otp_ctrl_hw2reg_vendor_test_digest_mreg_t [1:0] vendor_test_digest; // [639:576]
+    otp_ctrl_hw2reg_creator_sw_cfg_digest_mreg_t [1:0] creator_sw_cfg_digest; // [575:512]
+    otp_ctrl_hw2reg_owner_sw_cfg_digest_mreg_t [1:0] owner_sw_cfg_digest; // [511:448]
     otp_ctrl_hw2reg_rot_creator_auth_codesign_digest_mreg_t [1:0]
-        rot_creator_auth_codesign_digest; // [511:448]
-    otp_ctrl_hw2reg_rot_creator_auth_state_digest_mreg_t [1:0]
-        rot_creator_auth_state_digest; // [447:384]
+        rot_creator_auth_codesign_digest; // [447:384]
     otp_ctrl_hw2reg_hw_cfg0_digest_mreg_t [1:0] hw_cfg0_digest; // [383:320]
     otp_ctrl_hw2reg_hw_cfg1_digest_mreg_t [1:0] hw_cfg1_digest; // [319:256]
     otp_ctrl_hw2reg_secret0_digest_mreg_t [1:0] secret0_digest; // [255:192]
@@ -676,20 +668,18 @@ package otp_ctrl_reg_pkg;
   parameter logic [CoreAw-1:0] OTP_CTRL_OWNER_SW_CFG_DIGEST_1_OFFSET = 13'h b0;
   parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_OFFSET = 13'h b4;
   parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_OFFSET = 13'h b8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_OFFSET = 13'h bc;
-  parameter logic [CoreAw-1:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_OFFSET = 13'h c0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_0_OFFSET = 13'h c4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_1_OFFSET = 13'h c8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_0_OFFSET = 13'h cc;
-  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_1_OFFSET = 13'h d0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_0_OFFSET = 13'h d4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_1_OFFSET = 13'h d8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_0_OFFSET = 13'h dc;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_1_OFFSET = 13'h e0;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_0_OFFSET = 13'h e4;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_1_OFFSET = 13'h e8;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_0_OFFSET = 13'h ec;
-  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_1_OFFSET = 13'h f0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_0_OFFSET = 13'h bc;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG0_DIGEST_1_OFFSET = 13'h c0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_0_OFFSET = 13'h c4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_HW_CFG1_DIGEST_1_OFFSET = 13'h c8;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_0_OFFSET = 13'h cc;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET0_DIGEST_1_OFFSET = 13'h d0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_0_OFFSET = 13'h d4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET1_DIGEST_1_OFFSET = 13'h d8;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_0_OFFSET = 13'h dc;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET2_DIGEST_1_OFFSET = 13'h e0;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_0_OFFSET = 13'h e4;
+  parameter logic [CoreAw-1:0] OTP_CTRL_SECRET3_DIGEST_1_OFFSET = 13'h e8;
 
   // Reset values for hwext registers and their fields for core interface
   parameter logic [1:0] OTP_CTRL_INTR_TEST_RESVAL = 2'h 0;
@@ -788,14 +778,6 @@ package otp_ctrl_reg_pkg;
   parameter logic [31:0]
       OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_RESVAL =
       32'h 0;
-  parameter logic [31:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_RESVAL = 32'h 0;
-  parameter logic [31:0]
-      OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_ROT_CREATOR_AUTH_STATE_DIGEST_0_RESVAL =
-      32'h 0;
-  parameter logic [31:0] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_RESVAL = 32'h 0;
-  parameter logic [31:0]
-      OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_ROT_CREATOR_AUTH_STATE_DIGEST_1_RESVAL =
-      32'h 0;
   parameter logic [31:0] OTP_CTRL_HW_CFG0_DIGEST_0_RESVAL = 32'h 0;
   parameter logic [31:0] OTP_CTRL_HW_CFG0_DIGEST_0_HW_CFG0_DIGEST_0_RESVAL = 32'h 0;
   parameter logic [31:0] OTP_CTRL_HW_CFG0_DIGEST_1_RESVAL = 32'h 0;
@@ -875,8 +857,6 @@ package otp_ctrl_reg_pkg;
     OTP_CTRL_OWNER_SW_CFG_DIGEST_1,
     OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0,
     OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1,
-    OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0,
-    OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1,
     OTP_CTRL_HW_CFG0_DIGEST_0,
     OTP_CTRL_HW_CFG0_DIGEST_1,
     OTP_CTRL_HW_CFG1_DIGEST_0,
@@ -892,7 +872,7 @@ package otp_ctrl_reg_pkg;
   } otp_ctrl_core_id_e;
 
   // Register width information to check illegal writes for core interface
-  parameter logic [3:0] OTP_CTRL_CORE_PERMIT [61] = '{
+  parameter logic [3:0] OTP_CTRL_CORE_PERMIT [59] = '{
     4'b 0001, // index[ 0] OTP_CTRL_INTR_STATE
     4'b 0001, // index[ 1] OTP_CTRL_INTR_ENABLE
     4'b 0001, // index[ 2] OTP_CTRL_INTR_TEST
@@ -940,20 +920,18 @@ package otp_ctrl_reg_pkg;
     4'b 1111, // index[44] OTP_CTRL_OWNER_SW_CFG_DIGEST_1
     4'b 1111, // index[45] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0
     4'b 1111, // index[46] OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1
-    4'b 1111, // index[47] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0
-    4'b 1111, // index[48] OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1
-    4'b 1111, // index[49] OTP_CTRL_HW_CFG0_DIGEST_0
-    4'b 1111, // index[50] OTP_CTRL_HW_CFG0_DIGEST_1
-    4'b 1111, // index[51] OTP_CTRL_HW_CFG1_DIGEST_0
-    4'b 1111, // index[52] OTP_CTRL_HW_CFG1_DIGEST_1
-    4'b 1111, // index[53] OTP_CTRL_SECRET0_DIGEST_0
-    4'b 1111, // index[54] OTP_CTRL_SECRET0_DIGEST_1
-    4'b 1111, // index[55] OTP_CTRL_SECRET1_DIGEST_0
-    4'b 1111, // index[56] OTP_CTRL_SECRET1_DIGEST_1
-    4'b 1111, // index[57] OTP_CTRL_SECRET2_DIGEST_0
-    4'b 1111, // index[58] OTP_CTRL_SECRET2_DIGEST_1
-    4'b 1111, // index[59] OTP_CTRL_SECRET3_DIGEST_0
-    4'b 1111  // index[60] OTP_CTRL_SECRET3_DIGEST_1
+    4'b 1111, // index[47] OTP_CTRL_HW_CFG0_DIGEST_0
+    4'b 1111, // index[48] OTP_CTRL_HW_CFG0_DIGEST_1
+    4'b 1111, // index[49] OTP_CTRL_HW_CFG1_DIGEST_0
+    4'b 1111, // index[50] OTP_CTRL_HW_CFG1_DIGEST_1
+    4'b 1111, // index[51] OTP_CTRL_SECRET0_DIGEST_0
+    4'b 1111, // index[52] OTP_CTRL_SECRET0_DIGEST_1
+    4'b 1111, // index[53] OTP_CTRL_SECRET1_DIGEST_0
+    4'b 1111, // index[54] OTP_CTRL_SECRET1_DIGEST_1
+    4'b 1111, // index[55] OTP_CTRL_SECRET2_DIGEST_0
+    4'b 1111, // index[56] OTP_CTRL_SECRET2_DIGEST_1
+    4'b 1111, // index[57] OTP_CTRL_SECRET3_DIGEST_0
+    4'b 1111  // index[58] OTP_CTRL_SECRET3_DIGEST_1
   };
 
 endpackage

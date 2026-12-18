@@ -270,10 +270,6 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
       `DV_CHECK_STD_RANDOMIZE_FATAL(wdata);
       dai_wr(RotCreatorAuthCodesignDigestOffset, wdata[TL_DW-1:0], wdata[TL_DW*2-1:TL_DW]);
     end
-    if (wr_digest[RotCreatorAuthStateIdx]) begin
-      `DV_CHECK_STD_RANDOMIZE_FATAL(wdata);
-      dai_wr(RotCreatorAuthStateDigestOffset, wdata[TL_DW-1:0], wdata[TL_DW*2-1:TL_DW]);
-    end
   endtask
 
   virtual task write_sw_rd_locks(bit [NumPartUnbuf-1:0] do_rd_lock= $urandom());
@@ -301,8 +297,6 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
     csr_rd(.ptr(ral.owner_sw_cfg_digest[1]), .value(val));
     csr_rd(.ptr(ral.rot_creator_auth_codesign_digest[0]), .value(val));
     csr_rd(.ptr(ral.rot_creator_auth_codesign_digest[1]), .value(val));
-    csr_rd(.ptr(ral.rot_creator_auth_state_digest[0]), .value(val));
-    csr_rd(.ptr(ral.rot_creator_auth_state_digest[1]), .value(val));
     csr_rd(.ptr(ral.hw_cfg0_digest[0]), .value(val));
     csr_rd(.ptr(ral.hw_cfg0_digest[1]), .value(val));
     csr_rd(.ptr(ral.hw_cfg1_digest[0]), .value(val));

@@ -1233,7 +1233,6 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
       "creator_sw_cfg_digest_0", "creator_sw_cfg_digest_1",
       "owner_sw_cfg_digest_0", "owner_sw_cfg_digest_1",
       "rot_creator_auth_codesign_digest_0", "rot_creator_auth_codesign_digest_1",
-      "rot_creator_auth_state_digest_0", "rot_creator_auth_state_digest_1",
       "hw_cfg0_digest_0", "hw_cfg0_digest_1",
       "hw_cfg1_digest_0", "hw_cfg1_digest_1",
       "secret0_digest_0", "secret0_digest_1",
@@ -1430,13 +1429,6 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
           .kind(UVM_PREDICT_DIRECT)));
     void'(ral.rot_creator_auth_codesign_digest[1].predict(
           .value(otp_a[PART_OTP_DIGEST_ADDRS[RotCreatorAuthCodesignIdx] + 1]),
-          .kind(UVM_PREDICT_DIRECT)));
-
-    void'(ral.rot_creator_auth_state_digest[0].predict(
-          .value(otp_a[PART_OTP_DIGEST_ADDRS[RotCreatorAuthStateIdx]]),
-          .kind(UVM_PREDICT_DIRECT)));
-    void'(ral.rot_creator_auth_state_digest[1].predict(
-          .value(otp_a[PART_OTP_DIGEST_ADDRS[RotCreatorAuthStateIdx] + 1]),
           .kind(UVM_PREDICT_DIRECT)));
 
     void'(ral.hw_cfg0_digest[0].predict(
@@ -1723,10 +1715,6 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
       RotCreatorAuthCodesignIdx: begin
         digest = {`gmv(ral.rot_creator_auth_codesign_digest[1]),
                   `gmv(ral.rot_creator_auth_codesign_digest[0])};
-      end
-      RotCreatorAuthStateIdx: begin
-        digest = {`gmv(ral.rot_creator_auth_state_digest[1]),
-                  `gmv(ral.rot_creator_auth_state_digest[0])};
       end
       HwCfg0Idx: begin
         digest = {`gmv(ral.hw_cfg0_digest[1]),

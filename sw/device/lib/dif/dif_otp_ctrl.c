@@ -572,7 +572,7 @@ static const partition_info_t kPartitions[] = {
         .len = OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE,
         .align_mask = 0x3,
         .is_software = true,
-        .has_digest = true,
+        .has_digest = false,
         .is_lifecycle = false,
         .is_zeroizable = false},
 #elif defined(OPENTITAN_IS_DARJEELING)
@@ -959,10 +959,6 @@ static bool get_digest_regs(dif_otp_ctrl_partition_t partition, ptrdiff_t *reg0,
     case kDifOtpCtrlPartitionRotCreatorAuthCodesign:
       *reg0 = OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_REG_OFFSET;
       *reg1 = OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_REG_OFFSET;
-      break;
-    case kDifOtpCtrlPartitionRotCreatorAuthState:
-      *reg0 = OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_REG_OFFSET;
-      *reg1 = OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_REG_OFFSET;
       break;
 #elif defined(OPENTITAN_IS_DARJEELING)
     case kDifOtpCtrlPartitionRotCreatorAuth:

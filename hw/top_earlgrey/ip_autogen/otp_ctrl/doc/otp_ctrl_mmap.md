@@ -7,7 +7,7 @@ It has been generated with ./util/topgen.py -t hw/top_earlgrey/data/top_earlgrey
 |:-------:|:-------------------------:|:----------:|:------------:|:----------------:|:---------------------------------------------------------------------------:|:--------------:|:----------:|
 |    0    |        VENDOR_TEST        |     64     |      no      |      32bit       |                                   SCRATCH                                   |     0x000      |     56     |
 |         |                           |            |              |      64bit       |               [VENDOR_TEST_DIGEST](#Reg_vendor_test_digest_0)               |     0x038      |     8      |
-|    1    |      CREATOR_SW_CFG       |    408     |      no      |      32bit       |                           CREATOR_SW_CFG_AST_CFG                            |     0x040      |    216     |
+|    1    |      CREATOR_SW_CFG       |    416     |      no      |      32bit       |                           CREATOR_SW_CFG_AST_CFG                            |     0x040      |    216     |
 |         |                           |            |              |      32bit       |                         CREATOR_SW_CFG_AST_INIT_EN                          |     0x118      |     4      |
 |         |                           |            |              |      32bit       |                         CREATOR_SW_CFG_ROM_EXT_SKU                          |     0x11C      |     4      |
 |         |                           |            |              |      32bit       |                       CREATOR_SW_CFG_SIGVERIFY_SPX_EN                       |     0x120      |     4      |
@@ -40,67 +40,66 @@ It has been generated with ./util/topgen.py -t hw/top_earlgrey/data/top_earlgrey
 |         |                           |            |              |      32bit       |                CREATOR_SW_CFG_IMMUTABLE_ROM_EXT_START_OFFSET                |     0x18C      |     4      |
 |         |                           |            |              |      32bit       |                   CREATOR_SW_CFG_IMMUTABLE_ROM_EXT_LENGTH                   |     0x190      |     4      |
 |         |                           |            |              |      32bit       |                CREATOR_SW_CFG_IMMUTABLE_ROM_EXT_SHA384_HASH                 |     0x194      |     48     |
-|         |                           |            |              |      64bit       |            [CREATOR_SW_CFG_DIGEST](#Reg_creator_sw_cfg_digest_0)            |     0x1D0      |     8      |
-|    2    |       OWNER_SW_CFG        |    680     |      no      |      32bit       |                      OWNER_SW_CFG_ROM_ERROR_REPORTING                       |     0x1D8      |     4      |
-|         |                           |            |              |      32bit       |                       OWNER_SW_CFG_ROM_BOOTSTRAP_DIS                        |     0x1DC      |     4      |
-|         |                           |            |              |      32bit       |                       OWNER_SW_CFG_ROM_ALERT_CLASS_EN                       |     0x1E0      |     4      |
-|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_ALERT_ESCALATION                      |     0x1E4      |     4      |
-|         |                           |            |              |      32bit       |                    OWNER_SW_CFG_ROM_ALERT_CLASSIFICATION                    |     0x1E8      |    320     |
-|         |                           |            |              |      32bit       |                 OWNER_SW_CFG_ROM_LOCAL_ALERT_CLASSIFICATION                 |     0x328      |     64     |
-|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_ALERT_ACCUM_THRESH                     |     0x368      |     16     |
-|         |                           |            |              |      32bit       |                    OWNER_SW_CFG_ROM_ALERT_TIMEOUT_CYCLES                    |     0x378      |     16     |
-|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_ALERT_PHASE_CYCLES                     |     0x388      |     64     |
-|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD                      |     0x3C8      |     4      |
-|         |                           |            |              |      32bit       |                   OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD_END                    |     0x3CC      |     4      |
-|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_ALERT_DIGEST_DEV                      |     0x3D0      |     4      |
-|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_ALERT_DIGEST_RMA                      |     0x3D4      |     4      |
-|         |                           |            |              |      32bit       |               OWNER_SW_CFG_ROM_WATCHDOG_BITE_THRESHOLD_CYCLES               |     0x3D8      |     4      |
-|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_KEYMGR_OTP_MEAS_EN                     |     0x3DC      |     4      |
-|         |                           |            |              |      32bit       |                OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION                 |     0x3E0      |     4      |
-|         |                           |            |              |      32bit       |             OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN             |     0x3E4      |     4      |
-|         |                           |            |              |      32bit       |                OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN                |     0x3E8      |     4      |
-|         |                           |            |              |      32bit       |                          OWNER_SW_CFG_MANUF_STATE                           |     0x3EC      |     4      |
-|         |                           |            |              |      32bit       |                       OWNER_SW_CFG_ROM_RSTMGR_INFO_EN                       |     0x3F0      |     4      |
-|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_EXT_BOOTSTRAP_EN                      |     0x3F4      |     4      |
-|         |                           |            |              |      32bit       |                   OWNER_SW_CFG_ROM_SENSOR_CTRL_ALERT_CFG                    |     0x3F8      |     12     |
-|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_SRAM_READBACK_EN                      |     0x404      |     4      |
-|         |                           |            |              |      32bit       |                  OWNER_SW_CFG_ROM_PRESERVE_RESET_REASON_EN                  |     0x408      |     4      |
-|         |                           |            |              |      32bit       |                  OWNER_SW_CFG_ROM_RESET_REASON_CHECK_VALUE                  |     0x40C      |     4      |
-|         |                           |            |              |      32bit       |                         OWNER_SW_CFG_ROM_BANNER_EN                          |     0x410      |     4      |
-|         |                           |            |              |      32bit       |                   OWNER_SW_CFG_ROM_NVM_ECC_EXC_HANDLER_EN                   |     0x414      |     4      |
-|         |                           |            |              |      32bit       |                            OWNER_SW_CFG_RESERVED                            |     0x418      |     84     |
-|         |                           |            |              |      64bit       |              [OWNER_SW_CFG_DIGEST](#Reg_owner_sw_cfg_digest_0)              |     0x478      |     8      |
-|    3    | ROT_CREATOR_AUTH_CODESIGN |    472     |      no      |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE0                  |     0x480      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY0                     |     0x484      |     64     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE1                  |     0x4C4      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY1                     |     0x4C8      |     64     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE2                  |     0x508      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY2                     |     0x50C      |     64     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE3                  |     0x54C      |     4      |
-|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY3                     |     0x550      |     64     |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE0                   |     0x590      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0                      |     0x594      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG0                  |     0x5B4      |     4      |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE1                   |     0x5B8      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1                      |     0x5BC      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG1                  |     0x5DC      |     4      |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE2                   |     0x5E0      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2                      |     0x5E4      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG2                  |     0x604      |     4      |
-|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE3                   |     0x608      |     4      |
-|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3                      |     0x60C      |     32     |
-|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG3                  |     0x62C      |     4      |
-|         |                           |            |              |      32bit       |                ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH                |     0x630      |     32     |
-|         |                           |            |              |      64bit       | [ROT_CREATOR_AUTH_CODESIGN_DIGEST](#Reg_rot_creator_auth_codesign_digest_0) |     0x650      |     8      |
-|    4    |  ROT_CREATOR_AUTH_STATE   |     40     |      no      |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY0                      |     0x658      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY1                      |     0x65C      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY2                      |     0x660      |     4      |
-|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY3                      |     0x664      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY0                       |     0x668      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY1                       |     0x66C      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY2                       |     0x670      |     4      |
-|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY3                       |     0x674      |     4      |
-|         |                           |            |              |      64bit       |    [ROT_CREATOR_AUTH_STATE_DIGEST](#Reg_rot_creator_auth_state_digest_0)    |     0x678      |     8      |
+|         |                           |            |              |      64bit       |            [CREATOR_SW_CFG_DIGEST](#Reg_creator_sw_cfg_digest_0)            |     0x1D8      |     8      |
+|    2    |       OWNER_SW_CFG        |    680     |      no      |      32bit       |                      OWNER_SW_CFG_ROM_ERROR_REPORTING                       |     0x1E0      |     4      |
+|         |                           |            |              |      32bit       |                       OWNER_SW_CFG_ROM_BOOTSTRAP_DIS                        |     0x1E4      |     4      |
+|         |                           |            |              |      32bit       |                       OWNER_SW_CFG_ROM_ALERT_CLASS_EN                       |     0x1E8      |     4      |
+|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_ALERT_ESCALATION                      |     0x1EC      |     4      |
+|         |                           |            |              |      32bit       |                    OWNER_SW_CFG_ROM_ALERT_CLASSIFICATION                    |     0x1F0      |    320     |
+|         |                           |            |              |      32bit       |                 OWNER_SW_CFG_ROM_LOCAL_ALERT_CLASSIFICATION                 |     0x330      |     64     |
+|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_ALERT_ACCUM_THRESH                     |     0x370      |     16     |
+|         |                           |            |              |      32bit       |                    OWNER_SW_CFG_ROM_ALERT_TIMEOUT_CYCLES                    |     0x380      |     16     |
+|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_ALERT_PHASE_CYCLES                     |     0x390      |     64     |
+|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD                      |     0x3D0      |     4      |
+|         |                           |            |              |      32bit       |                   OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD_END                    |     0x3D4      |     4      |
+|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_ALERT_DIGEST_DEV                      |     0x3D8      |     4      |
+|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_ALERT_DIGEST_RMA                      |     0x3DC      |     4      |
+|         |                           |            |              |      32bit       |               OWNER_SW_CFG_ROM_WATCHDOG_BITE_THRESHOLD_CYCLES               |     0x3E0      |     4      |
+|         |                           |            |              |      32bit       |                     OWNER_SW_CFG_ROM_KEYMGR_OTP_MEAS_EN                     |     0x3E4      |     4      |
+|         |                           |            |              |      32bit       |                OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION                 |     0x3E8      |     4      |
+|         |                           |            |              |      32bit       |             OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN             |     0x3EC      |     4      |
+|         |                           |            |              |      32bit       |                OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN                |     0x3F0      |     4      |
+|         |                           |            |              |      32bit       |                          OWNER_SW_CFG_MANUF_STATE                           |     0x3F4      |     4      |
+|         |                           |            |              |      32bit       |                       OWNER_SW_CFG_ROM_RSTMGR_INFO_EN                       |     0x3F8      |     4      |
+|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_EXT_BOOTSTRAP_EN                      |     0x3FC      |     4      |
+|         |                           |            |              |      32bit       |                   OWNER_SW_CFG_ROM_SENSOR_CTRL_ALERT_CFG                    |     0x400      |     12     |
+|         |                           |            |              |      32bit       |                      OWNER_SW_CFG_ROM_SRAM_READBACK_EN                      |     0x40C      |     4      |
+|         |                           |            |              |      32bit       |                  OWNER_SW_CFG_ROM_PRESERVE_RESET_REASON_EN                  |     0x410      |     4      |
+|         |                           |            |              |      32bit       |                  OWNER_SW_CFG_ROM_RESET_REASON_CHECK_VALUE                  |     0x414      |     4      |
+|         |                           |            |              |      32bit       |                         OWNER_SW_CFG_ROM_BANNER_EN                          |     0x418      |     4      |
+|         |                           |            |              |      32bit       |                   OWNER_SW_CFG_ROM_NVM_ECC_EXC_HANDLER_EN                   |     0x41C      |     4      |
+|         |                           |            |              |      32bit       |                            OWNER_SW_CFG_RESERVED                            |     0x420      |     84     |
+|         |                           |            |              |      64bit       |              [OWNER_SW_CFG_DIGEST](#Reg_owner_sw_cfg_digest_0)              |     0x480      |     8      |
+|    3    | ROT_CREATOR_AUTH_CODESIGN |    472     |      no      |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE0                  |     0x488      |     4      |
+|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY0                     |     0x48C      |     64     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE1                  |     0x4CC      |     4      |
+|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY1                     |     0x4D0      |     64     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE2                  |     0x510      |     4      |
+|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY2                     |     0x514      |     64     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE3                  |     0x554      |     4      |
+|         |                           |            |              |      32bit       |                    ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY3                     |     0x558      |     64     |
+|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE0                   |     0x598      |     4      |
+|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0                      |     0x59C      |     32     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG0                  |     0x5BC      |     4      |
+|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE1                   |     0x5C0      |     4      |
+|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1                      |     0x5C4      |     32     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG1                  |     0x5E4      |     4      |
+|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE2                   |     0x5E8      |     4      |
+|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2                      |     0x5EC      |     32     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG2                  |     0x60C      |     4      |
+|         |                           |            |              |      32bit       |                   ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE3                   |     0x610      |     4      |
+|         |                           |            |              |      32bit       |                     ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3                      |     0x614      |     32     |
+|         |                           |            |              |      32bit       |                  ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG3                  |     0x634      |     4      |
+|         |                           |            |              |      32bit       |                ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH                |     0x638      |     32     |
+|         |                           |            |              |      64bit       | [ROT_CREATOR_AUTH_CODESIGN_DIGEST](#Reg_rot_creator_auth_codesign_digest_0) |     0x658      |     8      |
+|    4    |  ROT_CREATOR_AUTH_STATE   |     32     |      no      |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY0                      |     0x660      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY1                      |     0x664      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY2                      |     0x668      |     4      |
+|         |                           |            |              |      32bit       |                      ROT_CREATOR_AUTH_STATE_ECDSA_KEY3                      |     0x66C      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY0                       |     0x670      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY1                       |     0x674      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY2                       |     0x678      |     4      |
+|         |                           |            |              |      32bit       |                       ROT_CREATOR_AUTH_STATE_SPX_KEY3                       |     0x67C      |     4      |
 |    5    |          HW_CFG0          |     72     |      no      |      32bit       |                                  DEVICE_ID                                  |     0x680      |     32     |
 |         |                           |            |              |      32bit       |                                 MANUF_STATE                                 |     0x6A0      |     32     |
 |         |                           |            |              |      64bit       |                   [HW_CFG0_DIGEST](#Reg_hw_cfg0_digest_0)                   |     0x6C0      |     8      |
