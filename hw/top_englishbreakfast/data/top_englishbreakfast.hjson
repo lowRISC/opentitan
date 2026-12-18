@@ -335,6 +335,7 @@
       clock_group: "secure",
       reset_connections: {
         rst_ast_tlul_ni: "lc_io_div4",
+        rst_ast_tlul_shadowed_ni: "lc_io_div4",
         rst_ast_adc_ni: "sys_aon",
         rst_ast_alert_ni: "lc_io_div4",
         rst_ast_es_ni: "sys",
