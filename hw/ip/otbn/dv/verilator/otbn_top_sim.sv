@@ -67,7 +67,7 @@ module otbn_top_sim (
   assign keymgr_key.key[1] = sideload_key_shares[1];
   assign keymgr_key.valid  = 1'b1;
 
-  logic secure_wipe_running;
+  logic secure_wipe_running, secure_wipe_done;
   logic wfi_pending;
   logic wfi_pending_q;
 
@@ -80,9 +80,9 @@ module otbn_top_sim (
     .rst_ni                      ( IO_RST_N                   ),
 
     .start_i                     ( otbn_start_r               ),
-    .done_o                      ( otbn_done                  ),
     .locking_o                   (                            ),
     .secure_wipe_running_o       ( secure_wipe_running        ),
+    .secure_wipe_done_o          ( secure_wipe_done           ),
 
     .err_bits_o                  ( core_err_bits              ),
     .recoverable_err_o           (                            ),
@@ -230,8 +230,19 @@ module otbn_top_sim (
     end
   end
 
+  // The operation is done the cycle after a secure wipe completes, except for the initial one.
+  logic secure_wipe_done_q;
+  always_ff @(posedge IO_CLK, negedge IO_RST_N) begin
+    if (!IO_RST_N) begin
+      secure_wipe_done_q <= 1'b0;
+    end else begin
+      secure_wipe_done_q <= secure_wipe_done;
+    end
+  end
+  assign otbn_done = secure_wipe_done_q & init_sec_wipe_done_q;
+
   // Pulse otbn_start for 1 cycle after the initial secure wipe is done.
-  // Flop `done_o` from otbn_core to match up with model done signal.
+  // Flop `otbn_done` to match up with model done signal.
   always @(posedge IO_CLK or negedge IO_RST_N) begin
     if (!IO_RST_N) begin
       otbn_start       <= 1'b0;

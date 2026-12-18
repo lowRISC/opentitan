@@ -138,11 +138,10 @@ module otbn
   `ASSERT_INIT(ImemSizePowerOfTwo, 2 ** ImemAddrWidth == ImemSizeByte)
   `ASSERT_INIT(DmemSizePowerOfTwo, 2 ** DmemAddrWidth == DmemSizeByte)
 
-  logic start_d, start_q;
-  logic busy_execute_d, busy_execute_q;
+  logic start;
   logic wfi_pending;
-  logic wfi_resume_d, wfi_resume_q;
-  logic intr_done, done_core, locking;
+  logic wfi_resume;
+  logic intr_done, exec_done, locking;
   logic busy_secure_wipe;
   logic illegal_bus_access_d, illegal_bus_access_q;
   logic missed_gnt_error_d, missed_gnt_error_q;
@@ -185,23 +184,8 @@ module otbn
   // running. Other registers can only be updated when OTBN is in the Idle state (which also implies
   // we are not locked). In addition, OTBN may not be gated when it is paused so a RESUME command
   // can be properly detected.
-  logic is_not_running_d, is_not_running_q;
+  logic idle;
   logic otbn_dmem_scramble_key_req_busy, otbn_imem_scramble_key_req_busy;
-
-  assign is_not_running_d = ~|{busy_execute_d,
-                               wfi_pending,
-                               otbn_dmem_scramble_key_req_busy,
-                               otbn_imem_scramble_key_req_busy,
-                               busy_secure_wipe};
-
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if(!rst_ni) begin
-      // OTBN starts busy, performing the initial secure wipe.
-      is_not_running_q  <= 1'b0;
-    end else begin
-      is_not_running_q  <= is_not_running_d;
-    end
-  end
 
   // Inter-module signals ======================================================
 
@@ -212,7 +196,7 @@ module otbn
   ) u_prim_mubi4_sender (
     .clk_i,
     .rst_ni,
-    .mubi_i(mubi4_bool_to_mubi(is_not_running_q)),
+    .mubi_i(mubi4_bool_to_mubi(idle)),
     .mubi_o(idle_o)
   );
 
@@ -701,8 +685,7 @@ module otbn
 
   // The bus can only access DMEM when OTBN is idle or paused. Otherwise, it is an illegal bus
   // access unless OTBN is locked (OTBN is in a terminal state and the access is blanked).
-  // STATUS still shows the pause in the cycle after a resume.
-  assign dmem_access_core = !(status inside {StatusIdle, StatusPaused}) || wfi_resume_q;
+  assign dmem_access_core = !(status inside {StatusIdle, StatusPaused});
 
   assign dmem_req   = dmem_access_core ? dmem_req_core   : dmem_req_bus;
   assign dmem_write = dmem_access_core ? dmem_write_core : dmem_write_bus;
@@ -840,60 +823,33 @@ module otbn
   assign bus_intg_violation = (imem_bus_intg_violation | dmem_bus_intg_violation |
                                reg_bus_intg_violation);
 
-  // CMD register
-  always_comb begin
-    // start and resume are flopped to avoid long timing paths from the TL fabric into OTBN
-    // internals.
-    start_d       = 1'b0;
-    wfi_resume_d  = 1'b0;
-    dmem_sec_wipe = 1'b0;
-    imem_sec_wipe = 1'b0;
-
-    // Can only start a new command when idle. A command in the cycle that OTBN starts locking is
-    // ignored, as STATUS only becomes LOCKED a cycle later.
-    if (status == StatusIdle) begin
-      if (reg2hw.cmd.qe && !locking) begin
-        unique case (reg2hw.cmd.q)
-          CmdExecute:     start_d       = 1'b1;
-          CmdSecWipeDmem: dmem_sec_wipe = 1'b1;
-          CmdSecWipeImem: imem_sec_wipe = 1'b1;
-          default: ;
-        endcase
-      end
-    end else if (busy_execute_q || status == StatusPaused) begin
-      // OTBN can command a secure wipe of IMEM and DMEM. This occurs when OTBN encounters a fatal
-      // error.
-      if (mems_sec_wipe) begin
-        dmem_sec_wipe = 1'b1;
-        imem_sec_wipe = 1'b1;
-      end
-      // Resume execution once the cmd arrives.
-      if (status == StatusPaused) begin
-        if (reg2hw.cmd.qe && (reg2hw.cmd.q == CmdResume)) begin
-          wfi_resume_d = 1'b1;
-        end
-      end
-    end
-  end
-
-  // Operation control: STATUS register and the operational state of OTBN.
+  // Operation control: CMD register, STATUS register and the operational state of OTBN.
+  // start and resume are registered to avoid long timing paths from the TL fabric into OTBN
+  // internals.
   logic op_ctrl_state_error;
 
   otbn_op_ctrl u_otbn_op_ctrl (
     .clk_i,
     .rst_ni              (rst_n),
 
-    .start_i             (start_d),
-    .dmem_sec_wipe_i     (dmem_sec_wipe),
-    .imem_sec_wipe_i     (imem_sec_wipe),
-    .wfi_resume_i        (wfi_resume_q),
+    .cmd_valid_i         (reg2hw.cmd.qe),
+    .cmd_i               (reg2hw.cmd.q),
+
     .lock_i              (locking),
+    .mems_sec_wipe_i     (mems_sec_wipe),
     .sec_wipe_running_i  (busy_secure_wipe),
     .wfi_pending_i       (wfi_pending),
     .dmem_key_req_busy_i (otbn_dmem_scramble_key_req_busy),
     .imem_key_req_busy_i (otbn_imem_scramble_key_req_busy),
 
+    .start_o             (start),
+    .wfi_resume_o        (wfi_resume),
+    .dmem_sec_wipe_o     (dmem_sec_wipe),
+    .imem_sec_wipe_o     (imem_sec_wipe),
+
     .intr_done_o         (intr_done),
+    .exec_done_o         (exec_done),
+    .idle_o              (idle),
     .status_o            (status),
 
     .state_error_o       (op_ctrl_state_error)
@@ -914,11 +870,9 @@ module otbn
   // interface into the OTBN core.
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      start_q              <= 1'b0;
       illegal_bus_access_q <= 1'b0;
       missed_gnt_error_q   <= 1'b0;
     end else begin
-      start_q              <= start_d;
       illegal_bus_access_q <= illegal_bus_access_d;
       missed_gnt_error_q   <= missed_gnt_error_d;
     end
@@ -928,17 +882,16 @@ module otbn
   assign hw2reg.status.d = status;
   assign hw2reg.status.de = 1'b1;
 
-  // Only certain combinations of the state variable {locking, busy_execute_d,
+  // Only certain combinations of the state variable {locking, start,
   // otbn_dmem_scramble_key_req_busy, otbn_imem_scramble_key_req_busy} are possible.
   //
   // - Once locking is high, we guarantee never to see a new execution or the start of a key
-  //   rotation. (Assertions: NoStartWhenLocked_A, NoCmdStartWhenLocking_A)
+  //   rotation.
 
   `ASSERT(NoStartWhenLocked_A,
-          locking |=> !($rose(busy_execute_d) ||
+          locking |=> !(start ||
                         $rose(otbn_dmem_scramble_key_req_busy) ||
                         $rose(otbn_imem_scramble_key_req_busy)))
-  `ASSERT(NoCmdStartWhenLocking_A, locking |-> !start_d)
 
   // CTRL register
   assign software_errs_fatal_d =
@@ -972,7 +925,7 @@ module otbn
   assign hw2reg.ctrl.urnd_ctrl_enabled.d   = urnd_ctrl_enabled_q;
 
   // ERR_BITS register
-  // The error bits for an OTBN operation get stored on the cycle that done is
+  // The error bits for an OTBN operation get stored on the cycle that exec_done is
   // asserted. Software is expected to read them out before starting the next operation.
 
   assign hw2reg.err_bits.bad_data_addr.d = err_bits_q.bad_data_addr;
@@ -993,9 +946,9 @@ module otbn
   assign hw2reg.err_bits.fatal_software.d = err_bits_q.fatal_software;
   assign hw2reg.err_bits.mai_software_error.d = err_bits_q.mai_error;
 
-  assign err_bits_clear = reg2hw.err_bits.bad_data_addr.qe & is_not_running_q;
+  assign err_bits_clear = reg2hw.err_bits.bad_data_addr.qe & idle;
   assign err_bits_d = err_bits_clear ? '0 : err_bits;
-  assign err_bits_en = err_bits_clear | done_core;
+  assign err_bits_en = err_bits_clear | exec_done;
 
   logic unused_reg2hw_err_bits;
 
@@ -1029,8 +982,8 @@ module otbn
 
   // Latch the recoverable error signal from the core. This will be generated as a pulse some time
   // during the run (and before secure wipe finishes). Collect up this bit, clearing on the start or
-  // end of an operation (start_q / done_core, respectively)
-  assign recoverable_err_d = (recoverable_err_q | core_recoverable_err) & ~(start_q | done_core);
+  // end of an operation (start / exec_done, respectively)
+  assign recoverable_err_d = (recoverable_err_q | core_recoverable_err) & ~(start | exec_done);
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       recoverable_err_q <= '0;
@@ -1061,7 +1014,7 @@ module otbn
   logic        insn_cnt_clear;
   logic        unused_insn_cnt_q;
   assign hw2reg.insn_cnt.d = insn_cnt;
-  assign insn_cnt_clear = reg2hw.insn_cnt.qe & is_not_running_q;
+  assign insn_cnt_clear = reg2hw.insn_cnt.qe & idle;
   // Ignore all write data to insn_cnt. All writes zero the register.
   assign unused_insn_cnt_q = ^reg2hw.insn_cnt.q;
 
@@ -1081,7 +1034,7 @@ module otbn
                                 err_bits.dmem_intg_violation,
                                 err_bits.imem_intg_violation};
 
-  assign alerts[AlertRecov] = (core_recoverable_err | recoverable_err_q) & done_core;
+  assign alerts[AlertRecov] = (core_recoverable_err | recoverable_err_q) & exec_done;
 
   for (genvar i = 0; i < NumAlerts; i++) begin : gen_alert_tx
     prim_alert_sender #(
@@ -1153,21 +1106,6 @@ module otbn
 
   // OTBN Core =================================================================
 
-  always_ff @(posedge clk_i or negedge rst_n) begin
-    if (!rst_n) begin
-      busy_execute_q <= 1'b0;
-      wfi_resume_q   <= 1'b0;
-    end else begin
-      busy_execute_q <= busy_execute_d;
-      wfi_resume_q   <= wfi_resume_d;
-    end
-  end
-  // OTBN is busy executing once started or resumed until it is done or gets paused. The
-  // wfi_pending signal has only effect if we haven't already received the resume command.
-  assign busy_execute_d = wfi_resume_d |
-                          ((busy_execute_q | start_d) &
-                           ~(done_core | (wfi_pending & ~wfi_resume_q)));
-
   otbn_core #(
     .RegFile(RegFile),
     .DmemSizeByte(DmemSizeByte),
@@ -1184,10 +1122,10 @@ module otbn
     .clk_i,
     .rst_ni                      (rst_n),
 
-    .start_i                     (start_q),
-    .done_o                      (done_core),
+    .start_i                     (start),
     .locking_o                   (locking),
     .secure_wipe_running_o       (busy_secure_wipe),
+    .secure_wipe_done_o          (),
 
     .err_bits_o                  (core_err_bits),
     .recoverable_err_o           (core_recoverable_err),
@@ -1218,7 +1156,7 @@ module otbn
 
     .wfi_enabled_i               (wfi_enabled_q),
     .wfi_pending_o               (wfi_pending),
-    .wfi_resume_i                (wfi_resume_q),
+    .wfi_resume_i                (wfi_resume),
 
     .urnd_ctrl_enabled_i         (urnd_ctrl_enabled_q),
 
@@ -1461,9 +1399,6 @@ module otbn
   // While paused OTBN must not report idle, so the clock keeps running to observe CMD.RESUME.
   `ASSERT(WfiPendingNotIdle_A, wfi_pending |-> (idle_o == prim_mubi_pkg::MuBi4False))
 
-  // While paused the DMEM is released to the bus until the resume command arrived.
-  `ASSERT(PausedDmemReleased_A, (status == StatusPaused) && !wfi_resume_q |-> !dmem_access_core)
-
   // The paused status and the core's pending WFI cannot drift apart except when a wipe starts on a
   // WFI instruction.
   `ASSERT(PausedImpliesWfiPending_A, (status == StatusPaused) && !busy_secure_wipe
@@ -1480,7 +1415,8 @@ module otbn
   // while the core is executing or locking, and this assertion ensures that there is no gap
   // between execution and locking (except a valid pause).
   `ASSERT(BusyOrLockingFromStartToDone_A,
-          $rose(start_q) |-> (busy_execute_d | locking | wfi_pending) |-> ##[0:$] $rose(done_core))
+          $rose(start) |-> ((status == StatusBusyExecute) | locking | wfi_pending) |->
+                             ##[0:$] $rose(exec_done))
 
   // Error handling: if we pass an error signal down to the core then we should also be setting an
   // error flag. Note that this uses err_bits, not err_bits_q, because the latter signal only gets

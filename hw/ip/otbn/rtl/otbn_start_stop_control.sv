@@ -53,7 +53,6 @@ module otbn_start_stop_control
   input   logic secure_wipe_req_i,
   output  logic secure_wipe_ack_o,
   output  logic secure_wipe_running_o,
-  output  logic done_o,
 
   output logic       sec_wipe_wdr_o,
   output logic       sec_wipe_wdr_urnd_o,
@@ -445,16 +444,6 @@ module otbn_start_stop_control
     // The controller start pulse is fired when finishing the initial URND reseed.
     ((state_q == OtbnStartStopStateUrndRefresh) & (urnd_reseed_ack_i | skip_reseed_q) &
       mubi4_test_false_strict(wipe_after_urnd_refresh_q));
-
-  assign done_o = ((state_q == OtbnStartStopSecureWipeComplete && init_sec_wipe_done_q) ||
-                   (stop && (state_q == OtbnStartStopStateUrndRefresh) &&
-                    mubi4_test_false_strict(wipe_after_urnd_refresh_q)) ||
-                   // A start that arrives in Halt as the FSM locks is dropped, so end it here.
-                   (start_i && (state_q == OtbnStartStopStateHalt) &&
-                    (state_d == OtbnStartStopStateLocked)) ||
-                   (spurious_urnd_ack_error && !(state_q inside {OtbnStartStopStateHalt,
-                                                                 OtbnStartStopStateLocked}) &&
-                    init_sec_wipe_done_q) || (mubi_err_d && !mubi_err_q));
 
   assign addr_cnt_d = addr_cnt_inc ? (addr_cnt_q + 6'd1) : 6'd0;
 

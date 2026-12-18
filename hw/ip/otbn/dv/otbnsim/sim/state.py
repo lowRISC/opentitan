@@ -509,6 +509,9 @@ class OTBNState:
         # resume if wfi_auto_resume is set.
         do_resume = self._wfi_resume or self.wfi_auto_resume
         if not do_resume:
+            if self._wfi_resume_pending:
+                # STATUS already changes in the cycle before the wfi resumes.
+                self.ext_regs.write('STATUS', Status.BUSY_EXECUTE, True)
             self._wfi_resume = self._wfi_resume_pending
             self._wfi_resume_pending = False
 

@@ -134,8 +134,9 @@ module otbn_idle_checker
   //  - If tracking the start/done registers suggests we should be running, idle should be false
   //    (NotIdleIfRunning_A)
   //
-  //  - If it suggests we should not be running and the STATUS register has a value other than
-  //    LOCKED, idle should be true. (IdleIfNotRunningOrLocked_A)
+  //  - If it suggests we should not be running, OTBN is not paused and neither a secure wipe nor a
+  //    key rotation is busy, idle should be true. This includes LOCKED.
+  //    (IdleIfNotRunningOrPaused_A)
   //
   //  - If the STATUS register has value LOCKED then idle should be false if key rotation is busy
   //    (NotIdleIfLockedAndRotatingKeys_A) and idle should be true if neither key rotation nor
@@ -154,9 +155,9 @@ module otbn_idle_checker
   `ASSERT(NotIdleIfRunning_A,
           running_q |-> ##[0:1] (idle_o_i == prim_mubi_pkg::MuBi4False))
 
-  `ASSERT(IdleIfNotRunningOrLocked_A,
-          !(running_qq || busy_secure_wipe ||
-            status_q_i inside {otbn_pkg::StatusLocked, otbn_pkg::StatusPaused}) |->
+  `ASSERT(IdleIfNotRunningOrPaused_A,
+          !(running_qq || busy_secure_wipe || keys_busy || was_paused_q ||
+            (status_q_i == otbn_pkg::StatusPaused)) |->
           (idle_o_i == prim_mubi_pkg::MuBi4True))
 
   `ASSERT(NotIdleIfLockedAndRotatingKeys_A,
