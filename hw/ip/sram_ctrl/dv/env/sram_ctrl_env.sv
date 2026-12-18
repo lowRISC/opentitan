@@ -41,6 +41,11 @@ class sram_ctrl_env #(parameter int MemDepth = 10) extends cip_base_env #(
       `uvm_fatal(`gfn, "failed to get sram_ctrl_bkdr_util from uvm_config_db")
     end
 
+    // Get the path of the prim_ram_1p instance that holds the memory
+    if (!uvm_config_db#(string)::get(this, "", "sram_ctrl_mem_inst_path", cfg.mem_inst_path)) begin
+      `uvm_fatal(`gfn, "failed to get sram_ctrl_mem_inst_path from uvm_config_db")
+    end
+
     // Get the fault injection interface
     if (!uvm_config_db#(virtual sram_ctrl_fault_if)::get(this, "",
                                                          "fault_vif", cfg.fault_vif)) begin
