@@ -112,7 +112,13 @@ module i3c_cmd_decode
       CmdAttr_RegTransfer:    init_ok_o = init_ok_o & |cmd_reg_o.data_length;
       CmdAttr_ComboTransfer:  init_ok_o = init_ok_o & |cmd_combo_o.data_length;
       // Address Assignment Commands support SETDASA and ENTDAA, but not SETAASA (HCI 8.4.1).
-      CmdAttr_AddrAssignment: init_ok_o = init_ok_o & (cmd_daa_o.cmd inside {ENTDAA, SETDASA});
+      CmdAttr_AddrAssignment: begin
+        init_ok_o = init_ok_o & (cmd_daa_o.cmd inside {ENTDAA, SETDASA});
+        // HCI 8.4.1.2 requires rejection before issuing any SETDASA traffic.
+        if (cmd_daa_o.cmd == SETDASA) begin
+          init_ok_o &= cmd_daa_o.wroc & cmd_daa_o.toc & ~|cmd_daa_o.reserved2;
+        end
+      end
       CmdAttr_InternalCtrl:
         unique case (cmd_intn_o.mipi_cmd)
           MIPICmd_NoOp,
@@ -225,7 +231,14 @@ module i3c_cmd_decode
         end
         if (cmd_attrs_o.is_ccc & tcri_blocked_ccc(cmd_combo_o.cmd)) err_o = 1'b1;
       end
-      CmdAttr_AddrAssignment: begin
+      CmdAttr_AddrAssignment: if (cmd_daa_o.cmd == SETDASA && cmd_daa_o.dev_count == 1) begin
+        // Single Target SETDASA uses one DAT entry for both addresses (HCI 8.4.1.2).
+        // The directed phase writes a single byte, with no TX buffer access.
+        cmd_attrs_o.mode = XferMode_SDR0;
+        cmd_attrs_o.i2c = 1'b0;
+        cmd_attrs_o.rnw = 1'b0;
+        cmd_attrs_o.data_len = 16'd1;
+      end else begin
         cmd_attrs_o.mode = XferMode_SDR0;
         cmd_attrs_o.i2c  = 1'b0;
         cmd_attrs_o.toc  = 1'b0;
