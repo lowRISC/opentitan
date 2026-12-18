@@ -29,27 +29,33 @@ set SETUP_CLOCK_UNCERTAINTY 0.5
 # Files #
 #########
 
-# Directory of the constraint files, unless set before this file. Checked for in this order:
-# - sdc/ below the working directory, so a flow that copies the SDCs into a build directory
-#   stays reproducible
-# - sdc/ in the pwd of this file: `info script` is set if the file is sourced.
-#   Alternatively, the dvsim flow passes the path of this top level sdc through the CONSTRAINT
-#   env var (`read_sdc` does not set `info script`).
-# - Last, the working directory itself.
+# Determine the directory of the constraint files (CHIP_SDC_DIR), unless already set.
+# The first of the directories below which holds earlgrey_asic_config.sdc "wins".
+# Each base directory is tried with sdc/ below it first, then on its own (to support flows
+# that make a flat sdc copy).
+# The base directories are, in this order:
+# - The directory of this file, if it got sourced. `read_sdc` does not set `info script`.
+# - The directory of each file in CONSTRAINT, the Tcl variable of the dvsim CDC and RDC
+#   flows. These flows load the constraints with `read_sdc`.
+# - The working directory.
+# All other scripts are looked up relative to CHIP_SDC_DIR, see earlgrey_asic_config.sdc.
 if {! [info exists CHIP_SDC_DIR]} {
-  set CHIP_SDC_DIR_CANDIDATES [list [file join [pwd] sdc]]
+  set CHIP_SDC_BASES {}
   if {[info script] ne ""} {
-    lappend CHIP_SDC_DIR_CANDIDATES \
-        [file join [file dirname [file normalize [info script]]] sdc]
+    lappend CHIP_SDC_BASES [file dirname [file normalize [info script]]]
   }
   if {[info exists CONSTRAINT]} {
     foreach CHIP_SDC_FILE ${CONSTRAINT} {
-      lappend CHIP_SDC_DIR_CANDIDATES \
-          [file join [file dirname [file normalize ${CHIP_SDC_FILE}]] sdc]
+      lappend CHIP_SDC_BASES [file dirname [file normalize ${CHIP_SDC_FILE}]]
     }
   }
-  lappend CHIP_SDC_DIR_CANDIDATES [pwd]
-  # Go through each candidate directory and check for the config part of the sdc set.
+  lappend CHIP_SDC_BASES [pwd]
+
+  set CHIP_SDC_DIR_CANDIDATES {}
+  # For each BASE_DIR, add BASE_DIR plus BASE_DIR/sdc to candidate lists
+  foreach CHIP_SDC_BASE ${CHIP_SDC_BASES} {
+    lappend CHIP_SDC_DIR_CANDIDATES [file join ${CHIP_SDC_BASE} sdc] ${CHIP_SDC_BASE}
+  }
   foreach CHIP_SDC_DIR_CANDIDATE ${CHIP_SDC_DIR_CANDIDATES} {
     if {[file exists [file join ${CHIP_SDC_DIR_CANDIDATE} earlgrey_asic_config.sdc]]} {
       set CHIP_SDC_DIR [file normalize ${CHIP_SDC_DIR_CANDIDATE}]
