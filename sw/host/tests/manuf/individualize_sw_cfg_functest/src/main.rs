@@ -50,7 +50,7 @@ fn individualize_sw_cfg(opts: &Opts, transport: &TransportWrapper) -> Result<()>
     )?;
     let _ = UartConsole::wait_for(
         &*uart,
-        r"Provisioned and locked ROT_CREATOR_AUTH_STATE OTP partition.",
+        r"Provisioned ROT_CREATOR_AUTH_STATE OTP partition.",
         opts.timeout,
     )?;
 
