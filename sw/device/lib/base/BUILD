@@ -138,6 +138,11 @@ cc_test(
 )
 
 cc_library(
+    name = "cheri",
+    hdrs = ["cheri.h"],
+)
+
+cc_library(
     name = "stdasm",
     hdrs = ["stdasm.h"],
 )

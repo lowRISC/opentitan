@@ -74,8 +74,7 @@ void ottf_illegal_instr_fault_handler(ottf_trapframe_t *exc_info) {
     default:
       // In all other cases, we are in an invalid test state.  Invoke the
       // generic fault handler.
-      ottf_generic_fault_print(exc_info, "Illegal Instruction",
-                               ibex_mcause_read());
+      ottf_generic_fault_print(exc_info, ibex_mcause_read());
       abort();
   }
 }

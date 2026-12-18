@@ -4232,6 +4232,7 @@ opentitan_test(
 opentitan_test(
     name = "rv_timer_smoketest",
     srcs = ["rv_timer_smoketest.c"],
+    cheriot_exec_env = CHERIOT_SMOKETEST_ENVS,
     exec_env = dicts.add(
         EARLGREY_TEST_ENVS,
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
@@ -4861,6 +4862,7 @@ opentitan_test(
 opentitan_test(
     name = "uart_smoketest",
     srcs = ["uart_smoketest.c"],
+    cheriot_exec_env = CHERIOT_SMOKETEST_ENVS,
     exec_env = dicts.add(
         EARLGREY_TEST_ENVS,
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,

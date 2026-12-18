@@ -307,7 +307,87 @@ def opentitan_binary(name, exec_env, kind = None, **kwargs):
 #
 # See exec_env_to_top_map() for constraints on the exec_env for this work.
 
+# Execution environments that automatically get a CHERIoT variant of every
+# `opentitan_test` (see `opentitan_test()`).
+CHERIOT_AUTO_EXEC_ENVS = [
+    "//hw/top_earlgrey:sim_verilator",
+]
+
 def opentitan_test(
+        name,
+        exec_env = {},
+        platform = None,
+        cheriot = True,
+        cheriot_exec_env = None,
+        **kwargs):
+    """Instantiate a test per execution environment, plus a CHERIoT variant.
+
+    See `_opentitan_test_impl()` for the arguments shared with the base test.
+
+    Unless `cheriot = False` or an explicit `platform` is given, this also
+    creates `<name>_cheriot`: the same test built for `CHERIOT_PLATFORM`.
+
+    By default the variant only runs in the environments that are in both
+    `exec_env` and `CHERIOT_AUTO_EXEC_ENVS`. Passing `cheriot_exec_env` gives
+    an explicit environment list instead.
+
+    Every variant is tagged `cheriot`. To run all of them in Verilator:
+      bazel query 'attr(tags, cheriot, attr(tags, verilator, tests(//sw/...)))'
+          | xargs bazel test
+
+    Args:
+      name: The base name of the test.
+      exec_env: Execution environments for the base test.
+      platform: Platform to build the base test for (defaults to RV32).
+      cheriot: Whether to create the CHERIoT variant.
+      cheriot_exec_env: Explicit execution environments for the CHERIoT
+          variant (default: intersection of `exec_env` and
+          `CHERIOT_AUTO_EXEC_ENVS`).
+      **kwargs: Passed through to `_opentitan_test_impl()`.
+    """
+    _opentitan_test_impl(
+        name = name,
+        exec_env = exec_env,
+        platform = platform,
+        **kwargs
+    )
+
+    if not cheriot or platform != None:
+        return
+
+    if cheriot_exec_env == None:
+        cheriot_exec_env = {
+            env: pname
+            for (env, pname) in exec_env.items()
+            if env in CHERIOT_AUTO_EXEC_ENVS
+        }
+    if not cheriot_exec_env:
+        return
+
+    # Drop exec_env parameter blocks (e.g. `fpga = ...`, or custom ones such as
+    # `silicon_owner = ...`) used only by environments the variant does not
+    # run in; otherwise `_opentitan_test_impl()` rejects the custom ones as
+    # unused.
+    all_pnames = [_parameter_name(env, p) for (env, p) in exec_env.items()]
+    used_pnames = [_parameter_name(env, p) for (env, p) in cheriot_exec_env.items()]
+    cheriot_kwargs = {
+        k: v
+        for (k, v) in kwargs.items()
+        if k not in all_pnames or k in used_pnames
+    }
+
+    # Never let the variant inherit CI selection from the base test.
+    cheriot_kwargs.pop("run_in_ci", None)
+
+    _opentitan_test_impl(
+        name = name + "_cheriot",
+        exec_env = cheriot_exec_env,
+        platform = CHERIOT_PLATFORM,
+        extra_tags = ["cheriot"],
+        **cheriot_kwargs
+    )
+
+def _opentitan_test_impl(
         name,
         srcs = [],
         kind = None,
@@ -331,6 +411,7 @@ def opentitan_test(
         qemu = _qemu_params(),
         data = [],
         run_in_ci = None,
+        extra_tags = [],
         **kwargs):
     """Instantiate a test per execution environment.
 
@@ -363,6 +444,7 @@ def opentitan_test(
       verilator: Execution overrides for a verilator-based test.
       qemu: Execution overrides for a QEUM-based test.
       run_in_ci: Override the automatic selection of execution environments to run in CI and run exactly those environments.
+      extra_tags: Tags added to every generated test.
       kwargs: Additional execution overrides identified by the `exec_env` dict.
     """
     test_parameters = {
@@ -428,7 +510,7 @@ def opentitan_test(
         # Modify test parameters to account for global parameters.
         test_args["defines"] = defines + test_args["defines"]
         test_args["data"] = data + test_args["data"]
-        test_args["tags"] = test_args["tags"] + _hacky_tags(env)
+        test_args["tags"] = test_args["tags"] + _hacky_tags(env) + extra_tags
 
         # Encode run_in_ci as a tag.
         if sets.contains(run_in_ci, env):
