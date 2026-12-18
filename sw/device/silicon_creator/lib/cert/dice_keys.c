@@ -2,24 +2,21 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/silicon_creator/lib/cert/dice_keys.h"
+
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/manuf/lib/nvm_info_field.h"
 
 /**
  * Keymgr dpe constant
  */
-// TODO(#30777): Replace the hard-coded slot number
-// Slot Number must match with the ones defined in dice_chain.c!
-// Pre-defined slot id for the attestation / sealing key chain
+// TODO(#30777): Replace the hard-coded slot number.
+// Pre-defined slot id for the sealing key chain.
 enum {
   /**
    * Keymgr DPE default slot for sealing context
    */
   kKeymgrDPESealSlot = 0,
-  /**
-   * Keymgr DPE default slot for attestation context
-   */
-  kKeymgrDPEAttestSlot = 1,
 };
 
 // UDS (Creator) attestation key diversifier constants.
@@ -38,9 +35,7 @@ const sc_keymgr_dpe_diversification_t kUdsKeymgrDiversifier = {
             0x77b248d2,
         },
     .version = 0,
-    // Note: The sel_src_slot has to match the const var
-    // kKeymgrDPEAttestSlot in dice_chain.c
-    .sel_src_slot = kKeymgrDPEAttestSlot,
+    .sel_src_slot = kDiceUdsAttestSlot,
 };
 // CDI_0 (OwnerIntermediate) attestation key diversifier constants.
 const sc_keymgr_dpe_diversification_t kCdi0KeymgrDiversifier = {
@@ -56,9 +51,7 @@ const sc_keymgr_dpe_diversification_t kCdi0KeymgrDiversifier = {
             0xfb8852dc,
         },
     .version = 0,
-    // Note: The sel_src_slot has to match the const var
-    // kKeymgrDPEAttestSlot in dice_chain.c
-    .sel_src_slot = kKeymgrDPEAttestSlot,
+    .sel_src_slot = kDiceCdi0AttestSlot,
 };
 // CDI_1 (Owner) attestation key diversifier constants.
 const sc_keymgr_dpe_diversification_t kCdi1KeymgrDiversifier = {
@@ -74,9 +67,7 @@ const sc_keymgr_dpe_diversification_t kCdi1KeymgrDiversifier = {
             0xbbdefa29,
         },
     .version = 0,
-    // Note: The sel_src_slot has to match the const var
-    // kKeymgrDPEAttestSlot in dice_chain.c
-    .sel_src_slot = kKeymgrDPEAttestSlot,
+    .sel_src_slot = kDiceCdi1AttestSlot,
 };
 
 const sc_keymgr_dpe_ecc_key_t kDiceKeyUds = {
