@@ -454,6 +454,10 @@ module i3c_controller_fsm
                  (cmd_daa.cmd == SETDASA) & (cmd_daa.dev_count == 1);
   wire ccc_header = (ccc_read | setdasa) & cmd_attrs.addr_bcst;
 
+  // A Direct GET retries the directed address inside the same CCC framing
+  // (Basic 4.3.7.2.3, HCI 6.10.1). The decoder enforces at least one retry.
+  wire get_retry = ccc_read & cmd_state.rep_start & trx_arb_i.nack & |cmd_state.retry_cnt;
+
   // Transition to the next state?
   // - most of these states are waiting on the occurrence of an external event that occurs on a
   //   slower timescale than the state transitions of the FSM which operates on the main IP clock.
@@ -608,7 +612,8 @@ module i3c_controller_fsm
       CmdAddr:  state_d = WaitAckb;
 
       // Awaiting Ack/Nack from the Target/Group.
-      WaitAckb: state_d = trx_arb_i.nack ? StopSDR  :
+      WaitAckb: state_d = get_retry ? RepStPriv :
+                        trx_arb_i.nack ? StopSDR  :
                  ccc_read & cmd_state.rep_start ? RxData   :
                         cmd_attrs.is_ccc ? CCC      :
              (cmd_attrs.ddr & !curr_ddr) ? EnterDDR :
@@ -672,7 +677,7 @@ module i3c_controller_fsm
   //   `enable_i` in the following cycle, leaving the FSM in `Inactive`.
   assign inactive_o = &{state_q == Idle, !direct_drive, disable_now};
 
-  // Suspend command processing when a Private SDR transfer is refused (NACK once any retries are
+  // Suspend when a Private SDR, Direct GET or SETDASA address is refused (once retries are
   // exhausted); this also raises the transfer error interrupt (HCI 6.8.4, 6.13).
   // - single-cycle notification, coinciding with command completion: the STOP request has already
   //   been accepted by the transceiver and the error response is posted as usual.
@@ -682,7 +687,8 @@ module i3c_controller_fsm
   wire cmd_priv_sdr = &{(cmd_attrs.attr == CmdAttr_ImmTransfer) |
                         (cmd_attrs.attr == CmdAttr_RegTransfer),
                         !cmd_attrs.is_ccc, !cmd_attrs.ddr, !cmd_attrs.i2c};
-  assign suspending_o = cmd_nack_excess & cmd_priv_sdr;
+  wire directed_ccc = (ccc_read | setdasa) & cmd_state.rep_start;
+  assign suspending_o = cmd_nack_excess & (cmd_priv_sdr | directed_ccc);
 
   // Response to Abort request; this status indication is consulted only in `GState_Aborting`
   // so it needs no further qualification here.
@@ -796,6 +802,7 @@ module i3c_controller_fsm
             // Once we've successfully issued the first I3C Broadcast Address we can transmit
             // faster.
             if (cmd_attrs.addr_bcst & ~trx_arb_i.arb_lost) i3c_first <= 1'b0;
+            if (get_retry) cmd_state.retry_cnt <= cmd_state.retry_cnt - 2'd1;
           end
           // Track changes to the current bus mode.
           EnterDDR: begin
@@ -936,8 +943,9 @@ module i3c_controller_fsm
   //   does not stipulate the time interval before retrying.
   // - the HCI specification permits up to 3 retries on a per-Target basis (section 8.1) for Private
   //   Read/Write transfers.
-  // - we use the same interval timer for both cases, but don't start the timer if we're giving up.
-  assign cmd_nacked_o = &{state_q == WaitAckb, trx_avalid_i, trx_arb_i.nack, |cmd_state.retry_cnt};
+  // - only retries after STOP use the interval timer. In-frame GET retries use Sr directly.
+  assign cmd_nacked_o = &{state_q == WaitAckb, trx_avalid_i, trx_arb_i.nack,
+                          |cmd_state.retry_cnt, !get_retry};
 
   // Report an excess NACK count for an attempted Command transfer.
   assign cmd_nack_excess = &{trans_type == TransType_Cmd, cmd_trans_done, nacked};
@@ -1295,7 +1303,7 @@ module i3c_controller_fsm
       // - responses are optional only for successful write transfers.
       rsp_next.wroc     = cmd_attrs.wroc | cmd_attrs.rnw;
       rsp_next.rnw      = cmd_attrs.rnw;  // Read not Write transfer.
-      rsp_next.rd_nack  = cmd_nack_excess & cmd_priv_sdr & cmd_attrs.rnw;
+      rsp_next.rd_nack  = cmd_nack_excess & (cmd_priv_sdr | ccc_read) & cmd_attrs.rnw;
       rsp_next.tid      = cmd_attrs.tid;  // Transaction ID from the Command Descriptor.
     end
   end

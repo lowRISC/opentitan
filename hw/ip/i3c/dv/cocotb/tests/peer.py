@@ -9,6 +9,22 @@ from cocotbext_i3c.i3c_target import I3CTarget as BaseTarget
 
 
 class I3CTarget(BaseTarget):
+    refuse_getpid_once = False
+
+    async def recv_ccc(self):
+        code, state = await super().recv_ccc()
+        if self.refuse_getpid_once and code == 0x8D and state == I3cState.CCC_DATA:
+            # Consume just the first directed header. The pinned model then
+            # handles the retry, including its normal address and PID checks.
+            self.refuse_getpid_once = False
+            condition = None
+            while not condition:
+                condition = await self.check_start_or_stop()
+            assert condition == I3cState.RS
+            assert await self.recv(8) == (self.address << 1 | 1)
+            await self.nack()
+        return code, state
+
     async def send_ddr(self, word, bits_num, msb=True, stop_on_mismath=False):
         # The pinned model tries to ACK every HDR write. Without ENDXFER
         # the target must leave the preamble to the controller (Basic 6.2.3.4).

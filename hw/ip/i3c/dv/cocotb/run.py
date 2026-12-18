@@ -58,7 +58,8 @@ SUITES = {
     "length": ("ctrl_read_nack_length",),
     "ibi_diagnostics": ("ctrl_ibi_payload", "ctrl_ibi_no_payload",
                         "ctrl_ibi_full"),
-    "ccc": ("ctrl_getpid", "ctrl_setdasa", "ctrl_setdasa_invalid"),
+    "ccc": ("ctrl_getpid", "ctrl_setdasa", "ctrl_ccc_refusal", "ctrl_getpid_retry_zero",
+            "ctrl_getpid_retry_two", "ctrl_setdasa_invalid"),
     "hdr": ("ctrl_hdr_write",),
 }
 # Select whole modules so cocotb discovery still reports skips and unexpected cases.

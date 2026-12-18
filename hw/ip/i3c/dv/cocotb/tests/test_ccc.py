@@ -14,7 +14,8 @@ import cocotb
 
 from ccc import address_assignment, ccc_command
 from environment import PEER_ADDR, setup_controller
-from hci import ERR_NACK, TX_FIFO_RST, TX_WORDS, Ledger, dat_entry, regular_command
+from hci import (ERR_NACK, RESUME, TRANSFER_ERR, TX_FIFO_RST, TX_WORDS, Ledger,
+                 dat_entry, regular_command)
 from monitor import Expect, check_frames
 from scenario import (PEER, check_private, check_rx, idle_levels, no_late_response,
                       peer_received, queue_read, queue_write, service)
@@ -113,6 +114,103 @@ async def ctrl_setdasa(dut):
         Expect(NEW_ADDR, True, data=payload),
     ])
     await env.check_controller_idle(idle)
+
+
+@cocotb.test(timeout_time=500, timeout_unit="us")
+async def ctrl_ccc_refusal(dut):
+    """Reject a dynamic GETPID header or static SETDASA header, then recover."""
+    env = await setup_controller(dut, enable=False)
+    r, tl, hci = env.reg, env.tl, env.hci
+    # Keep a responding peer on the bus for the broadcast header and recovery.
+    addresses = (0x30, 0x31, 0x32, 0x33, 0x34)
+    for retry, absent in enumerate(addresses[:4]):
+        await hci.write_dat(1 + retry, absent, nack_retry=retry)
+        assert await hci.read_dat(1 + retry) == dat_entry(absent, retry)
+    assignment = (dat_entry(NEW_ADDR)[0] | addresses[4], 0)
+    for offset, word in zip((0, 4), assignment):
+        await tl.write(hci.dat + 8 * 5 + offset, word)
+    assert await hci.read_dat(5) == assignment
+    await hci.enable()
+    idle = await idle_levels(env)
+    await tl.write(r.PIO_INTR_STATUS_ENABLE, TRANSFER_ERR)
+    ledger = Ledger()
+
+    # HCI 6.10.1 applies the DAT retry field to Dynamic Addresses. SETDASA
+    # instead stops at the first unassigned static address (HCI 8.4.1.2).
+    for tid, retries in enumerate((1, 1, 2, 3, 0), start=1):
+        get = tid != 5
+        absent = addresses[tid - 1]
+        if get:
+            await hci.submit(ccc_command(tid, tid, GETPID, read=True, length=6))
+        else:
+            await hci.submit(address_assignment(tid, tid, SETDASA))
+        ledger.expect(tid, ERR_NACK, 0 if get else 1)
+        await service(env, ledger, 1)
+        await no_late_response(env)
+        header = bytes([GETPID if get else SETDASA])
+        check_frames(await env.monitor.collect(), [
+            Expect(0x7E, False, data=header, end="Sr"),
+            *[Expect(absent, get, ack=False, start="Sr", end="Sr")] * retries,
+            Expect(absent, get, ack=False, start="Sr"),
+        ])
+        assert env.peer.address == PEER_ADDR
+        assert await hci.levels() == idle
+        assert await tl.read(r.PIO_INTR_STATUS) & TRANSFER_ERR
+        await tl.write(r.PIO_INTR_STATUS, TRANSFER_ERR)
+        assert await hci.recover_after_error()
+        assert not await tl.read(r.PIO_INTR_STATUS) & TRANSFER_ERR
+        payload = bytes([0xD0 + tid])
+        await queue_write(env, ledger, 8 + tid, payload)
+        await service(env, ledger, 1)
+        check_private(await env.monitor.collect(), [Expect(PEER_ADDR, False, data=payload)])
+        peer_received(env, payload)
+        await env.check_controller_idle(idle)
+
+
+async def getpid_retry(dut, retries):
+    """Basic 4.3.7.2.3. A single refused header followed by a successful GETPID."""
+    env = await setup_controller(dut, enable=False)
+    await env.hci.write_dat(PEER, PEER_ADDR, nack_retry=retries)
+    assert await env.hci.read_dat(PEER) == dat_entry(PEER_ADDR, retries)
+    await env.hci.enable()
+    await env.tl.write(env.reg.PIO_INTR_STATUS_ENABLE, TRANSFER_ERR)
+    idle = await idle_levels(env)
+    pid = bytes([0x6C, 0x5A, 0xEA, 0x33, 0xCA, retries])
+    env.peer.pid = list(pid)
+    env.peer.refuse_getpid_once = True
+    ledger = Ledger()
+    await env.hci.submit(ccc_command(1, PEER, GETPID, read=True, length=len(pid)))
+    ledger.expect(1, length=len(pid))
+    await service(env, ledger, 1)
+    await no_late_response(env)
+    await check_rx(env, pid)
+    frames = await env.monitor.collect()
+    dut._log.info("GETPID retry count %d, frames %s", retries, [f.summary() for f in frames])
+    check_frames(frames, [
+        Expect(0x7E, False, data=bytes([GETPID]), end="Sr"),
+        Expect(PEER_ADDR, True, ack=False, start="Sr", end="Sr"),
+        Expect(PEER_ADDR, True, data=pid, start="Sr"),
+    ])
+    assert not await env.tl.read(env.reg.HC_CONTROL) & RESUME
+    assert not await env.tl.read(env.reg.PIO_INTR_STATUS) & TRANSFER_ERR
+    follow = bytes([0xDA])
+    await queue_write(env, ledger, 2, follow)
+    await service(env, ledger, 1)
+    check_private(await env.monitor.collect(), [Expect(PEER_ADDR, False, data=follow)])
+    peer_received(env, follow)
+    await env.check_controller_idle(idle)
+
+
+@cocotb.test(timeout_time=500, timeout_unit="us")
+async def ctrl_getpid_retry_zero(dut):
+    """One mandatory retry when the DAT count is zero."""
+    await getpid_retry(dut, 0)
+
+
+@cocotb.test(timeout_time=500, timeout_unit="us")
+async def ctrl_getpid_retry_two(dut):
+    """Stop on the first success with another retry available."""
+    await getpid_retry(dut, 2)
 
 
 @cocotb.test(timeout_time=500, timeout_unit="us")

@@ -30,8 +30,8 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
 | `make target` | All 13 target tests |
-| `make controller` | 29 controller tests |
-| `make regression` | All 42 directed tests |
+| `make controller` | 32 controller tests |
+| `make regression` | All 45 directed tests |
 | `make faults` | Clean hosts and 23 deliberate fault cases |
 | `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
@@ -107,6 +107,9 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_ibi_full` | NACK a ninth empty IBI with eight status slots full, drain and retry |
 | `ctrl_getpid` | Direct GETPID framing, six PID bytes in bus order and subsequent private write and read |
 | `ctrl_setdasa` | Single-device address assignment, old address refusal and data readback at the new address |
+| `ctrl_ccc_refusal` | GETPID address retries, SETDASA static refusal, error halt and recovery |
+| `ctrl_getpid_retry_zero` | GETPID success after one refusal at DAT retry count zero |
+| `ctrl_getpid_retry_two` | GETPID stops retrying after success at DAT retry count two |
 | `ctrl_setdasa_invalid` | Reject malformed WROC, TOC and DWORD1 without bus traffic |
 | `ctrl_hdr_write` | Default HDR-DDR write, preamble ownership, words, parity, CRC setup, Exit and return to SDR |
 
