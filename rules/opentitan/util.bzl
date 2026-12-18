@@ -134,3 +134,58 @@ def recursive_format(spec, variables, max_depth = 10):
         fail("RecursionError: the spec cannot be fully evaluated after ", max_depth, " levels: ", spec)
 
     return spec.format()
+
+PRIMARY_KEY_FIELDS = ("ecdsa_key", "rsa_key", "mldsa_key")
+
+def _has_active_key(key_dict):
+    return any([k.label.name != "none_key" for k in (key_dict or {}).keys()])
+
+def resolve_primary_keys(explicit, base, owner_name):
+    """Resolve primary signing keys against an optional base mapping.
+
+    Allows implicitly replacing a single inherited primary key when an override
+    specifies a new active primary key, preserves single-slot CLEAR_KEY_SET
+    inheritance when no active primary key is explicitly supplied, and fails if
+    an active override against a multi-key base leaves another active base slot
+    unspecified.
+
+    Args:
+      explicit: dict[str, dict | None]; primary key attributes declared on the
+                target or derived exec_env.
+      base: dict[str, dict | None] | None; inherited primary key values, or
+            None when there is no base exec_env.
+      owner_name: str; label name included in failure diagnostics.
+    Returns:
+      dict[str, dict | None]: resolved values keyed by PRIMARY_KEY_FIELDS.
+    """
+    has_explicit_active = any([
+        _has_active_key(explicit.get(p))
+        for p in PRIMARY_KEY_FIELDS
+    ])
+    base_active = [
+        p
+        for p in PRIMARY_KEY_FIELDS
+        if base and _has_active_key(base.get(p))
+    ]
+    if has_explicit_active:
+        if len(base_active) >= 2:
+            missing = [p for p in base_active if not explicit.get(p)]
+            if missing:
+                fail(
+                    (
+                        "{}: overriding a primary key on a multi-key base ({}) " +
+                        "requires explicitly setting or clearing (with " +
+                        "CLEAR_KEY_SET): {}"
+                    ).format(
+                        owner_name,
+                        ", ".join(base_active),
+                        ", ".join(missing),
+                    ),
+                )
+        return {p: explicit.get(p) for p in PRIMARY_KEY_FIELDS}
+
+    resolved = {}
+    for p in PRIMARY_KEY_FIELDS:
+        val = explicit.get(p)
+        resolved[p] = val if (val or not base) else base.get(p)
+    return resolved

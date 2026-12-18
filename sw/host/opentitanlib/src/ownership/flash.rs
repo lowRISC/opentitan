@@ -208,11 +208,11 @@ impl OwnerFlashConfig {
         Self {
             header: TlvHeader::new(TlvTag::FlashConfig, 0, "0.0"),
             config: vec![
-                OwnerFlashRegion::new(0, 32, FlashFlags::rom_ext()),
-                OwnerFlashRegion::new(32, 192, FlashFlags::firmware()),
+                OwnerFlashRegion::new(0, 64, FlashFlags::rom_ext()),
+                OwnerFlashRegion::new(64, 160, FlashFlags::firmware()),
                 OwnerFlashRegion::new(224, 32, FlashFlags::filesystem()),
-                OwnerFlashRegion::new(256, 32, FlashFlags::rom_ext()),
-                OwnerFlashRegion::new(256 + 32, 192, FlashFlags::firmware()),
+                OwnerFlashRegion::new(256, 64, FlashFlags::rom_ext()),
+                OwnerFlashRegion::new(256 + 64, 160, FlashFlags::firmware()),
                 OwnerFlashRegion::new(256 + 224, 32, FlashFlags::filesystem()),
             ],
         }

@@ -2,7 +2,9 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+use std::io::{Read, Write};
 use std::path::Path;
+use std::str::FromStr;
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use ml_dsa::common::getrandom::SysRng;
@@ -15,8 +17,13 @@ use ml_dsa::pkcs8::{
     DecodePublicKey, EncodePrivateKey, EncodePublicKey, LineEnding, ObjectIdentifier,
     PrivateKeyInfoRef, SecretDocument, SubjectPublicKeyInfoRef,
 };
-use ml_dsa::{Keypair, MlDsaParams, Seed, Signature, SigningKey, VerifyingKey};
+use ml_dsa::{Keypair, MlDsa87, MlDsaParams, Seed, Signature, SigningKey, VerifyingKey};
+use serde::Deserialize;
+use serde_annotate::Annotate;
+use sha2::{Digest, Sha384};
 use strum::{Display, EnumString};
+
+use super::Error;
 
 /// ML-DSA parameter sets with PKCS#8 / SubjectPublicKeyInfo support.
 pub trait MldsaPkcs8Params:
@@ -266,6 +273,144 @@ pub fn mldsa_verify<P: MlDsaParams>(
     Ok(())
 }
 
+/// Domain-separation prefix for OTP root key commitments (`OT-ROOT-v1`).
+pub const ROOT_COMMITMENT_DOMAIN: &[u8; 12] = b"OT-ROOT-v1\0\0";
+
+/// Domain-separation prefix for owner APPK key commitments (`OT-APPK-v1`).
+pub const APPK_COMMITMENT_DOMAIN: &[u8; 12] = b"OT-APPK-v1\0\0";
+
+/// Shared sparse algorithm identifier for ML-DSA-87 only (matches
+/// `kSigverifyMldsa87AlgOnly` / `kOwnershipKeyAlgMldsa87Only`).
+pub const MLDSA87_ALG_ONLY: u32 = 0x90c7_6d6c;
+
+/// Shared sparse algorithm identifier for hybrid ML-DSA-87 + SLH-DSA
+/// SHA-384 prehash (matches `kSigverifyMldsa87AlgHybrid` /
+/// `kOwnershipKeyAlgMldsa87Hybrid`).
+pub const MLDSA87_ALG_HYBRID: u32 = 0x030a_ccaf;
+
+/// Big-endian 48-byte SHA-384 domain-separated commitment for an ML-DSA-87 or
+/// hybrid ML-DSA-87 + SLH-DSA key, matching `sigverify_mldsa87_key_digest_t` on
+/// device:
+///
+///   `SHA-384(domain[12] || LE32(alg_id) || pk_mldsa [2592 B] || pk_slhdsa)`
+///
+/// where `pk_slhdsa` is omitted (0 bytes) for `MLDSA87_ALG_ONLY` and 32 bytes
+/// for `MLDSA87_ALG_HYBRID`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Annotate)]
+pub struct MldsaRawDigest {
+    #[serde(with = "serde_bytes")]
+    #[annotate(format = hexstr)]
+    pub digest: Vec<u8>,
+}
+
+impl Default for MldsaRawDigest {
+    fn default() -> Self {
+        Self {
+            digest: vec![0; Self::SIZE],
+        }
+    }
+}
+
+impl FromStr for MldsaRawDigest {
+    type Err = Error;
+
+    /// Loads an ML-DSA-87 public or private key file and computes its
+    /// `OT-APPK-v1` ML-DSA-87-only commitment.
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        let (vk, _) = load_mldsa_key::<MlDsa87>(Path::new(s)).map_err(Error::InvalidPublicKey)?;
+        Self::appk_only(&vk).map_err(Error::InvalidPublicKey)
+    }
+}
+
+impl MldsaRawDigest {
+    pub const SIZE: usize = 48;
+
+    /// Computes a domain-separated 48-byte SHA-384 key commitment.
+    pub fn compute_commitment(
+        domain: &[u8; 12],
+        alg_id: u32,
+        mldsa_pk: &VerifyingKey<MlDsa87>,
+        spx_pk: Option<&[u8]>,
+    ) -> Result<Self> {
+        match (alg_id, spx_pk) {
+            (MLDSA87_ALG_ONLY, None) => {}
+            (MLDSA87_ALG_HYBRID, Some(spx)) => {
+                ensure!(
+                    spx.len() == 32,
+                    "Invalid SLH-DSA public key length: {} (expected 32)",
+                    spx.len()
+                );
+            }
+            (MLDSA87_ALG_ONLY, Some(_)) => {
+                bail!("ML-DSA-87-only commitment must not include an SLH-DSA public key");
+            }
+            (MLDSA87_ALG_HYBRID, None) => {
+                bail!("Hybrid ML-DSA-87 commitment requires a 32-byte SLH-DSA public key");
+            }
+            _ => bail!("Unsupported ML-DSA-87 commitment algorithm id: {alg_id:#010x}"),
+        }
+        let mut hasher = Sha384::new();
+        hasher.update(domain);
+        hasher.update(alg_id.to_le_bytes());
+        hasher.update(mldsa_pk.encode().as_slice());
+        if let Some(spx) = spx_pk {
+            hasher.update(spx);
+        }
+        Ok(Self {
+            digest: hasher.finalize().to_vec(),
+        })
+    }
+
+    /// Computes the `OT-ROOT-v1` commitment for an ML-DSA-87-only root key.
+    pub fn root_only(mldsa_pk: &VerifyingKey<MlDsa87>) -> Result<Self> {
+        Self::compute_commitment(ROOT_COMMITMENT_DOMAIN, MLDSA87_ALG_ONLY, mldsa_pk, None)
+    }
+
+    /// Computes the `OT-ROOT-v1` commitment for a hybrid ML-DSA-87 + SLH-DSA root key.
+    pub fn root_hybrid(mldsa_pk: &VerifyingKey<MlDsa87>, spx_pk: &[u8]) -> Result<Self> {
+        Self::compute_commitment(
+            ROOT_COMMITMENT_DOMAIN,
+            MLDSA87_ALG_HYBRID,
+            mldsa_pk,
+            Some(spx_pk),
+        )
+    }
+
+    /// Computes the `OT-APPK-v1` commitment for an ML-DSA-87-only application key.
+    pub fn appk_only(mldsa_pk: &VerifyingKey<MlDsa87>) -> Result<Self> {
+        Self::compute_commitment(APPK_COMMITMENT_DOMAIN, MLDSA87_ALG_ONLY, mldsa_pk, None)
+    }
+
+    /// Computes the `OT-APPK-v1` commitment for a hybrid ML-DSA-87 + SLH-DSA application key.
+    pub fn appk_hybrid(mldsa_pk: &VerifyingKey<MlDsa87>, spx_pk: &[u8]) -> Result<Self> {
+        Self::compute_commitment(
+            APPK_COMMITMENT_DOMAIN,
+            MLDSA87_ALG_HYBRID,
+            mldsa_pk,
+            Some(spx_pk),
+        )
+    }
+
+    pub fn read(src: &mut impl Read) -> Result<Self> {
+        let mut digest = vec![0u8; Self::SIZE];
+        src.read_exact(&mut digest)?;
+        Ok(Self { digest })
+    }
+
+    pub fn write(&self, dest: &mut impl Write) -> Result<()> {
+        ensure!(
+            self.digest.len() == Self::SIZE,
+            Error::InvalidPublicKey(anyhow!(
+                "Invalid ML-DSA-87 key digest length: {} (expected {})",
+                self.digest.len(),
+                Self::SIZE
+            ))
+        );
+        dest.write_all(&self.digest)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -381,6 +526,78 @@ mod test {
         );
         let err = mldsa_private_key_from_bytes::<MlDsa87>(&priv_only).unwrap_err();
         assert!(err.to_string().contains("Expanded-only"));
+        Ok(())
+    }
+
+    #[test]
+    fn raw_digest() -> Result<()> {
+        let pk_path = testdata("mldsa/mldsa87.pub.pem");
+        let sk_path = testdata("mldsa/openssl_mldsa87.seed-only.pem");
+        let openssl_pk_path = testdata("mldsa/openssl_mldsa87.pub.pem");
+
+        let from_pk = MldsaRawDigest::from_str(pk_path.to_str().unwrap())?;
+        assert_eq!(from_pk.digest.len(), MldsaRawDigest::SIZE);
+        let pk = mldsa_public_key_from_bytes::<MlDsa87>(&std::fs::read(&pk_path)?)?;
+        assert_eq!(from_pk, MldsaRawDigest::appk_only(&pk)?);
+
+        // Verify domain separation between OT-APPK-v1 and OT-ROOT-v1, and
+        // between ML-DSA-only and hybrid commitments.
+        let root_only = MldsaRawDigest::root_only(&pk)?;
+        assert_ne!(from_pk, root_only);
+        let spx = [0x42u8; 32];
+        let appk_hybrid = MldsaRawDigest::appk_hybrid(&pk, &spx)?;
+        let root_hybrid = MldsaRawDigest::root_hybrid(&pk, &spx)?;
+        assert_ne!(appk_hybrid, from_pk);
+        assert_ne!(appk_hybrid, root_hybrid);
+
+        // Independent SHA-384 check of OT-APPK-v1 hybrid encoding.
+        let mut h = Sha384::new();
+        h.update(b"OT-APPK-v1\0\0");
+        h.update(MLDSA87_ALG_HYBRID.to_le_bytes());
+        h.update(pk.encode().as_slice());
+        h.update(spx);
+        assert_eq!(appk_hybrid.digest, h.finalize().as_slice());
+
+        // Mismatched algorithm / SPX presence is rejected.
+        assert!(
+            MldsaRawDigest::compute_commitment(
+                APPK_COMMITMENT_DOMAIN,
+                MLDSA87_ALG_ONLY,
+                &pk,
+                Some(&spx)
+            )
+            .is_err()
+        );
+        assert!(
+            MldsaRawDigest::compute_commitment(
+                APPK_COMMITMENT_DOMAIN,
+                MLDSA87_ALG_HYBRID,
+                &pk,
+                None
+            )
+            .is_err()
+        );
+        assert!(
+            MldsaRawDigest::compute_commitment(
+                APPK_COMMITMENT_DOMAIN,
+                MLDSA87_ALG_HYBRID,
+                &pk,
+                Some(&[0u8; 31])
+            )
+            .is_err()
+        );
+
+        // Private and public key files yield the same commitment.
+        let from_sk = MldsaRawDigest::from_str(sk_path.to_str().unwrap())?;
+        let from_ossl_pk = MldsaRawDigest::from_str(openssl_pk_path.to_str().unwrap())?;
+        assert_eq!(from_sk, from_ossl_pk);
+
+        // Binary write/read roundtrip.
+        let mut buf = Vec::new();
+        from_pk.write(&mut buf)?;
+        assert_eq!(buf.len(), MldsaRawDigest::SIZE);
+        let decoded = MldsaRawDigest::read(&mut std::io::Cursor::new(&buf))?;
+        assert_eq!(decoded, from_pk);
         Ok(())
     }
 }

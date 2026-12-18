@@ -206,6 +206,7 @@ cc_library(
     hdrs = ["rom_ext_verify.h"],
     deps = [
         ":rom_ext_boot_policy",
+        "//sw/device/lib/base:hardened_memory",
         "//sw/device/silicon_creator/lib:boot_data",
         "//sw/device/silicon_creator/lib:dbg_print",
         "//sw/device/silicon_creator/lib:error",
@@ -214,6 +215,10 @@ cc_library(
         "//sw/device/silicon_creator/lib/ownership:isfb",
         "//sw/device/silicon_creator/lib/ownership:owner_block",
         "//sw/device/silicon_creator/lib/ownership:owner_verify",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_commitment",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify",
         "//sw/device/silicon_creator/lib/sigverify:usage_constraints",
     ],
 )
@@ -310,7 +315,9 @@ cc_library(
             "//sw/device/silicon_creator/lib/drivers:epmp",
             "//sw/device/silicon_creator/lib/drivers:hmac",
             "//sw/device/silicon_creator/lib/drivers:ibex",
+            "//sw/device/silicon_creator/lib/drivers:kmac",
             "//sw/device/silicon_creator/lib/drivers:lifecycle",
+            "//sw/device/silicon_creator/lib/drivers:otbn",
             "//sw/device/silicon_creator/lib/drivers:otp",
             "//sw/device/silicon_creator/lib/drivers:pinmux",
             "//sw/device/silicon_creator/lib/drivers:retention_sram",

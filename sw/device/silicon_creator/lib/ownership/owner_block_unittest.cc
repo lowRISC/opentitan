@@ -1141,18 +1141,19 @@ testing::Values(
 class ApplicationKeyCheckTest
     : public OwnerBlockTest,
       public testing::WithParamInterface<
-          std::tuple<ownership_key_alg_t, rom_error_t>> {};
+          std::tuple<ownership_key_alg_t, uint16_t, rom_error_t>> {};
 
 TEST_P(ApplicationKeyCheckTest, KeyAlgo) {
   ownership_key_alg_t key_alg;
+  uint16_t length;
   rom_error_t expect;
-  std::tie(key_alg, expect) = GetParam();
+  std::tie(key_alg, length, expect) = GetParam();
 
   owner_application_key_t key = {
       .header =
           {
               .tag = kTlvTagApplicationKey,
-              .length = sizeof(owner_application_key_t),
+              .length = length,
           },
       .key_alg = key_alg,
   };
@@ -1164,17 +1165,24 @@ TEST_P(ApplicationKeyCheckTest, KeyAlgo) {
 // clang-format off
 INSTANTIATE_TEST_SUITE_P(AllCases, ApplicationKeyCheckTest,
 testing::Values(
-    // Currently supported algorithms:
-    std::make_tuple(kOwnershipKeyAlgEcdsaP256, kErrorOk),
-    std::make_tuple(kOwnershipKeyAlgHybridSpxPure, kErrorOk),
-    std::make_tuple(kOwnershipKeyAlgHybridSpxPrehash, kErrorOk),
+    // Currently supported algorithms with exact TLV lengths:
+    std::make_tuple(kOwnershipKeyAlgEcdsaP256, kTlvLenApplicationKeyEcdsa, kErrorOk),
+    std::make_tuple(kOwnershipKeyAlgHybridSpxPure, kTlvLenApplicationKeyHybrid, kErrorOk),
+    std::make_tuple(kOwnershipKeyAlgHybridSpxPrehash, kTlvLenApplicationKeyHybrid, kErrorOk),
+    std::make_tuple(kOwnershipKeyAlgMldsa87Only, kTlvLenApplicationKeyMldsa87, kErrorOk),
+    std::make_tuple(kOwnershipKeyAlgMldsa87Hybrid, kTlvLenApplicationKeyMldsa87, kErrorOk),
+    // Truncated / wrong TLV lengths:
+    std::make_tuple(kOwnershipKeyAlgEcdsaP256, 8, kErrorOwnershipInvalidTagLength),
+    std::make_tuple(kOwnershipKeyAlgEcdsaP256, sizeof(owner_application_key_t), kErrorOwnershipInvalidTagLength),
+    std::make_tuple(kOwnershipKeyAlgMldsa87Only, kTlvLenApplicationKeyEcdsa, kErrorOwnershipInvalidTagLength),
+    std::make_tuple(kOwnershipKeyAlgMldsa87Hybrid, kTlvLenApplicationKeyHybrid, kErrorOwnershipInvalidTagLength),
     // Currently unsupported algorithms:
-    std::make_tuple(kOwnershipKeyAlgSpxPure, kErrorOwnershipInvalidAlgorithm),
-    std::make_tuple(kOwnershipKeyAlgSpxPrehash, kErrorOwnershipInvalidAlgorithm),
-    std::make_tuple(kOwnershipKeyAlgSq20Pure, kErrorOwnershipInvalidAlgorithm),
-    std::make_tuple(kOwnershipKeyAlgSq20Prehash, kErrorOwnershipInvalidAlgorithm),
-    std::make_tuple(kOwnershipKeyAlgHybridSq20Pure, kErrorOwnershipInvalidAlgorithm),
-    std::make_tuple(kOwnershipKeyAlgHybridSq20Prehash, kErrorOwnershipInvalidAlgorithm)
+    std::make_tuple(kOwnershipKeyAlgSpxPure, sizeof(owner_application_key_t), kErrorOwnershipInvalidAlgorithm),
+    std::make_tuple(kOwnershipKeyAlgSpxPrehash, sizeof(owner_application_key_t), kErrorOwnershipInvalidAlgorithm),
+    std::make_tuple(kOwnershipKeyAlgSq20Pure, sizeof(owner_application_key_t), kErrorOwnershipInvalidAlgorithm),
+    std::make_tuple(kOwnershipKeyAlgSq20Prehash, sizeof(owner_application_key_t), kErrorOwnershipInvalidAlgorithm),
+    std::make_tuple(kOwnershipKeyAlgHybridSq20Pure, sizeof(owner_application_key_t), kErrorOwnershipInvalidAlgorithm),
+    std::make_tuple(kOwnershipKeyAlgHybridSq20Prehash, sizeof(owner_application_key_t), kErrorOwnershipInvalidAlgorithm)
 ));
 // clang-format on
 

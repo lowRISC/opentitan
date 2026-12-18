@@ -2,6 +2,12 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
+load("@rules_python//python:defs.bzl", "py_binary")
+load(
+    "@bazel_skylib//lib:dicts.bzl",
+    "dicts",
+)
+load("//hw/top:defs.bzl", "opentitan_require_ip")
 load(
     "//rules:cross_platform.bzl",
     "dual_cc_device_library_of",
@@ -11,16 +17,12 @@ load(
 load(
     "//rules/opentitan:defs.bzl",
     "EARLGREY_TEST_ENVS",
+    "OPENTITAN_CPU",
     "fpga_params",
     "opentitan_test",
     "qemu_params",
     "verilator_params",
 )
-load(
-    "@bazel_skylib//lib:dicts.bzl",
-    "dicts",
-)
-load("//hw/top:defs.bzl", "opentitan_require_ip")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -39,6 +41,32 @@ cc_library(
     hdrs = ["mldsa87_key.h"],
     deps = [
         "//sw/device/lib/base:macros",
+    ],
+)
+
+cc_library(
+    name = "mldsa_commitment",
+    srcs = ["mldsa_commitment.c"],
+    hdrs = ["mldsa_commitment.h"],
+    deps = [
+        ":mldsa87_key",
+        ":spx_key",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+    ],
+)
+
+cc_test(
+    name = "mldsa_commitment_unittest",
+    srcs = ["mldsa_commitment_unittest.cc"],
+    deps = [
+        ":mldsa_commitment",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -204,11 +232,22 @@ opentitan_test(
 )
 
 cc_library(
-    name = "spx_verify",
-    srcs = ["spx_verify.c"],
+    name = "spx_verify_headers",
     hdrs = ["spx_verify.h"],
     deps = [
         ":spx_key",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:lifecycle",
+    ],
+)
+
+cc_library(
+    name = "spx_verify",
+    srcs = ["spx_verify.c"],
+    deps = [
+        ":spx_key",
+        ":spx_verify_headers",
         "//hw/top:otp_ctrl_c_regs",
         "//hw/top/dt",
         "//sw/device/lib/base:hardened",
@@ -260,6 +299,7 @@ cc_test(
     target_compatible_with = opentitan_require_ip("flash_ctrl"),
     deps = [
         ":flash_exec",
+        ":mldsa_verify_headers",
         ":rsa_verify",
         ":spx_verify",
         "//hw/top:flash_ctrl_c_regs",
@@ -330,4 +370,115 @@ opentitan_test(
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/sigverify/sigverify_tests:sigverify_testvectors_wycheproof",
     ],
+)
+
+cc_library(
+    name = "mldsa_mu",
+    srcs = ["mldsa_mu.c"],
+    hdrs = ["mldsa_mu.h"],
+    deps = [
+        ":mldsa87_key",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:kmac",
+    ],
+)
+
+dual_cc_library(
+    name = "mldsa_verify_otbn_app",
+    srcs = dual_inputs(
+        device = ["mldsa_verify_otbn_app.c"],
+        host = ["mock_mldsa_verify_otbn_app.cc"],
+    ),
+    hdrs = ["mldsa_verify_otbn_app.h"],
+    target_compatible_with = dual_inputs(device = [OPENTITAN_CPU]),
+    deps = dual_inputs(
+        device = [
+            "//sw/otbn/crypto/mldsa87:run_mldsa87",
+        ],
+        shared = [
+            "//sw/device/silicon_creator/lib/drivers:otbn",
+        ],
+    ),
+)
+
+cc_library(
+    name = "mldsa_verify_headers",
+    hdrs = ["mldsa_verify.h"],
+    deps = [
+        ":mldsa87_key",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+    ],
+)
+
+cc_library(
+    name = "mldsa_verify",
+    srcs = ["mldsa_verify.c"],
+    deps = [
+        ":flash_exec",
+        ":mldsa87_key",
+        ":mldsa_verify_headers",
+        ":mldsa_verify_otbn_app",
+        ":spx_verify_headers",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+    ],
+)
+
+cc_test(
+    name = "mldsa_verify_unittest",
+    srcs = ["mldsa_verify_unittest.cc"],
+    deps = [
+        ":flash_exec",
+        ":mldsa_mu",
+        ":mldsa_verify",
+        ":mldsa_verify_otbn_app",
+        ":spx_verify_headers",
+        "//hw/top:kmac_c_regs",
+        "//hw/top:otbn_c_regs",
+        "//hw/top/dt",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
+opentitan_test(
+    name = "mldsa_verify_functest",
+    srcs = ["mldsa_verify_functest.c"],
+    exec_env = dicts.add(
+        EARLGREY_TEST_ENVS,
+        {
+            "//hw/top_earlgrey:fpga_cw340_test_rom": None,
+        },
+    ),
+    verilator = verilator_params(
+        timeout = "long",
+        tags = ["manual"],
+    ),
+    deps = [
+        ":flash_exec",
+        ":mldsa_mu",
+        ":mldsa_verify",
+        ":spx_verify_headers",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+    ],
+)
+
+py_binary(
+    name = "mldsa_manifest_corrupt",
+    testonly = True,
+    srcs = ["mldsa_manifest_corrupt.py"],
 )
