@@ -447,6 +447,11 @@ module i3c_controller_fsm
   // Cancel that request if the Target ended the transfer with a low T-bit.
   wire rx_end = (state_q == RxData) & trx_rdvalid_i & trx_rdata_i.rearly;
 
+  // Send the CCC (and optional Defining Byte) before the directed transfer.
+  // Only the directed header starts a response.
+  wire ccc_read = cmd_attrs.is_ccc & cmd_attrs.rnw & direct_get(cmd_attrs.ccc);
+  wire ccc_header = ccc_read & cmd_attrs.addr_bcst;
+
   // Transition to the next state?
   // - most of these states are waiting on the occurrence of an external event that occurs on a
   //   slower timescale than the state transitions of the FSM which operates on the main IP clock.
@@ -500,7 +505,7 @@ module i3c_controller_fsm
 
       // CCC handling; remains in `CCC` until we have a verdict for this CCC segment.
       // - `ccc_proceed` means advance the internal state used when handling this CCC.
-      CCC:       proceed = ccc_rsp.done & ccc_proceed;  // `done` signals command completion.
+      CCC:       proceed = (ccc_rsp.done | (ccc_header & ccc_rsp.req_dvalid)) & ccc_proceed;
 
       // Command Errors; these are non-fatal errors which are posted as responses.
       CmdDecErr: proceed = 1'b1;
@@ -602,6 +607,7 @@ module i3c_controller_fsm
 
       // Awaiting Ack/Nack from the Target/Group.
       WaitAckb: state_d = trx_arb_i.nack ? StopSDR  :
+                 ccc_read & cmd_state.rep_start ? RxData   :
                         cmd_attrs.is_ccc ? CCC      :
              (cmd_attrs.ddr & !curr_ddr) ? EnterDDR :
              // Sr before Private Transfer, after 7'h7e?
@@ -631,7 +637,9 @@ module i3c_controller_fsm
       //
       // It will remain in the `CCC` state until this phase of the CCC is completed, successfully
       // or otherwise.
-      CCC: begin
+      CCC: if (ccc_header) begin
+        state_d = RepStPriv;
+      end else begin
         unique case (ccc_rsp.err_status)
           ErrStatus_SUCCESS: state_d = cmd_attrs.toc ? StopSDR : RepStSDR;
           default: state_d = ErrFatal;
@@ -1275,7 +1283,7 @@ module i3c_controller_fsm
     // Is this acknowledgement for the Arbitrable I3C Broadcast Address of a Private SDR transfer?
     bcst_priv = &{cmd_attrs.addr_bcst, ~cmd_attrs.is_ccc, ~cmd_attrs.ddr};
 
-    if (|{cmd_acked & ~bcst_priv, dec_err, cmd_nack_excess}) begin
+    if (|{cmd_acked & ~bcst_priv & ~ccc_header, dec_err, cmd_nack_excess}) begin
       rsp_next.pending  = 1'b1;
       rsp_next.dec_err  = dec_err;
       rsp_next.nack_det = cmd_nack_excess;

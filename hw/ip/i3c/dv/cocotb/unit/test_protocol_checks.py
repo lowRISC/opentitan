@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 
 from ibi import check_ibi_frame
+from ccc import ccc_command
 from monitor import Bit, Cond, Expect, check_frames, decode
 
 
@@ -33,3 +34,6 @@ class ProtocolCheckTest(unittest.TestCase):
         events[-2] = Bit(0, 0, 1, 0)
         with self.assertRaisesRegex(AssertionError, "requester pulls SDA low"):
             check_ibi_frame(events, requester, acked=True)
+
+    def test_ccc_commands(self):
+        self.assertEqual(ccc_command(1, 0, 0x8d, read=True, length=6), (0xe000c688, 0x60000))

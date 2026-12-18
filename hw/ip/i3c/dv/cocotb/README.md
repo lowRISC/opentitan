@@ -30,8 +30,8 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make test` | Five smoke tests |
 | `make extended` | Eight additional target tests |
 | `make target` | All 13 target tests |
-| `make controller` | 24 controller tests |
-| `make regression` | All 37 directed tests |
+| `make controller` | 25 controller tests |
+| `make regression` | All 38 directed tests |
 | `make faults` | Clean hosts and 23 deliberate fault cases |
 | `make fault FAULT=<name>` | One deliberate fault run, see [Faults](#faults) |
 
@@ -104,6 +104,7 @@ distinguish a repeated START from the first bit of another byte.
 | `ctrl_halt_retry` | A programmed hardware retry of an immediate write, two NACKs, one final halt and recovery |
 | `ctrl_ibi_payload` | Accepted IBI, Mandatory Data Byte, status descriptor and interrupt threshold |
 | `ctrl_ibi_no_payload` | Accepted IBI with no payload, STOP after ACK and a zero-length descriptor |
+| `ctrl_getpid` | Direct GETPID framing, six PID bytes in bus order and subsequent private write and read |
 
 ### What the checks establish
 
