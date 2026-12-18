@@ -23,6 +23,7 @@ filesets:
       - otbn_alu_bignum_if.sv
       - otbn_controller_if.sv
       - otbn_mac_bignum_if.sv
+      - otbn_mai_if.sv
       - otbn_rf_base_if.sv
       - otbn_insn_cnt_if.sv
       - otbn_rnd_if.sv
