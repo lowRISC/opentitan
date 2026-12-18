@@ -18,6 +18,10 @@ name:
   // Fusesoc core file used for building the file list.
   fusesoc_core: lowrisc:dv:otbn_sim:0.1
 
+  // mem_bkdr_util_hier is virtual: it describes the layout of the IMEM and DMEM arrays, which
+  // depends on the prim_ram_1p implementation.
+  sv_flist_gen_flags: ["--mapping=lowrisc:dv:mem_bkdr_util_hier:0.1"]
+
   otbn_dir: "{proj_root}/hw/ip/otbn"
 
   // Testplan hjson file.

@@ -21,6 +21,11 @@ module tb;
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
 
+  // The prim_ram_1p instances of IMEM and DMEM, and the layout of their memory arrays.
+  `define OTBN_IMEM_MEM_INST_HIER tb.dut.u_imem.u_prim_ram_1p_adv.gen_ram_inst[0].u_mem
+  `define OTBN_DMEM_MEM_INST_HIER tb.dut.u_dmem.u_prim_ram_1p_adv.gen_ram_inst[0].u_mem
+  `include "mem_bkdr_util_hier.svh"
+
   wire clk, rst_n;
   wire intr_done;
   wire [NUM_MAX_INTERRUPTS-1:0] interrupts;
@@ -375,20 +380,26 @@ module tb;
     // Instantiate mem_bkdr_util objects to allow access to IMEM and DMEM
     //
     // Note that n_bits is the number of bits in the memory, including ECC check bits.
+    // The layout of each memory array depends on the mapped-in prim_ram_1p implementation.
+    // The OTBN_*_MEM_* macros from mem_bkdr_util_hier.svh describe it, as in the chip testbench.
     imem_util = new(.name ("imem_util"),
-                    .path ({"tb.dut.u_imem.u_prim_ram_1p_adv.gen_ram_inst[0].",
-                            "u_mem.mem"}),
+                    .path (`OTBN_IMEM_MEM_BKDR_PATH(`OTBN_IMEM_MEM_INST_HIER)),
                     .depth (ImemSizeByte / 4),
                     .n_bits (ImemSizeByte / 4 * 39),
-                    .err_detection_scheme (mem_bkdr_util_pkg::EccInv_39_32));
+                    .err_detection_scheme (mem_bkdr_util_pkg::EccInv_39_32),
+                    .words_per_row (`OTBN_IMEM_MEM_WORDS_PER_ROW));
 
-    // DMEM is twice as big as the bus-accessible part
+    // DMEM is twice as big as the bus-accessible part.
+    // It may be bit-sliced across several macro instances that share one address.
     dmem_util = new(.name ("dmem_util"),
-                    .path ({"tb.dut.u_dmem.u_prim_ram_1p_adv.gen_ram_inst[0].",
-                            "u_mem.mem"}),
+                    .path (`OTBN_DMEM_MEM_BKDR_PATH(`OTBN_DMEM_MEM_INST_HIER)),
                     .depth (DmemSizeByte / 32),
                     .n_bits (DmemSizeByte / 32 * 312),
-                    .err_detection_scheme (mem_bkdr_util_pkg::EccInv_39_32));
+                    .err_detection_scheme (mem_bkdr_util_pkg::EccInv_39_32),
+                    .words_per_row (`OTBN_DMEM_MEM_WORDS_PER_ROW),
+                    .num_bit_slices (`OTBN_DMEM_MEM_NUM_BIT_SLICES),
+                    .bit_slice_tiling_path (`OTBN_DMEM_MEM_BIT_SLICE_TILING_PATH),
+                    .bit_slice_tiling_suffix_fmt_str (`OTBN_DMEM_MEM_BIT_SLICE_TILING_FMT));
 
     uvm_config_db#(sram_ctrl_bkdr_util)::set(null, "*.env", imem_util.get_name(), imem_util);
     uvm_config_db#(sram_ctrl_bkdr_util)::set(null, "*.env", dmem_util.get_name(), dmem_util);
@@ -407,5 +418,8 @@ module tb;
   `DV_ASSERT_CTRL("DMemAsserts", tb.dut.u_otbn_core.u_otbn_lsu.DMemRValidAfterReq)
   `DV_ASSERT_CTRL("DMemAsserts", tb.dut.u_otbn_core.OnlyWriteLoadDataBaseWhenDMemValid_A)
   `DV_ASSERT_CTRL("DMemAsserts", tb.dut.u_otbn_core.OnlyWriteLoadDataBignumWhenDMemValid_A)
+
+  `undef OTBN_IMEM_MEM_INST_HIER
+  `undef OTBN_DMEM_MEM_INST_HIER
 
 endmodule

@@ -753,7 +753,7 @@ module tb;
 
       `uvm_info("tb.sv", "Creating mem_bkdr_util instance for OTBN IMEM", UVM_MEDIUM)
       m_mem_bkdr_util[OtbnImem] = new(.name  ("mem_bkdr_util[OtbnImem]"),
-                                      .path  (`DV_STRINGIFY(`OTBN_IMEM_MEM_INST_HIER.`OTBN_IMEM_MEM_TILE_PATH)),
+                                      .path  (`OTBN_IMEM_MEM_BKDR_PATH(`OTBN_IMEM_MEM_INST_HIER)),
                                       .depth (`OTBN_IMEM_MEM_DEPTH),
                                       .n_bits(`OTBN_IMEM_MEM_DEPTH * EccWordWidth39_32),
                                       .err_detection_scheme(mem_bkdr_util_pkg::EccInv_39_32),
