@@ -36,6 +36,7 @@ module ast #(
   input rst_ast_rng_ni,                       // Buffered AST RNG Reset
   input clk_ast_tlul_i,                       // Buffered AST TLUL Clock
   input rst_ast_tlul_ni,                      // Buffered AST TLUL Reset
+  input rst_ast_tlul_shadowed_ni,             // Buffered AST TLUL Shadowed Reset
   input clk_ast_usb_i,                        // Buffered AST USB Clock
   input rst_ast_usb_ni,                       // Buffered AST USB Reset
   input clk_ast_ext_i,                        // Buffered AST External Clock
@@ -840,14 +841,18 @@ assign ot5_alert_src   = '{p: 1'b0, n: 1'b1};
 ast_reg_pkg::ast_reg2hw_t reg2hw; // Write (To HW)
 ast_reg_pkg::ast_hw2reg_t hw2reg; // Read  (From HW)
 logic intg_err;
+logic shadowed_storage_err, shadowed_update_err;
 
 ast_reg_top u_reg (
   .clk_i ( clk_ast_tlul_i ),
   .rst_ni ( rst_ast_tlul_ni ),
+  .rst_shadowed_ni (rst_ast_tlul_shadowed_ni),
   .tl_i ( tl_i ),
   .tl_o ( tl_o ),
   .reg2hw ( reg2hw ),
   .hw2reg ( hw2reg ),
+  .shadowed_storage_err_o (shadowed_storage_err),
+  .shadowed_update_err_o (shadowed_update_err),
   .intg_err_o ( intg_err )
 );
 
@@ -1010,6 +1015,8 @@ assign unused_sigs = ^{ clk_ast_usb_i,
                         sns_clks_i,
                         sns_rsts_i,
                         intg_err,
+                        shadowed_storage_err,
+                        shadowed_update_err,
                         shift_en,
                         main_env_iso_en_i,
                         rst_vcmpp_aon_n,
@@ -1059,6 +1066,14 @@ assign unused_sigs = ^{ clk_ast_usb_i,
                         reg2hw.rega35,
                         reg2hw.rega36,
                         reg2hw.rega37,
+                        reg2hw.rega38_shadowed,
+                        reg2hw.rega39,
+                        reg2hw.rega40,
+                        reg2hw.rega41,
+                        reg2hw.rega42,
+                        reg2hw.rega43,
+                        reg2hw.rega44,
+                        reg2hw.rega45,
                         reg2hw.regb   // [0:3]
                       };
 

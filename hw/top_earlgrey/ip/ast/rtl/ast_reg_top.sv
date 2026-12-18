@@ -9,11 +9,15 @@
 module ast_reg_top (
   input clk_i,
   input rst_ni,
+  input rst_shadowed_ni,
   input  tlul_pkg::tl_h2d_t tl_i,
   output tlul_pkg::tl_d2h_t tl_o,
   // To HW
   output ast_reg_pkg::ast_reg2hw_t reg2hw, // Write
   input  ast_reg_pkg::ast_hw2reg_t hw2reg, // Read
+
+  output logic shadowed_storage_err_o,
+  output logic shadowed_update_err_o,
 
   // Integrity check errors
   output logic intg_err_o
@@ -52,9 +56,9 @@ module ast_reg_top (
 
   // also check for spurious write enables
   logic reg_we_err;
-  logic [43:0] reg_we_check;
+  logic [51:0] reg_we_check;
   prim_reg_we_check #(
-    .OneHotWidth(44)
+    .OneHotWidth(52)
   ) u_prim_reg_we_check (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -121,8 +125,12 @@ module ast_reg_top (
   // Define SW related signals
   // Format: <reg>_<field>_{wd|we|qs}
   //        or <reg>_{wd|we|qs} if field == 1 or 0
+  logic rega0_we;
   logic [31:0] rega0_qs;
+  logic [31:0] rega0_wd;
+  logic rega1_we;
   logic [31:0] rega1_qs;
+  logic [31:0] rega1_wd;
   logic rega2_we;
   logic [31:0] rega2_qs;
   logic [31:0] rega2_wd;
@@ -141,9 +149,7 @@ module ast_reg_top (
   logic rega7_we;
   logic [31:0] rega7_qs;
   logic [31:0] rega7_wd;
-  logic rega8_we;
   logic [31:0] rega8_qs;
-  logic [31:0] rega8_wd;
   logic rega9_we;
   logic [31:0] rega9_qs;
   logic [31:0] rega9_wd;
@@ -153,27 +159,17 @@ module ast_reg_top (
   logic rega11_we;
   logic [31:0] rega11_qs;
   logic [31:0] rega11_wd;
-  logic rega12_we;
   logic [31:0] rega12_qs;
-  logic [31:0] rega12_wd;
-  logic rega13_we;
   logic [31:0] rega13_qs;
-  logic [31:0] rega13_wd;
-  logic rega14_we;
   logic [31:0] rega14_qs;
-  logic [31:0] rega14_wd;
   logic rega15_we;
   logic [31:0] rega15_qs;
   logic [31:0] rega15_wd;
   logic rega16_we;
   logic [31:0] rega16_qs;
   logic [31:0] rega16_wd;
-  logic rega17_we;
   logic [31:0] rega17_qs;
-  logic [31:0] rega17_wd;
-  logic rega18_we;
   logic [31:0] rega18_qs;
-  logic [31:0] rega18_wd;
   logic rega19_we;
   logic [31:0] rega19_qs;
   logic [31:0] rega19_wd;
@@ -187,11 +183,8 @@ module ast_reg_top (
   logic [31:0] rega22_qs;
   logic [31:0] rega22_wd;
   logic rega23_we;
-  logic [31:0] rega23_qs;
   logic [31:0] rega23_wd;
-  logic rega24_we;
   logic [31:0] rega24_qs;
-  logic [31:0] rega24_wd;
   logic rega25_we;
   logic [31:0] rega25_qs;
   logic [31:0] rega25_wd;
@@ -201,19 +194,17 @@ module ast_reg_top (
   logic rega27_we;
   logic [31:0] rega27_qs;
   logic [31:0] rega27_wd;
+  logic rega28_we;
   logic [31:0] rega28_qs;
+  logic [31:0] rega28_wd;
   logic rega29_we;
   logic [31:0] rega29_qs;
   logic [31:0] rega29_wd;
   logic rega30_we;
   logic [31:0] rega30_qs;
   logic [31:0] rega30_wd;
-  logic rega31_we;
   logic [31:0] rega31_qs;
-  logic [31:0] rega31_wd;
-  logic rega32_we;
   logic [31:0] rega32_qs;
-  logic [31:0] rega32_wd;
   logic rega33_we;
   logic [31:0] rega33_qs;
   logic [31:0] rega33_wd;
@@ -226,9 +217,34 @@ module ast_reg_top (
   logic rega36_we;
   logic [31:0] rega36_qs;
   logic [31:0] rega36_wd;
-  logic rega37_we;
   logic [31:0] rega37_qs;
-  logic [31:0] rega37_wd;
+  logic rega38_shadowed_re;
+  logic rega38_shadowed_we;
+  logic [31:0] rega38_shadowed_qs;
+  logic [31:0] rega38_shadowed_wd;
+  logic rega38_shadowed_storage_err;
+  logic rega38_shadowed_update_err;
+  logic rega39_we;
+  logic [31:0] rega39_qs;
+  logic [31:0] rega39_wd;
+  logic rega40_we;
+  logic [31:0] rega40_qs;
+  logic [31:0] rega40_wd;
+  logic rega41_we;
+  logic [31:0] rega41_qs;
+  logic [31:0] rega41_wd;
+  logic rega42_we;
+  logic [31:0] rega42_qs;
+  logic [31:0] rega42_wd;
+  logic rega43_we;
+  logic [31:0] rega43_qs;
+  logic [31:0] rega43_wd;
+  logic rega44_we;
+  logic [31:0] rega44_qs;
+  logic [31:0] rega44_wd;
+  logic rega45_we;
+  logic [31:0] rega45_qs;
+  logic [31:0] rega45_wd;
   logic regal_we;
   logic [31:0] regal_wd;
   logic regb_0_we;
@@ -251,7 +267,7 @@ module ast_reg_top (
   // R[rega0]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (32'h0),
     .Mubi    (1'b0)
   ) u_rega0 (
@@ -259,8 +275,8 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (1'b0),
-    .wd     ('0),
+    .we     (rega0_we),
+    .wd     (rega0_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -279,7 +295,7 @@ module ast_reg_top (
   // R[rega1]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (32'h1),
     .Mubi    (1'b0)
   ) u_rega1 (
@@ -287,8 +303,8 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (1'b0),
-    .wd     ('0),
+    .we     (rega1_we),
+    .wd     (rega1_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -475,7 +491,7 @@ module ast_reg_top (
   // R[rega8]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'h8),
     .Mubi    (1'b0)
   ) u_rega8 (
@@ -483,16 +499,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega8_we),
-    .wd     (rega8_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega8.de),
+    .d      (hw2reg.rega8.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega8.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -587,7 +603,7 @@ module ast_reg_top (
   // R[rega12]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'hc),
     .Mubi    (1'b0)
   ) u_rega12 (
@@ -595,16 +611,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega12_we),
-    .wd     (rega12_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega12.de),
+    .d      (hw2reg.rega12.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega12.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -615,7 +631,7 @@ module ast_reg_top (
   // R[rega13]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'hd),
     .Mubi    (1'b0)
   ) u_rega13 (
@@ -623,16 +639,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega13_we),
-    .wd     (rega13_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega13.de),
+    .d      (hw2reg.rega13.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega13.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -643,7 +659,7 @@ module ast_reg_top (
   // R[rega14]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'he),
     .Mubi    (1'b0)
   ) u_rega14 (
@@ -651,16 +667,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega14_we),
-    .wd     (rega14_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega14.de),
+    .d      (hw2reg.rega14.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega14.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -727,7 +743,7 @@ module ast_reg_top (
   // R[rega17]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'h11),
     .Mubi    (1'b0)
   ) u_rega17 (
@@ -735,16 +751,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega17_we),
-    .wd     (rega17_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega17.de),
+    .d      (hw2reg.rega17.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega17.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -755,7 +771,7 @@ module ast_reg_top (
   // R[rega18]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'h12),
     .Mubi    (1'b0)
   ) u_rega18 (
@@ -763,16 +779,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega18_we),
-    .wd     (rega18_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega18.de),
+    .d      (hw2reg.rega18.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega18.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -895,7 +911,7 @@ module ast_reg_top (
   // R[rega23]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessW1C),
     .RESVAL  (32'h17),
     .Mubi    (1'b0)
   ) u_rega23 (
@@ -916,14 +932,14 @@ module ast_reg_top (
     .ds     (),
 
     // to register interface (read)
-    .qs     (rega23_qs)
+    .qs     ()
   );
 
 
   // R[rega24]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'h18),
     .Mubi    (1'b0)
   ) u_rega24 (
@@ -931,16 +947,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega24_we),
-    .wd     (rega24_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega24.de),
+    .d      (hw2reg.rega24.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega24.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -1035,7 +1051,7 @@ module ast_reg_top (
   // R[rega28]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRO),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
     .RESVAL  (32'h1c),
     .Mubi    (1'b0)
   ) u_rega28 (
@@ -1043,8 +1059,8 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (1'b0),
-    .wd     ('0),
+    .we     (rega28_we),
+    .wd     (rega28_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -1119,7 +1135,7 @@ module ast_reg_top (
   // R[rega31]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'h1f),
     .Mubi    (1'b0)
   ) u_rega31 (
@@ -1127,16 +1143,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega31_we),
-    .wd     (rega31_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega31.de),
+    .d      (hw2reg.rega31.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega31.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -1147,7 +1163,7 @@ module ast_reg_top (
   // R[rega32]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'h20),
     .Mubi    (1'b0)
   ) u_rega32 (
@@ -1155,16 +1171,16 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega32_we),
-    .wd     (rega32_wd),
+    .we     (1'b0),
+    .wd     ('0),
 
     // from internal hardware
-    .de     (1'b0),
-    .d      ('0),
+    .de     (hw2reg.rega32.de),
+    .d      (hw2reg.rega32.d),
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega32.q),
+    .q      (),
     .ds     (),
 
     // to register interface (read)
@@ -1287,7 +1303,7 @@ module ast_reg_top (
   // R[rega37]: V(False)
   prim_subreg #(
     .DW      (32),
-    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .SwAccess(prim_subreg_pkg::SwAccessRO),
     .RESVAL  (32'h25),
     .Mubi    (1'b0)
   ) u_rega37 (
@@ -1295,8 +1311,38 @@ module ast_reg_top (
     .rst_ni  (rst_ni),
 
     // from register interface
-    .we     (rega37_we),
-    .wd     (rega37_wd),
+    .we     (1'b0),
+    .wd     ('0),
+
+    // from internal hardware
+    .de     (hw2reg.rega37.de),
+    .d      (hw2reg.rega37.d),
+
+    // to internal hardware
+    .qe     (),
+    .q      (),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega37_qs)
+  );
+
+
+  // R[rega38_shadowed]: V(False)
+  prim_subreg_shadow #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessW1S),
+    .RESVAL  (32'h26),
+    .Mubi    (1'b0)
+  ) u_rega38_shadowed (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .rst_shadowed_ni (rst_shadowed_ni),
+
+    // from register interface
+    .re     (rega38_shadowed_re),
+    .we     (rega38_shadowed_we),
+    .wd     (rega38_shadowed_wd),
 
     // from internal hardware
     .de     (1'b0),
@@ -1304,11 +1350,214 @@ module ast_reg_top (
 
     // to internal hardware
     .qe     (),
-    .q      (reg2hw.rega37.q),
+    .q      (reg2hw.rega38_shadowed.q),
     .ds     (),
 
     // to register interface (read)
-    .qs     (rega37_qs)
+    .qs     (rega38_shadowed_qs),
+
+    // Shadow register phase. Relevant for hwext only.
+    .phase  (),
+
+    // Shadow register error conditions
+    .err_update  (rega38_shadowed_update_err),
+    .err_storage (rega38_shadowed_storage_err)
+  );
+
+
+  // R[rega39]: V(False)
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h27),
+    .Mubi    (1'b0)
+  ) u_rega39 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+
+    // from register interface
+    .we     (rega39_we),
+    .wd     (rega39_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rega39.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega39_qs)
+  );
+
+
+  // R[rega40]: V(False)
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h28),
+    .Mubi    (1'b0)
+  ) u_rega40 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+
+    // from register interface
+    .we     (rega40_we),
+    .wd     (rega40_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rega40.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega40_qs)
+  );
+
+
+  // R[rega41]: V(False)
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h29),
+    .Mubi    (1'b0)
+  ) u_rega41 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+
+    // from register interface
+    .we     (rega41_we),
+    .wd     (rega41_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rega41.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega41_qs)
+  );
+
+
+  // R[rega42]: V(False)
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h2a),
+    .Mubi    (1'b0)
+  ) u_rega42 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+
+    // from register interface
+    .we     (rega42_we),
+    .wd     (rega42_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rega42.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega42_qs)
+  );
+
+
+  // R[rega43]: V(False)
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h2b),
+    .Mubi    (1'b0)
+  ) u_rega43 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+
+    // from register interface
+    .we     (rega43_we),
+    .wd     (rega43_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rega43.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega43_qs)
+  );
+
+
+  // R[rega44]: V(False)
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h2c),
+    .Mubi    (1'b0)
+  ) u_rega44 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+
+    // from register interface
+    .we     (rega44_we),
+    .wd     (rega44_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rega44.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega44_qs)
+  );
+
+
+  // R[rega45]: V(False)
+  prim_subreg #(
+    .DW      (32),
+    .SwAccess(prim_subreg_pkg::SwAccessRW),
+    .RESVAL  (32'h2d),
+    .Mubi    (1'b0)
+  ) u_rega45 (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+
+    // from register interface
+    .we     (rega45_we),
+    .wd     (rega45_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rega45.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rega45_qs)
   );
 
 
@@ -1478,7 +1727,7 @@ module ast_reg_top (
 
 
 
-  logic [43:0] addr_hit;
+  logic [51:0] addr_hit;
   always_comb begin
     addr_hit = '0;
     addr_hit[ 0] = (reg_addr == AST_REGA0_OFFSET);
@@ -1519,12 +1768,20 @@ module ast_reg_top (
     addr_hit[35] = (reg_addr == AST_REGA35_OFFSET);
     addr_hit[36] = (reg_addr == AST_REGA36_OFFSET);
     addr_hit[37] = (reg_addr == AST_REGA37_OFFSET);
-    addr_hit[38] = (reg_addr == AST_REGAL_OFFSET);
-    addr_hit[39] = (reg_addr == AST_REGB_0_OFFSET);
-    addr_hit[40] = (reg_addr == AST_REGB_1_OFFSET);
-    addr_hit[41] = (reg_addr == AST_REGB_2_OFFSET);
-    addr_hit[42] = (reg_addr == AST_REGB_3_OFFSET);
-    addr_hit[43] = (reg_addr == AST_REGB_4_OFFSET);
+    addr_hit[38] = (reg_addr == AST_REGA38_SHADOWED_OFFSET);
+    addr_hit[39] = (reg_addr == AST_REGA39_OFFSET);
+    addr_hit[40] = (reg_addr == AST_REGA40_OFFSET);
+    addr_hit[41] = (reg_addr == AST_REGA41_OFFSET);
+    addr_hit[42] = (reg_addr == AST_REGA42_OFFSET);
+    addr_hit[43] = (reg_addr == AST_REGA43_OFFSET);
+    addr_hit[44] = (reg_addr == AST_REGA44_OFFSET);
+    addr_hit[45] = (reg_addr == AST_REGA45_OFFSET);
+    addr_hit[46] = (reg_addr == AST_REGAL_OFFSET);
+    addr_hit[47] = (reg_addr == AST_REGB_0_OFFSET);
+    addr_hit[48] = (reg_addr == AST_REGB_1_OFFSET);
+    addr_hit[49] = (reg_addr == AST_REGB_2_OFFSET);
+    addr_hit[50] = (reg_addr == AST_REGB_3_OFFSET);
+    addr_hit[51] = (reg_addr == AST_REGB_4_OFFSET);
   end
 
   assign addrmiss = (reg_re || reg_we) ? ~|addr_hit : 1'b0 ;
@@ -1575,10 +1832,24 @@ module ast_reg_top (
                (addr_hit[40] & (|(AST_PERMIT[40] & ~reg_be))) |
                (addr_hit[41] & (|(AST_PERMIT[41] & ~reg_be))) |
                (addr_hit[42] & (|(AST_PERMIT[42] & ~reg_be))) |
-               (addr_hit[43] & (|(AST_PERMIT[43] & ~reg_be)))));
+               (addr_hit[43] & (|(AST_PERMIT[43] & ~reg_be))) |
+               (addr_hit[44] & (|(AST_PERMIT[44] & ~reg_be))) |
+               (addr_hit[45] & (|(AST_PERMIT[45] & ~reg_be))) |
+               (addr_hit[46] & (|(AST_PERMIT[46] & ~reg_be))) |
+               (addr_hit[47] & (|(AST_PERMIT[47] & ~reg_be))) |
+               (addr_hit[48] & (|(AST_PERMIT[48] & ~reg_be))) |
+               (addr_hit[49] & (|(AST_PERMIT[49] & ~reg_be))) |
+               (addr_hit[50] & (|(AST_PERMIT[50] & ~reg_be))) |
+               (addr_hit[51] & (|(AST_PERMIT[51] & ~reg_be)))));
   end
 
   // Generate write-enables
+  assign rega0_we = addr_hit[0] & reg_we & !reg_error;
+
+  assign rega0_wd = reg_wdata[31:0];
+  assign rega1_we = addr_hit[1] & reg_we & !reg_error;
+
+  assign rega1_wd = reg_wdata[31:0];
   assign rega2_we = addr_hit[2] & reg_we & !reg_error;
 
   assign rega2_wd = reg_wdata[31:0];
@@ -1597,9 +1868,6 @@ module ast_reg_top (
   assign rega7_we = addr_hit[7] & reg_we & !reg_error;
 
   assign rega7_wd = reg_wdata[31:0];
-  assign rega8_we = addr_hit[8] & reg_we & !reg_error;
-
-  assign rega8_wd = reg_wdata[31:0];
   assign rega9_we = addr_hit[9] & reg_we & !reg_error;
 
   assign rega9_wd = reg_wdata[31:0];
@@ -1609,27 +1877,12 @@ module ast_reg_top (
   assign rega11_we = addr_hit[11] & reg_we & !reg_error;
 
   assign rega11_wd = reg_wdata[31:0];
-  assign rega12_we = addr_hit[12] & reg_we & !reg_error;
-
-  assign rega12_wd = reg_wdata[31:0];
-  assign rega13_we = addr_hit[13] & reg_we & !reg_error;
-
-  assign rega13_wd = reg_wdata[31:0];
-  assign rega14_we = addr_hit[14] & reg_we & !reg_error;
-
-  assign rega14_wd = reg_wdata[31:0];
   assign rega15_we = addr_hit[15] & reg_we & !reg_error;
 
   assign rega15_wd = reg_wdata[31:0];
   assign rega16_we = addr_hit[16] & reg_we & !reg_error;
 
   assign rega16_wd = reg_wdata[31:0];
-  assign rega17_we = addr_hit[17] & reg_we & !reg_error;
-
-  assign rega17_wd = reg_wdata[31:0];
-  assign rega18_we = addr_hit[18] & reg_we & !reg_error;
-
-  assign rega18_wd = reg_wdata[31:0];
   assign rega19_we = addr_hit[19] & reg_we & !reg_error;
 
   assign rega19_wd = reg_wdata[31:0];
@@ -1645,9 +1898,6 @@ module ast_reg_top (
   assign rega23_we = addr_hit[23] & reg_we & !reg_error;
 
   assign rega23_wd = reg_wdata[31:0];
-  assign rega24_we = addr_hit[24] & reg_we & !reg_error;
-
-  assign rega24_wd = reg_wdata[31:0];
   assign rega25_we = addr_hit[25] & reg_we & !reg_error;
 
   assign rega25_wd = reg_wdata[31:0];
@@ -1657,18 +1907,15 @@ module ast_reg_top (
   assign rega27_we = addr_hit[27] & reg_we & !reg_error;
 
   assign rega27_wd = reg_wdata[31:0];
+  assign rega28_we = addr_hit[28] & reg_we & !reg_error;
+
+  assign rega28_wd = reg_wdata[31:0];
   assign rega29_we = addr_hit[29] & reg_we & !reg_error;
 
   assign rega29_wd = reg_wdata[31:0];
   assign rega30_we = addr_hit[30] & reg_we & !reg_error;
 
   assign rega30_wd = reg_wdata[31:0];
-  assign rega31_we = addr_hit[31] & reg_we & !reg_error;
-
-  assign rega31_wd = reg_wdata[31:0];
-  assign rega32_we = addr_hit[32] & reg_we & !reg_error;
-
-  assign rega32_wd = reg_wdata[31:0];
   assign rega33_we = addr_hit[33] & reg_we & !reg_error;
 
   assign rega33_wd = reg_wdata[31:0];
@@ -1681,75 +1928,105 @@ module ast_reg_top (
   assign rega36_we = addr_hit[36] & reg_we & !reg_error;
 
   assign rega36_wd = reg_wdata[31:0];
-  assign rega37_we = addr_hit[37] & reg_we & !reg_error;
+  assign rega38_shadowed_re = addr_hit[38] & reg_re & !reg_error;
+  assign rega38_shadowed_we = addr_hit[38] & reg_we & !reg_error;
 
-  assign rega37_wd = reg_wdata[31:0];
-  assign regal_we = addr_hit[38] & reg_we & !reg_error;
+  assign rega38_shadowed_wd = reg_wdata[31:0];
+  assign rega39_we = addr_hit[39] & reg_we & !reg_error;
+
+  assign rega39_wd = reg_wdata[31:0];
+  assign rega40_we = addr_hit[40] & reg_we & !reg_error;
+
+  assign rega40_wd = reg_wdata[31:0];
+  assign rega41_we = addr_hit[41] & reg_we & !reg_error;
+
+  assign rega41_wd = reg_wdata[31:0];
+  assign rega42_we = addr_hit[42] & reg_we & !reg_error;
+
+  assign rega42_wd = reg_wdata[31:0];
+  assign rega43_we = addr_hit[43] & reg_we & !reg_error;
+
+  assign rega43_wd = reg_wdata[31:0];
+  assign rega44_we = addr_hit[44] & reg_we & !reg_error;
+
+  assign rega44_wd = reg_wdata[31:0];
+  assign rega45_we = addr_hit[45] & reg_we & !reg_error;
+
+  assign rega45_wd = reg_wdata[31:0];
+  assign regal_we = addr_hit[46] & reg_we & !reg_error;
 
   assign regal_wd = reg_wdata[31:0];
-  assign regb_0_we = addr_hit[39] & reg_we & !reg_error;
+  assign regb_0_we = addr_hit[47] & reg_we & !reg_error;
 
   assign regb_0_wd = reg_wdata[31:0];
-  assign regb_1_we = addr_hit[40] & reg_we & !reg_error;
+  assign regb_1_we = addr_hit[48] & reg_we & !reg_error;
 
   assign regb_1_wd = reg_wdata[31:0];
-  assign regb_2_we = addr_hit[41] & reg_we & !reg_error;
+  assign regb_2_we = addr_hit[49] & reg_we & !reg_error;
 
   assign regb_2_wd = reg_wdata[31:0];
-  assign regb_3_we = addr_hit[42] & reg_we & !reg_error;
+  assign regb_3_we = addr_hit[50] & reg_we & !reg_error;
 
   assign regb_3_wd = reg_wdata[31:0];
-  assign regb_4_we = addr_hit[43] & reg_we & !reg_error;
+  assign regb_4_we = addr_hit[51] & reg_we & !reg_error;
 
   assign regb_4_wd = reg_wdata[31:0];
 
   // Assign write-enables to checker logic vector.
   always_comb begin
     reg_we_check = '0;
-    reg_we_check[0] = 1'b0;
-    reg_we_check[1] = 1'b0;
+    reg_we_check[0] = rega0_we;
+    reg_we_check[1] = rega1_we;
     reg_we_check[2] = rega2_we;
     reg_we_check[3] = rega3_we;
     reg_we_check[4] = rega4_we;
     reg_we_check[5] = rega5_we;
     reg_we_check[6] = rega6_we;
     reg_we_check[7] = rega7_we;
-    reg_we_check[8] = rega8_we;
+    reg_we_check[8] = 1'b0;
     reg_we_check[9] = rega9_we;
     reg_we_check[10] = rega10_we;
     reg_we_check[11] = rega11_we;
-    reg_we_check[12] = rega12_we;
-    reg_we_check[13] = rega13_we;
-    reg_we_check[14] = rega14_we;
+    reg_we_check[12] = 1'b0;
+    reg_we_check[13] = 1'b0;
+    reg_we_check[14] = 1'b0;
     reg_we_check[15] = rega15_we;
     reg_we_check[16] = rega16_we;
-    reg_we_check[17] = rega17_we;
-    reg_we_check[18] = rega18_we;
+    reg_we_check[17] = 1'b0;
+    reg_we_check[18] = 1'b0;
     reg_we_check[19] = rega19_we;
     reg_we_check[20] = rega20_we;
     reg_we_check[21] = rega21_we;
     reg_we_check[22] = rega22_we;
     reg_we_check[23] = rega23_we;
-    reg_we_check[24] = rega24_we;
+    reg_we_check[24] = 1'b0;
     reg_we_check[25] = rega25_we;
     reg_we_check[26] = rega26_we;
     reg_we_check[27] = rega27_we;
-    reg_we_check[28] = 1'b0;
+    reg_we_check[28] = rega28_we;
     reg_we_check[29] = rega29_we;
     reg_we_check[30] = rega30_we;
-    reg_we_check[31] = rega31_we;
-    reg_we_check[32] = rega32_we;
+    reg_we_check[31] = 1'b0;
+    reg_we_check[32] = 1'b0;
     reg_we_check[33] = rega33_we;
     reg_we_check[34] = rega34_we;
     reg_we_check[35] = rega35_we;
     reg_we_check[36] = rega36_we;
-    reg_we_check[37] = rega37_we;
-    reg_we_check[38] = regal_we;
-    reg_we_check[39] = regb_0_we;
-    reg_we_check[40] = regb_1_we;
-    reg_we_check[41] = regb_2_we;
-    reg_we_check[42] = regb_3_we;
-    reg_we_check[43] = regb_4_we;
+    reg_we_check[37] = 1'b0;
+    reg_we_check[38] = rega38_shadowed_we;
+    reg_we_check[39] = rega39_we;
+    reg_we_check[40] = rega40_we;
+    reg_we_check[41] = rega41_we;
+    reg_we_check[42] = rega42_we;
+    reg_we_check[43] = rega43_we;
+    reg_we_check[44] = rega44_we;
+    reg_we_check[45] = rega45_we;
+    reg_we_check[46] = regal_we;
+    reg_we_check[47] = regb_0_we;
+    reg_we_check[48] = regb_1_we;
+    reg_we_check[49] = regb_2_we;
+    reg_we_check[50] = regb_3_we;
+    reg_we_check[51] = regb_4_we;
   end
 
   // Read data return
@@ -1849,7 +2126,7 @@ module ast_reg_top (
       end
 
       addr_hit[23]: begin
-        reg_rdata_next[31:0] = rega23_qs;
+        reg_rdata_next[31:0] = '0;
       end
 
       addr_hit[24]: begin
@@ -1909,26 +2186,58 @@ module ast_reg_top (
       end
 
       addr_hit[38]: begin
-        reg_rdata_next[31:0] = '0;
+        reg_rdata_next[31:0] = rega38_shadowed_qs;
       end
 
       addr_hit[39]: begin
-        reg_rdata_next[31:0] = regb_0_qs;
+        reg_rdata_next[31:0] = rega39_qs;
       end
 
       addr_hit[40]: begin
-        reg_rdata_next[31:0] = regb_1_qs;
+        reg_rdata_next[31:0] = rega40_qs;
       end
 
       addr_hit[41]: begin
-        reg_rdata_next[31:0] = regb_2_qs;
+        reg_rdata_next[31:0] = rega41_qs;
       end
 
       addr_hit[42]: begin
-        reg_rdata_next[31:0] = regb_3_qs;
+        reg_rdata_next[31:0] = rega42_qs;
       end
 
       addr_hit[43]: begin
+        reg_rdata_next[31:0] = rega43_qs;
+      end
+
+      addr_hit[44]: begin
+        reg_rdata_next[31:0] = rega44_qs;
+      end
+
+      addr_hit[45]: begin
+        reg_rdata_next[31:0] = rega45_qs;
+      end
+
+      addr_hit[46]: begin
+        reg_rdata_next[31:0] = '0;
+      end
+
+      addr_hit[47]: begin
+        reg_rdata_next[31:0] = regb_0_qs;
+      end
+
+      addr_hit[48]: begin
+        reg_rdata_next[31:0] = regb_1_qs;
+      end
+
+      addr_hit[49]: begin
+        reg_rdata_next[31:0] = regb_2_qs;
+      end
+
+      addr_hit[50]: begin
+        reg_rdata_next[31:0] = regb_3_qs;
+      end
+
+      addr_hit[51]: begin
         reg_rdata_next[31:0] = regb_4_qs;
       end
 
@@ -1940,7 +2249,34 @@ module ast_reg_top (
 
   // shadow busy
   logic shadow_busy;
-  assign shadow_busy = 1'b0;
+  logic rst_done;
+  logic shadow_rst_done;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      rst_done <= '0;
+    end else begin
+      rst_done <= 1'b1;
+    end
+  end
+
+  always_ff @(posedge clk_i or negedge rst_shadowed_ni) begin
+    if (!rst_shadowed_ni) begin
+      shadow_rst_done <= '0;
+    end else begin
+      shadow_rst_done <= 1'b1;
+    end
+  end
+
+  // both shadow and normal resets have been released
+  assign shadow_busy = ~(rst_done & shadow_rst_done);
+
+  // Collect up storage and update errors
+  assign shadowed_storage_err_o = |{
+    rega38_shadowed_storage_err
+  };
+  assign shadowed_update_err_o = |{
+    rega38_shadowed_update_err
+  };
 
   // register busy
   assign reg_busy = shadow_busy;
