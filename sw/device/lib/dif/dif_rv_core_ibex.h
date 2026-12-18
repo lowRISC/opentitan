@@ -60,14 +60,14 @@ typedef struct dif_rv_core_ibex_addr_translation_mapping {
    * region, it is redirected to the new address. If a transaction does not
    * match, then it is directly passed through.
    */
-  uintptr_t matching_addr;
+  ot_word_t matching_addr;
 
   /**
    * Remap address (Physical address).
    * The region where the matched transtaction will be
    * redirected to.
    */
-  uintptr_t remap_addr;
+  ot_word_t remap_addr;
 
   /**
    * Address region size.
