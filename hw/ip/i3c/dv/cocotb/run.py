@@ -56,10 +56,12 @@ SUITES = {
     "halt": ("ctrl_halt_write", "ctrl_halt_reset", "ctrl_halt_invalid", "ctrl_halt_masked"),
     "retry": ("ctrl_halt_retry",),
     "length": ("ctrl_read_nack_length",),
+    "ibi_diagnostics": ("ctrl_ibi_payload", "ctrl_ibi_no_payload"),
 }
 # Select whole modules so cocotb discovery still reports skips and unexpected cases.
 CONTROLLER_SUITES = ("controller", "controller_extra", "queues_reset",
-                     "halt", "retry", "nack_recovery", "length")
+                     "halt", "retry", "nack_recovery", "length",
+                     "ibi_diagnostics")
 GROUPS = {
     "target": ("smoke", "extended"),
     "controller": CONTROLLER_SUITES,

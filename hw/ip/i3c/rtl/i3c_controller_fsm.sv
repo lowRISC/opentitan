@@ -365,6 +365,9 @@ module i3c_controller_fsm
 
   // Did the most recent Command Transfer, IBI request, Hot-Join or CRR receive a NACK in response?
   logic nacked;
+  // The DAT cache outputs are valid only during the lookup in WaitArb.
+  logic ibi_has_payload;
+  wire ibi_empty = (state_q == IBICheck) & !nacked & !ibi_has_payload;
   // Transfer mode for IBI payload fetch.
   i3c_xfer_mode_e ibi_xfer_mode;
 
@@ -541,7 +544,7 @@ module i3c_controller_fsm
       HotJoin:      state_d = StopSDR;
 
       // --- In-Band Interrupts ---
-      IBICheck:     state_d = nacked ? StopSDR : IBIRxData;
+      IBICheck:     state_d = (nacked | !ibi_has_payload) ? StopSDR : IBIRxData;
       IBIRxData:    state_d = IBIRxWait;
       IBIRxWait:    state_d = trx_rvalid_i ? StopSDR : IBIRxData;
 
@@ -1314,9 +1317,9 @@ module i3c_controller_fsm
       // Hot-Join and CRR carry no data bytes and are transient states.
       HotJoin:  ibi_capt_crr_hj = reg2hw_i.ibi_notify_ctrl.notify_hj_rejected.q  | !nacked;
       CRR:      ibi_capt_crr_hj = reg2hw_i.ibi_notify_ctrl.notify_crr_rejected.q | !nacked;
-      // IBI (usually) carries a data payload and an ACKed IBI writes the status descriptor later.
-      // TODO(#31304): Some IBIs, as indicated by BCR[2], but we don't have that information!
-      IBICheck: ibi_capt_crr_hj = reg2hw_i.ibi_notify_ctrl.notify_ibi_rejected.q;
+      // An accepted IBI without a Mandatory Data Byte completes at the address ACK.
+      IBICheck: ibi_capt_crr_hj = ibi_empty |
+          (nacked & reg2hw_i.ibi_notify_ctrl.notify_ibi_rejected.q);
       default:  ibi_capt_crr_hj = 1'b0;
     endcase
   end
@@ -1345,7 +1348,7 @@ module i3c_controller_fsm
         ibi_stat_desc.ibi_sts     = nacked;
         // CRR and Hot-Join requests shall always return 1'b0 for these two fields (HCI 8.6.3).
         ibi_stat_desc.error       = (trx_rsp_i.err_status != ErrStatus_SUCCESS) & ~ibi_capt_crr_hj;
-        ibi_stat_desc.last_status = ibi_rlast & ~ibi_capt_crr_hj;
+        ibi_stat_desc.last_status = ibi_empty | (ibi_rlast & ~ibi_capt_crr_hj);
       end
       // Notes: IBIStatus_StbyCrBastCCC required when Controller Role Handoff is implemented.
       // - IBI Credit Counter, Scheduled Command Execution Reports and Auto-Command Read Data are
@@ -1414,7 +1417,8 @@ module i3c_controller_fsm
 
   // Commit to writing an IBI Status Descriptor now that its contents are known; in particular we
   // know how `LAST_STATUS`, `ERROR` and `IBI_STS` should be populated.
-  wire ibi_stat_commit = (ibi_stat_captured_q & (trx_rdvalid_i | ibi_capt_crr_hj)) | ibi_response;
+  wire ibi_stat_commit = (ibi_stat_captured_q & (trx_rdvalid_i | ibi_capt_crr_hj)) |
+                         ibi_response | ibi_empty;
   wire ibi_stat_last = trx_rvalid_i;
 
   // Capture the IBI Status Descriptor.
@@ -1438,7 +1442,8 @@ module i3c_controller_fsm
         ibi_stat_wvalid_q <= 1'b0;
       end
       if (ibi_stat_capture) begin
-        ibi_stat_captured_q <= 1'b1;
+        // A completed IBI has no outstanding descriptor to commit on the next transfer.
+        ibi_stat_captured_q <= !(ibi_response | ibi_empty);
         ibi_stat_desc_q     <= mod_stat_desc;
       end else if (ibi_stat_commit) begin
         ibi_stat_captured_q <= 1'b0;
@@ -1514,11 +1519,13 @@ module i3c_controller_fsm
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       nacked        <= 1'b0;
+      ibi_has_payload <= 1'b0;
       ibi_xfer_mode <= XferMode_SDR0;
     end else if (enable_i) begin
       if (datc_req & datc_gnt) begin
         // Capture the information read from the DAT cache.
         nacked        <= arb_nack;
+        ibi_has_payload <= ibi_payload;
         ibi_xfer_mode <= xfer_mode;
       end else if ((state_q == WaitAckb) & trx_avalid_i) begin
         // Record whether the attempted transfer received an ACK or NACK response; we need this
