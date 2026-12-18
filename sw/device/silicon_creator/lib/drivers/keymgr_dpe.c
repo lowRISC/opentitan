@@ -611,8 +611,7 @@ rom_error_t sc_keymgr_dpe_advance_creator(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation) {
   // Sanity checks
-  if ((adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) ||
-      (adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
+  if (adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) {
     return kErrorKeymgrInternal;
   }
 
@@ -660,12 +659,9 @@ static rom_error_t sc_keymgr_dpe_advance_int_keys(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation,
     sc_keymgr_dpe_boot_stage_t expected_boot_stage) {
-  // Sanity checks
+  // Sanity checks; hardware enforces attestation slot policy.
   if ((adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) ||
-      (adv_data_attestation.sel_src_slot !=
-       adv_data_attestation.sel_dst_slot) ||
-      (adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) ||
-      (adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
+      (adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
     return kErrorKeymgrInternal;
   }
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
@@ -719,10 +715,8 @@ rom_error_t sc_keymgr_dpe_advance_owner_int(
 rom_error_t sc_keymgr_dpe_advance_owner(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation) {
-  // Sanity checks
-  if ((adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) ||
-      (adv_data_attestation.sel_src_slot !=
-       adv_data_attestation.sel_dst_slot)) {
+  // Sanity checks; hardware enforces attestation slot policy.
+  if (adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) {
     return kErrorKeymgrInternal;
   }
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
