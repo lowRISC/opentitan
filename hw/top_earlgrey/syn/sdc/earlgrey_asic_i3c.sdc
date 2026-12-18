@@ -31,7 +31,9 @@
 set ::i3c_cfg(board_dly_max) 2.0
 set ::i3c_cfg(board_dly_min) 0.1
 
-source [sdc_find_script i3c_constraints.tcl {.. .. ip i3c syn}]
+# Looked for in CHIP_SDC_DIR first, then in hw/ip/i3c/syn of the repository, see
+# earlgrey_asic_config.sdc.
+source [chip_sdc_find_script ${CHIP_SDC_DIR} i3c_constraints.tcl {ip i3c syn}]
 
 # Entries are {peripheral_input peripheral_output mio_pad}, using the MioIn* /
 # MioOut* / MioPad* indices of top_earlgrey_pkg.sv. The reset detectors follow
