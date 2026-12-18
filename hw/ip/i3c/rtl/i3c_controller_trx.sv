@@ -257,7 +257,7 @@ module i3c_controller_trx
   // - this can be successful completion, successful early termination, error or abort.
   wire req_ending = |{last_req_bit & bit_done, req_ending_early};
   // Continuation within an ongoing request?
-  wire req_continuing = unit_end & |req_q.len;
+  wire req_continuing = unit_end & |req_q.len & ~req_ending_early;
   // Starting to transmit an HDR-DDR word? (Command Word, Data Word or CRC Word.)
   wire ddr_tx_starting = req_starting & next_unit.ddr & !trx_dreq_i.rx;
   // Start a Command Word?
@@ -531,6 +531,9 @@ module i3c_controller_trx
         req_q.rx   <= trx_dreq_i.rx;
         // Timing parameters for this request; target- and mode-dependent.
         req_q.tm   <= trx_dreq_i.tm;
+      end else if (req_ending_early) begin
+        // A partial DWORD has no more units, even if the next request arrives later.
+        req_q.len <= '0;
       end else if (unit_end) begin
         // Repetition within the current request; one or more units left.
         // Note: do not underflow because the number of outstanding units is returned in our
@@ -544,7 +547,18 @@ module i3c_controller_trx
   // Take over responsibility for Actively holding SDA low (ACK).
   wire sdr_ack_handoff = &{(state_q == State_WAckClkLoSetupD), last_bit, phase_end};
 
-  // PRE1 for transmission; Table 79 - PRE[1:0] = 01 for Command/CRC, 11 for Data.
+  // Basic Table 79 and Figure 106. Without negotiated write ACK/NACK
+  // the Controller supplies 10 after the Command Word and 11 between
+  // Data Words (6.2.3.4). Command and CRC preambles are 01.
+  logic first_data_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) first_data_q <= 1'b0;
+    else if (sw_reset_i || !enable_i) first_data_q <= 1'b0;
+    else if (unit_starting) begin
+      first_data_q <= (req_q.req == CReqType_CommandWord) &&
+                      (next_unit.req == CReqType_DataWord) && !next_unit.rx;
+    end
+  end
   wire tx_pre1 = ((req_starting ? trx_dreq_i.req : req_q.req) == CReqType_DataWord);
 
   // SDA normally acquires the value of the data buffer MSB when it advances, but to keep the
@@ -561,6 +575,8 @@ module i3c_controller_trx
     end else if (state_q == State_PatternHiD && phase_end) sda_d = leave_targ_rst;
     else if (|{starting, restarting, pre_stop, stop}) sda_d = restarting | stop;
     else if (state_q == State_RepStartHiC) sda_d = 1'b0;
+    // Keep SDA high until the first falling edge of the HDR pattern.
+    else if (gen_hdr_patt && req_starting) sda_d = 1'b1;
     else if (sdr_ack_handoff) sda_d = sda_i[0];
     else if (sdr_tbit_drive) sda_d = 1'b0;  // We only ever drive it low; open drain signaling.
     else if (tx_advance) begin
@@ -569,7 +585,7 @@ module i3c_controller_trx
       unique casez ({hdr_pre1_bit, hdr_pre0_bit, hdr_para_bit,
                      hdr_par1_bit, hdr_par0_bit, sdr_par_bit})
         6'b1?????: sda_d = tx_pre1;       // PRE1, indicates Data Word rather than Command/CRC.
-        6'b01????: sda_d = 1'b1;          // PRE0, always driven high, but Target may pull it low.
+        6'b01????: sda_d = ~first_data_q; // PRE0
         6'b001???: sda_d = ~parity_q[0];  // PARA, parity adjustment.
         6'b0001??: sda_d = parity_q[1];   // PAR1
         6'b00001?: sda_d = parity_q[0];   // PAR0
@@ -583,6 +599,7 @@ module i3c_controller_trx
               'h4: sda_d = crc5_q[2];
               'h3: sda_d = crc5_q[1];
               'h2: sda_d = crc5_q[0];
+              'h1: sda_d = 1'b1;  // CRC setup bit (Table 81).
               default: sda_d = buf_q[DataWidth-1];
             endcase
           end else begin
@@ -918,10 +935,10 @@ module i3c_controller_trx
         // Assigning Dynamic Address.
         CReqType_DynAddr:     sda_drv_d = open_drain();
         // Push-pull transmission.
+        CReqType_HDRExit,
+        CReqType_HDRRestart: sda_drv_d = pull_up();
         CReqType_TargetReset,
         CReqType_Address,
-        CReqType_HDRExit,
-        CReqType_HDRRestart,
         CReqType_CommandWord: sda_drv_d = push_pull();
         // Transmission and reception in push-pull mode.
         CReqType_DataWord,
@@ -1023,6 +1040,10 @@ module i3c_controller_trx
           end
         end
 
+        // Park with the pull-up after the CRC setup bit, then actively
+        // drive the pattern with SCL low.
+        State_ClkHiSetupD: if (ddr_crc && last_bit) sda_drv_d = pull_up();
+        State_PatternLoD: if (!leave_hdr_exit) sda_drv_d = push_pull();
         State_Stop: sda_drv_d = pull_up();
         State_PatternHiD: if (leave_hdr_sr) sda_drv_d = pull_up();
 
@@ -1045,8 +1066,6 @@ module i3c_controller_trx
         State_WAckClkLoSetupD,
         State_ClkLoSetupD,
         State_ClkHiHoldD,
-        State_ClkHiSetupD,
-        State_PatternLoD,
         State_RepStart,
         State_RepStartHiD,
         State_RepStartHiC,
