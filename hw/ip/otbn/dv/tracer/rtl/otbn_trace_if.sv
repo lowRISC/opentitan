@@ -98,7 +98,6 @@ interface otbn_trace_if
   input logic secure_wipe_ack,
   input logic sec_wipe_zero,
 
-  input logic locking_o,
   input logic urnd_all_zero,
   input logic insn_addr_err,
   input logic alu_bignum_predec_error,
@@ -572,6 +571,14 @@ interface otbn_trace_if
       end
     end
   end
+
+  // The core is locking once it has decided to lock and no secure wipe is running anymore (or the
+  // wipe cannot complete due to an error). Errors are captured until then.
+  logic locking_o;
+  assign locking_o = (u_otbn_controller.state_d == OtbnStateLocked) &
+                     (~(u_otbn_controller.secure_wipe_running_i | secure_wipe_req) |
+                      u_otbn_start_stop_control.urnd_reseed_err_d |
+                      u_otbn_controller.mubi_err_d);
 
   // Internal Integrity Check Probes
   internal_intg_err_t internal_intg_err_i, internal_intg_err_d, internal_intg_err_q;

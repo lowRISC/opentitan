@@ -42,7 +42,6 @@ module otbn_start_stop_control
 
   output logic urnd_reseed_req_o,
   input  logic urnd_reseed_ack_i,
-  output logic urnd_reseed_err_o,
   // The urnd advance signal controls whether the URND PRNG should advance its state in this cycle.
   // This can be over-steered by SW using the URND control feature / CSR. However, during secure
   // wipes we must ensure that this control logic is disabled / the PRNG is always advanced. This
@@ -512,12 +511,11 @@ module otbn_start_stop_control
 
   assign urnd_reseed_err_d = spurious_urnd_ack_error ? 1'b1 // set
                                                      : urnd_reseed_err_q; // hold
-  assign urnd_reseed_err_o = urnd_reseed_err_d;
 
   // Enforce that URND is advanced when URND control is not allowed, i.e., during a secure wipe.
   assign urnd_must_advance_o = !urnd_control_allowed && urnd_advance_o;
 
-  assign fatal_error_o = urnd_reseed_err_o | state_error_d | secure_wipe_error_q | mubi_err_q;
+  assign fatal_error_o = urnd_reseed_err_d | state_error_d | secure_wipe_error_q | mubi_err_q;
 
   assign rma_ack_o = rma_ack_q;
 

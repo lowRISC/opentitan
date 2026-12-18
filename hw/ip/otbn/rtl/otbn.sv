@@ -141,13 +141,15 @@ module otbn
   logic start;
   logic wfi_pending;
   logic wfi_resume;
-  logic intr_done, exec_done, locking;
+  logic intr_done, exec_done;
   logic busy_secure_wipe;
   logic illegal_bus_access_d, illegal_bus_access_q;
   logic missed_gnt_error_d, missed_gnt_error_q;
   logic dmem_sec_wipe;
   logic imem_sec_wipe;
-  logic mems_sec_wipe;
+  logic core_fatal_err;
+  logic mem_lock;
+  mubi4_t core_lock;
   logic req_sec_wipe_urnd_keys;
   logic [127:0] dmem_sec_wipe_urnd_key, imem_sec_wipe_urnd_key;
 
@@ -381,7 +383,7 @@ module otbn
     .addr_i      (imem_index),
     .wdata_i     (imem_wdata),
     .wmask_i     (imem_wmask),
-    .intg_error_i(locking),
+    .intg_error_i(mem_lock),
 
     .rdata_o  (imem_rdata),
     .rvalid_o (imem_rvalid),
@@ -479,7 +481,7 @@ module otbn
 
   `ASSERT(ImemRDataBusDisabledWhenCoreAccess_A, imem_access_core |=> !imem_rdata_bus_en_q)
   `ASSERT(ImemRDataBusEnabledWhenIdle_A,
-    (status == StatusIdle) && !locking |=> imem_rdata_bus_en_q)
+    (status == StatusIdle) && !mem_lock |=> imem_rdata_bus_en_q)
   `ASSERT(ImemRDataBusDisabledWhenLocked_A, status == StatusLocked |=> !imem_rdata_bus_en_q)
   `ASSERT(ImemRDataBusReadAsZeroWhenLocked_A,
     imem_rvalid_bus_q & ($past(status) == StatusLocked) |-> imem_rdata_bus_raw == '0)
@@ -489,7 +491,7 @@ module otbn
   // Every bus read gets read data the following cycle, whether it reached IMEM or not. The adapter
   // responds to writes on its own. The read data is only unblanked if the bus request reached IMEM.
   assign imem_rvalid_bus_d   = imem_req_bus & ~imem_write_bus;
-  assign imem_rdata_bus_en_d = ~imem_access_core & ~locking;
+  assign imem_rdata_bus_en_d = ~imem_access_core & ~mem_lock;
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -589,7 +591,7 @@ module otbn
     .addr_i      (dmem_index),
     .wdata_i     (dmem_wdata),
     .wmask_i     (dmem_wmask),
-    .intg_error_i(locking),
+    .intg_error_i(mem_lock),
 
     .rdata_o  (dmem_rdata),
     .rvalid_o (dmem_rvalid),
@@ -717,7 +719,7 @@ module otbn
 
   `ASSERT(DmemRDataBusDisabledWhenCoreAccess_A, dmem_access_core |=> !dmem_rdata_bus_en_q)
   `ASSERT(DmemRDataBusEnabledWhenIdle_A,
-    (status == StatusIdle) && !locking |=> dmem_rdata_bus_en_q)
+    (status == StatusIdle) && !mem_lock |=> dmem_rdata_bus_en_q)
   `ASSERT(DmemRDataBusDisabledWhenLocked_A, status == StatusLocked |=> !dmem_rdata_bus_en_q)
   `ASSERT(DmemRDataBusReadAsZeroWhenLocked_A,
     dmem_rvalid_bus_q & ($past(status) == StatusLocked) |-> dmem_rdata_bus_raw == '0)
@@ -727,7 +729,7 @@ module otbn
   // Every bus read gets read data the following cycle, whether it reached DMEM or not. The adapter
   // responds to writes on its own. The read data is only unblanked if the bus request reached DMEM.
   assign dmem_rvalid_bus_d   = dmem_req_bus & ~dmem_write_bus;
-  assign dmem_rdata_bus_en_d = ~dmem_access_core & ~locking;
+  assign dmem_rdata_bus_en_d = ~dmem_access_core & ~mem_lock;
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -835,8 +837,8 @@ module otbn
     .cmd_valid_i         (reg2hw.cmd.qe),
     .cmd_i               (reg2hw.cmd.q),
 
-    .lock_i              (locking),
-    .mems_sec_wipe_i     (mems_sec_wipe),
+    .ext_lock_req_i      (core_escalate_en),
+    .core_lock_req_i     (core_fatal_err),
     .sec_wipe_running_i  (busy_secure_wipe),
     .wfi_pending_i       (wfi_pending),
     .dmem_key_req_busy_i (otbn_dmem_scramble_key_req_busy),
@@ -844,6 +846,8 @@ module otbn
 
     .start_o             (start),
     .wfi_resume_o        (wfi_resume),
+    .core_lock_o         (core_lock),
+    .mem_lock_o          (mem_lock),
     .dmem_sec_wipe_o     (dmem_sec_wipe),
     .imem_sec_wipe_o     (imem_sec_wipe),
 
@@ -882,16 +886,16 @@ module otbn
   assign hw2reg.status.d = status;
   assign hw2reg.status.de = 1'b1;
 
-  // Only certain combinations of the state variable {locking, start,
+  // Only certain combinations of the state variable {mem_lock, start,
   // otbn_dmem_scramble_key_req_busy, otbn_imem_scramble_key_req_busy} are possible.
   //
-  // - Once locking is high, we guarantee never to see a new execution or the start of a key
+  // - Once mem_lock is high, we guarantee never to see a new execution or the start of a key
   //   rotation.
 
   `ASSERT(NoStartWhenLocked_A,
-          locking |=> !(start ||
-                        $rose(otbn_dmem_scramble_key_req_busy) ||
-                        $rose(otbn_imem_scramble_key_req_busy)))
+          mem_lock |=> !(start ||
+                         $rose(otbn_dmem_scramble_key_req_busy) ||
+                         $rose(otbn_imem_scramble_key_req_busy)))
 
   // CTRL register
   assign software_errs_fatal_d =
@@ -1123,12 +1127,12 @@ module otbn
     .rst_ni                      (rst_n),
 
     .start_i                     (start),
-    .locking_o                   (locking),
     .secure_wipe_running_o       (busy_secure_wipe),
     .secure_wipe_done_o          (),
 
     .err_bits_o                  (core_err_bits),
     .recoverable_err_o           (core_recoverable_err),
+    .fatal_err_o                 (core_fatal_err),
 
     .imem_req_o                  (imem_req_core),
     .imem_addr_o                 (imem_addr_core),
@@ -1163,12 +1167,12 @@ module otbn
     .insn_cnt_o                  (insn_cnt),
     .insn_cnt_clear_i            (insn_cnt_clear),
 
-    .mems_sec_wipe_o             (mems_sec_wipe),
     .dmem_sec_wipe_urnd_key_o    (dmem_sec_wipe_urnd_key),
     .imem_sec_wipe_urnd_key_o    (imem_sec_wipe_urnd_key),
     .req_sec_wipe_urnd_keys_i    (req_sec_wipe_urnd_keys),
 
     .escalate_en_i               (core_escalate_en),
+    .lock_i                      (core_lock),
     .rma_req_i                   (mubi_rma_req),
     .rma_ack_o                   (mubi_rma_ack),
 
@@ -1338,12 +1342,15 @@ module otbn
           $fell(busy_secure_wipe) |=> (!u_otbn_core.u_otbn_alu_bignum.flags_flattened),
           clk_i, sec_wipe_assert_disable)
 
-  // Secure wipe of IMEM and DMEM first happens with a key change from URND (while valid is zero)
+  // Secure wipe of IMEM and DMEM first happens with a key change from URND (while valid is zero),
+  // unless OTBN locks while the key is already being changed.
   `ASSERT(ImemSecWipeRequiresUrndKey_A,
-          $rose(imem_sec_wipe) |=> (otbn_imem_scramble_key == $past(imem_sec_wipe_urnd_key)),
+          $rose(imem_sec_wipe) && !$past(otbn_imem_scramble_key_req_busy) |=>
+            (otbn_imem_scramble_key == $past(imem_sec_wipe_urnd_key)),
           clk_i, mem_sec_wipe_assert_disable)
   `ASSERT(DmemSecWipeRequiresUrndKey_A,
-          $rose(dmem_sec_wipe) |=> (otbn_dmem_scramble_key == $past(dmem_sec_wipe_urnd_key)),
+          $rose(dmem_sec_wipe) && !$past(otbn_dmem_scramble_key_req_busy) |=>
+            (otbn_dmem_scramble_key == $past(dmem_sec_wipe_urnd_key)),
           clk_i, mem_sec_wipe_assert_disable)
 
   // Then it is guaranteed to have a valid key from OTP interface which is different from URND key
@@ -1415,7 +1422,7 @@ module otbn
   // while the core is executing or locking, and this assertion ensures that there is no gap
   // between execution and locking (except a valid pause).
   `ASSERT(BusyOrLockingFromStartToDone_A,
-          $rose(start) |-> ((status == StatusBusyExecute) | locking | wfi_pending) |->
+          $rose(start) |-> ((status == StatusBusyExecute) | mem_lock | wfi_pending) |->
                              ##[0:$] $rose(exec_done))
 
   // Error handling: if we pass an error signal down to the core then we should also be setting an

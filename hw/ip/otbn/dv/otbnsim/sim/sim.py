@@ -232,6 +232,10 @@ class OTBNSim:
             self.state.ext_regs.write('STATUS', Status.LOCKED, True)
             is_locked = True
 
+        # STATUS still shows a secure wipe if the lock dropped a start.
+        if is_locked and self.state.cycles_in_this_state == 0:
+            self.state.ext_regs.write('STATUS', Status.LOCKED, True)
+
         # An RMA request locks OTBN. If the initial secure wipe is running, it
         # finishes with a single round first. Otherwise the internal state was
         # already wiped at the end of the last execution, so OTBN locks
@@ -270,12 +274,11 @@ class OTBNSim:
         if self.state.wsrs.URND.reseed_done:
             self.state.set_fsm_state(FsmState.EXEC)
 
-        changes = self._on_stall(verbose, fetch_next=False)
-
-        # Correctly handle an RMA request when we're still waiting to start by
-        # jumping immediately to the LOCKED state
+        # An RMA request locks OTBN like an escalation.
         if self.state.rma_req == LcTx.ON:
-            self.lock_immediately()
+            self.state.pending_halt = True
+
+        changes = self._on_stall(verbose, fetch_next=False)
 
         # Zero INSN_CNT the cycle after we are told to start
         if self.state.ext_regs.read('INSN_CNT', True) != 0:

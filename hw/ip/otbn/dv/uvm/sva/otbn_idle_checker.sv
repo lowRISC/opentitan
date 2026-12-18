@@ -161,7 +161,7 @@ module otbn_idle_checker
           (idle_o_i == prim_mubi_pkg::MuBi4True))
 
   `ASSERT(NotIdleIfLockedAndRotatingKeys_A,
-          ((status_q_i == otbn_pkg::StatusLocked) && keys_busy) |->
+          ((status_q_i == otbn_pkg::StatusLocked) && keys_busy) |-> ##[0:1]
           (idle_o_i == prim_mubi_pkg::MuBi4False))
 
   `ASSERT(IdleIfLockedAndNotRotatingKeys_A,

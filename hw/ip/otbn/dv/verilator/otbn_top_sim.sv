@@ -80,12 +80,12 @@ module otbn_top_sim (
     .rst_ni                      ( IO_RST_N                   ),
 
     .start_i                     ( otbn_start_r               ),
-    .locking_o                   (                            ),
     .secure_wipe_running_o       ( secure_wipe_running        ),
     .secure_wipe_done_o          ( secure_wipe_done           ),
 
     .err_bits_o                  ( core_err_bits              ),
     .recoverable_err_o           (                            ),
+    .fatal_err_o                 (                            ),
 
     .imem_req_o                  ( imem_req                   ),
     .imem_addr_o                 ( imem_addr                  ),
@@ -122,12 +122,12 @@ module otbn_top_sim (
     .insn_cnt_o                  ( insn_cnt                   ),
     .insn_cnt_clear_i            ( 1'b0                       ),
 
-    .mems_sec_wipe_o             (                            ),
     .dmem_sec_wipe_urnd_key_o    (                            ),
     .imem_sec_wipe_urnd_key_o    (                            ),
     .req_sec_wipe_urnd_keys_i    ( 1'b0                       ),
 
     .escalate_en_i               ( prim_mubi_pkg::MuBi4False  ),
+    .lock_i                      ( prim_mubi_pkg::MuBi4False  ),
     .rma_req_i                   ( prim_mubi_pkg::MuBi4False  ),
     .rma_ack_o                   (                            ),
 
