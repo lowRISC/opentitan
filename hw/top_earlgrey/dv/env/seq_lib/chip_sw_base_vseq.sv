@@ -745,6 +745,7 @@ class chip_sw_base_vseq extends chip_base_vseq;
         `downcast(rom, cfg.mem_bkdr_util_h[mem])
         `uvm_info(`gfn, "Regenerate ROM digest and update via backdoor", UVM_LOW)
         rom.update_rom_digest();
+        update_skip_middle_vseq_digest();
       end
     end else begin
       `uvm_info(`gfn, $sformatf({"Reading symbol \"%s\" via backdoor in %0s: ",
