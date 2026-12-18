@@ -2,8 +2,15 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/silicon_creator/lib/cert/dice_keys.h"
+
+#include <stddef.h>
+
+#include "sw/device/lib/base/hardened.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/manuf/lib/nvm_info_field.h"
+
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
 
 /**
  * Keymgr dpe constant
@@ -56,8 +63,8 @@ const sc_keymgr_dpe_diversification_t kCdi0KeymgrDiversifier = {
             0xfb8852dc,
         },
     .version = 0,
-    // Note: The sel_src_slot has to match the const var
-    // kKeymgrDPEAttestSlot in dice_chain.c
+    // Default attestation slot; callers override `sel_src_slot` per stage via
+    // `dice_key_diversifier_for_slot()` under the 2-slot ping-pong schedule.
     .sel_src_slot = kKeymgrDPEAttestSlot,
 };
 // CDI_1 (Owner) attestation key diversifier constants.
@@ -74,8 +81,8 @@ const sc_keymgr_dpe_diversification_t kCdi1KeymgrDiversifier = {
             0xbbdefa29,
         },
     .version = 0,
-    // Note: The sel_src_slot has to match the const var
-    // kKeymgrDPEAttestSlot in dice_chain.c
+    // Default attestation slot; callers override `sel_src_slot` per stage via
+    // `dice_key_diversifier_for_slot()` under the 2-slot ping-pong schedule.
     .sel_src_slot = kKeymgrDPEAttestSlot,
 };
 
@@ -96,3 +103,21 @@ const sc_keymgr_dpe_ecc_key_t kDiceKeyCdi1 = {
     .keymgr_dpe_diversifier = &kCdi1KeymgrDiversifier,
     .required_keymgr_dpe_state = kScKeymgrDPEStateAvailable,
 };
+
+static_assert(kDiceKeyUdsSeedIdx == kNvmInfoFieldUdsKeySeedIdx,
+              "UDS seed index mismatch with nvm_info_field.h");
+static_assert(kDiceKeyCdi0SeedIdx == kNvmInfoFieldCdi0KeySeedIdx,
+              "CDI_0 seed index mismatch with nvm_info_field.h");
+static_assert(kDiceKeyCdi1SeedIdx == kNvmInfoFieldCdi1KeySeedIdx,
+              "CDI_1 seed index mismatch with nvm_info_field.h");
+
+sc_keymgr_dpe_diversification_t dice_key_diversifier_for_slot(
+    const sc_keymgr_dpe_ecc_key_t *key, uint32_t slot) {
+  HARDENED_CHECK_NE(key, NULL);
+  HARDENED_CHECK_NE(key->keymgr_dpe_diversifier, NULL);
+  HARDENED_CHECK_GT(slot, 0);
+  HARDENED_CHECK_LT(slot, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
+  sc_keymgr_dpe_diversification_t div = *key->keymgr_dpe_diversifier;
+  div.sel_src_slot = slot;
+  return div;
+}

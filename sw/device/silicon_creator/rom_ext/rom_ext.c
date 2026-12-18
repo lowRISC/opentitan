@@ -4,8 +4,10 @@
 
 #include "sw/device/silicon_creator/rom_ext/rom_ext.h"
 
+#include "hw/top/dt/otp_ctrl.h"  // Generated.
 #include "sw/device/lib/arch/device.h"
 #include "sw/device/lib/base/csr.h"
+#include "sw/device/lib/base/hardened_memory.h"
 #include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/base/multibits.h"
@@ -14,6 +16,7 @@
 #include "sw/device/lib/runtime/hart.h"
 #include "sw/device/silicon_creator/lib/base/boot_measurements.h"
 #include "sw/device/silicon_creator/lib/base/chip.h"
+#include "sw/device/silicon_creator/lib/base/imm_cdi0_handoff.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
 #include "sw/device/silicon_creator/lib/base/util.h"
 #include "sw/device/silicon_creator/lib/boot_data.h"
@@ -29,6 +32,7 @@
 #include "sw/device/silicon_creator/lib/drivers/ibex.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
+#include "sw/device/silicon_creator/lib/drivers/otbn.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 #include "sw/device/silicon_creator/lib/drivers/retention_sram.h"
@@ -60,6 +64,7 @@
 #include "sw/device/silicon_creator/rom_ext/rom_ext_manifest.h"
 #include "sw/device/silicon_creator/rom_ext/rom_ext_verify.h"
 
+#include "hw/top/keymgr_dpe_regs.h"                   // Generated.
 #include "hw/top/otp_ctrl_regs.h"                     // Generated.
 #include "hw/top/sram_ctrl_regs.h"                    // Generated.
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"  // Generated.
@@ -480,11 +485,73 @@ static void rom_ext_nvm_protect_self(uint32_t rom_ext_slot) {
                                kHardenedBoolTrue);
 }
 
+OT_WARN_UNUSED_RESULT
+static hardened_bool_t rom_ext_secret2_locked(void) {
+  uint32_t otp_base = dt_otp_ctrl_primary_reg_block(kDtOtpCtrl);
+  uint32_t digest_lo =
+      sec_mmio_read32(otp_base + OTP_CTRL_SECRET2_DIGEST_0_REG_OFFSET);
+  uint32_t digest_hi =
+      sec_mmio_read32(otp_base + OTP_CTRL_SECRET2_DIGEST_1_REG_OFFSET);
+  if (launder32(digest_lo) == 0 && launder32(digest_hi) == 0) {
+    HARDENED_CHECK_EQ(digest_lo | digest_hi, 0);
+    return kHardenedBoolFalse;
+  }
+  HARDENED_CHECK_NE(digest_lo | digest_hi, 0);
+  return kHardenedBoolTrue;
+}
+
 static void rom_ext_rescue_lockdown(boot_data_t *boot_data) {
   // Forbid SRAM execution.
   rom_ext_sram_exec(kOwnerSramExecModeDisabledLocked);
-  // Set the keymgr dpe to disabled and clear all sideloaded keys.
-  OT_DISCARD(sc_keymgr_dpe_disable());
+  // Erase all valid DPE slots and disable keymgr_dpe when available. Require
+  // independent hardware confirmation before skipping teardown so a single
+  // fault or prior DPE error cannot leave keymgr_dpe Available in rescue.
+  sc_keymgr_dpe_state_t dpe_state = sc_keymgr_dpe_state_get();
+  if (launder32(dpe_state) == kScKeymgrDPEStateAvailable) {
+    HARDENED_CHECK_EQ(dpe_state, kScKeymgrDPEStateAvailable);
+    // Drain any latched OP_STATUS/ERR_CODE from a prior failed boot operation
+    // before tearing down keymgr_dpe.
+    OT_DISCARD(sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable));
+    sc_keymgr_dpe_metadata_t metadata;
+    uint32_t i = 0;
+    for (; launder32(i) < KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT; ++i) {
+      SHUTDOWN_IF_ERROR(sc_keymgr_dpe_get_metadata(i, &metadata));
+      if (launder32(metadata.valid) == kHardenedBoolTrue) {
+        HARDENED_CHECK_EQ(metadata.valid, kHardenedBoolTrue);
+        OT_DISCARD(sc_keymgr_dpe_erase_slot(i));
+        // Clear any latched error so sc_keymgr_dpe_disable() cannot bail out
+        // in expected_state_check() before wiping internal and sideload keys.
+        OT_DISCARD(sc_keymgr_dpe_state_check(kScKeymgrDPEStateAvailable));
+      } else {
+        HARDENED_CHECK_EQ(metadata.valid, kHardenedBoolFalse);
+      }
+    }
+    HARDENED_CHECK_EQ(i, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
+    SHUTDOWN_IF_ERROR(sc_keymgr_dpe_disable());
+    HARDENED_CHECK_EQ(sc_keymgr_dpe_state_get(), kScKeymgrDPEStateDisabled);
+  } else if (launder32(dpe_state) == kScKeymgrDPEStateDisabled ||
+             launder32(dpe_state) == kScKeymgrDPEStateInvalid) {
+    sc_keymgr_dpe_state_t verify_state = sc_keymgr_dpe_state_get();
+    HARDENED_CHECK_EQ(verify_state, dpe_state);
+    HARDENED_CHECK_NE(verify_state, kScKeymgrDPEStateAvailable);
+    HARDENED_CHECK_NE(verify_state, kScKeymgrDPEStateReset);
+  } else if (launder32(dpe_state) == kScKeymgrDPEStateReset) {
+    HARDENED_CHECK_EQ(dpe_state, kScKeymgrDPEStateReset);
+    HARDENED_CHECK_EQ(rom_ext_secret2_locked(), kHardenedBoolFalse);
+    HARDENED_CHECK_EQ(rom_ext_secret2_locked(), kHardenedBoolFalse);
+    SHUTDOWN_IF_ERROR(sc_keymgr_dpe_state_check(kScKeymgrDPEStateReset));
+  } else {
+    HARDENED_TRAP();
+  }
+  // Defensively wipe OTBN IMEM/DMEM and shred the CDI_0 RAM handoff buffer
+  // before entering rescue mode (`sc_keymgr_dpe_disable()` above already
+  // enables continuous clearing of all sideload slots).
+  if (sc_otbn_busy_wait_for_done() == kErrorOk &&
+      sc_otbn_dmem_sec_wipe() == kErrorOk) {
+    OT_DISCARD(sc_otbn_imem_sec_wipe());
+  }
+  hardened_memshred((uint32_t *)&imm_cdi0_handoff,
+                    sizeof(imm_cdi0_handoff) / sizeof(uint32_t));
   // Lock out OTP.
   otp_creator_sw_cfg_lockdown();
   // Lock the ePMP so it cannot be changed.

@@ -14,6 +14,8 @@
 #include "sw/device/lib/testing/test_framework/check.h"
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
 
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
+
 static dif_keymgr_dpe_t keymgr_dpe;
 static dif_kmac_t kmac;
 static dif_otbn_t otbn;
@@ -100,10 +102,14 @@ static void otbn_kdf_app_start(dif_otbn_t *otbn) {
 
 /**
  * Smoketest which uses OTBN as KDF engine.
+ *
+ * Returns the destination slot holding the derived child context (Slot 2 when
+ * the parent slot carries `RetainParent`, or Slot 1 otherwise).
  */
-static void test_otbn_kdf(dif_keymgr_dpe_t *keymgr_dpe, dif_otbn_t *otbn) {
-  // Record the boot stage of the parent context. With the ROM / ROM_EXT, the
-  // parent is not necessarily the CreatorRootKey.
+static uint32_t test_otbn_kdf(dif_keymgr_dpe_t *keymgr_dpe, dif_otbn_t *otbn) {
+  // Record the boot stage and policy of the parent context. With the ROM /
+  // ROM_EXT, the parent is not necessarily the CreatorRootKey and may have
+  // RetainParent set.
   dif_keymgr_dpe_metadata_t parent_metadata;
   CHECK_DIF_OK(dif_keymgr_dpe_get_metadata(
       keymgr_dpe, kOtbnKdfDpeContext.slot_src_sel, &parent_metadata));
@@ -113,6 +119,14 @@ static void test_otbn_kdf(dif_keymgr_dpe_t *keymgr_dpe, dif_otbn_t *otbn) {
           ? parent_metadata.boot_stage + 1
           : kKeymgrDpeBootStageRuntime;
 
+  dif_keymgr_dpe_advance_params_t advance_params = kOtbnKdfDpeContext;
+  if ((parent_metadata.slot_policy &
+       (1u << KEYMGR_DPE_SLOT_POLICY_RETAIN_PARENT_BIT)) != 0) {
+    // Hardware forbids an in-place advance when the source slot has
+    // RetainParent set; advance into the next slot (Slot 2) instead.
+    advance_params.slot_dst_sel = kOtbnKdfDpeContext.slot_src_sel + 1;
+  }
+
   // Load the OTBN app and start it. It runs until the keymgr sends the message.
   CHECK_STATUS_OK(otbn_testutils_load_app(otbn, kOtbnAppKeymgrTest));
   otbn_kdf_app_start(otbn);
@@ -121,33 +135,35 @@ static void test_otbn_kdf(dif_keymgr_dpe_t *keymgr_dpe, dif_otbn_t *otbn) {
   CHECK_DIF_OK(
       dif_keymgr_dpe_set_kdf_engine(keymgr_dpe, kDifKeymgrDpeKdfEngineOtbn));
 
-  // Advance the DPE context using kOtbnKdfDpeContext.
+  // Advance the DPE context using advance_params.
   CHECK_STATUS_OK(
-      keymgr_dpe_testutils_advance_state(keymgr_dpe, &kOtbnKdfDpeContext));
+      keymgr_dpe_testutils_advance_state(keymgr_dpe, &advance_params));
 
   // Verify that OTBN finished and raised no error.
   CHECK_STATUS_OK(otbn_testutils_wait_for_done(otbn, kDifOtbnErrBitsNoError));
 
   // Verify that the child context was derived with the expected metadata.
   CHECK_STATUS_OK(keymgr_dpe_testutils_check_metadata(
-      keymgr_dpe, kOtbnKdfDpeContext.slot_dst_sel,
-      kOtbnKdfDpeContext.max_key_version, exp_boot_stage,
-      kOtbnKdfDpeContext.slot_policy));
+      keymgr_dpe, advance_params.slot_dst_sel, advance_params.max_key_version,
+      exp_boot_stage, advance_params.slot_policy));
+  return advance_params.slot_dst_sel;
 }
 
 /**
  * Generates a SW key from the derived DPE context with OTBN as KDF engine and
  * checks the key against the response returned by the OTBN app.
  */
-static void test_otbn_kdf_sw_key(dif_keymgr_dpe_t *keymgr_dpe,
-                                 dif_otbn_t *otbn) {
+static void test_otbn_kdf_sw_key(dif_keymgr_dpe_t *keymgr_dpe, dif_otbn_t *otbn,
+                                 uint32_t slot_src_sel) {
   // Restart the OTBN app to serve the KDF request of the generate operation.
   otbn_kdf_app_start(otbn);
 
   // Generate a SW key. Only SW keys are written to the SW_SHARE*_OUTPUT
   // registers, sideload keys are not readable by SW.
+  dif_keymgr_dpe_generate_params_t sw_key_params = kOtbnKdfSwKeyParams;
+  sw_key_params.slot_src_sel = slot_src_sel;
   CHECK_STATUS_OK(
-      keymgr_dpe_testutils_generate_key(keymgr_dpe, &kOtbnKdfSwKeyParams));
+      keymgr_dpe_testutils_generate_key(keymgr_dpe, &sw_key_params));
 
   // Verify that OTBN finished and raised no error.
   CHECK_STATUS_OK(otbn_testutils_wait_for_done(otbn, kDifOtbnErrBitsNoError));
@@ -174,13 +190,13 @@ bool test_main(void) {
   LOG_INFO("KeymgrDpe derived CreatorRootKey and removed the UDS");
 
   // Derive a DPE context using the OTBN as KDF (HKDF).
-  test_otbn_kdf(&keymgr_dpe, &otbn);
+  uint32_t child_slot = test_otbn_kdf(&keymgr_dpe, &otbn);
 
   // DV SYNC MESSAGE
   LOG_INFO("KeymgrDpe derived DPE context with the OTBN (HKDF)");
 
   // Generate a SW key from the derived DPE context using the OTBN as KDF.
-  test_otbn_kdf_sw_key(&keymgr_dpe, &otbn);
+  test_otbn_kdf_sw_key(&keymgr_dpe, &otbn, child_slot);
   LOG_INFO("KeymgrDpe generated SW key with the OTBN (HKDF)");
 
   return true;

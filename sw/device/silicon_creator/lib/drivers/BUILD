@@ -338,6 +338,7 @@ cc_library(
     srcs = ["keymgr_dpe.c"],
     hdrs = ["keymgr_dpe.h"],
     deps = [
+        ":kmac",
         "//hw/top:keymgr_dpe_c_regs",
         "//hw/top/dt",
         "//sw/device/lib/base:abs_mmio",
@@ -357,6 +358,7 @@ cc_test(
     srcs = ["keymgr_dpe_unittest.cc"],
     deps = [
         ":keymgr_dpe",
+        "//hw/top:kmac_c_regs",
         "//hw/top/dt",
         "//sw/device/lib/base:multibits",
         "//sw/device/silicon_creator/testing:rom_test",
@@ -780,6 +782,24 @@ dual_cc_library(
             "//sw/device/silicon_creator/lib/base:sec_mmio",
         ],
     ),
+)
+
+cc_test(
+    name = "rram_ctrl_unittest",
+    srcs = ["rram_ctrl_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        dual_cc_device_library_of(":rram_ctrl"),
+        "//hw/top:rram_ctrl_c_regs",
+        "//hw/top:top_lib",
+        "//sw/device/lib/base:abs_mmio",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
 )
 
 dual_cc_library(
