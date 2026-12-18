@@ -21,7 +21,10 @@ class MockRramCtrl : public global_mock::GlobalMock<MockRramCtrl> {
   MOCK_METHOD(void, Disable, ());
   MOCK_METHOD(void, StatusGet, (rram_ctrl_status_t *));
   MOCK_METHOD(void, ErrorCodeGet, (rram_ctrl_error_code_t *));
+  MOCK_METHOD(void, ErrorCodeClear, ());
   MOCK_METHOD(rom_error_t, DataRead, (uint32_t, uint32_t, void *));
+  MOCK_METHOD(rom_error_t, DataReadZerosOnReadError,
+              (uint32_t, uint32_t, void *));
   MOCK_METHOD(rom_error_t, InfoRead,
               (const rram_ctrl_info_page_t *, uint32_t, uint32_t, void *));
   MOCK_METHOD(rom_error_t, InfoReadZerosOnReadError,
@@ -45,6 +48,7 @@ class MockRramCtrl : public global_mock::GlobalMock<MockRramCtrl> {
   MOCK_METHOD(void, InfoCfgLock, (const rram_ctrl_info_page_t *));
   MOCK_METHOD(void, ExecSet, (uint32_t));
   MOCK_METHOD(void, InfoPageLockdown, (const rram_ctrl_info_page_t *));
+  MOCK_METHOD(void, EmulRegionALockdown, ());
 };
 
 }  // namespace internal
