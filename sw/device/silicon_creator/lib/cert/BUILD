@@ -3,12 +3,20 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load(
+    "@bazel_skylib//lib:dicts.bzl",
+    "dicts",
+)
+load("//hw/top:defs.bzl", "opentitan_require_top")
+load(
     "//rules:certificates.bzl",
     "certificate_template",
 )
 load(
     "//rules/opentitan:defs.bzl",
+    "EARLGREY_TEST_ENVS",
+    "fpga_params",
     "opentitan_test",
+    "verilator_params",
 )
 
 package(default_visibility = ["//visibility:public"])
@@ -34,8 +42,18 @@ certificate_template(
 )
 
 certificate_template(
+    name = "cdi_0_mldsa87_template",
+    template = "cdi_0_mldsa87.hjson",
+)
+
+certificate_template(
     name = "cdi_1_template",
     template = "cdi_1.hjson",
+)
+
+certificate_template(
+    name = "cdi_1_mldsa87_template",
+    template = "cdi_1_mldsa87.hjson",
 )
 
 certificate_template(
@@ -155,6 +173,7 @@ cc_library(
         "//sw/device/silicon_creator/lib/cert:dice_keys",
         "//sw/device/silicon_creator/lib/cert:uds_template_library",
         "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
         "//sw/device/silicon_creator/lib/ownership:datatypes",
         "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
@@ -200,6 +219,7 @@ cc_library(
         "//sw/device/silicon_creator/lib:otbn_boot_services",
         "//sw/device/silicon_creator/lib/base:util",
         "//sw/device/silicon_creator/lib/cert:dice_keys",
+        "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
         "//sw/device/silicon_creator/lib/drivers:lifecycle",
         "//sw/device/silicon_creator/lib/ownership:datatypes",
         "//sw/device/silicon_creator/manuf/base:perso_tlv_data",
@@ -229,6 +249,8 @@ cc_library(
     srcs = ["dice_keys.c"],
     hdrs = ["dice_keys.h"],
     deps = [
+        "//hw/top:keymgr_dpe_c_regs",
+        "//sw/device/lib/base:hardened",
         "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
         "//sw/device/silicon_creator/manuf/lib:nvm_info_field",
     ],
@@ -255,6 +277,9 @@ cc_library(
     srcs = ["dice_chain.c"],
     hdrs = ["dice_chain.h"],
     deps = [
+        "//hw/top:keymgr_dpe_c_regs",
+        "//hw/top:otp_ctrl_c_regs",
+        "//hw/top/dt",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/crypto/drivers:entropy",
@@ -268,10 +293,104 @@ cc_library(
         "//sw/device/silicon_creator/lib/base:static_dice_cdi_0",
         "//sw/device/silicon_creator/lib/base:util",
         "//sw/device/silicon_creator/lib/cert:dice_api",
+        "//sw/device/silicon_creator/lib/cert:dice_keys",
         "//sw/device/silicon_creator/lib/drivers:hmac",
         "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
         "//sw/device/silicon_creator/lib/drivers:kmac",
         "//sw/device/silicon_creator/lib/ownership:datatypes",
         "//sw/device/silicon_creator/manuf/base:perso_tlv_data",
+    ],
+)
+
+cc_library(
+    name = "otbn_mldsa_attest",
+    srcs = ["otbn_mldsa_attest.c"],
+    hdrs = ["otbn_mldsa_attest.h"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":cert",
+        "//hw/top:keymgr_dpe_c_regs",
+        "//hw/top:otbn_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/base:abs_mmio",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:attestation",
+        "//sw/device/silicon_creator/lib:attestation_seed",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:keymgr_dpe",
+        "//sw/device/silicon_creator/lib/drivers:kmac",
+        "//sw/device/silicon_creator/lib/drivers:otbn",
+        "//sw/device/silicon_creator/lib/drivers:watchdog",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa87_key",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_mu",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app_api",
+    ],
+)
+
+cc_test(
+    name = "otbn_mldsa_attest_unittest",
+    srcs = ["otbn_mldsa_attest_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":otbn_mldsa_attest",
+        "//hw/top:aon_timer_c_regs",
+        "//hw/top:keymgr_dpe_c_regs",
+        "//hw/top:kmac_c_regs",
+        "//hw/top:otbn_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/base:abs_mmio",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/base:crc32",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/base:macros",
+        "//sw/device/silicon_creator/lib:attestation",
+        "//sw/device/silicon_creator/lib:attestation_seed",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:rnd",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
+opentitan_test(
+    name = "otbn_mldsa_attest_functest",
+    srcs = ["otbn_mldsa_attest_functest.c"],
+    broken = fpga_params(tags = ["broken"]),
+    exec_env = dicts.add(
+        EARLGREY_TEST_ENVS,
+        {
+            "//hw/top_earlgrey:fpga_cw340_sival": None,
+            # Expects pre-ROM_EXT keymgr_dpe and unlocked AttestationKeySeeds.
+            "//hw/top_earlgrey:fpga_cw340_sival_rom_ext": "broken",
+        },
+    ),
+    verilator = verilator_params(tags = ["manual"]),
+    deps = [
+        ":otbn_mldsa_attest",
+        "//hw/top:keymgr_dpe_c_regs",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/crypto/drivers:entropy",
+        "//sw/device/lib/dif:keymgr_dpe",
+        "//sw/device/lib/dif:kmac",
+        "//sw/device/lib/testing:keymgr_dpe_testutils",
+        "//sw/device/lib/testing:nvm_testutils",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib:attestation",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/sigverify:flash_exec",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_mu",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_no_app",
+        "//sw/device/silicon_creator/lib/sigverify:mldsa_verify_otbn_app",
+        "//sw/device/silicon_creator/lib/sigverify:spx_verify_headers",
+        "//sw/device/silicon_creator/manuf/lib:nvm_info_field",
     ],
 )

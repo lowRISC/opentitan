@@ -105,6 +105,10 @@ enum module_ {
   X(kErrorSigverifyBadSpxConfig,      ERROR_(10, kModuleSigverify, kInvalidArgument)), \
   X(kErrorSigverifyEcdsaNotFound,     ERROR_(11, kModuleSigverify, kNotFound)), \
   X(kErrorSigverifySpxNotFound,       ERROR_(12, kModuleSigverify, kNotFound)), \
+  X(kErrorSigverifyBadMldsaSignature, ERROR_(13, kModuleSigverify, kInvalidArgument)), \
+  X(kErrorSigverifyBadMldsaKey,       ERROR_(14, kModuleSigverify, kInvalidArgument)), \
+  /* ID 15 is reserved for kErrorSigverifyMldsaNotFound. */ \
+  X(kErrorSigverifyBadMldsaOtbnDesc,  ERROR_(16, kModuleSigverify, kInvalidArgument)), \
   \
   X(kErrorKeymgrInternal,             ERROR_(1, kModuleKeymgr, kInternal)), \
   \
@@ -270,6 +274,8 @@ enum module_ {
   X(kErrorDiceCwtCoseKeyBadSize,      ERROR_(1, kModuleDice, kInternal)), \
   X(kErrorDiceCwtKeyCoordsNotFound,   ERROR_(2, kModuleDice, kNotFound)), \
   X(kErrorDicePageCorrupted,          ERROR_(3, kModuleDice, kInvalidArgument)), \
+  X(kErrorDiceKeymgrSlotInvalid,      ERROR_(4, kModuleDice, kFailedPrecondition)), \
+  X(kErrorDiceMldsaSignMismatch,      ERROR_(5, kModuleDice, kInternal)), \
   \
   X(kErrorPwrmgrUnknownRequestSource, ERROR_(1, kModulePwrmgr, kInvalidArgument)), \
   X(kErrorPwrmgrInvalidRequestType,   ERROR_(2, kModulePwrmgr, kInvalidArgument)), \
