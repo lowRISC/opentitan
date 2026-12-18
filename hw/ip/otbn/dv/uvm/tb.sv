@@ -296,35 +296,19 @@ module tb;
   // These are the sort of checks that are easier to state at the design level than in terms of UVM
   // transactions.
 
-  // Check that the status output from the model matches the register from the dut.
-  //
-  // This check is very slightly weakened from "should match on every cycle" because there is a
-  // minor corner case where it can appear to become StatusLocked for a single cycle before jumping
-  // to StatusBusySecWipeInt for a while before it eventually becomes StatusLocked again.
-  // TODO(#23903): This is probably not the behaviour we want, but would need an RTL fix.
-
-  logic status_mismatch_d, status_mismatch_q;
-  assign status_mismatch_d = dut.u_reg.u_status.q != model_if.status;
-  always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
-      status_mismatch_q <= 1'b0;
-    end else begin
-      status_mismatch_q <= status_mismatch_d;
-    end
-  end
-
-  // In theory, we could see mismatches by probing the STATUS register over the TL bus, but we have
-  // to be lucky with exactly when the reads happen if we want to see off-by-one cycle errors. This
-  // assertion gives a continuous check.
-  `ASSERT(MatchingStatus_A, {status_mismatch_d, status_mismatch_q} != 2'b11, clk, !rst_n)
+  // Check that the status output from the model matches the register from the dut in every cycle.
+  // Reading STATUS over the TL bus would only catch off-by-one cycle errors if a read happened to
+  // hit the right cycle.
+  `ASSERT(MatchingStatus_A, dut.u_reg.u_status.q == model_if.status, clk, !rst_n)
 
   // Check that if the modelled EDN requests are matching with the requests from DUT
   `ASSERT(MatchingReqRND_A, dut.u_otbn_core.edn_rnd_req_o == edn_rnd_req_model, clk, !rst_n)
-  // Disable checking URND in the case of Locked status since it's modelling is not exactly accurate
-  // for that state.
+  // Disable checking URND while locking or locked, since its modelling is not exactly accurate
+  // then. For example, the model expects a second secure wipe round, which is skipped when locking.
   // TODO (#15710): Fix modelling of URND in the locked state.
-  `ASSERT(MatchingReqURND_A, dut.u_otbn_core.edn_urnd_o.edn_req == edn_urnd_req_model,
-    clk, !rst_n || model_if.status == otbn_pkg::StatusLocked)
+  `ASSERT(MatchingReqURND_A, dut.u_otbn_core.edn_urnd_o.edn_req == edn_urnd_req_model, clk,
+    !rst_n || model_if.status == otbn_pkg::StatusLocked ||
+    dut.u_otbn_core.u_otbn_start_stop_control.should_lock_q)
 
   initial begin
     sram_ctrl_bkdr_util imem_util, dmem_util;

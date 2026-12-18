@@ -102,9 +102,9 @@ class OTBNState:
         self._init_sec_wipe_state = InitSecWipeState.NOT_DONE
 
         # Track how many rounds of secure wipe to do. This is normally 2, but
-        # we shorten things to a single round when we get an RMA req, which
-        # avoids needing to wait for URND data from an entropy complex that
-        # might not be available.
+        # when OTBN locks, the round that is running or about to start is the
+        # last one. This avoids waiting for URND data from an entropy complex
+        # that might not be available.
         self.wipe_rounds_to_do = 2
 
         # Track the number of rounds of secure wipe that have been done. This
@@ -130,6 +130,11 @@ class OTBNState:
         # WIPING state, this should be a non-negative number. Initialise to -1
         # to catch bugs if we forget to set it.
         self.wipe_cycles = -1
+
+        # The RTL is ready for the next wipe round up to two cycles before the
+        # model. If OTBN locks in these cycles, shorten the next round by one
+        # or two cycles, depending on when the lock arrives.
+        self.wipe_head_start = 0
 
         # Remember the last state we were in. This is used to determine whether we
         # need to delay zeroing INSN_CNT when locking after a wipe.
@@ -169,39 +174,15 @@ class OTBNState:
         # current fsm_state.
         self.cycles_in_this_state = 0
 
-        # An RMA request is seen if the rma_req_i signal (tracked as rma_req
-        # here) is ON at a particular time.
-        #
-        # The signal is observed by OTBN at a few specific times:
-        #
-        #   - When OTBN is idle (the 'initial' and 'halt' states in
-        #     otbn_start_stop_control)
-        #
-        #   - At the end of a secure wipe (the 'wipe complete' state in
-        #     otbn_start_stop_control). It gets sampled at that particular
-        #     point to allow an RMA to be chosen after triggering an error but
-        #     before the secure wipe is completed and the module locks
-        #     completely.
-        #
-        # When the signal is observed to be LcTx.ON, the response is to change
-        # state to LOCKED (a bit like an escalation from lifecycle controller).
+        # The rma_req_i signal. When it is LcTx.ON, OTBN locks, like on an
+        # escalation from the lifecycle controller. If OTBN is executing,
+        # paused or in a secure wipe, it wipes its internal state before
+        # locking.
         self.rma_req = LcTx.OFF
-
-        # This flag gets set as soon as we leave the Idle state for the first
-        # time. It reflects the behaviour of wipe_after_urnd_refresh_q in
-        # otbn_start_stop_control.sv, which skips a round of secure wiping
-        self.has_state_to_wipe = False
 
         # If this flag is set, jump straight to the LOCKED state when we step
         # in IDLE.
         self.delayed_lock = False
-
-        # We set this flag when the first URND seed comes back from the EDN. If
-        # we get an RMA request before this flag is set, we'll be in the
-        # PRE_WIPE state and the EDN might not actually be running. In that
-        # situation, we do a shortened secure wipe (just one round and no
-        # random data).
-        self.edn_seen_running = False
 
         # The masking accelerator interface (MAI) handles the accelerators
         self.mai = MaskingAcceleratorInterface(self.csrs, self.wsrs)
@@ -269,7 +250,6 @@ class OTBNState:
             self.wsrs.RND.set_unsigned(rnd_val, fips_err, rep_err)
 
     def urnd_completed(self) -> None:
-        self.edn_seen_running = True
         self.wsrs.URND.reseed_done = True
 
     def start_init_sec_wipe(self) -> None:
@@ -411,7 +391,6 @@ class OTBNState:
 
         self._fsm_state = FsmState.PRE_EXEC
         self._next_fsm_state = FsmState.PRE_EXEC
-        self.has_state_to_wipe = True
 
         self.pc = 0
 
@@ -494,6 +473,8 @@ class OTBNState:
                 self.set_fsm_state(FsmState.PRE_WIPE)
                 self.lock_after_wipe = should_lock
                 self.wipe_rounds_done = 0
+                if should_lock:
+                    self.wipe_rounds_to_do = 1
             elif self._fsm_state in [FsmState.PRE_WIPE, FsmState.WIPING]:
                 assert should_lock
                 self.lock_after_wipe = True

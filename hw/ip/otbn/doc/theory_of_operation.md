@@ -695,7 +695,7 @@ The wiping procedure is a two-step process:
 * Overwrite the state with randomness from URND and request a reseed of URND.
 * Overwrite the state with randomness from reseeded URND.
 
-If OTBN performs an internal state wipe and it will lock afterwards, the wipe does not wait for a URND reseed.
+When OTBN locks, the step that is running or about to start is the last one and OTBN does not wait for a URND reseed.
 This ensures that OTBN still locks even if the EDN cannot provide randomness.
 
 Note that after internal secure wipe, the state of registers is undefined.
@@ -924,12 +924,12 @@ For this OTBN SW should:
 When a secure wipe starts, the behaviour depends on whether a session is ongoing or not.
 
 If no session is ongoing, then:
-- `KMAC_DATA_S0` / `KMAC_DATA_S1` are overwritten with randomness twice like any other WSR (regular secure wipe behaviour).
+- `KMAC_DATA_S0` / `KMAC_DATA_S1` are overwritten with randomness like any other WSR (regular secure wipe behaviour).
 - `KMAC_CFG` and `KMAC_STRB` are reset to their default values.
 - All flags in `KMAC_STATUS` are cleared.
 
 If a session is ongoing, then:
-- `KMAC_DATA_S0` / `KMAC_DATA_S1` are overwritten with randomness twice like any other WSR (regular secure wipe behaviour).
+- `KMAC_DATA_S0` / `KMAC_DATA_S1` are overwritten with randomness like any other WSR (regular secure wipe behaviour).
 - The `KMAC_STATUS.READY` is immediately cleared to 0.
 - The interface starts immediately to end the session in a graceful way.
   - A message beat that is already being sent is completed (its request `valid` stays asserted until the beat is accepted), but no further beats are sent.
@@ -1153,7 +1153,7 @@ If an error happens which does not crash SW, SW must:
 - Wait until `KEYMGR_STATUS.SENDING = 0`
 
 In case OTBN crashes, a secure wipe will initiate the same process.
-The message WSRs are overwritten with randomness twice like any other WSR.
+The message WSRs are overwritten with randomness like any other WSR.
 Due to this, a wipe that coincides with a pending response can change the response data while its `valid` is asserted.
 This would violate the valid locked-in principle.
 However, this is a rare corner case and is deliberately accepted because in this case the response is anyway discarded.
