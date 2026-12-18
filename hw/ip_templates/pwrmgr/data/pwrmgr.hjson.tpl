@@ -39,6 +39,14 @@
       design_stage:       "D3",
       verification_stage: "V2S",
       dif_stage:          "S2",
+      commit_id:          "3e8d137fa29ce026b0365dcfb8c622aeada39a4d",
+    }
+    {
+      version:            "1.2.0",
+      life_stage:         "L1",
+      design_stage:       "D1",
+      verification_stage: "V1",
+      dif_stage:          "S2",
     }
   ]
   clocking: [
