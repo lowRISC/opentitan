@@ -47,6 +47,7 @@
 `define OTBN_IMEM_MEM_TILE_PATH      mem
 `define OTBN_IMEM_MEM_DEPTH          $size(`OTBN_IMEM_MEM_INST_HIER.`OTBN_IMEM_MEM_TILE_PATH)
 `define OTBN_IMEM_MEM_WORDS_PER_ROW  1
+`define OTBN_IMEM_MEM_BKDR_PATH(prim_ram_1p_) `DV_STRINGIFY(prim_ram_1p_.`OTBN_IMEM_MEM_TILE_PATH)
 
 // otbn dmem. A single flat array already covers the full (wide) logical word, so it needs no
 // bit-slicing: `OTBN_DMEM_MEM_NUM_BIT_SLICES` is 1, and the bit-slice tiling path/format are unused

@@ -16,6 +16,7 @@ filesets:
       - lowrisc:dv:otbn_sva
       - lowrisc:dv:mem_bkdr_util
       - lowrisc:dv:sram_ctrl_bkdr_util
+      - lowrisc:virtual_dv:mem_bkdr_util_hier
       - lowrisc:ip:edn_pkg
     files:
       - tb.sv
