@@ -30,6 +30,10 @@ class sram_ctrl_env_cfg #(parameter int MemDepth = 1024)
   virtual sram_ctrl_lc_if lc_vif;
   virtual sram_ctrl_exec_if exec_vif;
   sram_ctrl_bkdr_util sram_ctrl_bkdr_util_h;
+  // Hierarchical path of the prim_ram_1p instance that holds the memory.
+  // The backdoor path cannot stand in for it, because that path points into the vendor macros
+  // when a technology-specific prim_ram_1p is mapped in.
+  string mem_inst_path;
   virtual sram_ctrl_fault_if fault_vif;
 
   // Store the scb handle for seq. When seq initializes the mem, we should initialize mem_model in

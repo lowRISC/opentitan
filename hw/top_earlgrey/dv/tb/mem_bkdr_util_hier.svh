@@ -7,6 +7,9 @@
 
 // Layout of every `prim_ram_1p`-backed memory's array(s), relative to that memory's own
 // `..._MEM_INST_HIER` macro (defined in chip_hier_macros.svh, one per memory).
+// The SRAM_CTRL_MEM_* macros are the exception.
+// They serve the sram_ctrl block-level testbench, which defines its own instance macro.
+// Its memory size depends on the sim cfg, so they take the depth as an argument.
 //
 // A technology-specific `prim_ram_1p` may compose a memory from several vendor macros whose own
 // internal storage folds several logical words into each physical HDL row (as opposed to a flat,
@@ -63,5 +66,17 @@
 `define USBDEV_BUF_MEM_TILE_PATH      mem
 `define USBDEV_BUF_MEM_DEPTH          $size(`USBDEV_BUF_MEM_INST_HIER.`USBDEV_BUF_MEM_TILE_PATH)
 `define USBDEV_BUF_MEM_WORDS_PER_ROW  1
+
+// sram_ctrl block-level testbench.
+// Its memory size is set per sim cfg by the SRAM_SIZE_BYTES define, so these macros take the
+// depth in 39-bit words as an argument and must give a value for every depth a sim cfg uses.
+// The open-source `prim_ram_1p` is a single flat array of that depth whatever its size.
+`define SRAM_CTRL_MEM_TILE_DEPTH(depth_)    (depth_)
+`define SRAM_CTRL_MEM_WORDS_PER_ROW(depth_) 1
+`define SRAM_CTRL_MEM_TILE_PATH(depth_)     string'("mem")
+`define SRAM_CTRL_MEM_BKDR_PATH(prim_ram_1p_, depth_) \
+  {`DV_STRINGIFY(prim_ram_1p_), ".", `SRAM_CTRL_MEM_TILE_PATH(depth_)}
+`define SRAM_CTRL_MEM_TILING_PATH(depth_)   ""
+`define SRAM_CTRL_MEM_TILING_FMT(depth_)    ""
 
 `endif // MEM_BKDR_UTIL_HIER_SVH

@@ -245,9 +245,8 @@ class sram_ctrl_scoreboard #(parameter int MemDepth = 1024) extends cip_base_sco
     end
 
   task run_phase(uvm_phase phase);
-    string mem_path = dv_utils_pkg::get_parent_hier(cfg.sram_ctrl_bkdr_util_h.get_path());
-    write_en_path   = $sformatf("%s.write_i", mem_path);
-    write_addr_path = $sformatf("%s.addr_i", mem_path);
+    write_en_path   = $sformatf("%s.write_i", cfg.mem_inst_path);
+    write_addr_path = $sformatf("%s.addr_i", cfg.mem_inst_path);
     `DV_CHECK(uvm_hdl_check_path(write_en_path),
               $sformatf("Hierarchical path %0s appears to be invalid.", write_en_path))
     `DV_CHECK(uvm_hdl_check_path(write_addr_path),

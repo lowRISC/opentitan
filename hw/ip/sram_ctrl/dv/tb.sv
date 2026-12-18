@@ -15,6 +15,8 @@ module tb;
   // macro includes
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
+  // Layout of the memory array of the mapped-in prim_ram_1p implementation.
+  `include "mem_bkdr_util_hier.svh"
 
   wire clk;
   wire rst_n;
@@ -127,19 +129,31 @@ module tb;
   assign {key, nonce, seed_valid} = kdi_if.d_data;
 
   // Instantiate the memory backdoor util instance.
-  `define SRAM_CTRL_MEM_HIER \
-    tb.dut.u_prim_ram_1p_scr.u_prim_ram_1p_adv.gen_ram_inst[0].u_mem.mem
+  //
+  // The `prim_ram_1p` instance that holds the memory.
+  // How its array is laid out depends on the `prim_ram_1p` implementation that is mapped in, which
+  // the SRAM_CTRL_MEM_* macros from mem_bkdr_util_hier.svh describe.
+  // Depth and width are therefore derived from the memory size, not from `$size()`/`$bits()` of an
+  // array, which would give the physical rather than the logical geometry of a folded vendor macro.
+  `define SRAM_CTRL_MEM_INST_HIER \
+    tb.dut.u_prim_ram_1p_scr.u_prim_ram_1p_adv.gen_ram_inst[0].u_mem
+  localparam int unsigned SramCtrlMemDepth = `SRAM_SIZE_BYTES / 4;
 
   initial begin
     sram_ctrl_bkdr_util m_sram_ctrl_bkdr_util;
-    m_sram_ctrl_bkdr_util = new(.name  ("sram_ctrl_bkdr_util"),
-                           .path  (`DV_STRINGIFY(`SRAM_CTRL_MEM_HIER)),
-                           .depth ($size(`SRAM_CTRL_MEM_HIER)),
-                           .n_bits($bits(`SRAM_CTRL_MEM_HIER)),
-                           // Due to the end-to-end bus integrity scheme, the memory primitive
-                           // itself does not encode and decode the redundancy information.
-                           .err_detection_scheme(mem_bkdr_util_pkg::ErrDetectionNone),
-                           .num_prince_rounds_half(`NUM_PRINCE_ROUNDS_HALF));
+    m_sram_ctrl_bkdr_util = new(
+        .name  ("sram_ctrl_bkdr_util"),
+        .path  (`SRAM_CTRL_MEM_BKDR_PATH(`SRAM_CTRL_MEM_INST_HIER, SramCtrlMemDepth)),
+        .depth (SramCtrlMemDepth),
+        .n_bits(SramCtrlMemDepth * sram_ctrl_pkg::DataWidth),
+        // Due to the end-to-end bus integrity scheme, the memory primitive
+        // itself does not encode and decode the redundancy information.
+        .err_detection_scheme(mem_bkdr_util_pkg::ErrDetectionNone),
+        .num_prince_rounds_half(`NUM_PRINCE_ROUNDS_HALF),
+        .tiling_path          (`SRAM_CTRL_MEM_TILING_PATH(SramCtrlMemDepth)),
+        .tiling_suffix_fmt_str(`SRAM_CTRL_MEM_TILING_FMT(SramCtrlMemDepth)),
+        .tile_depth           (`SRAM_CTRL_MEM_TILE_DEPTH(SramCtrlMemDepth)),
+        .words_per_row        (`SRAM_CTRL_MEM_WORDS_PER_ROW(SramCtrlMemDepth)));
 
     // drive clk and rst_n from clk_if
     clk_rst_if.set_active();
@@ -161,11 +175,13 @@ module tb;
     uvm_config_db#(virtual sram_ctrl_fault_if)::set(null, "*.env", "fault_vif", dut.u_fault_if);
     uvm_config_db#(sram_ctrl_bkdr_util)::set(null, "*.env", "sram_ctrl_bkdr_util",
                                              m_sram_ctrl_bkdr_util);
+    uvm_config_db#(string)::set(null, "*.env", "sram_ctrl_mem_inst_path",
+                                `DV_STRINGIFY(`SRAM_CTRL_MEM_INST_HIER));
 
     $timeformat(-12, 0, " ps", 12);
     run_test();
   end
 
-  `undef SRAM_CTRL_MEM_HIER
+  `undef SRAM_CTRL_MEM_INST_HIER
 
 endmodule
