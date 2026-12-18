@@ -83,7 +83,7 @@ class OtpCtrlExt(Extension):
             name = self.OTP_PARTITION_INFO_STRUCT_DIGEST_ADDR_FIELD_NAME,
             field_type = ScalarType("uint32_t"),
             docstring = "The OTP digest CSR (where the digest is buffered) offset for " +
-            "this partition.",
+            "this partition, 0xdeadbeef if it has no digest.",
         )
         self._otp_partition_info_struct.add_field(
             name = self.OTP_PARTITION_INFO_STRUCT_ALIGN_MASK_FIELD_NAME,
@@ -126,13 +126,17 @@ class OtpCtrlExt(Extension):
 
             for (id, value, _) in self._otp_partition_ids.constants:
                 if id == partition["id"]:
+                    if partition["has_digest"]:
+                        size = part_param_prefix + "SIZE - " + part_param_prefix + "DIGEST_SIZE"
+                        digest_addr = part_prefix + "DIGEST_0_REG_OFFSET"
+                    else:
+                        size = part_param_prefix + "SIZE"
+                        digest_addr = "0xdeadbeef"
                     otp_partitions[id.as_c_enum()] = {
                         self.OTP_PARTITION_INFO_STRUCT_START_ADDR_FIELD_NAME:
                             part_param_prefix + "OFFSET",
-                        self.OTP_PARTITION_INFO_STRUCT_SIZE_FIELD_NAME:
-                            part_param_prefix + "SIZE - " + part_param_prefix + "DIGEST_SIZE",
-                        self.OTP_PARTITION_INFO_STRUCT_DIGEST_ADDR_FIELD_NAME:
-                            part_prefix + "DIGEST_0_REG_OFFSET",
+                        self.OTP_PARTITION_INFO_STRUCT_SIZE_FIELD_NAME: size,
+                        self.OTP_PARTITION_INFO_STRUCT_DIGEST_ADDR_FIELD_NAME: digest_addr,
                         self.OTP_PARTITION_INFO_STRUCT_ALIGN_MASK_FIELD_NAME: "0x3",
                     }
 
