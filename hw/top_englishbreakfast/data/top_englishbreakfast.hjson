@@ -414,7 +414,7 @@
       clock_srcs: {clk_i: "main"},
       clock_group: "infra",
       reset_connections: {rst_ni: "sys"},
-      base_addrs: {rom: "0x00008000", regs: "0x411e0000"}
+      base_addrs: {rom: "0x00020000", regs: "0x411e0000"}
       memory: {
         rom: {
           label:      "rom",
