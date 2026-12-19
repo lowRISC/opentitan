@@ -5,14 +5,13 @@
 """run.py and make invocations select exactly one suite or test. make check."""
 from contextlib import redirect_stderr
 from io import StringIO
-from pathlib import Path
 import re
 import shlex
 import unittest
 
 import run
+from paths import ROOT
 
-ROOT = Path(__file__).resolve().parents[1]
 # Targets that run Python, with the command line after it.
 MAKEFILE = (ROOT / "Makefile").read_text()
 RECIPES = dict(re.findall(r"(?m)^([\w-]+):\n\t\$\(PYTHON\) (.*)$", MAKEFILE))

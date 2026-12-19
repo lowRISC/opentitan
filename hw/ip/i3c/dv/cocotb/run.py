@@ -19,8 +19,12 @@ import xml.etree.ElementTree as ET
 import cocotb
 import yaml
 from cocotb.runner import get_runner
+from fusesoc.vlnv import Vlnv
 
-from paths import BUILD, REPO, ROOT
+from paths import BUILD, CORE, REGISTERS, REPO, ROOT
+
+# The bench's FuseSoC core; its target sets the toplevel.
+VLNV = Vlnv(yaml.safe_load(CORE.read_text())["name"])
 
 SMOKE_TESTS = (
     "smoke_registers", "smoke_sdr_write", "smoke_sdr_read",
@@ -94,6 +98,8 @@ def arguments():
                            help="Run one named test from either suite")
     parser.add_argument("--waves", action="store_true")
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--clean", action="store_true",
+                        help="Remove build products and the bench's bytecode, then exit")
     return parser
 
 
@@ -101,6 +107,11 @@ def main():
     parser = arguments()
     args = parser.parse_args()
     args.suite = args.suite or "smoke"
+    if args.clean:
+        shutil.rmtree(BUILD, ignore_errors=True)
+        for cache in list(ROOT.rglob("__pycache__")):
+            shutil.rmtree(cache)
+        return
     if not __debug__:
         parser.error("Enable Python assertions to run the I3C tests")
     if args.jobs < 1:
@@ -135,13 +146,12 @@ def run_simulation(args, build):
             "run", "--target=sim",
             "--tool=verilator", "--setup", "--build-root=" + str(build / "fusesoc"),
             "--mapping=lowrisc:prim_generic:all:0.1",
-            "--mapping=lowrisc:systems:top_earlgrey:0.1", "lowrisc:dv:i3c_cocotb:0.1",
+            "--mapping=lowrisc:systems:top_earlgrey:0.1", str(VLNV),
         ], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
-    core = "lowrisc_dv_i3c_cocotb_0.1"
+    core = VLNV.sanitized_name
     edam_path = build / "fusesoc" / core / "sim-verilator" / f"{core}.eda.yml"
     edam = yaml.safe_load(edam_path.read_text())
-    if edam["toplevel"] != "i3c_smoke":
-        raise ValueError(f"Unexpected toplevel in {edam_path}")
+    toplevel = edam["toplevel"]
     sources, includes, waivers, fingerprints = [], set(), [], {}
     for entry in edam["files"]:
         path = (edam_path.parent / entry["name"]).resolve()
@@ -163,11 +173,11 @@ def run_simulation(args, build):
         "verilator": subprocess.check_output(["verilator", "--version"], text=True).strip(),
     }
     stamp = build / "compile-fingerprint.json"
-    if (not (build / "sim/i3c_smoke").exists() or not stamp.exists()
+    if (not (build / "sim" / toplevel).exists() or not stamp.exists()
             or json.loads(stamp.read_text()) != fingerprint):
         stamp.unlink(missing_ok=True)
         runner.build(
-            verilog_sources=sources, includes=sorted(includes), hdl_toplevel="i3c_smoke",
+            verilog_sources=sources, includes=sorted(includes), hdl_toplevel=toplevel,
             build_dir=build / "sim", waves=args.waves, build_args=build_args,
             timescale=("1ns", "1ps"), log_file=build / "compile.log",
         )
@@ -182,15 +192,15 @@ def run_simulation(args, build):
         "test_files": {str(p.relative_to(ROOT)): sha256(p)
                        for p in sorted((ROOT / "tests").glob("*.py"))},
         "harness_files": {name: sha256(ROOT / name) for name in
-                          ("run.py", "paths.py", "Makefile", "i3c_cocotb.core")},
-        "registers_sha256": sha256(ROOT.parents[1] / "data/i3c.hjson"),
+                          ("run.py", "paths.py", "Makefile", CORE.name)},
+        "registers_sha256": sha256(REGISTERS),
         "verilator": fingerprint["verilator"], "python": sys.version,
         "compile_fingerprint_sha256": sha256(stamp),
     }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     try:
         runner.test(
-            hdl_toplevel="i3c_smoke", hdl_toplevel_lang="verilog",
+            hdl_toplevel=toplevel, hdl_toplevel_lang="verilog",
             test_module=modules, testcase=args.test,
             build_dir=build / "sim", test_dir=build, results_xml=results, waves=args.waves,
             seed=1, log_file=build / "simulation.log",

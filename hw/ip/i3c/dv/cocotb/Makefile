@@ -24,5 +24,4 @@ waves:
 # Removes build products and the bench's bytecode, e.g. if Python ran stale bytecode
 # after an edit that kept a file's size and modification time.
 clean:
-	rm -rf ../../../../../build/i3c-cocotb
-	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	$(PYTHON) run.py --clean

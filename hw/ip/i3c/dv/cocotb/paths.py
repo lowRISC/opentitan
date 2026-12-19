@@ -4,8 +4,9 @@
 
 """Bench locations, and the import path for the test modules.
 
-cocotb passes this process's sys.path to the simulator's interpreter, so the test
-modules see the same path.
+The single definition of every path the bench uses. cocotb passes this process's
+sys.path to the simulator's interpreter, so the test modules see the same path and can
+import this module too.
 """
 import sys
 from pathlib import Path
@@ -13,6 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[4]
 BUILD = REPO / "build/i3c-cocotb"
+CORE = ROOT / "i3c_cocotb.core"
+REGISTERS = REPO / "hw/ip/i3c/data/i3c.hjson"
+UTIL = REPO / "util"
 
 if str(ROOT / "tests") not in sys.path:
     sys.path.insert(0, str(ROOT / "tests"))
