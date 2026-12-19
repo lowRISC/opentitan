@@ -752,7 +752,9 @@
       clock_srcs: {clk_i: "main"},
       clock_group: "infra",
       reset_connections: {rst_ni: "lc"},
-      base_addrs: {rom: "0x00008000", regs: "0x411e0000"},
+      // The reset PMP region for the ROM depends on its base address
+      // (hw/ip/rv_core_ibex/rtl/ibex_pmp_reset.svh).
+      base_addrs: {rom: "0x00020000", regs: "0x411e0000"},
       memory: {
         rom: {
           label:              "rom",
@@ -760,7 +762,7 @@
           data_intg_passthru: "true",
           exec:               "True",
           byte_write:         "False",
-          size:               "0x8000",
+          size:               "0x10000",
           data_intg_passthru: "True"
         }
       },
