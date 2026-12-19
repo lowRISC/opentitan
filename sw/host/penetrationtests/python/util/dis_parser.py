@@ -51,8 +51,7 @@ class DisParser:
         return addresses
 
     def parse_next_instruction(self, pc_address):
-        if pc_address.startswith("0x"):
-            pc_address = pc_address[2:]
+        target_pc = int(pc_address, 16) if isinstance(pc_address, str) else int(pc_address)
 
         instruction_addr_pattern = re.compile(r"^\s*([0-9a-fA-F]{1,16}):")
 
@@ -67,7 +66,7 @@ class DisParser:
                         line_address = match.group(1)
 
                         if not found_current_address:
-                            if line_address == pc_address:
+                            if int(line_address, 16) == target_pc:
                                 found_current_address = True
                         else:
                             return f"0x{line_address}"
@@ -108,7 +107,9 @@ class DisParser:
                 escaped_name = re.escape(function_name)
                 start_pattern = re.compile(r"^[0-9a-fA-F]+\s+<" + escaped_name + r">:")
                 any_func_pattern = re.compile(r"^[0-9a-fA-F]+\s+<.*>:")
-                inst_pattern = re.compile(r"^\s*([0-9a-fA-F]+):\s+.*?\s+([a-zA-Z\.]+)")
+                inst_pattern = re.compile(
+                    r"^\s*([0-9a-fA-F]+):[\s|/\-\\>,+!.*xX'=]+([0-9a-fA-F]+)\s+([a-zA-Z0-9_.]+)"
+                )
 
                 in_function = False
                 function_instructions = []
@@ -124,7 +125,7 @@ class DisParser:
                         inst_match = inst_pattern.search(line)
                         if inst_match:
                             address = inst_match.group(1)
-                            mnemonic = inst_match.group(2)
+                            mnemonic = inst_match.group(3)
                             function_instructions.append((address, mnemonic))
 
                 if not in_function:
@@ -132,7 +133,7 @@ class DisParser:
                     return None
 
                 for address, mnemonic in reversed(function_instructions):
-                    if mnemonic == "ret":
+                    if mnemonic in ("ret", "cm.popret", "cm.popretz"):
                         return f"0x{address}"
 
                 print(f"Warning: No 'ret' instruction found for {function_name}")

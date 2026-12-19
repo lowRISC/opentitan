@@ -83,20 +83,26 @@ def read_uart_output():
 
 
 def reset_target_and_gdb(gdb, jump_address, print_output=False):
-    # Fast path: if OpenOCD direct session is alive, reset target to halt state and set PC
-    if gdb and getattr(gdb, "use_ocd_direct", False):
+    # Fast path: if GDB session is alive, reset target to halt state and set PC
+    if gdb and getattr(gdb, "gdb_process", None) and gdb.gdb_process.poll() is None:
         try:
+            gdb.cleanup_skip()
             gdb.reset_target(halt=True)
             gdb.send_command(f"set $pc={jump_address}")
-            target.dump_all()
-            gdb.cleanup_skip()
-            return gdb
+            if gdb.get_program_counter() is not None:
+                target.dump_all()
+                return gdb
         except Exception:
             pass
 
     if gdb:
-        gdb.close_gdb()
-    target.start_openocd(startup_delay=0.3, print_output=False)
+        try:
+            gdb.close_gdb()
+        except Exception:
+            pass
+    target.reset_target()
+    time.sleep(0.05)
+    target.start_openocd(startup_delay=1.0, print_output=False)
     gdb = GDBController(gdb_path=GDB_PATH, gdb_port=GDB_PORT, elf_file=rom_ext_elf_path)
     gdb.reset_target(halt=True)
     gdb.send_command(f"set $pc={jump_address}")
@@ -327,16 +333,10 @@ if __name__ == "__main__":
     GDB_PATH = r.Rlocation("lowrisc_rv32imcb_toolchain/bin/riscv32-unknown-elf-gdb")
     GDB_PORT = 3333
     # Program the bitstream for FPGAs.
-    bitstream_path = None
-    if BITSTREAM:
-        bitstream_path = r.Rlocation("lowrisc_opentitan/" + BITSTREAM)
+    bitstream_path = utils.resolve_runfile(r, BITSTREAM)
     # Load the ROM/OTP memories for FPGAs.
-    rom_path = None
-    if ROM_VMEM:
-        rom_path = r.Rlocation("lowrisc_opentitan/" + ROM_VMEM)
-    otp_path = None
-    if OTP_VMEM:
-        otp_path = r.Rlocation("lowrisc_opentitan/" + OTP_VMEM)
+    rom_path = utils.resolve_runfile(r, ROM_VMEM)
+    otp_path = utils.resolve_runfile(r, OTP_VMEM)
     # Get the test result path
     log_dir = os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR") or "/tmp"
     # Get the firmware path.
@@ -344,15 +344,19 @@ if __name__ == "__main__":
     # Get the rom path.
     rom_path = r.Rlocation("lowrisc_opentitan/" + ROM)
     # Get the disassembly path.
-    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis")
+    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis").replace(".elf", ".dis")
     # And the path for the elf.
     rom_elf_path = rom_path.replace(".39.scr.vmem", ".elf")
     # Get the rom_ext path.
-    rom_ext_path = r.Rlocation("lowrisc_opentitan/" + ROM_EXT)
+    rom_ext_path = utils.resolve_runfile(r, ROM_EXT)
     # Get the disassembly path.
-    rom_ext_dis_path = rom_ext_path.replace(".prod_key_0.signed.bin", ".dis")
+    rom_ext_dis_path = rom_ext_path.replace(
+        ".prod_key_0.prod_key_0.signed.bin", ".dis"
+    ).replace(".prod_key_0.signed.bin", ".dis")
     # And the path for the elf.
-    rom_ext_elf_path = rom_ext_path.replace(".prod_key_0.signed.bin", ".elf")
+    rom_ext_elf_path = rom_ext_path.replace(
+        ".prod_key_0.prod_key_0.signed.bin", ".elf"
+    ).replace(".prod_key_0.signed.bin", ".elf")
 
     if "fpga" in BOOTSTRAP:
         target_type = "fpga"

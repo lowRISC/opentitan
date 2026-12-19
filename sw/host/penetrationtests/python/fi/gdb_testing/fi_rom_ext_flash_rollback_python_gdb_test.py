@@ -31,6 +31,7 @@ RSTMGR_RESET_INFO_POR_BIT = 0
 # Read in the extra arguments from the opentitan_test.
 parser = argparse.ArgumentParser()
 parser.add_argument("--bitstream", type=str)
+parser.add_argument("--otp", type=str)
 parser.add_argument("--bootstrap", type=str)
 parser.add_argument("--rom_ext", type=str)
 parser.add_argument("--rom", type=str)
@@ -39,6 +40,7 @@ utils.add_test_selection_args(parser)
 args, config_args = parser.parse_known_args()
 
 BITSTREAM = args.bitstream
+OTP_VMEM = args.otp
 BOOTSTRAP = args.bootstrap
 ROM_EXT = args.rom_ext
 ROM = args.rom
@@ -198,8 +200,14 @@ class FiSimRomExtFlashRollback(unittest.TestCase):
                     rom_ext_parser.get_inlined_function_address("boot_svc_handler")
                 )
                 trace_end_address = (
-                    rom_ext_parser.get_function_start_address("hmac_sha256_init") or
-                    rom_ext_parser.get_inlined_function_address("hmac_sha256_init")
+                    rom_ext_parser.get_function_start_address("hmac_sha256_init")
+                    or rom_ext_parser.get_inlined_function_address("hmac_sha256_init")
+                    or rom_ext_parser.get_function_start_address(
+                        "sigverify_usage_constraints_get"
+                    )
+                    or rom_ext_parser.get_inlined_function_address(
+                        "sigverify_usage_constraints_get"
+                    )
                 )
 
                 print(
@@ -400,21 +408,20 @@ if __name__ == "__main__":
     GDB_PATH = r.Rlocation("lowrisc_rv32imcb_toolchain/bin/riscv32-unknown-elf-gdb")
     GDB_PORT = 3333
     # Program the bitstream for FPGAs.
-    bitstream_path = None
-    if BITSTREAM:
-        bitstream_path = r.Rlocation("lowrisc_opentitan/" + BITSTREAM)
+    bitstream_path = utils.resolve_runfile(r, BITSTREAM)
+    otp_path = utils.resolve_runfile(r, OTP_VMEM)
     # Get the test result path
     log_dir = os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR") or "/tmp"
     # Get the firmware path.
-    firmware_path = r.Rlocation("lowrisc_opentitan/" + BOOTSTRAP)
+    firmware_path = utils.resolve_runfile(r, BOOTSTRAP)
     # Get the rom path.
-    rom_path = r.Rlocation("lowrisc_opentitan/" + ROM)
+    rom_path = utils.resolve_runfile(r, ROM)
     # Get the disassembly path.
-    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis")
+    rom_dis_path = rom_path.replace(".39.scr.vmem", ".dis").replace(".elf", ".dis")
     # And the path for the elf.
     rom_elf_path = rom_path.replace(".39.scr.vmem", ".elf")
     # Get the rom_ext path.
-    rom_ext_path = r.Rlocation("lowrisc_opentitan/" + ROM_EXT)
+    rom_ext_path = utils.resolve_runfile(r, ROM_EXT)
     # Get the disassembly path.
     rom_ext_dis_path = rom_ext_path.replace(
         ".prod_key_0.prod_key_0.signed.bin", ".dis"
@@ -435,6 +442,8 @@ if __name__ == "__main__":
         fw_bin=firmware_path,
         opentitantool=opentitantool_path,
         bitstream=bitstream_path,
+        rom_vmem=rom_path,
+        otp_vmem=otp_path,
         tool_args=config_args,
         openocd=openocd_path,
         openocd_chip_config=CONFIG_FILE_CHIP,
