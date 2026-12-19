@@ -16,16 +16,21 @@ DEFAULTS = struct(
     env = "//hw/bitstream/universal:none",
 )
 
-def gen_vivado_mem_file(ctx, name, src, tool, swap_nibbles = True):
+def gen_vivado_mem_file(ctx, name, src, tool, swap_nibbles = True, mmi = None):
     update = ctx.actions.declare_file("{}.update.mem".format(name))
     args = ctx.actions.args()
+    inputs = [src]
     if swap_nibbles:
         args.add("--swap-nibbles")
+    if mmi:
+        # Take the bit lane layout from the MMI; overrides --swap-nibbles.
+        args.add("--mmi", mmi)
+        inputs.append(mmi)
     args.add_all([src, update])
     ctx.actions.run(
         mnemonic = "GenVivadoImage",
         outputs = [update],
-        inputs = [src],
+        inputs = inputs,
         arguments = [args],
         executable = tool,
         use_default_shell_env = True,
@@ -124,6 +129,7 @@ def _bitstream_splice_impl(ctx):
             src = rom,
             tool = tc.tools.gen_mem_image,
             swap_nibbles = ctx.attr.swap_nibbles,
+            mmi = get_fallback(ctx, "file.mmi", exec_env),
         )
         src = vivado_updatemem(
             ctx = ctx,
