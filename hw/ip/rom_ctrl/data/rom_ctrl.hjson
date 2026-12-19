@@ -68,8 +68,7 @@
       default:   "1'b0"
     }
     // This parameter is overridden by topgen to set the actual ROM size.
-    // NOTE: This number is replicated in ../util/scramble_image.py: keep the
-    // two in sync.
+    // ../util/scramble_image.py reads that size from the top-level Hjson.
     { name:      "MemSizeRom",
       desc:      "Memory size of the ROM (in bytes).",
       type:      "int",
