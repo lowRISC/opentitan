@@ -6,7 +6,7 @@
 // by a single page program operation. It then reads the first data page through a backdoor to check
 // this has been programmed.
 
-class chip_sw_ate_bootstrap_one_frame_vseq extends chip_sw_base_vseq;
+class chip_sw_ate_bootstrap_one_frame_vseq extends chip_sw_ate_bootstrap_base_vseq;
   `uvm_object_utils(chip_sw_ate_bootstrap_one_frame_vseq)
   `uvm_object_new
 
@@ -33,6 +33,7 @@ class chip_sw_ate_bootstrap_one_frame_vseq extends chip_sw_base_vseq;
     // the base class as well), but it's reasonably quick.
     sw_image = {cfg.sw_images[SwTypeTestSlotA], ".128.vmem"};
     read_sw_frames(sw_image, sw_byte_q, .word_size_bits(128));
+    `DV_CHECK_GE_FATAL(sw_byte_q.size(), SPI_FLASH_PAGE_SIZE)
 
     // Do a backdoor read to check that the first page of NVM (which should have been loaded in
     // super.body) has indeed been loaded.
@@ -45,10 +46,6 @@ class chip_sw_ate_bootstrap_one_frame_vseq extends chip_sw_base_vseq;
       `uvm_error(get_name(),
                  $sformatf("Found %0d errors in first page of programmed NVM", num_errors))
     end
-
-    // Set test passed.
-    assert_por_reset();
-    if (!num_errors) override_test_status_and_finish(.passed(1'b1));
   endtask
 
   // An override of chip_sw_base_vseq::spi_write_flash_stream.
