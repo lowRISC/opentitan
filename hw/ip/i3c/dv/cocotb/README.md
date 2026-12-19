@@ -1,28 +1,58 @@
 # I3C target tests with cocotb
 
-Run these directed tests to check the path between an external I3C controller and the
-software-visible target queues in `i3c_part_primary`. They complement the
-[SV/UVM environment](../README.md) and run independently of DVSim.
+Run these directed tests to check the path between an external I3C controller and the software-visible target queues in `i3c_part_primary`.
+They complement the [SV/UVM environment](../README.md) and run independently of DVSim.
+
+## Setup
+
+The bench needs:
+
+- OpenTitan's Python environment with the `cocotb` extra from `pyproject.toml`.
+  The extra adds cocotb and the I3C controller model, [cocotbext-i3c](https://github.com/antmicro/cocotbext-i3c), which is pinned by commit and hash in `uv.lock`.
+  The model requires Python 3.11 or later.
+- Verilator, a C++ compiler and GNU Make.
+
+Set these up in one of two ways.
+Both install the same package versions from `uv.lock`.
+
+### Nix devshell
+
+The `eda-i3c-cocotb` devshell provides everything above.
+Run single commands from the repository root:
+
+```sh
+nix run .#eda-i3c-cocotb -- make -C hw/ip/i3c/dv/cocotb check test
+```
+
+Or enter the shell and work in the bench directory:
+
+```sh
+nix develop .#eda-i3c-cocotb
+cd hw/ip/i3c/dv/cocotb
+make check test
+```
+
+### uv
+
+Install [uv](https://docs.astral.sh/uv/) and Verilator (see [the Verilator setup guide](../../../../../doc/getting_started/setup_verilator.md)), then from the repository root:
+
+```sh
+uv sync --locked --extra cocotb --no-install-project --python 3.12
+source .venv/bin/activate
+make -C hw/ip/i3c/dv/cocotb check test
+```
+
+`uv sync` creates `.venv` at the repository root from `uv.lock`; the first run needs access to PyPI and GitHub.
+`--locked` fails rather than updating the lock if it is out of date, and `--no-install-project` skips installing the repository itself, which only exists to declare dependencies.
+`uv sync` removes packages that `uv.lock` doesn't list; to keep them in an existing `.venv`, add `--inexact`.
+Instead of activating `.venv`, you can pass its interpreter to each command with `make PYTHON=$PWD/.venv/bin/python …`.
 
 ## Run
 
-Use Linux with Python 3.12, uv, curl, sha256sum, tar, GNU Make, a C++ compiler
-and Verilator (tested with 5.050). Run the following from the repository root.
+Build products go under `build/i3c-cocotb/` at the repository root.
 
-```sh
-cd hw/ip/i3c/dv/cocotb
-make setup
-make check
-make test
-```
-
-Setup downloads the pinned controller archive, checks its SHA-256 digest and
-creates a private Python environment. The first setup needs access to GitHub
-and PyPI. All dependencies and build products go under
-`build/i3c-cocotb/` at the repository root.
-
-`make check` runs Python unit tests for register lookup, descriptor handling and
-the regression verdict. Choose a Verilator suite or run a single test by name.
+`make check` runs Python unit tests for register lookup, descriptor handling and the regression verdict.
+Choose a Verilator suite or run a single test by name.
 
 | Command | Selection |
 |---|---|
@@ -30,8 +60,8 @@ the regression verdict. Choose a Verilator suite or run a single test by name.
 | `make extended` | Eight additional target tests |
 | `make regression` | All 13 tests in one simulation |
 
-Use `--test` with a name from either table below. The same selection works
-with waveform tracing.
+Use `--test` with a name from either table below.
+The same selection works with waveform tracing.
 
 ```sh
 make test ARGS="--test smoke_sdr_write"
@@ -62,57 +92,51 @@ make waves ARGS="--test concurrent_rx"
 | `rx_interrupt` | RX-ready status is visible while masked, unmasking raises the pin and service clears it |
 | `concurrent_rx` | Firmware drains the first write and clears its interrupt while the second write is active |
 
-The queue and interrupt scenarios draw on the Caliptra
-[target tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_i3c_target.py)
-and [interrupt tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_interrupts.py).
-The firmware uses OpenTitan's [TTI](../../doc/tti.md) register and descriptor
-formats. Both suites share [payload and descriptor checks](tests/checks.py).
+The queue and interrupt scenarios draw on the Caliptra [target tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_i3c_target.py) and [interrupt tests](https://github.com/chipsalliance/i3c-core/blob/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb/top/lib_i3c_top/test_interrupts.py).
+The firmware uses OpenTitan's [TTI](../../doc/tti.md) register and descriptor formats.
+Both suites share [payload and descriptor checks](tests/checks.py).
 
 ## Debugging
 
-Inspect `simulation.log` for the first failing assertion and `results.xml` for
-JUnit results. Trace runs produce `dump.vcd`. Look at `bus_scl`, `bus_sda`,
-`intr_targ` and the TL-UL request and response signals in the wrapper.
+Inspect `simulation.log` for the first failing assertion and `results.xml` for JUnit results.
+Trace runs produce `dump.vcd`.
+Look at `bus_scl`, `bus_sda`, `intr_targ` and the TL-UL request and response signals in the wrapper.
 For a build failure, inspect `fusesoc.log` and `compile.log`.
 
-The runner requires exactly one pass per selected test. It rejects skipped,
-duplicate, missing or unexpected tests. Each test has a 500 microsecond
-simulation timeout. The TL-UL driver also bounds each handshake.
-`run.json` records the checkout revision and dirty state when available, the
-installed tools and packages, the seed and the test selection.
+The runner requires exactly one pass per selected test.
+It rejects skipped, duplicate, missing or unexpected tests.
+Each test has a 500 microsecond simulation timeout.
+The TL-UL driver also bounds each handshake.
+`run.json` records the checkout revision and dirty state when available, the installed tools and packages, the seed and the test selection.
 `compile-fingerprint.json` records the resolved file hashes and build options.
 Copy any results you need before starting the next run in the same checkout.
 
 ## Design and limits
 
-FuseSoC resolves `lowrisc:ip:i3c` from this checkout using the Earl Grey and
-generic primitive mappings. The wrapper generates TL-UL command integrity and
-checks response integrity. The Python host issues one full-word request at a
-time. Register and window offsets come from [i3c.hjson](../../data/i3c.hjson)
-through reggen. The firmware helper in [tti.py](tests/tti.py) reads one
-transfer at a time and returns the descriptors and bytes to the test.
+FuseSoC resolves `lowrisc:ip:i3c` from this checkout using the Earl Grey and generic primitive mappings.
+The wrapper generates TL-UL command integrity and checks response integrity.
+The Python host issues one full-word request at a time.
+Register and window offsets come from [i3c.hjson](../../data/i3c.hjson) through reggen.
+The firmware helper in [tti.py](tests/tti.py) reads one transfer at a time and returns the descriptors and bytes to the test.
 
-The external controller is [Antmicro cocotbext-i3c](https://github.com/antmicro/cocotbext-i3c/tree/fcb59cf73580ee170b19e0bc34dff16883567a89),
-at the revision selected by [CHIPS Alliance i3c-core](https://github.com/chipsalliance/i3c-core/tree/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb).
+The external controller is [Antmicro cocotbext-i3c](https://github.com/antmicro/cocotbext-i3c/tree/fcb59cf73580ee170b19e0bc34dff16883567a89), at the revision selected by [CHIPS Alliance i3c-core](https://github.com/chipsalliance/i3c-core/tree/92687619c517218daeb9b2a297b17201875c6ac7/verification/cocotb).
 [controller.py](tests/controller.py) adapts the Apache-2.0 address ACK method.
-It preserves the configured 6 ns SDA hold time after SCL falls while keeping
-the total low period unchanged. It also checks that the enabled target ACKs
-the `0x7e/W` broadcast header, even when the following private address is
-unconfigured.
+It preserves the configured 6 ns SDA hold time after SCL falls while keeping the total low period unchanged.
+It also checks that the enabled target ACKs the `0x7e/W` broadcast header, even when the following private address is unconfigured.
 
-The shared read check allows one byte beyond the queued length. This lets the target
-signal the end of the transfer before the controller reaches its limit.
+The shared read check allows one byte beyond the queued length.
+This lets the target signal the end of the transfer before the controller reaches its limit.
 An early or late end fails the length check.
 
-Software configures virtual target 0 (VT0) at dynamic address `0x1b`. The two
-virtual target tests also enable VT1 at `0x2b`. The IP clock is 50 MHz, the
-always-on clock is 5 MHz and the controller drives 12.5 MHz SDR.
-Transfers fit in the configured buffers. The current RTL produces a combined
-Start/Complete descriptor. Unit tests also exercise split descriptors.
+Software configures virtual target 0 (VT0) at dynamic address `0x1b`.
+The two virtual target tests also enable VT1 at `0x2b`.
+The IP clock is 50 MHz, the always-on clock is 5 MHz and the controller drives 12.5 MHz SDR.
+Transfers fit in the configured buffers.
+The current RTL produces a combined Start/Complete descriptor.
+Unit tests also exercise split descriptors.
 The reset test uses block reset with the bus idle.
 
-The wrapper models digital bus levels only. Verilator is two-state and the
-OpenTitan assertion macros select dummy implementations under `VERILATOR`.
-The tests sample the alert output at completion. The suite does not cover pad
-timing, contention, controller mode, address assignment, IBIs,
-the secondary reset detector or full I3C compliance.
+The wrapper models digital bus levels only.
+Verilator is two-state and the OpenTitan assertion macros select dummy implementations under `VERILATOR`.
+The tests sample the alert output at completion.
+The suite does not cover pad timing, contention, controller mode, address assignment, IBIs, the secondary reset detector or full I3C compliance.

@@ -98,20 +98,19 @@ class BytecodeTest(unittest.TestCase):
     def make(self, *args, **extra):
         if not shutil.which("make"):
             self.skipTest("GNU Make not found")
-        venv = self.tmp / "venv"
-        shim = venv / "bin" / "python"
+        shim = self.tmp / "bin" / "python"
         if not shim.exists():
             shim.parent.mkdir(parents=True)
             shim.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} "
                             f"{shlex.quote(str(self.probe_path))} \"$@\"\n")
             shim.chmod(0o755)
         command = ["make", "-s", "--no-print-directory", "-C", str(ROOT), *args,
-                   f"BUILD={self.build}", f"VENV={venv}"]
+                   f"BUILD={self.build}", f"PYTHON={shim}"]
         return self.probe(command, self.user, **extra)
 
     def test_make_targets(self):
         self.assertTrue({"check", "test", "regression"} <= RECIPES.keys(), RECIPES)
-        self.assertNotRegex(MAKEFILE, r"(?m)^\t\$\(VENV\)/bin/python",
+        self.assertNotRegex(MAKEFILE, r"(?m)^\t\$\(PYTHON\)",
                             "Python run without a fresh bytecode cache")
         self.warm_then_edit()
         for target in RECIPES:
@@ -126,15 +125,10 @@ class BytecodeTest(unittest.TestCase):
                 self.assertEqual(list(self.build.iterdir()), [], "cache left behind")
         self.assertTrue((self.user / "keep").exists())
 
-    def test_make_failure_and_setup(self):
+    def test_make_failure(self):
         result = self.make("test", PROBE_EXIT="3")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(list(self.build.iterdir()), [], "cache left behind after a failure")
-        # Setup runs no tests and needs no cache. -n prints its commands without running them.
-        result = self.make("-n", "setup")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("pycache", result.stdout)
-        self.assertEqual(list(self.build.iterdir()), [])
 
     def test_direct_run(self):
         self.warm_then_edit()

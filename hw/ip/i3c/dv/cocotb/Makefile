@@ -4,36 +4,17 @@
 
 REPO := $(abspath ../../../../..)
 BUILD := $(REPO)/build/i3c-cocotb
-VENV := $(BUILD)/.venv
-PYTHON ?= python3.12
-UV ?= uv
-MODEL_REV := fcb59cf73580ee170b19e0bc34dff16883567a89
-MODEL_SHA256 := deecf376a052f813c5596189d3ae404c1da8f1e15b30cdd41191e0e4d960a19a
-ARCHIVE := $(BUILD)/$(MODEL_REV).tar.gz
-MODEL := $(BUILD)/cocotbext-i3c/$(MODEL_REV)
-export PYTHONPATH := $(CURDIR)/tests:$(MODEL)/src:$(REPO)/util
+# A Python with cocotb (the `cocotb` extra in pyproject.toml), e.g. in `nix run .#eda-i3c-cocotb`.
+PYTHON ?= python3
 # Each command gets a new bytecode cache, removed on exit. Python reuses bytecode while the
 # source size and mtime match, so an edit that keeps both would run stale code here or in
 # the simulator's embedded interpreter, which inherits the setting.
-PY = cache=$$(mktemp -d $(BUILD)/pycache.XXXXXX) && trap 'rm -rf "$$cache"' EXIT INT TERM && \
-	PYTHONPYCACHEPREFIX="$$cache" $(VENV)/bin/python
+PY = mkdir -p $(BUILD) && cache=$$(mktemp -d $(BUILD)/pycache.XXXXXX) && \
+	trap 'rm -rf "$$cache"' EXIT INT TERM && PYTHONPYCACHEPREFIX="$$cache" $(PYTHON)
 
-.PHONY: setup check test extended regression waves
-setup: $(ARCHIVE)
-	echo "$(MODEL_SHA256)  $<" | sha256sum --check
-	mkdir -p $(MODEL)
-	tar -xzf $< --strip-components=1 -C $(MODEL)
-	$(UV) venv --allow-existing --python $(PYTHON) $(VENV)
-	$(UV) pip sync --python $(VENV)/bin/python requirements.txt
-
-$(ARCHIVE):
-	mkdir -p $(BUILD)
-	touch $(BUILD)/FUSESOC_IGNORE
-	curl -fLsS --retry 2 https://codeload.github.com/antmicro/cocotbext-i3c/tar.gz/$(MODEL_REV) -o $@.tmp
-	mv $@.tmp $@
-
+.PHONY: check test extended regression waves
 check:
-	$(PY) -m unittest discover -s unit -v
+	$(PY) -m unittest discover -s unit -t . -v
 
 test:
 	$(PY) run.py $(ARGS)

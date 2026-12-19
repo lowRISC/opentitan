@@ -19,13 +19,12 @@ import tempfile
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 
+import cocotb
 import yaml
 from cocotb.runner import get_runner
-from cocotbext_i3c import common
 
-ROOT = Path(__file__).resolve().parent
-REPO = ROOT.parents[4]
-MODEL = Path(common.__file__).resolve().parents[2]
+from paths import BUILD, REPO, ROOT
+
 SMOKE_TESTS = (
     "smoke_registers", "smoke_sdr_write", "smoke_sdr_read",
     "smoke_wrong_address", "smoke_reset_recovery",
@@ -130,8 +129,11 @@ def main():
         parser.error("Enable Python assertions to run the I3C tests")
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
-    build = REPO / "build/i3c-cocotb"
-    build.mkdir(exist_ok=True)
+    if shutil.which("verilator") is None:
+        parser.error("verilator not found on PATH")
+    build = BUILD
+    build.mkdir(parents=True, exist_ok=True)
+    (build / "FUSESOC_IGNORE").touch()
     # The simulator and JUnit writer share paths within one working directory.
     with (build / "run.lock").open("a") as lock:
         try:
@@ -150,7 +152,6 @@ def run_simulation(args, build):
     selected = select_tests(args.suite, args.test)
     modules = list(dict.fromkeys(module for module, _ in selected))
     packages = {dist.metadata["Name"].lower(): dist.version for dist in metadata.distributions()}
-    os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]
     os.environ.setdefault("CCACHE_DIR", str(build / "ccache"))
     os.environ["MAKEFLAGS"] = f"-j{args.jobs}"
     with (build / "fusesoc.log").open("w") as log:
@@ -178,10 +179,11 @@ def run_simulation(args, build):
             waivers.append(str(path))
     runner = get_runner("verilator")
     build_args = ["--timing", "--assert", "-Wno-fatal", "-j", str(args.jobs)] + waivers
+    # The Python environment (a store path under Nix) and the cocotb version, whose
+    # libraries the simulator links, stand for the rest of the toolchain.
     fingerprint = {
         "files": fingerprints, "arguments": build_args, "waves": args.waves,
-        "timescale": ["1ns", "1ps"], "python": sys.version,
-        "packages": packages,
+        "timescale": ["1ns", "1ps"], "python_env": sys.prefix, "cocotb": cocotb.__version__,
         "edam_sha256": sha256(edam_path),
         "verilator": subprocess.check_output(["verilator", "--version"], text=True).strip(),
     }
@@ -202,13 +204,10 @@ def run_simulation(args, build):
         "status": "running", "seed": 1, "waves": args.waves,
         "expected_tests": [f"{module}.{name}" for module, name in selected],
         "opentitan": checkout_info(), "packages": packages,
-        "model_revision": MODEL.name,
-        "model_files": {str(p.relative_to(MODEL)): sha256(p)
-                        for p in sorted((MODEL / "src").rglob("*.py"))},
         "test_files": {str(p.relative_to(ROOT)): sha256(p)
                        for p in sorted((ROOT / "tests").glob("*.py"))},
         "harness_files": {name: sha256(ROOT / name) for name in
-                          ("run.py", "Makefile", "requirements.txt", "i3c_cocotb.core")},
+                          ("run.py", "paths.py", "Makefile", "i3c_cocotb.core")},
         "registers_sha256": sha256(ROOT.parents[1] / "data/i3c.hjson"),
         "verilator": fingerprint["verilator"], "python": sys.version,
         "compile_fingerprint_sha256": sha256(stamp),

@@ -3,10 +3,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Look up the I3C register and window offsets from this checkout."""
+import sys
 from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 
+# Append rather than put util/ on PYTHONPATH: util/py would shadow the `py`
+# package that pytest (imported by cocotb) needs.
+sys.path.append(str(Path(__file__).resolve().parents[6] / "util"))
 from reggen.ip_block import IpBlock
 
 
