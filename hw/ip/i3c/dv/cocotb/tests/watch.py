@@ -33,12 +33,14 @@ class Steady:
             self._sample()
 
     def start(self):
+        """Sample the pin and start watching it; return self."""
         # The task is waiting on the pin before simulation time advances.
         self._sample()
         self._task = cocotb.start_soon(self._watch())
         return self
 
     def stop(self):
+        """Stop watching, sample the pin once more and fail if it ever left level."""
         self._task.kill()
         self._sample()
         assert not self.departures, (

@@ -8,10 +8,16 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 class TileLink:
     """One outstanding full-word transfer, with bounded waits and response checks."""
+
     def __init__(self, dut):
         self.dut = dut
 
     async def transfer(self, address, data=None):
+        """Issue one full-word read (data is None) or write and return the response data.
+
+        Waits at most 200 cycles each for the request to be accepted and for the response,
+        and checks the response for errors, opcode, source and size.
+        """
         d = self.dut
         assert address % 4 == 0
         await FallingEdge(d.clk_i)
@@ -49,7 +55,9 @@ class TileLink:
         raise AssertionError(f"TL response timeout at {address:#x}")
 
     async def read(self, address):
+        """Read and return the word at address."""
         return await self.transfer(address)
 
     async def write(self, address, data):
+        """Write data to the word at address."""
         await self.transfer(address, data)

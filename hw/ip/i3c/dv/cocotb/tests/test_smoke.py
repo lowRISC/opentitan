@@ -13,6 +13,7 @@ from tti import VT_ADDR
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def smoke_registers(dut):
+    """Check the HCI version, TARG_CONTROL reset value, address readback and reset."""
     env = await setup(dut, targets=0)
     assert await env.tl.read(env.reg.HCI_VERSION) == 0x120
     control = await env.tl.read(env.reg.TARG_CONTROL)
@@ -28,6 +29,7 @@ async def smoke_registers(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def smoke_sdr_write(dut):
+    """Receive two private writes before software services either, in order and intact."""
     env = await setup(dut)
     payloads = (b"\x96", bytes.fromhex("0123456789abcdef55aafe"))
     for payload in payloads:
@@ -44,6 +46,7 @@ async def smoke_sdr_write(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def smoke_sdr_read(dut):
+    """Return TL-UL-queued bytes on private reads, ended by the target on the final T-bit."""
     env = await setup(dut)
     for payload in (b"\x69", bytes.fromhex("fedcba9876543210aa5501")):
         await env.target.queue_transmit(payload)
@@ -53,6 +56,7 @@ async def smoke_sdr_read(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def smoke_wrong_address(dut):
+    """NACK an unconfigured address, queue nothing, then accept a valid write."""
     env = await setup(dut)
     result = await env.bus.i3c_write(0x2B, b"\xde\xad")
     assert result.nack, "Unconfigured address must NACK"
@@ -67,6 +71,7 @@ async def smoke_wrong_address(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def smoke_reset_recovery(dut):
+    """Empty the receive queues on reset with data pending, then reconfigure and receive."""
     env = await setup(dut)
     assert not (await env.bus.i3c_write(VT_ADDR[0], b"before!")).nack
     pending = await env.target.wait_pending(1, 2)

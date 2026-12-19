@@ -14,6 +14,7 @@ from watch import Steady
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def empty_then_ready(dut):
+    """NACK a read while the TX queue is empty, then return data once it is queued."""
     env = await setup(dut)
     result = await env.bus.i3c_read(VT_ADDR[0], 3)
     assert result.nack and not result.data, result
@@ -24,6 +25,7 @@ async def empty_then_ready(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def wrong_read_preserves_data(dut):
+    """Leave VT0's queued reply intact when a read targets a disabled address."""
     env = await setup(dut)
     await env.target.queue_transmit(b"keep")
     # VT1 is disabled. Its address must not consume VT0's reply.
@@ -35,6 +37,7 @@ async def wrong_read_preserves_data(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def repeated_start(dut):
+    """Transfer both payloads of a write followed by a repeated START and a read."""
     env = await setup(dut)
     await env.target.queue_transmit(b"reply")
     result = await env.bus.i3c_write(VT_ADDR[0], b"addr", stop=False)
@@ -48,6 +51,7 @@ async def repeated_start(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def tx_queue_order(dut):
+    """Return two queued replies in order, without padding bytes from the first."""
     env = await setup(dut)
     payloads = (b"abc", b"defgh")
     for payload in payloads:
@@ -59,6 +63,7 @@ async def tx_queue_order(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def virtual_target_writes(dut):
+    """Identify the addressed virtual target and its payload in the shared RX queue."""
     env = await setup(dut, targets=2)
     writes = ((1, b"vt1"), (0, b"vt0"))
     for vt, payload in writes:
@@ -72,6 +77,7 @@ async def virtual_target_writes(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def virtual_target_reads(dut):
+    """Serve each virtual target from its own TX queue, read in reverse order of queueing."""
     env = await setup(dut, targets=2)
     await env.target.queue_transmit(b"vt0", vt=0)
     await env.target.queue_transmit(b"vt1", vt=1)
@@ -83,6 +89,7 @@ async def virtual_target_reads(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def rx_interrupt(dut):
+    """Keep a masked RX interrupt off the pin, raise it when unmasked and clear it on service."""
     env = await setup(dut)
     await env.target.enable_rx_interrupt(masked=True)
     masked = Steady(dut.intr_targ, 0, "Masked RX interrupt reached the pin").start()
@@ -100,6 +107,7 @@ async def rx_interrupt(dut):
 
 @cocotb.test(timeout_time=500, timeout_unit="us")
 async def concurrent_rx(dut):
+    """Drain the first write and clear its interrupt while the second write is in progress."""
     env = await setup(dut)
     await env.target.enable_rx_interrupt()
     assert not int(dut.intr_targ.value)

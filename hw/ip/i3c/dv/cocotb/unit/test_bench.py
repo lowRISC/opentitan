@@ -16,7 +16,10 @@ from tti import Target, RxDescriptor
 
 
 class ResultsTest(unittest.TestCase):
+    """Test selection and the run verdict built from JUnit results."""
+
     def verdict(self, cases, selected, outcome=None):
+        """Return the verdict for JUnit cases, each with an optional outcome element."""
         suite = ET.Element("testsuite")
         for module, name in cases:
             case = ET.SubElement(suite, "testcase", classname=module, name=name)
@@ -27,6 +30,7 @@ class ResultsTest(unittest.TestCase):
                                  selected)["status"]
 
     def test_selection(self):
+        """Each suite and single test selects the expected (module, name) pairs."""
         smoke = [("test_smoke", name) for name in SMOKE_TESTS]
         extended = [("test_extended", name) for name in EXTENDED_TESTS]
         self.assertEqual(select_tests(), smoke)
@@ -36,6 +40,7 @@ class ResultsTest(unittest.TestCase):
             self.assertEqual(select_tests(test=name), [(module, name)])
 
     def test_exact_identities(self):
+        """Only exactly the selected tests, each once, can pass."""
         cases = select_tests("all")
         self.assertEqual(self.verdict(reversed(cases), cases), "pass")
         self.assertEqual(self.verdict(cases[:1], cases[:1]), "pass")
@@ -47,6 +52,7 @@ class ResultsTest(unittest.TestCase):
         self.assertEqual(self.verdict([], cases), "fail")
 
     def test_nonpasses(self):
+        """A skipped, failed or errored test fails the run."""
         cases = select_tests("extended")
         for outcome in ("skipped", "failure", "error"):
             with self.subTest(outcome=outcome):
@@ -54,7 +60,10 @@ class ResultsTest(unittest.TestCase):
 
 
 class RegisterTest(unittest.TestCase):
+    """Register offsets come from this checkout's i3c.hjson."""
+
     def test_offsets(self):
+        """Spot-check offsets used by the tests."""
         reg = registers()
         self.assertEqual(reg.HCI_VERSION, 0x180)
         self.assertEqual(reg.TARG_ADDR_0, 0x3ac)
@@ -62,7 +71,10 @@ class RegisterTest(unittest.TestCase):
 
 
 class RxTest(unittest.IsolatedAsyncioTestCase):
+    """Decode and receive RX transfers from scripted queue contents."""
+
     def receiver(self, descriptors, words):
+        """Return a Target whose TL-UL reads come from the given descriptor and data words."""
         reg = SimpleNamespace(TARG_QUEUE_STATUS_LEVEL=0, TARG_BUF_STATUS_LEVEL=4, TTI_PORTS=8)
 
         async def read(address):
@@ -76,10 +88,12 @@ class RxTest(unittest.IsolatedAsyncioTestCase):
         return Target(SimpleNamespace(read=read), reg, clk=None)
 
     def test_descriptor(self):
+        """Decode every field of a descriptor word."""
         self.assertEqual(RxDescriptor.decode(0xD09B8003),
                          RxDescriptor(True, True, 2, 1, 0x1B, True, 3))
 
     async def test_virtual_target_routing(self):
+        """Reject a payload with the wrong target bitmap, address or group flag."""
         # VT1, private address 0x2b, one byte. Reject the right payload with
         # a wrong target bitmap, wrong address or group designation.
         word = 0xC12B0001
@@ -92,6 +106,7 @@ class RxTest(unittest.IsolatedAsyncioTestCase):
                     check_write(transfer, b"\xAB", vt=1)
 
     async def test_split_then_combined(self):
+        """Join a transfer split over two descriptors, and leave the next one queued."""
         rx = self.receiver([0x809B0004, 0x409B0001, 0xC09B0001],
                            [0x04030201, 0xFFFFFF05, 0xAA])
         first = await rx.receive()
@@ -102,6 +117,7 @@ class RxTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await rx.levels(), (0, 0))
 
     async def test_invalid_order_and_missing_data(self):
+        """Reject misplaced Start flags and time out waiting for missing data."""
         for descriptors in ([0x409B0000], [0x809B0000, 0xC09B0000]):
             with self.assertRaisesRegex(AssertionError, "Start"):
                 await self.receiver(descriptors, []).receive()

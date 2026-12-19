@@ -21,15 +21,18 @@ class SelectionTest(unittest.TestCase):
     """A repeated selection must fail instead of the last one silently winning."""
 
     def parse(self, argv):
+        """Parse argv with run.py's parser."""
         return run.arguments().parse_args(argv)
 
     def rejects(self, argv, reason):
+        """Check that parsing argv fails with reason in the error message."""
         stderr = StringIO()
         with redirect_stderr(stderr), self.assertRaises(SystemExit):
             self.parse(argv)
         self.assertIn(reason, stderr.getvalue())
 
     def test_one_selection(self):
+        """Accept one suite or one test, in either option spelling."""
         self.assertIsNone(self.parse([]).suite)  # main() then selects smoke
         for argv in (["--suite", "extended"], ["--suite=extended"],
                      ["--waves", "--suite", "extended"]):
@@ -38,6 +41,7 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(self.parse(["--test", "smoke_sdr_read"]).test, "smoke_sdr_read")
 
     def test_repeats(self):
+        """Reject a repeated selection and a suite combined with a test."""
         for argv in (["--suite", "extended", "--suite", "smoke"],
                      ["--suite=smoke", "--suite=smoke"],
                      ["--suite", "extended", "--suite=extended"],
@@ -48,6 +52,7 @@ class SelectionTest(unittest.TestCase):
         self.rejects(["--suite", "smoke", "--test", "smoke_registers"], "not allowed with")
 
     def test_make_targets(self):
+        """Make targets keep their own suite when ARGS selects another."""
         # make <target> ARGS="--suite smoke" must not replace the target's own selection.
         fault = min(getattr(run, "FAULTS", [""]))
         selecting = 0

@@ -47,6 +47,7 @@ def select_tests(suite="smoke", test=None):
 
 
 def checkout_info():
+    """Return the checkout's revision and whether it has local changes (None outside git)."""
     if not (REPO / ".git").exists():
         return {"revision": None, "dirty": None}
 
@@ -59,10 +60,16 @@ def checkout_info():
 
 
 def sha256(path):
+    """Return the hex SHA-256 digest of the file at path."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def check_results(path, selected):
+    """Summarise the JUnit results at path as a manifest entry.
+
+    The run passes only if every selected (class, name) pair appears exactly once and
+    none failed or was skipped, so a missing or extra test can't pass vacuously.
+    """
     tests = list(ET.parse(path).iter("testcase"))
     expected = Counter(selected)
     actual = Counter((t.get("classname", ""), t.get("name", "")) for t in tests)
@@ -83,13 +90,17 @@ class Once(argparse.Action):
     """Reject a repeated selection: make targets put their own --suite before ARGS."""
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Store values, or fail if this option was already given."""
         if getattr(namespace, self.dest) is not None:
             parser.error(f"argument {'/'.join(self.option_strings)}: may only be given once")
         setattr(namespace, self.dest, values)
 
 
 def arguments():
-    """Selections default to None so that a repeat is detectable."""
+    """Return the command-line parser.
+
+    Selections default to None so that a repeat is detectable.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--suite", choices=(*SUITES, "all"), action=Once,
@@ -104,6 +115,7 @@ def arguments():
 
 
 def main():
+    """Check the environment, then run the selected tests under a lock on the build dir."""
     parser = arguments()
     args = parser.parse_args()
     args.suite = args.suite or "smoke"
@@ -131,6 +143,11 @@ def main():
 
 
 def run_simulation(args, build):
+    """Resolve the RTL with FuseSoC, build it if changed, run the tests and record a manifest.
+
+    The build is reused while its fingerprint (sources, arguments and toolchain) matches.
+    Writes run.json with the verdict and raises SystemExit(1) unless the run passed.
+    """
     results = build / "results.xml"
     manifest_path = build / "run.json"
     results.unlink(missing_ok=True)

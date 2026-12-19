@@ -22,10 +22,12 @@ class Pin:
         self._edge = None
 
     def edge(self):
+        """Return a future that the next change of the pin completes."""
         self._edge = asyncio.get_running_loop().create_future()
         return self._edge
 
     async def set(self, value):
+        """Change the pin to value and wake the watcher."""
         await asyncio.sleep(0)  # simulation time advances only after the watcher waits
         self.value = BinaryValue(value)
         if self._edge is not None and not self._edge.done():
@@ -34,7 +36,10 @@ class Pin:
 
 
 class SteadyTest(unittest.IsolatedAsyncioTestCase):
+    """Steady records departures at start, on every change and at stop."""
+
     def setUp(self):
+        """Run the watcher on asyncio in place of the cocotb scheduler."""
         self.tasks = []
 
         def start_soon(coro):
@@ -49,6 +54,7 @@ class SteadyTest(unittest.IsolatedAsyncioTestCase):
             self.addCleanup(patcher.stop)
 
     async def window(self, initial, level, changes):
+        """Start watching a pin at initial for level, then apply changes."""
         pin = Pin(initial)
         steady = Steady(pin, level, "Masked pin").start()
         for value in changes:
@@ -56,6 +62,7 @@ class SteadyTest(unittest.IsolatedAsyncioTestCase):
         return pin, steady
 
     async def test_steady(self):
+        """No departure passes, and stop() ends the watch."""
         for level in (0, 1):
             with self.subTest(level=level):
                 pin, steady = await self.window(str(level), level, [])
@@ -67,6 +74,7 @@ class SteadyTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(steady.departures, [])
 
     async def test_pulse_back_at_level(self):
+        """A pulse fails even when the pin is back at level by stop()."""
         for initial, level, changes in (("0", 0, ["1", "0"]), ("1", 1, ["0", "1"]),
                                         ("0", 0, ["x", "0"])):
             with self.subTest(level=level, changes=changes):
@@ -78,6 +86,7 @@ class SteadyTest(unittest.IsolatedAsyncioTestCase):
                     steady.stop()
 
     async def test_window_edges(self):
+        """Departures at start and in the same step as stop() are caught."""
         # Already wrong at start, before any edge.
         _, steady = await self.window("1", 0, ["0"])
         with self.assertRaisesRegex(AssertionError, r"saw 1 departures: \['1 at"):
