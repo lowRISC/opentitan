@@ -149,6 +149,8 @@ For example, the digest field is never writable through the `WRITE` command in a
 2. A successful zeroization of a fuse word results in the number of set bits in the zeroized word being returned to software in the `DIRECT_ACCESS_RDATA` registers bypassing the descrambling mechanism if the word belongs to a secret partition.
 This is the only way firmware can confirm, in the absence of a malicious tampering attempt, whether a fuse has been cleared.
 The `ZEROIZE` command is idempotent, i.e., it can be retried multiple times such that a zeroization of an already zeroized word has no effect.
+If a `ZEROIZE` command fails, `DIRECT_ACCESS_RDATA` is not updated and the error is handled as for a `WRITE` command (see [Error Handling](#error-handling)).
+A `MacroWriteBlankError` is recoverable and the command can be retried, whereas all other macro errors are unrecoverable.
 
 3. When firmware determines that a partition has been sufficiently zeroized, it should reset the OTP controller such that the zeroized data is also reflected in the buffer registers.
 If the zeroization is part of a life-cycle state transition, then the reset should be done after both zeroization and the transition are triggered.

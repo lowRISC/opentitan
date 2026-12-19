@@ -885,6 +885,38 @@ dif_result_t dif_otp_ctrl_dai_digest(const dif_otp_ctrl_t *otp,
   return kDifOk;
 }
 
+dif_result_t dif_otp_ctrl_dai_zeroize(const dif_otp_ctrl_t *otp,
+                                      dif_otp_ctrl_partition_t partition,
+                                      uint32_t address) {
+  if (otp == NULL || partition >= ARRAYSIZE(kPartitions)) {
+    return kDifBadArg;
+  }
+
+  if (!kPartitions[partition].is_zeroizable) {
+    return kDifError;
+  }
+
+  if ((address & kPartitions[partition].align_mask) != 0) {
+    return kDifUnaligned;
+  }
+
+  // The digest and zeroization marker are in bounds.
+  if (address >= kPartitions[partition].len) {
+    return kDifOutOfRange;
+  }
+
+  address += kPartitions[partition].start_addr;
+  mmio_region_write32(otp->base_addr, OTP_CTRL_DIRECT_ACCESS_ADDRESS_REG_OFFSET,
+                      address);
+
+  uint32_t cmd =
+      bitfield_bit32_write(0, OTP_CTRL_DIRECT_ACCESS_CMD_ZEROIZE_BIT, true);
+  mmio_region_write32(otp->base_addr, OTP_CTRL_DIRECT_ACCESS_CMD_REG_OFFSET,
+                      cmd);
+
+  return kDifOk;
+}
+
 static bool get_digest_regs(dif_otp_ctrl_partition_t partition, ptrdiff_t *reg0,
                             ptrdiff_t *reg1) {
   switch (partition) {
