@@ -35,13 +35,25 @@ class ${module_instance_name}_rand_straps_vseq extends ${module_instance_name}_b
       begin
         uvm_status_e status;
         ral.hw_straps_data_in.mirror(status, UVM_CHECK);
-        `DV_CHECK_EQ(status, UVM_IS_OK)
+        // A reset in flight can abort this read (status UVM_IS_X). Only fail
+        // when no reset is in flight, matching csr_rd_check's guard
+        // (status == UVM_IS_OK && !under_reset).
+        if (status != UVM_IS_OK && !cfg.stop_transaction_generators() &&
+            cfg.clk_rst_vif.rst_n) begin
+          `DV_CHECK_EQ(status, UVM_IS_OK)
+        end
         `uvm_info(`gfn, $sformatf("Read the data_in status = %0d", status), UVM_HIGH)
       end
       begin
         uvm_status_e status;
         ral.hw_straps_data_in_valid.mirror(status, UVM_CHECK);
-        `DV_CHECK_EQ(status, UVM_IS_OK)
+        // A reset in flight can abort this read (status UVM_IS_X). Only fail
+        // when no reset is in flight, matching csr_rd_check's guard
+        // (status == UVM_IS_OK && !under_reset).
+        if (status != UVM_IS_OK && !cfg.stop_transaction_generators() &&
+            cfg.clk_rst_vif.rst_n) begin
+          `DV_CHECK_EQ(status, UVM_IS_OK)
+        end
         `uvm_info(`gfn, $sformatf("Read the data valid status = %0d", status), UVM_HIGH)
       end
     join
@@ -116,17 +128,25 @@ class ${module_instance_name}_rand_straps_vseq extends ${module_instance_name}_b
     // Random wait
     short_wait(0);
 
-    // Set zero to the strap_en input.
-    cfg.straps_vif_inst.tb_port.strap_en = 0;
-    // Apply reset and make sure the strap registers are clean
-    apply_reset();
+    // Set zero to the strap_en input and apply a reset to make sure the strap
+    // registers are clean. Skipped when this sequence runs inside
+    // gpio_stress_all_vseq (do_init_reset == 0): the framework's
+    // run_seq_with_rand_reset_vseq already applies resets, and a second,
+    // longer reset here collides with its "someone else put us in reset" path
+    // (cip_base_vseq.sv:1262), which FATALS on vseq_done when the sequences
+    // have not finished by the time that reset ends.
+    if (do_init_reset) begin
+      cfg.straps_vif_inst.tb_port.strap_en = 0;
+      // Apply reset and make sure the strap registers are clean
+      apply_reset();
 
-    // Random wait
-    // At least one clock cycle required to take the updated register values.
-    short_wait(1);
+      // Random wait
+      // At least one clock cycle required to take the updated register values.
+      short_wait(1);
 
-    // Read the straps registers after reset
-    csr_strap_read();
+      // Read the straps registers after reset
+      csr_strap_read();
+    end
 
   endtask : start_test
 

@@ -18,3 +18,4 @@
 `include "${module_instance_name}_full_random_vseq.sv"
 `include "${module_instance_name}_stress_all_vseq.sv"
 `include "${module_instance_name}_rand_straps_vseq.sv"
+`include "${module_instance_name}_pending_req_on_rst_vseq.sv"

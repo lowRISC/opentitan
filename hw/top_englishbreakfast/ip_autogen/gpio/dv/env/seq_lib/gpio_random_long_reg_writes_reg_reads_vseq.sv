@@ -13,6 +13,14 @@ class gpio_random_long_reg_writes_reg_reads_vseq extends gpio_base_vseq;
   `uvm_object_utils(gpio_random_long_reg_writes_reg_reads_vseq)
   `uvm_object_new
 
+  // Sticky flag set by the reset watcher forked in body(): unlike
+  // stop_transaction_generators() / !rst_n, which are only true during the
+  // (2-10 clock) rand_reset pulse, this stays set once a reset is seen, so a
+  // register access that was in flight when the pulse fired (and completes
+  // after the pulse, when rst_n and the stop flags are already clear again)
+  // can still tell a reset happened.
+  bit reset_seen = 1'b0;
+
   task body();
     // gpio pins_if pins_o value to drive
     bit [NUM_GPIOS-1:0] gpio_i;
@@ -20,12 +28,25 @@ class gpio_random_long_reg_writes_reg_reads_vseq extends gpio_base_vseq;
     bit [NUM_GPIOS-1:0] gpio_i_oen;
     `uvm_info(`gfn, $sformatf("num_trans = %0d", num_trans), UVM_HIGH)
 
+    // Arm a sticky reset watcher: a single-shot background process that sets
+    // reset_seen on the next negedge of rst_n (see the member comment above).
+    reset_seen = 1'b0;
+    fork
+      begin
+        @(negedge cfg.clk_rst_vif.rst_n);
+        reset_seen = 1'b1;
+      end
+    join_none
+
     // Wait for minimum 1 clock cycle initially to avoid reading of data_in
     // immediately as the first iteration after reset, while data_in prediction
     // is still being processed
     cfg.clk_rst_vif.wait_clks_or_rst(1);
-    // Skip if a reset is ongoing...
-    if (!cfg.clk_rst_vif.rst_n) return;
+    // Skip if a reset is ongoing or was seen (see reset_seen above)...
+    if (reset_seen || !cfg.clk_rst_vif.rst_n) begin
+      disable fork; // kill the reset watcher
+      return;
+    end
 
     for (uint tr_num = 0; tr_num < num_trans; tr_num++) begin
       string msg_id = {`gfn, $sformatf(" Transaction-%0d", tr_num)};
@@ -33,9 +54,20 @@ class gpio_random_long_reg_writes_reg_reads_vseq extends gpio_base_vseq;
       `DV_CHECK_MEMBER_RANDOMIZE_FATAL(delay)
       `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(num_reg_op, num_reg_op inside {[25:50]};)
 
+      // If a previous batch aborted on reset, return at once instead of
+      // waiting out the delay: the vseq_done check fires ~45 cycles after the
+      // reset is issued, so there is no time to spare.
+      if (reset_seen || !cfg.clk_rst_vif.rst_n) begin
+        disable fork; // kill the reset watcher
+        return;
+      end
+
       cfg.clk_rst_vif.wait_clks_or_rst(delay);
-      // Skip if a reset is ongoing...
-      if (!cfg.clk_rst_vif.rst_n) return;
+      // Skip if a reset is ongoing or was seen (see reset_seen above)...
+      if (reset_seen || !cfg.clk_rst_vif.rst_n) begin
+        disable fork; // kill the reset watcher
+        return;
+      end
 
       randcase
         // drive new gpio data in
@@ -61,12 +93,24 @@ class gpio_random_long_reg_writes_reg_reads_vseq extends gpio_base_vseq;
 
     end // end for
 
+    disable fork; // kill the reset watcher
   endtask : body
 
   // Task: gpio_reg_wr
   task gpio_reg_wr();
     bit [NUM_GPIOS-1:0] csr_wr_value;
     `DV_CHECK_STD_RANDOMIZE_FATAL(csr_wr_value)
+
+    // Abort the batch promptly if a reset is intended or ongoing: body() checks for reset
+    // only once per outer iteration, but a batch is 25-50 register ops, and the rand_reset
+    // vseq fatals if this sequence has not finished shortly after the reset is issued
+    // (cip_base_vseq.sv:1270). Checking here gives per-access granularity.
+    // reset_seen is the sticky flag set by the watcher in body(): it stays set after a
+    // short (2-10 clock) rand_reset pulse that a register access in flight would
+    // otherwise miss entirely (the access completes after the pulse, when rst_n and the
+    // stop flags are already clear again). The signal/flag checks cover a reset that is
+    // still in progress.
+    if (reset_seen || cfg.stop_transaction_generators() || !cfg.clk_rst_vif.rst_n) return;
 
     randcase
       1: begin
@@ -120,6 +164,10 @@ class gpio_random_long_reg_writes_reg_reads_vseq extends gpio_base_vseq;
   // Task: gpio_reg_rd
   task gpio_reg_rd();
     bit [TL_DW-1:0] csr_rd_value;
+
+    // See gpio_reg_wr() above: abort the batch promptly on reset (reset_seen is sticky).
+    if (reset_seen || cfg.stop_transaction_generators() || !cfg.clk_rst_vif.rst_n) return;
+
     randcase
       5: begin
         csr_rd(.ptr(ral.data_in), .value(csr_rd_value));
