@@ -16,9 +16,6 @@ from util.design.prince import prince, sbox  # type: ignore
 from util.design.secded_gen import ecc_encode_some  # type: ignore
 from util.design.secded_gen import load_secded_config
 
-ROM_BASE_WORD = 0x8000 // 4
-ROM_SIZE_WORDS = 8192
-
 PRESENT_SBOX4 = [
     0xc, 0x5, 0x6, 0xb,
     0x9, 0x0, 0xa, 0xd,
@@ -110,13 +107,16 @@ class Scrambler:
     subst_perm_rounds = 2
     num_rounds_half = 3
 
-    def __init__(self, nonce: int, key: int, rom_size_words: int, hash_file: IO[str]):
+    def __init__(self, nonce: int, key: int, rom_base: int, rom_size_words: int,
+                 hash_file: IO[str]):
         assert 0 <= nonce < (1 << 64)
         assert 0 <= key < (1 << 128)
+        assert 0 <= rom_base and rom_base % 4 == 0
         assert 0 < rom_size_words < (1 << 64)
 
         self.nonce = nonce
         self.key = key
+        self.rom_base = rom_base
         self.rom_size_words = rom_size_words
         self.config = load_secded_config()
         self.hash_file = hash_file
@@ -164,9 +164,7 @@ class Scrambler:
         return int_val
 
     @staticmethod
-    def from_hjson_path(path: str, rom_size_words: int, hash_file: IO[str]) -> 'Scrambler':
-        assert 0 < rom_size_words
-
+    def from_hjson_path(path: str, hash_file: IO[str]) -> 'Scrambler':
         with open(path) as handle:
             top = hjson.load(handle, use_decimal=True)
 
@@ -180,7 +178,18 @@ class Scrambler:
         nonce = Scrambler._get_param_value(params, 'RndCnstScrNonce', 64)
         key = Scrambler._get_param_value(params, 'RndCnstScrKey', 128)
 
-        return Scrambler(nonce, key, rom_size_words, hash_file)
+        # The ROM base address and size come from the rom_ctrl instance in the
+        # top-level Hjson.
+        base_addrs = rom_ctrl.get('base_addrs')
+        assert isinstance(base_addrs, dict)
+        rom_base = int(str(base_addrs['rom']), 0)
+
+        memory = rom_ctrl.get('memory')
+        assert isinstance(memory, dict)
+        rom_size_bytes = int(str(memory['rom']['size']), 0)
+        assert rom_size_bytes % 4 == 0
+
+        return Scrambler(nonce, key, rom_base, rom_size_bytes // 4, hash_file)
 
     def flatten(self, mem: MemFile) -> MemFile:
         '''Flatten and pad mem up to the correct size
@@ -360,10 +369,10 @@ def main() -> int:
     parser.add_argument('hashfile', type=argparse.FileType('w'))
 
     args = parser.parse_args()
-    scrambler = Scrambler.from_hjson_path(args.hjson, ROM_SIZE_WORDS, args.hashfile)
+    scrambler = Scrambler.from_hjson_path(args.hjson, args.hashfile)
 
     # Load the input ELF file
-    clr_mem = MemFile.load_elf32(args.infile, 4 * ROM_BASE_WORD)
+    clr_mem = MemFile.load_elf32(args.infile, scrambler.rom_base)
 
     # Flatten the file, padding with pseudo-random data and ensuring it's
     # exactly scrambler.rom_size_words words long.
