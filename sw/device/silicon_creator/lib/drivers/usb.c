@@ -60,15 +60,17 @@ static void copy_to_buffer(uint8_t id, const char *src, size_t len) {
     src += sizeof(uint32_t);
     len -= sizeof(uint32_t);
   }
-  uint32_t last = 0;
-  uint32_t shift = 0;
-  while (len > 0) {
-    last |= (uint32_t)*src << shift;
-    shift += 8;
-    src += 1;
-    len -= 1;
+  if (len > 0) {
+    uint32_t last = 0;
+    uint32_t shift = 0;
+    while (len > 0) {
+      last |= (uint32_t)(uint8_t)*src << shift;
+      shift += 8;
+      src += 1;
+      len -= 1;
+    }
+    *dst = last;
   }
-  *dst = last;
 }
 
 // Copy from an USB buffer to memory.
@@ -161,8 +163,9 @@ void usb_clear_all_toggles(void) {
 
 // Return whether an endpoint is stalled.
 rom_error_t usb_ep_stalled(uint8_t ep, bool *stalled) {
-  uint32_t reg = ep & kUsbDirIn ? abs_mmio_read32(USBDEV_IN_STALL_REG_OFFSET)
-                                : abs_mmio_read32(USBDEV_OUT_STALL_REG_OFFSET);
+  uint32_t reg = ep & kUsbDirIn
+                     ? abs_mmio_read32(kBase + USBDEV_IN_STALL_REG_OFFSET)
+                     : abs_mmio_read32(kBase + USBDEV_OUT_STALL_REG_OFFSET);
   uint8_t i = ep & kEpNumMask;
   if (i >= USBDEV_PARAM_N_ENDPOINTS) {
     return kErrorUsbBadEndpointNumber;
@@ -364,8 +367,10 @@ static void handle_in(void) {
       endpoint = out_endpoints + ep;
     }
     endpoint->transfer.flags |= kUsbTransferFlagsDone | error;
-    endpoint->handler(endpoint->user_ctx, ep, endpoint->transfer.flags,
-                      &endpoint->transfer.bytes_transfered);
+    if (endpoint->handler) {
+      endpoint->handler(endpoint->user_ctx, ep, endpoint->transfer.flags,
+                        &endpoint->transfer.bytes_transfered);
+    }
   }
 }
 
