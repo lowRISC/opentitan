@@ -1,0 +1,465 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+{
+  name: "clkmgr"
+
+  import_testplans: ["hw/dv/tools/dvsim/testplans/fpv_csr_testplan.hjson"]
+  testpoints: [
+    {
+      name: hookup
+      desc: '''
+            Verify that the formal testbench connects to clkmgr, that the assertions that come with
+            the design and its bus hold, and that the main clock paths work.
+
+            Assumptions
+              - The testbench drives every source clock from one formal clock and starts with every
+                reset asserted.
+              - The testbench leaves every other input free, with scan mode off and the always on
+                clock to the Main power domain running.
+              - pwrmgr changes a root enable only once the matching status has followed the last
+                change (assume_StatusAnswers_PwrmgrWaitsForStatus).
+              - The alert handler follows the alert protocol, as the alert sender's own assumptions
+                under FPV_ALERT_NO_SIGINT_ERR model it.
+
+            Assertions
+              - The design elaborates and every bound module connects.
+              - The TLUL rules hold on the register interface.
+              - The assertions inside clkmgr and its prim cells hold.
+              - The clock control assertions of the block DV hold for the root enables against the
+                status to pwrmgr, the software gates and the clock gating indications. The same
+                gated clock check holds on each root gated clock.
+              - The free running always on clocks and the power up clocks of io and main equal their
+                source clocks, and the gated always on clocks run while main_pd_aon_clk_en is 1.
+              - Each alert leaves differentially encoded once the alert handler's pairs have been
+                differential for four cycles.
+
+            Covers
+              - Every output clock rises, one cover per output clock.
+            '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: path_free_running
+      desc: '''
+            Verify that the free running always on clocks never stop, and each power up clock runs
+            whenever its source runs.
+
+            Assumptions
+              - Every other input is free.
+
+            Assertions
+              - clk_aon_powerup, clk_aon_infra and clk_aon_timers keep toggling.
+                assert_PathFreeRunning_AonClocksRun.
+              - clk_io_powerup and clk_main_powerup keep toggling whatever the other inputs do.
+                assert_PathFreeRunning_PowerupClocksRun.
+
+            Covers
+              - The power up and free running always on clocks rise while io_ip_clk_en and
+                main_ip_clk_en are 0 and CLK_ENABLES and CLK_HINTS are 0x0.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: path_aon_gate
+      desc: '''
+            Verify that each always on clock gated into the Main power domain runs exactly while
+            main_pd_aon_clk_en is 1, and is gated without a short pulse.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+              - main_pd_aon_clk_en follows a model of the Main power domain powering down, which
+                replaces the V1 constraint that holds it at 1.
+
+            Assertions
+              - clk_aon_gated_powerup run while main_pd_aon_clk_en is 1, and stop within N cycles
+                once it is 0.
+                assert_PathAonGate_FollowsEnable.
+              - Every high and low phase of a gated clock lasts a whole phase of the always on
+                clock.
+                assert_PathAonGate_NoShortPulse.
+              - main_pd_aon_clk_en never stops a free running always on clock.
+                assert_PathAonGate_FreeRunningUnaffected.
+
+            Covers
+              - main_pd_aon_clk_en falls and rises again, so clk_aon_gated_powerup stop and start.
+              - main_pd_aon_clk_en changes while the always on clock is high and while it is low.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: path_root_gate
+      desc: '''
+            Verify that the security, timer and infrastructural clocks follow only the root enable
+            of their source, io_ip_clk_en and main_ip_clk_en.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - Each such clock runs while its root enable is 1, and stops within N cycles once it
+                is 0, whatever the registers and idle inputs say.
+                assert_PathRootGate_FollowsRootEnable.
+              - A root enable of 0 stops every gated clock of its source, a busy AES included.
+                assert_PathRootGate_RootOffStopsAll.
+
+            Covers
+              - Each of io_ip_clk_en and main_ip_clk_en falls and rises again, with CLK_ENABLES at
+                0x1 and CLK_HINTS at 0xF.
+              - main_ip_clk_en falls while AES is busy.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: path_software_gate
+      desc: '''
+            Verify that each peripheral clock runs exactly while its root enable and its CLK_ENABLES
+            bit are both 1.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - CLK_ENABLES bit 0 runs clk_io_peri.
+                assert_PathSoftwareGate_BitRunsItsClock.
+              - A write with one bit cleared stops only that bit's clock.
+                assert_PathSoftwareGate_ClearedBitStopsOnlyItsClock.
+              - With a root enable at 0, the peripheral clocks of that source stop and the others
+                keep running.
+                assert_PathSoftwareGate_RootOffStopsItsClocks.
+
+            Covers
+              - CLK_ENABLES is written with 0x1, then with 0x0.
+              - Each root enable falls with CLK_ENABLES at 0x1.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: path_hint_gate
+      desc: '''
+            Verify that each crypto clock (AES, HMAC, KMAC, OTBN) stops only after its hint is 0 and
+            its block has been idle for 10 cycles in a row, and starts again at once. In CLK_HINTS,
+            bit 0 is AES, 1 HMAC, 2 KMAC and 3 OTBN.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+              - AES, HMAC, KMAC and OTBN each say they are idle only when they have no job running.
+
+            Assertions
+              - With the hint at 1, or the block not yet idle for 10 cycles in a row, the clock
+                runs.
+                assert_PathHintGate_RunsUntilIdle.
+              - With the hint at 0 and idle held, the clock stops within 10 + N cycles.
+                assert_PathHintGate_StopsWhenIdle.
+              - Setting the hint back to 1, or the block reporting busy, restarts the clock within N
+                cycles.
+                assert_PathHintGate_RestartsAtOnce.
+              - Any idle value other than True counts as busy.
+                assert_PathHintGate_InvalidIdleIsBusy.
+              - One block never affects the clock of another.
+                assert_PathHintGate_BlocksIndependent.
+
+            Covers
+              - CLK_HINTS is written with 0xE, so only the AES hint is 0, while AES is idle (0x6)
+                for 9 cycles and then busy, and while it is idle for 10 cycles in a row.
+              - The AES hint is set again, and AES reports busy, while the AES clock is stopped.
+              - The AES idle input takes an invalid value, such as 0x0, while its hint is 0.
+              - CLK_HINTS is written with 0x0, so all four hints are 0 at once.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: status_answers
+      desc: '''
+            Verify that the status answers to pwrmgr and the CLK_HINTS_STATUS bits match the clocks.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+              - pwrmgr changes a root enable only once the matching status has followed the last
+                change (assume_StatusAnswers_PwrmgrWaitsForStatus). The verification of pwrmgr
+                checks it.
+
+            Assertions
+              - io_status and main_status fall only once every gated clock of that source has
+                stopped, and rise only once they run, within N cycles.
+                assert_StatusAnswers_StatusFollowsClocks.
+              - A change of one root enable never changes the clocks or status of another source.
+                assert_StatusAnswers_SourcesIndependent.
+              - Each CLK_HINTS_STATUS bit reads 1 exactly while its crypto clock runs.
+                assert_StatusAnswers_HintStatusMatchesClock.
+
+            Covers
+              - Each root enable falls and, once its status has fallen, rises again.
+              - CLK_HINTS_STATUS bit 0 reads 0 after the AES clock has stopped, and 1 again after it
+                restarts.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: cg_en
+      desc: '''
+            Verify that each clock gating indication to the alert handler (cg_en) is True exactly
+            while its clock is stopped.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+              - The alert handler stops pinging a block while the block's cg_en is True.
+
+            Assertions
+              - The cg_en of a clock turns True within N cycles of the clock stopping, and False
+                within N cycles of it running again.
+                assert_CgEn_FollowsClock.
+              - The cg_en of each free running always on clock is always False.
+                assert_CgEn_AonNeverGated.
+
+            Covers
+              - Each gated clock stops and runs again, through its root enable, its CLK_ENABLES bit
+                or its CLK_HINTS bit.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tl_bus
+      desc: '''
+            Verify that clkmgr answers every bus request by the TLUL protocol.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - The TLUL rules hold and each request is answered once.
+                tlul_assert.
+              - An unmapped address and an 8 bit write to IO_MEAS_CTRL_SHADOWED get d_error and
+                change nothing, and an 8 bit write to CLK_ENABLES is accepted.
+                assert_TlBus_ErrorAnswers.
+              - A broken integrity code sets FATAL_ERR_CODE.REG_INTG and raises fatal_fault.
+                assert_TlBus_IntegrityErrorIsFatal.
+
+            Covers
+              - Requests to the unmapped address 0x40, after the last register, an 8 bit write to
+                IO_MEAS_CTRL_SHADOWED (0x2c) and to CLK_ENABLES (0x18), and a request with a broken
+                integrity code.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: multibit_inputs
+      desc: '''
+            Verify that every multibit input and field acts only on its one exact value. The input
+            is idle and the field is JITTER_ENABLE.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - Every value other than the one that allows the risky action keeps the safe setting,
+                and jitter_en is off only while JITTER_ENABLE is MuBi4False.
+                assert_MultibitInputs_InvalidKeepsSafe.
+
+            Covers
+              - Each multibit input and field takes MuBi4True (0x6), MuBi4False (0x9) and an invalid
+                value such as 0x0.
+              - JITTER_ENABLE is written with 0x9, 0x6 and 0x0.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: locks
+      desc: '''
+            Verify that once software clears a lock, the setting it guards stays as it is until
+            reset. The locks are JITTER_REGWEN and MEASURE_CTRL_REGWEN.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - No write changes a locked register or the outputs it drives.
+                assert_Locks_LockedHolds.
+              - A lock goes back to 1 only on reset.
+                assert_Locks_ReopensOnlyOnReset.
+
+            Covers
+              - Each of JITTER_REGWEN and MEASURE_CTRL_REGWEN is cleared, and then the register it
+                guards is written.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: shadow_regs
+      desc: '''
+            Verify that a measurement threshold register changes only after two equal writes in a
+            row. The examples use IO_MEAS_CTRL_SHADOWED.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - Two equal writes of 0xE28F set it to LO 113 and HI 143.
+                assert_ShadowRegs_TwoEqualWritesUpdate.
+              - One write of 0xE28F leaves the reset value 0xEC8A.
+                assert_ShadowRegs_OneWriteHolds.
+              - Two different writes, such as 0xE28F then 0xE28E, set
+                RECOV_ERR_CODE.SHADOW_UPDATE_ERR and keep the old value.
+                assert_ShadowRegs_MismatchFlagsError.
+
+            Covers
+              - IO_MEAS_CTRL_SHADOWED is written once with 0xE28F, twice with 0xE28F, and with
+                0xE28F then 0xE28E.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: error_codes
+      desc: '''
+            Verify that software clears recoverable errors by writing 1, and can never clear fatal
+            errors.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - A RECOV_ERR_CODE bit such as IO_MEASURE_ERR stays 1 until a 1 is written to it, then
+                reads 0.
+                assert_ErrorCodes_WriteOneClears.
+              - A new error in the cycle of the clear still raises recov_fault.
+                assert_ErrorCodes_ErrorDuringClearKept.
+              - FATAL_ERR_CODE never changes on a write.
+                assert_ErrorCodes_FatalNotWritable.
+
+            Covers
+              - IO_MEASURE_ERR is set and then cleared by writing 0x2 to RECOV_ERR_CODE, and a new
+                error arrives in the cycle of a clear.
+              - FATAL_ERR_CODE is written after REG_INTG is set.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: register_block
+      desc: '''
+            Verify that each register the generated CSR checker covers reads back its reset value or
+            the last value it accepted, and that an unmapped address gets d_error.
+
+            This testpoint has no assertion of its own. The CSR checker that reggen generates from
+            clkmgr.hjson does the checking. The imported testpoint fpv_csr_rw describes that
+            checker. It covers only the registers that hardware never writes and that are not
+            shadowed, JITTER_REGWEN, JITTER_ENABLE, CLK_ENABLES and CLK_HINTS. The other registers
+            are left to V2.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - Each covered register reads back its reset value or the last value it accepted, and
+                an unmapped address gets d_error.
+                clkmgr_csr_assert_fpv.
+
+            Covers
+              - Each covered register is written and read back, as fpv_csr_rw describes.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: meas_errors
+      desc: '''
+            Verify that while its measurement is on, each measured clock that runs too fast, too
+            slow or not at all sets its error bit in RECOV_ERR_CODE, and a clock inside its
+            thresholds never does. The count is the number of cycles of the measured clock in one
+            always on clock period, and the measured clocks are io and main.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+              - The testbench runs each measured clock at a fixed ratio to the always on clock and
+                leaves the thresholds free, so every threshold is tried against that count.
+              - For the timeout checks the testbench must also be able to stop each measured clock.
+
+            Assertions
+              - A count above HI sets the *_MEASURE_ERR bit of that clock, such as a count of 139
+                with IO_MEAS_CTRL_SHADOWED at its reset value, LO 118 and HI 138.
+                assert_MeasErrors_TooFastFlagged.
+              - A count below LO sets the *_MEASURE_ERR bit of that clock, such as a count of 117
+                with IO_MEAS_CTRL_SHADOWED at its reset value.
+                assert_MeasErrors_TooSlowFlagged.
+              - A count from LO to HI never sets the *_MEASURE_ERR bit.
+                assert_MeasErrors_InRangeNotFlagged.
+              - A measured clock that stays stopped sets its *_TIMEOUT_ERR bit within N always on
+                clock cycles.
+                assert_MeasErrors_StoppedClockTimesOut.
+              - A measured clock that keeps running never sets its *_TIMEOUT_ERR bit.
+                assert_MeasErrors_RunningClockNoTimeout.
+
+            Covers
+              - With the io measurement on (IO_MEAS_CTRL_EN = 0x6), IO_MEAS_CTRL_SHADOWED is written
+                twice with LO 40 and HI 50 (0x5032), with LO 10 and HI 20 (0x1414) and with LO 30
+                and HI 34 (0x3C22), against the count of 32 that the testbench gives io.
+              - io stops for longer than the timeout while its measurement is on, and keeps running
+                while it is on.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: lc_reset
+      desc: '''
+            Verify that a life cycle reset restores every setting but never stops the power up
+            clocks.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+              - The life cycle reset comes with every power on reset, and also on its own with every
+                system reset, through reset inputs separate from the others.
+
+            Assertions
+              - The power up clocks keep toggling during the reset.
+                assert_LcReset_PowerupClocksRun.
+              - Afterwards every register holds its reset value, jitter is off and FATAL_ERR_CODE is
+                0.
+                assert_LcReset_SettingsRestored.
+
+            Covers
+              - The life cycle reset comes on its own, and with registers away from their reset
+                values, such as JITTER_ENABLE = 0x6 and CLK_ENABLES = 0x0.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: alerts
+      desc: '''
+            Verify that every error raises its alert.
+
+            Assumptions
+              - Every other input is free, as in hookup.
+
+            Assertions
+              - Each new recoverable error sends one recov_fault event.
+                assert_Alerts_RecovErrorSendsOne.
+              - A fatal error keeps fatal_fault asserted until reset.
+                assert_Alerts_FatalHeld.
+              - Each ALERT_TEST write sends one event for each bit set, until bit 31 is cleared.
+                assert_Alerts_TestWriteSends.
+
+            Covers
+              - A recoverable error such as IO_MEASURE_ERR, and a fatal error such as REG_INTG.
+              - ALERT_TEST is written with 0x8000_0001, 0x8000_0002 and 0x8000_0003, then with
+                0x0000_0003, which also clears bit 31, then with 0x8000_0003 again.
+            '''
+      stage: V2
+      tests: []
+    }
+  ]
+}
