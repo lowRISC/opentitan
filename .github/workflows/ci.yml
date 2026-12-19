@@ -432,7 +432,7 @@ jobs:
       board: cw310
       interface: cw310
       tag_filters: "cw310_rom_with_fake_keys,cw310_rom_with_real_keys,-manuf"
-      timeout: 90
+      timeout: 180
 
   execute_rom_ext_fpga_tests_cw310:
     name: CW310 ROM_EXT Tests
@@ -457,6 +457,7 @@ jobs:
       board: cw310
       interface: hyper310
       tag_filters: "cw310_sival,-manuf"
+      timeout: 240
 
   execute_sival_rom_ext_fpga_tests_cw310:
     name: CW310 SiVal ROM_EXT Tests
@@ -481,6 +482,7 @@ jobs:
       board: cw310
       interface: hyper310
       tag_filters: "manuf,-cw340,-qemu"
+      timeout: 180
 
   execute_fpga_rom_ext_tests_hyper310:
     name: Hyper310 ROM_EXT Tests
