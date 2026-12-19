@@ -218,6 +218,7 @@
   address: 0x7e0
   doc: |
     The MAI control register. This is used to start MAI operations as well as setting the operation.
+    A write that causes a MAI_SOFTWARE_ERROR has no effect.
   bits:
     0: |
       START: Writing 1 to this bit starts the MAI operation.
@@ -226,6 +227,7 @@
       doc: |
         OPERATION: This field defines which type of operation is to be performed.
         Invalid values and writing to these bits when MAI is busy will cause a MAI_SOFTWARE_ERROR.
+        Set to secAdd after reset and on every secure wipe of the internal state.
       values:
         11: A2B
         16: B2A
@@ -321,10 +323,12 @@
     The MAI status register.
   bits:
     0: |
-      BUSY: This bit is set to 1 when an MAI operation is in progress.
+      BUSY: This bit is set to 1 when a MAI operation is in progress.
       If reset, the MAI accepts new configuration values and a new execution can be started by writing to the START bit in MAI_CTRL.
+      Reads as 0 after reset.
     1: |
       INPUT_READY: This bit is set to 1 when the MAI_INx_Sx WSRs are ready to accept new values for the next execution.
+      Reads as 1 after reset.
     31-2: Reserved. Always reads as 0.
 
 - name: keymgr_status

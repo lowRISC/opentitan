@@ -666,6 +666,7 @@ All read-write (RW) CSRs are set to 0 when OTBN starts an operation (when 1 is w
       <td>MAI_CTRL</td>
       <td>
         The MAI control register. This is used to start MAI operations as well as setting the operation.
+        A write that causes a MAI_SOFTWARE_ERROR has no effect.
         <table>
           <thead>
             <tr><th>Bit</th><th>Description</th></tr>
@@ -680,7 +681,7 @@ All read-write (RW) CSRs are set to 0 when OTBN starts an operation (when 1 is w
             <tr>
               <td>5:1</td>
               <td>
-                OPERATION: This field defines which type of operation is to be performed. Invalid values and writing to these bits when MAI is busy will cause a MAI_SOFTWARE_ERROR.
+                OPERATION: This field defines which type of operation is to be performed. Invalid values and writing to these bits when MAI is busy will cause a MAI_SOFTWARE_ERROR. Set to secAdd after reset and on every secure wipe of the internal state.
                 <p>Values:</p><ul>
                   <li>11: A2B</li>
                   <li>16: B2A</li>
@@ -851,13 +852,13 @@ All read-write (RW) CSRs are set to 0 when OTBN starts an operation (when 1 is w
             <tr>
               <td>0</td>
               <td>
-                BUSY: This bit is set to 1 when an MAI operation is in progress. If reset, the MAI accepts new configuration values and a new execution can be started by writing to the START bit in MAI_CTRL.
+                BUSY: This bit is set to 1 when a MAI operation is in progress. If reset, the MAI accepts new configuration values and a new execution can be started by writing to the START bit in MAI_CTRL. Reads as 0 after reset.
               </td>
             </tr>
             <tr>
               <td>1</td>
               <td>
-                INPUT_READY: This bit is set to 1 when the MAI_INx_Sx WSRs are ready to accept new values for the next execution.
+                INPUT_READY: This bit is set to 1 when the MAI_INx_Sx WSRs are ready to accept new values for the next execution. Reads as 1 after reset.
               </td>
             </tr>
             <tr>
@@ -1130,6 +1131,7 @@ The `KMAC` and `MAI` related WSRs are cleared with randomness when an operations
         This WSR transfers share 0 of the first input secrets towards the MAI.
         The inputs are considered as eight 32-bit values.
         Writing to this WSR while MAI is not ready will cause a MAI_SOFTWARE_ERROR.
+        Reads return the current value.
       </td>
     </tr>
     <tr>
@@ -1140,6 +1142,7 @@ The `KMAC` and `MAI` related WSRs are cleared with randomness when an operations
         This WSR transfers share 1 of the first input secrets towards the MAI.
         The inputs are considered as eight 32-bit values.
         Writing to this WSR while MAI is not ready will cause a MAI_SOFTWARE_ERROR.
+        Reads return the current value.
       </td>
     </tr>
     <tr>
@@ -1150,6 +1153,7 @@ The `KMAC` and `MAI` related WSRs are cleared with randomness when an operations
         This WSR transfers share 0 of the second input secrets towards the MAI.
         The inputs are considered as eight 32-bit values.
         Writing to this WSR while MAI is not ready will cause a MAI_SOFTWARE_ERROR.
+        Reads return the current value.
       </td>
     </tr>
     <tr>
@@ -1160,6 +1164,7 @@ The `KMAC` and `MAI` related WSRs are cleared with randomness when an operations
         This WSR transfers share 1 of the second input secrets towards the MAI.
         The inputs are considered as eight 32-bit values.
         Writing to this WSR while MAI is not ready will cause a MAI_SOFTWARE_ERROR.
+        Reads return the current value.
       </td>
     </tr>
     <tr>
