@@ -3982,6 +3982,20 @@ opentitan_test(
 )
 
 opentitan_test(
+    name = "pwrmgr_sleep_wake_5_bug_test",
+    srcs = ["pwrmgr_sleep_wake_5_bug_test.c"],
+    exec_env = {"//hw/top_earlgrey:sim_dv": None},
+    deps = [
+        ":pwrmgr_sleep_all_wake_ups_impl",
+        "//hw/top:pwrmgr_c_regs",
+        "//sw/device/lib/runtime:irq",
+        "//sw/device/lib/testing:ret_sram_testutils",
+        "//sw/device/lib/testing:rstmgr_testutils",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+    ],
+)
+
+opentitan_test(
     name = "pwrmgr_sensor_ctrl_deep_sleep_wake_up",
     srcs = ["pwrmgr_sensor_ctrl_deep_sleep_wake_up.c"],
     exec_env = {"//hw/top_earlgrey:sim_dv": None},
