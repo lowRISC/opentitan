@@ -10,7 +10,7 @@ from util.py.packages.impl.object_size.types import Memory
 def parse_memory_file() -> dict[str, Memory]:
     # FIXME: Actually parse hw/top_earlgrey/sw/autogen/top_earlgrey_memory.ld
     memories = (
-        ("rom", range(0x00008000, 0x00008000 + 0x8000)),
+        ("rom", range(0x00020000, 0x00020000 + 0x10000)),
         ("ram_main", range(0x10000000, 0x10000000 + 0x20000)),
         ("eflash", range(0x20000000, 0x20000000 + 0x100000)),
         ("ram_ret_aon", range(0x40600000, 0x40600000 + 0x1000)),
