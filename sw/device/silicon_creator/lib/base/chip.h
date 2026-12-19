@@ -87,11 +87,11 @@
 /**
  * Pinmux pull up/down wait delay.
  *
- * After enabling the pull-up/down on a pin, we need to wait for ~5us for the
- * configuration to propagate to the physical pads. 5us is 500 clock cycles
- * assuming a 100MHz clock.
+ * After enabling the pull-up/down on a pin, we need to wait for ~20us for the
+ * configuration to propagate to the physical pads. 20us is 480 clock cycles
+ * assuming a 24MHz peripheral (IO_DIV4) clock.
  */
-#define PINMUX_PAD_ATTR_PROP_CYCLES 500
+#define PINMUX_PAD_ATTR_PROP_CYCLES 480
 
 /**
  * Pinmux peripheral input values for software strap pins: gpio1 pins 2-4, see
