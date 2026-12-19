@@ -160,16 +160,16 @@ fn test_openocd(opts: &Opts, transport: &TransportWrapper) -> Result<()> {
     // Test reset
     //
     jtag.reset(/* run */ false)?;
-    // the reset address is 0x8080
-    assert_eq!(jtag.read_riscv_reg(&RiscvReg::Csr(RiscvCsr::DPC))?, 0x8080);
+    // the reset address is 0x20080
+    assert_eq!(jtag.read_riscv_reg(&RiscvReg::Csr(RiscvCsr::DPC))?, 0x20080);
     jtag.step()?;
-    // the first instruction is a jump to 0x8180
-    assert_eq!(jtag.read_riscv_reg(&RiscvReg::Csr(RiscvCsr::DPC))?, 0x8180);
+    // the first instruction is a jump to 0x20180
+    assert_eq!(jtag.read_riscv_reg(&RiscvReg::Csr(RiscvCsr::DPC))?, 0x20180);
     jtag.reset(/* run */ true)?;
     jtag.halt()?;
     // at this point the target must have execute at least one instruction so it should
     // not be at the reset vector anymore
-    assert_ne!(jtag.read_riscv_reg(&RiscvReg::Csr(RiscvCsr::DPC))?, 0x8080);
+    assert_ne!(jtag.read_riscv_reg(&RiscvReg::Csr(RiscvCsr::DPC))?, 0x20080);
     jtag.resume()?;
 
     jtag.disconnect()?;

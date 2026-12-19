@@ -7467,7 +7467,7 @@
       }
       base_addrs:
       {
-        rom: 0x00008000
+        rom: 0x00020000
         regs: 0x411e0000
       }
       memory:
@@ -7479,7 +7479,7 @@
           data_intg_passthru: True
           exec: True
           byte_write: False
-          size: 0x8000
+          size: 0x10000
         }
       }
       param_decl:
@@ -7543,7 +7543,7 @@
           desc: Memory size of the ROM (in bytes).
           type: int
           name_top: MemSizeRomCtrlRom
-          default: 32768
+          default: 65536
         }
       ]
       inter_signal_list:
@@ -9162,8 +9162,8 @@
           addr_range:
           [
             {
-              base_addr: 0x8000
-              size_byte: 0x8000
+              base_addr: 0x20000
+              size_byte: 0x10000
             }
           ]
           xbar: false

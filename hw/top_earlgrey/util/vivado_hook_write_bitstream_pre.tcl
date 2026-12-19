@@ -25,6 +25,8 @@ set_property BITSTREAM.CONFIG.USR_ACCESS TIMESTAMP [current_design]
 #       fake_word_width:     If non-zero, pretend that $brams covers
 #                            `fake_word_width` bits. Influences the values of the
 #                            MMI's <AddressSpace> and <DataWidth> tags.
+#                            <DataWidth> lanes are padded at most up to the
+#                            BRAM's READ_WIDTH_A.
 #       addr_end_multiplier: A coefficient applied to the address space. Influences
 #                            the values of the MMI's <AddressSpace> and
 #                            <AddressRange> tags.
@@ -94,19 +96,22 @@ proc generate_mmi {filename mem_infos designtask_count} {
                 if {$loc_matches == 0} {
                     send_msg "${designtask_count}-4" ERROR "Extraction of ${filename} mem location failed."
                 }
+                set read_width_a [get_property "READ_WIDTH_A" [get_cells $inst]]
+                set read_width_b [get_property "READ_WIDTH_B" [get_cells $inst]]
                 set slice_begin [get_property ram_slice_begin [get_cells $inst]]
                 set slice_end [get_property ram_slice_end [get_cells $inst]]
                 set slice_width [expr {$slice_end - $slice_begin + 1}]
-                if {$slice_width < $fake_slice_width} {
-                    set slice_end [expr {$slice_begin + $fake_slice_width - 1}]
-                    set slice_width $fake_slice_width
+                # Pad the lane, but never beyond what the BRAM can hold. E.g.,
+                # a 16Kx1 RAMB18 next to 16Kx2 RAMB36s must stay one bit wide.
+                set pad_width [expr {min($fake_slice_width, $read_width_a)}]
+                if {$slice_width < $pad_width} {
+                    set slice_end [expr {$slice_begin + $pad_width - 1}]
+                    set slice_width $pad_width
                 }
                 set addr_begin [get_property ram_addr_begin [get_cells $inst]]
                 set addr_end [get_property ram_addr_end [get_cells $inst]]
                 set addr_end [expr {($addr_end + 1) * $addr_end_multiplier - 1}]
                 set bit_layout [get_property "MEM.PORTA.DATA_BIT_LAYOUT" [get_cells $inst]]
-                set read_width_a [get_property "READ_WIDTH_A" [get_cells $inst]]
-                set read_width_b [get_property "READ_WIDTH_B" [get_cells $inst]]
                 set slr_index [get_property "SLR_INDEX" [get_cells $inst]]
                 if {$schema eq "Processor"} {
                     puts $fileout "        <BitLane MemType=\"$loc_prefix\" Placement=\"$loc_suffix\">"

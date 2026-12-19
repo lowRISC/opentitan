@@ -177,7 +177,7 @@ class Mapfile(object):
             'ram_ret_aon': (0x40600000, 0x40601000),
             'eflash': (0x20000000, 0x20100000),
             'ram_main': (0x10000000, 0x10020000),
-            'rom': (0x00008000, 0x00010000),
+            'rom': (0x00020000, 0x00030000),
             'rom_ext_virtual': (0x90000000, 0x90080000),
             'owner_virtual': (0xa0000000, 0xa0080000),
         }
