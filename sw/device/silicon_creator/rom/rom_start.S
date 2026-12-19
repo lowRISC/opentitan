@@ -249,6 +249,13 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   sw   t1, CLKMGR_JITTER_ENABLE_REG_OFFSET(a0)
 
 .L_ast_init_end:
+  // In case of waking from low power, with AON IP state intact,
+  // skip RMA strap check to avoid overwriting pinmux configuration.
+  li   a0, TOP_RSTMGR_BASE_ADDR
+  lw   t0, RSTMGR_RESET_INFO_REG_OFFSET(a0)
+  li   t1, (1 << RSTMGR_RESET_INFO_LOW_POWER_EXIT_BIT)
+  beq  t0, t1, .L_rma_spin_skip
+
   // Check if we are trying to transition to RMA. If so, busy loop for
   // CREATOR_SW_CFG_RMA_SPIN_CYCLES to let the transition start and continue
   // looping while lc_ctrl is not ready. Reset if the CPU is still executing at
