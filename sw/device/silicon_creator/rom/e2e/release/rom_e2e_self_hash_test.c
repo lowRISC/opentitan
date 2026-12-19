@@ -25,20 +25,32 @@ enum {
 };
 
 /**
- * The golden ROM size and hashes expected below are generated using the
- * following instructions. If the ROM is updated, these values must also be
- * updated to prevent CI failures.
+ * The golden ROM hashes expected below are generated using the following
+ * instructions. If the ROM is updated, these values must also be updated to
+ * prevent CI failures.
  *
  * 1. Build the ROM and query the ROM hashes:
  *    bazel build //sw/device/silicon_creator/rom:rom_hashes
  *    cat bazel-bin/sw/device/silicon_creator/rom/rom_hashes.txt
  *
- * 2. Update the size and golden ROM hashes below (`k*GoldenRomHash`) by
- *    copying the little-endian-32 value arrays from the `rom_hashes.txt`
- *    report.
+ * 2. Update the golden ROM hashes below (`k*GoldenRomHash`) by copying the
+ *    little-endian-32 value arrays from the `rom_hashes.txt` report.
+ *
+ * NOTE: The hashes below are still those of the 32 KiB ROM. Regenerate them
+ * before re-enabling this test.
  */
 
-const size_t kGoldenRomSizeBytes = 32652 - sizeof(build_info_t);
+// Fetch from the linker script: the start of the `.chip_info` region, which
+// occupies the top `_chip_info_size` bytes of ROM, and the `.chip_info` size.
+extern const char _chip_info_start[];
+extern const char _chip_info_size[];
+
+// `rom_hashes.txt` reports the hash of the ROM image with `build_info`
+// stripped off, which is everything below `.chip_info`. Calculate the
+// hashable size by subtracting the ROM base address from the start of
+// `.chip_info`.
+const size_t kGoldenRomSizeBytes =
+    (size_t)_chip_info_start - TOP_EARLGREY_ROM_BASE_ADDR;
 const uint32_t kSimDvGoldenRomHash[kSha256HashSizeIn32BitWords] = {
     0x25c5b824, 0x428a20dc, 0xc139cfb8, 0xb0b03a5a,
     0xda61df49, 0x00bdab5f, 0x565f383e, 0x58234921,
@@ -52,11 +64,18 @@ const uint32_t kSiliconGoldenRomHash[kSha256HashSizeIn32BitWords] = {
     0xac8c89a5, 0x198ce068, 0xca885ef2, 0x4f41f620,
 };
 
-extern const char _chip_info_start[];
-
 // We hash the ROM using the SHA256 algorithm and print the hash to the console.
 status_t hash_rom(void) {
   hmac_digest_t rom_hash;
+
+  // The hashed range must be exactly the ROM size minus the `.chip_info`
+  // region.
+  TRY_CHECK(kGoldenRomSizeBytes + (size_t)_chip_info_size ==
+                (size_t)TOP_EARLGREY_ROM_SIZE_BYTES,
+            "Golden ROM size %u + chip_info size %u != ROM size %u",
+            kGoldenRomSizeBytes, (size_t)_chip_info_size,
+            (size_t)TOP_EARLGREY_ROM_SIZE_BYTES);
+
   hmac_sha256((void *)TOP_EARLGREY_ROM_BASE_ADDR, kGoldenRomSizeBytes,
               &rom_hash);
   // Use printf directly here instead of the `LOG()` macros which print extra
