@@ -214,7 +214,10 @@ def get_otbn_syms(elf_path: str) -> List[Tuple[str, int]]:
             return ret
 
 
-def compress_chunked(data: bytes, chunk_size: int = 1024) -> bytes:
+def compress_chunked(data: bytes,
+                     chunk_size: int = 1024,
+                     dictionary: bytes = b'',
+                     compression_level: int = 9) -> bytes:
     # If there is no data (e.g., empty DMEM section),
     # return a single 4-byte dummy header
     # to prevent objcopy from crashing on an empty file.
@@ -224,7 +227,13 @@ def compress_chunked(data: bytes, chunk_size: int = 1024) -> bytes:
     result = bytearray()
     for i in range(0, len(data), chunk_size):
         chunk = data[i: i + chunk_size]
-        comp = lz4.block.compress(chunk, mode='high_compression', store_size=False)
+        comp = lz4.block.compress(
+            chunk,
+            mode='high_compression',
+            compression=compression_level,
+            store_size=False,
+            dict=dictionary,
+        )
         # 4-byte header per chunk
         result += len(comp).to_bytes(2, byteorder='little')
         result += len(chunk).to_bytes(2, byteorder='little')
@@ -261,6 +270,16 @@ def main() -> int:
         help="Name of the application, used as basename for the output. "
         "Default: basename of the first source file.")
     parser.add_argument(
+        '--lz4-dict',
+        required=False,
+        help="Optional path to a raw preset LZ4 dictionary file.")
+    parser.add_argument(
+        '--lz4-level',
+        type=int,
+        default=9,
+        required=False,
+        help="LZ4 HC compression level 1..12 (default: %(default)s).")
+    parser.add_argument(
         '--no-assembler',
         '-x',
         action='store_true',
@@ -275,6 +294,14 @@ def main() -> int:
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    lz4_dict = b''
+    if args.lz4_dict:
+        dict_path = Path(args.lz4_dict)
+        if not dict_path.exists():
+            log.fatal("LZ4 dictionary %s not found." % dict_path)
+            return 1
+        lz4_dict = dict_path.read_bytes()
 
     src_files = [Path(f) for f in args.src_files]
     for src_file in src_files:
@@ -362,12 +389,24 @@ def main() -> int:
         with open(imem_bin, 'rb') as f_in, open(imem_compressed, 'wb') as f_out:
             imem_data = f_in.read()
             imem_uncompressed_bytes = len(imem_data)
-            f_out.write(compress_chunked(imem_data, chunk_size=1024))
+            f_out.write(
+                compress_chunked(
+                    imem_data,
+                    chunk_size=1024,
+                    dictionary=lz4_dict,
+                    compression_level=args.lz4_level,
+                ))
 
         with open(dmem_bin, 'rb') as f_in, open(dmem_compressed, 'wb') as f_out:
             dmem_data = f_in.read()
             dmem_uncompressed_bytes = len(dmem_data)
-            f_out.write(compress_chunked(dmem_data, chunk_size=1024))
+            f_out.write(
+                compress_chunked(
+                    dmem_data,
+                    chunk_size=1024,
+                    dictionary=lz4_dict,
+                    compression_level=args.lz4_level,
+                ))
 
         imem_obj = out_dir / f"{app_name}_imem.o"
         dmem_obj = out_dir / f"{app_name}_dmem.o"

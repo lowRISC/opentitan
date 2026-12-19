@@ -74,6 +74,18 @@ static status_t run_negative_test(void) {
                                .checksum = 0};
   CHECK(otbn_load_app(empty_imem_app).value == OTCRYPTO_BAD_ARGS.value);
 
+  // App range check (dmem_compressed_end comes before dmem_compressed_start)
+  otbn_app_t bad_dmem_range_app = {
+      .imem_compressed_start = kDummyMem,
+      .imem_compressed_end = kDummyMem + 1,
+      .imem_uncompressed_words = 1,
+      .dmem_compressed_start = kDummyMem + 1,
+      .dmem_compressed_end = kDummyMem,  // Backwards!
+      .dmem_uncompressed_words = 0,
+      .dmem_data_start_addr = 0,
+      .checksum = 0};
+  CHECK(otbn_load_app(bad_dmem_range_app).value == OTCRYPTO_BAD_ARGS.value);
+
   // Force OTBN out of the IDLE state by manually triggering a Secure Wipe.
   abs_mmio_write32(otbn_base() + OTBN_CMD_REG_OFFSET, CMD_SEC_WIPE_DMEM);
   CHECK(otbn_execute().value == OTCRYPTO_ASYNC_INCOMPLETE.value);
@@ -84,15 +96,98 @@ static status_t run_negative_test(void) {
   CHECK(otbn_set_ctrl_software_errs_fatal(true).value == OTCRYPTO_OK.value);
   CHECK(otbn_set_ctrl_software_errs_fatal(false).value == OTCRYPTO_OK.value);
 
-  // Test bad checksum
-  // We provide a tiny valid compressed block (0x40 = 4 literals, followed by
-  // four 0x00 bytes) so decompression succeeds, ensuring we actually hit the
-  // checksum verification failure.
-  static const uint8_t kValidLz4[] = {0x40, 0x00, 0x00, 0x00, 0x00};
+  // Test decompress_load error paths:
+  // 1. Truncated chunk header (< 4 bytes).
+  static const uint8_t kShortHeader[] = {0x01, 0x00};
+  otbn_app_t short_header_app = {
+      .imem_compressed_start = kShortHeader,
+      .imem_compressed_end = kShortHeader + sizeof(kShortHeader),
+      .imem_uncompressed_words = 1,
+      .dmem_compressed_start = kDummyMem,
+      .dmem_compressed_end = kDummyMem,
+      .dmem_uncompressed_words = 0,
+      .dmem_data_start_addr = 0,
+      .checksum = 0};
+  CHECK(otbn_load_app(short_header_app).value == OTCRYPTO_FATAL_ERR.value);
 
+  // 2. Chunk header claims more compressed bytes than remain.
+  static const uint8_t kTruncatedChunk[] = {0x10, 0x00, 0x04, 0x00, 0x40};
+  otbn_app_t truncated_chunk_app = {
+      .imem_compressed_start = kTruncatedChunk,
+      .imem_compressed_end = kTruncatedChunk + sizeof(kTruncatedChunk),
+      .imem_uncompressed_words = 1,
+      .dmem_compressed_start = kDummyMem,
+      .dmem_compressed_end = kDummyMem,
+      .dmem_uncompressed_words = 0,
+      .dmem_data_start_addr = 0,
+      .checksum = 0};
+  CHECK(otbn_load_app(truncated_chunk_app).value == OTCRYPTO_FATAL_ERR.value);
+
+  // 3. Chunk uncompressed length is not word-aligned.
+  static const uint8_t kMisalignedChunk[] = {0x04, 0x00, 0x03, 0x00,
+                                             0x30, 0x00, 0x00, 0x00};
+  otbn_app_t misaligned_chunk_app = {
+      .imem_compressed_start = kMisalignedChunk,
+      .imem_compressed_end = kMisalignedChunk + sizeof(kMisalignedChunk),
+      .imem_uncompressed_words = 1,
+      .dmem_compressed_start = kDummyMem,
+      .dmem_compressed_end = kDummyMem,
+      .dmem_uncompressed_words = 0,
+      .dmem_data_start_addr = 0,
+      .checksum = 0};
+  CHECK(otbn_load_app(misaligned_chunk_app).value == OTCRYPTO_FATAL_ERR.value);
+
+  // 4. Corrupted LZ4 payload (zero match offset causes decompression failure).
+  static const uint8_t kBadLz4Chunk[] = {0x03, 0x00, 0x04, 0x00,
+                                         0x00, 0x00, 0x00};
+  otbn_app_t bad_lz4_app = {
+      .imem_compressed_start = kBadLz4Chunk,
+      .imem_compressed_end = kBadLz4Chunk + sizeof(kBadLz4Chunk),
+      .imem_uncompressed_words = 1,
+      .dmem_compressed_start = kDummyMem,
+      .dmem_compressed_end = kDummyMem,
+      .dmem_uncompressed_words = 0,
+      .dmem_data_start_addr = 0,
+      .checksum = 0};
+  CHECK(otbn_load_app(bad_lz4_app).value == OTCRYPTO_FATAL_ERR.value);
+
+  // Valid 1-word chunk (header: comp_len=5, uncomp_len=4; LZ4: 4 zero bytes).
+  static const uint8_t kValidOneWordChunk[] = {0x05, 0x00, 0x04, 0x00, 0x40,
+                                               0x00, 0x00, 0x00, 0x00};
+
+  // Valid 2-word chunk (header: comp_len=9, uncomp_len=8; LZ4: 8 zero bytes).
+  static const uint8_t kValidTwoWordChunk[] = {0x09, 0x00, 0x08, 0x00, 0x80,
+                                               0x00, 0x00, 0x00, 0x00, 0x00,
+                                               0x00, 0x00, 0x00};
+
+  // 5. Decompressed chunk exceeds expected_words.
+  otbn_app_t overflow_words_app = {
+      .imem_compressed_start = kValidTwoWordChunk,
+      .imem_compressed_end = kValidTwoWordChunk + sizeof(kValidTwoWordChunk),
+      .imem_uncompressed_words = 1,
+      .dmem_compressed_start = kDummyMem,
+      .dmem_compressed_end = kDummyMem,
+      .dmem_uncompressed_words = 0,
+      .dmem_data_start_addr = 0,
+      .checksum = 0};
+  CHECK(otbn_load_app(overflow_words_app).value == OTCRYPTO_FATAL_ERR.value);
+
+  // 6. Total decompressed words falls short of expected_words.
+  otbn_app_t short_words_app = {
+      .imem_compressed_start = kValidOneWordChunk,
+      .imem_compressed_end = kValidOneWordChunk + sizeof(kValidOneWordChunk),
+      .imem_uncompressed_words = 2,
+      .dmem_compressed_start = kDummyMem,
+      .dmem_compressed_end = kDummyMem,
+      .dmem_uncompressed_words = 0,
+      .dmem_data_start_addr = 0,
+      .checksum = 0};
+  CHECK(otbn_load_app(short_words_app).value == OTCRYPTO_FATAL_ERR.value);
+
+  // 7. Valid chunked LZ4 payload with mismatched checksum.
   otbn_app_t bad_checksum_app = {
-      .imem_compressed_start = kValidLz4,
-      .imem_compressed_end = kValidLz4 + sizeof(kValidLz4),
+      .imem_compressed_start = kValidOneWordChunk,
+      .imem_compressed_end = kValidOneWordChunk + sizeof(kValidOneWordChunk),
       .imem_uncompressed_words = 1,
       .dmem_compressed_start = kDummyMem,
       .dmem_compressed_end = kDummyMem,

@@ -307,6 +307,15 @@ cc_library(
 )
 
 cc_test(
+    name = "lz4_unittest",
+    srcs = ["lz4_unittest.cc"],
+    deps = [
+        ":lz4",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "random_order_unittest",
     srcs = ["random_order_unittest.cc"],
     deps = [
@@ -525,6 +534,7 @@ test_suite(
         ":global_mock_unittest",
         ":hardened_memory_unittest",
         ":hardened_unittest",
+        ":lz4_unittest",
         ":math_unittest",
         ":memory_unittest",
         ":mmio_unittest",

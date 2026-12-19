@@ -4,12 +4,13 @@
 
 package(default_visibility = ["//visibility:public"])
 
-load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary_blob")
-load("//rules/opentitan:static_library.bzl", "ot_static_library")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
 load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
-load("//rules:linker.bzl", "ld_library")
 load("//hw/top:defs.bzl", "opentitan_require_top")
+load("//rules:linker.bzl", "ld_library")
+load("//rules:otbn.bzl", "otbn_lz4_dict")
+load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary_blob")
+load("//rules/opentitan:static_library.bzl", "ot_static_library")
 
 cc_library(
     name = "otcrypto_api",
@@ -52,6 +53,13 @@ cc_library(
         "//sw/device/lib/crypto/impl:state",
         "//sw/device/lib/crypto/impl:tdes",
         "//sw/device/lib/crypto/include:datatypes",
+    ],
+)
+
+otbn_lz4_dict(
+    name = "otcrypto_lz4_dict",
+    deps = [
+        ":otcrypto_api",
     ],
 )
 
