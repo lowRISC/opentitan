@@ -5,17 +5,14 @@
 """Resolve the upstream RTL with FuseSoC, then build/run it with cocotb."""
 import argparse
 from collections import Counter
-from contextlib import contextmanager
 import fcntl
 import hashlib
 from importlib import metadata
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 
@@ -78,27 +75,6 @@ def check_results(path, selected):
     }
 
 
-@contextmanager
-def fresh_bytecode(build):
-    """Use a new bytecode cache here and in the simulator, and remove it afterwards.
-
-    Python reuses bytecode while the source size and mtime match, so an edit that keeps
-    both would otherwise run stale test code.
-    """
-    cache = tempfile.mkdtemp(prefix="pycache.", dir=build)
-    saved = os.environ.get("PYTHONPYCACHEPREFIX"), sys.pycache_prefix
-    os.environ["PYTHONPYCACHEPREFIX"] = sys.pycache_prefix = cache
-    try:
-        yield Path(cache)
-    finally:
-        environ, sys.pycache_prefix = saved
-        if environ is None:
-            del os.environ["PYTHONPYCACHEPREFIX"]
-        else:
-            os.environ["PYTHONPYCACHEPREFIX"] = environ
-        shutil.rmtree(cache)
-
-
 class Once(argparse.Action):
     """Reject a repeated selection: make targets put their own --suite before ARGS."""
 
@@ -140,8 +116,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error(f"Another simulation is using {build}")
-        with fresh_bytecode(build):
-            run_simulation(args, build)
+        run_simulation(args, build)
 
 
 def run_simulation(args, build):

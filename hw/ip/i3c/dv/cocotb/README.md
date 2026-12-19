@@ -49,7 +49,7 @@ Instead of activating `.venv`, you can pass its interpreter to each command with
 
 ## Run
 
-Build products go under `build/i3c-cocotb/` at the repository root.
+Build products go under `build/i3c-cocotb/` at the repository root; `make clean` removes them and the bench's Python bytecode.
 
 `make check` runs Python unit tests for register lookup, descriptor handling and the regression verdict.
 Choose a Verilator suite or run a single test by name.
