@@ -37,15 +37,15 @@ In each case, they map to more specific requirements in the later sections.
 - **0.1**: Escalation (from the life cycle controller or local faults)
 
   There are two sources of escalation: global escalation from `lc_ctrl` and local from detected faults.
-  Escalation from the life cycle controller is described in requirements 7b.1 and 12.4.
-  Local escalation is described in requirement 12.5.
+  Escalation from the life cycle controller is described in requirements 7b.1 and 12.7.
+  Local escalation is described in requirement 12.8.
 
   Source for requirement: F (`ESCALATION`)
 
 - **0.2**: It must be possible to execute code from RRAM
 
   Executing code requires fetches through `host_tl`, which is described in requirement 2.2.
-  The specific feature to allow fetches is described in requirement 12.3.
+  The specific feature to allow fetches is described in requirement 12.6.
 
   Source for requirement: F (`FETCH_CODE`)
 
@@ -940,7 +940,7 @@ In each case, they map to more specific requirements in the later sections.
 
   If any wipe or verify step fails, the lcmgr FSM enters `StInvalid`.
   It continuously asserts `rma_dis_access_o = On` and keeps `rma_ack` deasserted.
-  The controller is disabled completely (see 12.6) and `lc_ctrl` does not complete the RMA transition.
+  The controller is disabled completely (see 12.9) and `lc_ctrl` does not complete the RMA transition.
 
   Source for requirement: O RMA Handling
 
@@ -1216,33 +1216,52 @@ In each case, they map to more specific requirements in the later sections.
 
 - **12.1**: `DIS.SW_DIS`
 
-  This field is MuBi4, `rw1s`.
-  Setting the field to any value other than MuBi4False disables RRAM completely until the next reset.
-  It takes effect immediately.
-  Reset value is MuBi4False (0x9).
+  This field is MuBi4, `rw1s` and has reset value MuBi4False (0x9).
+  If the field is not MuBi4False, RRAM is disabled until the next reset.
 
   Source for requirement: R, O RRAM Escalation & Disable
 
 - **12.2**: `DIS.LOCAL_ESC_RELBL_ERR`
 
-  This field is MuBi4, `rw1s`.
-  When set to anything but MuBi4False, `phy_relbl_err` disables the RRAM until reset.
-  It is not revertible.
-  The `fatal_err` alert is raised regardless.
+  This field is MuBi4, `rw1s` and has reset value MuBi4False (0x9).
+  If the field is not MuBi4False, `phy_relbl_err` disables the RRAM until reset.
+  The `fatal_err` alert is raised regardless of the value of this field.
 
   Source for requirement: R, O
 
-- **12.3**: `EXEC.EN` (32-bit): only the magic value `0xa26a38f7` allows code execution from RRAM.
+- **12.3**: `DIS.DIS_INFO_REWRITE`
+
+  This field is MuBi4, `rw1s` and has reset value MuBi4False (0x9).
+  If `DIS_INFO_REWRITE` is not MuBi4False, Rewrite operations targeting the Info partition are rejected.
+  This does not affect rewrites for emulated info pages.
+
+  Source for requirement: R
+
+- **12.4**: `DIS.DIS_OTP_REWRITE`
+
+  This field is MuBi4, `rw1s` and has reset value MuBi4False (0x9).
+  If `DIS_OTP_REWRITE` is not MuBi4False, Rewrite operations targeting the OTP region are rejected.
+
+  Source for requirement: R
+
+- **12.5**: `DIS.DIS_INFO_REWRITE`
+
+  This field is MuBi4, `rw1s` and has reset value MuBi4False (0x9).
+  If `DIS_ALL_REWRITE` is not MuBi4False, all Rewrite operations are rejected.
+
+  Source for requirement: R
+
+- **12.6**: `EXEC.EN` (32-bit): only the magic value `0xa26a38f7` allows code execution from RRAM.
 
   Any other value (reset 0x0) prevents instruction fetches via `host_tl`.
 
   Source for requirement: R, P Code Execution from RRAM
 
-- **12.4**: Global escalation (`lc_escalate_en`) makes memory inaccessible (`MEM.CTRL.GLOBAL_ESC`).
+- **12.7**: Global escalation (`lc_escalate_en`) makes memory inaccessible (`MEM.CTRL.GLOBAL_ESC`).
 
   Source for requirement: I, T, O
 
-- **12.5**: Local escalation: a subset of fatal errors make memory inaccessible.
+- **12.8**: Local escalation: a subset of fatal errors make memory inaccessible.
 
   All bits of `STD_FAULT_STATUS` and `FAULT_STATUS` are in the subset, except `phy_relbl_err`.
   That bit is only included once enabled by setting `DIS.LOCAL_ESC_RELBL_ERR`.
@@ -1251,7 +1270,7 @@ In each case, they map to more specific requirements in the later sections.
 
   Source for requirement: I, O RRAM Escalation & Disable
 
-- **12.6**: Effect of disable
+- **12.9**: Effect of disable
 
   Once RRAM access is disabled by global escalation, local escalation or `DIS.SW_DIS`:
   - All host and controller requests are blocked (`rram_phy` suppresses new requests).
