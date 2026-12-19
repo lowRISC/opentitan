@@ -407,6 +407,10 @@ class sram_ctrl_scoreboard #(parameter int MemDepth = 1024) extends cip_base_sco
         // To determine the real end of memory initialization check status.init_done.
         csr_spinwait(.ptr(ral.status.init_done), .exp_data(1), .backdoor(1));
         exp_status[SramCtrlInitDone] = 1;
+        // CSR tests run with en_scb=0: keep the STATUS mirror in step (#31152).
+        if (!cfg.en_scb) begin
+          void'(ral.status.predict(.value(exp_status), .kind(UVM_PREDICT_DIRECT)));
+        end
         // And flush the cip_scoreboard exp_mem since their contents are invalid.
         `uvm_info(`gfn, $sformatf("Initializing %s memory model", cfg.sram_ral_name), UVM_MEDIUM)
         exp_mem[cfg.sram_ral_name].init();
@@ -537,8 +541,18 @@ class sram_ctrl_scoreboard #(parameter int MemDepth = 1024) extends cip_base_sco
           // The scr_key_rotated and status.scr_key_valid will be updated.
           `uvm_info(`gfn, "Setting scr_key_rotated and scr_key_valid", UVM_MEDIUM)
           exp_scr_key_rotated = MuBi4True;
+          // CSR tests run with en_scb=0, so process_tl_access never predicts scr_key_rotated
+          // from exp_scr_key_rotated. Keep the RAL mirror in step with the HW-set (sticky,
+          // rw1c) value here, or csr_rw checks against a stale MuBi4False mirror (#31152).
+          if (!cfg.en_scb) begin
+            void'(ral.scr_key_rotated.predict(.value(MuBi4True), .kind(UVM_PREDICT_DIRECT)));
+          end
           exp_status[SramCtrlScrKeyValid]     = 1;
           exp_status[SramCtrlScrKeySeedValid] = seed_valid;
+          // Same reason as scr_key_rotated above: STATUS mirror is not predicted with en_scb=0.
+          if (!cfg.en_scb) begin
+            void'(ral.status.predict(.value(exp_status), .kind(UVM_PREDICT_DIRECT)));
+          end
         end
       end
       // sample coverage on seed_valid
