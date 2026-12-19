@@ -20,7 +20,8 @@ import sys
 import math
 import re
 import logging
-from typing import List
+import xml.etree.ElementTree as ET
+from typing import List, Tuple
 
 from mem import MemFile
 
@@ -193,6 +194,52 @@ def swap_bytes(width: int, orig: int, swap_nibbles: bool) -> int:
     return swapped
 
 
+def parse_mmi_lanes(mmi_path: str, inst: str) -> List[Tuple[int, int]]:
+    '''Return the (LSB, MSB) of each bit lane of processor `inst` in an MMI.'''
+    root = ET.parse(mmi_path).getroot()
+    for proc in root.iter('Processor'):
+        if proc.get('InstPath') == inst:
+            lanes = []
+            for dw in proc.iter('DataWidth'):
+                lsb, msb = dw.get('LSB'), dw.get('MSB')
+                if lsb is None or msb is None:
+                    raise ValueError(f'DataWidth without LSB/MSB in {mmi_path}')
+                lanes.append((int(lsb), int(msb)))
+            return lanes
+    raise ValueError(f'No processor {inst} in {mmi_path}')
+
+
+def lane_bit_map(width: int, lanes: List[Tuple[int, int]]) -> List[int]:
+    '''Map each data bit to its bit position in the updatemem MEM word.
+
+    Updatemem consumes the MEM word byte by byte, starting with the most
+    significant byte, and fills the bit lanes of a byte in ascending order
+    starting from the byte's most significant bit. Within a lane, bits keep
+    their natural order. For 4-bit lanes this amounts to swapping the nibbles
+    of each byte; for 2-bit lanes it reverses the order of the bit pairs.
+    '''
+    num_bytes = math.ceil(width / 8)
+    bit_map = [-1] * width
+    for lsb, msb in lanes:
+        byte = lsb // 8
+        if msb // 8 != byte:
+            raise ValueError(f'Bit lane {msb}:{lsb} crosses a byte boundary')
+        for bit in range(lsb, min(msb + 1, width)):
+            pos = 7 - (msb - byte * 8) + (bit - lsb)
+            bit_map[bit] = (num_bytes - 1 - byte) * 8 + pos
+    missing = [bit for bit, pos in enumerate(bit_map) if pos < 0]
+    if missing:
+        raise ValueError(f'Bits {missing} are not covered by any bit lane')
+    return bit_map
+
+
+def map_bits(orig: int, bit_map: List[int]) -> int:
+    mapped = 0
+    for bit, pos in enumerate(bit_map):
+        mapped |= ((orig >> bit) & 1) << pos
+    return mapped
+
+
 def main() -> int:
     logging.basicConfig(format='%(asctime)s [%(filename)s] %(message)s')
     logger.setLevel(logging.INFO)
@@ -201,6 +248,11 @@ def main() -> int:
     parser.add_argument('infile', type=argparse.FileType('rb'))
     parser.add_argument('outfile', type=argparse.FileType('w'))
     parser.add_argument('--swap-nibbles', dest='swap_nibbles', action='store_true')
+    parser.add_argument('--mmi',
+                        help='MMI file to take the ROM bit lane layout from. '
+                        'Overrides --swap-nibbles.')
+    parser.add_argument('--mmi-inst', default='rom',
+                        help='Processor InstPath of the ROM in the MMI file')
 
     args = parser.parse_args()
 
@@ -233,11 +285,17 @@ def main() -> int:
     # 3) write this to the output file.
     addr_chars = 8
     word_chars = math.ceil(width / 4)
+    bit_map = None
+    if args.mmi:
+        bit_map = lane_bit_map(width, parse_mmi_lanes(args.mmi, args.mmi_inst))
     for idx, word in enumerate(words):
         # Generate the address.
         addr = idx * math.ceil(width / 8)
         # Convert endianness.
-        data = swap_bytes(width, word, args.swap_nibbles)
+        if bit_map:
+            data = map_bits(word, bit_map)
+        else:
+            data = swap_bytes(width, word, args.swap_nibbles)
         # Write to file.
         toks = [f'@{addr:0{addr_chars}X}']
         toks.append(f'{data:0{word_chars}X}')
