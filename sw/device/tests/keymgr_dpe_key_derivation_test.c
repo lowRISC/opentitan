@@ -20,6 +20,8 @@
 #include "sw/device/lib/testing/test_framework/check.h"
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
 
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
+
 OTTF_DEFINE_TEST_CONFIG();
 
 static dif_kmac_t kmac;
@@ -128,20 +130,40 @@ bool key_derivation_test(void) {
   LOG_INFO("KeymgrDpe generated HMAC output from CreatorRootKey");
 
   // Advance the DPE context with the parameter defined in kCreatorIntKeyParams
-  // (/sw/device/lib/testing/keymgr_dpe_testutils.h)
+  // (/sw/device/lib/testing/keymgr_dpe_testutils.h). When Mask ROM has set
+  // RetainParent = 1 on Slot 1, advance cross-slot into Slot 2 (with
+  // RetainParent = 1) and erase Slot 1 so OwnerInt can return to Slot 1.
+  dif_keymgr_dpe_metadata_t root_meta;
+  CHECK_DIF_OK(dif_keymgr_dpe_get_metadata(
+      &keymgr_dpe, kCreatorIntKeyParams.slot_src_sel, &root_meta));
+  bool root_retains_parent =
+      root_meta.valid &&
+      (root_meta.slot_policy &
+       (1u << KEYMGR_DPE_SLOT_POLICY_RETAIN_PARENT_BIT)) != 0;
+  uint32_t creator_int_slot =
+      root_retains_parent ? 2 : kCreatorIntKeyParams.slot_dst_sel;
+
   adv_params.slot_src_sel = kCreatorIntKeyParams.slot_src_sel;
-  adv_params.slot_dst_sel = kCreatorIntKeyParams.slot_dst_sel;
+  adv_params.slot_dst_sel = creator_int_slot;
   adv_params.max_key_version = kCreatorIntKeyParams.max_key_version;
   for (uint32_t i = 0; i < 8; i++) {
     adv_params.binding_value[i] = kCreatorIntKeyParams.binding_value[i];
   }
   adv_params.slot_policy = kCreatorIntKeyParams.slot_policy;
+  if (root_retains_parent) {
+    adv_params.slot_policy |= (1u << KEYMGR_DPE_SLOT_POLICY_RETAIN_PARENT_BIT);
+  }
   advance(&adv_params);
+  if (root_retains_parent) {
+    dif_keymgr_dpe_erase_params_t erase_root = {
+        .slot_dst_sel = kCreatorIntKeyParams.slot_src_sel};
+    CHECK_STATUS_OK(keymgr_dpe_testutils_erase_slot(&keymgr_dpe, &erase_root));
+  }
   // DV SYNC MESSAGE
   LOG_INFO("KeymgrDpe derived CreatorIntKey");
 
   // Generate KMAC output from the CreatorIntKey.
-  gen_params.slot_src_sel = kCreatorIntKeyParams.slot_dst_sel;
+  gen_params.slot_src_sel = creator_int_slot;
   gen_params.sideload_key = true;  // HW key
   gen_params.key_dest = kDifKeymgrDpeKeyDestKmac;
   gen_params.version = 0;
@@ -158,7 +180,7 @@ bool key_derivation_test(void) {
   LOG_INFO("KeymgrDpe generated KMAC output from CreatorIntKey");
 
   // Generate AES output from the CreatorIntKey.
-  gen_params.slot_src_sel = kCreatorIntKeyParams.slot_dst_sel;
+  gen_params.slot_src_sel = creator_int_slot;
   gen_params.sideload_key = true;  // HW key
   gen_params.key_dest = kDifKeymgrDpeKeyDestAes;
   gen_params.version = 1;
@@ -175,7 +197,7 @@ bool key_derivation_test(void) {
   LOG_INFO("KeymgrDpe generated AES output from CreatorIntKey");
 
   // Generate SW output from the CreatorIntKey.
-  gen_params.slot_src_sel = kCreatorIntKeyParams.slot_dst_sel;
+  gen_params.slot_src_sel = creator_int_slot;
   gen_params.sideload_key = false;  // SW key
   gen_params.key_dest = kDifKeymgrDpeKeyDestNone;
   gen_params.version = 2;
@@ -192,7 +214,7 @@ bool key_derivation_test(void) {
   LOG_INFO("KeymgrDpe generated SW output from CreatorIntKey");
 
   // Generate OTBN output from the CreatorIntKey.
-  gen_params.slot_src_sel = kCreatorIntKeyParams.slot_dst_sel;
+  gen_params.slot_src_sel = creator_int_slot;
   gen_params.sideload_key = true;  // HW key
   gen_params.key_dest = kDifKeymgrDpeKeyDestOtbn;
   gen_params.version = 3;
@@ -209,7 +231,7 @@ bool key_derivation_test(void) {
   LOG_INFO("KeymgrDpe generated OTBN output from CreatorIntKey");
 
   // Generate HMAC output from the CreatorIntKey.
-  gen_params.slot_src_sel = kCreatorIntKeyParams.slot_dst_sel;
+  gen_params.slot_src_sel = creator_int_slot;
   gen_params.sideload_key = true;  // HW key
   gen_params.key_dest = kDifKeymgrDpeKeyDestHmac;
   gen_params.version = 0;
@@ -227,7 +249,7 @@ bool key_derivation_test(void) {
 
   // Advance the DPE context with the parameter defined in kOwnerIntKeyParams
   // (/sw/device/lib/testing/keymgr_dpe_testutils.h)
-  adv_params.slot_src_sel = kOwnerIntKeyParams.slot_src_sel;
+  adv_params.slot_src_sel = creator_int_slot;
   adv_params.slot_dst_sel = kOwnerIntKeyParams.slot_dst_sel;
   adv_params.max_key_version = kOwnerIntKeyParams.max_key_version;
   for (uint32_t i = 0; i < 8; i++) {
@@ -235,6 +257,11 @@ bool key_derivation_test(void) {
   }
   adv_params.slot_policy = kOwnerIntKeyParams.slot_policy;
   advance(&adv_params);
+  if (root_retains_parent) {
+    dif_keymgr_dpe_erase_params_t erase_alt = {.slot_dst_sel =
+                                                   creator_int_slot};
+    CHECK_STATUS_OK(keymgr_dpe_testutils_erase_slot(&keymgr_dpe, &erase_alt));
+  }
   // DV SYNC MESSAGE
   LOG_INFO("KeymgrDpe derived OwnerIntKey");
 
