@@ -194,10 +194,11 @@ static rom_error_t rom_init(void) {
     // reset, and the ROM should not treat this as "waking from low power".
     waking_from_low_power = kHardenedBoolFalse;
 
-    // Initialize pinmux configuration so we can use the UART, (except if waking
-    // up from low power, as the pinmux will in such case have retained its
-    // previous configuration.)
-    pinmux_init();
+    // Initialize pinmux configuration so we can check bootstrap straps and use
+    // the UART (except if waking up from low power, as the pinmux will in such
+    // case have retained its previous configuration.)
+    pinmux_init_bootstrap();
+    pinmux_init_uart0();
   } else {
     waking_from_low_power = kHardenedBoolTrue;
   }
@@ -1048,6 +1049,10 @@ rom_state_bootstrap_check(void *arg, uint32_t *next_state) {
       *next_state = kRomStateBootstrap;
       return kErrorOk;
     }
+
+    // Bootstrap was not requested; disable internal pulls on the strap pins
+    // to restore them to high-Z before handing off to ROM_EXT.
+    pinmux_disable_strap_pulls();
   }
 
   // We are not bootstrapping, aiming for ROM ext.
