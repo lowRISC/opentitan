@@ -1,15 +1,17 @@
 # Copyright lowRISC contributors (OpenTitan project).
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
-'''Tests for the ROM image scrambler.'''
+'''Tests for scramble_image.py'''
 
+import glob
 import io
+import random
 import re
 import unittest
 from typing import List, Tuple
 
 from mem import MemChunk, MemFile
-from scramble_image import Scrambler, ScramblerCfg
+from scramble_image import MemoryController, Scrambler, ScramblerCfg, ScramblingMode
 
 from util.design.secded_gen import ecc_encode_many  # type: ignore
 
@@ -81,6 +83,46 @@ class TestAddHash(unittest.TestCase):
 
         # Check that the images above cover the case in the docstring.
         self.assertGreater(nonzero_ecc_bits, 0)
+
+
+class TestScrambleImage(unittest.TestCase):
+
+    def test_round_trip(self) -> None:
+        '''Scramble an image for each memory of each top and read it back
+
+        Every logical address is read the way the memory reads it: from the
+        physical address that address scrambling gives, unscrambled with the
+        keystream of the logical address.
+
+        '''
+        secrets_paths = sorted(glob.glob('hw/top_*/data/autogen/top_*.secrets.*.gen.hjson'))
+        self.assertTrue(secrets_paths, 'no top configuration found')
+        rng = random.Random(0)
+        for secrets_path in secrets_paths:
+            top_path = secrets_path.split('.secrets.')[0] + '.gen.hjson'
+            for mode in ScramblingMode:
+                mem_ctrl = MemoryController.from_hjson_path(top_path, secrets_path, mode.value)
+                if mem_ctrl is None:
+                    continue
+                with self.subTest(secrets=secrets_path, mode=mode.value):
+                    scrambler = Scrambler(mem_ctrl.scrambler_cfg, None)
+                    size_words = scrambler.cfg.size_words
+
+                    # Leave memory below and above the image, which is filled in too.
+                    words = [rng.getrandbits(32) for _ in range(64)]
+                    image = MemFile(32, [MemChunk(0x40, words)])
+                    if mode == ScramblingMode.SRAM:
+                        clr_mem = image.flatten(size_words)
+                    else:
+                        clr_mem = scrambler.flatten(image)
+                    clr_mem.add_ecc32(expect_repeats=True)
+                    clr_words = clr_mem.chunks[0].words
+                    scr_words = scrambler.scramble(clr_mem).chunks[0].words
+
+                    for log_addr in range(size_words):
+                        phy_addr = scrambler.addr_sp_enc(log_addr)
+                        read = scrambler.unscramble_word(39, log_addr, scr_words[phy_addr])
+                        self.assertEqual(read, clr_words[log_addr], f'address {log_addr:#x}')
 
 
 if __name__ == '__main__':
