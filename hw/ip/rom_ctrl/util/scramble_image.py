@@ -5,6 +5,7 @@
 '''Script for scrambling a ROM image'''
 
 import argparse
+from dataclasses import dataclass
 from enum import Enum
 import sys
 from typing import Dict, IO, Optional, Tuple
@@ -24,6 +25,18 @@ class ScramblingMode(Enum):
 
 
 _UDict = Dict[object, object]
+
+
+@dataclass(frozen=True)
+class ScramblerCfg:
+    '''The scrambling configuration of a memory'''
+    disable: bool
+    nonce: int
+    nonce_width: int
+    key: int
+    key_width: int
+    base: int
+    size_words: int
 
 
 class MemoryController:
@@ -61,13 +74,10 @@ class MemoryController:
 
         self.ctrl_name = ctrl_name
         self.memory_type = memory_type
-        self.base = base
-        self.size_words = size_words
-        self.scr_key = scr_key
-        self.scr_key_width = scr_key_width
-        self.nonce = nonce
-        self.nonce_width = nonce_width
-        self.scrambling_disabled = scrambling_disabled
+        self.scrambler_cfg = ScramblerCfg(disable=scrambling_disabled,
+                                          nonce=nonce, nonce_width=nonce_width,
+                                          key=scr_key, key_width=scr_key_width,
+                                          base=base, size_words=size_words)
 
     @staticmethod
     def _get_params(module: _UDict) -> Dict[str, _UDict]:
@@ -293,30 +303,20 @@ class Scrambler:
     subst_perm_rounds = 2
     num_rounds_half = 3
 
-    def __init__(self, disable: bool, nonce: int, nonce_width: int,
-                 key: int, key_width: int,
-                 rom_base: int, rom_size_words: int,
-                 hash_file: IO[str]):
-        assert nonce_width > 0
-        assert key_width > 0
-        assert 0 <= nonce < (1 << nonce_width)
-        assert 0 <= key < (1 << key_width)
-        assert 0 < rom_size_words < (1 << 64)
+    def __init__(self, cfg: ScramblerCfg, hash_file: IO[str]):
+        assert cfg.nonce_width > 0
+        assert cfg.key_width > 0
+        assert 0 <= cfg.nonce < (1 << cfg.nonce_width)
+        assert 0 <= cfg.key < (1 << cfg.key_width)
+        assert 0 < cfg.size_words < (1 << 64)
 
-        self.disable = disable
-        self.nonce = nonce
-        self.nonce_width = nonce_width
-        self.key = key
-        self.key_width = key_width
-        self.rom_size_words = rom_size_words
-        self.rom_base = rom_base
-
+        self.cfg = cfg
         self.hash_file = hash_file
 
-        self._addr_width = (rom_size_words - 1).bit_length()
+        self._addr_width = (cfg.size_words - 1).bit_length()
 
     def is_disabled(self) -> bool:
-        return self.disable
+        return self.cfg.disable
 
     @staticmethod
     def from_hjson_path(top_cfg_path: str, secrets_path: str, mode: str, hash_file: IO[str]) \
@@ -324,9 +324,7 @@ class Scrambler:
         mem_ctrl = MemoryController.from_hjson_path(top_cfg_path, secrets_path, mode)
         assert mem_ctrl is not None
 
-        return Scrambler(mem_ctrl.scrambling_disabled, mem_ctrl.nonce, mem_ctrl.nonce_width,
-                         mem_ctrl.scr_key, mem_ctrl.scr_key_width,
-                         mem_ctrl.base, mem_ctrl.size_words, hash_file)
+        return Scrambler(mem_ctrl.scrambler_cfg, hash_file)
 
     def flatten(self, mem: MemFile) -> MemFile:
         '''Flatten and pad mem up to the correct size
@@ -337,14 +335,14 @@ class Scrambler:
 
         '''
         digest_size_words = 8
-        initial_len = self.rom_size_words - digest_size_words
+        initial_len = self.cfg.size_words - digest_size_words
 
         flattened = mem.flatten(initial_len)
         assert len(flattened.chunks) == 1
         assert len(flattened.chunks[0].words) == initial_len
 
         # Add the 8 trailing zero words. We do it here, rather than passing
-        # rom_size_words to mem.flatten, to make sure that we see the error if
+        # size_words to mem.flatten, to make sure that we see the error if
         # mem is too big.
         flattened.chunks[0].words += [0] * digest_size_words
 
@@ -355,18 +353,18 @@ class Scrambler:
         assert 0 < width <= 64
 
         data_nonce_width = 64 - self._addr_width
-        data_scr_nonce = self.nonce & ((1 << data_nonce_width) - 1)
+        data_scr_nonce = self.cfg.nonce & ((1 << data_nonce_width) - 1)
         to_scramble = (data_scr_nonce << self._addr_width) | log_addr
         full_keystream = int(
-            prince(to_scramble, self.key, self.num_rounds_half))
+            prince(to_scramble, self.cfg.key, self.num_rounds_half))
 
         return full_keystream & ((1 << width) - 1)
 
     def addr_sp_enc(self, log_addr: int) -> int:
-        assert self._addr_width < self.nonce_width
-        data_nonce_width = self.nonce_width - self._addr_width
-        addr_scr_nonce = self.nonce >> data_nonce_width
-        if (self.rom_size_words == 2**self._addr_width):
+        assert self._addr_width < self.cfg.nonce_width
+        data_nonce_width = self.cfg.nonce_width - self._addr_width
+        addr_scr_nonce = self.cfg.nonce >> data_nonce_width
+        if (self.cfg.size_words == 2**self._addr_width):
             # Because the memory depth is exactly the size addressable by _addr_width, we can
             # simply pass the full address through the S&P network.
             sp_width = self._addr_width
@@ -376,16 +374,16 @@ class Scrambler:
             # with a power-of-two depth. Within the chunks, addresses get scrambled with the S&P
             # network. The distribution of the chunks onto the actual memory is determined by the
             # `off_addr` bits of the nonce.
-            sp_depth = self.rom_size_words & (-self.rom_size_words)
-            num_chunks = self.rom_size_words // sp_depth
-            assert num_chunks * sp_depth == self.rom_size_words
+            sp_depth = self.cfg.size_words & (-self.cfg.size_words)
+            num_chunks = self.cfg.size_words // sp_depth
+            assert num_chunks * sp_depth == self.cfg.size_words
             sp_width = (sp_depth - 1).bit_length()
         # Pass the `sp_width` LSBs through the S&P network.
         sp_addr = log_addr & ((1 << sp_width) - 1)
         sp_nonce = addr_scr_nonce & ((1 << sp_width) - 1)
         sp_encrypted_addr = subst_perm_enc(sp_addr, sp_nonce, sp_width,
                                            self.subst_perm_rounds)
-        if (self.rom_size_words == 2**self._addr_width):
+        if (self.cfg.size_words == 2**self._addr_width):
             encrypted_addr = sp_encrypted_addr
         else:
             # Strip off the top-most `off_width` bits of the address and nonce to compute the chunk
@@ -399,10 +397,10 @@ class Scrambler:
         return encrypted_addr
 
     def addr_sp_dec(self, phy_addr: int) -> int:
-        assert self._addr_width < self.nonce_width
-        data_nonce_width = self.nonce_width - self._addr_width
-        addr_scr_nonce = self.nonce >> data_nonce_width
-        if (self.rom_size_words == 2**self._addr_width):
+        assert self._addr_width < self.cfg.nonce_width
+        data_nonce_width = self.cfg.nonce_width - self._addr_width
+        addr_scr_nonce = self.cfg.nonce >> data_nonce_width
+        if (self.cfg.size_words == 2**self._addr_width):
             # Because the memory depth is exactly the size addressable by _addr_width, we can
             # simply pass the full address through the S&P network.
             sp_width = self._addr_width
@@ -412,16 +410,16 @@ class Scrambler:
             # with a power-of-two depth. Within the chunks, addresses get scrambled with the S&P
             # network. The distribution of the chunks onto the actual memory is determined by the
             # `off_addr` bits of the nonce.
-            sp_depth = self.rom_size_words & (-self.rom_size_words)
-            num_chunks = self.rom_size_words // sp_depth
-            assert num_chunks * sp_depth == self.rom_size_words
+            sp_depth = self.cfg.size_words & (-self.cfg.size_words)
+            num_chunks = self.cfg.size_words // sp_depth
+            assert num_chunks * sp_depth == self.cfg.size_words
             sp_width = (sp_depth - 1).bit_length()
         # Pass the `sp_width` LSBs through the S&P network.
         sp_addr = phy_addr & ((1 << sp_width) - 1)
         sp_nonce = addr_scr_nonce & ((1 << sp_width) - 1)
         sp_decrypted_addr = subst_perm_dec(sp_addr, sp_nonce, sp_width,
                                            self.subst_perm_rounds)
-        if (self.rom_size_words == 2**self._addr_width):
+        if (self.cfg.size_words == 2**self._addr_width):
             decrypted_addr = sp_decrypted_addr
         else:
             # Strip off the top-most `off_width` bits of the address and nonce to compute the chunk
@@ -447,14 +445,14 @@ class Scrambler:
 
     def scramble(self, mem: MemFile) -> MemFile:
         assert len(mem.chunks) == 1
-        assert len(mem.chunks[0].words) == self.rom_size_words
+        assert len(mem.chunks[0].words) == self.cfg.size_words
 
         width = mem.width
 
         # Write addr_sp, data_sp for the S&P networks for address and data,
         # respectively. Write clr[i] for unscrambled data word i and scr[i] for
         # scrambled data word i. We need to construct scr[0], scr[1], ...,
-        # scr[self.rom_size_words].
+        # scr[self.cfg.size_words].
         #
         # Then, for all i, we have:
         #
@@ -475,9 +473,9 @@ class Scrambler:
         assert width <= 64
 
         scrambled = []
-        for phy_addr in range(self.rom_size_words):
+        for phy_addr in range(self.cfg.size_words):
             log_addr = self.addr_sp_dec(phy_addr)
-            assert 0 <= log_addr < self.rom_size_words
+            assert 0 <= log_addr < self.cfg.size_words
 
             clr_data = mem.chunks[0].words[log_addr]
             assert 0 <= clr_data < (1 << width)
@@ -497,7 +495,7 @@ class Scrambler:
         # We only support flat memories of the correct length
         assert len(scr_mem.chunks) == 1
         assert scr_mem.chunks[0].base_addr == 0
-        assert len(scr_mem.chunks[0].words) == self.rom_size_words
+        assert len(scr_mem.chunks[0].words) == self.cfg.size_words
         assert scr_mem.width == 39
 
         scr_chunk = scr_mem.chunks[0]
@@ -507,7 +505,7 @@ class Scrambler:
 
         # Read out the scrambled data in logical address order
         to_hash = b''
-        for log_addr in range(self.rom_size_words - num_digest_words):
+        for log_addr in range(self.cfg.size_words - num_digest_words):
             phy_addr = self.addr_sp_enc(log_addr)
             scr_word = scr_chunk.words[phy_addr]
             # Note that a scrambled word with ECC amounts to 39bit. The
@@ -527,7 +525,7 @@ class Scrambler:
         # otherwise ignored) to ensure that they unscramble to words with
         # invalid ECC checksums.
         mask32 = (1 << 32) - 1
-        first_digest_idx = self.rom_size_words - num_digest_words
+        first_digest_idx = self.cfg.size_words - num_digest_words
         # Create a file to store the ROM hash.
         print('#include <stdint.h>\n', file = self.hash_file)
         print(f'const uint32_t kRomImageHash[{num_digest_words}] = {{', file = self.hash_file)
@@ -570,10 +568,10 @@ def main() -> int:
                                           args.mode, args.hashfile)
 
     # Load the input ELF file
-    clr_mem = MemFile.load_elf32(args.infile, scrambler.rom_base)
+    clr_mem = MemFile.load_elf32(args.infile, scrambler.cfg.base)
 
     # Flatten the file, padding with pseudo-random data and ensuring it's
-    # exactly scrambler.rom_size_words words long.
+    # exactly scrambler.cfg.size_words words long.
     clr_flat = scrambler.flatten(clr_mem)
 
     # If scrambling is disabled then the memory width is 32 bits, ie no ECC
