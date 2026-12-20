@@ -464,24 +464,34 @@ TEST_F(IsEntropyAvailableTest, NullHandle) {
 }
 
 TEST_F(IsEntropyAvailableTest, UnavailableRequest) {
-  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4False);
   EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
                 kMultiBitBool4False);
+  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4False);
   EXPECT_WRITE32(ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
                  kMultiBitBool4True);
   EXPECT_EQ(dif_entropy_src_is_entropy_available(&entropy_src_),
             kDifUnavailable);
 }
 
-TEST_F(IsEntropyAvailableTest, UnavailableRequestPending) {
-  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4False);
+// The seed arrives between the request and the valid read, so no new request.
+TEST_F(IsEntropyAvailableTest, ArrivedBetweenReads) {
   EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
                 kMultiBitBool4True);
+  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4True);
+  EXPECT_DIF_OK(dif_entropy_src_is_entropy_available(&entropy_src_));
+}
+
+TEST_F(IsEntropyAvailableTest, UnavailableRequestPending) {
+  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
+                kMultiBitBool4True);
+  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4False);
   EXPECT_EQ(dif_entropy_src_is_entropy_available(&entropy_src_),
             kDifUnavailable);
 }
 
 TEST_F(IsEntropyAvailableTest, Available) {
+  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
+                kMultiBitBool4False);
   EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4True);
   EXPECT_DIF_OK(dif_entropy_src_is_entropy_available(&entropy_src_));
 }
@@ -496,9 +506,9 @@ TEST_F(NonBlockingReadTest, NullArgs) {
 }
 
 TEST_F(NonBlockingReadTest, DataUnavailable) {
-  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4False);
   EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
                 kMultiBitBool4True);
+  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4False);
   uint32_t word;
   EXPECT_EQ(dif_entropy_src_non_blocking_read(&entropy_src_, &word),
             kDifUnavailable);
@@ -506,6 +516,8 @@ TEST_F(NonBlockingReadTest, DataUnavailable) {
 
 TEST_F(NonBlockingReadTest, Success) {
   const uint32_t expected_word = 0x65585497;
+  EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
+                kMultiBitBool4False);
   EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET, kMultiBitBool4True);
   EXPECT_READ32(ENTROPY_SRC_ENTROPY_DATA_REG_OFFSET, expected_word);
   EXPECT_READ32(ENTROPY_SRC_INTR_STATE_REG_OFFSET,

@@ -457,6 +457,15 @@ dif_result_t dif_entropy_src_get_alert_fail_counts(
 }
 
 static bool is_entropy_available(const dif_entropy_src_t *entropy_src) {
+  // Read the request before the valid flag.
+  // The hardware clears the request a cycle before it sets the valid flag.
+  // A valid read after a cleared request therefore sees the delivered seed.
+  // In the other order a seed arriving between the reads is missed.
+  // The new request would then make the hardware discard that seed.
+  uint32_t request = bitfield_field32_read(
+      mmio_region_read32(entropy_src->base_addr,
+                         ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET),
+      ENTROPY_SRC_ENTROPY_DATA_REQUEST_ENTROPY_DATA_REQUEST_FIELD);
   uint32_t valid = bitfield_field32_read(
       mmio_region_read32(entropy_src->base_addr,
                          ENTROPY_SRC_ENTROPY_DATA_VALID_REG_OFFSET),
@@ -466,10 +475,6 @@ static bool is_entropy_available(const dif_entropy_src_t *entropy_src) {
   }
 
   // Request the next seed unless a request is already pending.
-  uint32_t request = bitfield_field32_read(
-      mmio_region_read32(entropy_src->base_addr,
-                         ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET),
-      ENTROPY_SRC_ENTROPY_DATA_REQUEST_ENTROPY_DATA_REQUEST_FIELD);
   if (request != kMultiBitBool4True) {
     mmio_region_write32(entropy_src->base_addr,
                         ENTROPY_SRC_ENTROPY_DATA_REQUEST_REG_OFFSET,
