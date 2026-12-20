@@ -304,11 +304,11 @@ module prim_alert_receiver
   if (AsyncOn) begin : gen_async_assert
     // signal integrity check propagation
     `ASSERT(SigInt_A,
-        alert_tx_i.alert_p == alert_tx_i.alert_n [*2] ##2
+        alert_tx_i.alert_p == alert_tx_i.alert_n [*(SkewCycles + 1)] ##2
         !(state_q inside {InitReq, InitAckWait}) &&
         mubi4_test_false_loose(init_trig_i)
         |->
-        ##[0:SkewCycles] integ_fail_o)
+        ##[0:1] integ_fail_o)
     `ASSERT(PingResponse1_A,
         ##1 $rose(alert_tx_i.alert_p) &&
         (alert_tx_i.alert_p ^ alert_tx_i.alert_n) ##2
