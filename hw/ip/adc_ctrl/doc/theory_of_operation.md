@@ -49,7 +49,7 @@ Once it gets high value from both channels, it goes back to power off state with
 
 In active operation the controller is in continuous scanning mode:
 * The ADC is continually powered on.
-* The sampling cycle time is the time taken for the ADC to take two samples (450us) plus internal processing time (4 clock cycles) from the ADC controller.
+* The sampling cycle time is the time taken for the ADC to take two samples (about 220us) plus internal processing time (4 clock cycles) from the ADC controller.
 * The debounce timer will trigger the [`filter_status`](registers.md#filter_status) and interrupt after a configurable number of matching ADC samples have been seen, as determined by [`adc_sample_ctl`](registers.md#adc_sample_ctl).
 
 For low power operation the periodic scanning mode can be used.
