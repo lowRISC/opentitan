@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "sw/device/lib/arch/device.h"
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/dif/dif_gpio.h"
 #include "sw/device/lib/dif/dif_pinmux.h"
@@ -47,6 +48,21 @@ static dif_rv_plic_t plic;
 // they are used by the ISR.
 static volatile uint32_t expected_gpio_pin_irq;
 static volatile bool expected_irq_edge;
+
+// The GPIO pins under test in the input test.
+static uint32_t tested_pins;
+
+/**
+ * Returns the first tested pin at or after `pin`.
+ *
+ * Returns kDifGpioNumPins if there is none.
+ */
+static uint32_t next_tested_pin(uint32_t pin) {
+  while (pin < kDifGpioNumPins && !(tested_pins & (1u << pin))) {
+    ++pin;
+  }
+  return pin;
+}
 
 /**
  * GPIO test - verifies the GPIO pins in the input and output directions.
@@ -163,13 +179,11 @@ static void gpio_input_test(const dif_gpio_t *gpio, uint32_t mask) {
   CHECK_DIF_OK(dif_gpio_output_set_enabled_all(gpio, 0u));
 
   // Wait for rising edge interrupt on each pin.
+  // The ISR advances expected_gpio_pin_irq to the next tested pin.
+  tested_pins = mask;
   expected_irq_edge = true;
-  for (expected_gpio_pin_irq = 0; expected_gpio_pin_irq < kDifGpioNumPins;
-       ++expected_gpio_pin_irq) {
-    if (mask & (1u << expected_gpio_pin_irq)) {
-      wait_for_interrupt();
-    }
-  }
+  expected_gpio_pin_irq = next_tested_pin(0);
+  ATOMIC_WAIT_FOR_INTERRUPT(expected_gpio_pin_irq == kDifGpioNumPins);
   uint32_t read_val;
   uint32_t gpio_exp_val;
 
@@ -181,12 +195,8 @@ static void gpio_input_test(const dif_gpio_t *gpio, uint32_t mask) {
 
   // Wait for falling edge interrupt on each pin.
   expected_irq_edge = false;
-  for (expected_gpio_pin_irq = 0; expected_gpio_pin_irq < kDifGpioNumPins;
-       ++expected_gpio_pin_irq) {
-    if (mask & (1u << expected_gpio_pin_irq)) {
-      wait_for_interrupt();
-    }
-  }
+  expected_gpio_pin_irq = next_tested_pin(0);
+  ATOMIC_WAIT_FOR_INTERRUPT(expected_gpio_pin_irq == kDifGpioNumPins);
 
   gpio_exp_val = 0;
   CHECK_DIF_OK(dif_gpio_read_all(gpio, &read_val));
@@ -239,6 +249,11 @@ void ottf_external_isr(ottf_trapframe_t *exc_info) {
 
   // Complete the IRQ at PLIC.
   CHECK_DIF_OK(dif_rv_plic_irq_complete(&plic, kPlicTarget, plic_irq_id));
+
+  // Advance to the next pin here and not in the main loop.
+  // The edge of the next pin can already be pending when this ISR returns.
+  // The CPU then takes it before the main loop runs again.
+  expected_gpio_pin_irq = next_tested_pin(expected_gpio_pin_irq + 1);
 }
 
 OTTF_DEFINE_TEST_CONFIG();
