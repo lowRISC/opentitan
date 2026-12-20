@@ -9,7 +9,7 @@ import unittest
 from typing import List, Tuple
 
 from mem import MemChunk, MemFile
-from scramble_image import Scrambler
+from scramble_image import Scrambler, ScramblerCfg
 
 from util.design.secded_gen import ecc_encode_many  # type: ignore
 
@@ -24,14 +24,14 @@ def _add_hash(fill_word: int) -> Tuple[Scrambler, List[int], List[int]]:
     Returns the scrambler, the physical ROM words and the hash file's words.
     '''
     hash_file = io.StringIO()
-    scrambler = Scrambler(disable=False,
-                          nonce=0x0123456789abcdef,
-                          nonce_width=64,
-                          key=0x00112233445566778899aabbccddeeff,
-                          key_width=128,
-                          rom_base=0,
-                          rom_size_words=_ROM_WORDS,
-                          hash_file=hash_file)
+    cfg = ScramblerCfg(disable=False,
+                       nonce=0x0123456789abcdef,
+                       nonce_width=64,
+                       key=0x00112233445566778899aabbccddeeff,
+                       key_width=128,
+                       base=0,
+                       size_words=_ROM_WORDS)
+    scrambler = Scrambler(cfg, hash_file)
     mem = MemFile(39, [MemChunk(0, [fill_word] * _ROM_WORDS)])
     scrambler.add_hash(mem)
     hash_words = [
