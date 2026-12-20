@@ -96,8 +96,13 @@
                         ]
 
   // Coverage related.
-  cov_db_dir: ""
-  cov_db_test_dir: ""
+  //
+  // This flow collects no coverage, but dvsim removes both directories regardless: `cov_db_dir`
+  // before every build and `cov_db_test_dir` after a failing run. They must never be empty, since
+  // an empty path is the directory dvsim was started from.
+  cov_db_dir:           "{scratch_path}/coverage/{build_mode}"
+  cov_db_test_dir_name: "{run_dir_name}.{svseed}"
+  cov_db_test_dir:      "{cov_db_dir}/{cov_db_test_dir_name}"
 
   build_modes: [
     // TODO: Verilator will likely never have GUI. Find a better way to support

@@ -31,12 +31,15 @@
 
   // Coverage related.
   // TODO: These options have to be filled in.
-  cov_db_dir: ""
+  //
+  // dvsim removes `cov_db_dir` before every build and `cov_db_test_dir` after a failing run, so
+  // neither may be empty: an empty path is the directory dvsim was started from.
+  cov_db_dir: "{scratch_path}/coverage/{build_mode}"
 
   // Individual test specific coverage data - this will be deleted if the test fails
   // so that coverage from failiing tests is not included in the final report.
   cov_db_test_dir_name: "{run_dir_name}.{seed}"
-  cov_db_test_dir: ""
+  cov_db_test_dir: "{cov_db_dir}/{cov_db_test_dir_name}"
 
   // Merging coverage.
   // "cov_db_dirs" is a special variable that appends all build directories in use.
