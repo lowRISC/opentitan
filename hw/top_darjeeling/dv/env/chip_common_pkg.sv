@@ -11,6 +11,7 @@ package chip_common_pkg;
   parameter dv_utils_pkg::uint NUM_GPIOS = 32;
   parameter dv_utils_pkg::uint NUM_UARTS = 1;
   parameter dv_utils_pkg::uint NUM_SPI_HOSTS = 1;
+  parameter dv_utils_pkg::uint NUM_SPI_HOST_CSBS = 1;
   parameter dv_utils_pkg::uint NUM_I2CS = 1;
   parameter dv_utils_pkg::uint NUM_MBXS = 10; // 7mbx + 1jtag + 2pcie
 
