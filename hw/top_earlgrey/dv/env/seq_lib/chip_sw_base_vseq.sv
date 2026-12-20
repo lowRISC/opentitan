@@ -684,6 +684,45 @@ class chip_sw_base_vseq extends chip_base_vseq;
     $fclose(mem_fd);
   endfunction
 
+  // Finds a SW symbol and the memory that holds it.
+  // mem_addr is the byte address of the symbol within that memory.
+  // Returns 0 if the symbol does not exist and does_not_exist_ok is set.
+  virtual function bit sw_symbol_get_mem_addr(input string symbol,
+                                              input sw_type_e sw_type,
+                                              input bit does_not_exist_ok,
+                                              output chip_mem_e mem,
+                                              output bit [bus_params_pkg::BUS_AW-1:0] addr,
+                                              output bit [bus_params_pkg::BUS_AW-1:0] mem_addr,
+                                              output uint size,
+                                              output uint addr_mask);
+    string image;
+
+    // Elf file name checks.
+    `DV_CHECK_FATAL(cfg.sw_images.exists(sw_type))
+    `DV_CHECK_STRNE_FATAL(cfg.sw_images[sw_type], "")
+
+    // Find the symbol in the sw elf file.
+    image = $sformatf("%0s.elf", cfg.sw_images[sw_type]);
+    if (!dv_utils_pkg::sw_symbol_get_addr_size(image, symbol, does_not_exist_ok, addr, size)) begin
+      string msg = $sformatf("Failed to find symbol %0s in %0s", symbol, image);
+      if (does_not_exist_ok) begin
+        `uvm_info(`gfn, msg, UVM_LOW)
+        return 1'b0;
+      end else begin
+        `uvm_fatal(`gfn, msg)
+      end
+    end
+
+    // Infer mem from address.
+    `DV_CHECK(cfg.get_mem_from_addr(addr, mem))
+    `DV_CHECK_FATAL(mem inside {Rom, [RamMain0:RamMain15], RramData},
+        $sformatf("SW symbol %0s is not expected to appear in %0s mem", symbol, mem))
+
+    addr_mask = (2**$clog2(cfg.mem_bkdr_util_h[mem].get_size_bytes()))-1;
+    mem_addr = addr & addr_mask;
+    return 1'b1;
+  endfunction
+
   // Backdoor-read or override a const symbol in SW to modify the behavior of the test.
   //
   // In the extended test vseq, override the cpu_init() to add this function call.
@@ -699,32 +738,12 @@ class chip_sw_base_vseq extends chip_base_vseq;
     chip_mem_e mem;
     uint size;
     uint addr_mask;
-    string image;
-    bit ret;
 
-    // Elf file name checks.
-    `DV_CHECK_FATAL(cfg.sw_images.exists(sw_type))
-    `DV_CHECK_STRNE_FATAL(cfg.sw_images[sw_type], "")
-
-    // Find the symbol in the sw elf file.
-    image = $sformatf("%0s.elf", cfg.sw_images[sw_type]);
-    ret = dv_utils_pkg::sw_symbol_get_addr_size(image, symbol, does_not_exist_ok, addr, size);
-    if (!ret) begin
-      string msg = $sformatf("Failed to find symbol %0s in %0s", symbol, image);
-      if (does_not_exist_ok) begin
-        `uvm_info(`gfn, msg, UVM_LOW)
-        return;
-      end else `uvm_fatal(`gfn, msg)
+    if (!sw_symbol_get_mem_addr(symbol, sw_type, does_not_exist_ok, mem, addr, mem_addr, size,
+                                addr_mask)) begin
+      return;
     end
     `DV_CHECK_EQ_FATAL(size, data.size())
-
-    // Infer mem from address.
-    `DV_CHECK(cfg.get_mem_from_addr(addr, mem))
-    `DV_CHECK_FATAL(mem inside {Rom, [RamMain0:RamMain15], RramData},
-        $sformatf("SW symbol %0s is not expected to appear in %0s mem", symbol, mem))
-
-    addr_mask = (2**$clog2(cfg.mem_bkdr_util_h[mem].get_size_bytes()))-1;
-    mem_addr = addr & addr_mask;
 
     if (is_write) begin
       `uvm_info(`gfn, $sformatf({"Overwriting symbol \"%s\" via backdoor in %0s: ",
