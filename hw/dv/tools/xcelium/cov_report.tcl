@@ -26,7 +26,7 @@ set dut_uc [string toupper $dut]
 
 # Generate the text report (summary is sufficient).
 report -summary \
-  -inst uvm_pkg $dut \
+  -inst $dut \
   -metrics all \
   -all \
   -cumulative on \
@@ -49,13 +49,48 @@ report -detail \
   -exclComments \
   -out $cov_report_dir/cov_excl_report.txt
 
-# Generate the functional coverage report for tracking.
+# Generate the functional coverage report for tracking. Reporting by type counts each covergroup
+# once, whether or not it sets option.per_instance.
 report -summary \
   -type \
   -all \
   -metrics covergroup \
   -source off \
   -out $cov_report_dir/cov_report_cg.txt
+
+# Take the covergroup coverage of the text report from the functional coverage report, as VCS does
+# for its GROUP score. An instance report only sees the covergroups that set option.per_instance.
+# Clear the last column (CoverGroup) of the DUT row, whose covergroups have a type row too, then
+# add one row per covergroup type with the same columns.
+proc read_lines {path} {
+  set fd [open $path r]
+  set lines [split [read -nonewline $fd] "\n"]
+  close $fd
+  return $lines
+}
+
+set text ""
+set num_metrics 0
+foreach line [read_lines $cov_report_dir/cov_report.txt] {
+  if {[regexp {^name\s} $line]} {
+    set num_metrics [regexp -all {Covered} $line]
+  } elseif {$num_metrics > 0 && ![regexp {^-*$} $line]} {
+    regsub {\S+%\s+\(\S+\)\s*$} $line {n/a} line
+  }
+  append text $line "\n"
+}
+foreach line [read_lines $cov_report_dir/cov_report_cg.txt] {
+  if {[regexp {^(.*?)[0-9.]+%\s+([0-9.]+%\s+\([0-9]+/[0-9]+\))\s*$} $line -> name covered]} {
+    append text [format "%-40s " [string trim $name]]
+    for {set i 1} {$i < $num_metrics} {incr i} {
+      append text [format "%-20s " n/a]
+    }
+    append text $covered "\n"
+  }
+}
+
+# The puts command of IMC prints to the console whatever the channel, so write with cat.
+exec cat << $text > $cov_report_dir/cov_report.txt
 
 # Generate the HTML reports.
 report_metrics \
