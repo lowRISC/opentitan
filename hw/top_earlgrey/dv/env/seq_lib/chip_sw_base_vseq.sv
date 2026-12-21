@@ -604,6 +604,11 @@ class chip_sw_base_vseq extends chip_base_vseq;
     spi_write_flash_stream(sw_byte_q, SPI_FLASH_PAGE_SIZE);
 
     cfg.chip_vif.sw_straps_if.drive(3'h0);
+    finish_spi_bootstrap();
+  endtask
+
+  // Boot the image that was just sent. ATE programming checks end in the bootstrap ROM.
+  protected virtual task finish_spi_bootstrap();
     assert_por_reset();
   endtask
 

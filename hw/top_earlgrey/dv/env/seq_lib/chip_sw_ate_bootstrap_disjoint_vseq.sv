@@ -6,7 +6,7 @@
 // by a single page program operation. It then confirms NVM has been programmed, by backdoor
 // reading back the first data page.
 
-class chip_sw_ate_bootstrap_disjoint_vseq extends chip_sw_base_vseq;
+class chip_sw_ate_bootstrap_disjoint_vseq extends chip_sw_ate_bootstrap_base_vseq;
   `uvm_object_utils(chip_sw_ate_bootstrap_disjoint_vseq)
 
   function new(string name="");
@@ -31,6 +31,7 @@ class chip_sw_ate_bootstrap_disjoint_vseq extends chip_sw_base_vseq;
     // the base class as well), but it's reasonably quick.
     sw_image = {cfg.sw_images[SwTypeTestSlotA], ".128.vmem"};
     read_sw_frames(sw_image, sw_byte_q, .word_size_bits(128));
+    `DV_CHECK_GT_FATAL(sw_byte_q.size(), 0)
 
     // Read back the programmed NVM data page to confirm it was programmed correctly.
     for (int a = 0; a < sw_byte_q.size; a += 4) begin
@@ -42,10 +43,6 @@ class chip_sw_ate_bootstrap_disjoint_vseq extends chip_sw_base_vseq;
       `uvm_error(get_name(),
                  $sformatf("Found %0d errors when checking programmed NVM", num_errors))
     end
-
-    // Set test passed.
-    assert_por_reset();
-    override_test_status_and_finish(.passed(1'b1));
   endtask
 
   // This overrides a task in chip_sw_base_vseq
