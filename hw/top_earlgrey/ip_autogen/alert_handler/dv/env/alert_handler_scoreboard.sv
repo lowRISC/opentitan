@@ -577,7 +577,13 @@ class alert_handler_scoreboard extends cip_base_scoreboard #(
 
   virtual task check_crashdump();
     forever begin
-      wait (cfg.under_reset == 0 && cfg.en_scb == 1);
+      // Wait until the scoreboard is enabled and we are not in reset (causing both waits to
+      // complete and the "while test" not to repeat the loop)
+      do begin
+        cfg.wait_en_scb_model(1);
+        wait(!cfg.under_reset);
+      end while (!cfg.get_en_scb_model());
+
       @(cfg.crashdump_vif.pins) begin
         alert_handler_pkg::alert_crashdump_t crashdump_before = settled_crashdump;
         alert_handler_pkg::alert_crashdump_t crashdump_val;

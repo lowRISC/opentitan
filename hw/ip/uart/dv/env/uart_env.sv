@@ -22,7 +22,7 @@ class uart_env extends cip_base_env #(.CFG_T               (uart_env_cfg),
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       m_uart_agent.monitor.tx_analysis_port.connect(scoreboard.uart_tx_fifo.analysis_export);
       m_uart_agent.monitor.rx_analysis_port.connect(scoreboard.uart_rx_fifo.analysis_export);
     end

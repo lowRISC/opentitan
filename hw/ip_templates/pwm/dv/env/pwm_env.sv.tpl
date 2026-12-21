@@ -39,7 +39,7 @@ class ${module_instance_name}_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       for (int i = 0; i < PWM_NUM_CHANNELS; i++) begin
         m_pwm_monitor[i].analysis_port.connect(scoreboard.item_fifo[i].analysis_export);
       end

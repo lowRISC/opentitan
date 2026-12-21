@@ -197,7 +197,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       automatic int i = i_;
       fork track_state_window_app(i); join_none
     end
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       fork : isolation_fork begin
         fork
           process_checked_kmac_cmd();
@@ -715,15 +715,15 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
     end
   endtask : process_mem_read
 
-  // Returns 1 if a read of STATE at offset must return zero, as far as process_mem_read() knows.
-  // With en_scb = 0, as in the memory tests, the KMAC model is off but en_scb_mem_chk keeps
+  // Returns 1 if a read of STATE at offset must return zero, as far as process_mem_read() knows. If
+  // get_en_scb_model() == 0, as in the memory tests, the KMAC model is off but en_scb_mem_chk keeps
   // cip_base_scoreboard calling process_mem_read() on STATE reads. These tests write STATE without
   // a state_write claim, so STATE keeps the cleared state of the reset until a command or an app
   // session runs.
   protected function bit state_read_is_zero(uvm_reg_addr_t offset);
     return (offset inside {[KMAC_STATE_SHARE0_BASE : KMAC_STATE_SHARE0_END],
                            [KMAC_STATE_SHARE1_BASE : KMAC_STATE_SHARE1_END]}) &&
-           ((!cfg.en_scb && state_window_cleared) ||
+           ((!cfg.get_en_scb_model() && state_window_cleared) ||
             ((offset >= KMAC_STATE_SHARE1_BASE) && !cfg.enable_masking));
   endfunction : state_read_is_zero
 
@@ -1576,7 +1576,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
     bit use_keymgr_keys = sideload_en || (in_kmac_app && app_mode == AppKeymgr);
 
-    if (cfg.en_scb == 0) return;
+    if (cfg.get_en_scb_model() == 0) return;
 
     if (use_keymgr_keys) key_len = key_len_e'(Key256);
     key_word_len = get_key_size_words(key_len);

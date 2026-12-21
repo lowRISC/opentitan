@@ -16,7 +16,8 @@ class aes_deinit_test extends aes_base_test;
   function void configure_env();
     super.configure_env();
     // disable scoreboard for this test
-    cfg.en_scb                   = 0;
+    cfg.set_en_scb_model(0);
+
     cfg.error_types              = 0;     // no errors in smoke test
     cfg.num_messages_min         = 1;
     cfg.num_messages_max         = 5;

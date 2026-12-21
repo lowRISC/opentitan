@@ -96,7 +96,7 @@ endfunction
 
 task ${module_instance_name}_scoreboard::run_phase(uvm_phase phase);
   super.run_phase(phase);
-  if (cfg.en_scb) begin
+  if (cfg.get_en_scb_model()) begin
     // For each PWM output create one checker process and one clock/output monitor process.
     foreach (item_fifo[channel]) begin
       // Ensure that the newly-created processes do not see changes to the 'channel' variable when

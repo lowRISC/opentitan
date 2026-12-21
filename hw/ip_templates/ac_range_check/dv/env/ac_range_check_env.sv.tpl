@@ -45,7 +45,7 @@ endfunction : build_phase
 
 function void ${module_instance_name}_env::connect_phase(uvm_phase phase);
   super.connect_phase(phase);
-  if (cfg.en_scb) begin
+  if (cfg.get_en_scb_model()) begin
     tl_unfilt_agt.monitor.a_chan_port.connect(
       scoreboard.predict.tl_unfilt_a_chan_fifo.analysis_export);
     tl_unfilt_agt.monitor.d_chan_port.connect(

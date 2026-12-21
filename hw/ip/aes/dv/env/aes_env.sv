@@ -40,7 +40,7 @@ class aes_env extends cip_base_env #(
     // sure that we can inject our own sequence if we need to override the default for a bit.
     keymgr_sideload_agent.sequencer.set_arbitration(UVM_SEQ_ARB_STRICT_FIFO);
     // connect keymanager monitor to scoreboard
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       keymgr_sideload_agent.monitor.analysis_port.connect(
                         scoreboard.key_manager_fifo.analysis_export);
     end

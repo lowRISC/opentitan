@@ -226,7 +226,7 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
     if (cfg.en_scb_tl_err_chk) begin
       if (predict_tl_err(item, AddrChannel, ral_name)) return;
     end
-    if (!cfg.en_scb) return;
+    if (!cfg.get_en_scb_model()) return;
 
     process_tl_access(item, AddrChannel, ral_name);
   endtask
@@ -251,7 +251,7 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
       end
     end
 
-    if (!cfg.en_scb) return;
+    if (!cfg.get_en_scb_model()) return;
 
     if (!item.is_write()) begin
       uvm_reg_map map = cfg.ral_models[ral_name].get_default_map().get_root_map();
@@ -283,9 +283,11 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
         forever begin
           alert_seq_item item;
           alert_fifos[alert_name].get(item);
-          `uvm_info(`gfn, $sformatf("[cfg.en_scb=%0d] - Received alert_item: \n%0s",
-                                    cfg.en_scb, item.sprint), UVM_DEBUG)
-          if (!cfg.en_scb) continue;
+          `uvm_info("alert_item",
+                    $sformatf("[cfg.get_en_scb_model()=%0d] - Received alert_item: \n%0s",
+                              cfg.get_en_scb_model(), item.sprint),
+                    UVM_DEBUG)
+          if (!cfg.get_en_scb_model()) continue;
           if (item.m_trans_type == AlertSigTrans && !item.m_ping_timeout &&
               item.m_alert_handshake_sta inside {AlertReceived, AlertAckComplete}) begin
             process_alert(alert_name, item);
@@ -293,9 +295,11 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
           // However, `lpg_en` or `alert_init` will trigger signal integrity error, user can
           // disable signal integrity checking via `check_alert_sig_int_err` flag.
           end else if (check_alert_sig_int_err && item.m_trans_type == AlertIntFail) begin
-            `uvm_error(`gfn, $sformatf("alert %s has unexpected signal int error", alert_name))
+            `uvm_error("alert_item",
+                       $sformatf("alert %s has unexpected signal int error", alert_name))
           end else if (item.m_ping_timeout && cfg.en_scb_ping_chk == 1) begin
-            `uvm_error(`gfn, $sformatf("alert %s has unexpected timeout error", alert_name))
+            `uvm_error("alert_item",
+                       $sformatf("alert %s has unexpected timeout error", alert_name))
           end
         end
       join_none
@@ -628,7 +632,7 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
 
     // Ignore the alert if the scoreboard is disabled or if the alert is not fatal and the ignore
     // alert bit is set.
-    if (!cfg.en_scb || (ignore_exp_alert && !expected_alert[alert_name].is_fatal)) return;
+    if (!cfg.get_en_scb_model() || (ignore_exp_alert && !expected_alert[alert_name].is_fatal)) return;
 
     `uvm_error(get_full_name(),
                $sformatf({"Waited %0d cycles but did not see alert %0s. ",

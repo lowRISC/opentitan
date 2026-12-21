@@ -10,7 +10,7 @@ class entropy_src_alert_test extends entropy_src_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb                              = 1;
+    cfg.set_en_scb_model(1);
     cfg.dut_cfg.fips_enable_pct             = 100;
     cfg.dut_cfg.entropy_data_reg_enable_pct = 0;
     cfg.dut_cfg.rng_bit_enable_pct          = 0;

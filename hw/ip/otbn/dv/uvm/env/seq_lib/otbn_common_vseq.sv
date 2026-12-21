@@ -42,7 +42,7 @@ class otbn_common_vseq extends otbn_base_vseq;
 
     // If we see a write which causes an integrity error AND we've disabled the scoreboard (which
     // has its own predictor), we update the predicted value of the STATUS register to be LOCKED.
-    if (completed && saw_err && !cfg.en_scb && tl_intg_err_type != TlIntgErrNone) begin
+    if (completed && saw_err && !cfg.get_en_scb_model() && tl_intg_err_type != TlIntgErrNone) begin
       `DV_WAIT(!(cfg.model_agent_cfg.vif.status inside {otbn_pkg::StatusBusyExecute,
                                                      otbn_pkg::StatusBusySecWipeInt}));
       `DV_CHECK_FATAL(ral.status.status.predict(otbn_pkg::StatusLocked, .kind(UVM_PREDICT_READ)),
@@ -293,12 +293,12 @@ class otbn_common_vseq extends otbn_base_vseq;
   endtask : sec_cm_inject_fault
 
   virtual task pre_run_sec_cm_fi_vseq();
-    sb_setting = cfg.en_scb;
-    cfg.en_scb = 1;
+    sb_setting = cfg.get_en_scb_model();
+    cfg.set_en_scb_model(1);
   endtask : pre_run_sec_cm_fi_vseq
 
   virtual task post_run_sec_cm_fi_vseq();
-    cfg.en_scb = sb_setting;
+    cfg.set_en_scb_model(sb_setting);
   endtask : post_run_sec_cm_fi_vseq
 
 

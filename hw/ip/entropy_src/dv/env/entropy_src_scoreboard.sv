@@ -244,7 +244,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     // When seeing unexpected alerts during debugging, disable the alert checking.
     //do_alert_check = 0;
     super.run_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       fork
         process_csrng();
         process_interrupts();
@@ -2425,7 +2425,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     int rng_bit_sel;
     forever begin
       @(posedge cfg.clk_rst_vif.clk);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
       // Wait to see if something is going to be pushed into esrng_fifo_q.
@@ -2469,7 +2469,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     bit bit_sel_enable;
     forever begin
       @(posedge cfg.clk_rst_vif.clk);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
 
@@ -2507,7 +2507,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     bit [TL_DW - 1:0] distr_wr_data;
     forever begin
       @(posedge cfg.clk_rst_vif.clk);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
 
@@ -2542,7 +2542,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     bit predict_conditioning, fw_ov_mode, fw_ov_insert;
     forever begin
       @(posedge cfg.clk_rst_vif.clk);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
       // Since the distr FIFO is configured in feedthrough mode, we wait for the postht FIFO
@@ -2579,7 +2579,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     bit [TL_DW - 1:0] observe_wr_data;
     forever begin
       @(posedge cfg.clk_rst_vif.clk);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
       // In case of an overflow condition, the end of the condition is predicted right at
@@ -2630,7 +2630,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     bit predict_conditioning, fw_ov_mode, fw_ov_insert;
     forever begin
       @(posedge cfg.clk_rst_vif.clk);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
 
@@ -2657,7 +2657,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
     string msg;
     forever begin
       @(posedge cfg.clk_rst_vif.clk);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
       // Wait for the prediction of the sha3_ready signal.
@@ -2983,7 +2983,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
       bit match_found = 0;
 
       csrng_fifo.get(item);
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
       `uvm_info(`gfn, $sformatf("process_csrng: new item: %096h\n", item.d_data), UVM_HIGH)
@@ -3079,7 +3079,7 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
       // Wait for a tick to be able to read the updated values of the sha3pad state.
       // Otherwise we will read the values from the previous cycle.
       #1;
-      if(!cfg.en_scb) begin
+      if(!cfg.get_en_scb_model()) begin
         continue;
       end
 

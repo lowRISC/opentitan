@@ -260,7 +260,7 @@ class dv_base_vseq #(type RAL_T               = dv_base_reg_block,
       // run write-only sequence to randomize the csr values
       m_csr_write_seq = csr_write_seq::type_id::create("m_csr_write_seq");
       m_csr_write_seq.models = models;
-      m_csr_write_seq.external_checker = cfg.en_scb;
+      m_csr_write_seq.external_checker = cfg.get_en_scb_model();
       m_csr_write_seq.en_rand_backdoor_write = 1'b1;
       m_csr_write_seq.start(null);
 
@@ -277,7 +277,7 @@ class dv_base_vseq #(type RAL_T               = dv_base_reg_block,
     // create base csr seq and pass our ral
     m_csr_seq = csr_base_seq::type_id::create("m_csr_seq");
     m_csr_seq.models = models;
-    m_csr_seq.external_checker = cfg.en_scb;
+    m_csr_seq.external_checker = cfg.get_en_scb_model();
     m_csr_seq.max_num_test_csrs = num_test_csrs;
     m_csr_seq.start(null);
   endtask

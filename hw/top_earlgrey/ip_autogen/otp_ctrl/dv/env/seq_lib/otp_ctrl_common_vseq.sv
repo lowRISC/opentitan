@@ -66,7 +66,7 @@ class otp_ctrl_common_vseq extends otp_ctrl_base_vseq;
       cfg.otp_ctrl_vif.drive_lc_dft_en(lc_ctrl_pkg::On);
       super.apply_resets_concurrently(reset_duration_ps);
       otp_ctrl_init();
-      cfg.en_scb = 1;
+      cfg.set_en_scb_model(1);
     end else begin
       super.apply_resets_concurrently(reset_duration_ps);
     end

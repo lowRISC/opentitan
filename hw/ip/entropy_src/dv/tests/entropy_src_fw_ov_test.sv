@@ -10,7 +10,7 @@ class entropy_src_fw_ov_test extends entropy_src_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb                              = 1;
+    cfg.set_en_scb_model(1);
     cfg.alert_max_delay                     = 5;
     cfg.rng_ignores_backpressure            = 1;
 

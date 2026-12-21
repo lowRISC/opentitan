@@ -83,7 +83,7 @@ class otp_ctrl_env #(
     // connect SRAM sequencer and analysis ports
     for (int i = 0; i < NumSramKeyReqSlots; i++) begin
       virtual_sequencer.sram_pull_sequencer_h[i] = m_sram_pull_agent[i].sequencer;
-      if (cfg.en_scb) begin
+      if (cfg.get_en_scb_model()) begin
         m_sram_pull_agent[i].monitor.analysis_port.connect(
             scoreboard.sram_fifos[i].analysis_export);
       end
@@ -96,7 +96,7 @@ class otp_ctrl_env #(
   % endif
     virtual_sequencer.lc_prog_pull_sequencer_h    = m_lc_prog_pull_agent.sequencer;
 
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       m_otbn_pull_agent.monitor.analysis_port.connect(scoreboard.otbn_fifo.analysis_export);
     % if enable_nvm_key:
       m_nvm_addr_pull_agent.monitor.analysis_port.connect(

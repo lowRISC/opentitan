@@ -78,8 +78,8 @@ class spi_host_scoreboard extends cip_base_scoreboard #(
 
   task run_phase(uvm_phase phase);
     super.run_phase(phase);
-    // cfg.en_scb currently does not change mid-test
-    wait (cfg.en_scb == 1);
+    // cfg.get_en_scb_model() currently does not change mid-test
+    cfg.wait_en_scb_model(1);
     forever begin
       wait(cfg.clk_rst_vif.rst_n && !spi_ctrl_reg.sw_rst);
       // Wait until the CSB signals have the enable set

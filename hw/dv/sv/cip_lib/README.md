@@ -84,8 +84,8 @@ virtual function void initialize(bit inherit_ral_models = 1'b0);
 ```
 
 Apart from these, there are several common settings such as `zero_delays`,
-`clk_freq_mhz`, which are randomized as well as knobs such as `en_scb` and
-`en_cov` to turn on/off scoreboard and coverage collection respectively.
+`clk_freq_mhz`, which are randomized as well as knobs such as `m_en_scb_model`
+and `en_cov` to turn on/off scoreboard and coverage collection respectively.
 
 Another setting that can be configured is `can_reset_with_csr_accesses`. This
 should be set to true by environments for IPs that support resets when CSR
