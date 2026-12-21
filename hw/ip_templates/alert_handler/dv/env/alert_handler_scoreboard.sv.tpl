@@ -43,6 +43,9 @@ class ${module_instance_name}_scoreboard extends cip_base_scoreboard #(
 
   bit [NUM_ALERT_CLASSES-1:0] crashdump_triggered = 0;
 
+  // The crashdump_o value at the last negedge, when all flops behind it have settled.
+  ${module_instance_name}_pkg::alert_crashdump_t settled_crashdump;
+
   bit ping_timer_en;
 
   // TLM agent fifos
@@ -74,6 +77,7 @@ class ${module_instance_name}_scoreboard extends cip_base_scoreboard #(
       process_esc_fifo();
       process_edn_fifos();
       check_ping_timer();
+      track_settled_crashdump();
       check_crashdump();
       check_intr_timeout_trigger_esc();
       esc_phase_signal_cnter();
@@ -563,15 +567,39 @@ class ${module_instance_name}_scoreboard extends cip_base_scoreboard #(
     wait (cfg.${module_instance_name}_vif.alert_ping_reqs == 0 && cfg.${module_instance_name}_vif.esc_ping_reqs == 0);
   endtask
 
+  virtual task track_settled_crashdump();
+    forever begin
+      cfg.clk_rst_vif.wait_n_clks(1);
+      settled_crashdump =
+          ${module_instance_name}_pkg::alert_crashdump_t'(cfg.crashdump_vif.sample());
+    end
+  endtask
+
   virtual task check_crashdump();
     forever begin
       wait (cfg.under_reset == 0 && cfg.en_scb == 1);
       @(cfg.crashdump_vif.pins) begin
-        ${module_instance_name}_pkg::alert_crashdump_t crashdump_val =
-            ${module_instance_name}_pkg::alert_crashdump_t'(cfg.crashdump_vif.sample());
+        ${module_instance_name}_pkg::alert_crashdump_t crashdump_before = settled_crashdump;
+        ${module_instance_name}_pkg::alert_crashdump_t crashdump_val;
 
-        // Wait two negedge clock cycles to make sure csr mirrored values are updated.
-        `DV_SPINWAIT_EXIT(cfg.clk_rst_vif.wait_n_clks(2);, wait (cfg.under_reset == 1);)
+        // Sample the crashdump on the next negedge.
+        // Several flops behind crashdump_o update on the same posedge, but not necessarily in the
+        // same scheduling region, for example when prim_flop is a gate-level cell model.
+        // Sampling right at the first change could observe a partially updated value.
+        `DV_SPINWAIT_EXIT(cfg.clk_rst_vif.wait_n_clks(1);, wait (cfg.under_reset == 1);)
+        crashdump_val = ${module_instance_name}_pkg::alert_crashdump_t'(cfg.crashdump_vif.sample());
+
+        // A glitch on crashdump_o leaves its settled value unchanged, so there is nothing to check.
+        // With gate-level prim_flop models, crashdump_o glitches on the edge that latches the
+        // crashdump, because the cells behind crashdump_d update before the latch flag.
+        // The latched value equals the value before that edge, but it no longer follows the
+        // alert causes that rise on that edge.
+        if (!cfg.under_reset && (crashdump_val == crashdump_before)) begin
+          continue;
+        end
+
+        // Wait another negedge clock cycle to make sure csr mirrored values are updated.
+        `DV_SPINWAIT_EXIT(cfg.clk_rst_vif.wait_n_clks(1);, wait (cfg.under_reset == 1);)
 
         if (!cfg.under_reset) begin
           // If crashdump reached the phase programmed at `crashdump_trigger_shadowed`,
