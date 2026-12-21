@@ -27,18 +27,26 @@ status_t flash_regions_print(boot_log_t *boot_log, dif_flash_ctrl_state_t *f) {
     TRY(dif_flash_ctrl_data_region_is_locked(f, i, &locked));
     flash_ctrl_testutils_data_region_print(i, &p, locked);
   }
-  for (uint32_t bank = 0; bank < 2; ++bank) {
-    for (uint32_t page = 0; page < 10; ++page) {
-      dif_flash_ctrl_info_region_t region = {
-          .bank = bank,
-          .partition_id = 0,
-          .page = page,
-      };
-      bool locked;
-      dif_flash_ctrl_region_properties_t p;
-      TRY(dif_flash_ctrl_get_info_region_properties(f, region, &p));
-      TRY(dif_flash_ctrl_info_region_is_locked(f, region, &locked));
-      flash_ctrl_testutils_info_region_print(region, &p, locked);
+  dif_flash_ctrl_device_info_t info = dif_flash_ctrl_get_device_info();
+  const uint32_t info_pages[] = {
+      info.info0_pages,
+      info.info1_pages,
+      info.info2_pages,
+  };
+  for (uint32_t bank = 0; bank < info.num_banks; ++bank) {
+    for (uint32_t part = 0; part < ARRAYSIZE(info_pages); ++part) {
+      for (uint32_t page = 0; page < info_pages[part]; ++page) {
+        dif_flash_ctrl_info_region_t region = {
+            .bank = bank,
+            .partition_id = part,
+            .page = page,
+        };
+        bool locked;
+        dif_flash_ctrl_region_properties_t p;
+        TRY(dif_flash_ctrl_get_info_region_properties(f, region, &p));
+        TRY(dif_flash_ctrl_info_region_is_locked(f, region, &locked));
+        flash_ctrl_testutils_info_region_print(region, &p, locked);
+      }
     }
   }
   return OK_STATUS();

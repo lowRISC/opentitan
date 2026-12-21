@@ -787,16 +787,42 @@ INSTANTIATE_TEST_SUITE_P(AllCases, FlashCtrlCfgSetTest,
                              }));
 
 TEST_F(FlashCtrlTest, CreatorInfoLockdown) {
-  std::array<const flash_ctrl_info_page_t *, 7> no_owner_access = {
-      &kFlashCtrlInfoPageFactoryId,        &kFlashCtrlInfoPageCreatorSecret,
-      &kFlashCtrlInfoPageOwnerSecret,      &kFlashCtrlInfoPageWaferAuthSecret,
-      &kFlashCtrlInfoPageBootData0,        &kFlashCtrlInfoPageBootData1,
-      &kFlashCtrlInfoPageCreatorReserved0,
+  struct LockdownOffsets {
+    uint32_t cfg_offset;
+    uint32_t cfg_wen_offset;
   };
-  for (auto page : no_owner_access) {
+  auto offsets_of = [](const flash_ctrl_info_page_t *page) -> LockdownOffsets {
     auto info_page = InfoPages().at(page);
-    EXPECT_SEC_WRITE32(base_ + info_page.cfg_offset, 0);
-    EXPECT_SEC_WRITE32(base_ + info_page.cfg_wen_offset, 0);
+    return {info_page.cfg_offset, info_page.cfg_wen_offset};
+  };
+  std::array<LockdownOffsets, 13> no_owner_access = {
+      // Bank 0 info partition type 0.
+      offsets_of(&kFlashCtrlInfoPageFactoryId),
+      offsets_of(&kFlashCtrlInfoPageCreatorSecret),
+      offsets_of(&kFlashCtrlInfoPageOwnerSecret),
+      offsets_of(&kFlashCtrlInfoPageWaferAuthSecret),
+      // Bank 0 info partition type 1 and type 2.
+      {FLASH_CTRL_BANK0_INFO1_PAGE_CFG_REG_OFFSET,
+       FLASH_CTRL_BANK0_INFO1_REGWEN_REG_OFFSET},
+      {FLASH_CTRL_BANK0_INFO2_PAGE_CFG_0_REG_OFFSET,
+       FLASH_CTRL_BANK0_INFO2_REGWEN_0_REG_OFFSET},
+      {FLASH_CTRL_BANK0_INFO2_PAGE_CFG_1_REG_OFFSET,
+       FLASH_CTRL_BANK0_INFO2_REGWEN_1_REG_OFFSET},
+      // Bank 1 info partition type 0.
+      offsets_of(&kFlashCtrlInfoPageBootData0),
+      offsets_of(&kFlashCtrlInfoPageBootData1),
+      offsets_of(&kFlashCtrlInfoPageCreatorReserved0),
+      // Bank 1 info partition type 1 and type 2.
+      {FLASH_CTRL_BANK1_INFO1_PAGE_CFG_REG_OFFSET,
+       FLASH_CTRL_BANK1_INFO1_REGWEN_REG_OFFSET},
+      {FLASH_CTRL_BANK1_INFO2_PAGE_CFG_0_REG_OFFSET,
+       FLASH_CTRL_BANK1_INFO2_REGWEN_0_REG_OFFSET},
+      {FLASH_CTRL_BANK1_INFO2_PAGE_CFG_1_REG_OFFSET,
+       FLASH_CTRL_BANK1_INFO2_REGWEN_1_REG_OFFSET},
+  };
+  for (const auto &entry : no_owner_access) {
+    EXPECT_SEC_WRITE32(base_ + entry.cfg_offset, 0);
+    EXPECT_SEC_WRITE32(base_ + entry.cfg_wen_offset, 0);
   }
 
   flash_ctrl_creator_info_pages_lockdown();
