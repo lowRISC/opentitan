@@ -88,4 +88,8 @@ gen_and_check_clean "MUBI package" util/design/gen-mubi.py || bad=1
 
 gen_and_check_clean "HW block summary" util/gen_doc_hw_summary_table.py || bad=1
 
+gen_and_check_clean \
+    "AST configuration map header" \
+    util/design/gen-ast-trim.py || bad=1
+
 exit $bad

@@ -2,11 +2,15 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "hw/top_earlgrey/ip/ast/data/ast_trim.h"
 #include "sw/device/lib/base/abs_mmio.h"
+#include "sw/device/lib/base/bitfield.h"
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/dif/dif_flash_ctrl.h"
 #include "sw/device/lib/dif/dif_pinmux.h"
 #include "sw/device/lib/dif/dif_uart.h"
+#include "sw/device/lib/runtime/ibex.h"
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/runtime/print.h"
 #include "sw/device/lib/testing/flash_ctrl_testutils.h"
@@ -18,19 +22,115 @@
 // In normal operation, AST writes should go directly to the AST
 // peripheral.  The DIF variables should be only visible to this
 // source unit.
+#define ast_read(addr) abs_mmio_read32(addr)
 #define ast_write(addr, data) abs_mmio_write32(addr, data)
 static dif_flash_ctrl_state_t flash_state;
 static dif_pinmux_t pinmux;
 static dif_uart_t uart0;
 #else
-// If we're running a unit test, we want to supply an AST writing function
-// and make the DIFs externally visible so the test program can verify
-// the written values and examine/modify the flash.
+// If we're running a unit test, we want to supply AST reading and writing
+// functions and make the DIFs externally visible so the test program can
+// verify the written values and examine/modify the flash.
+extern uint32_t ast_read(uint32_t addr);
 extern void ast_write(uint32_t addr, uint32_t data);
 dif_flash_ctrl_state_t flash_state;
 dif_pinmux_t pinmux;
 dif_uart_t uart0;
 #endif
+
+// Tops that split the AST into several bus windows name the register window
+// TOP_EARLGREY_AST_CORE_BASE_ADDR; tops with a single window name it
+// TOP_EARLGREY_AST_BASE_ADDR.
+#ifndef TOP_EARLGREY_AST_CORE_BASE_ADDR
+#define TOP_EARLGREY_AST_CORE_BASE_ADDR TOP_EARLGREY_AST_BASE_ADDR
+#endif
+
+static_assert(AST_TRIM_MAX_OTP_WORD <
+                  kFlashInfoAstCalibrationDataSizeIn32BitWords,
+              "The AST configuration map must fit in the calibration data");
+
+// AST configuration map of this top (ast_trim.h), the one the ROM uses.
+static const uint32_t kAstTrimFields[] = {AST_TRIM_FIELDS};
+static const uint32_t kAstTrimPhases[] = {AST_TRIM_PHASES};
+
+static_assert(ARRAYSIZE(kAstTrimFields) == AST_TRIM_FIELD_COUNT,
+              "AST_TRIM_FIELD_COUNT must match AST_TRIM_FIELDS");
+static_assert(ARRAYSIZE(kAstTrimPhases) == AST_TRIM_PHASE_COUNT,
+              "AST_TRIM_PHASE_COUNT must match AST_TRIM_PHASES");
+
+static void ast_reg_write(uint32_t addr, uint32_t data) {
+  LOG_INFO("\tAddress = 0x%08x, Data = 0x%08x", addr, data);
+  ast_write(addr, data);
+}
+
+/**
+ * Writes the AST calibration data to the AST registers, field by field.
+ *
+ * The data has the layout of CREATOR_SW_CFG_AST_CFG, which the configuration
+ * map describes (ast_trim.h); it is not an image of the AST registers. Each
+ * field whose group is set in the group valid word is merged into its
+ * register, the fields of one register in a phase with a single write, and
+ * each phase in which a field is written is followed by its wait.
+ *
+ * Only the phases from AST_TRIM_MANUF_FIRST_PHASE on are written: the earlier
+ * ones configure the entropy source, which sram_start.S has already enabled.
+ * Those phases, the jittery clock, the generic patch entries, the sensor
+ * sequences and REGAL are left to the ROM, which applies them from OTP on the
+ * next boot.
+ *
+ * @param cfg AST calibration data.
+ */
+static void ast_trim_fields_write(const uint32_t *cfg) {
+  uint32_t valid = cfg[AST_TRIM_GROUP_VALID_WORD];
+  size_t field = 0;
+#if AST_TRIM_MANUF_FIRST_PHASE > 0
+  field =
+      kAstTrimPhases[AST_TRIM_MANUF_FIRST_PHASE - 1] & AST_TRIM_PHASE_END_MASK;
+#endif
+  for (size_t phase = AST_TRIM_MANUF_FIRST_PHASE; phase < AST_TRIM_PHASE_COUNT;
+       ++phase) {
+    size_t end = kAstTrimPhases[phase] & AST_TRIM_PHASE_END_MASK;
+    uint32_t addr = 0;
+    uint32_t reg = 0;
+    bool pending = false;
+    for (; field < end; ++field) {
+      uint32_t e = kAstTrimFields[field];
+      if (!bitfield_bit32_read(valid, e >> AST_TRIM_FIELD_GROUP_SHIFT)) {
+        continue;
+      }
+      uint32_t field_addr = TOP_EARLGREY_AST_CORE_BASE_ADDR +
+                            (e & AST_TRIM_FIELD_REG_MASK) * sizeof(uint32_t);
+      if (!pending || field_addr != addr) {
+        if (pending) {
+          ast_reg_write(addr, reg);
+        }
+        addr = field_addr;
+        reg = ast_read(addr);
+        pending = true;
+      }
+      uint32_t otp_word =
+          (e >> AST_TRIM_FIELD_OTP_WORD_SHIFT) & AST_TRIM_FIELD_OTP_WORD_MASK;
+      uint32_t src_lsb =
+          (e >> AST_TRIM_FIELD_SRC_LSB_SHIFT) & AST_TRIM_FIELD_BITS_MASK;
+      uint32_t dst_lsb =
+          (e >> AST_TRIM_FIELD_DST_LSB_SHIFT) & AST_TRIM_FIELD_BITS_MASK;
+      uint32_t mask =
+          UINT32_MAX >>
+          (31 - ((e >> AST_TRIM_FIELD_WIDTH_SHIFT) & AST_TRIM_FIELD_BITS_MASK));
+      reg = (reg & ~(mask << dst_lsb)) |
+            (((cfg[otp_word] >> src_lsb) & mask) << dst_lsb);
+    }
+    if (!pending) {
+      // No field of the phase is valid: nothing changed, nothing to wait for.
+      continue;
+    }
+    ast_reg_write(addr, reg);
+    uint64_t start = ibex_mcycle_read();
+    while (ibex_mcycle_read() - start <
+           (kAstTrimPhases[phase] >> AST_TRIM_PHASE_SETTLE_SHIFT)) {
+    }
+  }
+}
 
 static status_t setup_uart(bool enable) {
   if (enable) {
@@ -98,18 +198,11 @@ status_t ast_program_config(bool verbose) {
       &flash_state, kFlashInfoFieldAstCalibrationData, ast_data,
       kFlashInfoAstCalibrationDataSizeIn32BitWords));
 
-  // Program AST CSRs.
-  LOG_INFO("Programming %u AST words",
-           kFlashInfoAstCalibrationDataSizeIn32BitWords);
-  // Don't write the last 3 words of AST config to CSRs on SRAM program boot;
-  // they will get copied to OTP later and written by the ROM on boot.
-  for (size_t i = 0; i < kFlashInfoAstCalibrationDataSizeIn32BitWords - 3;
-       ++i) {
-    uint32_t addr = TOP_EARLGREY_AST_BASE_ADDR + i * sizeof(uint32_t);
-    uint32_t data = ast_data[i];
-    LOG_INFO("\tAddress = 0x%08x, Data = 0x%08x", addr, data);
-    ast_write(addr, data);
-  }
+  // Program AST CSRs. The data is copied to OTP later and applied by the ROM
+  // on every boot.
+  LOG_INFO("Programming the AST fields from phase %u",
+           (uint32_t)AST_TRIM_MANUF_FIRST_PHASE);
+  ast_trim_fields_write(ast_data);
 
   return OK_STATUS();
 }

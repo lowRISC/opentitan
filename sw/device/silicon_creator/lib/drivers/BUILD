@@ -114,19 +114,32 @@ cc_library(
     deps = [
         ":lifecycle",
         ":otp",
+        ":rnd",
         "//hw/ip/otp_ctrl/data:otp_ctrl_c_regs",
         "//hw/top_earlgrey/ip/ast/data:ast_c_regs",
+        "//hw/top_earlgrey/ip/ast/data:ast_trim",
         "//hw/top_earlgrey/ip/sensor_ctrl/data:sensor_ctrl_c_regs",
+        "//hw/top_earlgrey/ip_autogen/clkmgr:clkmgr_c_regs",
         "//hw/top_earlgrey/sw/autogen:top_earlgrey",
         "//sw/device/lib/arch:device",
         "//sw/device/lib/base:abs_mmio",
         "//sw/device/lib/base:bitfield",
         "//sw/device/lib/base:csr",
         "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:multibits",
         "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
     ],
+)
+
+# AST configuration map phases, applied before entropy_src is enabled. Built
+# separately for the ROM, with coverage (//sw/device/silicon_creator/rom), and
+# for the test ROM (//sw/device/lib/testing/test_rom).
+filegroup(
+    name = "ast_trim_phases",
+    srcs = ["ast_trim_phases.S"],
 )
 
 cc_test(
@@ -134,6 +147,8 @@ cc_test(
     srcs = ["ast_unittest.cc"],
     deps = [
         ":ast",
+        ":rnd",
+        "//sw/device/lib/base:macros",
         "//sw/device/silicon_creator/testing:rom_test",
         "@googletest//:gtest_main",
     ],

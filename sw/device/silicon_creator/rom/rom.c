@@ -153,6 +153,29 @@ OT_WARN_UNUSED_RESULT
 static rom_error_t rom_init(void) {
   CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomInit, 1);
   sec_mmio_init();
+
+  // Complete the AST configuration as early as possible, before the clocks,
+  // sensors and flash that depend on it are used (UART, watchdog,
+  // sensor_ctrl, shutdown policy, flash_ctrl). rom_start.S has already
+  // applied the fields of the configuration map. `ast_trim_apply()` compares
+  // them with OTP and fails before the last write if they differ, registers
+  // the trim registers with sec_mmio, which checks them with the other
+  // sec_mmio registers below, and writes REGAL, which sets AST_INIT_DONE that
+  // `ast_check()` below relies on. `otp_read32()` needs `sec_mmio_init()`
+  // first.
+  //
+  // An error is not returned here. Like an AST that is not initialized, it is
+  // handled by `ast_check()` according to the life cycle state: the boot stops
+  // in DEV, PROD and PROD_END, after the UART is set up so that the error is
+  // reported, and continues in TEST and RMA so that the chip can be debugged.
+  // The error is kept, so that it is reported instead of the generic error
+  // of `ast_check()`.
+  rom_error_t ast_trim_error = kErrorOk;
+  if (otp_read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_INIT_EN_OFFSET) ==
+      kMultiBitBool4True) {
+    ast_trim_error = ast_trim_apply();
+  }
+
   uint32_t reset_reasons = rstmgr_reason_get();
   reset_reason_check =
       reset_reasons ^
@@ -225,8 +248,19 @@ static rom_error_t rom_init(void) {
   // Initialize in-memory copy of the ePMP register configuration.
   rom_epmp_state_init(lc_state);
 
-  // Check that AST is in the expected state.
-  HARDENED_RETURN_IF_ERROR(ast_check(lc_state));
+  // Check that AST is in the expected state. `ast_check()` alone decides
+  // whether the boot stops. If it stops and `ast_trim_apply()` failed above,
+  // its error is returned instead, because it names the cause (a field
+  // mismatch or a failed apply sequence) and `ast_check()` only sees that
+  // AST_INIT_DONE is not set or that the final write was not committed.
+  rom_error_t ast_error = ast_check(lc_state);
+  if (launder32(ast_error) != kErrorOk) {
+    if (ast_trim_error != kErrorOk) {
+      return ast_trim_error;
+    }
+    return ast_error;
+  }
+  HARDENED_CHECK_EQ(ast_error, kErrorOk);
 
   // Initialize the retention RAM based on the reset reason and the OTP value.
   // Note: Retention RAM is always reset on PoR regardless of the OTP value.
