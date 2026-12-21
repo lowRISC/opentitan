@@ -1040,7 +1040,10 @@
       uvm_test_seq: chip_sw_lc_walkthrough_testunlocks_vseq
       sw_images: ["//sw/device/tests/sim_dv:lc_walkthrough_testunlocks_test:1:new_rules"]
       en_run_modes: ["sw_test_mode_test_rom"]
-      run_opts: ["+use_otp_image=OtpTypeLcStRaw", "+dest_dec_state=DecLcStTestUnlock7"]
+      // Allow time for all 15 transitions and reboots. The UVM timeout is 5 x sw_test_timeout_ns.
+      run_opts: ["+use_otp_image=OtpTypeLcStRaw", "+dest_dec_state=DecLcStTestUnlock7",
+                 "+sw_test_timeout_ns=30_000_000"]
+      run_timeout_mins: 360
     }
     {
       name: chip_sw_rstmgr_sw_req
