@@ -272,7 +272,7 @@ interface clk_rst_if (
 
   // can be used to override clk/rst pins, e.g. at the beginning of the simulation
   task automatic drive_rst_pin(logic val = 1'b0);
-    o_rst_n = val;
+    o_rst_n <= val;
   endtask
 
   // apply reset with specified scheme
