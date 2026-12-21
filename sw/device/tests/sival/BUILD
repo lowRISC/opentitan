@@ -100,6 +100,7 @@ test_suite(
         "//sw/device/tests:clkmgr_off_otbn_trans_test",
         "//sw/device/tests:clkmgr_off_peri_test",
         "//sw/device/tests:clkmgr_reset_frequency_test",
+        "//sw/device/tests:clkmgr_rstmgr_deep_sleep_test",
         "//sw/device/tests:clkmgr_sleep_frequency_test",
         "//sw/device/tests:csrng_edn_concurrency_test",
         "//sw/device/tests:csrng_kat_test",
