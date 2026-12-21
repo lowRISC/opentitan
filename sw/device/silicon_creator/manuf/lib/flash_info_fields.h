@@ -10,7 +10,8 @@
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/dif/dif_flash_ctrl.h"
 
-#include "ast_regs.h"  // Generated.
+#include "ast_regs.h"       // Generated.
+#include "otp_ctrl_regs.h"  // Generated.
 
 typedef struct flash_info_field {
   uint32_t partition;
@@ -57,7 +58,7 @@ enum {
    */
   kFlashInfoFieldAstCalibrationDataStartOffset = 128,
   kFlashInfoAstCalibrationDataSizeInBytes =
-      AST_REGAL_REG_OFFSET + sizeof(uint32_t),
+      OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_SIZE,
   kFlashInfoAstCalibrationDataSizeIn32BitWords =
       kFlashInfoAstCalibrationDataSizeInBytes / sizeof(uint32_t),
 

@@ -14,6 +14,13 @@
 #include "flash_ctrl_regs.h"  // Generated.
 #include "otp_ctrl_regs.h"    // Generated.
 
+static_assert(kFlashInfoAstCalibrationDataSizeInBytes % sizeof(uint32_t) == 0,
+              "The AST calibration data must be a whole number of words");
+static_assert(kFlashInfoFieldAstCalibrationDataStartOffset +
+                      kFlashInfoAstCalibrationDataSizeInBytes <=
+                  kFlashInfoFieldAstCfgVersionStartOffset,
+              "The AST calibration data overlaps the AST config version");
+
 /**
  * Partition 0, page 0 fields.
  */
