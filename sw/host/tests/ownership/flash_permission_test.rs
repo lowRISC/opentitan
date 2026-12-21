@@ -138,6 +138,9 @@ fn flash_info_check(info: &[FlashRegion<'_>], unlocked: bool) -> Result<()> {
         FlashRegion("info", 0, 0, 7, "xx-xx-xx-xx-xx-xx", "UN"), // owner reserved
         FlashRegion("info", 0, 0, 8, "xx-xx-xx-xx-xx-xx", "UN"), // owner reserved
         FlashRegion("info", 0, 0, 9, "RD-xx-xx-SC-EC-xx", "LK"), // factory certs
+        FlashRegion("info", 0, 1, 0, "uu-uu-uu-uu-uu-uu", "LK"), // bank 0 info1 page 0
+        FlashRegion("info", 0, 2, 0, "uu-uu-uu-uu-uu-uu", "LK"), // bank 0 info2 page 0
+        FlashRegion("info", 0, 2, 1, "uu-uu-uu-uu-uu-uu", "LK"), // bank 0 info2 page 1
         FlashRegion("info", 1, 0, 0, "uu-uu-uu-uu-uu-uu", "LK"), // boot data 0
         FlashRegion("info", 1, 0, 1, "uu-uu-uu-uu-uu-uu", "LK"), // boot data 1
         FlashRegion("info", 1, 0, 2, "RD-xx-xx-SC-EC-xx", "LK"), // owner config 0
@@ -161,6 +164,9 @@ fn flash_info_check(info: &[FlashRegion<'_>], unlocked: bool) -> Result<()> {
         FlashRegion("info", 1, 0, 7, "xx-xx-xx-xx-xx-xx", "UN"), // owner reserved
         FlashRegion("info", 1, 0, 8, "xx-xx-xx-xx-xx-xx", "UN"), // owner reserved
         FlashRegion("info", 1, 0, 9, "RD-xx-xx-SC-EC-xx", "LK"), // dice certs
+        FlashRegion("info", 1, 1, 0, "uu-uu-uu-uu-uu-uu", "LK"), // bank 1 info1 page 0
+        FlashRegion("info", 1, 2, 0, "uu-uu-uu-uu-uu-uu", "LK"), // bank 1 info2 page 0
+        FlashRegion("info", 1, 2, 1, "uu-uu-uu-uu-uu-uu", "LK"), // bank 1 info2 page 1
     ];
     assert_eq!(info.len(), config.len());
     let mut err = 0;

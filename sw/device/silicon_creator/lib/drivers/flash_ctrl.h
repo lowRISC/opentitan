@@ -174,7 +174,7 @@ enum {
   kFlashCtrlSecMmioCertInfoPageOwnerRestrict = 2,
   kFlashCtrlSecMmioCertInfoPageRoLockdown = 3,
   kFlashCtrlSecMmioCertInfoPagesOwnerRestrict = 5,
-  kFlashCtrlSecMmioCreatorInfoPagesLockdown = 14,
+  kFlashCtrlSecMmioCreatorInfoPagesLockdown = 26,
   kFlashCtrlSecMmioDataDefaultCfgSet = 1,
   kFlashCtrlSecMmioDataDefaultPermsSet = 1,
   kFlashCtrlSecMmioExecSet = 1,
@@ -673,7 +673,8 @@ void flash_ctrl_bank_erase_disable(void);
 void flash_ctrl_exec_set(uint32_t exec_val);
 
 /**
- * Disables all access to silicon creator info pages until next reset.
+ * Disables all access to silicon creator info pages (as well as all info
+ * partition type 1 and type 2 pages in both banks) until next reset.
  *
  * This function must be called in ROM_EXT before handing over execution to the
  * first owner boot stage.

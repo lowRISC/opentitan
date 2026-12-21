@@ -666,22 +666,57 @@ void flash_ctrl_bank_erase_disable(void) {
   abs_mmio_write32(kBase + FLASH_CTRL_BANK_CFG_REGWEN_REG_OFFSET, 0);
 }
 
+static_assert(FLASH_CTRL_PARAM_REG_NUM_BANKS == 2,
+              "Unexpected number of flash banks.");
+static_assert(FLASH_CTRL_PARAM_NUM_INFO_TYPES == 3,
+              "Unexpected number of flash info partition types.");
+static_assert(FLASH_CTRL_PARAM_NUM_INFOS1 == 1,
+              "Unexpected number of info type 1 pages per bank.");
+static_assert(FLASH_CTRL_PARAM_NUM_INFOS2 == 2,
+              "Unexpected number of info type 2 pages per bank.");
+
+/**
+ * Constructs a lockdown-only `flash_ctrl_info_page_t` entry for info partition
+ * types 1 and 2, which are intentionally omitted from
+ * `FLASH_CTRL_INFO_PAGES_DEFINE` because its accessors target type 0.
+ */
+#define INFO_PAGE_LOCKDOWN_ENTRY_(regwen_, cfg_) \
+  (&(const flash_ctrl_info_page_t){              \
+      .cfg_wen_addr = kBase + (regwen_),         \
+      .cfg_addr = kBase + (cfg_),                \
+  })
+
 /**
  * Information pages that should be locked by ROM_EXT before handing over
  * execution to the first owner boot stage. See
  * `flash_ctrl_creator_info_pages_lockdown()`.
  */
-static const flash_ctrl_info_page_t *kInfoPagesNoOwnerAccess[] = {
-    // Bank 0
+static const flash_ctrl_info_page_t *const kInfoPagesNoOwnerAccess[] = {
+    // Bank 0 info partition type 0.
     &kFlashCtrlInfoPageFactoryId,
     &kFlashCtrlInfoPageCreatorSecret,
     &kFlashCtrlInfoPageOwnerSecret,
     &kFlashCtrlInfoPageWaferAuthSecret,
-    // Bank 1
+    // Bank 0 info partition type 1 and type 2.
+    INFO_PAGE_LOCKDOWN_ENTRY_(FLASH_CTRL_BANK0_INFO1_REGWEN_REG_OFFSET,
+                              FLASH_CTRL_BANK0_INFO1_PAGE_CFG_REG_OFFSET),
+    INFO_PAGE_LOCKDOWN_ENTRY_(FLASH_CTRL_BANK0_INFO2_REGWEN_0_REG_OFFSET,
+                              FLASH_CTRL_BANK0_INFO2_PAGE_CFG_0_REG_OFFSET),
+    INFO_PAGE_LOCKDOWN_ENTRY_(FLASH_CTRL_BANK0_INFO2_REGWEN_1_REG_OFFSET,
+                              FLASH_CTRL_BANK0_INFO2_PAGE_CFG_1_REG_OFFSET),
+    // Bank 1 info partition type 0.
     &kFlashCtrlInfoPageBootData0,
     &kFlashCtrlInfoPageBootData1,
     &kFlashCtrlInfoPageCreatorReserved0,
+    // Bank 1 info partition type 1 and type 2.
+    INFO_PAGE_LOCKDOWN_ENTRY_(FLASH_CTRL_BANK1_INFO1_REGWEN_REG_OFFSET,
+                              FLASH_CTRL_BANK1_INFO1_PAGE_CFG_REG_OFFSET),
+    INFO_PAGE_LOCKDOWN_ENTRY_(FLASH_CTRL_BANK1_INFO2_REGWEN_0_REG_OFFSET,
+                              FLASH_CTRL_BANK1_INFO2_PAGE_CFG_0_REG_OFFSET),
+    INFO_PAGE_LOCKDOWN_ENTRY_(FLASH_CTRL_BANK1_INFO2_REGWEN_1_REG_OFFSET,
+                              FLASH_CTRL_BANK1_INFO2_PAGE_CFG_1_REG_OFFSET),
 };
+#undef INFO_PAGE_LOCKDOWN_ENTRY_
 
 enum {
   kInfoPagesNoOwnerAccessCount = ARRAYSIZE(kInfoPagesNoOwnerAccess),
