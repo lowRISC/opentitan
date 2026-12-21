@@ -539,7 +539,7 @@ The following is an example for using telnet
 
 ```console
 telnet localhost 4444 // or whatever port that is specificed by the openocd command above
-mdw 0x8000 0x10 // read 16 bytes at address 0x8000
+mdw 0x20000 0x10 // read 16 words (64 bytes) at the start of the ROM (0x20000)
 ```
 
 ### Debug with GDB
