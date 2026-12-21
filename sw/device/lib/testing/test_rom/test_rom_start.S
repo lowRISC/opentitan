@@ -154,13 +154,28 @@ _start:
   li   t1, MULTIBIT_ASM_BOOL4_TRUE
   bne  t0, t1, .L_ast_init_skip
 
-  // Copy the AST configuration from OTP.
+  // Copy the AST configuration from OTP. All but the last word of
+  // CREATOR_SW_CFG_AST_CFG go to the AST registers from offset 0 on. The last
+  // word goes to REGAL, which is written last as it signals that the AST
+  // initialization is done. AST registers between the two keep their reset
+  // values.
+#if AST_REGAL_REG_OFFSET < OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_SIZE - 4
+#error "The AST configuration copy would overwrite REGAL"
+#endif
   li   a0, (TOP_EARLGREY_AST_BASE_ADDR)
-  li   a1, (TOP_EARLGREY_AST_BASE_ADDR + AST_REGAL_REG_OFFSET + 4)
+  li   a1, (TOP_EARLGREY_AST_BASE_ADDR + \
+            OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_SIZE - 4)
   li   a2, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET + \
             OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET)
   call crt_section_copy
+  li   a2, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
+            OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET + \
+            OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET + \
+            OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_SIZE - 4)
+  lw   t0, 0(a2)
+  li   a0, (TOP_EARLGREY_AST_BASE_ADDR)
+  sw   t0, AST_REGAL_REG_OFFSET(a0)
 
   // Wait for AST initialization to complete.
   li   a0, TOP_EARLGREY_SENSOR_CTRL_AON_BASE_ADDR
