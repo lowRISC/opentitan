@@ -54,16 +54,21 @@
                   "//hw/top_earlgrey/data/otp:img_rma:3"]
       run_opts: [
         // The following shell snippet converts the SW images specification to what's
-        // needed as a run time switch to Verilator.
+        // needed as a run time switch to Verilator. dvsim runs it with /bin/sh, so it must
+        // not rely on bash.
         '''{eval_cmd} \
         opts=;  \
-        types=(rom rram otbn otp); \
-        exts=(scr.39.vmem elf elf vmem); \
         images=`echo {sw_images}`; \
         for image in $images; do \
           basename=`echo $image | cut -d: -f 2`;  \
           index=`echo $image | cut -d: -f 3`; \
-          opts="$opts --meminit=${types[$index]},{run_dir}/$basename""_{sw_build_device}.${exts[$index]}"; \
+          case $index in \
+            0) type=rom; ext=scr.39.vmem;; \
+            1) type=rram; ext=elf;; \
+            2) type=otbn; ext=elf;; \
+            3) type=otp; ext=vmem;; \
+          esac; \
+          opts="$opts --meminit=$type,{run_dir}/$basename""_{sw_build_device}.$ext"; \
         done; \
         echo "$opts"''',
       ]
