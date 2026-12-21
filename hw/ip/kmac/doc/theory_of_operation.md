@@ -8,7 +8,7 @@ The above figure shows the KMAC/SHA3 HWIP block diagram.
 The KMAC has register interfaces for SW to configure the module, initiate the hashing process, and acquire the result digest from the STATE memory region.
 It also has a sideload interface to the KeyMgr to get a secret key for KMAC operation.
 The key is always Boolean masked with two shares.
-The IP has N x [application interfaces](#application-interface), which allows other HWIPs to request hashing operations.
+The IP has N x [application interfaces](#application-interfaces), which allows other HWIPs to request hashing operations.
 An application interface can either be static where the hashing operation is predefined at compile-time or it can be dynamic where the application can select the hashing mode at runtime.
 
 Similar to HMAC, the KMAC HWIP also has a message FIFO (MSG_FIFO) whose depth was determined based on criteria such as the register interface width, its latency, and the latency of the hashing algorithm (Keccak).
