@@ -450,7 +450,6 @@ StAppCfg --> StAppMsg: valid config
 
 StAppMsg --> StAppProcess: Last message handshaked && !KMAC
 StAppMsg --> StAppOutLen: Last message handshaked && KMAC
-StErrorKeyNotValid --> StErrorAwaitMsg: if APP
 
 StAppCfg --> StErrorAwaitMsg: invalid config
 StAppOutLen --> StAppProcess: KMAC output length appended
@@ -465,8 +464,9 @@ StAppPushDigest --> StAppFinish: DYN && termination request
 
 StAppFinish --> StIdle: finish rsp sent || STATIC
 
-StErrorKeyNotValid --> StErrorAwaitSw: if SW error
+StErrorKeyNotValid --> StErrorAwaitMsg
 
+StErrorAwaitMsg --> StErrorAwaitSw: error during SW
 StErrorAwaitMsg --> StErrorNotify: last message part received
 StErrorNotify --> StErrorAwaitTermination: DYN && error rsp sent
 StErrorNotify --> StErrorFinish: STATIC && error rsp sent
@@ -475,10 +475,22 @@ StErrorAwaitTermination --> StErrorFinish: termination req
 StErrorFinish --> StIdle: (finish rsp sent || STATIC) && ServiceRejected
 StErrorFinish --> StErrorAwaitSw: (finish rsp sent || STATIC) && !ServiceRejected
 
-StErrorAwaitSw --> StErrorAwaitAbsorb: err_processed
+StErrorAwaitSw --> StErrorAwaitAbsorbed: err_processed
 
-StErrorAwaitAbsorb --> StIdle: absorbed
+StErrorAwaitAbsorbed --> StIdle: absorbed
 
+StTerminalError
+
+note right of StErrorKeyNotValid
+    Entered from any state when a key is used but invalid
+    and no app request is outstanding.
+end note
+
+note right of StTerminalError
+    Entered from any StApp* state on a SHA3 engine error,
+    and from any state on a life cycle escalation or an
+    invalid state encoding. StTerminalError is terminal.
+end note
 ```
 
 #### Example operation
