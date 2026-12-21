@@ -77,9 +77,7 @@ static volatile uint32_t last_fault_mcause = 0;
 
 void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info) {
   if (!expect_epmp_fault) {
-    uint32_t mcause = ibex_mcause_read();
-    ottf_generic_fault_print(exc_info, "Unexpected Load/Store Access Fault",
-                             mcause);
+    ottf_generic_fault_print(exc_info, ibex_mcause_read());
     abort();
   }
   last_fault_mcause = ibex_mcause_read();
@@ -88,9 +86,7 @@ void ottf_load_store_fault_handler(ottf_trapframe_t *exc_info) {
 
 void ottf_instr_access_fault_handler(ottf_trapframe_t *exc_info) {
   if (!expect_epmp_fault) {
-    uint32_t mcause = ibex_mcause_read();
-    ottf_generic_fault_print(exc_info, "Unexpected Instruction Access Fault",
-                             mcause);
+    ottf_generic_fault_print(exc_info, ibex_mcause_read());
     abort();
   }
   last_fault_mcause = ibex_mcause_read();
