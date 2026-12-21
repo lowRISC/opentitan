@@ -153,6 +153,13 @@ cc_library(
         "adv_macros.h",
         "macros.h",
     ],
+    deps = select({
+        "//toolchain:isa_cheriot": [
+            ":cheri",
+            "//sw/device/lib/crt_cheriot:crt",
+        ],
+        "//conditions:default": [],
+    }),
 )
 
 cc_library(
