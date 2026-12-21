@@ -17,8 +17,11 @@
  * The assertion below helps prevent inadvertant changes to the struct.
  * Please see the description of log_fields_t in log.h for more details.
  */
+#if !defined(__CHERIOT__)
+/* TODO: DV logging is unsupported on CHERIoT */
 static_assert(sizeof(log_fields_t) == 20,
               "log_fields_t must always be 20 bytes.");
+#endif  // !defined(__CHERIOT__)
 
 /**
  * Converts a severity to a static string.

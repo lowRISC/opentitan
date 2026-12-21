@@ -8,6 +8,9 @@
 #include <stdint.h>
 
 #include "sw/device/lib/base/macros.h"
+#if defined(__CHERIOT__)
+#include "sw/device/lib/base/cheri.h"
+#endif  // defined(__CHERIOT__)
 
 #ifdef OT_PLATFORM_RV32
 #define OT_PREFIX_IF_NOT_RV32(name) name
@@ -190,6 +193,15 @@ int memrcmp(const void *lhs, const void *rhs, size_t len) {
 void *OT_PREFIX_IF_NOT_RV32(memchr)(const void *ptr, int value, size_t len) {
   const unsigned char *ptr8 = (const unsigned char *)ptr;
   const uint8_t value8 = (uint8_t)value;
+
+#if defined(__CHERIOT__)
+  size_t cap_length = cheri_length_get(ptr);
+  size_t cap_offset = cheri_offset_get(ptr);
+  size_t avail = cap_offset > cap_length ? 0 : cap_length - cap_offset;
+  if (len > avail) {
+    len = avail;
+  }
+#endif  // defined(__CHERIOT__)
 
   size_t body_offset, tail_offset;
   compute_alignment(ptr, NULL, len, &body_offset, &tail_offset);

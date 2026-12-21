@@ -231,7 +231,10 @@ cc_library(
     copts = ["-fno-builtin"],
     deps = [
         ":macros",
-    ],
+    ] + select({
+        "//toolchain:isa_cheriot": [":cheri"],
+        "//conditions:default": [],
+    }),
 )
 
 opentitan_test(
