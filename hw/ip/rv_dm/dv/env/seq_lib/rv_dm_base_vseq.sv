@@ -573,7 +573,7 @@ class rv_dm_base_vseq extends cip_base_vseq #(
   // Set sequencers in the child vseq to match the ones used in this virtual sequence
   //
   // This extends a function from cip_base_vseq
-  function void configure_child_vseq(uvm_sequence child_vseq);
+  protected function void configure_child_vseq(uvm_sequence child_vseq);
     rv_dm_base_vseq rv_dm_child_vseq;
 
     super.configure_child_vseq(child_vseq);
