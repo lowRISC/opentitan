@@ -25,14 +25,14 @@ $(bazel cquery @softhsm2//:softhsm2 | grep softhsm2-util) \
 ## Keys
 
 The SoftHSM token contains a few keys needed for testing.
-These were imported with [hsmtool](../../sw/host/hsmtool/README.md), as described below:
+These were imported with [hsmtool](https://github.com/lowRISC/opentitan-signing-infra/tree/main/hsmtool), as described below:
 
 ```sh
 # Run these commands from the root of the OpenTitan repository.
 # The `SOFTHSM2_CONF` configuration file encodes a relative `tokendir`, and so
 # it will complain if hsmtool is being run via Bazel and not from the CWD.
-bazel build //sw/host/hsmtool
-cp $(bazel cquery //sw/host/hsmtool | grep "hsmtool$") hsmtool
+bazel build @opentitan_signing_infra//hsmtool
+cp $(bazel cquery @opentitan_signing_infra//hsmtool | grep "hsmtool$") hsmtool
 bazel build @softhsm2//:softhsm2
 
 export SOFTHSM2_CONF=signing/softhsm/softhsm.conf
