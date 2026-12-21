@@ -101,23 +101,19 @@ class dv_base_env_cfg #(type RAL_T = dv_base_reg_block) extends uvm_object;
   // Constrain frequencies of the various clocks.
   extern constraint clk_freq_mhz_c;
 
-  `uvm_object_param_utils_begin(dv_base_env_cfg #(RAL_T))
-    `uvm_field_int              (is_active,       UVM_DEFAULT)
-    `uvm_field_int              (en_scb,          UVM_DEFAULT)
-    `uvm_field_int              (en_scb_mem_chk,  UVM_DEFAULT)
-    `uvm_field_int              (en_cov,          UVM_DEFAULT)
-    `uvm_field_int              (en_dv_cdc,       UVM_DEFAULT)
-    `uvm_field_int              (smoke_test,      UVM_DEFAULT)
-    `uvm_field_int              (zero_delays,     UVM_DEFAULT)
-    `uvm_field_aa_int_string    (ral_model_names, UVM_DEFAULT)
-    `uvm_field_aa_object_string (ral_models,      UVM_DEFAULT)
-    `uvm_field_aa_int_string    (clk_freqs_mhz,   UVM_DEFAULT)
-  `uvm_object_utils_end
+  `uvm_object_param_utils(dv_base_env_cfg #(RAL_T))
 
   extern function new (string name="");
 
   extern function void pre_randomize();
   extern function void post_randomize();
+
+  extern virtual function void do_record(uvm_recorder recorder);
+  extern virtual function void do_copy(uvm_object rhs);
+  extern virtual function bit do_compare(uvm_object rhs, uvm_comparer comparer);
+  extern virtual function void do_pack(uvm_packer packer);
+  extern virtual function void do_unpack(uvm_packer packer);
+  extern virtual function void do_print(uvm_printer printer);
 
   // Configure whether this env_cfg is active
   //
@@ -206,6 +202,71 @@ function void dv_base_env_cfg::post_randomize();
     `DV_CHECK_FATAL(clk_freqs_mhz.exists(ral_type_name))
     clk_freqs_mhz[ral_type_name] = clk_freq_mhz;
   end
+endfunction
+
+function void dv_base_env_cfg::do_record(uvm_recorder recorder);
+  `uvm_fatal("not_supported", "do_record not implemented for dv_base_env_cfg.")
+endfunction
+
+function void dv_base_env_cfg::do_copy(uvm_object rhs);
+  `uvm_fatal("not_supported", "do_copy not implemented for dv_base_env_cfg.")
+endfunction
+
+function bit dv_base_env_cfg::do_compare(uvm_object rhs, uvm_comparer comparer);
+  `uvm_fatal("not_supported", "do_compare not implemented for dv_base_env_cfg.")
+  return 0;
+endfunction
+
+function void dv_base_env_cfg::do_pack(uvm_packer packer);
+  `uvm_fatal("not_supported", "do_pack not implemented for dv_base_env_cfg.")
+endfunction
+
+function void dv_base_env_cfg::do_unpack(uvm_packer packer);
+  `uvm_fatal("not_supported", "do_unpack not implemented for dv_base_env_cfg.")
+endfunction
+
+function void dv_base_env_cfg::do_print(uvm_printer printer);
+  int unsigned num_printed = 0;
+
+  super.do_print(printer);
+
+  printer.print_field_int("is_active", is_active, 1);
+  printer.print_field_int("en_scb", en_scb, 1);
+  printer.print_field_int("en_scb_mem_chk", en_scb_mem_chk, 1);
+  printer.print_field_int("en_cov", en_cov, 1);
+  printer.print_field_int("en_dv_cdc", en_dv_cdc, 1);
+  printer.print_field_int("under_reset", under_reset, 1);
+  printer.print_field_int("is_initialized", is_initialized, 1);
+  printer.print_field_int("smoke_test", smoke_test, 1);
+  printer.print_field_int("zero_delays", zero_delays, 1);
+  printer.print_string("ral_type_name", ral_type_name);
+
+  printer.print_array_header("ral_model_names", ral_model_names.size());
+  foreach (ral_model_names[name]) begin
+    printer.print_string($sformatf("[%0d]", num_printed), name);
+    num_printed++;
+  end
+  printer.print_array_footer(ral_model_names.size());
+
+  printer.print_array_header("ral_models", ral_models.size());
+  foreach (ral_models[name]) begin
+    printer.print_object($sformatf("[%0s]", name), ral_models[name]);
+  end
+  printer.print_array_footer(ral_models.size());
+
+  printer.print_array_header("clk_freqs_mhz", clk_freqs_mhz.size());
+  foreach (clk_freqs_mhz[name]) begin
+    printer.print_field_int($sformatf("[%0s]", name), clk_freqs_mhz[name], 32, UVM_DEC);
+  end
+  printer.print_array_footer(clk_freqs_mhz.size());
+
+  // Only print out ral under UVM_FULL (because a handle to it is also stored in ral_models, which
+  // was already printed)
+  if (uvm_report_enabled(UVM_FULL, UVM_INFO, "config")) begin
+    printer.print_object("ral", ral);
+  end
+
+  printer.print_field_int("clk_freq_mhz", clk_freq_mhz, 32, UVM_DEC);
 endfunction
 
 function void dv_base_env_cfg::set_is_active(bit active);
