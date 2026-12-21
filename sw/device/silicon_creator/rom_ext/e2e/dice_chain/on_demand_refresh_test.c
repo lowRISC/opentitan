@@ -106,6 +106,12 @@ static status_t test_on_demand_refresh(void) {
   }
   LOG_INFO("Handover CRC32 verified successfully: 0x%08x", calculated_crc);
 
+#ifdef TEST_EXPECTED_UDS_PUB_LEN
+  TRY_CHECK(res->mldsa_uds_pub_len == TEST_EXPECTED_UDS_PUB_LEN,
+            "Unexpected UDS public key len: got %u, expected %u",
+            res->mldsa_uds_pub_len, TEST_EXPECTED_UDS_PUB_LEN);
+#endif
+
   uint64_t cdi0_id = read_64(res->mldsa_cdi0_id);
   uint64_t cdi1_id = read_64(res->mldsa_cdi1_id);
 
