@@ -10,7 +10,7 @@ class csrng_alert_test extends csrng_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb                          = 0;
+    cfg.set_en_scb_model(0);
     cfg.sw_app_enable_pct               = 100;
     cfg.use_invalid_mubi                = 1;
   endfunction

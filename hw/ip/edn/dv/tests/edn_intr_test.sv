@@ -10,8 +10,8 @@ class edn_intr_test extends edn_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb            = 0;
-    cfg.use_invalid_mubi  = 0;
+    cfg.set_en_scb_model(0);
+    cfg.use_invalid_mubi = 0;
 
     `DV_CHECK_RANDOMIZE_FATAL(cfg)
     `uvm_info(`gfn, $sformatf("%s", cfg.convert2string()), UVM_LOW)

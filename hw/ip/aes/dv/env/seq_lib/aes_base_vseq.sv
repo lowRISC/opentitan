@@ -1641,7 +1641,7 @@ class aes_base_vseq extends cip_base_vseq #(
 
   virtual task post_body();
 
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       // AES indicates when it's done with processing individual blocks but not when it's done
       // with processing an entire message. To detect the end of a message, the DV environment
       // does the following:

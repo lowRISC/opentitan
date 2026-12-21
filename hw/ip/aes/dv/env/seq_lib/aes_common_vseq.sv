@@ -14,7 +14,7 @@ class aes_common_vseq extends aes_base_vseq;
   virtual task pre_start();
     do_aes_init = 1'b0;
     super.pre_start();
-    cfg.en_scb = 0;
+    cfg.set_en_scb_model(0);
   endtask
 
   virtual task csr_wr_for_shadow_reg_predict(dv_base_reg    csr,

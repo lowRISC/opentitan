@@ -398,7 +398,7 @@ virtual task read_check_shadow_reg_status(string msg_id);
 
     // If status_field is RC then reading it will have caused it to become zero again. You might
     // expect the scoreboard to predict it appropriately, but the shadow_reg_errors sequence gets
-    // run with en_scb=0 (from a plusarg). Update the prediction manually.
+    // run with scoreboard checks disabled (an +en_scb=0 plusarg). Update the prediction manually.
     if (status_field.get_access() == "RC") begin
       if (!status_field.predict(.value(0), .kind(UVM_PREDICT_DIRECT)))
         `uvm_error(`gfn,

@@ -10,7 +10,7 @@ class entropy_src_stress_all_test extends entropy_src_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb                              = 1;
+    cfg.set_en_scb_model(1);
     cfg.dut_cfg.fips_window_size            = 2048;
     cfg.dut_cfg.bypass_window_size          = 384;
     cfg.seed_cnt                            = 1;

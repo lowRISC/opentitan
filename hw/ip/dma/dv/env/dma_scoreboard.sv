@@ -749,7 +749,7 @@ class dma_scoreboard extends cip_base_scoreboard #(
         // Interrupts shall be deasserted by DUT reset, and any predictions no longer apply.
         clear_intr_predictions();
         prev_intr = 'b0;
-      end else if (cfg.en_scb) begin
+      end else if (cfg.get_en_scb_model()) begin
         bit [NUM_MAX_INTERRUPTS-1:0] exp_intr;
         string rsn;
         // Does each interrupt signal match against its expectation?
@@ -861,7 +861,7 @@ class dma_scoreboard extends cip_base_scoreboard #(
   endtask
 
   function void check_phase(uvm_phase phase);
-    if (!cfg.en_scb) return;
+    if (!cfg.get_en_scb_model()) return;
     begin // Check if there are unprocessed source items
       uint size = src_queue.size();
       `DV_CHECK_EQ(size, 0, $sformatf("%0d unhandled source interface transactions",size))

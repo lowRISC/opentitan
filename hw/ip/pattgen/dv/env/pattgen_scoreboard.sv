@@ -82,7 +82,7 @@ function void pattgen_scoreboard::report_phase(uvm_phase phase);
   string str;
   super.report_phase(phase);
   `uvm_info(`gfn, $sformatf("%s", cfg.convert2string()), UVM_DEBUG)
-  if (cfg.en_scb) begin
+  if (cfg.get_en_scb_model()) begin
     str = {$sformatf("\n*** SCOREBOARD CHECK\n")};
     `uvm_info(`gfn, $sformatf("%s", str), UVM_DEBUG)
   end

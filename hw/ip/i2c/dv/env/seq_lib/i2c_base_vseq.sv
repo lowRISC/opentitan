@@ -295,9 +295,9 @@ class i2c_base_vseq extends cip_base_vseq #(
   virtual task pre_start();
     cfg.reset_seq_cfg();
     // sync monitor and scoreboard setting
-    cfg.m_i2c_agent_cfg.en_monitor = cfg.en_scb;
+    cfg.m_i2c_agent_cfg.en_monitor = cfg.get_en_scb_model();
     `uvm_info(`gfn, $sformatf("\n  %s monitor and scoreboard",
-        cfg.en_scb ? "enable" : "disable"), UVM_DEBUG)
+        cfg.get_en_scb_model() ? "enable" : "disable"), UVM_DEBUG)
     num_runs.rand_mode(0);
     num_trans_c.constraint_mode(0);
 
@@ -580,7 +580,7 @@ class i2c_base_vseq extends cip_base_vseq #(
     if (do_print) begin
       string str;
       str = {str, $sformatf("\n  %s, %s, i2c_seq_cfg", msg, get_name())};
-      str = {str, $sformatf("\n    en_scb                %b", cfg.en_scb)};
+      str = {str, $sformatf("\n    m_en_scb_model        %b", cfg.get_en_scb_model())};
       str = {str, $sformatf("\n    en_monitor            %b", cfg.m_i2c_agent_cfg.en_monitor)};
       str = {str, $sformatf("\n    do_apply_reset        %b", do_apply_reset)};
       str = {str, $sformatf("\n    en_rx_overflow        %b", cfg.seq_cfg.en_rx_overflow)};

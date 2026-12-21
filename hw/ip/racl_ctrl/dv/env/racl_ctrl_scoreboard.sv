@@ -177,7 +177,7 @@ task racl_ctrl_scoreboard::run_phase(uvm_phase phase);
   wait(!$isunknown(cfg.clk_rst_vif.rst_n));
   fork
     super.run_phase(phase);
-    if (cfg.en_scb)
+    if (cfg.get_en_scb_model())
       fork
         watch_policies();
         watch_arbitrated_errors();

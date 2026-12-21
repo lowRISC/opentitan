@@ -84,7 +84,7 @@ class lc_ctrl_env extends cip_base_env #(
     virtual_sequencer.esc_wipe_secrets_sequencer_h = m_esc_scrap_state1_agent.sequencer;
     virtual_sequencer.esc_scrap_state_sequencer_h = m_esc_scrap_state0_agent.sequencer;
     virtual_sequencer.jtag_riscv_sequencer_h = m_jtag_riscv_agent.sequencer;
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       m_otp_prog_pull_agent.monitor.analysis_port.connect(scoreboard.otp_prog_fifo.analysis_export);
       m_kmac_app_agent.monitor.m_req_packet_analysis_port.connect(scoreboard.m_kmac_req_imp);
       m_esc_scrap_state1_agent.monitor.m_esc_port.connect(

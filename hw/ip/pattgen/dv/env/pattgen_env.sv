@@ -23,7 +23,7 @@ class pattgen_env extends cip_base_env #(
 
   virtual function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       for (uint i = 0; i < NUM_PATTGEN_CHANNELS; i++) begin
         m_pattgen_agent.monitor.item_port[i].connect(scoreboard.item_fifo[i].analysis_export);
       end

@@ -63,7 +63,7 @@ function void rram_ctrl_env::connect_phase(uvm_phase phase);
   super.connect_phase(phase);
   // See rram_ctrl_scoreboard.sv: the predictor itself lives there, since only the scoreboard has
   // direct cfg/ral access, but only the env has access to the TL agents to connect it up.
-  if (cfg.en_scb) begin
+  if (cfg.get_en_scb_model()) begin
     m_tl_agents[cfg.ral.get_name()].monitor.d_chan_port.connect(
         scoreboard.m_tl_core_reg_predictor_filter.analysis_export);
   end

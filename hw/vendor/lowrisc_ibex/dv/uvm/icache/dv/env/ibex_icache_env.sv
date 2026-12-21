@@ -48,7 +48,7 @@ class ibex_icache_env extends dv_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       core_agent.monitor.analysis_port.connect(scoreboard.core_fifo.analysis_export);
       mem_agent.monitor.analysis_port.connect(scoreboard.mem_fifo.analysis_export);
       core_agent.driver.analysis_port.connect(scoreboard.seed_fifo.analysis_export);

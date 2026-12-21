@@ -10,7 +10,7 @@ class edn_alert_test extends edn_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb            = 0;
+    cfg.set_en_scb_model(0);
     cfg.enable_pct        = 100;
     // This test needs to modify the CTRL register so we want REGWEN to stay enabled.
     cfg.disable_regwen_pct = 0;

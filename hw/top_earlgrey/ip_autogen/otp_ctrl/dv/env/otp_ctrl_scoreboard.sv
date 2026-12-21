@@ -145,10 +145,10 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
   //    clear OTP memory to all zeros, clear all digests and re-calculate secret partitions
   virtual task process_otp_power_up();
     forever begin
-      wait (cfg.en_scb);
+      cfg.wait_en_scb_model(1);
       @(posedge cfg.otp_ctrl_vif.pwr_otp_done_o || cfg.under_reset ||
                 cfg.otp_ctrl_vif.alert_reqs) begin
-        if (!cfg.under_reset && !cfg.otp_ctrl_vif.alert_reqs && cfg.en_scb) begin
+        if (!cfg.under_reset && !cfg.otp_ctrl_vif.alert_reqs && cfg.get_en_scb_model()) begin
           otp_ctrl_part_pkg::otp_hw_cfg0_data_t  exp_hw_cfg0_data;
           otp_ctrl_part_pkg::otp_hw_cfg1_data_t  exp_hw_cfg1_data;
           otp_ctrl_pkg::otp_lc_data_t            exp_lc_data;
@@ -336,7 +336,12 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
   // 2. Internal fatal alert triggered and all partitions are driven to error states.
   virtual task process_lc_esc();
     forever begin
-      wait(cfg.otp_ctrl_vif.alert_reqs == 1 && cfg.en_scb);
+      // Wait until there are alert requests when the scoreboard is enabled (causing both waits to
+      // complete and the "while test" not to repeat the loop)
+      do begin
+        cfg.wait_en_scb_model(1);
+        wait(cfg.otp_ctrl_vif.alert_reqs == 1);
+      end while (!cfg.get_en_scb_model());
 
       if (cfg.otp_ctrl_vif.lc_esc_on == 0) `DV_CHECK_NE(exp_alert, OtpNoAlert)
 
@@ -1382,7 +1387,7 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
     edn_data_q.delete();
 
     // Out of reset: lock dai access until power init is done
-    if (cfg.en_scb) void'(ral.direct_access_regwen.predict(0));
+    if (cfg.get_en_scb_model()) void'(ral.direct_access_regwen.predict(0));
   endfunction
 
   virtual function void check_otp_idle(bit val, int wait_clks = 0);

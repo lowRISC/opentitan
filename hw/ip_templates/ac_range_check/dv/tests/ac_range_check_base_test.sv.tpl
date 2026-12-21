@@ -44,7 +44,7 @@ function void ${module_instance_name}_base_test::build_phase(uvm_phase phase);
 
   if (test_seq_s == "${module_instance_name}_common_vseq" && common_seq_type != "intr_test") begin
     `uvm_info(`gfn, "Disabling scoreboard for common cip tests", UVM_LOW)
-    cfg.en_scb = 0;
+    cfg.set_en_scb_model(0);
   end else if (test_seq_s == "${module_instance_name}_common_vseq" && common_seq_type == "intr_test") begin
     `uvm_info(`gfn, "Running Interrupt Test - Downgrading error in scoreboard check_phase", UVM_LOW)
     cfg.en_scb_err_downgrade = 1;

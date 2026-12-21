@@ -63,7 +63,7 @@ class aes_scoreboard extends cip_base_scoreboard #(
     // know when the alert will happen
     do_alert_check = 0;
     super.run_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       fork
         compare();
         process_sideload_key();
@@ -933,7 +933,7 @@ class aes_scoreboard extends cip_base_scoreboard #(
 
 
   function void check_phase(uvm_phase phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       super.check_phase(phase);
       `DV_EOT_PRINT_MAILBOX_CONTENTS(aes_message_item, msg_fifo)
       `DV_EOT_PRINT_MAILBOX_CONTENTS(aes_seq_item, item_fifo)

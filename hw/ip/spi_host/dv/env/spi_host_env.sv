@@ -34,7 +34,7 @@ class spi_host_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       cfg.m_spi_agent_cfg.enable_plain_sampling = 1;
       m_spi_agent.monitor.plain_sampling_analysis_port.connect(
                                                       scoreboard.plain_data_fifo.analysis_export);

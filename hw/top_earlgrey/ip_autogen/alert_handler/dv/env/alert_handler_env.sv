@@ -51,7 +51,7 @@ class alert_handler_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb_model()) begin
       foreach (alert_host_agent[i]) begin
         alert_host_agent[i].m_alert_port.connect(scoreboard.alert_fifo[i].analysis_export);
       end

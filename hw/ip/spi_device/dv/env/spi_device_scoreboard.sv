@@ -128,7 +128,7 @@ class spi_device_scoreboard extends cip_base_scoreboard #(.CFG_T (spi_device_env
 
   task run_phase(uvm_phase phase);
     super.run_phase(phase);
-    if (cfg.en_scb) fork
+    if (cfg.get_en_scb_model()) fork
       process_upstream_spi_host_fifo();
       process_upstream_spi_device_fifo();
       process_downstream_spi_fifo();

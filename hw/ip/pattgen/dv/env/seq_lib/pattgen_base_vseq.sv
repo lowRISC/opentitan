@@ -118,9 +118,9 @@ class pattgen_base_vseq extends cip_base_vseq #(
 endclass
 
 task pattgen_base_vseq::pre_start();
-  cfg.m_pattgen_agent_cfg.en_monitor = cfg.en_scb;
+  cfg.m_pattgen_agent_cfg.en_monitor = cfg.get_en_scb_model();
   `uvm_info(`gfn, $sformatf("\n--> %s monitor and scoreboard",
-                            cfg.en_scb ? "enable" : "disable"), UVM_DEBUG)
+                            cfg.get_en_scb_model() ? "enable" : "disable"), UVM_DEBUG)
   // env_cfg must be reset after vseq completion
   cfg.seq_cfg.pattgen_min_prediv = 0;
   cfg.seq_cfg.pattgen_min_len    = 0;

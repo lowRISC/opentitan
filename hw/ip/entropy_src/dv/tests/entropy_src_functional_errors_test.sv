@@ -10,7 +10,8 @@ class entropy_src_functional_errors_test extends entropy_src_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb                              = 0;
+    cfg.set_en_scb_model(0);
+
     cfg.dut_cfg.entropy_data_reg_enable_pct = 100;
     cfg.dut_cfg.fw_read_pct                 = 100;
     cfg.dut_cfg.fw_over_pct                 = 0;

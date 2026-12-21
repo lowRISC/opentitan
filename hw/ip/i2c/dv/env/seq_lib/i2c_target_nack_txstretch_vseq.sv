@@ -65,7 +65,7 @@ class i2c_target_nack_txstretch_vseq extends i2c_target_runtime_base_vseq;
     // We currently disable the scoreboard checking for this test as the environment cannot
     // correctly predict the result when mid-txn NACKs are returned by the DUT.
     // This should be fixed by properly modelling this functionality.
-    cfg.en_scb = 1'b0;
+    cfg.set_en_scb_model(0);
   endtask: initialization
 
   virtual task end_of_stim_hook();

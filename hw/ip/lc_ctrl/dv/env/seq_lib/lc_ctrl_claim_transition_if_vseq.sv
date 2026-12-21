@@ -20,7 +20,7 @@ class lc_ctrl_claim_transition_if_vseq extends lc_ctrl_smoke_vseq;
 
   virtual task pre_start();
     super.pre_start();
-    cfg.en_scb = 0;
+    cfg.set_en_scb_model(0);
   endtask
 
   task body();
