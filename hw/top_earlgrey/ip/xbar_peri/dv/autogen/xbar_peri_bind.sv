@@ -170,11 +170,23 @@ module xbar_peri_bind;
     .h2d    (tl_adc_ctrl_aon_o),
     .d2h    (tl_adc_ctrl_aon_i)
   );
-  bind xbar_peri tlul_assert #(.EndpointType("Host")) tlul_assert_device_ast (
+  bind xbar_peri tlul_assert #(.EndpointType("Host")) tlul_assert_device_ast__core (
     .clk_i  (clk_peri_i),
     .rst_ni (rst_peri_ni),
-    .h2d    (tl_ast_o),
-    .d2h    (tl_ast_i)
+    .h2d    (tl_ast__core_o),
+    .d2h    (tl_ast__core_i)
+  );
+  bind xbar_peri tlul_assert #(.EndpointType("Host")) tlul_assert_device_ast__rt_ds (
+    .clk_i  (clk_peri_i),
+    .rst_ni (rst_peri_ni),
+    .h2d    (tl_ast__rt_ds_o),
+    .d2h    (tl_ast__rt_ds_i)
+  );
+  bind xbar_peri tlul_assert #(.EndpointType("Host")) tlul_assert_device_ast__rt_as (
+    .clk_i  (clk_main_i),
+    .rst_ni (rst_main_ni),
+    .h2d    (tl_ast__rt_as_o),
+    .d2h    (tl_ast__rt_as_i)
   );
 `endif
 endmodule

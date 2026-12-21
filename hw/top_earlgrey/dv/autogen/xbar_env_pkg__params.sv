@@ -154,8 +154,14 @@ tl_device_t xbar_devices[$] = '{
     '{"adc_ctrl_aon", '{
         '{32'h40440000, 32'h4044007f}
     }},
-    '{"ast", '{
+    '{"ast__core", '{
         '{32'h40480000, 32'h404803ff}
+    }},
+    '{"ast__rt_ds", '{
+        '{32'h40481000, 32'h4048103f}
+    }},
+    '{"ast__rt_as", '{
+        '{32'h40482000, 32'h4048207f}
     }}};
 
   // List of Xbar hosts
@@ -192,7 +198,9 @@ tl_host_t xbar_hosts[$] = '{
         "lc_ctrl",
         "sensor_ctrl_aon",
         "alert_handler",
-        "ast",
+        "ast__core",
+        "ast__rt_ds",
+        "ast__rt_as",
         "sram_ctrl_ret_aon__ram",
         "sram_ctrl_ret_aon__regs",
         "aon_timer_aon",
@@ -244,7 +252,9 @@ tl_host_t xbar_hosts[$] = '{
         "lc_ctrl",
         "sensor_ctrl_aon",
         "alert_handler",
-        "ast",
+        "ast__core",
+        "ast__rt_ds",
+        "ast__rt_as",
         "sram_ctrl_ret_aon__ram",
         "sram_ctrl_ret_aon__regs",
         "aon_timer_aon",

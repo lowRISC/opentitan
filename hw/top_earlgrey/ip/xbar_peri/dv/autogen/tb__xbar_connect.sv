@@ -7,11 +7,14 @@
 xbar_peri dut();
 
 `DRIVE_CLK(clk_peri_i)
+`DRIVE_CLK(clk_main_i)
 
 initial force dut.clk_peri_i = clk_peri_i;
+initial force dut.clk_main_i = clk_main_i;
 
 // TODO, all resets tie together
 initial force dut.rst_peri_ni = rst_n;
+initial force dut.rst_main_ni = rst_n;
 
 // Host TileLink interface connections
 `CONNECT_TL_HOST_IF(main, dut, clk_peri_i, rst_n)
@@ -43,4 +46,6 @@ initial force dut.rst_peri_ni = rst_n;
 `CONNECT_TL_DEVICE_IF(aon_timer_aon, dut, clk_peri_i, rst_n)
 `CONNECT_TL_DEVICE_IF(sysrst_ctrl_aon, dut, clk_peri_i, rst_n)
 `CONNECT_TL_DEVICE_IF(adc_ctrl_aon, dut, clk_peri_i, rst_n)
-`CONNECT_TL_DEVICE_IF(ast, dut, clk_peri_i, rst_n)
+`CONNECT_TL_DEVICE_IF(ast__core, dut, clk_peri_i, rst_n)
+`CONNECT_TL_DEVICE_IF(ast__rt_ds, dut, clk_peri_i, rst_n)
+`CONNECT_TL_DEVICE_IF(ast__rt_as, dut, clk_main_i, rst_n)

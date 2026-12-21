@@ -4,9 +4,9 @@
 { name: "peri",
   type: "xbar",
   clock_primary: "clk_peri_i", // Main clock, used in sockets
-  other_clock_list: [] // Secondary clocks used by specific nodes
+  other_clock_list: ["clk_main_i"] // Secondary clocks used by specific nodes
   reset_primary: "rst_peri_ni", // Main reset, used in sockets
-  other_reset_list: [] // Secondary resets used by specific nodes
+  other_reset_list: ["rst_main_ni"] // Secondary resets used by specific nodes
 
   nodes: [
     { name:  "main",
@@ -173,11 +173,24 @@
       reset:     "rst_peri_ni",
       pipeline:  false,
     }
-    { name:      "ast",
+    { name:      "ast.core",
       type:      "device",
       clock:     "clk_peri_i",
       reset:     "rst_peri_ni",
       pipeline:  false,
+    },
+    { name:      "ast.rt_ds",
+      type:      "device",
+      clock:     "clk_peri_i",
+      reset:     "rst_peri_ni",
+      pipeline:  false,
+    },
+    { name:      "ast.rt_as",
+      type:      "device",
+      clock:     "clk_main_i",
+      reset:     "rst_main_ni",
+      req_fifo_pass: false,
+      rsp_fifo_pass: false,
     },
   ],
   connections: {
@@ -186,7 +199,8 @@
       "gpio", "spi_device", "rv_timer",
       "pwrmgr_aon", "rstmgr_aon", "clkmgr_aon", "pinmux_aon",
       "otp_ctrl.core", "otp_ctrl.prim", "lc_ctrl", "sensor_ctrl_aon",
-      "alert_handler", "ast", "sram_ctrl_ret_aon.ram", "sram_ctrl_ret_aon.regs",
+      "alert_handler", "ast.core", "ast.rt_ds", "ast.rt_as",
+      "sram_ctrl_ret_aon.ram", "sram_ctrl_ret_aon.regs",
       "aon_timer_aon", "adc_ctrl_aon", "sysrst_ctrl_aon", "pwm_aon"
     ],
   },

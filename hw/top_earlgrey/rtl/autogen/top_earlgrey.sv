@@ -170,6 +170,10 @@ module top_earlgrey #(
   output logic       es_rng_fips_o,
   output tlul_pkg::tl_h2d_t       ast_tl_req_o,
   input  tlul_pkg::tl_d2h_t       ast_tl_rsp_i,
+  output tlul_pkg::tl_h2d_t       ast_rt_ds_tl_req_o,
+  input  tlul_pkg::tl_d2h_t       ast_rt_ds_tl_rsp_i,
+  output tlul_pkg::tl_h2d_t       ast_rt_as_tl_req_o,
+  input  tlul_pkg::tl_d2h_t       ast_rt_as_tl_rsp_i,
   output pinmux_pkg::dft_strap_test_req_t       dft_strap_test_o,
   input  logic       dft_hold_tap_sel_i,
   output logic       usb_dp_pullup_en_o,
@@ -2949,7 +2953,9 @@ module top_earlgrey #(
   );
   xbar_peri u_xbar_peri (
     .clk_peri_i (clkmgr_aon_clocks.clk_io_div4_infra),
+    .clk_main_i (clkmgr_aon_clocks.clk_main_infra),
     .rst_peri_ni (rstmgr_aon_resets.rst_lc_io_div4_n[rstmgr_pkg::Domain0Sel]),
+    .rst_main_ni (rstmgr_aon_resets.rst_lc_n[rstmgr_pkg::Domain0Sel]),
 
     // port: tl_main
     .tl_main_i(main_tl_peri_req),
@@ -3059,9 +3065,17 @@ module top_earlgrey #(
     .tl_adc_ctrl_aon_o(adc_ctrl_aon_tl_req),
     .tl_adc_ctrl_aon_i(adc_ctrl_aon_tl_rsp),
 
-    // port: tl_ast
-    .tl_ast_o(ast_tl_req_o),
-    .tl_ast_i(ast_tl_rsp_i),
+    // port: tl_ast__core
+    .tl_ast__core_o(ast_tl_req_o),
+    .tl_ast__core_i(ast_tl_rsp_i),
+
+    // port: tl_ast__rt_ds
+    .tl_ast__rt_ds_o(ast_rt_ds_tl_req_o),
+    .tl_ast__rt_ds_i(ast_rt_ds_tl_rsp_i),
+
+    // port: tl_ast__rt_as
+    .tl_ast__rt_as_o(ast_rt_as_tl_req_o),
+    .tl_ast__rt_as_i(ast_rt_as_tl_rsp_i),
 
 
     .scanmode_i

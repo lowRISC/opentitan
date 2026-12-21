@@ -272,14 +272,34 @@ package top_earlgrey_pkg;
   parameter int unsigned TOP_EARLGREY_AON_TIMER_AON_SIZE_BYTES = 32'h40;
 
   /**
-   * Peripheral base address for ast in top earlgrey.
+   * Peripheral base address for core device on ast in top earlgrey.
    */
-  parameter int unsigned TOP_EARLGREY_AST_BASE_ADDR = 32'h40480000;
+  parameter int unsigned TOP_EARLGREY_AST_CORE_BASE_ADDR = 32'h40480000;
 
   /**
-   * Peripheral size in bytes for ast in top earlgrey.
+   * Peripheral size in bytes for core device on ast in top earlgrey.
    */
-  parameter int unsigned TOP_EARLGREY_AST_SIZE_BYTES = 32'h400;
+  parameter int unsigned TOP_EARLGREY_AST_CORE_SIZE_BYTES = 32'h400;
+
+  /**
+   * Peripheral base address for rt_ds device on ast in top earlgrey.
+   */
+  parameter int unsigned TOP_EARLGREY_AST_RT_DS_BASE_ADDR = 32'h40481000;
+
+  /**
+   * Peripheral size in bytes for rt_ds device on ast in top earlgrey.
+   */
+  parameter int unsigned TOP_EARLGREY_AST_RT_DS_SIZE_BYTES = 32'h40;
+
+  /**
+   * Peripheral base address for rt_as device on ast in top earlgrey.
+   */
+  parameter int unsigned TOP_EARLGREY_AST_RT_AS_BASE_ADDR = 32'h40482000;
+
+  /**
+   * Peripheral size in bytes for rt_as device on ast in top earlgrey.
+   */
+  parameter int unsigned TOP_EARLGREY_AST_RT_AS_SIZE_BYTES = 32'h80;
 
   /**
    * Peripheral base address for sensor_ctrl_aon in top earlgrey.
