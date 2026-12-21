@@ -16,6 +16,7 @@ export QEMU_ROM="__rom__"
 export QEMU_OTP="__otp__"
 export QEMU_FLASH="__flash__"
 export QEMU_ICOUNT="__icount__"
+export QEMU_LIBUSB_SHIM="__libusb_shim__"
 
 qemu_start="__qemu_start__"
 qemu_args=( __qemu_args__  )
@@ -68,9 +69,10 @@ chmod +w "$QEMU_SPIFLASH"
 export QEMU_LOG="qemu.log"
 export QEMU_PIDFILE="qemu.pid"
 export QEMU_MONITOR="qemu-monitor"
-export QEMU_GPIO="qemu-gpio.sock"
+export QEMU_PROXY="qemu-proxy.sock"
 export QEMU_RV_DM_JTAG="qemu-jtag.sock"
 export QEMU_LC_JTAG="qemu-jtag-lc-ctrl.sock"
+export QEMU_USB_HOST="qemu-usb.sock"
 
 qemu_pid=""
 
@@ -79,6 +81,7 @@ qemu_pid=""
 cleanup() {
     ret=$?
     set +e
+    unset LD_PRELOAD
 
     if [ -n "$qemu_pid" ] && kill -0 "$qemu_pid" 2>/dev/null; then
         echo "Stopping QEMU: $qemu_pid"
@@ -101,7 +104,7 @@ cleanup() {
     rm -f "$mutable_otp" "$mutable_flash"
 
     # Clean up CharDevs
-    rm -f "$QEMU_MONITOR" "$QEMU_GPIO" "$QEMU_RV_DM_JTAG" "$QEMU_LC_JTAG"
+    rm -f "$QEMU_MONITOR" "$QEMU_PROXY" "$QEMU_RV_DM_JTAG" "$QEMU_LC_JTAG" "$QEMU_USB_HOST"
 
     exit "$ret"
 }
@@ -115,6 +118,11 @@ mkfifo "$QEMU_LOG" && cat "$QEMU_LOG" &
 # are passed via defined environment variables
 "$qemu_start" "${qemu_test_args[@]}" "${qemu_args[@]}"
 qemu_pid=$(cat "$QEMU_PIDFILE")
+
+# Redirect host libusb calls to QEMU's in-process USB host.
+shim_abs="$(realpath "$QEMU_LIBUSB_SHIM")"
+export LD_PRELOAD="${shim_abs}${LD_PRELOAD:+:$LD_PRELOAD}"
+export OT_QEMU_USB_SOCK="${QEMU_USB_HOST}"
 
 # Start the test harness to interact with QEMU
 echo "Invoking test: ${test_harness} ${args[*]} ${harness_test_args[*]} ${test_cmd[*]}"

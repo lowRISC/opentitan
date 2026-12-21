@@ -243,6 +243,7 @@ def _sim_qemu(ctx):
         transform = _transform,
         qemu = ctx.executable.qemu,
         qemu_start = ctx.executable._qemu_start,
+        libusb_shim = ctx.file.libusb_shim,
         cfggen = ctx.attr.cfggen,
         otptool = ctx.attr.otptool,
         flashgen = ctx.attr.flashgen,
@@ -266,6 +267,11 @@ sim_qemu = rule(
             cfg = "exec",
             allow_files = True,
             default = Label("//third_party/qemu:qemu-system-riscv32"),
+        ),
+        "libusb_shim": attr.label(
+            cfg = "exec",
+            allow_single_file = True,
+            default = Label("//third_party/qemu:libot_libusb_shim"),
         ),
         "cfggen": attr.label(
             executable = True,
@@ -373,7 +379,7 @@ def _test_dispatch(ctx, exec_env, firmware):
         param["firmware"] = image.short_path
         action_param["firmware"] = image.path
 
-    data_files += [exec_env.qemu, exec_env.qemu_start]
+    data_files += [exec_env.qemu, exec_env.qemu_start, exec_env.libusb_shim]
 
     # Add arguments to pass directly to QEMU.
     test_script_fmt = {}
@@ -470,6 +476,7 @@ def _test_dispatch(ctx, exec_env, firmware):
         "args": args,
         "config": qemu_cfg.short_path,
         "icount": param["icount"],
+        "libusb_shim": exec_env.libusb_shim.short_path,
         "qemu_args": qemu_args,
         "qemu_bin": exec_env.qemu.short_path,
         "qemu_start": exec_env.qemu_start.short_path,
