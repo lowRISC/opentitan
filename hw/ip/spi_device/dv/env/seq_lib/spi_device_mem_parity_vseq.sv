@@ -33,7 +33,7 @@ class spi_device_mem_parity_vseq extends spi_device_common_vseq;
 
     // Disable comparisons with the mirror values, since the egress area is
     // write-only, and the ingress area is read-only.
-    cfg.en_scb_mem_chk = 0;
+    cfg.set_en_scb_mem_chk(0);
 
     repeat (100) begin
       // Write to the egress buffer to get the word with correct parity bits.

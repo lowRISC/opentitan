@@ -18,7 +18,7 @@ class chip_sw_base_vseq extends chip_base_vseq;
     super.pre_start();
     set_and_release_sw_strap_nonblocking();
     // Disable mem checks in scoreboard - it does not factor in memory scrambling.
-    cfg.en_scb_mem_chk = 1'b0;
+    cfg.set_en_scb_mem_chk(0);
   endtask
 
   // Drive sw_strap pins only when the ROM / test ROM code is active
