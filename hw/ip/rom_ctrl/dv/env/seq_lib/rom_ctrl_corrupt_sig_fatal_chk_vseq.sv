@@ -433,7 +433,7 @@ task rom_ctrl_corrupt_sig_fatal_chk_vseq::corrupt_rom_address();
   read_word(tgt_addr, rdata_tgt, 1'b1);
 
   $assertoff(0, "tb.dut.BusRomIndicesMatch_A");
-  cfg.en_scb_tl_err_chk = 0;
+  cfg.set_en_scb_tl_err_chk(0);
   cfg.scoreboard.disable_rom_acc_chk = 1;
 
   fork
@@ -443,6 +443,6 @@ task rom_ctrl_corrupt_sig_fatal_chk_vseq::corrupt_rom_address();
 
   if (corr_data inside {rdata, rdata_tgt}) `uvm_error(`gfn, "Corrupted data matches data in rom")
 
-  cfg.en_scb_tl_err_chk = 1;
+  cfg.set_en_scb_tl_err_chk(1);
   cfg.scoreboard.disable_rom_acc_chk = 0;
 endtask

@@ -38,7 +38,7 @@ class otbn_illegal_mem_acc_vseq extends otbn_single_vseq;
     mem = is_imem ? ral.imem : ral.dmem;
     wait (cfg.model_agent_cfg.vif.status == otbn_pkg::StatusBusyExecute);
     offset = $urandom_range(0, mem.get_n_bytes() - 1);
-    cfg.en_scb_tl_err_chk = 0;
+    cfg.set_en_scb_tl_err_chk(0);
     fork
       begin
         string tl_dmem_req_path = "tb.dut.dmem_req_bus";
@@ -76,7 +76,7 @@ class otbn_illegal_mem_acc_vseq extends otbn_single_vseq;
       end
     join
     reset_if_locked();
-    cfg.en_scb_tl_err_chk = 1;
+    cfg.set_en_scb_tl_err_chk(1);
   endtask
 
 endclass : otbn_illegal_mem_acc_vseq

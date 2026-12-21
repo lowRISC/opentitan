@@ -10,7 +10,10 @@ class cip_base_env_cfg #(type RAL_T = dv_base_reg_block) extends dv_base_env_cfg
 
   // True if the scoreboard should check TL transactions for integrity. A transaction that fails its
   // integrity check is expected to be ignored (although it may cause an alert).
-  bit en_scb_tl_err_chk = 1;
+  //
+  // This is a protected variable to allow higher level cfg objects to update child cfgs. Set/get
+  // value with set_en_scb_tl_err_chk() and get_en_scb_tl_err_chk().
+  protected bit en_scb_tl_err_chk = 1;
 
   // True if the common sequences (TL errors, memory partial access) may abandon a request that has
   // not been accepted (drop a_valid before a_ready). Turn this off when the host being modelled
@@ -290,6 +293,18 @@ class cip_base_env_cfg #(type RAL_T = dv_base_reg_block) extends dv_base_env_cfg
     end
 
     if (jtag_riscv_map != null) ral.set_base_addr(ral.default_map.get_base_addr(), jtag_riscv_map);
+  endfunction
+
+  // Return whether the scoreboard should check TL transactions for integrity.
+  function bit get_en_scb_tl_err_chk();
+    return en_scb_tl_err_chk;
+  endfunction
+
+  // Set whether the scoreboard should check TL transactions for integrity.
+  //
+  // This is a function to allow higher-level cfg objects to update children.
+  virtual function void set_en_scb_tl_err_chk(bit value);
+    en_scb_tl_err_chk = value;
   endfunction
 
   protected virtual function void post_build_ral_settings(dv_base_reg_block ral);

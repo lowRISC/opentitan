@@ -23,8 +23,13 @@ class cip_base_test #(type CFG_T = cip_base_env_cfg,
   endfunction
 
   function void build_phase(uvm_phase phase);
+    bit plusarg_value;
+
     super.build_phase(phase);
-    void'($value$plusargs("en_scb_tl_err_chk=%0b", cfg.en_scb_tl_err_chk));
+
+    if ($value$plusargs("en_scb_tl_err_chk=%0b", plusarg_value)) begin
+      cfg.set_en_scb_tl_err_chk(plusarg_value);
+    end
   endfunction
 
   virtual task run_phase(uvm_phase phase);
