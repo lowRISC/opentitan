@@ -75,7 +75,7 @@ class i2c_host_mode_toggle_vseq extends i2c_base_vseq;
     repeat (wait_cycles) @(posedge cfg.m_i2c_agent_cfg.vif.scl_io);
 
     // Disable scoreboard
-    cfg.en_scb = 0;
+    cfg.set_en_scb(0);
     begin
 
       // Disable the host mode module now.
@@ -104,7 +104,7 @@ class i2c_host_mode_toggle_vseq extends i2c_base_vseq;
 
     end
     // Re-enable scoreboard
-    cfg.en_scb = 1;
+    cfg.set_en_scb(1);
 
     // Re-enable host mode
     `uvm_info(`gfn, "Re-enabling the Controller-Module now.", UVM_LOW)

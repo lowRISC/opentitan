@@ -15,7 +15,8 @@ class aes_ghash_fi_test extends aes_base_test;
 
   function void configure_env();
     super.configure_env();
-    cfg.en_scb                   = 0;
+    cfg.set_en_scb(0);
+
     cfg.error_types              = 4'b1110; // inject errors in regs and fsm errors
     cfg.num_messages_min         = 3;
     cfg.num_messages_max         = 6;

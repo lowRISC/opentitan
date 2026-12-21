@@ -130,9 +130,9 @@ class spi_host_base_vseq extends cip_base_vseq #(
 
   virtual task pre_start();
     // sync monitor and scoreboard setting
-    cfg.m_spi_agent_cfg.en_monitor_checks = cfg.en_scb;
+    cfg.m_spi_agent_cfg.en_monitor_checks = cfg.get_en_scb();
     `uvm_info(`gfn, $sformatf("\n  base_vseq, %s monitor and scoreboard",
-                              cfg.en_scb ? "enable" : "disable"), UVM_DEBUG)
+                              cfg.get_en_scb() ? "enable" : "disable"), UVM_DEBUG)
     num_runs.rand_mode(0);
     num_trans_c.constraint_mode(0);
     transaction = spi_transaction_item::type_id::create("transaction");

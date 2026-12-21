@@ -102,7 +102,7 @@ class usbdev_scoreboard extends cip_base_scoreboard #(
 
   task run_phase(uvm_phase phase);
     super.run_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       fork
         process_usb20_req();
         process_usb20_rsp();

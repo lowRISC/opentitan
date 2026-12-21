@@ -10,7 +10,7 @@ class entropy_src_fw_ov_contiguous_test extends entropy_src_base_test;
   function void configure_env();
     super.configure_env();
 
-    cfg.en_scb                              = 1;
+    cfg.set_en_scb(1);
 
     cfg.dut_cfg.ht_threshold_oneway_pct     = 10;
     cfg.dut_cfg.ht_threshold_scope_pct      = 50;

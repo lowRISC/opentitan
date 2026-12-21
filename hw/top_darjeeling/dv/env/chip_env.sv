@@ -133,7 +133,7 @@ class chip_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       m_jtag_riscv_agent.monitor.analysis_port.connect(scoreboard.jtag_fifo.analysis_export);
     end
     foreach (m_uart_agents[i]) begin

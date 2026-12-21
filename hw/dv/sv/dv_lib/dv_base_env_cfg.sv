@@ -12,7 +12,10 @@ class dv_base_env_cfg #(type RAL_T = dv_base_reg_block) extends uvm_object;
 
   // True if the scoreboard should be enabled. If it is false, the scoreboard still runs, but should
   // ignore its checks.
-  bit en_scb = 1;
+  //
+  // This is a protected variable to allow higher level cfg objects to update child cfgs. Set/get
+  // value with set_en_scb() and get_en_scb().
+  protected bit en_scb = 1;
 
   // True if the scoreboard should check memory read transactions and predict memory updates from
   // write transactions.
@@ -120,6 +123,16 @@ class dv_base_env_cfg #(type RAL_T = dv_base_reg_block) extends uvm_object;
   // Use this, rather than directly setting is_active, in order that any agents' configurations are
   // also updated.
   extern virtual function void set_is_active(bit active);
+
+  // Get the value of en_scb
+  extern function bit get_en_scb();
+
+  // Wait until en_scb equals exp_value
+  extern task wait_en_scb(bit exp_value);
+
+  // Set the value of en_scb. This is a function to allow higher-level cfg objects to update
+  // children.
+  extern virtual function void set_en_scb(bit value);
 
   // Initialise the object with RAL models and set it up for randomisation
   //
@@ -271,6 +284,18 @@ endfunction
 
 function void dv_base_env_cfg::set_is_active(bit active);
   is_active = active;
+endfunction
+
+function bit dv_base_env_cfg::get_en_scb();
+  return en_scb;
+endfunction
+
+task dv_base_env_cfg::wait_en_scb(bit exp_value);
+  wait(en_scb == exp_value);
+endtask
+
+function void dv_base_env_cfg::set_en_scb(bit value);
+  en_scb = value;
 endfunction
 
 function void dv_base_env_cfg::initialize_ral(int unsigned addr_width,

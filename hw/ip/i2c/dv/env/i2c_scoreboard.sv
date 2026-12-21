@@ -522,7 +522,7 @@ class i2c_scoreboard extends cip_base_scoreboard #(
       cov.sample_i2c_b2b_cg(obs_wr.addr, `gmv(ral.ctrl.enablehost));
     end
 
-    if (!cfg.en_scb) return; // Skip comparison
+    if (!cfg.get_en_scb()) return; // Skip comparison
 
     target_wr_comp(obs_wr, exp_wr);
   endtask: compare_target_write_trans
@@ -561,7 +561,7 @@ class i2c_scoreboard extends cip_base_scoreboard #(
       cov.sample_i2c_b2b_cg(obs_rd.addr, `gmv(ral.ctrl.enablehost));
     end
 
-    if (!cfg.en_scb) return; // Skip comparison
+    if (!cfg.get_en_scb()) return; // Skip comparison
 
     obs_rd.pname = "obs_rd";
     exp_rd.pname = "exp_rd";
@@ -619,7 +619,7 @@ class i2c_scoreboard extends cip_base_scoreboard #(
       sample_fmt_fifo_data(obs);
     end
 
-    if (!cfg.en_scb) return; // Skip comparison
+    if (!cfg.get_en_scb()) return; // Skip comparison
 
     if (!obs.compare(exp)) begin
       `uvm_error(`gfn, $sformatf(
@@ -720,7 +720,7 @@ class i2c_scoreboard extends cip_base_scoreboard #(
 
     `uvm_info(`gfn, $sformatf("report_phase() i2c_env_cfg:\n%s", cfg.convert2string()), UVM_MEDIUM)
 
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       string str = {$sformatf("\nSCOREBOARD REPORT_PHASE\n")};
       `uvm_info(`gfn, $sformatf("%s", str), UVM_MEDIUM)
     end

@@ -59,7 +59,7 @@ class flash_ctrl_env #(
 
   virtual function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       m_tl_agents[cfg.flash_ral_name].monitor.a_chan_port.connect(
           scoreboard.eflash_tl_a_chan_fifo.analysis_export);
       m_tl_agents[cfg.flash_ral_name].monitor.d_chan_port.connect(

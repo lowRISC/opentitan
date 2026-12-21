@@ -169,7 +169,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
         if (current_state != keymgr_dpe_pkg::StWorkDpeReset ||
             current_op_status == keymgr_dpe_pkg::OpWip
         ) begin
-          if (cfg.en_scb) wipe_hw_keys();
+          if (cfg.get_en_scb()) wipe_hw_keys();
         end
 
         wait(cfg.keymgr_dpe_vif.keymgr_dpe_en_sync2 == lc_ctrl_pkg::On);
@@ -186,7 +186,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
       current_internal_key[current_key_slot.src_slot].boot_stage;
 
     // If the scoreboard is disabled, ignore the KMAC request and return immediately.
-    if (!cfg.en_scb) return;
+    if (!cfg.get_en_scb()) return;
 
     op = get_operation();
 
@@ -319,7 +319,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
 
     // If the scoreboard is disabled, ignore the KMAC transaction (containing the response) and
     // return immediately.
-    if (!cfg.en_scb) return;
+    if (!cfg.get_en_scb()) return;
 
     // fault error is preserved until reset
     if (!is_kmac_rsp_err) is_kmac_rsp_err = txn.m_rsp.m_error;

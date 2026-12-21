@@ -17,7 +17,8 @@ class aes_gcm_save_restore_test extends aes_base_test;
     super.configure_env();
     // disable scoreboard for this directed test as the queues inside the SCB
     // are not able to correctly handle saving and restoring items.
-    cfg.en_scb                   = 0;
+    cfg.set_en_scb(0);
+
     cfg.error_types              = 0;     // no errors
     cfg.num_messages_min         = 1;
     cfg.num_messages_max         = 1;

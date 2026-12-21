@@ -76,7 +76,7 @@ class otp_ctrl_stress_all_vseq extends otp_ctrl_base_vseq;
       // This is only valid for stress_all sequence.
       // For stress_all_with_rand_reset sequence, the logic will be gated at previous line and will
       // enable scb again at `apply_resets_concurrently` task.
-      cfg.en_scb = 1;
+      cfg.set_en_scb(1);
     end
   endtask : body
 

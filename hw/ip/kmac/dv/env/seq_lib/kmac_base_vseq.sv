@@ -300,7 +300,7 @@ class kmac_base_vseq extends cip_base_vseq #(
     cfg_interrupts(.interrupts(enable_intr));
     // For error cases that does not support in scb, predict its value so can be used in
     // `check_err` task.
-    if (cfg.en_scb == 0) void'(ral.intr_enable.predict(enable_intr));
+    if (!cfg.get_en_scb()) void'(ral.intr_enable.predict(enable_intr));
     `uvm_info(`gfn, $sformatf("intr[KmacDone] = %0b", enable_intr[KmacDone]), UVM_HIGH)
     `uvm_info(`gfn, $sformatf("intr[KmacFifoEmpty] = %0b", enable_intr[KmacFifoEmpty]), UVM_HIGH)
     `uvm_info(`gfn, $sformatf("intr[KmacErr] = %0b", enable_intr[KmacErr]), UVM_HIGH)

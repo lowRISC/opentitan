@@ -16,7 +16,8 @@ class aes_manual_config_err_test extends aes_base_test;
   function void configure_env();
     super.configure_env();
     // disable scoreboard for this test
-    cfg.en_scb                   = 0;
+    cfg.set_en_scb(0);
+
     cfg.error_types              = 4'b0001;
     // all should have error
     cfg.config_error_pct         = 100;

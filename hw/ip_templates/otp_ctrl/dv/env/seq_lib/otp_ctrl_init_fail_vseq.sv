@@ -86,7 +86,7 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
 
     do_otp_ctrl_init = 0;
     do_otp_pwr_init  = 0;
-    cfg.en_scb       = 0;
+    cfg.set_en_scb(0);
     dut_init();
 
     if (init_chk_err) begin

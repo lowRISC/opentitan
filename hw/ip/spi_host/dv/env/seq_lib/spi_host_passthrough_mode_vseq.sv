@@ -9,7 +9,7 @@ class spi_host_passthrough_mode_vseq extends spi_host_tx_rx_vseq;
   `uvm_object_new
 
   virtual task pre_start();
-    cfg.en_scb = 0;
+    cfg.set_en_scb(0);
     super.pre_start();
   endtask
 

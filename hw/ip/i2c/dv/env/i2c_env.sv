@@ -31,7 +31,7 @@ class i2c_env extends cip_base_env #(
 
     virtual_sequencer.i2c_sequencer_h = m_i2c_agent.sequencer;
 
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       // (OBS) MONITOR -> SCOREBOARD
 
       m_i2c_agent.monitor.target_mode_rd_item_port.connect(

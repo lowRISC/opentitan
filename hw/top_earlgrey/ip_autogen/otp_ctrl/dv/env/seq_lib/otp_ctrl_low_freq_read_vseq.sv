@@ -9,7 +9,7 @@ class otp_ctrl_low_freq_read_vseq extends otp_ctrl_base_vseq;
   `uvm_object_new
 
   virtual task pre_start();
-    cfg.en_scb = 0;
+    cfg.set_en_scb(0);
     super.pre_start();
     write_unused_addr = 0;
     cfg.clk_rst_vif.set_freq_mhz(6);

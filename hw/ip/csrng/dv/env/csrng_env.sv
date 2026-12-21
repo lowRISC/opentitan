@@ -67,7 +67,7 @@ class csrng_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       m_entropy_src_agent.monitor.analysis_port.connect(
         scoreboard.entropy_src_fifo.analysis_export);
       for (int i = 0; i < cfg.m_num_hw_apps; i++) begin
