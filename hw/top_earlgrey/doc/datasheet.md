@@ -70,7 +70,7 @@ The OpenTitan Earl Grey chip provides the following features:
             <li>2x512KiB banks eFlash</li>
             <li>128KiB main SRAM</li>
             <li>4KiB Always ON (AON) retention SRAM</li>
-            <li>32KiB ROM</li>
+            <li>64KiB ROM</li>
             <li>2KiB (=16kibit) OTP</li>
           </ul>
         </li>
