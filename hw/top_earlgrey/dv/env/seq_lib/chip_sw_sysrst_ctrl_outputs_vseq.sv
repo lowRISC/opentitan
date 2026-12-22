@@ -37,9 +37,11 @@ class chip_sw_sysrst_ctrl_outputs_vseq extends chip_sw_base_vseq;
     cfg.chip_vif.pwrb_in_if.pins_pd[0] = 1;
   endtask
 
-  virtual function void write_test_phase(input test_phases_e phase);
+  virtual task write_test_phase(input test_phases_e phase);
+    // The SW polls kTestPhaseDV, so its row may await a verification read.
+    wait_sw_symbol_rram_rd_buf_rdy("kTestPhaseDV");
     sw_symbol_backdoor_overwrite("kTestPhaseDV", {<<8{phase}});
-  endfunction
+  endtask
 
   virtual function void set_loopback_pads(input bit [3:0] pad_values);
     cfg.chip_vif.sysrst_ctrl_if.drive_pin(0, pad_values[0]);

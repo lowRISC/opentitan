@@ -16,6 +16,7 @@ class chip_sw_otp_ctrl_escalation_vseq extends chip_sw_base_vseq;
     bit [TL_AW-1:0] hw_cfg_addr = otp_ctrl_reg_pkg::HwCfg0Offset;
     row_data_t      val;
     bit [7:0] sw_alert_num[];
+    int unsigned otp_first_byte, otp_last_byte;
 
     super.body();
 
@@ -34,8 +35,12 @@ class chip_sw_otp_ctrl_escalation_vseq extends chip_sw_base_vseq;
     val = cfg.mem_bkdr_util_h[Otp].read(hw_cfg_addr);
 
     // Inject 2 bits error in this hw_cfg_addr to trigger a ECC non-correctable error.
-    // The CPU runs from RRAM, so wait until no row read is awaiting its verification read.
-    wait_rram_rd_buf_rdy();
+    // Wait until no OTP row read awaits its verification read.
+    // The Otp backdoor spans the whole RRAM data array, with the OTP region at its tail.
+    otp_first_byte = rram_ctrl_bkdr_util_pkg::rram_ctrl_otp_bkdr_util::OtpIntgByteOffset;
+    otp_last_byte = cfg.mem_bkdr_util_h[Otp].get_size_bytes() - 1;
+    wait_rram_rd_buf_rdy(.first_byte(otp_first_byte), .last_byte(otp_last_byte),
+                         .timeout_ns(10_000));
     cfg.mem_bkdr_util_h[Otp].inject_errors(hw_cfg_addr, 2);
 
 

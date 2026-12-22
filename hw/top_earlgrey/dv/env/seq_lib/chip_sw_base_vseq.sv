@@ -321,12 +321,31 @@ class chip_sw_base_vseq extends chip_base_vseq;
     join
   endtask
 
-  // Wait for RRAM read-buffer to be ready for a backdoor write operation. This is
-  // required because the RRAM controller reads every word two times. A backdoor
-  // write to a location that has not yet been verified with a second read will
-  // lead to an integrity error.
-  virtual task wait_rram_rd_buf_rdy();
-    `DV_WAIT(cfg.chip_vif.rram_rd_buf_rdy === 1'b1, "RRAM-rd-buf timeout occurred!", 1000);
+  // Wait until no RRAM read buffer in an inclusive byte range awaits its verification read.
+  // A backdoor write before that read leads to an integrity error.
+  // The default range is the whole RRAM data array, which CPU fetches can keep busy.
+  virtual task wait_rram_rd_buf_rdy(int unsigned first_byte = 0, int unsigned last_byte = '1,
+                                    int unsigned timeout_ns = 1000);
+    `DV_CHECK_LE_FATAL(first_byte, last_byte, "Empty RRAM byte range")
+    `DV_SPINWAIT(cfg.chip_vif.wait_rram_rd_buf_rdy(first_byte, last_byte);,
+                 "RRAM-rd-buf timeout occurred!", timeout_ns)
+  endtask
+
+  // Wait until the RRAM rows of a SW symbol can be overwritten via backdoor.
+  // Call this before sw_symbol_backdoor_overwrite() of a symbol the SW may be reading.
+  virtual task wait_sw_symbol_rram_rd_buf_rdy(input string symbol,
+                                              input sw_type_e sw_type = SwTypeTestSlotA,
+                                              input int unsigned timeout_ns = 10_000);
+    bit [bus_params_pkg::BUS_AW-1:0] addr, mem_addr;
+    chip_mem_e mem;
+    uint size;
+    uint addr_mask;
+
+    void'(sw_symbol_get_mem_addr(symbol, sw_type, 1'b0, mem, addr, mem_addr, size, addr_mask));
+    if (mem != RramData) begin
+      return;
+    end
+    wait_rram_rd_buf_rdy(mem_addr, mem_addr + size - 1, timeout_ns);
   endtask
 
   // Print pass / fail message to the log.
