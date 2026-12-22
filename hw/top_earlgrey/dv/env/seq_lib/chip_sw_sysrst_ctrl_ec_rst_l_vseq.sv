@@ -38,10 +38,12 @@ class chip_sw_sysrst_ctrl_ec_rst_l_vseq extends chip_sw_base_vseq;
     cfg.chip_vif.pwrb_in_if.pins_pd[0] = 1;
   endtask
 
-  virtual function void write_test_phase(input byte phase);
+  virtual task write_test_phase(input byte phase);
     `uvm_info(`gfn, $sformatf("Writing test phase %0d", phase), UVM_MEDIUM)
+    // The SW polls kTestPhase, so its row may await a verification read.
+    wait_sw_symbol_rram_rd_buf_rdy("kTestPhase");
     sw_symbol_backdoor_overwrite("kTestPhase", {<<8{phase}});
-  endfunction
+  endtask
 
   virtual task set_combo0_pads_low();
     cfg.chip_vif.sysrst_ctrl_if.drive_pin(SysrstCtrlPadKey0, 0);

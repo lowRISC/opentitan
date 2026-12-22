@@ -65,12 +65,14 @@ class chip_sw_sysrst_ctrl_ulp_z3_wakeup_vseq extends chip_sw_base_vseq;
     cfg.chip_vif.sysrst_ctrl_if.drive_pin(SysrstCtrlPadLidOpen, 1'b1);
   endtask
 
-  virtual function void write_test_phase(test_phases_e phase);
+  virtual task write_test_phase(test_phases_e phase);
     bit [7:0] test_phase[1];
     test_phase[0] = phase;
     `uvm_info(`gfn, $sformatf("Writing test phase %0d", phase), UVM_MEDIUM)
+    // The SW polls kTestPhaseDV, so its row may await a verification read.
+    wait_sw_symbol_rram_rd_buf_rdy("kTestPhaseDV");
     sw_symbol_backdoor_overwrite("kTestPhaseDV", test_phase);
-  endfunction
+  endtask
 
   virtual function void check_wakeup_pin();
     logic wakeup_result;

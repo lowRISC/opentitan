@@ -218,7 +218,9 @@ class chip_sw_sram_ctrl_scrambled_access_vseq extends chip_sw_base_vseq;
     `DV_WAIT(cfg.sw_test_status_vif.sw_test_status == SwTestStatusInWfi)
     `DV_WAIT(cfg.sw_test_status_vif.sw_test_status == SwTestStatusInTest)
 
-     sw_symbol_backdoor_overwrite("kTestPhase", {<<8{phase}});
+    // The SW polls kTestPhase, so its row may await a verification read.
+    wait_sw_symbol_rram_rd_buf_rdy("kTestPhase");
+    sw_symbol_backdoor_overwrite("kTestPhase", {<<8{phase}});
   endtask:sync_with_sw
 
   virtual task body();

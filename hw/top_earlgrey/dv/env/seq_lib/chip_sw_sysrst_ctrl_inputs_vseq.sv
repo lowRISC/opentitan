@@ -28,14 +28,18 @@ class chip_sw_sysrst_ctrl_inputs_vseq extends chip_sw_base_vseq;
     `DV_CHECK(uvm_hdl_force(PAD_FLASHWP_PATH, pad_values[7]));
   endfunction
 
-  virtual function void write_test_phase_and_expected(input int phase, input bit [7:0] expected);
+  virtual task write_test_phase_and_expected(input int phase, input bit [7:0] expected);
     bit [7:0] test_phase[1];
     bit [7:0] test_expected[1];
     test_phase[0] = phase;
     test_expected[0] = expected;
-    sw_symbol_backdoor_overwrite("kTestPhaseDV", test_phase);
+    // The SW polls kTestPhaseDV and then reads kTestExpectedDV.
+    // Write the expected value first, as the SW reads it only after the new phase.
+    wait_sw_symbol_rram_rd_buf_rdy("kTestExpectedDV");
     sw_symbol_backdoor_overwrite("kTestExpectedDV", test_expected);
-  endfunction
+    wait_sw_symbol_rram_rd_buf_rdy("kTestPhaseDV");
+    sw_symbol_backdoor_overwrite("kTestPhaseDV", test_phase);
+  endtask
 
   virtual task body();
     bit [7:0] pads_to_set = '0;
@@ -58,7 +62,6 @@ class chip_sw_sysrst_ctrl_inputs_vseq extends chip_sw_base_vseq;
 
       set_pads(pads_to_set);
       #1us;
-      wait_rram_rd_buf_rdy();
       write_test_phase_and_expected(current_phase, pads_to_set);
 
       `DV_WAIT(cfg.sw_test_status_vif.sw_test_status == SwTestStatusInTest)

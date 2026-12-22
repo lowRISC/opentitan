@@ -29,11 +29,13 @@ class chip_sw_sysrst_ctrl_in_irq_vseq extends chip_sw_base_vseq;
     `DV_CHECK(uvm_hdl_force(PAD_LIDOPEN_PATH, pad_values[7]));
   endfunction
 
-  virtual function void write_test_phase(input int phase);
+  virtual task write_test_phase(input int phase);
     bit [7:0] test_phase[1];
     test_phase[0] = phase;
+    // The SW polls kCurrentTestPhaseDV, so its row may await a verification read.
+    wait_sw_symbol_rram_rd_buf_rdy("kCurrentTestPhaseDV");
     sw_symbol_backdoor_overwrite("kCurrentTestPhaseDV", test_phase);
-  endfunction
+  endtask
 
   virtual task create_glitch_on_pads(int glitch_duration_ns, bit [7:0] pad_values_prev,
                                      bit [7:0] pad_values_next);
