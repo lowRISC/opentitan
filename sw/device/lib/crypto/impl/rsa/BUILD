@@ -55,8 +55,14 @@ cc_library(
         ":rsa_datatypes",
         "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/crypto/drivers:otbn",
-        "//sw/otbn/crypto:run_rsa",
-    ],
+    ] + select({
+        "//sw/device/lib/crypto/configs:rsa_verify_only": [
+            "//sw/otbn/crypto:run_rsa_verify",
+        ],
+        "//conditions:default": [
+            "//sw/otbn/crypto:run_rsa",
+        ],
+    }),
 )
 
 cc_library(
