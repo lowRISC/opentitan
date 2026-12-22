@@ -20,8 +20,16 @@ load(
     "sim_verilator",
 )
 load("//rules/opentitan:qemu.bzl", "qemu_cfg", "qemu_flash", "qemu_otp")
+load("//rules/opentitan:slot_spec.bzl", "opentitan_slot_spec")
 
 package(default_visibility = ["//visibility:public"])
+
+# C (`hw/top/slot_spec.h`) and Rust (`ot_slot_spec`) constants for the slot
+# layout defined in slots.bzl. Selected through `//hw/top:slot_spec`.
+opentitan_slot_spec(
+    name = "slot_spec",
+    slot_spec = EARLGREY_SLOTS,
+)
 
 filegroup(
     name = "rtl_files",

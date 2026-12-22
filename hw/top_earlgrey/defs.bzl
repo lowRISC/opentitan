@@ -6,6 +6,7 @@
 load("//rules/opentitan:hw.bzl", "opentitan_top")
 load("//hw/top_earlgrey/data/autogen:defs.bzl", "EARLGREY_IPS")
 load("//hw/top_earlgrey/data/otp:defs.bzl", "EARLGREY_OTP_SIGVERIFY_FAKE_KEYS", "EARLGREY_STD_OTP_OVERLAYS")
+load("//hw/top_earlgrey:slots.bzl", "EARLGREY_SLOTS_COVERAGE", "EARLGREY_SLOTS_NORMAL")
 
 EARLGREY = opentitan_top(
     name = "earlgrey",
@@ -27,33 +28,10 @@ EARLGREY = opentitan_top(
     },
     silicon_creator_hooks = "//hw/top_earlgrey/sw/device/silicon_creator:hooks",
     rom = "//sw/device/silicon_creator/rom:earlgrey_rom",
+    slot_spec_lib = "//hw/top_earlgrey:slot_spec",
 )
 
-# These sizes should match the sizes in `hw/ip/rram_ctrl/rtl/rram_ctrl_pkg.sv`:
-#   TotalBytes     = 2*1024*1024; // 2 MiB
-#   TotalOtpBytes  = 2*1024 + 512 + 512; // (2.5 KiB data + 0.5 KiB integrity)
-# _EARLGREY_NVM_SIZE = TotalBytes - TotalOtpBytes = 0x1FF400
-# Info pages (real or emulated) are not OTP and are considered part of the NVM.
-_EARLGREY_NVM_SIZE = "0x1FF400"
-
-EARLGREY_SLOTS_NORMAL = {
-    "nvm_size": _EARLGREY_NVM_SIZE,
-    "rom_ext_slot_a": "0x0",
-    "rom_ext_slot_b": "0x100000",
-    "owner_slot_a": "0x10000",
-    "owner_slot_b": "0x110000",
-    "rom_ext_size": "0x10000",
-}
-
-EARLGREY_SLOTS_COVERAGE = {
-    "nvm_size": _EARLGREY_NVM_SIZE,
-    "rom_ext_slot_a": "0x0",
-    "rom_ext_slot_b": "0x100000",
-    "owner_slot_a": "0x20000",
-    "owner_slot_b": "0x120000",
-    "rom_ext_size": "0x20000",
-}
-
+# The slot layout is defined in slots.bzl.
 EARLGREY_SLOTS = select({
     "@lowrisc_opentitan//rules/coverage:enabled": EARLGREY_SLOTS_COVERAGE,
     "//conditions:default": EARLGREY_SLOTS_NORMAL,
