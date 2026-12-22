@@ -30,6 +30,50 @@ See that document for integration overview within the broader OpenTitan top leve
   - SHA3-512: 2.18 B/cycle, 1.75 Gbit/s (masking disabled) - 0.69 B/cycle, 549 Mbit/s (DOM)
 - Support for saving and restoring the internal state to enable interleaving different message streams
 
+## Supported Parameter Sets
+
+A top can set the following parameters of KMAC.
+
+| Parameter            | Default                               | Description                                                                                                                                                                                     |
+|:---------------------|:--------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `EnMasking`          | 1                                     | If 1, the Keccak core and the key are masked with two shares. See [Masking](doc/theory_of_operation.md#masking).                                                                                |
+| `EnFullKmac`         | 1                                     | If 0, the keyed MAC is removed and only SHA3, SHAKE and cSHAKE remain. Requires `EnMasking` to be 0. See [Stripped-Down Configuration](doc/theory_of_operation.md#stripped-down-configuration). |
+| `SwKeyMasked`        | 0                                     | If 1 and `EnMasking` is 0, SW provides the key in two shares. If 0 and `EnMasking` is 0, share 1 of the SW key is ignored. No effect if `EnMasking` is 1.                                       |
+| `SecCmdDelay`        | 0                                     | If greater than 0, a second SW command is buffered and applied this many cycles after the first one. For side-channel analysis only. Must be 0 in a production design.                          |
+| `SecIdleAcceptSwMsg` | 0                                     | If 1, the message FIFO accepts SW message data while the block is idle, before the Start command. For side-channel analysis only. Must be 0 in a production design.                             |
+| `NumAppIntf`         | 4                                     | Number of application interfaces.                                                                                                                                                               |
+| `AppCfg`             | KeyMgr, LcCtrl, RomCtrl, OTBN         | Configuration of each application interface. See [Application Interfaces](doc/theory_of_operation.md#application-interfaces).                                                                   |
+| `AppIdxKeyMgr`       | 0                                     | Index of the key manager application interface. Only this interface may use a sensitive sideloaded key.                                                                                         |
+
+The following parameter sets are verified at block level.
+All of them use the default values of `SwKeyMasked`, `NumAppIntf`, `AppCfg`, `AppIdxKeyMgr`, `SecCmdDelay` and `SecIdleAcceptSwMsg`.
+
+| Parameter set                | `EnMasking` | `EnFullKmac` |
+|:-----------------------------|:------------|:-------------|
+| Masked (`kmac_masked`)       | 1           | 1            |
+| Unmasked (`kmac_unmasked`)   | 0           | 1            |
+| Stripped (`kmac_stripped`)   | 0           | 0            |
+
+## Random Netlist Constants
+
+KMAC has the following random netlist constants.
+
+| Parameter               | Description                                                |
+|:------------------------|:-----------------------------------------------------------|
+| `RndCnstLfsrSeed`       | Default seed of the PRNG.                                  |
+| `RndCnstLfsrPerm`       | Permutation applied to the PRNG output.                    |
+| `RndCnstBufferLfsrSeed` | Reset value of the buffer stage at the output of the PRNG. |
+| `RndCnstMsgPerm`        | Permutation applied to the message masking LFSR output.    |
+
+The default values in `kmac_pkg` are public and must not be used in a production netlist.
+The testing seeds in the repository are public as well.
+See [Random Netlist Constants Generation for Tapeout](../../../util/topgen/README.md#random-netlist-constants-generation-for-tapeout) for how to generate the constants for a tapeout.
+
+## Synthesis Requirements
+
+KMAC relies on hardened primitives for its side-channel and fault countermeasures, such as the DOM AND gadgets of the masked Keccak core and the anchor buffers of the application interface.
+Synthesis must preserve them as described in [Important synthesis constraints to keep important redundant constructs](../prim/README.md#important-synthesis-constraints-to-keep-important-redundant-constructs).
+
 ## Description
 
 The KMAC module is a Keccak based message authentication code generator to check the integrity of an incoming message and a signature signed with the same secret key.

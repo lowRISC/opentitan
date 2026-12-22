@@ -59,3 +59,18 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 
 <!-- END CMDGEN -->
+
+## Clocks and Resets
+
+KMAC has two clock domains and an asynchronous input.
+
+| Clock        | Reset        | Interfaces           |
+|:-------------|:-------------|:---------------------|
+| `clk_edn_i`  | `rst_edn_ni` | `entropy`            |
+| Asynchronous | -            | `lc_escalate_en`     |
+| `clk_i`      | `rst_ni`     | All other interfaces |
+
+`clk_i` is the main clock of KMAC.
+KMAC synchronizes `entropy` and `lc_escalate_en` to `clk_i` internally.
+If `EnMasking` is 0, `entropy`, `clk_edn_i` and `rst_edn_ni` are unused.
+The `keymgr_key`, `keymgr_sensitive_key` and `app` interfaces are not synchronized and must be in the `clk_i` domain.
