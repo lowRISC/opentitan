@@ -8,6 +8,7 @@ load("//rules/opentitan:ci.bzl", "ci_orchestrator")
 def _fips_transition_impl(settings, attr):
     return {
         "//sw/device/lib/crypto/configs:cryptolib_config_flag": attr.fips_config,
+        "//sw/device/lib/crypto/configs:disable_aes_gcm_flag": attr.fips_config == "crypto_fips_lightweight",
         "//sw/device/lib/crypto/configs:disable_null_checks_flag": attr.fips_config != "crypto_fips_dev",
         "//sw/device/lib/crypto/configs:hashed_flag": True,
         "//sw/device/lib/crypto/configs:type_flag": "binary_blob",
@@ -18,6 +19,7 @@ fips_transition = transition(
     inputs = [],
     outputs = [
         "//sw/device/lib/crypto/configs:cryptolib_config_flag",
+        "//sw/device/lib/crypto/configs:disable_aes_gcm_flag",
         "//sw/device/lib/crypto/configs:disable_null_checks_flag",
         "//sw/device/lib/crypto/configs:hashed_flag",
         "//sw/device/lib/crypto/configs:type_flag",
