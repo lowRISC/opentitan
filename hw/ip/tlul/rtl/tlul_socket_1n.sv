@@ -16,12 +16,12 @@
 //                  pass through on empty fifo, default 1
 //   DRspPass:      (one per device_count) if 1 then device i responses can
 //                  pass through on empty fifo, default 1
-//   HReqDepth:     Depth of host request FIFO, default 2
-//   HRspDepth:     Depth of host response FIFO, default 2
+//   HReqDepth:     Depth of host request FIFO, default 1
+//   HRspDepth:     Depth of host response FIFO, default 1
 //   DReqDepth:     (one per device_count) Depth of device i request FIFO,
-//                  default 2
+//                  default 1
 //   DRspDepth:     (one per device_count) Depth of device i response FIFO,
-//                  default 2
+//                  default 1
 //   ExplicitErrs:  This module always returns a request error if dev_select_i
 //                  is greater than N-1. If ExplicitErrs is set then the width
 //                  of the dev_select_i signal will be chosen to make sure that
