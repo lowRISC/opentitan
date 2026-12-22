@@ -20,7 +20,9 @@ class lc_ctrl_state_failure_vseq extends lc_ctrl_errors_vseq;
           err_inj.count_backdoor_err,
           err_inj.lc_fsm_backdoor_err,
           err_inj.kmac_fsm_backdoor_err,
-          err_inj.otp_lc_data_i_valid_err
+          err_inj.kmac_fsm_before_init_err,
+          err_inj.otp_lc_data_i_valid_err,
+          err_inj.otp_lc_data_i_valid_drop_err
         }
     );
 

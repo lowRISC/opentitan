@@ -68,6 +68,12 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
         lc_outputs_t    exp_lc_o = EXP_LC_OUTPUTS[int'(lc_state)];
         lc_keymgr_div_t exp_div_o = cfg.parameters_cfg.get_exp_div(lc_state);
         string          err_msg = $sformatf("LC_St %0s", lc_state.name);
+
+        // With otp_lc_data_i.valid held low, lc_ctrl can only finish initialization by escalating.
+        if (!cfg.lc_ctrl_vif.otp_i.valid && !cfg.escalate_injected) begin
+          `uvm_error(`gfn, "Initialization finished with otp_lc_data_i.valid low")
+        end
+
         cfg.clk_rst_vif.wait_n_clks(1);
 
         // lc_creator_seed_sw_rw_en_o is ON only when device has NOT been personalized or RMA state
@@ -91,7 +97,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
           exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_tx_t'(~cfg.otp_secrets_valid);
         end
 
-        if (cfg.escalate_injected) begin
+        if (cfg.escalate_injected || cfg.err_inj.kmac_fsm_before_init_err) begin
           exp_lc_o = EXP_LC_OUTPUTS[int'(DecLcStEscalate)];
           exp_div_o = cfg.parameters_cfg.keymgr_div_invalid;
         end
@@ -108,6 +114,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
 
         if (cfg.err_inj.state_err || cfg.err_inj.count_err ||
             cfg.err_inj.state_backdoor_err || cfg.err_inj.count_backdoor_err ||
+            cfg.err_inj.otp_lc_data_i_valid_drop_err || cfg.err_inj.kmac_fsm_before_init_err ||
             cfg.err_inj.count_illegal_err || cfg.err_inj.state_illegal_err ||
             cfg.err_inj.lc_fsm_backdoor_err || cfg.err_inj.kmac_fsm_backdoor_err ||
             cfg.err_inj.clk_byp_rsp_mubi_err || cfg.err_inj.otp_secrets_valid_mubi_err
@@ -433,6 +440,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     bit state_err_exp = cfg.err_inj.state_err || cfg.err_inj.count_err ||
         cfg.err_inj.state_illegal_err || cfg.err_inj.count_illegal_err ||
         cfg.err_inj.count_backdoor_err ||  cfg.err_inj.state_backdoor_err ||
+        cfg.err_inj.otp_lc_data_i_valid_drop_err ||
         cfg.err_inj.lc_fsm_backdoor_err || cfg.err_inj.kmac_fsm_backdoor_err ||
         cfg.err_inj.otp_secrets_valid_mubi_err;
 

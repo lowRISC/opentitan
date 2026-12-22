@@ -66,7 +66,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     err_inj.count_backdoor_err == 0;
     err_inj.lc_fsm_backdoor_err == 0;
     err_inj.kmac_fsm_backdoor_err == 0;
+    err_inj.kmac_fsm_before_init_err == 0;
     err_inj.otp_lc_data_i_valid_err == 0;
+    err_inj.otp_lc_data_i_valid_drop_err == 0;
   }
 
   constraint lc_errors_c {
@@ -282,6 +284,16 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         continue;
       end
 
+      // lc_ctrl is already in its invalid state, so there is no transition to try
+      if (err_inj.kmac_fsm_before_init_err) begin
+        csr_rd_check(.ptr(ral.status.state_error), .compare_value(1),
+                     .err_msg(called_from(`__FILE__, `__LINE__)));
+        csr_rd_check(.ptr(ral.status.ready), .compare_value(0),
+                     .err_msg(called_from(`__FILE__, `__LINE__)));
+        sample_cov();
+        continue;
+      end
+
       // Randomly check for ready - but not when a non transition state
       // or an illegal state will be driven via the OTP
       // or if we are randomly injecting escalate
@@ -317,6 +329,16 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
           begin
             cfg.clk_rst_vif.wait_clks(kmac_fsm_state_err_inj_delay);
             kmac_fsm_backdoor_err_inj();
+          end
+        join_none
+      end
+
+      // OTP data marked invalid after initialization
+      if (err_inj.otp_lc_data_i_valid_drop_err) begin
+        fork
+          begin
+            cfg.clk_rst_vif.wait_clks(state_err_inj_delay);
+            cfg.lc_ctrl_vif.otp_i.valid = 1'b0;
           end
         join_none
       end
@@ -442,6 +464,16 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     `uvm_info(`gfn, "body: finished", UVM_MEDIUM)
   endtask : body
 
+  virtual task lc_ctrl_init();
+    if (err_inj.kmac_fsm_before_init_err) begin
+      `DV_ASSERT_CTRL_REQ("KmacFsmStateRegs_A", 0)
+      kmac_fsm_backdoor_err_inj();
+      // The error alone must make lc_ctrl finish initialization
+      `DV_SPINWAIT(wait(cfg.pwr_lc_vif.pins[LcPwrDoneRsp] == 1);)
+    end
+    super.lc_ctrl_init();
+  endtask
+
   virtual task dut_init(string reset_kind = "HARD");
     super.dut_init();
     // Make sure escalates and alert flags are cleared
@@ -481,8 +513,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     if (err_inj.lc_fsm_backdoor_err) `DV_ASSERT_CTRL_REQ("FsmStateRegs_A", 0)
     else `DV_ASSERT_CTRL_REQ("FsmStateRegs_A", 1)
 
-    if (err_inj.kmac_fsm_backdoor_err) `DV_ASSERT_CTRL_REQ("KmacFsmStateRegs_A", 0)
-    else `DV_ASSERT_CTRL_REQ("KmacFsmStateRegs_A", 1)
+    if (err_inj.kmac_fsm_backdoor_err || err_inj.kmac_fsm_before_init_err) begin
+      `DV_ASSERT_CTRL_REQ("KmacFsmStateRegs_A", 0)
+    end else `DV_ASSERT_CTRL_REQ("KmacFsmStateRegs_A", 1)
 
   endtask
 
@@ -682,7 +715,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     csr_wr(ral.otp_vendor_test_ctrl, cfg.otp_vendor_test_ctrl);
     // Check  OTP vendor test status
     if (!err_inj.lc_fsm_backdoor_err && !err_inj.kmac_fsm_backdoor_err &&
-        !err_inj.count_backdoor_err && !err_inj.state_backdoor_err) begin
+        !err_inj.count_backdoor_err && !err_inj.state_backdoor_err &&
+        !err_inj.otp_lc_data_i_valid_drop_err) begin
       // Don't check for backdoor error injection as the results
       // are unpredictable
       csr_rd(ral.otp_vendor_test_status, val);
@@ -741,7 +775,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         cfg.err_inj.state_illegal_err || cfg.err_inj.count_illegal_err ||
         cfg.err_inj.lc_fsm_backdoor_err || cfg.err_inj.kmac_fsm_backdoor_err ||
         cfg.err_inj.count_backdoor_err || cfg.err_inj.state_backdoor_err ||
-        err_inj.otp_secrets_valid_mubi_err;
+        cfg.err_inj.otp_lc_data_i_valid_drop_err || err_inj.otp_secrets_valid_mubi_err;
     token_error_exp = cfg.err_inj.token_mismatch_err || cfg.err_inj.token_response_err ||
         cfg.err_inj.token_invalid_err ||
         (cfg.err_inj.otp_test_tokens_valid_mubi_err &&

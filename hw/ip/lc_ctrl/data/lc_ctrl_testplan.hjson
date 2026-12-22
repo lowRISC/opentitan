@@ -279,7 +279,9 @@
               invalid.
             '''
       stage: V2
-      tests: []
+      tests: ["lc_ctrl_smoke",
+              "lc_ctrl_security_escalation",
+              "lc_ctrl_state_failure"]
     }
     {
       name: stress_all

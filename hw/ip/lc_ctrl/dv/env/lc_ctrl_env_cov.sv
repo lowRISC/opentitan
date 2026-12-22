@@ -64,11 +64,13 @@ class lc_ctrl_env_cov extends cip_base_env_cov #(
     token_invalid_err_cp:  coverpoint cfg.err_inj.token_invalid_err;
     token_response_err_cp:  coverpoint cfg.err_inj.token_response_err;
     otp_lc_data_i_valid_err_cp: coverpoint cfg.err_inj.otp_lc_data_i_valid_err;
+    otp_lc_data_i_valid_drop_err_cp: coverpoint cfg.err_inj.otp_lc_data_i_valid_drop_err;
     state_err_cp: coverpoint cfg.err_inj.state_err;
     state_illegal_err_cp: coverpoint cfg.err_inj.state_illegal_err;
     state_backdoor_err_cp: coverpoint cfg.err_inj.state_backdoor_err;
     lc_fsm_backdoor_err_cp: coverpoint cfg.err_inj.lc_fsm_backdoor_err;
     kmac_fsm_backdoor_err_cp: coverpoint cfg.err_inj.kmac_fsm_backdoor_err;
+    kmac_fsm_before_init_err_cp: coverpoint cfg.err_inj.kmac_fsm_before_init_err;
     count_err_cp: coverpoint cfg.err_inj.count_err;
     count_illegal_err_cp: coverpoint cfg.err_inj.count_illegal_err;
     count_backdoor_err_cp: coverpoint cfg.err_inj.count_backdoor_err;
