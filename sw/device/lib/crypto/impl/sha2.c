@@ -14,7 +14,9 @@
 #include "sw/device/lib/crypto/impl/status.h"
 #include "sw/device/lib/crypto/include/config.h"
 #include "sw/device/lib/crypto/include/integrity.h"
+#ifndef OTCRYPTO_DISABLE_SHA1
 #include "sw/device/lib/crypto/include/sha1.h"
+#endif
 
 // Module ID for status codes.
 #define MODULE_ID MAKE_MODULE_ID('s', 'h', '2')
@@ -30,10 +32,12 @@ static_assert(sizeof(otcrypto_hash_context_t) >=
                   sizeof(uint32_t) + sizeof(otcrypto_sha2_context_t),
               "`otcrypto_hash_context_t` must hold a mode word plus "
               "`otcrypto_sha2_context_t`.");
+#ifndef OTCRYPTO_DISABLE_SHA1
 static_assert(sizeof(otcrypto_hash_context_t) >=
                   sizeof(uint32_t) + sizeof(otcrypto_sha1_context_t),
               "`otcrypto_hash_context_t` must hold a mode word plus "
               "`otcrypto_sha1_context_t`.");
+#endif
 
 otcrypto_status_t otcrypto_sha2_256(const otcrypto_const_byte_buf_t *message,
                                     otcrypto_hash_digest_t *digest) {
@@ -104,9 +108,8 @@ otcrypto_status_t otcrypto_sha2_512(const otcrypto_const_byte_buf_t *message,
 otcrypto_status_t otcrypto_sha2_init(otcrypto_hash_mode_t hash_mode,
                                      otcrypto_sha2_context_t *ctx) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_SHA2_INIT);
-  OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (ctx == NULL) {
     return OTCRYPTO_BAD_ARGS;
@@ -195,9 +198,8 @@ otcrypto_status_t otcrypto_sha2_update(
 
   hmac_ctx_t *hmac_ctx = (hmac_ctx_t *)ctx->data;
   HARDENED_TRY(check_lengths(hmac_ctx));
-  OTCRYPTO_HEALTH_CHECK(hmac_ctx->digest_wordlen == kHmacSha256DigestWords
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hmac_ctx->digest_wordlen == kHmacSha256DigestWords,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
   return otcrypto_eval_exit(hmac_update(hmac_ctx, message));
 }
 
@@ -213,9 +215,8 @@ otcrypto_status_t otcrypto_sha2_final(otcrypto_sha2_context_t *ctx,
 
   hmac_ctx_t *hmac_ctx = (hmac_ctx_t *)ctx->data;
   HARDENED_TRY(check_lengths(hmac_ctx));
-  OTCRYPTO_HEALTH_CHECK(hmac_ctx->digest_wordlen == kHmacSha256DigestWords
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hmac_ctx->digest_wordlen == kHmacSha256DigestWords,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
 
   if (launderw(digest->len) != launderw(hmac_ctx->digest_wordlen)) {
     return OTCRYPTO_BAD_ARGS;
@@ -272,6 +273,7 @@ otcrypto_status_t otcrypto_hash_init(otcrypto_hash_context_t *ctx,
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1: {
       HARDENED_CHECK_EQ(hash_mode, kOtcryptoHashModeSha1);
       OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
@@ -282,6 +284,7 @@ otcrypto_status_t otcrypto_hash_init(otcrypto_hash_context_t *ctx,
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#endif
     default:
       return OTCRYPTO_BAD_ARGS;
   }
@@ -303,15 +306,15 @@ otcrypto_status_t otcrypto_hash_update(
     case kOtcryptoHashModeSha256:
     case kOtcryptoHashModeSha384:
     case kOtcryptoHashModeSha512: {
-      OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                                ? kTestHashSha256Bit
-                                : kTestHashSha512Bit);
+      OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                                 kTestHashSha256Bit, kTestHashSha512Bit);
       otcrypto_sha2_context_t *sha2_ctx =
           (otcrypto_sha2_context_t *)&ctx->data[1];
       HARDENED_TRY(otcrypto_sha2_update(sha2_ctx, input_message));
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1: {
       HARDENED_CHECK_EQ(hash_mode, kOtcryptoHashModeSha1);
       OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
@@ -321,6 +324,7 @@ otcrypto_status_t otcrypto_hash_update(
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#endif
     default:
       return OTCRYPTO_BAD_ARGS;
   }
@@ -342,14 +346,14 @@ otcrypto_status_t otcrypto_hash_final(otcrypto_hash_context_t *ctx,
     case kOtcryptoHashModeSha256:
     case kOtcryptoHashModeSha384:
     case kOtcryptoHashModeSha512: {
-      OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                                ? kTestHashSha256Bit
-                                : kTestHashSha512Bit);
+      OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                                 kTestHashSha256Bit, kTestHashSha512Bit);
       otcrypto_sha2_context_t *sha2_ctx =
           (otcrypto_sha2_context_t *)&ctx->data[1];
       status = otcrypto_sha2_final(sha2_ctx, digest);
       break;
     }
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1: {
       HARDENED_CHECK_EQ(hash_mode, kOtcryptoHashModeSha1);
       OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
@@ -358,6 +362,7 @@ otcrypto_status_t otcrypto_hash_final(otcrypto_hash_context_t *ctx,
       status = otcrypto_sha1_final(sha1_ctx, digest);
       break;
     }
+#endif
     default:
       return OTCRYPTO_BAD_ARGS;
   }

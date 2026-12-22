@@ -234,6 +234,7 @@ otbn_sim_test(
         "//sw/otbn/crypto:gcd.s",
         "//sw/otbn/crypto:montmul.s",
         "//sw/otbn/crypto:mul.s",
+        "//sw/otbn/crypto:rsa_check_modulus.s",
         "//sw/otbn/crypto:rsa_keygen.s",
         "//sw/otbn/crypto:rsa_modinv_f4.s",
         "//sw/otbn/crypto:rsa_primality.s",

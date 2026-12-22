@@ -5,8 +5,14 @@
 #include "sw/device/lib/crypto/impl/kats.h"
 
 #include "sw/device/lib/base/hardened_memory.h"
+#include "sw/device/lib/crypto/drivers/aes.h"
 #include "sw/device/lib/crypto/drivers/entropy.h"
 #include "sw/device/lib/crypto/drivers/entropy_kat.h"
+#include "sw/device/lib/crypto/drivers/otbn.h"
+#include "sw/device/lib/crypto/impl/aes_kwp/aes_kwp.h"
+#include "sw/device/lib/crypto/impl/ecc/nist_curve.h"
+#include "sw/device/lib/crypto/impl/ecc/p256.h"
+#include "sw/device/lib/crypto/impl/ecc/p384.h"
 #include "sw/device/lib/crypto/impl/hash.h"
 #include "sw/device/lib/crypto/impl/keyblob.h"
 #include "sw/device/lib/crypto/impl/state.h"
@@ -63,11 +69,6 @@ static const uint8_t sha256_ans[32] = {
 //                   b1b5dbdd8ee81a3655f83e33b2279d39
 //                   bf3e848279a722c806b485a47e67c807
 //                   b946a337bee8942674278859e13292fb
-
-static const uint8_t hmac_sha256_ans[32] = {
-    0x77, 0x3e, 0xa9, 0x1e, 0x36, 0x80, 0x0e, 0x46, 0x85, 0x4d, 0xb8,
-    0xeb, 0xd0, 0x91, 0x81, 0xa7, 0x29, 0x59, 0x09, 0x8b, 0x3e, 0xf8,
-    0xc1, 0x22, 0xd9, 0x63, 0x55, 0x14, 0xce, 0xd5, 0x65, 0xfe};
 
 static const uint8_t hmac_sha512_ans[64] = {
     0xfa, 0x73, 0xb0, 0x08, 0x9d, 0x56, 0xa2, 0x84, 0xef, 0xb0, 0xf0,
@@ -205,6 +206,22 @@ static const uint8_t p384_sig[96] = {
     0x22, 0xb2, 0x2e, 0xc9, 0xdc, 0x5f, 0x19, 0xdb, 0x4f, 0x46, 0x14, 0x8b,
     0x51, 0xbe, 0x04, 0xe4, 0xbd, 0x1c, 0x61, 0x14, 0x03, 0x83, 0x55, 0x24,
     0xbf, 0xd3, 0xe8, 0x46, 0xb6, 0x63, 0x64, 0x0c, 0xd3, 0xf3, 0x75, 0x04};
+
+// ECDH P-256 shared secret Z = ([p256_d] * p256_Q).x
+// Z = a8bd0a009a1175331d5b81aca8e76e82a123b836bc9aeab834984bcd3f44fc92
+static const uint8_t ecdh_p256_z[32] = {
+    0x92, 0xfc, 0x44, 0x3f, 0xcd, 0x4b, 0x98, 0x34, 0xb8, 0xea, 0x9a,
+    0xbc, 0x36, 0xb8, 0x23, 0xa1, 0x82, 0x6e, 0xe7, 0xa8, 0xac, 0x81,
+    0x5b, 0x1d, 0x33, 0x75, 0x11, 0x9a, 0x00, 0x0a, 0xbd, 0xa8};
+
+// ECDH P-384 shared secret Z = ([p384_d] * p384_Q).x
+// Z =
+// 7265e7dd2b9a2cb304efd2b16aceeab559402d234dc41452bf28e60c698aedffb14326b6d1142b5ce11f3471b29a7070
+static const uint8_t ecdh_p384_z[48] = {
+    0x70, 0x70, 0x9a, 0xb2, 0x71, 0x34, 0x1f, 0xe1, 0x5c, 0x2b, 0x14, 0xd1,
+    0xb6, 0x26, 0x43, 0xb1, 0xff, 0xed, 0x8a, 0x69, 0x0c, 0xe6, 0x28, 0xbf,
+    0x52, 0x14, 0xc4, 0x4d, 0x23, 0x2d, 0x40, 0x59, 0xb5, 0xea, 0xce, 0x6a,
+    0xb1, 0xd2, 0xef, 0x04, 0xb3, 0x2c, 0x9a, 0x2b, 0xdd, 0xe7, 0x65, 0x72};
 
 // Test vector comes from the rsa_2048_signature_functest
 static const uint32_t rsa2048_mod[64] = {
@@ -366,6 +383,29 @@ static const uint8_t aes_256_ct[] = {0x1b, 0xc7, 0x04, 0xf1, 0xbc, 0xe1,
                                      0x35, 0xce, 0xb8, 0x10, 0x34, 0x1b,
                                      0x21, 0x6d, 0x7a, 0xbe};
 
+// NIST CAVP vector (KWP_AE_256.txt, [PLAINTEXT LENGTH = 72], COUNT = 0)
+// K = 70da43aac823c6dd37d1109f5b18feb4503c973288989745e2cc1cc21d9570c6
+// P = edf17d966ed896aee3
+// C = d67b5b2ad15c645450e23b5e7b6d682f8ae20e716d470db7
+enum {
+  kAesKwp256PtBytes = 9,
+};
+
+static const uint32_t aes_kwp_256_key[8] = {
+    0xaa43da70, 0xddc623c8, 0x9f10d137, 0xb4fe185b,
+    0x32973c50, 0x45979888, 0xc21ccce2, 0xc670951d,
+};
+
+static const uint32_t aes_kwp_256_pt[3] = {
+    0x967df1ed,
+    0xae96d86e,
+    0x000000e3,
+};
+
+static const uint32_t aes_kwp_256_ct[6] = {
+    0x2a5b7bd6, 0x54645cd1, 0x5e3be250, 0x2f686d7b, 0x710ee28a, 0xb70d476d,
+};
+
 // SHAKE256 CAVP vector
 // Len = 8
 // Msg = 0f
@@ -417,7 +457,7 @@ static inline otcrypto_unblinded_key_t make_unblinded_key(
 }
 
 // The functions to run the kats
-static status_t kat_sha256_hash(void) {
+otcrypto_status_t kat_sha256_hash(void) {
   otcrypto_const_byte_buf_t msg_buf =
       otcrypto_make_const_byte_buf(sha256_in, sizeof(sha256_in));
 
@@ -433,7 +473,7 @@ static status_t kat_sha256_hash(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_sha512_hash(void) {
+otcrypto_status_t kat_sha512_hash(void) {
   // FIPS 180-4 SHA Test Vectors for Hashing Byte-Oriented Messages SHA-512
   // ShortMsg Len = 8 Msg = 21 MD =
   // 3831a6a6155e509dee59a7f451eb35324d8f8f2df6e3708894740f98fdee23889f4de5adb0c5010dfb555cda77c8ab5dc902094c52de3278f35a75ebc25f093a
@@ -453,57 +493,7 @@ static status_t kat_sha512_hash(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_sha256_hmac(void) {
-  const otcrypto_key_config_t kSha256Config = {
-
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeHmacSha256,
-      .key_length = 20,
-      .hw_backed = kHardenedBoolFalse,
-      .exportable = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  // Generate the 50-byte 0xDD message dynamically
-  uint8_t hmac_sha256_in[50];
-  memset(hmac_sha256_in, 0xDD, sizeof(hmac_sha256_in));
-
-  otcrypto_const_byte_buf_t msg_buf =
-      otcrypto_make_const_byte_buf(hmac_sha256_in, sizeof(hmac_sha256_in));
-
-  // Generate the 20-byte 0xAA key dynamically.
-  uint32_t hmac_sha256_key[20];
-  memset(hmac_sha256_key, 0xAA, sizeof(hmac_sha256_key));
-
-  otcrypto_key_config_t config = kSha256Config;
-
-  uint32_t keyblob[keyblob_num_words(config)];
-
-  HARDENED_TRY(
-      keyblob_from_key_and_mask(hmac_sha256_key, kTestMask, config, keyblob));
-
-  otcrypto_blinded_key_t blinded_key = {
-      .config = config,
-      .keyblob = keyblob,
-      .keyblob_length = sizeof(keyblob),
-      .checksum = 0,
-  };
-  blinded_key.checksum = otcrypto_integrity_blinded_checksum(&blinded_key);
-
-  uint32_t act_tag[32 / 4];
-  otcrypto_word32_buf_t tag_buf = otcrypto_make_word32_buf(act_tag, 32 / 4);
-
-  HARDENED_TRY(otcrypto_hmac(&blinded_key, &msg_buf, &tag_buf));
-
-  if (memcmp(act_tag, hmac_sha256_ans, 32)) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  return OTCRYPTO_OK;
-}
-
-static status_t kat_sha512_hmac(void) {
+otcrypto_status_t kat_sha512_hmac(void) {
   const otcrypto_key_config_t kSha512Config = {
 
       .version = otcrypto_lib_version(),
@@ -552,54 +542,159 @@ static status_t kat_sha512_hmac(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rng(void) {
+otcrypto_status_t kat_rng(void) {
   HARDENED_TRY(entropy_csrng_kat());
   return entropy_csrng_uninstantiate();
 }
 
-static status_t kat_p256_sign(void) {
-  const otcrypto_key_config_t kP256Config = {
+typedef struct nist_kat_meta {
+  uint16_t msg_len;
+  uint8_t coord_bytes;
+  uint8_t q_bytes;
+  uint8_t keyblob_words;
+  uint8_t masked_share_words;
+  otcrypto_hash_mode_t hash_mode;
+  otcrypto_key_mode_t ecdsa_key_mode;
+  otcrypto_key_mode_t ecdh_key_mode;
+} nist_kat_meta_t;
 
+typedef struct nist_kat_vec {
+  const nist_kat_meta_t *meta;
+  const uint8_t *d;
+  const uint8_t *k;
+  const uint8_t *q;
+  const uint8_t *msg;
+  const uint8_t *sig;
+  const uint8_t *ecdh_z;
+} nist_kat_vec_t;
+
+static const nist_kat_meta_t kP256KatMeta = {
+    .msg_len = sizeof(p256_msg),
+    .coord_bytes = kP256CoordBytes,
+    .q_bytes = 2 * kP256CoordBytes,
+    .keyblob_words = kP256MaskedScalarTotalShareWords,
+    .masked_share_words = kP256MaskedScalarShareWords,
+    .hash_mode = kOtcryptoHashModeSha256,
+    .ecdsa_key_mode = kOtcryptoKeyModeEcdsaP256,
+    .ecdh_key_mode = kOtcryptoKeyModeEcdhP256,
+};
+
+static const nist_kat_meta_t kP384KatMeta = {
+    .msg_len = sizeof(p384_msg),
+    .coord_bytes = kP384CoordBytes,
+    .q_bytes = 2 * kP384CoordBytes,
+    .keyblob_words = kP384MaskedScalarTotalShareWords,
+    .masked_share_words = kP384MaskedScalarShareWords,
+    .hash_mode = kOtcryptoHashModeSha384,
+    .ecdsa_key_mode = kOtcryptoKeyModeEcdsaP384,
+    .ecdh_key_mode = kOtcryptoKeyModeEcdhP384,
+};
+
+typedef void (*nist_kat_vec_fn_t)(nist_kat_vec_t *v);
+
+typedef nist_curve_desc_t (*nist_curve_desc_fn_t)(void);
+
+OT_NOINLINE
+static void nist_p256_kat_vec(nist_kat_vec_t *v) {
+  *v = (nist_kat_vec_t){
+      .meta = &kP256KatMeta,
+      .d = p256_d,
+      .k = p256_k,
+      .q = p256_Q,
+      .msg = p256_msg,
+      .sig = p256_sig,
+      .ecdh_z = ecdh_p256_z,
+  };
+}
+
+OT_NOINLINE
+static void nist_p384_kat_vec(nist_kat_vec_t *v) {
+  *v = (nist_kat_vec_t){
+      .meta = &kP384KatMeta,
+      .d = p384_d,
+      .k = p384_k,
+      .q = p384_Q,
+      .msg = p384_msg,
+      .sig = p384_sig,
+      .ecdh_z = ecdh_p384_z,
+  };
+}
+
+typedef otcrypto_status_t (*nist_base_point_mult_fn_t)(
+    const otcrypto_blinded_key_t *private_key,
+    otcrypto_unblinded_key_t *public_key);
+
+typedef otcrypto_status_t (*nist_hash_verify_final_fn_t)(
+    const otcrypto_unblinded_key_t *public_key, otcrypto_hash_context_t *ctx,
+    const otcrypto_const_word32_buf_t *signature,
+    hardened_bool_t *verification_result);
+
+typedef otcrypto_status_t (*nist_point_on_curve_fn_t)(
+    const otcrypto_unblinded_key_t *point, hardened_bool_t *check_result);
+
+typedef otcrypto_status_t (*nist_ecdh_fn_t)(
+    const otcrypto_blinded_key_t *private_key,
+    const otcrypto_unblinded_key_t *public_key,
+    otcrypto_blinded_key_t *shared_secret);
+
+static void make_nist_kat_private_key(otcrypto_key_mode_t key_mode,
+                                      const nist_kat_vec_t *v,
+                                      uint32_t *keyblob_sk,
+                                      otcrypto_blinded_key_t *out) {
+  const otcrypto_key_config_t kConfig = {
       .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeEcdsaP256,
-      .key_length = 32,
+      .key_mode = key_mode,
+      .key_length = v->meta->coord_bytes,
       .hw_backed = kHardenedBoolFalse,
       .security_level = kOtcryptoKeySecurityLevelLow,
   };
-  uint32_t keyblob_sk[20] = {0};
-  otcrypto_blinded_key_t private_key = {
-      .config = kP256Config,
-      .keyblob_length = sizeof(keyblob_sk),
+  *out = (otcrypto_blinded_key_t){
+      .config = kConfig,
+      .keyblob_length = (size_t)v->meta->keyblob_words * sizeof(uint32_t),
       .keyblob = keyblob_sk,
       .checksum = 0,
   };
-  memcpy(keyblob_sk, p256_d, 32);
-  private_key.checksum = otcrypto_integrity_blinded_checksum(&private_key);
+  memcpy(keyblob_sk, v->d, v->meta->coord_bytes);
+  out->checksum = otcrypto_integrity_blinded_checksum(out);
+}
 
-  uint32_t keyblob_scalar[20] = {0};
-  otcrypto_blinded_key_t secret_scalar = {
-      .config = kP256Config,
-      .keyblob_length = sizeof(keyblob_scalar),
-      .keyblob = keyblob_scalar,
-      .checksum = 0,
-  };
-  memcpy(keyblob_scalar, p256_k, 32);
-  secret_scalar.checksum = otcrypto_integrity_blinded_checksum(&secret_scalar);
+static otcrypto_status_t kat_nist_sign(nist_curve_desc_fn_t desc_fn,
+                                       nist_kat_vec_fn_t vec_fn) {
+  nist_curve_desc_t desc = desc_fn();
+  nist_kat_vec_t v;
+  vec_fn(&v);
+
+  size_t share_bytes = (size_t)v.meta->masked_share_words * sizeof(uint32_t);
+  uint32_t priv_share0[kNistCurveMaxMaskedScalarShareWords] = {0};
+  uint32_t priv_share1[kNistCurveMaxMaskedScalarShareWords] = {0};
+  memcpy(priv_share0, v.d, v.meta->coord_bytes);
+  uint32_t priv_checksum =
+      nist_curve_masked_scalar_checksum(priv_share0, share_bytes);
+
+  uint32_t k_share0[kNistCurveMaxMaskedScalarShareWords] = {0};
+  uint32_t k_share1[kNistCurveMaxMaskedScalarShareWords] = {0};
+  memcpy(k_share0, v.k, v.meta->coord_bytes);
+  uint32_t k_checksum =
+      nist_curve_masked_scalar_checksum(k_share0, share_bytes);
 
   otcrypto_const_byte_buf_t msg_buf =
-      otcrypto_make_const_byte_buf(p256_msg, sizeof(p256_msg));
-  uint32_t digest_data[8] = {0};
+      otcrypto_make_const_byte_buf(v.msg, v.meta->msg_len);
+  uint32_t digest_data[kNistCurveMaxCoordWords] = {0};
   otcrypto_hash_digest_t digest;
-  HARDENED_TRY(
-      hash_message(kOtcryptoHashModeSha256, &msg_buf, digest_data, &digest));
+  HARDENED_TRY(hash_message(v.meta->hash_mode, &msg_buf, digest_data, &digest));
 
-  uint32_t sig[16];
-  otcrypto_word32_buf_t sig_buf = otcrypto_make_word32_buf(sig, 16);
+  uint32_t sig[2 * kNistCurveMaxCoordWords] = {0};
+  size_t coord_words = v.meta->coord_bytes / sizeof(uint32_t);
+  status_t res = nist_curve_ecdsa_sign_config_k_start(
+      &desc, digest.data, priv_share0, priv_share1, priv_checksum, k_share0,
+      k_share1, k_checksum);
+  if (status_ok(res)) {
+    res = nist_curve_ecdsa_sign_finalize(&desc, sig, sig + coord_words);
+  }
+  HARDENED_TRY(otbn_dmem_sec_wipe());
+  HARDENED_TRY(res);
 
-  HARDENED_TRY(otcrypto_ecdsa_p256_sign_config_k(&private_key, &secret_scalar,
-                                                 digest, &sig_buf));
-
-  if (memcmp(sig, p256_sig, 64)) {
+  if (memcmp(sig, v.sig, v.meta->q_bytes)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
     return OTCRYPTO_FATAL_ERR;
@@ -608,32 +703,24 @@ static status_t kat_p256_sign(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p256_base_point_mul(void) {
-  const otcrypto_key_config_t kP256Config = {
+static otcrypto_status_t kat_nist_base_point_mul(
+    nist_kat_vec_fn_t vec_fn, nist_base_point_mult_fn_t base_point_mult_fn) {
+  nist_kat_vec_t v;
+  vec_fn(&v);
 
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeEcdsaP256,
-      .key_length = 32,
-      .hw_backed = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  uint32_t keyblob_sk[20] = {0};
-  otcrypto_blinded_key_t private_key = {
-      .config = kP256Config,
-      .keyblob_length = sizeof(keyblob_sk),
-      .keyblob = keyblob_sk,
-  };
-  memcpy(keyblob_sk, p256_d, 32);
-  private_key.checksum = otcrypto_integrity_blinded_checksum(&private_key);
+  uint32_t keyblob_sk[kNistCurveMaxMaskedScalarTotalShareWords] = {0};
+  otcrypto_blinded_key_t private_key;
+  make_nist_kat_private_key(v.meta->ecdsa_key_mode, &v, keyblob_sk,
+                            &private_key);
 
-  uint32_t pk_act[16] = {0};
+  uint32_t pk_act[2 * kNistCurveMaxCoordWords] = {0};
   otcrypto_unblinded_key_t public_key = make_unblinded_key(
-      kOtcryptoKeyModeEcdsaP256, sizeof(pk_act), (const uint32_t *)pk_act);
+      v.meta->ecdsa_key_mode, v.meta->q_bytes, (const uint32_t *)pk_act);
   public_key.checksum = otcrypto_integrity_unblinded_checksum(&public_key);
 
-  HARDENED_TRY(otcrypto_ecc_p256_base_point_mult(&private_key, &public_key));
+  HARDENED_TRY(base_point_mult_fn(&private_key, &public_key));
 
-  if (memcmp(pk_act, p256_Q, 64)) {
+  if (memcmp(pk_act, v.q, v.meta->q_bytes)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
     return OTCRYPTO_FATAL_ERR;
@@ -642,70 +729,74 @@ static status_t kat_p256_base_point_mul(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p256_verify(void) {
+static otcrypto_status_t kat_nist_verify(
+    nist_kat_vec_fn_t vec_fn, nist_hash_verify_final_fn_t verify_fn) {
+  nist_kat_vec_t v;
+  vec_fn(&v);
+
   hardened_bool_t result;
 
   otcrypto_unblinded_key_t public_key = make_unblinded_key(
-      kOtcryptoKeyModeEcdsaP256, sizeof(p256_Q), (const uint32_t *)p256_Q);
+      v.meta->ecdsa_key_mode, v.meta->q_bytes, (const uint32_t *)v.q);
   public_key.checksum = otcrypto_integrity_unblinded_checksum(&public_key);
 
   otcrypto_const_byte_buf_t msg_buf =
-      otcrypto_make_const_byte_buf(p256_msg, sizeof(p256_msg));
+      otcrypto_make_const_byte_buf(v.msg, v.meta->msg_len);
 
-  uint32_t sig_data[16] = {0};
+  uint32_t sig_data[2 * kNistCurveMaxCoordWords] = {0};
+  size_t sig_words = v.meta->q_bytes / sizeof(uint32_t);
   otcrypto_const_word32_buf_t sig_buf =
-      otcrypto_make_const_word32_buf(sig_data, 16);
-  memcpy(sig_data, p256_sig, 64);
+      otcrypto_make_const_word32_buf(sig_data, sig_words);
+  memcpy(sig_data, v.sig, v.meta->q_bytes);
 
-  otcrypto_hash_context_t ctx;
-  HARDENED_TRY(otcrypto_hash_init(&ctx, kOtcryptoHashModeSha256));
-  HARDENED_TRY(otcrypto_hash_update(&ctx, &msg_buf));
-  HARDENED_TRY(otcrypto_ecdsa_p256_hash_verify_final(&public_key, &ctx,
-                                                     &sig_buf, &result));
-  if (result != kHardenedBoolTrue) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  sig_data[15] ^= 0x1;
-  HARDENED_TRY(otcrypto_hash_init(&ctx, kOtcryptoHashModeSha256));
-  HARDENED_TRY(otcrypto_hash_update(&ctx, &msg_buf));
-  HARDENED_TRY(otcrypto_ecdsa_p256_hash_verify_final(&public_key, &ctx,
-                                                     &sig_buf, &result));
-  if (result != kHardenedBoolFalse) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
+  for (size_t i = 0; i < 2; ++i) {
+    if (i == 1) {
+      sig_data[sig_words - 1] ^= 0x1;
+    }
+    otcrypto_hash_context_t ctx;
+    HARDENED_TRY(otcrypto_hash_init(&ctx, v.meta->hash_mode));
+    HARDENED_TRY(otcrypto_hash_update(&ctx, &msg_buf));
+    HARDENED_TRY(verify_fn(&public_key, &ctx, &sig_buf, &result));
+    hardened_bool_t expected =
+        (i == 0) ? kHardenedBoolTrue : kHardenedBoolFalse;
+    if (result != expected) {
+      // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
+      // FI.
+      return OTCRYPTO_FATAL_ERR;
+    }
   }
 
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p256_point_on_curve(void) {
+static otcrypto_status_t kat_nist_point_on_curve(
+    nist_kat_vec_fn_t vec_fn, nist_point_on_curve_fn_t point_on_curve_fn) {
+  nist_kat_vec_t v;
+  vec_fn(&v);
+
   hardened_bool_t result;
 
   otcrypto_unblinded_key_t point = make_unblinded_key(
-      kOtcryptoKeyModeEcdsaP256, sizeof(p256_Q), (const uint32_t *)p256_Q);
+      v.meta->ecdsa_key_mode, v.meta->q_bytes, (const uint32_t *)v.q);
   point.checksum = otcrypto_integrity_unblinded_checksum(&point);
 
-  HARDENED_TRY(otcrypto_ecc_p256_point_on_curve(&point, &result));
+  HARDENED_TRY(point_on_curve_fn(&point, &result));
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
     return OTCRYPTO_FATAL_ERR;
   }
 
-  uint32_t bad_point_data[16] = {0};
-  memcpy(bad_point_data, p256_Q, 32);
+  uint32_t bad_point_data[2 * kNistCurveMaxCoordWords] = {0};
+  memcpy(bad_point_data, v.q, v.meta->coord_bytes);
   bad_point_data[0] ^= 0x1;
 
-  otcrypto_unblinded_key_t bad_point = {.key_mode = kOtcryptoKeyModeEcdsaP256,
+  otcrypto_unblinded_key_t bad_point = {.key_mode = v.meta->ecdsa_key_mode,
                                         .key = bad_point_data,
-                                        .key_length = sizeof(bad_point_data)};
+                                        .key_length = v.meta->q_bytes};
   bad_point.checksum = otcrypto_integrity_unblinded_checksum(&bad_point);
 
-  HARDENED_TRY(otcrypto_ecc_p256_point_on_curve(&bad_point, &result));
+  HARDENED_TRY(point_on_curve_fn(&bad_point, &result));
   if (result != kHardenedBoolFalse) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -715,160 +806,43 @@ static status_t kat_p256_point_on_curve(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p384_sign(void) {
-  const otcrypto_key_config_t kP384Config = {
+static otcrypto_status_t kat_nist_ecdh(nist_kat_vec_fn_t vec_fn,
+                                       nist_ecdh_fn_t ecdh_fn) {
+  nist_kat_vec_t v;
+  vec_fn(&v);
 
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeEcdsaP384,
-      .key_length = 48,
-      .hw_backed = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  uint32_t keyblob_sk[28] = {0};
-  otcrypto_blinded_key_t private_key = {
-      .config = kP384Config,
-      .keyblob_length = sizeof(keyblob_sk),
-      .keyblob = keyblob_sk,
-      .checksum = 0,
-  };
-
-  memcpy(keyblob_sk, p384_d, 48);
-  private_key.checksum = otcrypto_integrity_blinded_checksum(&private_key);
-
-  uint32_t keyblob_scalar[28] = {0};
-  otcrypto_blinded_key_t secret_scalar = {
-      .config = kP384Config,
-      .keyblob_length = sizeof(keyblob_scalar),
-      .keyblob = keyblob_scalar,
-      .checksum = 0,
-  };
-  memcpy(keyblob_scalar, p384_k, 48);
-  secret_scalar.checksum = otcrypto_integrity_blinded_checksum(&secret_scalar);
-
-  otcrypto_const_byte_buf_t msg_buf =
-      otcrypto_make_const_byte_buf(p384_msg, sizeof(p384_msg));
-  uint32_t digest_data[12] = {0};
-  otcrypto_hash_digest_t digest;
-  HARDENED_TRY(
-      hash_message(kOtcryptoHashModeSha384, &msg_buf, digest_data, &digest));
-
-  uint32_t sig[24];
-  otcrypto_word32_buf_t sig_buf = otcrypto_make_word32_buf(sig, 24);
-
-  HARDENED_TRY(otcrypto_ecdsa_p384_sign_config_k(&private_key, &secret_scalar,
-                                                 digest, &sig_buf));
-
-  if (memcmp(sig, p384_sig, 96)) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  return OTCRYPTO_OK;
-}
-
-static status_t kat_p384_base_point_mul(void) {
-  const otcrypto_key_config_t kP384Config = {
-
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeEcdsaP384,
-      .key_length = 48,
-      .hw_backed = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  uint32_t keyblob_sk[28] = {0};
-  otcrypto_blinded_key_t private_key = {
-      .config = kP384Config,
-      .keyblob_length = sizeof(keyblob_sk),
-      .keyblob = keyblob_sk,
-      .checksum = 0,
-  };
-  memcpy(keyblob_sk, p384_d, 48);
-  private_key.checksum = otcrypto_integrity_blinded_checksum(&private_key);
-
-  uint32_t pk_act[24] = {0};
-  otcrypto_unblinded_key_t public_key = {
-      .key_mode = kOtcryptoKeyModeEcdsaP384,
-      .key_length = sizeof(pk_act),
-      .key = pk_act,
-  };
-
-  HARDENED_TRY(otcrypto_ecc_p384_base_point_mult(&private_key, &public_key));
-
-  if (memcmp(pk_act, p384_Q, 96)) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  return OTCRYPTO_OK;
-}
-
-static status_t kat_p384_verify(void) {
-  hardened_bool_t result;
+  uint32_t keyblob_sk[kNistCurveMaxMaskedScalarTotalShareWords] = {0};
+  otcrypto_blinded_key_t private_key;
+  make_nist_kat_private_key(v.meta->ecdh_key_mode, &v, keyblob_sk,
+                            &private_key);
 
   otcrypto_unblinded_key_t public_key = make_unblinded_key(
-      kOtcryptoKeyModeEcdsaP384, sizeof(p384_Q), (const uint32_t *)p384_Q);
+      v.meta->ecdh_key_mode, v.meta->q_bytes, (const uint32_t *)v.q);
   public_key.checksum = otcrypto_integrity_unblinded_checksum(&public_key);
 
-  otcrypto_const_byte_buf_t msg_buf =
-      otcrypto_make_const_byte_buf(p384_msg, sizeof(p384_msg));
+  const otcrypto_key_config_t kSharedKeyConfig = {
+      .version = otcrypto_lib_version(),
+      .key_mode = kOtcryptoKeyModeAesCtr,
+      .key_length = v.meta->q_bytes,
+      .hw_backed = kHardenedBoolFalse,
+      .exportable = kHardenedBoolFalse,
+      .security_level = kOtcryptoKeySecurityLevelLow,
+  };
+  uint32_t shared_keyblob[2 * kNistCurveMaxSharedSecretWords];
+  otcrypto_blinded_key_t shared_secret = {
+      .config = kSharedKeyConfig,
+      .keyblob_length = 2 * (size_t)v.meta->q_bytes,
+      .keyblob = shared_keyblob,
+      .checksum = 0,
+  };
 
-  uint32_t sig_data[24] = {0};
-  otcrypto_const_word32_buf_t sig_buf =
-      otcrypto_make_const_word32_buf(sig_data, 24);
-  memcpy(sig_data, p384_sig, 96);
+  HARDENED_TRY(ecdh_fn(&private_key, &public_key, &shared_secret));
 
-  otcrypto_hash_context_t ctx;
-  HARDENED_TRY(otcrypto_hash_init(&ctx, kOtcryptoHashModeSha384));
-  HARDENED_TRY(otcrypto_hash_update(&ctx, &msg_buf));
-  HARDENED_TRY(otcrypto_ecdsa_p384_hash_verify_final(&public_key, &ctx,
-                                                     &sig_buf, &result));
-  if (result != kHardenedBoolTrue) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
+  uint32_t act_ss[kNistCurveMaxSharedSecretWords] = {0};
+  HARDENED_TRY(keyblob_key_unmask(&shared_secret,
+                                  v.meta->q_bytes / sizeof(uint32_t), act_ss));
 
-  sig_data[23] ^= 0x1;
-  HARDENED_TRY(otcrypto_hash_init(&ctx, kOtcryptoHashModeSha384));
-  HARDENED_TRY(otcrypto_hash_update(&ctx, &msg_buf));
-  HARDENED_TRY(otcrypto_ecdsa_p384_hash_verify_final(&public_key, &ctx,
-                                                     &sig_buf, &result));
-  if (result != kHardenedBoolFalse) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  return OTCRYPTO_OK;
-}
-
-static status_t kat_p384_point_on_curve(void) {
-  hardened_bool_t result;
-
-  otcrypto_unblinded_key_t point = make_unblinded_key(
-      kOtcryptoKeyModeEcdsaP384, sizeof(p384_Q), (const uint32_t *)p384_Q);
-  point.checksum = otcrypto_integrity_unblinded_checksum(&point);
-
-  HARDENED_TRY(otcrypto_ecc_p384_point_on_curve(&point, &result));
-  if (result != kHardenedBoolTrue) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  uint32_t bad_point_data[24] = {0};
-  memcpy(bad_point_data, p384_Q, 48);
-  bad_point_data[0] ^= 0x1;
-
-  otcrypto_unblinded_key_t bad_point = {.key_mode = kOtcryptoKeyModeEcdsaP384,
-                                        .key = bad_point_data,
-                                        .key_length = sizeof(bad_point_data)};
-  bad_point.checksum = otcrypto_integrity_unblinded_checksum(&bad_point);
-
-  HARDENED_TRY(otcrypto_ecc_p384_point_on_curve(&bad_point, &result));
-  if (result != kHardenedBoolFalse) {
+  if (memcmp(act_ss, v.ecdh_z, v.meta->coord_bytes)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
     return OTCRYPTO_FATAL_ERR;
@@ -877,7 +851,53 @@ static status_t kat_p384_point_on_curve(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rsa2048_verify(void) {
+otcrypto_status_t kat_p256_sign(void) {
+  return kat_nist_sign(p256_get_curve_desc, nist_p256_kat_vec);
+}
+
+otcrypto_status_t kat_p256_base_point_mul(void) {
+  return kat_nist_base_point_mul(nist_p256_kat_vec,
+                                 otcrypto_ecc_p256_base_point_mult);
+}
+
+otcrypto_status_t kat_p256_verify(void) {
+  return kat_nist_verify(nist_p256_kat_vec,
+                         otcrypto_ecdsa_p256_hash_verify_final);
+}
+
+otcrypto_status_t kat_p256_point_on_curve(void) {
+  return kat_nist_point_on_curve(nist_p256_kat_vec,
+                                 otcrypto_ecc_p256_point_on_curve);
+}
+
+otcrypto_status_t kat_p256_ecdh(void) {
+  return kat_nist_ecdh(nist_p256_kat_vec, otcrypto_ecdh_p256);
+}
+
+otcrypto_status_t kat_p384_sign(void) {
+  return kat_nist_sign(p384_get_curve_desc, nist_p384_kat_vec);
+}
+
+otcrypto_status_t kat_p384_base_point_mul(void) {
+  return kat_nist_base_point_mul(nist_p384_kat_vec,
+                                 otcrypto_ecc_p384_base_point_mult);
+}
+
+otcrypto_status_t kat_p384_verify(void) {
+  return kat_nist_verify(nist_p384_kat_vec,
+                         otcrypto_ecdsa_p384_hash_verify_final);
+}
+
+otcrypto_status_t kat_p384_point_on_curve(void) {
+  return kat_nist_point_on_curve(nist_p384_kat_vec,
+                                 otcrypto_ecc_p384_point_on_curve);
+}
+
+otcrypto_status_t kat_p384_ecdh(void) {
+  return kat_nist_ecdh(nist_p384_kat_vec, otcrypto_ecdh_p384);
+}
+
+otcrypto_status_t kat_rsa2048_verify(void) {
   otcrypto_const_word32_buf_t modulus_buf =
       otcrypto_make_const_word32_buf(rsa2048_mod, 64);
 
@@ -913,7 +933,7 @@ static status_t kat_rsa2048_verify(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rsa4096_sign(void) {
+otcrypto_status_t kat_rsa4096_sign(void) {
   otcrypto_const_word32_buf_t d_share0 =
       otcrypto_make_const_word32_buf(rsa4096_exp, 128);
   uint32_t zero_share[128] = {0};
@@ -970,7 +990,7 @@ static status_t kat_rsa4096_sign(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rsa4096_verify(void) {
+otcrypto_status_t kat_rsa4096_verify(void) {
   otcrypto_const_word32_buf_t modulus_buf =
       otcrypto_make_const_word32_buf(rsa4096_mod, 128);
   uint32_t public_key_data[kOtcryptoRsa4096PublicKeyBytes / 4];
@@ -1003,7 +1023,7 @@ static status_t kat_rsa4096_verify(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_aes_gcm_256_encrypt(void) {
+otcrypto_status_t kat_aes_gcm_256_encrypt(void) {
   const otcrypto_key_config_t kAesGcm256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1054,7 +1074,7 @@ static status_t kat_aes_gcm_256_encrypt(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_aes_gcm_256_decrypt(void) {
+otcrypto_status_t kat_aes_gcm_256_decrypt(void) {
   const otcrypto_key_config_t kAesGcm256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1105,7 +1125,7 @@ static status_t kat_aes_gcm_256_decrypt(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_aes_ecb_256_decrypt(void) {
+otcrypto_status_t kat_aes_ecb_256_decrypt(void) {
   const otcrypto_key_config_t kAes256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1147,7 +1167,64 @@ static status_t kat_aes_ecb_256_decrypt(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_shake_256(void) {
+static aes_key_t make_aes_kwp_kat_key(uint32_t share0[8], uint32_t share1[8]) {
+  for (size_t i = 0; i < 8; ++i) {
+    share1[i] = kTestMask[i];
+    share0[i] = aes_kwp_256_key[i] ^ share1[i];
+  }
+  aes_key_t kek = {
+      .mode = kAesCipherModeEcb,
+      .sideload = kHardenedBoolFalse,
+      .key_len = 8,
+      .key_shares = {share0, share1},
+  };
+  kek.checksum = aes_key_integrity_checksum(&kek);
+  return kek;
+}
+
+otcrypto_status_t kat_aes_kwp_256_wrap(void) {
+  uint32_t share0[8];
+  uint32_t share1[8];
+  aes_key_t kek = make_aes_kwp_kat_key(share0, share1);
+
+  uint32_t ct_act[ARRAYSIZE(aes_kwp_256_ct)] = {0};
+  status_t res = aes_kwp_wrap(kek, aes_kwp_256_pt, kAesKwp256PtBytes, ct_act);
+  HARDENED_TRY(aes_clear());
+  HARDENED_TRY(res);
+
+  if (memcmp(ct_act, aes_kwp_256_ct, sizeof(aes_kwp_256_ct))) {
+    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
+    // FI.
+    return OTCRYPTO_FATAL_ERR;
+  }
+
+  return OTCRYPTO_OK;
+}
+
+otcrypto_status_t kat_aes_kwp_256_unwrap(void) {
+  uint32_t share0[8];
+  uint32_t share1[8];
+  aes_key_t kek = make_aes_kwp_kat_key(share0, share1);
+
+  uint32_t pt_act[ARRAYSIZE(aes_kwp_256_pt)] = {0};
+  hardened_bool_t success = kHardenedBoolFalse;
+  size_t pt_len = 0;
+  status_t res = aes_kwp_unwrap(kek, aes_kwp_256_ct, sizeof(aes_kwp_256_ct),
+                                &success, pt_act, &pt_len);
+  HARDENED_TRY(aes_clear());
+  HARDENED_TRY(res);
+
+  if (success != kHardenedBoolTrue || pt_len != kAesKwp256PtBytes ||
+      memcmp(pt_act, aes_kwp_256_pt, kAesKwp256PtBytes)) {
+    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
+    // FI.
+    return OTCRYPTO_FATAL_ERR;
+  }
+
+  return OTCRYPTO_OK;
+}
+
+otcrypto_status_t kat_shake_256(void) {
   otcrypto_const_byte_buf_t msg_buf =
       otcrypto_make_const_byte_buf(shake256_in, sizeof(shake256_in));
 
@@ -1167,7 +1244,7 @@ static status_t kat_shake_256(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_kmac_256(void) {
+otcrypto_status_t kat_kmac_256(void) {
   const otcrypto_key_config_t kKmac256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1251,7 +1328,7 @@ static const uint32_t ed25519_sig[] = {
 
 static const uint8_t ed25519_msg[] = {0x72};
 
-static status_t kat_ed25519_sign(void) {
+otcrypto_status_t kat_ed25519_sign(void) {
   const otcrypto_key_config_t kEd25519Config = {
 
       .version = otcrypto_lib_version(),
@@ -1294,7 +1371,7 @@ static status_t kat_ed25519_sign(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_ed25519_verify(void) {
+otcrypto_status_t kat_ed25519_verify(void) {
   hardened_bool_t result;
 
   uint32_t pk_data[8];
@@ -1384,7 +1461,7 @@ static const uint8_t kmac_kdf_ans[48] = {
     0x17, 0xf5, 0xfa, 0x42, 0xf0, 0xb3, 0xa9, 0xf2, 0x05, 0x52, 0x64, 0xdc,
     0x16, 0xa3, 0x07, 0x8d, 0x62, 0xd0, 0xb8, 0xb9, 0x23, 0xf6, 0xf7, 0xad};
 
-static status_t kat_kdf_ctr_hmac(void) {
+otcrypto_status_t kat_kdf_ctr_hmac(void) {
   const otcrypto_key_config_t kKdkConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeHmacSha256,
@@ -1449,7 +1526,7 @@ static status_t kat_kdf_ctr_hmac(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_kmac_kdf(void) {
+otcrypto_status_t kat_kmac_kdf(void) {
   const otcrypto_key_config_t kKdkConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeKdfKmac256,
@@ -1514,126 +1591,6 @@ static status_t kat_kmac_kdf(void) {
   return OTCRYPTO_OK;
 }
 
-// ECDH P-256 shared secret Z = ([p256_d] * p256_Q).x
-// Z = a8bd0a009a1175331d5b81aca8e76e82a123b836bc9aeab834984bcd3f44fc92
-static const uint8_t ecdh_p256_z[32] = {
-    0x92, 0xfc, 0x44, 0x3f, 0xcd, 0x4b, 0x98, 0x34, 0xb8, 0xea, 0x9a,
-    0xbc, 0x36, 0xb8, 0x23, 0xa1, 0x82, 0x6e, 0xe7, 0xa8, 0xac, 0x81,
-    0x5b, 0x1d, 0x33, 0x75, 0x11, 0x9a, 0x00, 0x0a, 0xbd, 0xa8};
-
-// ECDH P-384 shared secret Z = ([p384_d] * p384_Q).x
-// Z =
-// 7265e7dd2b9a2cb304efd2b16aceeab559402d234dc41452bf28e60c698aedffb14326b6d1142b5ce11f3471b29a7070
-static const uint8_t ecdh_p384_z[48] = {
-    0x70, 0x70, 0x9a, 0xb2, 0x71, 0x34, 0x1f, 0xe1, 0x5c, 0x2b, 0x14, 0xd1,
-    0xb6, 0x26, 0x43, 0xb1, 0xff, 0xed, 0x8a, 0x69, 0x0c, 0xe6, 0x28, 0xbf,
-    0x52, 0x14, 0xc4, 0x4d, 0x23, 0x2d, 0x40, 0x59, 0xb5, 0xea, 0xce, 0x6a,
-    0xb1, 0xd2, 0xef, 0x04, 0xb3, 0x2c, 0x9a, 0x2b, 0xdd, 0xe7, 0x65, 0x72};
-
-static status_t kat_p256_ecdh(void) {
-  const otcrypto_key_config_t kP256EcdhPrivateKeyConfig = {
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeEcdhP256,
-      .key_length = sizeof(p256_d),
-      .hw_backed = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  uint32_t keyblob_sk[20] = {0};
-  otcrypto_blinded_key_t private_key = {
-      .config = kP256EcdhPrivateKeyConfig,
-      .keyblob_length = sizeof(keyblob_sk),
-      .keyblob = keyblob_sk,
-      .checksum = 0,
-  };
-  memcpy(keyblob_sk, p256_d, sizeof(p256_d));
-  private_key.checksum = otcrypto_integrity_blinded_checksum(&private_key);
-
-  otcrypto_unblinded_key_t public_key = make_unblinded_key(
-      kOtcryptoKeyModeEcdhP256, sizeof(p256_Q), (const uint32_t *)p256_Q);
-  public_key.checksum = otcrypto_integrity_unblinded_checksum(&public_key);
-
-  const otcrypto_key_config_t kP256EcdhSharedKeyConfig = {
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeAesCtr,
-      .key_length = sizeof(p256_Q),
-      .hw_backed = kHardenedBoolFalse,
-      .exportable = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  uint32_t shared_keyblob[2 * sizeof(p256_Q) / sizeof(uint32_t)];
-  otcrypto_blinded_key_t shared_secret = {
-      .config = kP256EcdhSharedKeyConfig,
-      .keyblob_length = sizeof(shared_keyblob),
-      .keyblob = shared_keyblob,
-      .checksum = 0,
-  };
-
-  HARDENED_TRY(otcrypto_ecdh_p256(&private_key, &public_key, &shared_secret));
-
-  uint32_t act_ss[16] = {0};
-  HARDENED_TRY(keyblob_key_unmask(&shared_secret, ARRAYSIZE(act_ss), act_ss));
-
-  if (memcmp(act_ss, ecdh_p256_z, sizeof(ecdh_p256_z))) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  return OTCRYPTO_OK;
-}
-
-static status_t kat_p384_ecdh(void) {
-  const otcrypto_key_config_t kP384EcdhPrivateKeyConfig = {
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeEcdhP384,
-      .key_length = sizeof(p384_d),
-      .hw_backed = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  uint32_t keyblob_sk[28] = {0};
-  otcrypto_blinded_key_t private_key = {
-      .config = kP384EcdhPrivateKeyConfig,
-      .keyblob_length = sizeof(keyblob_sk),
-      .keyblob = keyblob_sk,
-      .checksum = 0,
-  };
-  memcpy(keyblob_sk, p384_d, sizeof(p384_d));
-  private_key.checksum = otcrypto_integrity_blinded_checksum(&private_key);
-
-  otcrypto_unblinded_key_t public_key = make_unblinded_key(
-      kOtcryptoKeyModeEcdhP384, sizeof(p384_Q), (const uint32_t *)p384_Q);
-  public_key.checksum = otcrypto_integrity_unblinded_checksum(&public_key);
-
-  const otcrypto_key_config_t kP384EcdhSharedKeyConfig = {
-      .version = otcrypto_lib_version(),
-      .key_mode = kOtcryptoKeyModeAesCtr,
-      .key_length = sizeof(p384_Q),
-      .hw_backed = kHardenedBoolFalse,
-      .exportable = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  uint32_t shared_keyblob[2 * sizeof(p384_Q) / sizeof(uint32_t)];
-  otcrypto_blinded_key_t shared_secret = {
-      .config = kP384EcdhSharedKeyConfig,
-      .keyblob_length = sizeof(shared_keyblob),
-      .keyblob = shared_keyblob,
-      .checksum = 0,
-  };
-
-  HARDENED_TRY(otcrypto_ecdh_p384(&private_key, &public_key, &shared_secret));
-
-  uint32_t act_ss[24] = {0};
-  HARDENED_TRY(keyblob_key_unmask(&shared_secret, ARRAYSIZE(act_ss), act_ss));
-
-  if (memcmp(act_ss, ecdh_p384_z, sizeof(ecdh_p384_z))) {
-    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
-    // FI.
-    return OTCRYPTO_FATAL_ERR;
-  }
-
-  return OTCRYPTO_OK;
-}
-
 otcrypto_status_t run_kats(kat_id_t tests) {
   if (tests.flags == 0 || tests.flags >= (1UL << kTestLastBit)) {
     return OTCRYPTO_BAD_ARGS;
@@ -1648,9 +1605,6 @@ otcrypto_status_t run_kats(kat_id_t tests) {
   }
   if ((tests.flags & OTCRYPTO_KAT_HASH_SHA512) != 0) {
     HARDENED_TRY(kat_sha512_hash());
-  }
-  if ((tests.flags & OTCRYPTO_KAT_HMAC_SHA256) != 0) {
-    HARDENED_TRY(kat_sha256_hmac());
   }
   if ((tests.flags & OTCRYPTO_KAT_HMAC_SHA512) != 0) {
     HARDENED_TRY(kat_sha512_hmac());
@@ -1699,6 +1653,12 @@ otcrypto_status_t run_kats(kat_id_t tests) {
   }
   if ((tests.flags & OTCRYPTO_KAT_AES_ECB_256_DECRYPT) != 0) {
     HARDENED_TRY(kat_aes_ecb_256_decrypt());
+  }
+  if ((tests.flags & OTCRYPTO_KAT_AES_KWP_256_WRAP) != 0) {
+    HARDENED_TRY(kat_aes_kwp_256_wrap());
+  }
+  if ((tests.flags & OTCRYPTO_KAT_AES_KWP_256_UNWRAP) != 0) {
+    HARDENED_TRY(kat_aes_kwp_256_unwrap());
   }
   if ((tests.flags & OTCRYPTO_KAT_SHAKE_256) != 0) {
     HARDENED_TRY(kat_shake_256());

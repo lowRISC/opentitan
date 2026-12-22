@@ -179,6 +179,33 @@ cc_library(
 )
 
 cc_library(
+    name = "ecc_nist",
+    srcs = ["ecc_nist.c"],
+    hdrs = ["ecc_nist.h"],
+    local_defines = select({
+        "//sw/device/lib/crypto/configs:hashed": [
+            "FIPS_MODE",
+        ],
+        "//conditions:default": [],
+    }),
+    target_compatible_with = [OPENTITAN_CPU],
+    deps = [
+        ":cmvp",
+        ":config",
+        ":hash",
+        ":integrity",
+        ":keyblob",
+        ":state",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/crypto/drivers:hmac",
+        "//sw/device/lib/crypto/impl/ecc:nist_curve",
+        "//sw/device/lib/crypto/impl/ecc:p256",
+        "//sw/device/lib/crypto/impl/ecc:p384",
+        "//sw/device/lib/crypto/include:datatypes",
+    ],
+)
+
+cc_library(
     name = "ecc_p256",
     srcs = ["ecc_p256.c"],
     hdrs = ["//sw/device/lib/crypto/include:ecc_p256.h"],
@@ -192,10 +219,10 @@ cc_library(
     deps = [
         ":cmvp",
         ":config",
-        ":hash",
+        ":ecc_nist",
+        ":integrity",
         ":keyblob",
         ":state",
-        "//sw/device/lib/crypto/drivers:hmac",
         "//sw/device/lib/crypto/impl/ecc:p256",
         "//sw/device/lib/crypto/include:datatypes",
     ],
@@ -213,13 +240,7 @@ cc_library(
     }),
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
-        ":cmvp",
-        ":config",
-        ":hash",
-        ":keyblob",
-        ":state",
-        "//sw/device/lib/crypto/drivers:hmac",
-        "//sw/device/lib/crypto/impl/ecc:p384",
+        ":ecc_nist",
         "//sw/device/lib/crypto/include:datatypes",
     ],
 )
@@ -350,8 +371,14 @@ cc_library(
         ":state",
         ":status",
         "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/crypto/drivers:aes",
         "//sw/device/lib/crypto/drivers:entropy",
         "//sw/device/lib/crypto/drivers:entropy_kat",
+        "//sw/device/lib/crypto/drivers:otbn",
+        "//sw/device/lib/crypto/impl/aes_kwp",
+        "//sw/device/lib/crypto/impl/ecc:nist_curve",
+        "//sw/device/lib/crypto/impl/ecc:p256",
+        "//sw/device/lib/crypto/impl/ecc:p384",
         "//sw/device/lib/crypto/include:datatypes",
     ],
     alwayslink = True,
@@ -636,7 +663,6 @@ cc_library(
         ":cmvp",
         ":config",
         ":integrity",
-        ":sha1",
         ":status",
         "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:hardened_memory",
@@ -644,7 +670,10 @@ cc_library(
         "//sw/device/lib/crypto/drivers:hmac",
         "//sw/device/lib/crypto/drivers:rv_core_ibex",
         "//sw/device/lib/crypto/include:datatypes",
-    ],
+    ] + select({
+        "//sw/device/lib/crypto/configs:disable_sha1": [],
+        "//conditions:default": [":sha1"],
+    }),
 )
 
 cc_library(
@@ -687,6 +716,23 @@ cc_library(
         # HARDENED_CHECK_* with a single check to save code size.
         # Activate it by building the library with `--disable_hardening=true`.
         "//sw/device/lib/crypto/configs:disable_hardening": ["OT_DISABLE_HARDENING"],
+        "//conditions:default": [],
+    }) + select({
+        # Disable SHA-1 in generic hash dispatch and metadata to save code size.
+        # Activate it by building the library with `--disable_sha1=true`.
+        "//sw/device/lib/crypto/configs:disable_sha1": ["OTCRYPTO_DISABLE_SHA1"],
+        "//conditions:default": [],
+    }) + select({
+        # Use AES-KWP KATs instead of AES-GCM KATs on AES/KWP entry points for
+        # SKUs without AES-GCM (per FIPS 140-3 IG 10.3.A Resolution 1.d).
+        # Activate it by building the library with `--disable_aes_gcm=true`.
+        "//sw/device/lib/crypto/configs:disable_aes_gcm": ["OTCRYPTO_DISABLE_AES_GCM"],
+        "//conditions:default": [],
+    }) + select({
+        # Use RSA-2048 verify KAT for all RSA verify sizes in verify-only SKUs
+        # without RSA signing (per FIPS 140-3 IG 10.3.A Note 14).
+        # Activate it by building the library with `--disable_rsa_sign=true`.
+        "//sw/device/lib/crypto/configs:disable_rsa_sign": ["OTCRYPTO_DISABLE_RSA_SIGN"],
         "//conditions:default": [],
     }),
     deps = [
