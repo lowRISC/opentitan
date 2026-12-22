@@ -233,5 +233,11 @@
       stage: V2S
       tests: []
     }
+    {
+      name: sec_cm_dst_address_ctrl_redun
+      desc: "Verify the countermeasure(s) DST_ADDRESS.CTRL.REDUN."
+      stage: V2S
+      tests: []
+    }
   ]
 }

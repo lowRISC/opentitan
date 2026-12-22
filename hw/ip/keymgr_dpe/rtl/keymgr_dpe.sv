@@ -19,6 +19,7 @@ module keymgr_dpe
   parameter lfsr_seed_t RndCnstLfsrSeed        = RndCnstLfsrSeedDefault,
   parameter lfsr_perm_t RndCnstLfsrPerm        = RndCnstLfsrPermDefault,
   parameter rand_perm_t RndCnstRandPerm        = RndCnstRandPermDefault,
+  parameter key_perm_t  RndCnstKeyPerm         = RndCnstKeyPermDefault,
   parameter seed_t RndCnstRevisionSeed         = RndCnstRevisionSeedDefault,
   parameter seed_t RndCnstSoftOutputSeed       = RndCnstSoftOutputSeedDefault,
   parameter seed_t RndCnstHardOutputSeed       = RndCnstHardOutputSeedDefault,
@@ -396,6 +397,7 @@ module keymgr_dpe
 
   // SEC_CM: INTERNAL.KEY.SW_NOACCESS
   keymgr_dpe_ctrl # (
+    .RndCnstKeyPerm(RndCnstKeyPerm),
     .NumInstHwSlot(NumInstHwSlot),
     .NumInstHwSlotWidth(NumInstHwSlotWidth),
     .NumBootStages(NumBootStages)
@@ -1037,7 +1039,7 @@ module keymgr_dpe
   assign hw2reg.fault_status.reseed_cnt.de    = fault_code[FaultReseedCnt];
   assign hw2reg.fault_status.side_ctrl_fsm.de = fault_code[FaultSideFsm];
   assign hw2reg.fault_status.side_ctrl_sel.de = fault_code[FaultSideSel];
-  assign hw2reg.fault_status.key_ecc.de       = fault_code[FaultKeyEcc];
+  assign hw2reg.fault_status.slot_ecc.de      = fault_code[FaultSlotEcc];
   assign hw2reg.fault_status.slot_update.de   = fault_code[FaultSlotUpdate];
   assign hw2reg.fault_status.cmd.d            = 1'b1;
   assign hw2reg.fault_status.kmac_fsm.d       = 1'b1;
@@ -1052,7 +1054,7 @@ module keymgr_dpe
   assign hw2reg.fault_status.reseed_cnt.d     = 1'b1;
   assign hw2reg.fault_status.side_ctrl_fsm.d  = 1'b1;
   assign hw2reg.fault_status.side_ctrl_sel.d  = 1'b1;
-  assign hw2reg.fault_status.key_ecc.d        = 1'b1;
+  assign hw2reg.fault_status.slot_ecc.d       = 1'b1;
   assign hw2reg.fault_status.slot_update.d    = 1'b1;
 
   // There are two types of alerts
@@ -1183,6 +1185,33 @@ module keymgr_dpe
   // Ensure all parameters are consistent
   `ASSERT_INIT(FaultCntMatch_A, FaultLastPos == AsyncFaultLastIdx + SyncFaultLastIdx)
   `ASSERT_INIT(ErrCntMatch_A, ErrLastPos == AsyncErrLastIdx + SyncErrLastIdx)
+
+  // the code below is not meant to be synthesized,
+  // but it is intended to be used in simulation and FPV
+`ifndef SYNTHESIS
+  // Check that the supplied permutations are valid.
+  logic [RandWidth-1:0] rand_perm_test, unused_rand_perm_test;
+  initial begin : p_rand_perm_check
+    rand_perm_test = '0;
+    for (int k = 0; k < RandWidth; k++) begin
+      rand_perm_test[RndCnstRandPerm[k]] = 1'b1;
+    end
+    unused_rand_perm_test = rand_perm_test;
+    // All bit positions must be marked with 1.
+    `ASSERT_I(RandPermutationCheck_A, &rand_perm_test)
+  end
+
+  logic [MinSharedDigestWidth-1:0] key_perm_test, unused_key_perm_test;
+  initial begin : p_key_perm_check
+    key_perm_test = '0;
+    for (int k = 0; k < MinSharedDigestWidth; k++) begin
+      key_perm_test[RndCnstKeyPerm[k]] = 1'b1;
+    end
+    unused_key_perm_test = key_perm_test;
+    // All bit positions must be marked with 1.
+    `ASSERT_I(KeyPermutationCheck_A, &key_perm_test)
+  end
+`endif
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CtrlCntSlotAlertCheck_A, u_ctrl.u_slot_cnt,
                                          alert_tx_o[1])

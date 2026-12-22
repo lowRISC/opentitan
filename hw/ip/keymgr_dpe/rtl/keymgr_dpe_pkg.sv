@@ -153,10 +153,12 @@ package keymgr_dpe_pkg;
   };
 
   // Random permutation
+  // This permutation has been generated with:
+  // $ util/design/gen-lfsr-seed.py --width 32 --seed 691876115 --prefix ""
   parameter int RandWidth = LfsrWidth / 2;
   typedef logic [RandWidth-1:0][$clog2(RandWidth)-1:0] rand_perm_t;
   parameter rand_perm_t RndCnstRandPermDefault = {
-    160'h62089181d2a6be2ce145e2e27099ededbd7dceb0
+    160'he0c3e74c_df2e1aad_a60b15c9_58e5007d_247b699d
   };
 
 
@@ -308,6 +310,31 @@ package keymgr_dpe_pkg;
   };
 
 
+  ////////////////////////////////////
+  // Keymgr_dpe: Verify KMAC digest //
+  ////////////////////////////////////
+
+  parameter int MinSharedDigestWidth = 256;
+  typedef logic [MinSharedDigestWidth-1:0][$clog2(MinSharedDigestWidth)-1:0] key_perm_t;
+  // This permutation has been generated with:
+  // $ util/design/gen-lfsr-seed.py --width 256 --seed 691876112 --prefix ""
+  parameter key_perm_t RndCnstKeyPermDefault = {
+    256'h555148c6_a00eb619_c2c31308_53ebcd9d_16105b3e_7e72bbcb_bdc84931_dc18ad4f,
+    256'hafd08a30_819299bc_d6d97c39_9f440f14_a1a6fc0d_46e63b9c_0596652b_c9db2523,
+    256'h54986c4c_7b439403_bea92132_fde70a87_d468e1b0_454a415e_820c50f8_ec77e375,
+    256'he4859a80_57eec1b4_2a6688bf_369bccf9_a2a4e86a_e9b8d3d8_1a048e5a_7960cf62,
+    256'h7d344d2c_d13dae61_df581233_5d207ada_4e0bd242_de5f59f1_c51c2e74_1b9517ca,
+    256'hb7e0eadd_02e5892f_386df573_3a476f52_b58c63b9_3c4b1d91_ab672983_f426aa64,
+    256'h90ba1527_012d24fb_9e861f40_93a8a706_ed3fac11_78f65cf2_a36bc7b3_b269c4c0,
+    256'h071e0997_288ba5d7_846ef0ff_b17f22d5_ce71fef7_70008f35_f376fa56_37e2ef8d
+  };
+
+  // Key shares truncated to the width shared by all keys derived from the KMAC digest
+  typedef struct packed {
+    logic [Shares-1:0][MinSharedDigestWidth-1:0] key;
+  } min_shared_digest_t;
+
+
   ///////////////////////////////////////
   // Keymgr_dpe: Boot Stage & Key Slot //
   ///////////////////////////////////////
@@ -436,7 +463,7 @@ package keymgr_dpe_pkg;
     AsyncFaultCntErr,
     AsyncFaultRCntErr,
     AsyncFaultSideErr,
-    AsyncFaultKeyEcc,
+    AsyncFaultSlotEcc,
     AsyncFaultSlotUpdate,
     AsyncFaultLastIdx
   } keymgr_dpe_async_fault_e;
@@ -456,7 +483,7 @@ package keymgr_dpe_pkg;
     FaultReseedCnt,
     FaultSideFsm,
     FaultSideSel,
-    FaultKeyEcc,
+    FaultSlotEcc,
     FaultSlotUpdate,
     FaultLastPos
   } keymgr_dpe_fault_pos_e;
@@ -478,11 +505,38 @@ package keymgr_dpe_pkg;
   // perm_data
   function automatic logic[RandWidth-1:0] perm_data (logic [RandWidth-1:0] data,
     rand_perm_t perm_sel);
+    logic [RandWidth-1:0] perm;
 
     for (int k = 0; k < RandWidth; k++) begin : gen_data_loop
-      perm_data[k] = data[perm_sel[k]];
+      perm[k] = data[perm_sel[k]];
     end
+    return perm;
+  endfunction
 
+  // Truncate each share of an internal key to the lower `MinSharedDigestWidth` bits
+  function automatic min_shared_digest_t trunc_internal_key(
+      logic [Shares-1:0][InternalKeyWidth-1:0] key);
+    min_shared_digest_t digest;
+    logic [Shares-1:0][(InternalKeyWidth-MinSharedDigestWidth)-1:0] unused_key;
+
+    for (int s = 0; s < Shares; s++) begin : gen_share_loop
+      digest.key[s] = key[s][MinSharedDigestWidth-1:0];
+      unused_key[s] = key[s][InternalKeyWidth-1:MinSharedDigestWidth];
+    end
+    return digest;
+  endfunction
+
+  // Permute all shares with the same permutation
+  function automatic min_shared_digest_t perm_shared_digest(min_shared_digest_t data,
+                                                           key_perm_t perm_sel);
+    min_shared_digest_t perm;
+
+    for (int s = 0; s < Shares; s++) begin : gen_share_loop
+      for (int k = 0; k < MinSharedDigestWidth; k++) begin : gen_perm_loop
+        perm.key[s][k] = data.key[s][perm_sel[k]];
+      end
+    end
+    return perm;
   endfunction
 
   // checks for all 0's or all 1's of value
