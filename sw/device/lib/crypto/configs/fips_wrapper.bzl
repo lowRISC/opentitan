@@ -7,7 +7,8 @@ load("//rules/opentitan:ci.bzl", "ci_orchestrator")
 
 def _fips_transition_impl(settings, attr):
     return {
-        "//sw/device/lib/crypto/configs:cryptolib_config_flag": "crypto_fips_all",
+        "//sw/device/lib/crypto/configs:cryptolib_config_flag": attr.fips_config,
+        "//sw/device/lib/crypto/configs:disable_null_checks_flag": attr.fips_config != "crypto_fips_dev",
         "//sw/device/lib/crypto/configs:hashed_flag": True,
         "//sw/device/lib/crypto/configs:type_flag": "binary_blob",
     }
@@ -17,6 +18,7 @@ fips_transition = transition(
     inputs = [],
     outputs = [
         "//sw/device/lib/crypto/configs:cryptolib_config_flag",
+        "//sw/device/lib/crypto/configs:disable_null_checks_flag",
         "//sw/device/lib/crypto/configs:hashed_flag",
         "//sw/device/lib/crypto/configs:type_flag",
     ],
@@ -56,6 +58,7 @@ fips_transition_test = rule(
     attrs = {
         "actual_test": attr.label(executable = True, cfg = fips_transition),
         "data": attr.label_list(allow_files = True, cfg = fips_transition),
+        "fips_config": attr.string(default = "crypto_fips_all"),
         "_allowlist_function_transition": attr.label(
             default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
         ),
@@ -63,7 +66,7 @@ fips_transition_test = rule(
 )
 
 # Generates a wrapper for an opentitan_test to run with the --config=crypto_fips_all flag
-def fips_wrap_opentitan_test(name, exec_env, run_in_ci = None):
+def fips_wrap_opentitan_test(name, exec_env, run_in_ci = None, fips_config = "crypto_fips_all"):
     base_rules = {}
     non_broken_exec_env = []
     for env in exec_env.keys():
@@ -94,6 +97,7 @@ def fips_wrap_opentitan_test(name, exec_env, run_in_ci = None):
         fips_transition_test(
             name = "{}_fips_{}".format(name, env_suffix),
             actual_test = ":" + actual_test_name,
+            fips_config = fips_config,
             tags = tags + skip_tag,
             timeout = timeout,
         )

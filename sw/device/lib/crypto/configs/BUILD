@@ -8,6 +8,8 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "crypto_fips_all.txt",
+    "crypto_fips_dev.txt",
+    "crypto_fips_lightweight.txt",
     "otcrypto_blob.ld",
     "otcrypto_partial.ld",
 ])
@@ -37,6 +39,20 @@ config_setting(
     name = "crypto_fips_all",
     flag_values = {
         ":cryptolib_config_flag": "crypto_fips_all",
+    },
+)
+
+config_setting(
+    name = "crypto_fips_dev",
+    flag_values = {
+        ":cryptolib_config_flag": "crypto_fips_dev",
+    },
+)
+
+config_setting(
+    name = "crypto_fips_lightweight",
+    flag_values = {
+        ":cryptolib_config_flag": "crypto_fips_lightweight",
     },
 )
 
@@ -97,6 +113,8 @@ string_flag(
     values = [
         "crypto_dev",
         "crypto_fips_all",
+        "crypto_fips_dev",
+        "crypto_fips_lightweight",
     ],
 )
 
