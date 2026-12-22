@@ -353,7 +353,10 @@ cc_library(
         "//sw/device/lib/crypto/drivers:aes",
         "//sw/device/lib/crypto/drivers:entropy",
         "//sw/device/lib/crypto/drivers:entropy_kat",
+        "//sw/device/lib/crypto/drivers:otbn",
         "//sw/device/lib/crypto/impl/aes_kwp",
+        "//sw/device/lib/crypto/impl/ecc:p256",
+        "//sw/device/lib/crypto/impl/ecc:p384",
         "//sw/device/lib/crypto/include:datatypes",
     ],
     alwayslink = True,
@@ -702,6 +705,12 @@ cc_library(
         # SKUs without AES-GCM (per FIPS 140-3 IG 10.3.A Resolution 1.d).
         # Activate it by building the library with `--disable_aes_gcm=true`.
         "//sw/device/lib/crypto/configs:disable_aes_gcm": ["OTCRYPTO_DISABLE_AES_GCM"],
+        "//conditions:default": [],
+    }) + select({
+        # Use RSA-2048 verify KAT for all RSA verify sizes in verify-only SKUs
+        # without RSA signing (per FIPS 140-3 IG 10.3.A Note 14).
+        # Activate it by building the library with `--disable_rsa_sign=true`.
+        "//sw/device/lib/crypto/configs:disable_rsa_sign": ["OTCRYPTO_DISABLE_RSA_SIGN"],
         "//conditions:default": [],
     }),
     deps = [

@@ -27,6 +27,18 @@
 // Module ID for status codes.
 #define MODULE_ID MAKE_MODULE_ID('r', 's', 'a')
 
+#ifdef OTCRYPTO_DISABLE_RSA_SIGN
+#define RSA_VERIFY_HEALTH_CHECK(is_2048)          \
+  do {                                            \
+    (void)(is_2048);                              \
+    OTCRYPTO_HEALTH_CHECK(kTestRsa2048VerifyBit); \
+  } while (0)
+#else
+#define RSA_VERIFY_HEALTH_CHECK(is_2048)                       \
+  OTCRYPTO_HEALTH_CHECK_COND((is_2048), kTestRsa2048VerifyBit, \
+                             kTestRsa4096VerifyBit)
+#endif
+
 static_assert(kOtcryptoRsa2048PublicKeyBytes == sizeof(rsa_2048_public_key_t),
               "RSA-2048 public key size mismatch.");
 static_assert(kOtcryptoRsa3072PublicKeyBytes == sizeof(rsa_3072_public_key_t),
@@ -530,8 +542,7 @@ static status_t rsa_public_key_validate(
 
   // Run the RSA self-test before the modulus checks, which use the RSA
   // exponentiation on OTBN.
-  OTCRYPTO_HEALTH_CHECK_COND(size == kOtcryptoRsaSize2048,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(size == kOtcryptoRsaSize2048);
   switch (launder32(size)) {
     case kOtcryptoRsaSize2048: {
       HARDENED_CHECK_EQ(size, kOtcryptoRsaSize2048);
@@ -565,8 +576,7 @@ static status_t rsa_public_key_validate(
 otcrypto_status_t otcrypto_rsa_keygen_async_start(otcrypto_rsa_size_t size) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_RSA_KEYGEN_ASYNC_START);
   OTCRYPTO_HEALTH_CHECK(kTestRsa4096SignBit);
-  OTCRYPTO_HEALTH_CHECK_COND(size == kOtcryptoRsaSize2048,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(size == kOtcryptoRsaSize2048);
   if (size == kOtcryptoRsaSize2048) {
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
   }
@@ -953,8 +963,7 @@ otcrypto_status_t otcrypto_rsa_keygen_async_finalize(
   // Infer the RSA size from the public key modulus.
   otcrypto_rsa_size_t size;
   HARDENED_TRY(rsa_size_from_public_key(public_key, &size));
-  OTCRYPTO_HEALTH_CHECK_COND(size == kOtcryptoRsaSize2048,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(size == kOtcryptoRsaSize2048);
   if (size == kOtcryptoRsaSize2048) {
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
   }
@@ -998,8 +1007,7 @@ otcrypto_status_t otcrypto_rsa_keypair_from_cofactor_async_start(
   OTCRYPTO_SET_CMVP_INDICATOR(
       OTCRYPTO_FUNCTION_RSA_KEYPAIR_FROM_COFACTOR_ASYNC_START);
   OTCRYPTO_HEALTH_CHECK(kTestRsa4096SignBit);
-  OTCRYPTO_HEALTH_CHECK_COND(size == kOtcryptoRsaSize2048,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(size == kOtcryptoRsaSize2048);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (modulus == NULL || modulus->data == NULL || cofactor_share0 == NULL ||
       cofactor_share0->data == NULL || cofactor_share1 == NULL ||
@@ -1055,8 +1063,7 @@ otcrypto_status_t otcrypto_rsa_keypair_from_cofactor_async_finalize(
   // Infer the RSA size from the public key modulus.
   otcrypto_rsa_size_t size;
   HARDENED_TRY(rsa_size_from_public_key(public_key, &size));
-  OTCRYPTO_HEALTH_CHECK_COND(size == kOtcryptoRsaSize2048,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(size == kOtcryptoRsaSize2048);
 
   // Check the caller-provided public key buffer.
   HARDENED_TRY(public_key_structural_check(public_key));
@@ -1203,8 +1210,7 @@ static otcrypto_status_t rsa_verify_exp_async_start(
   // Infer the RSA size from the public key.
   otcrypto_rsa_size_t size;
   HARDENED_TRY(rsa_size_from_public_key(public_key, &size));
-  OTCRYPTO_HEALTH_CHECK_COND(size == kOtcryptoRsaSize2048,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(size == kOtcryptoRsaSize2048);
 
   rsa_size_t rsa_size = (rsa_size_t)0;
   size_t num_words = 0;
@@ -1253,8 +1259,7 @@ otcrypto_status_t otcrypto_rsa_verify_async_finalize(
   HARDENED_TRY_WIPE_DMEM(rsa_signature_verify_finalize(
       message_digest, (rsa_signature_padding_t)padding_mode, &num_words,
       &result));
-  OTCRYPTO_HEALTH_CHECK_COND(num_words == kRsa2048NumWords,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(num_words == kRsa2048NumWords);
   *verification_result = result;
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
@@ -1292,8 +1297,7 @@ static otcrypto_status_t rsa_encrypt_exp_async_start(
   // Infer the RSA size from the public key.
   otcrypto_rsa_size_t size;
   HARDENED_TRY(rsa_size_from_public_key(public_key, &size));
-  OTCRYPTO_HEALTH_CHECK_COND(size == kOtcryptoRsaSize2048,
-                             kTestRsa2048VerifyBit, kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(size == kOtcryptoRsaSize2048);
 
   rsa_size_t rsa_size = (rsa_size_t)0;
   size_t num_words = 0;
@@ -1341,8 +1345,7 @@ otcrypto_status_t otcrypto_rsa_encrypt_async_finalize(
 
   rsa_size_t rsa_size = (rsa_size_t)0;
   HARDENED_TRY(rsa_size_from_num_words(ciphertext->len, &rsa_size));
-  OTCRYPTO_HEALTH_CHECK_COND(rsa_size == kRsaSize2048, kTestRsa2048VerifyBit,
-                             kTestRsa4096VerifyBit);
+  RSA_VERIFY_HEALTH_CHECK(rsa_size == kRsaSize2048);
   HARDENED_TRY_WIPE_DMEM(rsa_encrypt_finalize(rsa_size, ciphertext->data));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
