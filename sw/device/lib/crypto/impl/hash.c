@@ -164,9 +164,8 @@ status_t hash_info_get(otcrypto_hash_mode_t hash_mode, hash_info_t *info) {
 status_t sha2_message(otcrypto_hash_mode_t hash_mode,
                       const otcrypto_const_byte_buf_t *message,
                       uint32_t *digest) {
-  OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (message == NULL || digest == NULL ||
       (message->data == NULL && message->len != 0)) {

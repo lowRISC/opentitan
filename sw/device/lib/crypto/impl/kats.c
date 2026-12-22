@@ -417,7 +417,7 @@ static inline otcrypto_unblinded_key_t make_unblinded_key(
 }
 
 // The functions to run the kats
-static status_t kat_sha256_hash(void) {
+otcrypto_status_t kat_sha256_hash(void) {
   otcrypto_const_byte_buf_t msg_buf =
       otcrypto_make_const_byte_buf(sha256_in, sizeof(sha256_in));
 
@@ -433,7 +433,7 @@ static status_t kat_sha256_hash(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_sha512_hash(void) {
+otcrypto_status_t kat_sha512_hash(void) {
   // FIPS 180-4 SHA Test Vectors for Hashing Byte-Oriented Messages SHA-512
   // ShortMsg Len = 8 Msg = 21 MD =
   // 3831a6a6155e509dee59a7f451eb35324d8f8f2df6e3708894740f98fdee23889f4de5adb0c5010dfb555cda77c8ab5dc902094c52de3278f35a75ebc25f093a
@@ -453,7 +453,7 @@ static status_t kat_sha512_hash(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_sha256_hmac(void) {
+otcrypto_status_t kat_sha256_hmac(void) {
   const otcrypto_key_config_t kSha256Config = {
 
       .version = otcrypto_lib_version(),
@@ -503,7 +503,7 @@ static status_t kat_sha256_hmac(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_sha512_hmac(void) {
+otcrypto_status_t kat_sha512_hmac(void) {
   const otcrypto_key_config_t kSha512Config = {
 
       .version = otcrypto_lib_version(),
@@ -552,12 +552,12 @@ static status_t kat_sha512_hmac(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rng(void) {
+otcrypto_status_t kat_rng(void) {
   HARDENED_TRY(entropy_csrng_kat());
   return entropy_csrng_uninstantiate();
 }
 
-static status_t kat_p256_sign(void) {
+otcrypto_status_t kat_p256_sign(void) {
   const otcrypto_key_config_t kP256Config = {
 
       .version = otcrypto_lib_version(),
@@ -608,7 +608,7 @@ static status_t kat_p256_sign(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p256_base_point_mul(void) {
+otcrypto_status_t kat_p256_base_point_mul(void) {
   const otcrypto_key_config_t kP256Config = {
 
       .version = otcrypto_lib_version(),
@@ -642,7 +642,7 @@ static status_t kat_p256_base_point_mul(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p256_verify(void) {
+otcrypto_status_t kat_p256_verify(void) {
   hardened_bool_t result;
 
   otcrypto_unblinded_key_t public_key = make_unblinded_key(
@@ -682,7 +682,7 @@ static status_t kat_p256_verify(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p256_point_on_curve(void) {
+otcrypto_status_t kat_p256_point_on_curve(void) {
   hardened_bool_t result;
 
   otcrypto_unblinded_key_t point = make_unblinded_key(
@@ -715,7 +715,7 @@ static status_t kat_p256_point_on_curve(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p384_sign(void) {
+otcrypto_status_t kat_p384_sign(void) {
   const otcrypto_key_config_t kP384Config = {
 
       .version = otcrypto_lib_version(),
@@ -767,7 +767,7 @@ static status_t kat_p384_sign(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p384_base_point_mul(void) {
+otcrypto_status_t kat_p384_base_point_mul(void) {
   const otcrypto_key_config_t kP384Config = {
 
       .version = otcrypto_lib_version(),
@@ -804,7 +804,7 @@ static status_t kat_p384_base_point_mul(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p384_verify(void) {
+otcrypto_status_t kat_p384_verify(void) {
   hardened_bool_t result;
 
   otcrypto_unblinded_key_t public_key = make_unblinded_key(
@@ -844,7 +844,7 @@ static status_t kat_p384_verify(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p384_point_on_curve(void) {
+otcrypto_status_t kat_p384_point_on_curve(void) {
   hardened_bool_t result;
 
   otcrypto_unblinded_key_t point = make_unblinded_key(
@@ -877,7 +877,7 @@ static status_t kat_p384_point_on_curve(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rsa2048_verify(void) {
+otcrypto_status_t kat_rsa2048_verify(void) {
   otcrypto_const_word32_buf_t modulus_buf =
       otcrypto_make_const_word32_buf(rsa2048_mod, 64);
 
@@ -913,7 +913,7 @@ static status_t kat_rsa2048_verify(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rsa4096_sign(void) {
+otcrypto_status_t kat_rsa4096_sign(void) {
   otcrypto_const_word32_buf_t d_share0 =
       otcrypto_make_const_word32_buf(rsa4096_exp, 128);
   uint32_t zero_share[128] = {0};
@@ -970,7 +970,7 @@ static status_t kat_rsa4096_sign(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_rsa4096_verify(void) {
+otcrypto_status_t kat_rsa4096_verify(void) {
   otcrypto_const_word32_buf_t modulus_buf =
       otcrypto_make_const_word32_buf(rsa4096_mod, 128);
   uint32_t public_key_data[kOtcryptoRsa4096PublicKeyBytes / 4];
@@ -1003,7 +1003,7 @@ static status_t kat_rsa4096_verify(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_aes_gcm_256_encrypt(void) {
+otcrypto_status_t kat_aes_gcm_256_encrypt(void) {
   const otcrypto_key_config_t kAesGcm256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1054,7 +1054,7 @@ static status_t kat_aes_gcm_256_encrypt(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_aes_gcm_256_decrypt(void) {
+otcrypto_status_t kat_aes_gcm_256_decrypt(void) {
   const otcrypto_key_config_t kAesGcm256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1105,7 +1105,7 @@ static status_t kat_aes_gcm_256_decrypt(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_aes_ecb_256_decrypt(void) {
+otcrypto_status_t kat_aes_ecb_256_decrypt(void) {
   const otcrypto_key_config_t kAes256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1147,7 +1147,7 @@ static status_t kat_aes_ecb_256_decrypt(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_shake_256(void) {
+otcrypto_status_t kat_shake_256(void) {
   otcrypto_const_byte_buf_t msg_buf =
       otcrypto_make_const_byte_buf(shake256_in, sizeof(shake256_in));
 
@@ -1167,7 +1167,7 @@ static status_t kat_shake_256(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_kmac_256(void) {
+otcrypto_status_t kat_kmac_256(void) {
   const otcrypto_key_config_t kKmac256Config = {
 
       .version = otcrypto_lib_version(),
@@ -1251,7 +1251,7 @@ static const uint32_t ed25519_sig[] = {
 
 static const uint8_t ed25519_msg[] = {0x72};
 
-static status_t kat_ed25519_sign(void) {
+otcrypto_status_t kat_ed25519_sign(void) {
   const otcrypto_key_config_t kEd25519Config = {
 
       .version = otcrypto_lib_version(),
@@ -1294,7 +1294,7 @@ static status_t kat_ed25519_sign(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_ed25519_verify(void) {
+otcrypto_status_t kat_ed25519_verify(void) {
   hardened_bool_t result;
 
   uint32_t pk_data[8];
@@ -1384,7 +1384,7 @@ static const uint8_t kmac_kdf_ans[48] = {
     0x17, 0xf5, 0xfa, 0x42, 0xf0, 0xb3, 0xa9, 0xf2, 0x05, 0x52, 0x64, 0xdc,
     0x16, 0xa3, 0x07, 0x8d, 0x62, 0xd0, 0xb8, 0xb9, 0x23, 0xf6, 0xf7, 0xad};
 
-static status_t kat_kdf_ctr_hmac(void) {
+otcrypto_status_t kat_kdf_ctr_hmac(void) {
   const otcrypto_key_config_t kKdkConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeHmacSha256,
@@ -1449,7 +1449,7 @@ static status_t kat_kdf_ctr_hmac(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_kmac_kdf(void) {
+otcrypto_status_t kat_kmac_kdf(void) {
   const otcrypto_key_config_t kKdkConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeKdfKmac256,
@@ -1530,7 +1530,7 @@ static const uint8_t ecdh_p384_z[48] = {
     0x52, 0x14, 0xc4, 0x4d, 0x23, 0x2d, 0x40, 0x59, 0xb5, 0xea, 0xce, 0x6a,
     0xb1, 0xd2, 0xef, 0x04, 0xb3, 0x2c, 0x9a, 0x2b, 0xdd, 0xe7, 0x65, 0x72};
 
-static status_t kat_p256_ecdh(void) {
+otcrypto_status_t kat_p256_ecdh(void) {
   const otcrypto_key_config_t kP256EcdhPrivateKeyConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeEcdhP256,
@@ -1582,7 +1582,7 @@ static status_t kat_p256_ecdh(void) {
   return OTCRYPTO_OK;
 }
 
-static status_t kat_p384_ecdh(void) {
+otcrypto_status_t kat_p384_ecdh(void) {
   const otcrypto_key_config_t kP384EcdhPrivateKeyConfig = {
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeEcdhP384,
