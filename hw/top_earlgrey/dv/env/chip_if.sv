@@ -56,6 +56,7 @@ interface chip_if;
 `define EDN_HIER(i)         `PD_MAIN_HIER.u_edn``i
 `define RRAM_CTRL_HIER      `PD_MAIN_HIER.u_rram_ctrl
 `define RRAM_MACRO_HIER     `PD_MAIN_HIER.u_rram_macro
+`define RRAM_PHY_RD_HIER    `RRAM_CTRL_HIER.u_rram_phy.u_rram_phy_rd
 `define GPIO_HIER(i)        `PD_MAIN_HIER.u_gpio``i
 `define HMAC_HIER           `PD_MAIN_HIER.u_hmac
 `define I2C_HIER(i)         `PD_MAIN_HIER.u_i2c``i
@@ -689,8 +690,41 @@ interface chip_if;
 
 `endif
   wire adc_data_valid = `PD_AON_HIER.u_ast_part_secondary.adc_o.data_valid;
-  wire rram_rd_buf_rdy = ~((|`RRAM_CTRL_HIER.u_rram_phy.u_rram_phy_rd.buf_valid) ||
-                           (|`RRAM_CTRL_HIER.u_rram_phy.u_rram_phy_rd.buf_wip));
+
+  // A backdoor write to an RRAM row races the read buffers of rram_phy_rd.
+  // A buffer still awaiting its data or verification read then fails the verification.
+  // A verified buffer keeps the old data until OTTF_BACKDOOR_READ() flushes it.
+  // Byte ranges are inclusive offsets into the RRAM data array.
+  localparam int unsigned RramRdBufRowBytes = rram_ctrl_pkg::DataWidth / 8;
+
+  // Returns 1 if read buffer i holds a data partition row in the range.
+  // Info partition buffers are skipped, as their addr is an info row index.
+  function automatic bit rram_rd_buf_in_range(int i, int unsigned first_byte,
+                                              int unsigned last_byte);
+    return `RRAM_PHY_RD_HIER.rd_buf[i].part == rram_ctrl_pkg::RramPartData &&
+           `RRAM_PHY_RD_HIER.rd_buf[i].addr
+               inside {[first_byte / RramRdBufRowBytes : last_byte / RramRdBufRowBytes]};
+  endfunction
+
+  // Returns 1 if no read buffer in the range awaits its data or verification.
+  function automatic bit rram_rd_buf_rdy(int unsigned first_byte = 0, int unsigned last_byte = '1);
+    for (int i = 0; i < rram_ctrl_pkg::NumRdBuf; i++) begin
+      if ((`RRAM_PHY_RD_HIER.buf_valid[i] || `RRAM_PHY_RD_HIER.buf_wip[i]) &&
+          rram_rd_buf_in_range(i, first_byte, last_byte)) begin
+        return 1'b0;
+      end
+    end
+    return 1'b1;
+  endfunction
+
+  // Waits until rram_rd_buf_rdy() holds, checking while the clock is low.
+  // So a caller arriving on a rising edge sees the new buffer state.
+  task automatic wait_rram_rd_buf_rdy(int unsigned first_byte = 0, int unsigned last_byte = '1);
+    wait (`RRAM_CTRL_HIER.clk_i !== 1'b1);
+    while (!rram_rd_buf_rdy(first_byte, last_byte)) begin
+      @(negedge `RRAM_CTRL_HIER.clk_i);
+    end
+  endtask
 
   task static force_adc_d_o(input bit [9:0] channel_val);
     force `PD_AON_HIER.u_ast_part_secondary.adc_o.data = channel_val;
