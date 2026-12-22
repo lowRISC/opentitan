@@ -904,6 +904,7 @@
       desc: '''
             Covers read buffer hits and misses and invalidation on writes, crossed with the
             requester (host or controller).
+            Also covers misses that replace a verified buffer, for each buffer.
             '''
     }
     {

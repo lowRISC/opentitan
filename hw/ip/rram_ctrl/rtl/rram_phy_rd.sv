@@ -139,6 +139,8 @@ module rram_phy_rd
   logic [NumRdBuf-1:0] buf_invalid_alloc;
   logic [NumRdBuf-1:0] buf_verified_alloc;
   logic [NumRdBuf-1:0] buf_alloc;
+  logic                buf_alloc_avail;
+  logic                buf_alloc_rdy;
   logic [NumRdBuf-1:0] buf_to_verify;
   logic [NumRdBuf-1:0] buf_to_verify_masked;
 
@@ -199,7 +201,13 @@ module rram_phy_rd
     assign buf_invalid_alloc[i] = buf_invalid[i] & ~|buf_invalid[i-1:0];
   end
 
-  // A round-robin prim arbiter is used to select among the valid buffers
+  // A round-robin arbiter picks the verified buffer to replace.
+  // It moves on when a miss allocates a verified buffer, so misses replace them in turn.
+  // It also skips a buffer that stops requesting, e.g. due to an in-flight hit.
+  // So a buffer that is hit between misses can stay allocated.
+  // An invalid buffer is allocated first, without a grant from the arbiter.
+  assign buf_alloc_rdy = no_match & ack_o & ~|buf_invalid;
+
   logic [1:0] dummy_data [NumRdBuf];
   assign dummy_data = '{default: '0};
 
@@ -207,7 +215,7 @@ module rram_phy_rd
     .N(NumRdBuf),
     .DW(2),
     .EnDataPort(1'b0)
-  ) u_buf_sel_random (
+  ) u_buf_sel_replace (
     .clk_i,
     .rst_ni,
     .req_chk_i(1'b0),
@@ -219,11 +227,15 @@ module rram_phy_rd
     .idx_o(),
     .valid_o(),
     .data_o(),
-    .ready_i(1'b1)
+    .ready_i(buf_alloc_rdy)
   );
 
   // Select buffer to replace: invalid or verified
   assign buf_alloc = |buf_invalid_alloc ? buf_invalid_alloc : buf_verified_alloc;
+
+  // A buffer can be allocated.
+  // Unlike buf_alloc, this does not depend on the RRAM ack.
+  assign buf_alloc_avail = |buf_invalid | |(buf_verified & ~buf_dependency);
 
   // Check if:
   // - requested data is in any read-buffer
@@ -292,11 +304,11 @@ module rram_phy_rd
   // - the RRAM has acknowledged the outgoing request (rd_ack_i)
   // - no other rram_rd_req is pending (rd_rdy)
   // - the fifos have space (*fifo_rdy)
-  // - there is an allocatable buffer (verified and without dependency or invalid) (|buf_alloc)
+  // - there is an allocatable buffer (verified and without dependency or invalid) (buf_alloc_avail)
   // In case of a rd-buf hit we can accept new requests as long as there is:
   // - space in the meta fifo
-  assign ack_o = req_i & ~shadow_sel & (no_match ? rd_ack_i & rd_rdy & all_fifo_rdy & (|buf_alloc) :
-                                                   meta_fifo_rdy);
+  assign ack_o = req_i & ~shadow_sel &
+                 (no_match ? rd_ack_i & rd_rdy & all_fifo_rdy & buf_alloc_avail : meta_fifo_rdy);
 
   /////////////////////////
   // Read-buf dependency //
@@ -368,9 +380,9 @@ module rram_phy_rd
   // - meta_fifo_rdy (meta fifo is not full)
   // - rd_rdy (no other rram request is pending)
   // - req_i & no_match (rd buffer miss)
-  // - buf_alloc != '0 (there is space in the read buffer to allocate the data)
+  // - buf_alloc_avail (there is space in the read buffer to allocate the data)
   // - previous mask calc request has not finished
-  assign rd_req = meta_fifo_rdy & rd_rdy & req_i & no_match & (buf_alloc != '0) &
+  assign rd_req = meta_fifo_rdy & rd_rdy & req_i & no_match & buf_alloc_avail &
                   !(descramble_en_i && calc_busy_q);
 
   /////////////////

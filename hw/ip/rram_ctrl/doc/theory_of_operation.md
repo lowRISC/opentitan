@@ -646,6 +646,11 @@ The verify pass still switches which PRINCE cipher instance descrambles the data
 See [RRAM Scrambling](#rram-scrambling) for details.
 The second RRAM access must use the same address and the same pipeline configuration as the first.
 
+A miss allocates the lowest `Invalid` entry.
+If there is none, a round-robin arbiter picks the `Verified` entry to replace.
+The arbiter moves on when a miss allocates a `Verified` entry, so misses replace these entries in turn.
+It skips an entry with an in-flight hit, so an entry that is hit between misses can stay allocated.
+
 If all read-buffer entries are in state `Alloc` or `Valid` (none `Verified` or `Invalid`), new read requests are stalled until the background shadow-read FSM promotes at least one entry to `Verified`.
 
 When the write engine writes to the RRAM macro, it notifies the read module via `wr_req_i`, `wr_page_addr_i`, and `wr_part_i`.
