@@ -133,9 +133,10 @@
             - Check that `SOC_STATUS.BUSY` reads 1, that nothing is written to the Inbox memory and that `mbx_ready` is not raised.
             - Set `ADDRESS_RANGE_VALID`, check that `BUSY` clears, then send a request and retrieve its response as per `mbx_smoke` testpoint.
             - Set `ADDRESS_RANGE_VALID` while a SoC abort waits for its acknowledgement, and on the clock edge of a SoC abort, check that it reads 1 and that `BUSY` stays set until the acknowledgement, then send a request and retrieve its response.
+            - Write `WDATA` on the clock edges around the one that sets `ADDRESS_RANGE_VALID`, check that a DWORD written before that edge is discarded. Until `BUSY` clears, the outcome of a later write is implementation-defined, so check the behaviour of this implementation: it takes the DWORD as the first one of a request.
             '''
       stage: V2
-      tests: []
+      tests: ["mbx_range_valid"]
     }
     { name: mbx_doe_intr_msg
       desc: '''
