@@ -14,7 +14,9 @@
 #include "sw/device/lib/crypto/impl/status.h"
 #include "sw/device/lib/crypto/include/config.h"
 #include "sw/device/lib/crypto/include/integrity.h"
+#ifndef OTCRYPTO_DISABLE_SHA1
 #include "sw/device/lib/crypto/include/sha1.h"
+#endif
 
 // Module ID for status codes.
 #define MODULE_ID MAKE_MODULE_ID('s', 'h', '2')
@@ -30,10 +32,12 @@ static_assert(sizeof(otcrypto_hash_context_t) >=
                   sizeof(uint32_t) + sizeof(otcrypto_sha2_context_t),
               "`otcrypto_hash_context_t` must hold a mode word plus "
               "`otcrypto_sha2_context_t`.");
+#ifndef OTCRYPTO_DISABLE_SHA1
 static_assert(sizeof(otcrypto_hash_context_t) >=
                   sizeof(uint32_t) + sizeof(otcrypto_sha1_context_t),
               "`otcrypto_hash_context_t` must hold a mode word plus "
               "`otcrypto_sha1_context_t`.");
+#endif
 
 otcrypto_status_t otcrypto_sha2_256(const otcrypto_const_byte_buf_t *message,
                                     otcrypto_hash_digest_t *digest) {
@@ -268,6 +272,7 @@ otcrypto_status_t otcrypto_hash_init(otcrypto_hash_context_t *ctx,
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1: {
       HARDENED_CHECK_EQ(hash_mode, kOtcryptoHashModeSha1);
       OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
@@ -278,6 +283,7 @@ otcrypto_status_t otcrypto_hash_init(otcrypto_hash_context_t *ctx,
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#endif
     default:
       return OTCRYPTO_BAD_ARGS;
   }
@@ -307,6 +313,7 @@ otcrypto_status_t otcrypto_hash_update(
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1: {
       HARDENED_CHECK_EQ(hash_mode, kOtcryptoHashModeSha1);
       OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
@@ -316,6 +323,7 @@ otcrypto_status_t otcrypto_hash_update(
       otcrypto_cmvp_end_service();
       return OTCRYPTO_OK;
     }
+#endif
     default:
       return OTCRYPTO_BAD_ARGS;
   }
@@ -344,6 +352,7 @@ otcrypto_status_t otcrypto_hash_final(otcrypto_hash_context_t *ctx,
       status = otcrypto_sha2_final(sha2_ctx, digest);
       break;
     }
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1: {
       HARDENED_CHECK_EQ(hash_mode, kOtcryptoHashModeSha1);
       OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
@@ -352,6 +361,7 @@ otcrypto_status_t otcrypto_hash_final(otcrypto_hash_context_t *ctx,
       status = otcrypto_sha1_final(sha1_ctx, digest);
       break;
     }
+#endif
     default:
       return OTCRYPTO_BAD_ARGS;
   }
