@@ -673,15 +673,15 @@ The first EDN instance, `u_edn0` is intended to be configured to deliver entropy
 | 7    | SPI_DEV_D1    | VIOA   | BidirStr     | muxed             | SPI device data            |
 | 8    | SPI_DEV_D2    | VIOA   | BidirStr     | muxed             | SPI device data            |
 | 9    | SPI_DEV_D3    | VIOA   | BidirStr     | muxed             | SPI device data            |
-| 10   | SPI_DEV_CLK   | VIOA   | BidirStd     | muxed             | SPI device clock           |
-| 11   | SPI_DEV_CS_L  | VIOA   | BidirStd     | muxed             | SPI device chip select     |
-| 12   | IOA0          | VIOA   | BidirStd     | muxed             | Muxed IO pad               |
-| 13   | IOA1          | VIOA   | BidirStd     | muxed             | Muxed IO pad               |
-| 14   | IOA2          | VIOA   | BidirStd     | muxed             | Muxed IO pad               |
-| 15   | IOA3          | VIOA   | BidirStd     | muxed             | Muxed IO pad               |
-| 16   | IOA4          | VIOA   | BidirStd     | muxed             | Muxed IO pad               |
-| 17   | IOA5          | VIOA   | BidirStd     | muxed             | Muxed IO pad               |
-| 18   | IOA6          | VIOA   | BidirStd     | muxed             | Muxed IO pad               |
+| 10   | SPI_DEV_CLK   | VIOA   | BidirStr     | muxed             | SPI device clock           |
+| 11   | SPI_DEV_CS_L  | VIOA   | BidirStr     | muxed             | SPI device chip select     |
+| 12   | IOA0          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
+| 13   | IOA1          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
+| 14   | IOA2          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
+| 15   | IOA3          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
+| 16   | IOA4          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
+| 17   | IOA5          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
+| 18   | IOA6          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
 | 19   | IOA7          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
 | 20   | IOA8          | VIOA   | BidirStr     | muxed             | Muxed IO pad               |
 | 21   | IOB0          | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
@@ -691,8 +691,8 @@ The first EDN instance, `u_edn0` is intended to be configured to deliver entropy
 | 25   | IOB4          | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
 | 26   | IOB5          | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
 | 27   | IOB6          | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
-| 28   | IOB7          | VIOB   | BidirStd     | muxed             | Muxed IO pad               |
-| 29   | IOB8          | VIOB   | BidirStd     | muxed             | Muxed IO pad               |
+| 28   | IOB7          | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
+| 29   | IOB8          | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
 | 30   | IOB9          | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
 | 31   | IOB10         | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
 | 32   | IOB11         | VIOB   | BidirStr     | muxed             | Muxed IO pad               |
