@@ -5,8 +5,10 @@
 #include "sw/device/lib/crypto/impl/kats.h"
 
 #include "sw/device/lib/base/hardened_memory.h"
+#include "sw/device/lib/crypto/drivers/aes.h"
 #include "sw/device/lib/crypto/drivers/entropy.h"
 #include "sw/device/lib/crypto/drivers/entropy_kat.h"
+#include "sw/device/lib/crypto/impl/aes_kwp/aes_kwp.h"
 #include "sw/device/lib/crypto/impl/hash.h"
 #include "sw/device/lib/crypto/impl/keyblob.h"
 #include "sw/device/lib/crypto/impl/state.h"
@@ -365,6 +367,29 @@ static const uint8_t aes_256_pt[] = {0x91, 0xfb, 0xef, 0x2d, 0x15, 0xa9,
 static const uint8_t aes_256_ct[] = {0x1b, 0xc7, 0x04, 0xf1, 0xbc, 0xe1,
                                      0x35, 0xce, 0xb8, 0x10, 0x34, 0x1b,
                                      0x21, 0x6d, 0x7a, 0xbe};
+
+// NIST CAVP vector (KWP_AE_256.txt, [PLAINTEXT LENGTH = 72], COUNT = 0)
+// K = 70da43aac823c6dd37d1109f5b18feb4503c973288989745e2cc1cc21d9570c6
+// P = edf17d966ed896aee3
+// C = d67b5b2ad15c645450e23b5e7b6d682f8ae20e716d470db7
+enum {
+  kAesKwp256PtBytes = 9,
+};
+
+static const uint32_t aes_kwp_256_key[8] = {
+    0xaa43da70, 0xddc623c8, 0x9f10d137, 0xb4fe185b,
+    0x32973c50, 0x45979888, 0xc21ccce2, 0xc670951d,
+};
+
+static const uint32_t aes_kwp_256_pt[3] = {
+    0x967df1ed,
+    0xae96d86e,
+    0x000000e3,
+};
+
+static const uint32_t aes_kwp_256_ct[6] = {
+    0x2a5b7bd6, 0x54645cd1, 0x5e3be250, 0x2f686d7b, 0x710ee28a, 0xb70d476d,
+};
 
 // SHAKE256 CAVP vector
 // Len = 8
@@ -1147,6 +1172,63 @@ otcrypto_status_t kat_aes_ecb_256_decrypt(void) {
   return OTCRYPTO_OK;
 }
 
+static aes_key_t make_aes_kwp_kat_key(uint32_t share0[8], uint32_t share1[8]) {
+  for (size_t i = 0; i < 8; ++i) {
+    share1[i] = kTestMask[i];
+    share0[i] = aes_kwp_256_key[i] ^ share1[i];
+  }
+  aes_key_t kek = {
+      .mode = kAesCipherModeEcb,
+      .sideload = kHardenedBoolFalse,
+      .key_len = 8,
+      .key_shares = {share0, share1},
+  };
+  kek.checksum = aes_key_integrity_checksum(&kek);
+  return kek;
+}
+
+otcrypto_status_t kat_aes_kwp_256_wrap(void) {
+  uint32_t share0[8];
+  uint32_t share1[8];
+  aes_key_t kek = make_aes_kwp_kat_key(share0, share1);
+
+  uint32_t ct_act[ARRAYSIZE(aes_kwp_256_ct)] = {0};
+  status_t res = aes_kwp_wrap(kek, aes_kwp_256_pt, kAesKwp256PtBytes, ct_act);
+  HARDENED_TRY(aes_clear());
+  HARDENED_TRY(res);
+
+  if (memcmp(ct_act, aes_kwp_256_ct, sizeof(aes_kwp_256_ct))) {
+    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
+    // FI.
+    return OTCRYPTO_FATAL_ERR;
+  }
+
+  return OTCRYPTO_OK;
+}
+
+otcrypto_status_t kat_aes_kwp_256_unwrap(void) {
+  uint32_t share0[8];
+  uint32_t share1[8];
+  aes_key_t kek = make_aes_kwp_kat_key(share0, share1);
+
+  uint32_t pt_act[ARRAYSIZE(aes_kwp_256_pt)] = {0};
+  hardened_bool_t success = kHardenedBoolFalse;
+  size_t pt_len = 0;
+  status_t res = aes_kwp_unwrap(kek, aes_kwp_256_ct, sizeof(aes_kwp_256_ct),
+                                &success, pt_act, &pt_len);
+  HARDENED_TRY(aes_clear());
+  HARDENED_TRY(res);
+
+  if (success != kHardenedBoolTrue || pt_len != kAesKwp256PtBytes ||
+      memcmp(pt_act, aes_kwp_256_pt, kAesKwp256PtBytes)) {
+    // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
+    // FI.
+    return OTCRYPTO_FATAL_ERR;
+  }
+
+  return OTCRYPTO_OK;
+}
+
 otcrypto_status_t kat_shake_256(void) {
   otcrypto_const_byte_buf_t msg_buf =
       otcrypto_make_const_byte_buf(shake256_in, sizeof(shake256_in));
@@ -1699,6 +1781,12 @@ otcrypto_status_t run_kats(kat_id_t tests) {
   }
   if ((tests.flags & OTCRYPTO_KAT_AES_ECB_256_DECRYPT) != 0) {
     HARDENED_TRY(kat_aes_ecb_256_decrypt());
+  }
+  if ((tests.flags & OTCRYPTO_KAT_AES_KWP_256_WRAP) != 0) {
+    HARDENED_TRY(kat_aes_kwp_256_wrap());
+  }
+  if ((tests.flags & OTCRYPTO_KAT_AES_KWP_256_UNWRAP) != 0) {
+    HARDENED_TRY(kat_aes_kwp_256_unwrap());
   }
   if ((tests.flags & OTCRYPTO_KAT_SHAKE_256) != 0) {
     HARDENED_TRY(kat_shake_256());

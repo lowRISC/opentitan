@@ -350,8 +350,10 @@ cc_library(
         ":state",
         ":status",
         "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/crypto/drivers:aes",
         "//sw/device/lib/crypto/drivers:entropy",
         "//sw/device/lib/crypto/drivers:entropy_kat",
+        "//sw/device/lib/crypto/impl/aes_kwp",
         "//sw/device/lib/crypto/include:datatypes",
     ],
     alwayslink = True,
@@ -687,6 +689,12 @@ cc_library(
         # HARDENED_CHECK_* with a single check to save code size.
         # Activate it by building the library with `--disable_hardening=true`.
         "//sw/device/lib/crypto/configs:disable_hardening": ["OT_DISABLE_HARDENING"],
+        "//conditions:default": [],
+    }) + select({
+        # Use AES-KWP KATs instead of AES-GCM KATs on AES/KWP entry points for
+        # SKUs without AES-GCM (per FIPS 140-3 IG 10.3.A Resolution 1.d).
+        # Activate it by building the library with `--disable_aes_gcm=true`.
+        "//sw/device/lib/crypto/configs:disable_aes_gcm": ["OTCRYPTO_DISABLE_AES_GCM"],
         "//conditions:default": [],
     }),
     deps = [
