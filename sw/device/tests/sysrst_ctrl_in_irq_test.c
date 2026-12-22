@@ -84,7 +84,8 @@ void sysrst_ctrl_input_change_detect(
 
   irq_triggered = false;
   LOG_INFO("Wait for test to start: want phase %d", phase);
-  OTTF_WAIT_FOR(phase == *kCurrentTestPhase, kCurrentTestPhaseTimeoutUsec);
+  OTTF_WAIT_FOR(phase == OTTF_BACKDOOR_READ(*kCurrentTestPhase),
+                kCurrentTestPhaseTimeoutUsec);
   phase++;
   LOG_INFO("Setup sysrst_ctrl");
 
@@ -103,7 +104,8 @@ void sysrst_ctrl_input_change_detect(
   LOG_INFO("Tell host we are ready");
   test_phase_sync();
 
-  OTTF_WAIT_FOR(phase == *kCurrentTestPhase, kCurrentTestPhaseTimeoutUsec);
+  OTTF_WAIT_FOR(phase == OTTF_BACKDOOR_READ(*kCurrentTestPhase),
+                kCurrentTestPhaseTimeoutUsec);
   phase++;
   // Check that the interrupt isn't triggered at the first part of the test.
   CHECK(!irq_triggered, "The interrupt is triggered during input glitch.");
@@ -147,7 +149,8 @@ void sysrst_ctrl_key_combo_detect(dif_sysrst_ctrl_key_combo_t key_combo,
 
   irq_triggered = false;
   LOG_INFO("wait for test to start");
-  OTTF_WAIT_FOR(phase == *kCurrentTestPhase, kCurrentTestPhaseTimeoutUsec);
+  OTTF_WAIT_FOR(phase == OTTF_BACKDOOR_READ(*kCurrentTestPhase),
+                kCurrentTestPhaseTimeoutUsec);
   phase++;
   LOG_INFO("configure sysrst interrupt");
 
@@ -168,7 +171,8 @@ void sysrst_ctrl_key_combo_detect(dif_sysrst_ctrl_key_combo_t key_combo,
   LOG_INFO("tell host we are ready");
   test_phase_sync();
 
-  OTTF_WAIT_FOR(phase == *kCurrentTestPhase, kCurrentTestPhaseTimeoutUsec);
+  OTTF_WAIT_FOR(phase == OTTF_BACKDOOR_READ(*kCurrentTestPhase),
+                kCurrentTestPhaseTimeoutUsec);
   phase++;
   // Check that the interrupt isn't triggered at the first part of the test.
   CHECK(!irq_triggered, "The interrupt is triggered during input glitch.");

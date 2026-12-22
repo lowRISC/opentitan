@@ -76,15 +76,18 @@
 #if defined(OPENTITAN_IS_EARLGREY)
 
 static inline void ottf_backdoor_flush_read_buffers(void) {
-  // On earlgrey, some backdoor variables may live on flash, which
-  // has a read buffer that needs to be flushed to get up-to-date value.
-  //
-  // Cause read buffers to flush since it reads 32 bytes, which is the
-  // size of the read buffers.
-  enum { kBufferBytes = 32 };
-  static volatile const uint8_t kFlashFlusher[kBufferBytes];
-  for (int i = 0; i < sizeof(kFlashFlusher); ++i) {
-    (void)kFlashFlusher[i];
+  // On earlgrey, backdoor variables can live in RRAM, whose 4 read buffers of
+  // one 16-byte row each can hold a value from before a backdoor write.
+  // Misses replace them in round-robin order, and at most 4 of 8 other rows
+  // can be buffered, so reading one byte of each replaces every buffer.
+  enum {
+    kRramRowBytes = 16,
+    kRramFlushRows = 2 * 4,
+  };
+  static volatile const uint8_t kRramFlusher[kRramFlushRows * kRramRowBytes]
+      __attribute__((aligned(kRramRowBytes)));
+  for (size_t i = 0; i < sizeof(kRramFlusher); i += kRramRowBytes) {
+    (void)kRramFlusher[i];
   }
 }
 
