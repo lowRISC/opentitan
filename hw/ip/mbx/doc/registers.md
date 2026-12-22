@@ -483,6 +483,7 @@ A narrower write returns an error and has no effect.
 A write of 1 to the DOE Go bit in the DOE Control Register marks the completion of the data transfer, i.e, final DWORD for the object has been written.
 The requester must not write this register while the busy bit is Set.
 Such a write is discarded, gets no error response and does not set the error bit.
+Only while the busy bit is about to clear because the firmware declares the address ranges valid, it is implementation-defined whether the write is discarded or taken as the first DWORD of a request.
 A read of this register returns zero and has no other effect.
 
 - Word Aligned Offset Range: `0x10`to`0x10`
