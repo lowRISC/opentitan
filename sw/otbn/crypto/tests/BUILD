@@ -1145,6 +1145,77 @@ otbn_sim_test(
 )
 
 otbn_sim_test(
+    name = "rsa_2048_enc_verify_test",
+    srcs = [
+        "rsa_2048_enc_test.s",
+    ],
+    testcase = "rsa_2048_enc_test.hjson",
+    deps = [
+        "//sw/otbn/crypto:modexp_verify",
+        "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:run_rsa_mem",
+    ],
+)
+
+otbn_sim_test(
+    name = "rsa_3072_enc_verify_test",
+    srcs = [
+        "rsa_3072_enc_test.s",
+    ],
+    testcase = "rsa_3072_enc_test.hjson",
+    deps = [
+        "//sw/otbn/crypto:modexp_verify",
+        "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:run_rsa_mem",
+    ],
+)
+
+otbn_sim_test(
+    name = "rsa_4096_enc_verify_test",
+    srcs = [
+        "rsa_4096_enc_test.s",
+    ],
+    testcase = "rsa_4096_enc_test.hjson",
+    deps = [
+        "//sw/otbn/crypto:modexp_verify",
+        "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:run_rsa_mem",
+    ],
+)
+
+otbn_sim_test(
+    name = "rsa_2048_check_modulus_verify_test",
+    timeout = "long",
+    srcs = [
+        "rsa_2048_check_modulus_test.s",
+    ],
+    testcase = "rsa_2048_check_modulus_test.hjson",
+    deps = [
+        "//sw/otbn/crypto:gcd",
+        "//sw/otbn/crypto:modexp_verify",
+        "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:rsa_check_modulus",
+        "//sw/otbn/crypto:run_rsa_mem",
+    ],
+)
+
+otbn_sim_test(
+    name = "rsa_2048_check_modulus_verify_negative_test",
+    timeout = "long",
+    srcs = [
+        "rsa_2048_check_modulus_test.s",
+    ],
+    testcase = "rsa_2048_check_modulus_negative_test.hjson",
+    deps = [
+        "//sw/otbn/crypto:gcd",
+        "//sw/otbn/crypto:modexp_verify",
+        "//sw/otbn/crypto:montmul",
+        "//sw/otbn/crypto:rsa_check_modulus",
+        "//sw/otbn/crypto:run_rsa_mem",
+    ],
+)
+
+otbn_sim_test(
     name = "sha256_test",
     srcs = [
         "sha256_test.s",

@@ -50,13 +50,25 @@ cc_library(
     name = "run_rsa",
     srcs = ["run_rsa.c"],
     hdrs = ["run_rsa.h"],
+    local_defines = select({
+        "//sw/device/lib/crypto/configs:disable_rsa_sign": [
+            "OTCRYPTO_DISABLE_RSA_SIGN",
+        ],
+        "//conditions:default": [],
+    }),
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":rsa_datatypes",
         "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/crypto/drivers:otbn",
-        "//sw/otbn/crypto:run_rsa",
-    ],
+    ] + select({
+        "//sw/device/lib/crypto/configs:disable_rsa_sign": [
+            "//sw/otbn/crypto:run_rsa_verify",
+        ],
+        "//conditions:default": [
+            "//sw/otbn/crypto:run_rsa",
+        ],
+    }),
 )
 
 cc_library(
