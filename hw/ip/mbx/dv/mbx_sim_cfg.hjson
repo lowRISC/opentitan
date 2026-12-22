@@ -110,6 +110,10 @@
       name: mbx_range_lock
       uvm_test_seq: mbx_range_lock_vseq
     }
+    {
+      name: mbx_range_valid
+      uvm_test_seq: mbx_range_valid_vseq
+    }
   ]
 
   // List of regressions.

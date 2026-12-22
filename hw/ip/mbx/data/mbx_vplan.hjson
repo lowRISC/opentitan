@@ -391,11 +391,16 @@
                         mbx_guide#initialization
                         mbx_regs#address_range_valid
                         mbx_regs#soc_status
+                        mbx_regs#wdata
                         '''
-                    Description: Until ADDRESS_RANGE_VALID is set, SOC_STATUS.BUSY reads 1, WDATA writes are discarded and GO is ignored. Setting it clears BUSY, unless a SoC abort waits for its acknowledgement or arrives on the same clock edge, which keeps BUSY set until the acknowledgement.
+                    Description: Until ADDRESS_RANGE_VALID is set, SOC_STATUS.BUSY reads 1, WDATA writes are discarded and GO is ignored. Setting it clears BUSY, unless a SoC abort waits for its acknowledgement or arrives on the same clock edge, which keeps BUSY set until the acknowledgement. The outcome of a WDATA write from the clock edge that sets it until BUSY clears is implementation-defined, and the check follows this implementation: the write is the first DWORD of a request.
                     Node_Type: metric
                     Milestone: V2
                     Priority: 1
+                    Items:
+                    [
+                        testcase:mbx_range_valid
+                    ]
                 }
                 range_change_during_transfer:
                 {
@@ -760,7 +765,7 @@
                 wdata_while_busy:
                 {
                     Reference: mbx_regs#wdata
-                    Description: A WDATA write while BUSY is set is discarded, gets no error response and leaves the error bit unchanged.
+                    Description: A WDATA write while BUSY is set gets no error response and leaves the error bit unchanged. It is discarded, except between the write that declares the address ranges valid and the clear of BUSY, where the check follows this implementation (see range_valid).
                     Node_Type: metric
                     Milestone: V2
                     Priority: 1

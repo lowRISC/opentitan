@@ -12,3 +12,4 @@
 `include "mbx_sram_intg_err_vseq.svh"
 `include "mbx_doe_intr_vseq.svh"
 `include "mbx_range_lock_vseq.svh"
+`include "mbx_range_valid_vseq.svh"
