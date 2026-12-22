@@ -111,7 +111,8 @@ bool test_main(void) {
     case kDifRstmgrResetInfoPor:  // The first power-up.
       LOG_INFO("Software Setup.");
       // Wait for sequence to run its checks.
-      OTTF_WAIT_FOR(*software_barrier == 1, kSoftwareBarrierTimeoutUsec);
+      OTTF_WAIT_FOR(OTTF_BACKDOOR_READ(*software_barrier) == 1,
+                    kSoftwareBarrierTimeoutUsec);
 
       // Enable all the AON interrupts used in this test.
       dif_rv_plic_irq_id_t plic_id =
@@ -143,7 +144,8 @@ bool test_main(void) {
       CHECK_DIF_OK(dif_sysrst_ctrl_ulp_wakeup_clear_status(&sysrst_ctrl));
 
       // Wait for sequence to run its checks.
-      OTTF_WAIT_FOR(*software_barrier == 2, kSoftwareBarrierTimeoutUsec);
+      OTTF_WAIT_FOR(OTTF_BACKDOOR_READ(*software_barrier) == 2,
+                    kSoftwareBarrierTimeoutUsec);
 
       // Put the device in a deep sleep.
       put_to_sleep(&pwrmgr, /*deep_sleep=*/true);
@@ -153,7 +155,8 @@ bool test_main(void) {
       LOG_INFO("Waking up from deep sleep.");
 
       // Wait for sequence to finish before returning.
-      OTTF_WAIT_FOR(*software_barrier == 3, kSoftwareBarrierTimeoutUsec);
+      OTTF_WAIT_FOR(OTTF_BACKDOOR_READ(*software_barrier) == 3,
+                    kSoftwareBarrierTimeoutUsec);
       return true;
 
     default:
