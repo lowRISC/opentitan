@@ -150,6 +150,19 @@ class chip_sw_ast_clk_rst_inputs_vseq extends chip_sw_base_vseq;
 
   endtask
 
+  // A firmware phase may finish before the ADC asks for the last sample.
+  virtual task generate_adc_data_until(string next_msg);
+    fork begin : isolation_fork
+      fork
+        generate_adc_data();
+      join_none
+      `DV_WAIT(cfg.sw_logger_vif.printed_log == next_msg,
+               "wait timeout occurred!", cfg.sw_test_timeout_ns)
+      disable fork;
+      `DV_CHECK(uvm_hdl_release(ADC_CHANNEL_OUT_HDL_PATH))
+    end join
+  endtask
+
   virtual task body();
 
     check_hdl_paths();
@@ -162,24 +175,18 @@ class chip_sw_ast_clk_rst_inputs_vseq extends chip_sw_base_vseq;
     // Fork tasks for detecting edges.
     powerdown_count = 0;
     powerdown_count_enabled = 1;
-    fork
-      wait_for_adc_valid_falling_edge();
-      wait_for_adc_channel();
-    join_none
-      //force adc digital data for test alert/rng after Deep sleep
-      generate_adc_data();
-
-      //force adc digital data for test alert/rng after regular sleep (io clk & core clk enabled)
-      `DV_WAIT(cfg.sw_logger_vif.printed_log =="force new adc conv set")
-      generate_adc_data();
-
-      //force adc digital data for test alert/rng after regular sleep (all clk disabled)
-      `DV_WAIT(cfg.sw_logger_vif.printed_log =="force new adc conv set")
-      generate_adc_data();
-
-    disable fork;
-
-    `DV_WAIT(cfg.sw_logger_vif.printed_log =="c code is finished")
+    // Scope the disable so it does not kill sequences forked in pre_start (skip_middle_of_rom).
+    fork begin : isolation_fork
+      fork
+        wait_for_adc_valid_falling_edge();
+        wait_for_adc_channel();
+      join_none
+      // Force ADC data after the deep sleep and after each of the two regular sleeps.
+      generate_adc_data_until("2 test alert/rng after regular sleep (usb clk enabled)");
+      generate_adc_data_until("3 test alert/rng after regular sleep (all clk disabled in lp)");
+      generate_adc_data_until("c code is finished");
+      disable fork;
+    end join
 
   endtask
 
