@@ -974,8 +974,12 @@ task cip_base_vseq::check_no_fatal_alerts();
 
       fork begin : isolation_fork
         foreach(cfg.m_alert_agent_cfgs[alert_name]) begin
+          // The forked call runs after the loop has moved on, so give it its own copy.
+          automatic string name = alert_name;
+          // A test that ends with alerts firing on purpose sets +bypass_alert_ready_to_end_check=1.
+          if (cfg.m_alert_agent_cfgs[name].bypass_alert_ready_to_end_check) continue;
           fork
-            check_not_fatal_alert(alert_name, cfg.m_alert_agent_cfgs[alert_name]);
+            check_not_fatal_alert(name, cfg.m_alert_agent_cfgs[name]);
           join_none
         end
         wait fork;
