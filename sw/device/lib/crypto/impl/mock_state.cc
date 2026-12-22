@@ -56,7 +56,9 @@ status_t read_state(crypto_state_t *state) {
 #ifdef FIPS_MODE
 otcrypto_status_t locked_state_check(void) { return OTCRYPTO_OK; }
 
-otcrypto_status_t stateful_health_check(kat_bits_t kat_bit) {
+otcrypto_status_t stateful_health_check(kat_bits_t kat_bit, kat_fn_t kat_fn) {
+  (void)kat_bit;
+  (void)kat_fn;
   return OTCRYPTO_OK;
 }
 #endif
