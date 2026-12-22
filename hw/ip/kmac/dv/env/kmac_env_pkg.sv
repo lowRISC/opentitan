@@ -153,7 +153,7 @@ package kmac_env_pkg;
 
   // state values of the App FSM
   typedef enum bit [9:0] {
-    StIdle                  = 10'b1011011010,
+    StAppIdle               = 10'b1011011010,
     StAppCfg                = 10'b0001010000,
     StAppMsg                = 10'b0001011111,
     StAppOutLen             = 10'b1011001111,
@@ -161,9 +161,9 @@ package kmac_env_pkg;
     StAppWait               = 10'b0010010110,
     StAppPushDigest         = 10'b0000000001,
     StAppFinish             = 10'b0000000010,
-    StSw                    = 10'b0111111111,
-    StErrorKeyNotValid      = 10'b1001110100,
-    StError                 = 10'b1101011101
+    StAppSw                 = 10'b0111111111,
+    StAppErrorKeyNotValid   = 10'b1001110100,
+    StAppError              = 10'b1101011101
   } kmac_app_st_e;
 
   typedef enum bit [23:0] {

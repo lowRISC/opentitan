@@ -98,7 +98,7 @@ module kmac_core
     // The key is sliced by prim_slicer. This state pushes the sliced data into
     // SHA3 hashing engine. When it hits the block size limit,
     // (same as in sha3pad) the state machine moves to Message.
-    StKey = 6'b010111,
+    StKmacKey = 6'b010111,
 
     // Incoming Message
     // The core does nothing but forwarding the incoming message to SHA3 hashing
@@ -109,7 +109,7 @@ module kmac_core
     StKmacFlush = 6'b101011,
 
     // Terminal Error
-    StTerminalError = 6'b100000
+    StKmacTerminalError = 6'b100000
   } kmac_st_e ;
 
   /////////////
@@ -125,7 +125,7 @@ module kmac_core
   logic inc_keyidx, clr_keyidx;
 
   // `sent_blocksize` indicates that the encoded key is sent to sha3 hashing
-  // engine. If this hits at StKey stage, the state moves to message state.
+  // engine. If this hits at StKmacKey stage, the state moves to message state.
   logic [sha3_pkg::KeccakCountW-1:0] block_addr_limit;
   logic sent_blocksize;
 
@@ -179,7 +179,7 @@ module kmac_core
     unique case (st)
       StKmacIdle: begin
         if (kmac_en_i && start_i) begin
-          st_d = StKey;
+          st_d = StKmacKey;
         end else if (kmac_en_i && continue_i) begin
           // Resume a saved context. No need to again process the key
           // as this already was done previously.
@@ -191,7 +191,7 @@ module kmac_core
 
       // If State enters here, regardless of the `process_i`, the state writes
       // full block size of the key into SHA3 hashing engine.
-      StKey: begin
+      StKmacKey: begin
         en_kmac_datapath = 1'b 1;
         en_key_write = 1'b 1;
 
@@ -201,7 +201,7 @@ module kmac_core
           kmac_valid = 1'b 0;
           clr_keyidx = 1'b 1;
         end else begin
-          st_d = StKey;
+          st_d = StKmacKey;
 
           kmac_valid = 1'b 1;
         end
@@ -226,7 +226,7 @@ module kmac_core
         end
       end
 
-      StTerminalError: begin
+      StKmacTerminalError: begin
         // this state is terminal
         st_d = st;
         sparse_fsm_error_o = 1'b 1;
@@ -234,7 +234,7 @@ module kmac_core
 
       default: begin
         // this state is terminal
-        st_d = StTerminalError;
+        st_d = StKmacTerminalError;
         sparse_fsm_error_o = 1'b 1;
       end
     endcase
@@ -243,7 +243,7 @@ module kmac_core
     // Unconditionally jump into the terminal error state
     // if the life cycle controller triggers an escalation.
     if (lc_ctrl_pkg::lc_tx_test_true_loose(lc_escalate_en_i)) begin
-      st_d = StTerminalError;
+      st_d = StKmacTerminalError;
     end
   end
 
@@ -459,11 +459,11 @@ module kmac_core
           st == StKmacMsg && process_latched |=> !process_latched)
 
   // Assume configuration is stable during the operation
-  `ASSUME(KmacEnStable_M, $changed(kmac_en_i) |-> st inside {StKmacIdle, StTerminalError})
-  `ASSUME(ModeStable_M, $changed(mode_i) |-> st inside {StKmacIdle, StTerminalError})
+  `ASSUME(KmacEnStable_M, $changed(kmac_en_i) |-> st inside {StKmacIdle, StKmacTerminalError})
+  `ASSUME(ModeStable_M, $changed(mode_i) |-> st inside {StKmacIdle, StKmacTerminalError})
   `ASSUME(StrengthStable_M,
           $changed(strength_i) |->
-          (st inside {StKmacIdle, StTerminalError}) ||
+          (st inside {StKmacIdle, StKmacTerminalError}) ||
           ($past(st) == StKmacIdle))
   `ASSUME(KeyLengthStableWhenValid_M, key_valid_i && !$rose(key_valid_i) |-> $stable(key_len_i))
   `ASSUME(KeyDataStableWhenValid_M, key_valid_i && !$rose(key_valid_i) |-> $stable(key_data_i))

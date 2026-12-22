@@ -393,7 +393,7 @@ package kmac_pkg;
   //
   localparam int AppStateWidth = 10;
   typedef enum logic [AppStateWidth-1:0] {
-    StIdle = 10'b1001011000,
+    StAppIdle = 10'b1001011000,
 
     // In StAppCfg state, it latches the cfg from AppCfg parameter to determine the kmac_mode,
     // sha3_mode, and keccak strength.
@@ -409,26 +409,26 @@ package kmac_pkg;
     // SW Controlled
     // If start request comes from SW first, until the operation ends, all
     // requests from apps will be stalled.
-    StSw = 10'b0100010011,
+    StAppSw = 10'b0100010011,
 
     // SW claimed the block to restore a previously saved Keccak state. Writes
     // to the state window are only accepted here. SW leaves this state with
     // the Continue command, or with the Done command to release the block
     // again.
-    StStateWrite = 10'b1101110101,
+    StAppStateWrite = 10'b1101110101,
 
     // Error KeyNotValid triggers if key is used but it is not valid at the time.
-    StErrorKeyNotValid = 10'b0111110011,
+    StAppErrorKeyNotValid = 10'b0111110011,
 
-    StErrorAwaitMsg         = 10'b0111001001,
-    StErrorNotify           = 10'b0011000101,
-    StErrorAwaitTermination = 10'b1011100000,
-    StErrorFinish           = 10'b1111101100,
-    StErrorAwaitSw          = 10'b0110101000,
-    StErrorAwaitAbsorbed    = 10'b1100100010,
+    StAppErrorAwaitMsg         = 10'b0111001001,
+    StAppErrorNotify           = 10'b0011000101,
+    StAppErrorAwaitTermination = 10'b1011100000,
+    StAppErrorFinish           = 10'b1111101100,
+    StAppErrorAwaitSw          = 10'b0110101000,
+    StAppErrorAwaitAbsorbed    = 10'b1100100010,
 
     // This state is used for terminal errors
-    StTerminalError = 10'b0100111111
+    StAppTerminalError = 10'b0100111111
   } st_e;
 
   // MsgWidth : 64
