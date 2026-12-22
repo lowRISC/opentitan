@@ -48,6 +48,11 @@ interface otp_macro_if (
     assert property (req.valid && !rsp.ready |=> $stable(req))
     else `ASSERT_ERROR(ReqStableUntilReady_A)
 
+  // The valid signal must always be known.
+  ReqValidKnown_A:
+    assert property (!$isunknown(req.valid))
+    else `ASSERT_ERROR(ReqValidKnown_A)
+
   // A presented request must be fully known.
   ReqKnown_A:
     assert property (req.valid |-> !$isunknown(req))
