@@ -357,6 +357,8 @@ opentitan_binary_blob(
     collect_code_coverage = 0,
     config = select({
         "//sw/device/lib/crypto/configs:crypto_fips_all": "//sw/device/lib/crypto/configs:crypto_fips_all.txt",
+        "//sw/device/lib/crypto/configs:crypto_fips_dev": "//sw/device/lib/crypto/configs:crypto_fips_dev.txt",
+        "//sw/device/lib/crypto/configs:crypto_fips_lightweight": "//sw/device/lib/crypto/configs:crypto_fips_lightweight.txt",
         "//conditions:default": None,
     }),
     deps_blob = [
@@ -368,6 +370,8 @@ opentitan_binary_blob(
     rom_origin = "0x10000",
     target_compatible_with = select({
         "//sw/device/lib/crypto/configs:crypto_fips_all": [],
+        "//sw/device/lib/crypto/configs:crypto_fips_dev": [],
+        "//sw/device/lib/crypto/configs:crypto_fips_lightweight": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     transitive_features = [
@@ -440,6 +444,30 @@ fips_transition_test(
         "@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-objcopy",
         "@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-objdump",
     ],
+)
+
+fips_transition_test(
+    name = "otcrypto_pic_test_lightweight",
+    actual_test = ":internal_otcrypto_pic_test",
+    args = [
+        "--elf-base=$(location :otcrypto_elf_base)",
+        "--elf-offset=$(location :otcrypto_elf_shifted)",
+        "--dis-base=$(location :otcrypto_dis_base)",
+        "--dis-offset=$(location :otcrypto_dis_shifted)",
+        "--objcopy=$(location @lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-objcopy)",
+        "--objdump=$(location @lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-objdump)",
+        "--nm=$(location @lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-nm)",
+    ],
+    data = [
+        ":otcrypto_dis_base",
+        ":otcrypto_dis_shifted",
+        ":otcrypto_elf_base",
+        ":otcrypto_elf_shifted",
+        "@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-nm",
+        "@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-objcopy",
+        "@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-objdump",
+    ],
+    fips_config = "crypto_fips_lightweight",
 )
 
 opentitan_test(
@@ -1148,6 +1176,7 @@ opentitan_test(
 fips_wrap_opentitan_test(
     name = "stateful_kats_functest",
     exec_env = CRYPTOTEST_FIPS_EXEC_ENVS,
+    fips_config = "crypto_fips_dev",
 )
 
 opentitan_test(
@@ -1181,6 +1210,7 @@ opentitan_test(
 fips_wrap_opentitan_test(
     name = "kats_functest",
     exec_env = CRYPTOTEST_FIPS_EXEC_ENVS,
+    fips_config = "crypto_fips_dev",
 )
 
 opentitan_test(

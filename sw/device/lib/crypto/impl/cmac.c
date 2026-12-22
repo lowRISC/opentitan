@@ -404,9 +404,8 @@ otcrypto_status_t otcrypto_cmac(const otcrypto_blinded_key_t *key,
                                 const otcrypto_const_byte_buf_t *input_message,
                                 otcrypto_word32_buf_t *tag) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_CMAC);
+  OTCRYPTO_HEALTH_CHECK(kTestAesEcb256EncryptBit);
   OTCRYPTO_HEALTH_CHECK(kTestAesEcb256DecryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256EncryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256DecryptBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (tag == NULL || tag->data == NULL || input_message == NULL ||
       (input_message->data == NULL && input_message->len != 0)) {
@@ -505,9 +504,8 @@ otcrypto_status_t otcrypto_cmac(const otcrypto_blinded_key_t *key,
 otcrypto_status_t otcrypto_cmac_init(otcrypto_cmac_context_t *ctx,
                                      const otcrypto_blinded_key_t *key) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_CMAC_INIT);
+  OTCRYPTO_HEALTH_CHECK(kTestAesEcb256EncryptBit);
   OTCRYPTO_HEALTH_CHECK(kTestAesEcb256DecryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256EncryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256DecryptBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (ctx == NULL) {
     // COVERAGE (MISSING) Null context pointer in CMAC init is not covered.
@@ -573,9 +571,8 @@ otcrypto_status_t otcrypto_cmac_update(
     otcrypto_cmac_context_t *const ctx,
     const otcrypto_const_byte_buf_t *input_message) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_CMAC_UPDATE);
+  OTCRYPTO_HEALTH_CHECK(kTestAesEcb256EncryptBit);
   OTCRYPTO_HEALTH_CHECK(kTestAesEcb256DecryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256EncryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256DecryptBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (ctx == NULL || input_message == NULL) {
     // COVERAGE (MISSING) Null pointers in CMAC update are not covered.
@@ -646,9 +643,8 @@ otcrypto_status_t otcrypto_cmac_update(
 otcrypto_status_t otcrypto_cmac_final(otcrypto_cmac_context_t *const ctx,
                                       otcrypto_word32_buf_t *tag) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_CMAC_FINAL);
+  OTCRYPTO_HEALTH_CHECK(kTestAesEcb256EncryptBit);
   OTCRYPTO_HEALTH_CHECK(kTestAesEcb256DecryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256EncryptBit);
-  OTCRYPTO_HEALTH_CHECK(kTestAesGcm256DecryptBit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (ctx == NULL || tag == NULL || tag->data == NULL) {
     // COVERAGE (MISSING) Null pointers in CMAC final are not covered.
