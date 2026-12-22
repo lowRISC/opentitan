@@ -376,6 +376,7 @@ cc_library(
         "//sw/device/lib/crypto/drivers:entropy_kat",
         "//sw/device/lib/crypto/drivers:otbn",
         "//sw/device/lib/crypto/impl/aes_kwp",
+        "//sw/device/lib/crypto/impl/ecc:nist_curve",
         "//sw/device/lib/crypto/impl/ecc:p256",
         "//sw/device/lib/crypto/impl/ecc:p384",
         "//sw/device/lib/crypto/include:datatypes",
