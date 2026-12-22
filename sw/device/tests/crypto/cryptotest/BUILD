@@ -56,6 +56,19 @@ cryptotest(
 )
 
 cryptotest(
+    name = "kdf_acvp",
+    test_args = " ".join([
+        "--input=\"$(rootpath //sw/host/cryptotest/testvectors/acvp:kdf_vectors.json)\"",
+        "--expected=\"$(rootpath //sw/host/cryptotest/testvectors/acvp:kdf_expected.json)\"",
+    ]),
+    test_harness = "//sw/host/tests/crypto/acvp:harness",
+    test_vectors = [
+        "//sw/host/cryptotest/testvectors/acvp:kdf_vectors.json",
+        "//sw/host/cryptotest/testvectors/acvp:kdf_expected.json",
+    ],
+)
+
+cryptotest(
     name = "cshake_acvp",
     slow_test = True,
     test_args = " ".join([
@@ -209,6 +222,22 @@ cryptotest(
     test_vectors = [
         "//sw/host/cryptotest/testvectors/acvp:aes_vectors.hjson",
         "//sw/host/cryptotest/testvectors/acvp:aes_expected.hjson",
+    ],
+)
+
+# CMAC-AES (RFC 4493), ACVP-AES-GMAC (96/128-bit IV) and ACVP-AES-KWP (RFC 5649)
+# sample vectors, checked against expected results.
+cryptotest(
+    name = "aes_mac_kwp_acvp",
+    slow_test = True,
+    test_args = " ".join([
+        "--input=\"$(rootpath //sw/host/cryptotest/testvectors/acvp:aes_mac_kwp_vectors.json)\"",
+        "--expected=\"$(rootpath //sw/host/cryptotest/testvectors/acvp:aes_mac_kwp_expected.json)\"",
+    ]),
+    test_harness = "//sw/host/tests/crypto/acvp:harness",
+    test_vectors = [
+        "//sw/host/cryptotest/testvectors/acvp:aes_mac_kwp_vectors.json",
+        "//sw/host/cryptotest/testvectors/acvp:aes_mac_kwp_expected.json",
     ],
 )
 

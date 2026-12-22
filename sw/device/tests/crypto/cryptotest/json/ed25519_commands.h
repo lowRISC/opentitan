@@ -38,6 +38,16 @@ extern "C" {
 // The device responds with:
 // - sign_resp (ED25519_SIGN_RESP)
 //
+// SignVerify operation (signature generation + verify with provided public key):
+// The host sends, in order:
+// - operation (ED25519_OPERATION = SignVerify)
+// - sign_mode (ED25519_SIGN_MODE)
+// - message (ED25519_MESSAGE)
+// - public_key (ED25519_PUBLIC_KEY)
+// - private_key (ED25519_PRIVATE_KEY)
+// The device responds with:
+// - sign_resp (ED25519_SIGN_RESP)
+//
 // Verify operation:
 // The host sends, in order:
 // - operation (ED25519_OPERATION = Verify)
@@ -52,6 +62,7 @@ extern "C" {
 #define ED25519_OPERATION(_, value) \
     value(_, SignCheck) \
     value(_, Sign) \
+    value(_, SignVerify) \
     value(_, Verify) \
     value(_, KeyGen)
 UJSON_SERDE_ENUM(CryptotestEd25519Operation, cryptotest_ed25519_operation_t, ED25519_OPERATION);

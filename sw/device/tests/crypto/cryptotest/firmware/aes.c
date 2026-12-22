@@ -152,19 +152,27 @@ static status_t handle_aes_block_impl(ujson_t *uj,
   TRY(otcrypto_import_blinded_key(&key_share0, &key_share1, &key));
 
   size_t padded_len_bytes;
-  otcrypto_aes_padded_plaintext_length((size_t)uj_data.input_len, padding,
-                                       &padded_len_bytes);
+  if (mode == kOtcryptoAesModeCtr && padding == kOtcryptoAesPaddingNull) {
+    // CTR mode without padding is a stream cipher: the output has exactly the
+    // same length as the input (including partial final blocks).
+    padded_len_bytes = (size_t)uj_data.input_len;
+  } else {
+    TRY(otcrypto_aes_padded_plaintext_length((size_t)uj_data.input_len, padding,
+                                             &padded_len_bytes));
+  }
   if (padded_len_bytes > AES_CMD_MAX_MSG_BYTES) {
     return OUT_OF_RANGE();
   }
-  uint32_t output_buf[padded_len_bytes / sizeof(uint32_t)];
+  uint32_t output_buf[AES_CMD_MAX_MSG_BYTES / sizeof(uint32_t)];
   otcrypto_byte_buf_t output = OTCRYPTO_MAKE_BUF(
-      otcrypto_byte_buf_t, (unsigned char *)output_buf, sizeof(output_buf));
+      otcrypto_byte_buf_t, (unsigned char *)output_buf, padded_len_bytes);
 
   cryptotest_aes_output_t uj_output = {0};
+  otcrypto_status_t status;
   CRYPTOTEST_MEASURE_CYCLES(
       uj_output.cycles,
-      otcrypto_aes(&key, &iv, mode, op, &input, padding, &output));
+      status = otcrypto_aes(&key, &iv, mode, op, &input, padding, &output));
+  TRY(status);
 
   uj_output.output_len = padded_len_bytes;
   memcpy(uj_output.output, output_buf, uj_output.output_len);

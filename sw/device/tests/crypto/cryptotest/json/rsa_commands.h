@@ -28,6 +28,8 @@ extern "C" {
     value(_, RsaDecrypt) \
     value(_, RsaSign) \
     value(_, RsaVerify) \
+    value(_, RsaHashSignVerify) \
+    value(_, RsaHashVerify) \
     value(_, RsaKeygenCheck) \
     value(_, RsaKeygen) \
     value(_, RsaKeygenAcvp)

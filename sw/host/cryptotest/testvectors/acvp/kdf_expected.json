@@ -1,0 +1,93 @@
+[
+  {
+    "url": "acvp/v1/testSessions/0",
+    "vectorSetUrls": [
+      "/acvp/v1/testSessions/0/vectorSets/1",
+      "/acvp/v1/testSessions/0/vectorSets/2",
+      "/acvp/v1/testSessions/0/vectorSets/3"
+    ],
+    "time": "2026-11-17"
+  },
+  {
+    "vsId": 1,
+    "algorithm": "KDF",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "tests": [
+          {
+            "tcId": 1,
+            "keyOut": "900dc5c50759fc249f43458b012b",
+            "fixedData": "a8f3573593dc1c434fffdbcb1f785fc200c9590d3978f0e52ba834d9a0762200cc00000070"
+          }
+        ]
+      },
+      {
+        "tgId": 2,
+        "tests": [
+          {
+            "tcId": 2,
+            "keyOut": "358a6cc796c5c5b9077cd1f0cd4a50a335394a98479bef3175eed9eb4ad667e91314711be5cf14b2b5013c5e99a985af9be228d9abf591de4ee5cba58bfa4b10c3",
+            "fixedData": "4015f10a0ffc80eddfdb7445f134d00a0097920f06cf3e157e71688933b4cc9ad300000208"
+          }
+        ]
+      },
+      {
+        "tgId": 3,
+        "tests": [
+          {
+            "tcId": 3,
+            "keyOut": "779888f20d7cd1080991e9168939acdc5b25d02c6fa7585a78168917bbd4ab77c7ebf268fa9fffaa02014b05bd81029296913235b42e19f7cfb4c82c94388b6a0c23bfa032a48345370e6de76b2be348e1a8f9c7c4542fe95a70e3b09ea4811670fefe15b896df1c3584a5e5a80b28cab360af498be3a9b23ea49c1b006e5dfbbe8e178e167f52769d7d510df44429c7812a62de202424e65029a733b5938356d892df80f406a82a9b6dbc2f7807cb68b4c7ec502e4602cb307e539c8f0a816b",
+            "fixedData": "b0772d6983baed86b8ace320c2f96d130083d0618670f0749973bba9aec44f500a00000600"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "vsId": 2,
+    "algorithm": "KDF",
+    "mode": "KMAC",
+    "revision": "Sp800-108r1",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "tests": [
+          {
+            "tcId": 1,
+            "derivedKey": "785ccde38ba1808df99fd4135107"
+          },
+          {
+            "tcId": 2,
+            "derivedKey": "68c70ec9849ea6e5217a7b21b21ad3f632abc7e0cbd9ee0a67a8cfa0691481ed88b3e473d9908e5c9097904f149ebf8812f6e148dc5e18d987357fc5122c10e7c09b54e1cf9e023ff48577bfb5f4e10ef9095dd4d417d2e52d0cf058cb993bb781ec939a2e2f5dbe453a89f756686ad91881e63b6becd535dccbc50e82ac7c07746663"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "vsId": 3,
+    "algorithm": "KDF",
+    "mode": "KMAC",
+    "revision": "Sp800-108r1",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "tests": [
+          {
+            "tcId": 1,
+            "derivedKey": "bde08cec4a4adaa5f1660a7793211877"
+          },
+          {
+            "tcId": 2,
+            "derivedKey": "40e828290780dd1b1fcec2ac8ccff3ac06ec411312e88be3c45e9ac90342b954f8eb255e0384319debab8ad7c4bd02a00a533a33cb5225e7fe3c9770a43c29e5b046a1e8d2146da639ad1b0283149a785126f616dc86404e4df8cf30ba3a14a6a308266b8af568de99f9466c8ecb4b7151c08d15a26fe104a729e091079b19a9c859e61231ab8ba033bebb79db655867634c8e987e0b61a0ef873f512279652f08cda0a047b32aba7409bb105290fbd5acc7d0947d7bfebad262a37c5ab51cd0"
+          }
+        ]
+      }
+    ]
+  }
+]

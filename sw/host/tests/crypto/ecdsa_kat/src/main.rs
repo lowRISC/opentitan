@@ -503,11 +503,11 @@ fn run_ecdsa_testcase(
                 }
             }
         }
-        CryptotestEcdsaOperation::Hash => {
-            unreachable!("Hash operation is not used in KAT tests")
-        }
-        CryptotestEcdsaOperation::KeyGen => {
-            unreachable!("KeyGen operation is not used in KAT tests")
+        CryptotestEcdsaOperation::Hash
+        | CryptotestEcdsaOperation::KeyGen
+        | CryptotestEcdsaOperation::HashSign
+        | CryptotestEcdsaOperation::HashVerify => {
+            unreachable!("Hash/KeyGen/HashSign/HashVerify operations are not used in KAT tests")
         }
         CryptotestEcdsaOperation::VerifyTimed => {
             unreachable!("VerifyTimed operation is not used in KAT tests")
