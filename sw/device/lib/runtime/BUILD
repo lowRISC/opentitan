@@ -82,6 +82,7 @@ cc_library(
     srcs = ["print.c"],
     hdrs = ["print.h"],
     deps = [
+        "//sw/device/lib/base:cheri",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",

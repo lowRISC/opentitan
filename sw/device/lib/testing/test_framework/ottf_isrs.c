@@ -21,25 +21,63 @@
 
 dif_rv_plic_t ottf_plic;
 
-// Fault reasons from
-// https://riscv.org/wp-content/uploads/2017/05/riscv-privileged-v1.10.pdf
-static const char *exception_reason[] = {
-    "Instruction Misaligned",
-    "Instruction Access",
-    "Illegal Instruction",
-    "Breakpoint",
-    "Load Address Misaligned",
-    "Load Access Fault",
-    "Store Address Misaligned",
-    "Store Access Fault",
-    "U-mode Ecall",
-    "S-mode Ecall",
+enum {
+  kInterrupt = (1u << 31),
+};
+
+/**
+ * Names for `mcause` values. Unlisted values are printed as "Unknown".
+ *
+ * Exceptions from
+ * https://riscv.org/wp-content/uploads/2017/05/riscv-privileged-v1.10.pdf;
+ * interrupts (MSB set) as raised by Ibex.
+ */
+static const struct {
+  uint32_t mcause;
+  const char *name;
+} trap_causes[] = {
+    // Exceptions.
+    {0, "Instruction Misaligned"},
+    {1, "Instruction Access"},
+    {2, "Illegal Instruction"},
+    {3, "Breakpoint"},
+    {4, "Load Address Misaligned"},
+    {5, "Load Access Fault"},
+    {6, "Store Address Misaligned"},
+    {7, "Store Access Fault"},
+    {8, "U-mode Ecall"},
+    {9, "S-mode Ecall"},
+    {11, "M-mode Ecall"},
+    {12, "Instruction Page Fault"},
+    {13, "Load Page Fault"},
+    {15, "Store Page Fault"},
+#if defined(__CHERIOT__)
+    {28, "CHERI Fault"},
+#endif  // defined(__CHERIOT__)
+    // Interrupts.
+    {kInterrupt | 3, "Machine Software IRQ"},
+    {kInterrupt | 7, "Machine Timer IRQ"},
+    {kInterrupt | 11, "Machine External IRQ"},
+    {kIbexInternalIrqNmi, "NMI"},
+    {kIbexInternalIrqLoadInteg, "Load Integrity Error"},
+};
+
+static const char *mcause_lookup(uint32_t mcause) {
+  for (size_t i = 0; i < ARRAYSIZE(trap_causes); ++i) {
+    if (trap_causes[i].mcause == mcause) {
+      return trap_causes[i].name;
+    }
+  }
+  return "Unknown";
+}
+
+#if defined(__CHERIOT__)
+static const char *exception_reason_cheriot[] = {
+    "None",
+    "Bounds Violation",
+    "Tag Violation",
+    "Seal Violation",
     "Reserved",
-    "M-mode Ecall",
-    "Instruction Page Fault",
-    "Load Page Fault",
-    "Reserved",
-    "Store Page Fault",
     "Reserved",
     "Reserved",
     "Reserved",
@@ -49,6 +87,17 @@ static const char *exception_reason[] = {
     "Reserved",
     "Reserved",
     "Reserved",
+    "Reserved",
+    "Reserved",
+    "Reserved",
+    "PERMIT_EXECUTE Violation",
+    "PERMIT_LOAD Violation",
+    "PERMIT_STORE Violation",
+    "Reserved",
+    "PERMIT_STORE_CAPABILITY Violation",
+    "Reserved",
+    "Reserved",
+    "PERMIT_ACCESS_SYSTEM_REGISTERS Violation",
     "Reserved",
     "Reserved",
     "Reserved",
@@ -57,31 +106,84 @@ static const char *exception_reason[] = {
     "Reserved",
     "Reserved",
 };
+#endif  // defined(__CHERIOT__)
 
 static const char *exc_frame[kOttfTrapframeRegs] = {
-    "  ra", "  t0", "  t1", "  t2", "  s0", "  s1", "  a0",
-    "  a1", "  a2", "  a3", "  a4", "  a5", "  a6", "  a7",
-    "  s2", "  s3", "  s4", "  s5", "  s6", "  s7", "  s8",
-    "  s9", " s10", " s11", "  t3", "  t4", "  t5", "  t6",
+#if defined(__CHERIOT__)
+    " cra", " ct0", " ct1", " ct2", " cs0", " cs1", " ca0", " ca1",
+    " ca2", " ca3", " ca4", " ca5",
+#else
+    "  ra", "  t0", "  t1", "  t2", "  s0", "  s1",
+    "  a0", "  a1", "  a2", "  a3", "  a4", "  a5",
+#endif  // defined(__CHERIOT__)
+#if !defined(__CHERIOT__)
+    "  a6", "  a7", "  s2", "  s3", "  s4", "  s5", "  s6", "  s7",
+    "  s8", "  s9", " s10", " s11", "  t3", "  t4", "  t5", "  t6",
+#endif  // !defined(__CHERIOT__)
 };
 
-void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
-                              uint32_t mcause) {
-  uint32_t mtval = ibex_mtval_read();
-  uint32_t mepc = ibex_mepc_read();
-  if (exc_info) {
-    base_printf("===== Exception Frame @ %08x =====\n", exc_info);
-    base_printf(" mepc=%08x", exc_info->mepc);
-    for (size_t i = 0; i < kOttfTrapframeRegs; ++i) {
-      if (i % 4 == 0) {
-        base_printf("\n");
-      }
-      base_printf(" %4s=%08x", exc_frame[i], exc_info->u.regs[i]);
+#if defined(__CHERIOT__)
+static const char *gpr_names[32] = {
+    "czero", "cra", "csp", "cgp", "ctp", "ct0", "ct1", "ct2",
+    "cs0",   "cs1", "ca0", "ca1", "ca2", "ca3", "ca4", "ca5",
+    "n/a",   "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a",
+    "n/a",   "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a",
+};
+
+static const char *scr_names[32] = {
+    "pcc", "n/a", "n/a", "n/a", "n/a",  "n/a",  "n/a",       "n/a",
+    "n/a", "n/a", "n/a", "n/a", "n/a",  "n/a",  "n/a",       "n/a",
+    "n/a", "n/a", "n/a", "n/a", "n/a",  "n/a",  "n/a",       "n/a",
+    "n/a", "n/a", "n/a", "n/a", "mtcc", "mtdc", "mscratchc", "mepcc",
+};
+#endif  // defined(__CHERIOT__)
+
+static void print_trapframe(ottf_trapframe_t *exc_info) {
+#if defined(__CHERIOT__)
+  base_printf("  mepc=%!p", exc_info->mepc);
+  for (size_t i = 0; i < kOttfTrapframeRegs; i++) {
+    base_printf("\n");
+    base_printf("  %4s=%!p", exc_frame[i], exc_info->u.regs[i]);
+  }
+#else
+  base_printf("  mepc=%08x", exc_info->mepc);
+  for (size_t i = 0; i < kOttfTrapframeRegs; i++) {
+    if (i % 4 == 0) {
+      base_printf("\n");
     }
-    base_printf("\n");
-    base_printf(" msts=%08x", exc_info->mstatus);
+    base_printf("  %4s=%08x", exc_frame[i], exc_info->u.regs[i]);
+  }
+#endif  // defined(__CHERIOT__)
+  base_printf("\n");
+  base_printf("  msts=%08x\n", exc_info->mstatus);
+}
+
+static void print_trap_cause(uint32_t mcause, uint32_t mtval) {
+  base_printf(" cause=%08x (%s)\n", mcause, mcause_lookup(mcause));
+  base_printf(" mtval=%08x", mtval);
+#if defined(__CHERIOT__)
+  if (mcause == 0x1c) {
+    uint32_t tval_cause = mtval & 0x1f;
+    uint32_t tval_cap_idx = (mtval >> 5) & 0x1f;
+    bool mtval_s = (mtval >> 10) & 0x1;
+    base_printf(" (%s on %s %s)", exception_reason_cheriot[tval_cause],
+                mtval_s ? "SCR" : "GPR",
+                mtval_s ? scr_names[tval_cap_idx] : gpr_names[tval_cap_idx]);
+  }
+#endif  // defined(__CHERIOT__)
+  base_printf("\n");
+}
+
+void ottf_generic_fault_print(ottf_trapframe_t *exc_info, uint32_t mcause) {
+  uint32_t mtval = ibex_mtval_read();
+  uintptr_t mepc = ibex_mepc_read();
+  if (exc_info) {
+    base_printf("===== Exception Frame @ %p =====\n", exc_info);
+    print_trapframe(exc_info);
+    print_trap_cause(mcause, mtval);
+
+#if !defined(__CHERIOT__)
     uint32_t *sp = (uint32_t *)((char *)exc_info + sizeof(ottf_trapframe_t));
-    base_printf("\n");
     uint32_t ram_base_addr =
         dt_sram_ctrl_memory_base(kDtSramCtrlMain, kDtSramCtrlMemoryRam);
     uint32_t *ram_start = (uint32_t *)ram_base_addr;
@@ -99,15 +201,14 @@ void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
         base_printf("    %08x\n", val);
       }
     }
+#endif  // !defined(__CHERIOT__)
   }
-  LOG_ERROR("FAULT: %s. MCAUSE=%08x MEPC=%08x MTVAL=%08x", reason, mcause, mepc,
-            mtval);
+  LOG_ERROR("FAULT: %s. MCAUSE=%08x MEPC=%08x MTVAL=%08x",
+            mcause_lookup(mcause), mcause, (ot_word_t)mepc, mtval);
 }
 
 static void generic_fault_handler(ottf_trapframe_t *exc_info) {
-  uint32_t mcause = ibex_mcause_read();
-  ottf_generic_fault_print(exc_info, exception_reason[mcause & kIbexExcMax],
-                           mcause);
+  ottf_generic_fault_print(exc_info, ibex_mcause_read());
   abort();
 }
 
@@ -184,13 +285,13 @@ void ottf_user_ecall_handler(ottf_trapframe_t *exc_info);
 
 OT_WEAK
 void ottf_software_isr(ottf_trapframe_t *exc_info) {
-  ottf_generic_fault_print(exc_info, "Software IRQ", ibex_mcause_read());
+  ottf_generic_fault_print(exc_info, ibex_mcause_read());
   abort();
 }
 
 OT_WEAK
 void ottf_timer_isr(ottf_trapframe_t *exc_info) {
-  ottf_generic_fault_print(exc_info, "Timer IRQ", ibex_mcause_read());
+  ottf_generic_fault_print(exc_info, ibex_mcause_read());
   abort();
 }
 
@@ -225,12 +326,12 @@ void ottf_external_isr(ottf_trapframe_t *exc_info) {
   }
 
   LOG_ERROR("unhandled IRQ: plic_id=%d, instance ID=%d", plic_irq_id, devid);
-  ottf_generic_fault_print(exc_info, "External IRQ", ibex_mcause_read());
+  ottf_generic_fault_print(exc_info, ibex_mcause_read());
   abort();
 }
 
 static void generic_internal_irq_handler(ottf_trapframe_t *exc_info) {
-  ottf_generic_fault_print(exc_info, "Internal IRQ", ibex_mcause_read());
+  ottf_generic_fault_print(exc_info, ibex_mcause_read());
   abort();
 }
 

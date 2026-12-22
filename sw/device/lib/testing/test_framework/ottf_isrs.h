@@ -21,11 +21,9 @@ extern dif_rv_plic_t ottf_plic;
  * exceptions or interrupts. The printed message will be in the standard OTTF
  * form that can be detected by test automation.
  *
- * @param reason A string describing the fault reason.
  * @param mcause The value of the mcause register for this fault.
  */
-void ottf_generic_fault_print(ottf_trapframe_t *exc_info, const char *reason,
-                              uint32_t mcause);
+void ottf_generic_fault_print(ottf_trapframe_t *exc_info, uint32_t mcause);
 
 /**
  * OTTF exception handler.

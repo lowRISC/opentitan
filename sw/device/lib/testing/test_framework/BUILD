@@ -226,14 +226,21 @@ cc_library(
         "//sw/device/lib/base:macros",
         "//sw/device/lib/coverage:api_asm",
         "//sw/device/lib/coverage:ottf_runtime",
-        "//sw/device/lib/crt",
         "//sw/device/lib/dif:rstmgr",
         "//sw/device/lib/dif:rv_plic",
         "//sw/device/lib/runtime:hart",
         "//sw/device/lib/runtime:ibex",
         "//sw/device/lib/runtime:log",
         "//sw/device/silicon_creator/lib/base:static_critical",
-    ],
+    ] + select({
+        "//toolchain:isa_cheriot": [
+            "//hw/top:rv_core_ibex_c_regs",
+            "//hw/top:sram_ctrl_c_regs",
+            "//sw/device/lib/base:multibits",
+            "//sw/device/lib/crt_cheriot:crt",
+        ],
+        "//conditions:default": ["//sw/device/lib/crt"],
+    }),
 )
 
 cc_library(
@@ -293,7 +300,6 @@ cc_library(
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":check",
-        ":freertos_port",
         ":ottf_console",
         ":ottf_start",
         ":ottf_trapframe",
@@ -307,9 +313,16 @@ cc_library(
         "//sw/device/lib/dif:rv_core_ibex",
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/testing:rand_testutils",
-        "//third_party/freertos",
         "@manufacturer_test_hooks//:test_hooks",
-    ] + opentitan_select_top(
+    ] + select({
+        # CHERIoT OTTF does not support FreeRTOS tasks yet.
+        # See `ottf_main.c`.
+        "//toolchain:isa_cheriot": [":freertos_config"],
+        "//conditions:default": [
+            ":freertos_port",
+            "//third_party/freertos",
+        ],
+    }) + opentitan_select_top(
         {
             "englishbreakfast": [],
         },

@@ -138,6 +138,11 @@ cc_test(
 )
 
 cc_library(
+    name = "cheri",
+    hdrs = ["cheri.h"],
+)
+
+cc_library(
     name = "stdasm",
     hdrs = ["stdasm.h"],
 )
@@ -148,6 +153,13 @@ cc_library(
         "adv_macros.h",
         "macros.h",
     ],
+    deps = select({
+        "//toolchain:isa_cheriot": [
+            ":cheri",
+            "//sw/device/lib/crt_cheriot:crt",
+        ],
+        "//conditions:default": [],
+    }),
 )
 
 cc_library(
@@ -219,7 +231,10 @@ cc_library(
     copts = ["-fno-builtin"],
     deps = [
         ":macros",
-    ],
+    ] + select({
+        "//toolchain:isa_cheriot": [":cheri"],
+        "//conditions:default": [],
+    }),
 )
 
 opentitan_test(

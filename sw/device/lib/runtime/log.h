@@ -129,6 +129,16 @@ extern char _dv_log_offset[];
  *               string literal.
  * @param ... format parameters matching the format string.
  */
+#if defined(__CHERIOT__)
+/* TODO: DV logging is unsupported on CHERIoT */
+#define LOG(severity, format, ...)                         \
+  do {                                                     \
+    OT_CHECK_VALID_LOG_ARGS(__VA_ARGS__);                  \
+    static const log_fields_t log_fields =                 \
+        LOG_MAKE_FIELDS_(severity, format, ##__VA_ARGS__); \
+    base_log_internal_core(&log_fields, ##__VA_ARGS__);    \
+  } while (false)
+#else
 #define LOG(severity, format, ...)                                             \
   do {                                                                         \
     OT_CHECK_VALID_LOG_ARGS(__VA_ARGS__);                                      \
@@ -148,6 +158,7 @@ extern char _dv_log_offset[];
       base_log_internal_core(&log_fields, ##__VA_ARGS__);                      \
     }                                                                          \
   } while (false)
+#endif  // defined(__CHERIOT__)
 
 /**
  * Implementation detail of `LOG`.
