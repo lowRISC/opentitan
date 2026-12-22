@@ -52,10 +52,10 @@ class rram_ctrl_base_vseq extends cip_base_vseq #(
                                         input  otp_macro_data_t       wdata,
                                         input  bit                    raw);
 
-  // Reads and writes num_locations random OTP locations (see otp_macro_rw_location), two at a
-  // time so that their commands overlap. saw_reset is set if a reset interrupted a command, in
-  // which case the task returns early.
-  extern protected task otp_macro_rand_rw(input  int unsigned num_locations,
+  // Makes num_accesses accesses to the OTP, two at a time so that their commands overlap. Each
+  // access is a call to otp_macro_rw_location with a random address, and addresses can repeat.
+  // saw_reset is set if a reset interrupted a command, in which case the task returns early.
+  extern protected task otp_macro_rand_rw(input  int unsigned num_accesses,
                                           output bit          saw_reset);
 
   // Reads the current contents of an OTP location raw, then writes random bits on top of them 1 to
@@ -146,7 +146,8 @@ task rram_ctrl_base_vseq::otp_macro_read(output otp_macro_rsp_seq_item rsp,
                                          input  otp_macro_addr_t       addr,
                                          input  otp_macro_size_t       size,
                                          input  bit                    raw);
-  otp_macro_req(rsp, raw ? otp_ctrl_macro_pkg::ReadRaw : otp_ctrl_macro_pkg::Read, addr, size, '0);
+  otp_ctrl_macro_pkg::cmd_e cmd = raw ? otp_ctrl_macro_pkg::ReadRaw : otp_ctrl_macro_pkg::Read;
+  otp_macro_req(rsp, cmd, addr, size, '0);
 endtask : otp_macro_read
 
 task rram_ctrl_base_vseq::otp_macro_write(output otp_macro_rsp_seq_item rsp,
@@ -154,16 +155,16 @@ task rram_ctrl_base_vseq::otp_macro_write(output otp_macro_rsp_seq_item rsp,
                                           input  otp_macro_size_t       size,
                                           input  otp_macro_data_t       wdata,
                                           input  bit                    raw);
-  otp_macro_req(rsp, raw ? otp_ctrl_macro_pkg::WriteRaw : otp_ctrl_macro_pkg::Write, addr, size,
-                wdata);
+  otp_ctrl_macro_pkg::cmd_e cmd = raw ? otp_ctrl_macro_pkg::WriteRaw : otp_ctrl_macro_pkg::Write;
+  otp_macro_req(rsp, cmd, addr, size, wdata);
 endtask : otp_macro_write
 
-task rram_ctrl_base_vseq::otp_macro_rand_rw(input  int unsigned num_locations,
+task rram_ctrl_base_vseq::otp_macro_rand_rw(input  int unsigned num_accesses,
                                             output bit          saw_reset);
   // The integrity blocks that a worker is using. Each worker picks a different block, so that the
   // commands of one worker do not change what the other one reads.
   int unsigned busy_intg_idxs[$];
-  int unsigned num_left = num_locations;
+  int unsigned num_left = num_accesses;
 
   saw_reset = 1'b0;
   fork : isolation_fork begin

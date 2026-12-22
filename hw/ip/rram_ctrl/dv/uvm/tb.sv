@@ -161,7 +161,9 @@ module tb;
                          mem_bkdr_util_pkg::ErrDetectionNone);
     info_bkdr_util = new("info_bkdr_util", info_bkdr_path, info_nwords, info_nbits,
                          mem_bkdr_util_pkg::ErrDetectionNone);
-    // OTP is stored in the data array, so its backdoor uses the same path and sizes.
+    // This accesses the same array as data_bkdr_util, because the OTP contents are stored in its
+    // last pages. Unlike data_bkdr_util, it takes addresses relative to the start of the OTP data,
+    // and its writes also update the OTP integrity bytes.
     otp_bkdr_util = new("otp_bkdr_util", data_bkdr_path, data_nwords, data_nbits,
                         mem_bkdr_util_pkg::ErrDetectionNone);
 

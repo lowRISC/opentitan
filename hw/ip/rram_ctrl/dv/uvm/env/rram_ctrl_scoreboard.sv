@@ -131,6 +131,7 @@ class rram_ctrl_scoreboard extends cip_base_scoreboard #(
   // used to look up the generation when the response comes back.
   local int unsigned m_host_start_gens[int unsigned];
 
+  // Receives completed transactions from the OTP macro agent and passes them to write_otp_macro.
   uvm_analysis_imp_otp_macro #(otp_macro_rsp_seq_item, rram_ctrl_scoreboard) m_otp_macro_imp;
 
   // Set once the DUT has answered Init since the last reset.
