@@ -21,8 +21,12 @@ module ast #(
   parameter int unsigned Pad2AstInWidth  = 8
 ) (
   // tlul if
-  input tlul_pkg::tl_h2d_t tl_i,              // TLUL H2D
-  output tlul_pkg::tl_d2h_t tl_o,             // TLUL D2H
+  input  tlul_pkg::tl_h2d_t core_tl_i,            // TLUL H2D
+  output tlul_pkg::tl_d2h_t core_tl_o,            // TLUL D2H
+  input  tlul_pkg::tl_h2d_t rt_ds_tl_i,           // TLUL H2D (rt_ds window)
+  output tlul_pkg::tl_d2h_t rt_ds_tl_o,           // TLUL D2H (rt_ds window)
+  input  tlul_pkg::tl_h2d_t rt_as_tl_i,           // TLUL H2D (rt_as window)
+  output tlul_pkg::tl_d2h_t rt_as_tl_o,           // TLUL D2H (rt_as window)
   output prim_mubi_pkg::mubi4_t ast_init_done_o,  // AST (registers) Init Done
 
   // clocks / resets
@@ -838,17 +842,17 @@ assign ot5_alert_src   = '{p: 1'b0, n: 1'b1};
 ///////////////////////////////////////
 // AST Registers (Always ON)
 ///////////////////////////////////////
-ast_reg_pkg::ast_reg2hw_t reg2hw; // Write (To HW)
-ast_reg_pkg::ast_hw2reg_t hw2reg; // Read  (From HW)
+ast_reg_pkg::ast_core_reg2hw_t reg2hw; // Write (To HW)
+ast_reg_pkg::ast_core_hw2reg_t hw2reg; // Read  (From HW)
 logic intg_err;
 logic shadowed_storage_err, shadowed_update_err;
 
-ast_reg_top u_reg (
+ast_core_reg_top u_reg (
   .clk_i ( clk_ast_tlul_i ),
   .rst_ni ( rst_ast_tlul_ni ),
   .rst_shadowed_ni (rst_ast_tlul_shadowed_ni),
-  .tl_i ( tl_i ),
-  .tl_o ( tl_o ),
+  .tl_i ( core_tl_i ),
+  .tl_o ( core_tl_o ),
   .reg2hw ( reg2hw ),
   .hw2reg ( hw2reg ),
   .shadowed_storage_err_o (shadowed_storage_err),
@@ -872,6 +876,51 @@ assign hw2reg.rega31 = '{d: '0, de: 1'b0};
 assign hw2reg.rega32 = '{d: '0, de: 1'b0};
 assign hw2reg.rega37 = '{d: '0, de: 1'b0};
 
+///////////////////////////////////////
+// RT_DS /RT_AS windows
+///////////////////////////////////////
+// Placeholders for vendor-specific blocks: every access to these windows
+// returns a TL-UL error response.
+tlul_pkg::tl_h2d_t rt_ds_win_h2d, rt_as_win_h2d;
+tlul_pkg::tl_d2h_t rt_ds_win_d2h, rt_as_win_d2h;
+logic rt_ds_intg_err, rt_as_intg_err;
+
+// rt_ds is in the TL-UL (io_div4) clock domain.
+ast_rt_ds_reg_top u_rt_ds (
+  .clk_i ( clk_ast_tlul_i ),
+  .rst_ni ( rst_ast_tlul_ni ),
+  .tl_i ( rt_ds_tl_i ),
+  .tl_o ( rt_ds_tl_o ),
+  .tl_win_o (rt_ds_win_h2d),
+  .tl_win_i (rt_ds_win_d2h),
+  .intg_err_o ( rt_ds_intg_err )
+);
+
+tlul_err_resp u_rt_ds_err_resp (
+  .clk_i (clk_ast_tlul_i),
+  .rst_ni (rst_ast_tlul_ni),
+  .tl_h_i (rt_ds_win_h2d),
+  .tl_h_o (rt_ds_win_d2h)
+);
+
+// rt_as is in the main clock domain: clk_ast_rng_i / rst_ast_rng_ni
+// (clk_main secure, same as ast_asic.sv).
+ast_rt_as_reg_top u_rt_as (
+  .clk_i ( clk_ast_rng_i ),
+  .rst_ni ( rst_ast_rng_ni ),
+  .tl_i ( rt_as_tl_i ),
+  .tl_o ( rt_as_tl_o ),
+  .tl_win_o (rt_as_win_h2d),
+  .tl_win_i (rt_as_win_d2h),
+  .intg_err_o ( rt_as_intg_err )
+);
+
+tlul_err_resp u_rt_as_err_resp (
+  .clk_i (clk_ast_rng_i),
+  .rst_ni (rst_ast_rng_ni),
+  .tl_h_i (rt_as_win_h2d),
+  .tl_h_o (rt_as_win_d2h)
+);
 
 ///////////////////////////////////////
 // REGAL Register
@@ -979,8 +1028,12 @@ assign ast2pad_t1_ao = 1'bz;
 `ASSERT_KNOWN(RngBKnownO_A, rng_b_o, clk_ast_rng_i, rst_ast_rng_ni)
 `ASSERT_KNOWN(RngValKnownO_A, rng_val_o, clk_ast_rng_i, rst_ast_rng_ni)
 // TLUL
-`ASSERT_KNOWN(TlDValidKnownO_A, tl_o.d_valid, clk_ast_tlul_i, rst_ast_tlul_ni)
-`ASSERT_KNOWN(TlAReadyKnownO_A, tl_o.a_ready, clk_ast_tlul_i, rst_ast_tlul_ni)
+`ASSERT_KNOWN(TlDValidKnownO_A, core_tl_o.d_valid, clk_ast_tlul_i, rst_ast_tlul_ni)
+`ASSERT_KNOWN(TlAReadyKnownO_A, core_tl_o.a_ready, clk_ast_tlul_i, rst_ast_tlul_ni)
+`ASSERT_KNOWN(RtDsTlDValidKnownO_A, rt_ds_tl_o.d_valid, clk_ast_tlul_i, rst_ast_tlul_ni)
+`ASSERT_KNOWN(RtDsTlAReadyKnownO_A, rt_ds_tl_o.a_ready, clk_ast_tlul_i, rst_ast_tlul_ni)
+`ASSERT_KNOWN(RtAsTlDValidKnownO_A, rt_as_tl_o.d_valid, clk_ast_rng_i, rst_ast_rng_ni)
+`ASSERT_KNOWN(RtAsTlAReadyKnownO_A, rt_as_tl_o.a_ready, clk_ast_rng_i, rst_ast_rng_ni)
 //
 `ASSERT_KNOWN(InitDoneKnownO_A, ast_init_done_o, clk_ast_tlul_i, rst_ast_tlul_ni)
 // POs
@@ -1031,6 +1084,8 @@ assign unused_sigs = ^{ clk_ast_usb_i,
                         sns_clks_i,
                         sns_rsts_i,
                         intg_err,
+                        rt_ds_intg_err,
+                        rt_as_intg_err,
                         shadowed_storage_err,
                         shadowed_update_err,
                         shift_en,

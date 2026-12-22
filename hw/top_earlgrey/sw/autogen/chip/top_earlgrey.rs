@@ -385,19 +385,47 @@ pub const AON_TIMER_AON_BASE_ADDR: usize = 0x40470000;
 /// `AON_TIMER_AON_BASE_ADDR + AON_TIMER_AON_SIZE_BYTES`.
 pub const AON_TIMER_AON_SIZE_BYTES: usize = 0x40;
 
-/// Peripheral base address for ast in top earlgrey.
+/// Peripheral base address for core device on ast in top earlgrey.
 ///
 /// This should be used with #mmio_region_from_addr to access the memory-mapped
 /// registers associated with the peripheral (usually via a DIF).
-pub const AST_BASE_ADDR: usize = 0x40480000;
+pub const AST_CORE_BASE_ADDR: usize = 0x40480000;
 
-/// Peripheral size for ast in top earlgrey.
+/// Peripheral size for core device on ast in top earlgrey.
 ///
 /// This is the size (in bytes) of the peripheral's reserved memory area. All
 /// memory-mapped registers associated with this peripheral should have an
-/// address between #AST_BASE_ADDR and
-/// `AST_BASE_ADDR + AST_SIZE_BYTES`.
-pub const AST_SIZE_BYTES: usize = 0x400;
+/// address between #AST_CORE_BASE_ADDR and
+/// `AST_CORE_BASE_ADDR + AST_CORE_SIZE_BYTES`.
+pub const AST_CORE_SIZE_BYTES: usize = 0x400;
+
+/// Peripheral base address for rt_ds device on ast in top earlgrey.
+///
+/// This should be used with #mmio_region_from_addr to access the memory-mapped
+/// registers associated with the peripheral (usually via a DIF).
+pub const AST_RT_DS_BASE_ADDR: usize = 0x40481000;
+
+/// Peripheral size for rt_ds device on ast in top earlgrey.
+///
+/// This is the size (in bytes) of the peripheral's reserved memory area. All
+/// memory-mapped registers associated with this peripheral should have an
+/// address between #AST_RT_DS_BASE_ADDR and
+/// `AST_RT_DS_BASE_ADDR + AST_RT_DS_SIZE_BYTES`.
+pub const AST_RT_DS_SIZE_BYTES: usize = 0x40;
+
+/// Peripheral base address for rt_as device on ast in top earlgrey.
+///
+/// This should be used with #mmio_region_from_addr to access the memory-mapped
+/// registers associated with the peripheral (usually via a DIF).
+pub const AST_RT_AS_BASE_ADDR: usize = 0x40482000;
+
+/// Peripheral size for rt_as device on ast in top earlgrey.
+///
+/// This is the size (in bytes) of the peripheral's reserved memory area. All
+/// memory-mapped registers associated with this peripheral should have an
+/// address between #AST_RT_AS_BASE_ADDR and
+/// `AST_RT_AS_BASE_ADDR + AST_RT_AS_SIZE_BYTES`.
+pub const AST_RT_AS_SIZE_BYTES: usize = 0x80;
 
 /// Peripheral base address for sensor_ctrl_aon in top earlgrey.
 ///

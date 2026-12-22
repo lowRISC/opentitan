@@ -177,7 +177,19 @@
     }
     { struct: "tl"
       type:   "req_rsp"
-      name:   "tl_ast"
+      name:   "tl_ast__core"
+      act:    "req"
+      package: "tlul_pkg"
+    }
+    { struct: "tl"
+      type:   "req_rsp"
+      name:   "tl_ast__rt_ds"
+      act:    "req"
+      package: "tlul_pkg"
+    }
+    { struct: "tl"
+      type:   "req_rsp"
+      name:   "tl_ast__rt_as"
       act:    "req"
       package: "tlul_pkg"
     }

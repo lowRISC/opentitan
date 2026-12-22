@@ -11,6 +11,7 @@
   clock_srcs:
   {
     clk_peri_i: io_div4
+    clk_main_i: main
   }
   clock_group: infra
   reset: rst_peri_ni
@@ -21,10 +22,16 @@
       name: lc_io_div4
       domain: "0"
     }
+    rst_main_ni:
+    {
+      name: lc
+      domain: "0"
+    }
   }
   clock_connections:
   {
     clk_peri_i: clkmgr_aon_clocks.clk_io_div4_infra
+    clk_main_i: clkmgr_aon_clocks.clk_main_infra
   }
   domain:
   [
@@ -54,7 +61,9 @@
       lc_ctrl
       sensor_ctrl_aon
       alert_handler
-      ast
+      ast.core
+      ast.rt_ds
+      ast.rt_as
       sram_ctrl_ret_aon.ram
       sram_ctrl_ret_aon.regs
       aon_timer_aon
@@ -546,7 +555,7 @@
       req_fifo_pass: true
     }
     {
-      name: ast
+      name: ast.core
       type: device
       clock: clk_peri_i
       reset: rst_peri_ni
@@ -562,6 +571,43 @@
       xbar: false
       stub: true
       req_fifo_pass: true
+    }
+    {
+      name: ast.rt_ds
+      type: device
+      clock: clk_peri_i
+      reset: rst_peri_ni
+      pipeline: false
+      inst_type: ast
+      addr_range:
+      [
+        {
+          base_addr: 0x40481000
+          size_byte: 0x40
+        }
+      ]
+      xbar: false
+      stub: true
+      req_fifo_pass: true
+    }
+    {
+      name: ast.rt_as
+      type: device
+      clock: clk_main_i
+      reset: rst_main_ni
+      req_fifo_pass: false
+      rsp_fifo_pass: false
+      inst_type: ast
+      addr_range:
+      [
+        {
+          base_addr: 0x40482000
+          size_byte: 0x80
+        }
+      ]
+      xbar: false
+      stub: true
+      pipeline: true
     }
   ]
   clock: clk_peri_i

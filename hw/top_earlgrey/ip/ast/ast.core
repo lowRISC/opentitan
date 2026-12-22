@@ -31,7 +31,9 @@ filesets:
       - rtl/ast_pkg.sv
       - rtl/ast_bhv_pkg.sv
       - rtl/ast.sv
-      - rtl/ast_reg_top.sv
+      - rtl/ast_core_reg_top.sv
+      - rtl/ast_rt_ds_reg_top.sv
+      - rtl/ast_rt_as_reg_top.sv
       - rtl/adc.sv
       - rtl/adc_ana.sv
       - rtl/vcc_pgd.sv

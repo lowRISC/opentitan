@@ -90,7 +90,9 @@ tl_if sram_ctrl_ret_aon__ram_tl_if(clk_io_div4, rst_n);
 tl_if aon_timer_aon_tl_if(clk_io_div4, rst_n);
 tl_if sysrst_ctrl_aon_tl_if(clk_io_div4, rst_n);
 tl_if adc_ctrl_aon_tl_if(clk_io_div4, rst_n);
-tl_if ast_tl_if(clk_io_div4, rst_n);
+tl_if ast__core_tl_if(clk_io_div4, rst_n);
+tl_if ast__rt_ds_tl_if(clk_io_div4, rst_n);
+tl_if ast__rt_as_tl_if(clk_main, rst_n);
 
 initial begin
   wait (xbar_mode !== 1'bx);
@@ -110,6 +112,7 @@ initial begin
     force tb.dut.top_earlgrey.u_xbar_main.clk_spi_host0_i = clk_io;
     force tb.dut.top_earlgrey.u_xbar_main.clk_spi_host1_i = clk_io_div2;
     force tb.dut.top_earlgrey.u_xbar_peri.clk_peri_i = clk_io_div4;
+    force tb.dut.top_earlgrey.u_xbar_peri.clk_main_i = clk_main;
 
     // bypass rstmgr, force resets directly
     force tb.dut.top_earlgrey.u_xbar_main.rst_main_ni = rst_n;
@@ -118,6 +121,7 @@ initial begin
     force tb.dut.top_earlgrey.u_xbar_main.rst_spi_host0_ni = rst_n;
     force tb.dut.top_earlgrey.u_xbar_main.rst_spi_host1_ni = rst_n;
     force tb.dut.top_earlgrey.u_xbar_peri.rst_peri_ni = rst_n;
+    force tb.dut.top_earlgrey.u_xbar_peri.rst_main_ni = rst_n;
 
 `ifndef GATE_LEVEL
     `DRIVE_CHIP_TL_HOST_IF(rv_core_ibex__corei, rv_core_ibex, corei_tl_h)
@@ -172,7 +176,9 @@ initial begin
     `DRIVE_CHIP_TL_DEVICE_IF(aon_timer_aon, aon_timer_aon, tl)
     `DRIVE_CHIP_TL_DEVICE_IF(sysrst_ctrl_aon, sysrst_ctrl_aon, tl)
     `DRIVE_CHIP_TL_DEVICE_IF(adc_ctrl_aon, adc_ctrl_aon, tl)
-    `DRIVE_CHIP_TL_EXT_DEVICE_IF(ast, ast, tl)
+    `DRIVE_CHIP_TL_EXT_DEVICE_IF(ast__core, ast, core_tl)
+    `DRIVE_CHIP_TL_EXT_DEVICE_IF(ast__rt_ds, ast, rt_ds_tl)
+    `DRIVE_CHIP_TL_EXT_DEVICE_IF(ast__rt_as, ast, rt_as_tl)
 `endif
 
     // And this can consume time, so they go at the end of this block.

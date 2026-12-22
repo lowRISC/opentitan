@@ -675,7 +675,9 @@ def find_otherside_modules(topcfg: OrderedDict, m,
     """
     # TODO: handle special cases
     special_inst_names = {
-        ('peri', 'tl_ast'): ('ast', 'tl')
+        ('peri', 'tl_ast__core'): ('ast', 'core_tl'),
+        ('peri', 'tl_ast__rt_ds'): ('ast', 'rt_ds_tl'),
+        ('peri', 'tl_ast__rt_as'): ('ast', 'rt_as_tl'),
     }
     special_result = special_inst_names.get((m, s))
     if special_result is not None:

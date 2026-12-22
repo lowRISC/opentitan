@@ -14,3 +14,7 @@ waive --rule=always-comb --location="vcc_pgd.sv"
 waive --rule=always-comb --location="vio_pgd.sv"
 waive --rule=always-comb --location="vcaon_pgd.sv"
 waive --rule=always-comb --location="vcmain_pgd.sv"
+
+# reggen names the address width parameters after the TL-UL interfaces, so the
+# rt_ds and rt_as interfaces give Rt_dsAw and Rt_asAw in the generated package.
+waive --rule=parameter-name-style --location="ast_reg_pkg.sv"

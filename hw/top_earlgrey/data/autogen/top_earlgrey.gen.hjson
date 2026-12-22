@@ -4489,6 +4489,12 @@
         Aon
         "0"
       ]
+      base_addrs:
+      {
+        core: 0x40480000
+        rt_ds: 0x40481000
+        rt_as: 0x40482000
+      }
       attr: reggen_only
       clock_connections:
       {
@@ -4504,7 +4510,27 @@
       inter_signal_list:
       [
         {
-          name: tl
+          name: core_tl
+          struct: tl
+          package: tlul_pkg
+          type: req_rsp
+          act: rsp
+          width: 1
+          inst_name: ast
+          index: -1
+        }
+        {
+          name: rt_ds_tl
+          struct: tl
+          package: tlul_pkg
+          type: req_rsp
+          act: rsp
+          width: 1
+          inst_name: ast
+          index: -1
+        }
+        {
+          name: rt_as_tl
           struct: tl
           package: tlul_pkg
           type: req_rsp
@@ -4514,10 +4540,6 @@
           index: -1
         }
       ]
-      base_addrs:
-      {
-        null: 0x40480000
-      }
     }
     {
       name: sensor_ctrl_aon
@@ -8935,7 +8957,9 @@
       flash_ctrl.fla_obs: flash_obs
       entropy_src.entropy_src_rng: es_rng
       entropy_src.rng_fips: es_rng_fips
-      peri.tl_ast: ast_tl
+      peri.tl_ast__core: ast_tl
+      peri.tl_ast__rt_ds: ast_rt_ds_tl
+      peri.tl_ast__rt_as: ast_rt_as_tl
       pinmux_aon.dft_strap_test: dft_strap_test
       pinmux_aon.dft_hold_tap_sel: dft_hold_tap_sel
       pinmux_aon.usb_dppullup_en: usb_dp_pullup_en
@@ -9916,6 +9940,7 @@
       clock_srcs:
       {
         clk_peri_i: io_div4
+        clk_main_i: main
       }
       clock_group: infra
       reset: rst_peri_ni
@@ -9926,10 +9951,16 @@
           name: lc_io_div4
           domain: "0"
         }
+        rst_main_ni:
+        {
+          name: lc
+          domain: "0"
+        }
       }
       clock_connections:
       {
         clk_peri_i: clkmgr_aon_clocks.clk_io_div4_infra
+        clk_main_i: clkmgr_aon_clocks.clk_main_infra
       }
       domain:
       [
@@ -9959,7 +9990,9 @@
           lc_ctrl
           sensor_ctrl_aon
           alert_handler
-          ast
+          ast.core
+          ast.rt_ds
+          ast.rt_as
           sram_ctrl_ret_aon.ram
           sram_ctrl_ret_aon.regs
           aon_timer_aon
@@ -10451,7 +10484,7 @@
           req_fifo_pass: true
         }
         {
-          name: ast
+          name: ast.core
           type: device
           clock: clk_peri_i
           reset: rst_peri_ni
@@ -10467,6 +10500,43 @@
           xbar: false
           stub: true
           req_fifo_pass: true
+        }
+        {
+          name: ast.rt_ds
+          type: device
+          clock: clk_peri_i
+          reset: rst_peri_ni
+          pipeline: false
+          inst_type: ast
+          addr_range:
+          [
+            {
+              base_addr: 0x40481000
+              size_byte: 0x40
+            }
+          ]
+          xbar: false
+          stub: true
+          req_fifo_pass: true
+        }
+        {
+          name: ast.rt_as
+          type: device
+          clock: clk_main_i
+          reset: rst_main_ni
+          req_fifo_pass: false
+          rsp_fifo_pass: false
+          inst_type: ast
+          addr_range:
+          [
+            {
+              base_addr: 0x40482000
+              size_byte: 0x80
+            }
+          ]
+          xbar: false
+          stub: true
+          pipeline: true
         }
       ]
       clock: clk_peri_i
@@ -10798,7 +10868,7 @@
           index: -1
         }
         {
-          name: tl_ast
+          name: tl_ast__core
           struct: tl
           package: tlul_pkg
           type: req_rsp
@@ -10808,6 +10878,34 @@
           default: ""
           external: true
           top_signame: ast_tl
+          conn_type: false
+          index: -1
+        }
+        {
+          name: tl_ast__rt_ds
+          struct: tl
+          package: tlul_pkg
+          type: req_rsp
+          act: req
+          width: 1
+          inst_name: peri
+          default: ""
+          external: true
+          top_signame: ast_rt_ds_tl
+          conn_type: false
+          index: -1
+        }
+        {
+          name: tl_ast__rt_as
+          struct: tl
+          package: tlul_pkg
+          type: req_rsp
+          act: req
+          width: 1
+          inst_name: peri
+          default: ""
+          external: true
+          top_signame: ast_rt_as_tl
           conn_type: false
           index: -1
         }
@@ -18476,7 +18574,27 @@
         index: -1
       }
       {
-        name: tl
+        name: core_tl
+        struct: tl
+        package: tlul_pkg
+        type: req_rsp
+        act: rsp
+        width: 1
+        inst_name: ast
+        index: -1
+      }
+      {
+        name: rt_ds_tl
+        struct: tl
+        package: tlul_pkg
+        type: req_rsp
+        act: rsp
+        width: 1
+        inst_name: ast
+        index: -1
+      }
+      {
+        name: rt_as_tl
         struct: tl
         package: tlul_pkg
         type: req_rsp
@@ -21015,7 +21133,7 @@
         index: -1
       }
       {
-        name: tl_ast
+        name: tl_ast__core
         struct: tl
         package: tlul_pkg
         type: req_rsp
@@ -21025,6 +21143,34 @@
         default: ""
         external: true
         top_signame: ast_tl
+        conn_type: false
+        index: -1
+      }
+      {
+        name: tl_ast__rt_ds
+        struct: tl
+        package: tlul_pkg
+        type: req_rsp
+        act: req
+        width: 1
+        inst_name: peri
+        default: ""
+        external: true
+        top_signame: ast_rt_ds_tl
+        conn_type: false
+        index: -1
+      }
+      {
+        name: tl_ast__rt_as
+        struct: tl
+        package: tlul_pkg
+        type: req_rsp
+        act: req
+        width: 1
+        inst_name: peri
+        default: ""
+        external: true
+        top_signame: ast_rt_as_tl
         conn_type: false
         index: -1
       }
@@ -21486,6 +21632,54 @@
         conn_type: false
         index: -1
         netname: ast_tl_d2h
+      }
+      {
+        package: tlul_pkg
+        struct: tl_h2d
+        signame: ast_rt_ds_tl_req_o
+        width: 1
+        type: req_rsp
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: ast_rt_ds_tl_h2d
+      }
+      {
+        package: tlul_pkg
+        struct: tl_d2h
+        signame: ast_rt_ds_tl_rsp_i
+        width: 1
+        type: req_rsp
+        default: ""
+        direction: in
+        conn_type: false
+        index: -1
+        netname: ast_rt_ds_tl_d2h
+      }
+      {
+        package: tlul_pkg
+        struct: tl_h2d
+        signame: ast_rt_as_tl_req_o
+        width: 1
+        type: req_rsp
+        default: ""
+        direction: out
+        conn_type: false
+        index: -1
+        netname: ast_rt_as_tl_h2d
+      }
+      {
+        package: tlul_pkg
+        struct: tl_d2h
+        signame: ast_rt_as_tl_rsp_i
+        width: 1
+        type: req_rsp
+        default: ""
+        direction: in
+        conn_type: false
+        index: -1
+        netname: ast_rt_as_tl_d2h
       }
       {
         package: pinmux_pkg

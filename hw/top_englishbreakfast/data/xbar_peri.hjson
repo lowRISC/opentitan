@@ -77,7 +77,7 @@
       reset:     "rst_peri_ni",
       pipeline:  false
     },
-    { name:      "ast",
+    { name:      "ast.core",
       type:      "device",
       clock:     "clk_peri_i",
       reset:     "rst_peri_ni",
@@ -89,7 +89,7 @@
       "uart0",
       "gpio", "spi_device", "spi_host0", "rv_timer", "usbdev",
       "pwrmgr_aon", "rstmgr_aon", "clkmgr_aon", "pinmux_aon",
-      "ast"
+      "ast.core"
     ],
   },
 }

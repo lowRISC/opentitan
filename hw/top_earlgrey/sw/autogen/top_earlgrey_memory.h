@@ -506,22 +506,56 @@
  */
 #define TOP_EARLGREY_AON_TIMER_AON_SIZE_BYTES 0x40
 /**
- * Peripheral base address for ast in top earlgrey.
+ * Peripheral base address for core device on ast in top earlgrey.
  *
  * This should be used with #mmio_region_from_addr to access the memory-mapped
  * registers associated with the peripheral (usually via a DIF).
  */
-#define TOP_EARLGREY_AST_BASE_ADDR 0x40480000
+#define TOP_EARLGREY_AST_CORE_BASE_ADDR 0x40480000
 
 /**
- * Peripheral size for ast in top earlgrey.
+ * Peripheral size for core device on ast in top earlgrey.
  *
  * This is the size (in bytes) of the peripheral's reserved memory area. All
  * memory-mapped registers associated with this peripheral should have an
- * address between #TOP_EARLGREY_AST_BASE_ADDR and
- * `TOP_EARLGREY_AST_BASE_ADDR + TOP_EARLGREY_AST_SIZE_BYTES`.
+ * address between #TOP_EARLGREY_AST_CORE_BASE_ADDR and
+ * `TOP_EARLGREY_AST_CORE_BASE_ADDR + TOP_EARLGREY_AST_CORE_SIZE_BYTES`.
  */
-#define TOP_EARLGREY_AST_SIZE_BYTES 0x400
+#define TOP_EARLGREY_AST_CORE_SIZE_BYTES 0x400
+/**
+ * Peripheral base address for rt_ds device on ast in top earlgrey.
+ *
+ * This should be used with #mmio_region_from_addr to access the memory-mapped
+ * registers associated with the peripheral (usually via a DIF).
+ */
+#define TOP_EARLGREY_AST_RT_DS_BASE_ADDR 0x40481000
+
+/**
+ * Peripheral size for rt_ds device on ast in top earlgrey.
+ *
+ * This is the size (in bytes) of the peripheral's reserved memory area. All
+ * memory-mapped registers associated with this peripheral should have an
+ * address between #TOP_EARLGREY_AST_RT_DS_BASE_ADDR and
+ * `TOP_EARLGREY_AST_RT_DS_BASE_ADDR + TOP_EARLGREY_AST_RT_DS_SIZE_BYTES`.
+ */
+#define TOP_EARLGREY_AST_RT_DS_SIZE_BYTES 0x40
+/**
+ * Peripheral base address for rt_as device on ast in top earlgrey.
+ *
+ * This should be used with #mmio_region_from_addr to access the memory-mapped
+ * registers associated with the peripheral (usually via a DIF).
+ */
+#define TOP_EARLGREY_AST_RT_AS_BASE_ADDR 0x40482000
+
+/**
+ * Peripheral size for rt_as device on ast in top earlgrey.
+ *
+ * This is the size (in bytes) of the peripheral's reserved memory area. All
+ * memory-mapped registers associated with this peripheral should have an
+ * address between #TOP_EARLGREY_AST_RT_AS_BASE_ADDR and
+ * `TOP_EARLGREY_AST_RT_AS_BASE_ADDR + TOP_EARLGREY_AST_RT_AS_SIZE_BYTES`.
+ */
+#define TOP_EARLGREY_AST_RT_AS_SIZE_BYTES 0x80
 /**
  * Peripheral base address for sensor_ctrl_aon in top earlgrey.
  *

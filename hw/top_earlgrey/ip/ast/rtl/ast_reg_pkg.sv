@@ -11,11 +11,13 @@ package ast_reg_pkg;
   parameter int NumUsbBeaconPulses = 8;
 
   // Address widths within the block
-  parameter int BlockAw = 10;
+  parameter int CoreAw = 10;
+  parameter int Rt_dsAw = 6;
+  parameter int Rt_asAw = 7;
 
-  ////////////////////////////
-  // Typedefs for registers //
-  ////////////////////////////
+  ///////////////////////////////////////////////
+  // Typedefs for registers for core interface //
+  ///////////////////////////////////////////////
 
   typedef struct packed {
     logic [31:0] q;
@@ -224,7 +226,7 @@ package ast_reg_pkg;
     logic [31:0] d;
   } ast_hw2reg_regal_reg_t;
 
-  // Register -> HW type
+  // Register -> HW type for core interface
   typedef struct packed {
     ast_reg2hw_rega0_reg_t rega0; // [1344:1313]
     ast_reg2hw_rega1_reg_t rega1; // [1312:1281]
@@ -264,9 +266,9 @@ package ast_reg_pkg;
     ast_reg2hw_rega45_reg_t rega45; // [224:193]
     ast_reg2hw_regal_reg_t regal; // [192:160]
     ast_reg2hw_regb_mreg_t [4:0] regb; // [159:0]
-  } ast_reg2hw_t;
+  } ast_core_reg2hw_t;
 
-  // HW -> register type
+  // HW -> register type for core interface
   typedef struct packed {
     ast_hw2reg_rega8_reg_t rega8; // [361:329]
     ast_hw2reg_rega12_reg_t rega12; // [328:296]
@@ -279,67 +281,67 @@ package ast_reg_pkg;
     ast_hw2reg_rega32_reg_t rega32; // [97:65]
     ast_hw2reg_rega37_reg_t rega37; // [64:32]
     ast_hw2reg_regal_reg_t regal; // [31:0]
-  } ast_hw2reg_t;
+  } ast_core_hw2reg_t;
 
-  // Register offsets
-  parameter logic [BlockAw-1:0] AST_REGA0_OFFSET = 10'h 0;
-  parameter logic [BlockAw-1:0] AST_REGA1_OFFSET = 10'h 4;
-  parameter logic [BlockAw-1:0] AST_REGA2_OFFSET = 10'h 8;
-  parameter logic [BlockAw-1:0] AST_REGA3_OFFSET = 10'h c;
-  parameter logic [BlockAw-1:0] AST_REGA4_OFFSET = 10'h 10;
-  parameter logic [BlockAw-1:0] AST_REGA5_OFFSET = 10'h 14;
-  parameter logic [BlockAw-1:0] AST_REGA6_OFFSET = 10'h 18;
-  parameter logic [BlockAw-1:0] AST_REGA7_OFFSET = 10'h 1c;
-  parameter logic [BlockAw-1:0] AST_REGA8_OFFSET = 10'h 20;
-  parameter logic [BlockAw-1:0] AST_REGA9_OFFSET = 10'h 24;
-  parameter logic [BlockAw-1:0] AST_REGA10_OFFSET = 10'h 28;
-  parameter logic [BlockAw-1:0] AST_REGA11_OFFSET = 10'h 2c;
-  parameter logic [BlockAw-1:0] AST_REGA12_OFFSET = 10'h 30;
-  parameter logic [BlockAw-1:0] AST_REGA13_OFFSET = 10'h 34;
-  parameter logic [BlockAw-1:0] AST_REGA14_OFFSET = 10'h 38;
-  parameter logic [BlockAw-1:0] AST_REGA15_OFFSET = 10'h 3c;
-  parameter logic [BlockAw-1:0] AST_REGA16_OFFSET = 10'h 40;
-  parameter logic [BlockAw-1:0] AST_REGA17_OFFSET = 10'h 44;
-  parameter logic [BlockAw-1:0] AST_REGA18_OFFSET = 10'h 48;
-  parameter logic [BlockAw-1:0] AST_REGA19_OFFSET = 10'h 4c;
-  parameter logic [BlockAw-1:0] AST_REGA20_OFFSET = 10'h 50;
-  parameter logic [BlockAw-1:0] AST_REGA21_OFFSET = 10'h 54;
-  parameter logic [BlockAw-1:0] AST_REGA22_OFFSET = 10'h 58;
-  parameter logic [BlockAw-1:0] AST_REGA23_OFFSET = 10'h 5c;
-  parameter logic [BlockAw-1:0] AST_REGA24_OFFSET = 10'h 60;
-  parameter logic [BlockAw-1:0] AST_REGA25_OFFSET = 10'h 64;
-  parameter logic [BlockAw-1:0] AST_REGA26_OFFSET = 10'h 68;
-  parameter logic [BlockAw-1:0] AST_REGA27_OFFSET = 10'h 6c;
-  parameter logic [BlockAw-1:0] AST_REGA28_OFFSET = 10'h 70;
-  parameter logic [BlockAw-1:0] AST_REGA29_OFFSET = 10'h 74;
-  parameter logic [BlockAw-1:0] AST_REGA30_OFFSET = 10'h 78;
-  parameter logic [BlockAw-1:0] AST_REGA31_OFFSET = 10'h 7c;
-  parameter logic [BlockAw-1:0] AST_REGA32_OFFSET = 10'h 80;
-  parameter logic [BlockAw-1:0] AST_REGA33_OFFSET = 10'h 84;
-  parameter logic [BlockAw-1:0] AST_REGA34_OFFSET = 10'h 88;
-  parameter logic [BlockAw-1:0] AST_REGA35_OFFSET = 10'h 8c;
-  parameter logic [BlockAw-1:0] AST_REGA36_OFFSET = 10'h 90;
-  parameter logic [BlockAw-1:0] AST_REGA37_OFFSET = 10'h 94;
-  parameter logic [BlockAw-1:0] AST_REGA38_SHADOWED_OFFSET = 10'h 98;
-  parameter logic [BlockAw-1:0] AST_REGA39_OFFSET = 10'h 9c;
-  parameter logic [BlockAw-1:0] AST_REGA40_OFFSET = 10'h a0;
-  parameter logic [BlockAw-1:0] AST_REGA41_OFFSET = 10'h a4;
-  parameter logic [BlockAw-1:0] AST_REGA42_OFFSET = 10'h a8;
-  parameter logic [BlockAw-1:0] AST_REGA43_OFFSET = 10'h ac;
-  parameter logic [BlockAw-1:0] AST_REGA44_OFFSET = 10'h b0;
-  parameter logic [BlockAw-1:0] AST_REGA45_OFFSET = 10'h b4;
-  parameter logic [BlockAw-1:0] AST_REGAL_OFFSET = 10'h b8;
-  parameter logic [BlockAw-1:0] AST_REGB_0_OFFSET = 10'h 200;
-  parameter logic [BlockAw-1:0] AST_REGB_1_OFFSET = 10'h 204;
-  parameter logic [BlockAw-1:0] AST_REGB_2_OFFSET = 10'h 208;
-  parameter logic [BlockAw-1:0] AST_REGB_3_OFFSET = 10'h 20c;
-  parameter logic [BlockAw-1:0] AST_REGB_4_OFFSET = 10'h 210;
+  // Register offsets for core interface
+  parameter logic [CoreAw-1:0] AST_REGA0_OFFSET = 10'h 0;
+  parameter logic [CoreAw-1:0] AST_REGA1_OFFSET = 10'h 4;
+  parameter logic [CoreAw-1:0] AST_REGA2_OFFSET = 10'h 8;
+  parameter logic [CoreAw-1:0] AST_REGA3_OFFSET = 10'h c;
+  parameter logic [CoreAw-1:0] AST_REGA4_OFFSET = 10'h 10;
+  parameter logic [CoreAw-1:0] AST_REGA5_OFFSET = 10'h 14;
+  parameter logic [CoreAw-1:0] AST_REGA6_OFFSET = 10'h 18;
+  parameter logic [CoreAw-1:0] AST_REGA7_OFFSET = 10'h 1c;
+  parameter logic [CoreAw-1:0] AST_REGA8_OFFSET = 10'h 20;
+  parameter logic [CoreAw-1:0] AST_REGA9_OFFSET = 10'h 24;
+  parameter logic [CoreAw-1:0] AST_REGA10_OFFSET = 10'h 28;
+  parameter logic [CoreAw-1:0] AST_REGA11_OFFSET = 10'h 2c;
+  parameter logic [CoreAw-1:0] AST_REGA12_OFFSET = 10'h 30;
+  parameter logic [CoreAw-1:0] AST_REGA13_OFFSET = 10'h 34;
+  parameter logic [CoreAw-1:0] AST_REGA14_OFFSET = 10'h 38;
+  parameter logic [CoreAw-1:0] AST_REGA15_OFFSET = 10'h 3c;
+  parameter logic [CoreAw-1:0] AST_REGA16_OFFSET = 10'h 40;
+  parameter logic [CoreAw-1:0] AST_REGA17_OFFSET = 10'h 44;
+  parameter logic [CoreAw-1:0] AST_REGA18_OFFSET = 10'h 48;
+  parameter logic [CoreAw-1:0] AST_REGA19_OFFSET = 10'h 4c;
+  parameter logic [CoreAw-1:0] AST_REGA20_OFFSET = 10'h 50;
+  parameter logic [CoreAw-1:0] AST_REGA21_OFFSET = 10'h 54;
+  parameter logic [CoreAw-1:0] AST_REGA22_OFFSET = 10'h 58;
+  parameter logic [CoreAw-1:0] AST_REGA23_OFFSET = 10'h 5c;
+  parameter logic [CoreAw-1:0] AST_REGA24_OFFSET = 10'h 60;
+  parameter logic [CoreAw-1:0] AST_REGA25_OFFSET = 10'h 64;
+  parameter logic [CoreAw-1:0] AST_REGA26_OFFSET = 10'h 68;
+  parameter logic [CoreAw-1:0] AST_REGA27_OFFSET = 10'h 6c;
+  parameter logic [CoreAw-1:0] AST_REGA28_OFFSET = 10'h 70;
+  parameter logic [CoreAw-1:0] AST_REGA29_OFFSET = 10'h 74;
+  parameter logic [CoreAw-1:0] AST_REGA30_OFFSET = 10'h 78;
+  parameter logic [CoreAw-1:0] AST_REGA31_OFFSET = 10'h 7c;
+  parameter logic [CoreAw-1:0] AST_REGA32_OFFSET = 10'h 80;
+  parameter logic [CoreAw-1:0] AST_REGA33_OFFSET = 10'h 84;
+  parameter logic [CoreAw-1:0] AST_REGA34_OFFSET = 10'h 88;
+  parameter logic [CoreAw-1:0] AST_REGA35_OFFSET = 10'h 8c;
+  parameter logic [CoreAw-1:0] AST_REGA36_OFFSET = 10'h 90;
+  parameter logic [CoreAw-1:0] AST_REGA37_OFFSET = 10'h 94;
+  parameter logic [CoreAw-1:0] AST_REGA38_SHADOWED_OFFSET = 10'h 98;
+  parameter logic [CoreAw-1:0] AST_REGA39_OFFSET = 10'h 9c;
+  parameter logic [CoreAw-1:0] AST_REGA40_OFFSET = 10'h a0;
+  parameter logic [CoreAw-1:0] AST_REGA41_OFFSET = 10'h a4;
+  parameter logic [CoreAw-1:0] AST_REGA42_OFFSET = 10'h a8;
+  parameter logic [CoreAw-1:0] AST_REGA43_OFFSET = 10'h ac;
+  parameter logic [CoreAw-1:0] AST_REGA44_OFFSET = 10'h b0;
+  parameter logic [CoreAw-1:0] AST_REGA45_OFFSET = 10'h b4;
+  parameter logic [CoreAw-1:0] AST_REGAL_OFFSET = 10'h b8;
+  parameter logic [CoreAw-1:0] AST_REGB_0_OFFSET = 10'h 200;
+  parameter logic [CoreAw-1:0] AST_REGB_1_OFFSET = 10'h 204;
+  parameter logic [CoreAw-1:0] AST_REGB_2_OFFSET = 10'h 208;
+  parameter logic [CoreAw-1:0] AST_REGB_3_OFFSET = 10'h 20c;
+  parameter logic [CoreAw-1:0] AST_REGB_4_OFFSET = 10'h 210;
 
-  // Reset values for hwext registers and their fields
+  // Reset values for hwext registers and their fields for core interface
   parameter logic [31:0] AST_REGAL_RESVAL = 32'h 2e;
   parameter logic [31:0] AST_REGAL_REG32_RESVAL = 32'h 2e;
 
-  // Register index
+  // Register index for core interface
   typedef enum int {
     AST_REGA0,
     AST_REGA1,
@@ -393,10 +395,10 @@ package ast_reg_pkg;
     AST_REGB_2,
     AST_REGB_3,
     AST_REGB_4
-  } ast_id_e;
+  } ast_core_id_e;
 
-  // Register width information to check illegal writes
-  parameter logic [3:0] AST_PERMIT [52] = '{
+  // Register width information to check illegal writes for core interface
+  parameter logic [3:0] AST_CORE_PERMIT [52] = '{
     4'b 1111, // index[ 0] AST_REGA0
     4'b 1111, // index[ 1] AST_REGA1
     4'b 1111, // index[ 2] AST_REGA2
@@ -450,5 +452,15 @@ package ast_reg_pkg;
     4'b 1111, // index[50] AST_REGB_3
     4'b 1111  // index[51] AST_REGB_4
   };
+
+  // Window parameters for rt_ds interface
+  parameter logic [Rt_dsAw-1:0] AST_RT_DS_OFFSET = 6'h 0;
+  parameter int unsigned        AST_RT_DS_SIZE   = 'h 40;
+  parameter int unsigned        AST_RT_DS_IDX    = 0;
+
+  // Window parameters for rt_as interface
+  parameter logic [Rt_asAw-1:0] AST_RT_AS_OFFSET = 7'h 0;
+  parameter int unsigned        AST_RT_AS_SIZE   = 'h 80;
+  parameter int unsigned        AST_RT_AS_IDX    = 0;
 
 endpackage

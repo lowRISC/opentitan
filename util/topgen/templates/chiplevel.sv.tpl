@@ -524,6 +524,10 @@ module chip_${top["name"]}_${target["name"]} #(
   // TLUL interface
   tlul_pkg::tl_h2d_t base_ast_bus;
   tlul_pkg::tl_d2h_t ast_base_bus;
+  tlul_pkg::tl_h2d_t base_rt_ds_bus;
+  tlul_pkg::tl_d2h_t rt_ds_base_bus;
+  tlul_pkg::tl_h2d_t base_rt_as_bus;
+  tlul_pkg::tl_d2h_t rt_as_base_bus;
 
   // synchronization clocks / rests
   clkmgr_pkg::clkmgr_out_t clkmgr_aon_clocks;
@@ -805,8 +809,12 @@ module chip_${top["name"]}_${target["name"]} #(
     .sns_rsts_i            ( rstmgr_aon_resets    ),
     .sns_spi_ext_clk_i     ( sck_monitor          ),
     // tlul
-    .tl_i                  ( base_ast_bus ),
-    .tl_o                  ( ast_base_bus ),
+    .core_tl_i             ( base_ast_bus ),
+    .core_tl_o             ( ast_base_bus ),
+    .rt_ds_tl_i            ( base_rt_ds_bus ),
+    .rt_ds_tl_o            ( rt_ds_base_bus ),
+    .rt_as_tl_i            ( base_rt_as_bus ),
+    .rt_as_tl_o            ( rt_as_base_bus ),
     // init done indication
     .ast_init_done_o       ( ast_init_done ),
     // buffered clocks & resets
@@ -1035,6 +1043,10 @@ module chip_${top["name"]}_${target["name"]} #(
     .usbdev_usb_ref_pulse_o       ( usb_ref_pulse              ),
     .ast_tl_req_o                 ( base_ast_bus               ),
     .ast_tl_rsp_i                 ( ast_base_bus               ),
+    .ast_rt_ds_tl_req_o           ( base_rt_ds_bus             ),
+    .ast_rt_ds_tl_rsp_i           ( rt_ds_base_bus             ),
+    .ast_rt_as_tl_req_o           ( base_rt_as_bus             ),
+    .ast_rt_as_tl_rsp_i           ( rt_as_base_bus             ),
     .adc_req_o                    ( adc_req                    ),
     .adc_rsp_i                    ( adc_rsp                    ),
     .ast_edn_req_i                ( ast_edn_edn_req            ),
@@ -1237,6 +1249,10 @@ module chip_${top["name"]}_${target["name"]} #(
 % if target["name"] != "cw305":
     .ast_tl_req_o                 ( base_ast_bus               ),
     .ast_tl_rsp_i                 ( ast_base_bus               ),
+    .ast_rt_ds_tl_req_o           ( base_rt_ds_bus             ),
+    .ast_rt_ds_tl_rsp_i           ( rt_ds_base_bus             ),
+    .ast_rt_as_tl_req_o           ( base_rt_as_bus             ),
+    .ast_rt_as_tl_rsp_i           ( rt_as_base_bus             ),
     .adc_req_o                    ( adc_req                    ),
     .adc_rsp_i                    ( adc_rsp                    ),
     .otp_ctrl_otp_ast_pwr_seq_o   ( otp_ctrl_otp_ast_pwr_seq   ),
