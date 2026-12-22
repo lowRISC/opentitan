@@ -23,11 +23,12 @@
 #include "sw/device/lib/testing/rstmgr_testutils.h"
 #include "sw/device/lib/testing/rv_plic_testutils.h"
 #include "sw/device/lib/testing/test_framework/check.h"
+#include "sw/device/lib/testing/test_framework/ottf_alerts.h"
+#include "sw/device/lib/testing/test_framework/ottf_isrs.h"
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
 
 #include "hw/top/sensor_ctrl_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
-#include "sw/device/lib/testing/autogen/isr_testutils.h"
 
 #define kAlertSet true
 #define kAlertClear false
@@ -119,8 +120,12 @@ static uint32_t get_events(dif_toggle_t fatal) {
 static void clear_event(uint32_t idx, dif_toggle_t fatal) {
   CHECK_DIF_OK(dif_sensor_ctrl_set_ast_event_trigger(&sensor_ctrl, idx,
                                                      kDifToggleDisabled));
+  // Stop the source from setting the event again while we clear its status.
+  CHECK_DIF_OK(
+      dif_sensor_ctrl_set_alert_en(&sensor_ctrl, idx, kDifToggleDisabled));
   if (!dif_toggle_to_bool(fatal)) {
     CHECK_DIF_OK(dif_sensor_ctrl_clear_recov_event(&sensor_ctrl, idx));
+    CHECK((get_events(fatal) & (1u << idx)) == 0);
   }
 }
 
@@ -161,6 +166,8 @@ static void check_alert_state(dif_toggle_t fatal) {
  */
 static void test_event(uint32_t idx, dif_toggle_t fatal, bool set_event) {
   if (set_event) {
+    // A stale event must not satisfy the next observation.
+    CHECK((get_events(fatal) & (1u << idx)) == 0);
     // Enable the alert on the sensor_ctrl side
     CHECK_DIF_OK(
         dif_sensor_ctrl_set_alert_en(&sensor_ctrl, idx, kDifToggleEnabled));
@@ -172,7 +179,7 @@ static void test_event(uint32_t idx, dif_toggle_t fatal, bool set_event) {
     CHECK_DIF_OK(dif_sensor_ctrl_set_ast_event_trigger(&sensor_ctrl, idx,
                                                        kDifToggleEnabled));
     // wait for events to set
-    IBEX_SPIN_FOR(get_events(fatal) > 0, 1);
+    IBEX_SPIN_FOR((get_events(fatal) & (1u << idx)) != 0, 1);
 
     // Check for the event in ast sensor_ctrl
     // if the event is not set, error
@@ -188,10 +195,6 @@ static void test_event(uint32_t idx, dif_toggle_t fatal, bool set_event) {
 
     // check whether alert handler captured the event
     check_alert_state(fatal);
-
-    // Disable the alert on the sensor_ctrl side
-    CHECK_DIF_OK(
-        dif_sensor_ctrl_set_alert_en(&sensor_ctrl, idx, kDifToggleDisabled));
   }
 }
 
@@ -300,6 +303,15 @@ void adc_setup(bool first_adc_setup) {
   }
 }
 
+/**
+ * Clears the wakeup reason and returns whether it reads back as clear.
+ * pwrmgr sees adc_ctrl's request through a synchronizer, a few cycles late.
+ */
+static bool wakeup_reason_cleared(void) {
+  CHECK_DIF_OK(dif_pwrmgr_wakeup_reason_clear(&pwrmgr));
+  return UNWRAP(pwrmgr_testutils_is_wakeup_reason(&pwrmgr, kDifNoWakeup));
+}
+
 void ast_enter_sleep_states_and_check_functionality(
     dif_pwrmgr_domain_config_t pwrmgr_config, uint32_t alert_idx) {
   bool deepsleep;
@@ -336,6 +348,11 @@ void ast_enter_sleep_states_and_check_functionality(
 
     // test recoverable event
     test_event(alert_idx, kDifToggleDisabled, kAlertSet);
+    if (deepsleep) {
+      // Deep sleep restarts OTTF. Finish checking this event before the next
+      // boot enables the alert catcher, then exercise a fresh event on wake.
+      test_event(alert_idx, kDifToggleDisabled, kAlertClear);
+    }
 
     // Enable all the AON interrupts used in this test.
     rv_plic_testutils_irq_range_enable(
@@ -396,9 +413,13 @@ void ast_enter_sleep_states_and_check_functionality(
 
   IBEX_SPIN_FOR(read_fifo_depth(&entropy_src) > 0, 1000);
 
-  test_event(alert_idx, kDifToggleDisabled, kAlertClear);
+  if (!deepsleep) {
+    // Regular sleep resumes here with the original event still pending.
+    test_event(alert_idx, kDifToggleDisabled, kAlertClear);
+  }
 
-  CHECK_DIF_OK(dif_pwrmgr_wakeup_reason_clear(&pwrmgr));
+  // pwrmgr can record the ADC wakeup again just after it is cleared.
+  IBEX_SPIN_FOR(wakeup_reason_cleared(), 1000);
 
   // test event after exit from low power
   test_event(alert_idx, kDifToggleDisabled, kAlertSet);
@@ -523,28 +544,30 @@ void set_edn_auto_mode(void) {
   CHECK_STATUS_OK(entropy_src_testutils_drain_observe_fifo(&entropy_src));
 }
 
-void ottf_external_isr(ottf_trapframe_t *exc_info) {
-  plic_isr_ctx_t plic_ctx = {.rv_plic = &rv_plic,
-                             .hart_id = kTopEarlgreyPlicTargetIbex0};
-
-  adc_ctrl_isr_ctx_t adc_ctrl_ctx = {
-      .adc_ctrl = &adc_ctrl,
-      .plic_adc_ctrl_start_irq_id = kTopEarlgreyPlicIrqIdAdcCtrlMatchPending,
-      .expected_irq = 0,
-      .is_only_irq = true};
-
-  top_earlgrey_plic_peripheral_t peripheral;
-  dif_adc_ctrl_irq_t adc_ctrl_irq;
-  isr_testutils_adc_ctrl_isr(plic_ctx, adc_ctrl_ctx, false, &peripheral,
-                             &adc_ctrl_irq);
-
-  CHECK(peripheral == kTopEarlgreyPlicPeripheralAdcCtrl);
-  CHECK(adc_ctrl_irq == kDifAdcCtrlIrqMatchPending);
+// OTTF claims and completes each IRQ. Leave framework alerts to its handler.
+bool ottf_handle_irq(ottf_trapframe_t *exc_info, dt_instance_id_t inst_id,
+                     dif_rv_plic_irq_id_t plic_id) {
+  if (inst_id != dt_adc_ctrl_instance_id(kAdcCtrlDt)) {
+    return false;
+  }
+  CHECK(plic_id == kTopEarlgreyPlicIrqIdAdcCtrlMatchPending);
+  dif_adc_ctrl_irq_state_snapshot_t state;
+  CHECK_DIF_OK(dif_adc_ctrl_irq_get_state(&adc_ctrl, &state));
+  CHECK(state == (1u << kDifAdcCtrlIrqMatchPending));
+  CHECK_DIF_OK(
+      dif_adc_ctrl_irq_clear_causes(&adc_ctrl, kDifAdcCtrlIrqCauseAll));
   interrupt_serviced = true;
+  return true;
 }
 
 bool test_main(void) {
   dif_pwrmgr_domain_config_t pwrmgr_config;
+
+  // The test configures, checks and clears the sensor_ctrl alerts itself.
+  CHECK_STATUS_OK(
+      ottf_alerts_ignore_alert(kTopEarlgreyAlertIdSensorCtrlRecovAlert));
+  CHECK_STATUS_OK(
+      ottf_alerts_ignore_alert(kTopEarlgreyAlertIdSensorCtrlFatalAlert));
 
   init_units();
 
@@ -564,14 +587,12 @@ bool test_main(void) {
   ast_enter_sleep_states_and_check_functionality(pwrmgr_config, kAlertVal7);
 
   LOG_INFO("2 test alert/rng after regular sleep (usb clk enabled)");
-  LOG_INFO("force new adc conv set");
   pwrmgr_config = kDifPwrmgrDomainOptionUsbClockInActivePower |
                   kDifPwrmgrDomainOptionUsbClockInLowPower |
                   kDifPwrmgrDomainOptionMainPowerInLowPower;
   ast_enter_sleep_states_and_check_functionality(pwrmgr_config, kAlertVal8);
 
   LOG_INFO("3 test alert/rng after regular sleep (all clk disabled in lp)");
-  LOG_INFO("force new adc conv set");
   pwrmgr_config = kDifPwrmgrDomainOptionMainPowerInLowPower |
                   kDifPwrmgrDomainOptionUsbClockInActivePower;
   ast_enter_sleep_states_and_check_functionality(pwrmgr_config, kAlertVal7);
