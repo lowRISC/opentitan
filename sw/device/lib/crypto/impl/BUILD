@@ -695,6 +695,11 @@ cc_library(
         # Activate it by building the library with `--disable_sha1=true`.
         "//sw/device/lib/crypto/configs:disable_sha1": ["OTCRYPTO_DISABLE_SHA1"],
         "//conditions:default": [],
+    }) + select({
+        # Use the verify-only RSA OTBN app (dropping keygen and signing modes).
+        # Activate it by building with `--rsa_verify_only=true`.
+        "//sw/device/lib/crypto/configs:rsa_verify_only": ["OTCRYPTO_RSA_VERIFY_ONLY"],
+        "//conditions:default": [],
     }),
     deps = [
         "//sw/device/lib/base:macros",

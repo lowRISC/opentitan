@@ -11,17 +11,42 @@
 // Module ID for status codes.
 #define MODULE_ID MAKE_MODULE_ID('r', 'm', 'e')
 
+#ifdef OTCRYPTO_RSA_VERIFY_ONLY
+#define RSA_OTBN_APP_INIT() OTBN_APP_T_INIT(run_rsa_verify)
+#define RSA_OTBN_ADDR_INIT(sym) OTBN_ADDR_T_INIT(run_rsa_verify, sym)
+#define RSA_OTBN_DECLARE_APP() OTBN_DECLARE_APP_SYMBOLS(run_rsa_verify)
+#define RSA_OTBN_DECLARE_SYM(sym) OTBN_DECLARE_SYMBOL_ADDR(run_rsa_verify, sym)
+#else
+#define RSA_OTBN_APP_INIT() OTBN_APP_T_INIT(run_rsa)
+#define RSA_OTBN_ADDR_INIT(sym) OTBN_ADDR_T_INIT(run_rsa, sym)
+#define RSA_OTBN_DECLARE_APP() OTBN_DECLARE_APP_SYMBOLS(run_rsa)
+#define RSA_OTBN_DECLARE_SYM(sym) OTBN_DECLARE_SYMBOL_ADDR(run_rsa, sym)
+#endif
+
 // Declare the OTBN app.
-OTBN_DECLARE_APP_SYMBOLS(run_rsa);
+RSA_OTBN_DECLARE_APP();
 
 // Declare offsets for input and output buffers.
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, mode);    // Application mode.
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, rsa_n);   // Public modulus n.
+RSA_OTBN_DECLARE_SYM(mode);   // Application mode.
+RSA_OTBN_DECLARE_SYM(rsa_n);  // Public modulus n.
+RSA_OTBN_DECLARE_SYM(inout);  // Input/output buffer.
+RSA_OTBN_DECLARE_SYM(ok);     // Status of the operation.
+RSA_OTBN_DECLARE_SYM(rsa_e);  // Custom public exponent e.
+
+// Declare verify and modulus-check mode constants.
+RSA_OTBN_DECLARE_SYM(MODE_RSA_2048_MODEXP_F4);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_2048_MODEXP_E);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_3072_MODEXP_F4);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_3072_MODEXP_E);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_4096_MODEXP_F4);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_4096_MODEXP_E);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_2048_CHECK_N);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_3072_CHECK_N);
+RSA_OTBN_DECLARE_SYM(MODE_RSA_4096_CHECK_N);
+
+#ifndef OTCRYPTO_RSA_VERIFY_ONLY
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, rsa_d0);  // Private exponent d0.
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, rsa_d1);  // Private exponent d1.
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, inout);   // Input/output buffer.
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, ok);      // Status of the operation.
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, rsa_e);   // Custom public exponent e.
 
 // Miller-Rabin iteration counter for p.
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, mr_iter_p);
@@ -32,25 +57,17 @@ OTBN_DECLARE_SYMBOL_ADDR(run_rsa, mr_iter_q);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, rsa_p);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, rsa_q);
 
-// Declare mode constants.
+// Declare keygen and private modexp mode constants.
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_2048_KEYGEN);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_3072_KEYGEN);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_4096_KEYGEN);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_2048_MODEXP);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_2048_MODEXP_F4);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_2048_MODEXP_DE);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_2048_MODEXP_E);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_3072_MODEXP);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_3072_MODEXP_F4);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_3072_MODEXP_DE);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_3072_MODEXP_E);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_4096_MODEXP);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_4096_MODEXP_F4);
 OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_4096_MODEXP_DE);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_4096_MODEXP_E);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_2048_CHECK_N);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_3072_CHECK_N);
-OTBN_DECLARE_SYMBOL_ADDR(run_rsa, MODE_RSA_4096_CHECK_N);
+#endif
 
 enum {
   /**
@@ -70,9 +87,17 @@ enum {
    * with Table B.1 of FIPS 186-5.
    */
   kMrIters = 4,
-  /**
-   * Expected instruction counts for constant-time modexp operations.
-   */
+/**
+ * Expected instruction counts for constant-time modexp operations.
+ */
+#ifdef OTCRYPTO_RSA_VERIFY_ONLY
+  kModeRsa2048ModexpF4InsCnt = 108402,
+  kModeRsa2048ModexpEInsCnt = 279294,
+  kModeRsa3072ModexpF4InsCnt = 230684,
+  kModeRsa3072ModexpEInsCnt = 601092,
+  kModeRsa4096ModexpF4InsCnt = 399622,
+  kModeRsa4096ModexpEInsCnt = 1045866,
+#else
   kModeRsa2048ModexpInsCnt = 16302901,
   kModeRsa2048ModexpF4InsCnt = 108420,
   kModeRsa2048ModexpDEInsCnt = 16485133,
@@ -85,6 +110,7 @@ enum {
   kModeRsa4096ModexpF4InsCnt = 399644,
   kModeRsa4096ModexpDEInsCnt = 120869889,
   kModeRsa4096ModexpEInsCnt = 1045894,
+#endif
 };
 
 static_assert((kOtcryptoRsaKeyModeSignPkcs | kOtcryptoRsaKeyModeSignPss |
@@ -105,7 +131,7 @@ OT_NOINLINE
 OT_WARN_UNUSED_RESULT
 static status_t rsa_check_otbn_status(void) {
   uint32_t ok;
-  const otbn_addr_t kOtbnVarOk = OTBN_ADDR_T_INIT(run_rsa, ok);
+  const otbn_addr_t kOtbnVarOk = RSA_OTBN_ADDR_INIT(ok);
 
   // Read the status flag from OTBN memory
   HARDENED_TRY(otbn_dmem_read(1, kOtbnVarOk, &ok));
@@ -129,37 +155,49 @@ status_t rsa_modexp_wait(rsa_modexp_op_t expected_op, size_t *num_words,
 
   // Read the application mode: [31:28] op, [27:16] key_mode, [15:0] OTBN mode.
   uint32_t raw_mode;
-  const otbn_addr_t kOtbnVarRsaMode = OTBN_ADDR_T_INIT(run_rsa, mode);
+  const otbn_addr_t kOtbnVarRsaMode = RSA_OTBN_ADDR_INIT(mode);
   HARDENED_TRY(otbn_dmem_read(1, kOtbnVarRsaMode, &raw_mode));
   uint32_t mode = raw_mode & 0xffffu;
 
   *num_words = 0;
   uint32_t exp_insn_cnt = 0;
   hardened_bool_t is_priv = kHardenedBoolFalse;
+  const uint32_t kMode2048ModexpF4 =
+      RSA_OTBN_ADDR_INIT(MODE_RSA_2048_MODEXP_F4);
+  const uint32_t kMode2048ModexpE = RSA_OTBN_ADDR_INIT(MODE_RSA_2048_MODEXP_E);
+  const uint32_t kMode3072ModexpF4 =
+      RSA_OTBN_ADDR_INIT(MODE_RSA_3072_MODEXP_F4);
+  const uint32_t kMode3072ModexpE = RSA_OTBN_ADDR_INIT(MODE_RSA_3072_MODEXP_E);
+  const uint32_t kMode4096ModexpF4 =
+      RSA_OTBN_ADDR_INIT(MODE_RSA_4096_MODEXP_F4);
+  const uint32_t kMode4096ModexpE = RSA_OTBN_ADDR_INIT(MODE_RSA_4096_MODEXP_E);
+#ifdef OTCRYPTO_RSA_VERIFY_ONLY
+  if (mode == kMode2048ModexpF4 || mode == kMode2048ModexpE) {
+    *num_words = kRsa2048NumWords;
+    exp_insn_cnt = (mode == kMode2048ModexpF4) ? kModeRsa2048ModexpF4InsCnt
+                                               : kModeRsa2048ModexpEInsCnt;
+  } else if (mode == kMode3072ModexpF4 || mode == kMode3072ModexpE) {
+    *num_words = kRsa3072NumWords;
+    exp_insn_cnt = (mode == kMode3072ModexpF4) ? kModeRsa3072ModexpF4InsCnt
+                                               : kModeRsa3072ModexpEInsCnt;
+  } else if (mode == kMode4096ModexpF4 || mode == kMode4096ModexpE) {
+    *num_words = kRsa4096NumWords;
+    exp_insn_cnt = (mode == kMode4096ModexpF4) ? kModeRsa4096ModexpF4InsCnt
+                                               : kModeRsa4096ModexpEInsCnt;
+  }
+#else
   const uint32_t kMode2048Modexp =
       OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_2048_MODEXP);
-  const uint32_t kMode2048ModexpF4 =
-      OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_2048_MODEXP_F4);
   const uint32_t kMode2048ModexpDE =
       OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_2048_MODEXP_DE);
-  const uint32_t kMode2048ModexpE =
-      OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_2048_MODEXP_E);
   const uint32_t kMode3072Modexp =
       OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_3072_MODEXP);
-  const uint32_t kMode3072ModexpF4 =
-      OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_3072_MODEXP_F4);
   const uint32_t kMode3072ModexpDE =
       OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_3072_MODEXP_DE);
-  const uint32_t kMode3072ModexpE =
-      OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_3072_MODEXP_E);
   const uint32_t kMode4096Modexp =
       OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_4096_MODEXP);
-  const uint32_t kMode4096ModexpF4 =
-      OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_4096_MODEXP_F4);
   const uint32_t kMode4096ModexpDE =
       OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_4096_MODEXP_DE);
-  const uint32_t kMode4096ModexpE =
-      OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_4096_MODEXP_E);
   if (mode == kMode2048Modexp || mode == kMode2048ModexpF4 ||
       mode == kMode2048ModexpDE || mode == kMode2048ModexpE) {
     *num_words = kRsa2048NumWords;
@@ -196,7 +234,9 @@ status_t rsa_modexp_wait(rsa_modexp_op_t expected_op, size_t *num_words,
                        // COVERAGE (MISSING) We do not cover custom public
                        // exponents for RSA-4096.
                        : kModeRsa4096ModexpEInsCnt;
-  } else {
+  }
+#endif
+  else {
     // Force mismatch with `exp_priv` so we wipe DMEM and return RECOV_ERR.
     is_priv = (hardened_bool_t)0;
   }
@@ -249,7 +289,7 @@ status_t rsa_modexp_finalize(rsa_modexp_op_t expected_op,
   HARDENED_TRY(rsa_check_otbn_status());
 
   // Read the result.
-  const otbn_addr_t kOtbnVarRsaInOut = OTBN_ADDR_T_INIT(run_rsa, inout);
+  const otbn_addr_t kOtbnVarRsaInOut = RSA_OTBN_ADDR_INIT(inout);
   HARDENED_TRY(otbn_dmem_read(num_words, kOtbnVarRsaInOut, result));
 
   // The output result should not be zero
@@ -269,6 +309,7 @@ status_t rsa_modexp_finalize(rsa_modexp_op_t expected_op,
   return otbn_dmem_sec_wipe();
 }
 
+#ifndef OTCRYPTO_RSA_VERIFY_ONLY
 /**
  * Start the OTBN key generation program in random-key mode.
  *
@@ -460,12 +501,14 @@ status_t rsa_modexp_consttime_start(rsa_size_t size, const uint32_t *base,
   return otbn_execute();
 }
 
+#endif  // OTCRYPTO_RSA_VERIFY_ONLY
+
 status_t rsa_modexp_vartime_start(rsa_size_t size, const uint32_t *base,
                                   uint32_t exp, const uint32_t *modulus,
                                   rsa_modexp_op_t op,
                                   otcrypto_key_mode_t key_mode) {
   // Load the OTBN app. Fails if OTBN is not idle.
-  const otbn_app_t kOtbnAppRsa = OTBN_APP_T_INIT(run_rsa);
+  const otbn_app_t kOtbnAppRsa = RSA_OTBN_APP_INIT();
   HARDENED_TRY(otbn_load_app(kOtbnAppRsa));
 
   size_t num_words = 0;
@@ -476,27 +519,27 @@ status_t rsa_modexp_vartime_start(rsa_size_t size, const uint32_t *base,
       HARDENED_CHECK_EQ(size, kRsaSize2048);
       num_words = kRsa2048NumWords;
       const uint32_t kMode2048ModexpF4 =
-          OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_2048_MODEXP_F4);
+          RSA_OTBN_ADDR_INIT(MODE_RSA_2048_MODEXP_F4);
       const uint32_t kMode2048ModexpE =
-          OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_2048_MODEXP_E);
+          RSA_OTBN_ADDR_INIT(MODE_RSA_2048_MODEXP_E);
       mode = (exp == 0) ? kMode2048ModexpF4 : kMode2048ModexpE;
       break;
     case kRsaSize3072:
       HARDENED_CHECK_EQ(size, kRsaSize3072);
       num_words = kRsa3072NumWords;
       const uint32_t kMode3072ModexpF4 =
-          OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_3072_MODEXP_F4);
+          RSA_OTBN_ADDR_INIT(MODE_RSA_3072_MODEXP_F4);
       const uint32_t kMode3072ModexpE =
-          OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_3072_MODEXP_E);
+          RSA_OTBN_ADDR_INIT(MODE_RSA_3072_MODEXP_E);
       mode = (exp == 0) ? kMode3072ModexpF4 : kMode3072ModexpE;
       break;
     case kRsaSize4096:
       HARDENED_CHECK_EQ(size, kRsaSize4096);
       num_words = kRsa4096NumWords;
       const uint32_t kMode4096ModexpF4 =
-          OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_4096_MODEXP_F4);
+          RSA_OTBN_ADDR_INIT(MODE_RSA_4096_MODEXP_F4);
       const uint32_t kMode4096ModexpE =
-          OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_4096_MODEXP_E);
+          RSA_OTBN_ADDR_INIT(MODE_RSA_4096_MODEXP_E);
       mode = (exp == 0) ? kMode4096ModexpF4 : kMode4096ModexpE;
       break;
     default:
@@ -507,23 +550,24 @@ status_t rsa_modexp_vartime_start(rsa_size_t size, const uint32_t *base,
 
   // Set mode (packing op and key_mode into [31:16]) and custom exponent e.
   mode = pack_modexp_mode(mode, op, key_mode);
-  const otbn_addr_t kOtbnVarRsaMode = OTBN_ADDR_T_INIT(run_rsa, mode);
+  const otbn_addr_t kOtbnVarRsaMode = RSA_OTBN_ADDR_INIT(mode);
   HARDENED_TRY(otbn_dmem_write(1, &mode, kOtbnVarRsaMode));
   if (exp != 0) {
-    const otbn_addr_t kOtbnVarRsaE = OTBN_ADDR_T_INIT(run_rsa, rsa_e);
+    const otbn_addr_t kOtbnVarRsaE = RSA_OTBN_ADDR_INIT(rsa_e);
     HARDENED_TRY(otbn_dmem_write(1, &exp, kOtbnVarRsaE));
   }
 
   // Set the base and the modulus n.
-  const otbn_addr_t kOtbnVarRsaInOut = OTBN_ADDR_T_INIT(run_rsa, inout);
+  const otbn_addr_t kOtbnVarRsaInOut = RSA_OTBN_ADDR_INIT(inout);
   HARDENED_TRY(otbn_dmem_write(num_words, base, kOtbnVarRsaInOut));
-  const otbn_addr_t kOtbnVarRsaN = OTBN_ADDR_T_INIT(run_rsa, rsa_n);
+  const otbn_addr_t kOtbnVarRsaN = RSA_OTBN_ADDR_INIT(rsa_n);
   HARDENED_TRY(otbn_dmem_write(num_words, modulus, kOtbnVarRsaN));
 
   // Start OTBN.
   return otbn_execute();
 }
 
+#ifndef OTCRYPTO_RSA_VERIFY_ONLY
 static status_t keygen_size_to_params(rsa_size_t size, uint32_t *mode,
                                       size_t *num_words) {
   *mode = 0;
@@ -555,10 +599,38 @@ static status_t keygen_size_to_params(rsa_size_t size, uint32_t *mode,
   // COVERAGE (FI CM) Unreachable code, checked against fault injections.
   return OTCRYPTO_FATAL_ERR;
 }
+#endif  // OTCRYPTO_RSA_VERIFY_ONLY
 
 status_t rsa_size_to_num_words(rsa_size_t size, size_t *num_words) {
+#ifdef OTCRYPTO_RSA_VERIFY_ONLY
+  *num_words = 0;
+  switch (launder32(size)) {
+    case kRsaSize2048:
+      HARDENED_CHECK_EQ(size, kRsaSize2048);
+      *num_words = kRsa2048NumWords;
+      return OTCRYPTO_OK;
+    case kRsaSize3072:
+      HARDENED_CHECK_EQ(size, kRsaSize3072);
+      *num_words = kRsa3072NumWords;
+      return OTCRYPTO_OK;
+    case kRsaSize4096:
+      HARDENED_CHECK_EQ(size, kRsaSize4096);
+      *num_words = kRsa4096NumWords;
+      return OTCRYPTO_OK;
+    default:
+      HARDENED_TRAP();
+      // COVERAGE (FI CM) Unreachable code, checked against fault injections.
+      return OTCRYPTO_FATAL_ERR;
+  }
+
+  // Should be unreachable.
+  HARDENED_TRAP();
+  // COVERAGE (FI CM) Unreachable code, checked against fault injections.
+  return OTCRYPTO_FATAL_ERR;
+#else
   uint32_t unused_mode = 0;
   return keygen_size_to_params(size, &unused_mode, num_words);
+#endif
 }
 
 status_t rsa_modexp_finalize_size(rsa_modexp_op_t expected_op, rsa_size_t size,
@@ -567,6 +639,8 @@ status_t rsa_modexp_finalize_size(rsa_modexp_op_t expected_op, rsa_size_t size,
   HARDENED_TRY(rsa_size_to_num_words(size, &expected_words));
   return rsa_modexp_finalize(expected_op, expected_words, result);
 }
+
+#ifndef OTCRYPTO_RSA_VERIFY_ONLY
 
 status_t rsa_keygen_start(rsa_size_t size) {
   uint32_t mode = 0;
@@ -659,6 +733,8 @@ status_t rsa_keygen_finalize_size(rsa_size_t size, uint32_t *n, uint32_t *d0,
   return keygen_finalize(mode, expected_words, n, d0, d1, p, q);
 }
 
+#endif  // OTCRYPTO_RSA_VERIFY_ONLY
+
 status_t rsa_modulus_composite_check(rsa_size_t size, const uint32_t *modulus,
                                      hardened_bool_t *result) {
   *result = kHardenedBoolFalse;
@@ -669,17 +745,17 @@ status_t rsa_modulus_composite_check(rsa_size_t size, const uint32_t *modulus,
     case kRsaSize2048:
       HARDENED_CHECK_EQ(size, kRsaSize2048);
       num_words = kRsa2048NumWords;
-      mode = OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_2048_CHECK_N);
+      mode = RSA_OTBN_ADDR_INIT(MODE_RSA_2048_CHECK_N);
       break;
     case kRsaSize3072:
       HARDENED_CHECK_EQ(size, kRsaSize3072);
       num_words = kRsa3072NumWords;
-      mode = OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_3072_CHECK_N);
+      mode = RSA_OTBN_ADDR_INIT(MODE_RSA_3072_CHECK_N);
       break;
     case kRsaSize4096:
       HARDENED_CHECK_EQ(size, kRsaSize4096);
       num_words = kRsa4096NumWords;
-      mode = OTBN_ADDR_T_INIT(run_rsa, MODE_RSA_4096_CHECK_N);
+      mode = RSA_OTBN_ADDR_INIT(MODE_RSA_4096_CHECK_N);
       break;
     default:
       HARDENED_TRAP();
@@ -688,12 +764,12 @@ status_t rsa_modulus_composite_check(rsa_size_t size, const uint32_t *modulus,
   }
 
   // Load the OTBN app. Fails if OTBN is not idle.
-  HARDENED_TRY(otbn_load_app(OTBN_APP_T_INIT(run_rsa)));
+  HARDENED_TRY(otbn_load_app(RSA_OTBN_APP_INIT()));
 
   // Set the mode and the modulus, then run the check to completion.
-  const otbn_addr_t kOtbnVarRsaMode = OTBN_ADDR_T_INIT(run_rsa, mode);
+  const otbn_addr_t kOtbnVarRsaMode = RSA_OTBN_ADDR_INIT(mode);
   HARDENED_TRY(otbn_dmem_write(1, &mode, kOtbnVarRsaMode));
-  const otbn_addr_t kOtbnVarRsaN = OTBN_ADDR_T_INIT(run_rsa, rsa_n);
+  const otbn_addr_t kOtbnVarRsaN = RSA_OTBN_ADDR_INIT(rsa_n);
   HARDENED_TRY(otbn_dmem_write(num_words, modulus, kOtbnVarRsaN));
   HARDENED_TRY(otbn_execute());
   HARDENED_TRY(otbn_busy_wait_for_done());
@@ -711,7 +787,7 @@ status_t rsa_modulus_composite_check(rsa_size_t size, const uint32_t *modulus,
 
   // `ok` holds a hardened boolean with the result of the check.
   uint32_t ok = 0;
-  HARDENED_TRY(otbn_dmem_read(1, OTBN_ADDR_T_INIT(run_rsa, ok), &ok));
+  HARDENED_TRY(otbn_dmem_read(1, RSA_OTBN_ADDR_INIT(ok), &ok));
   HARDENED_TRY(otbn_dmem_sec_wipe());
   switch (launder32(ok)) {
     case kHardenedBoolTrue:

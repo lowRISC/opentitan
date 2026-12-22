@@ -286,6 +286,7 @@ otbn_library(
 otbn_library(
     name = "rsa_primality",
     srcs = [
+        "rsa_check_modulus.s",
         "rsa_primality.s",
     ],
 )
@@ -326,12 +327,25 @@ otbn_binary(
         "modexp.s",
         "montmul.s",
         "mul.s",
+        "rsa_check_modulus.s",
         "rsa_keygen.s",
         "rsa_modinv_f4.s",
         "rsa_primality.s",
         "rsa_sieve.s",
         "run_rsa.s",
         "run_rsa_mem.s",
+    ],
+)
+
+otbn_binary(
+    name = "run_rsa_verify",
+    srcs = [
+        "gcd.s",
+        "modexp.s",
+        "montmul.s",
+        "rsa_check_modulus.s",
+        "run_rsa_mem.s",
+        "run_rsa_verify.s",
     ],
 )
 
