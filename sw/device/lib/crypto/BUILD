@@ -51,6 +51,12 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "riscv_save_restore",
+    srcs = ["riscv_save_restore.S"],
+    target_compatible_with = [OPENTITAN_CPU],
+)
+
 opentitan_binary_blob(
     name = "otcrypto_binary_blob_api",
     collect_code_coverage = 0,
@@ -62,6 +68,7 @@ opentitan_binary_blob(
     }),
     deps_blob = [
         ":otcrypto_api",
+        ":riscv_save_restore",
         "//sw/device/lib/crypto/include:crypto_hdrs",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/runtime:log",
@@ -73,10 +80,11 @@ opentitan_binary_blob(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     # We add the compiler option -fno-jump-tables to prevent the compiler making the code position dependent.
-    # Minsize is added to reduce code size.
+    # Minsize and save_restore reduce code size without weakening hardening.
     transitive_features = [
         "no_jump_tables",
         "minsize",
+        "save_restore",
     ],
     deps = [
         "//hw/top_earlgrey/sw/autogen:top_earlgrey",

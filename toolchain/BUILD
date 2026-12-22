@@ -88,6 +88,7 @@ cc_toolchain(
         ":feat_opt",
         ":feat_rv32_bitmanip",
         ":feat_no_jump_tables",
+        ":feat_save_restore",
     ],
     tool_map = ":tool_map",
 )
@@ -489,6 +490,18 @@ cc_args(
     name = "no_jump_tables_args",
     actions = ["@rules_cc//cc/toolchains/actions:compile_actions"],
     args = ["-fno-jump-tables"],
+)
+
+cc_feature(
+    name = "feat_save_restore",
+    args = [":save_restore_args"],
+    feature_name = "save_restore",
+)
+
+cc_args(
+    name = "save_restore_args",
+    actions = ["@rules_cc//cc/toolchains/actions:compile_actions"],
+    args = ["-msave-restore"],
 )
 
 cc_feature(

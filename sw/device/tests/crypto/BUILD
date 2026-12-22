@@ -363,6 +363,7 @@ opentitan_binary_blob(
     }),
     deps_blob = [
         "//sw/device/lib/crypto:otcrypto_api",
+        "//sw/device/lib/crypto:riscv_save_restore",
         "//sw/device/lib/crypto/include:crypto_hdrs",
         "//sw/device/lib/base:memory",
         "//sw/device/lib/runtime:log",
@@ -377,6 +378,7 @@ opentitan_binary_blob(
     transitive_features = [
         "no_jump_tables",
         "minsize",
+        "save_restore",
     ],
     deps = [
         "//hw/top_earlgrey/sw/autogen:top_earlgrey",
