@@ -24,7 +24,20 @@ The open-source version does not use them.
 
 ## Replacing the macro
 
-`rram_macro` is a FuseSoC virtual core (`lowrisc:virtual_ip:rram_macro`): this open-source implementation is the default, and a partner can map the virtual core to their own implementation instead, without changing anything outside `rram_macro` itself.
+`rram_macro` is a FuseSoC virtual core (`lowrisc:virtual_ip:rram_macro`).
+No core maps it, so each flow that builds it selects an implementation with `--mapping`.
+The dvsim configs select this open-source implementation with `--mapping=lowrisc:ip:rram_macro:0.1`.
+A partner replaces it with their own implementation without changing any file:
+
+```sh
+dvsim --fusesoc-mapping lowrisc:ip:rram_macro:0.1=partner:ip:rram_macro \
+      --fusesoc-mapping lowrisc:dv:rram_ctrl_bkdr_util:0.1=partner:dv:rram_ctrl_bkdr_util \
+      --fusesoc-extra-cores-root /path/to/partner_rram_macro \
+      hw/top_earlgrey/dv/chip_sim_cfg.hjson
+```
+
+The second mapping replaces the backdoor access, which depends on the macro's internal memory arrays.
+
 Since `earlgrey_pd_main.sv` instantiates `rram_macro` with a fixed parameter and port list, a replacement must match the open-source model exactly.
 
 

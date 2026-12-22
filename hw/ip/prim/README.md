@@ -326,7 +326,7 @@ mapping:
 ```
 
 A core's `mapping:` block is never applied on its own, not even when that core is the one being built: FuseSoC only applies the mappings of cores named with `--mapping`.
-So a chip-level flow names two of them, the technology library and the chip:
+So a chip-level flow names three of them, the technology library, the chip and the RRAM macro:
 
 ```sh
 fusesoc \
@@ -335,6 +335,7 @@ fusesoc \
     run \
     --mapping partner:prim_mytech:all:0.1 \            # Select the technology library
     --mapping lowrisc:systems:chip_earlgrey_asic:0.1 \ # Resolve the chip-specific cores
+    --mapping lowrisc:ip:rram_macro:0.1 \              # Select the RRAM macro
     lowrisc:systems:chip_earlgrey_asic
 ```
 
@@ -364,6 +365,10 @@ dvsim hw/top_earlgrey/lint/top_earlgrey_lint_cfgs.hjson \
     --fusesoc-mapping lowrisc:prim_generic:all:0.1=partner:prim_mytech:all:0.1 \
     --fusesoc-extra-cores-root /path/to/prim_mytech
 ```
+
+The configs that build the RRAM macro also hardcode `--mapping=lowrisc:ip:rram_macro:0.1`.
+A partner macro replaces it the same way, with `--fusesoc-mapping lowrisc:ip:rram_macro:0.1=partner:ip:rram_macro`.
+Chip-level DV also needs `lowrisc:dv:rram_ctrl_bkdr_util:0.1` replaced, since the backdoor access depends on the macro's internal memory arrays.
 
 Both options are repeatable, and both apply to every config in the run, including all the blocks of a primary config.
 Having to pass those options on every dvsim invocation is often inconvenient, so you can put them in a `dvsim.hjson` file, which `dvsim` finds by walking up from the working directory:
