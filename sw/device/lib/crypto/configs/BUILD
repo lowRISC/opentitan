@@ -98,6 +98,13 @@ config_setting(
     },
 )
 
+config_setting(
+    name = "disable_rsa_sign",
+    flag_values = {
+        ":disable_rsa_sign_flag": "True",
+    },
+)
+
 # Indicate how crypto API should be compiled:
 #    - static: using cc_library rule
 #    - binary_blob: using opentitan_binary_blob rule which create a binary blob
@@ -166,5 +173,13 @@ bool_flag(
 # that omit AES-GCM and CMAC (per FIPS 140-3 IG 10.3.A Resolution 1.d).
 bool_flag(
     name = "disable_aes_gcm_flag",
+    build_setting_default = False,
+)
+
+# Use RSA-2048 verify KAT for all RSA verify sizes in verify-only SKUs (without
+# RSA signing, where IG 10.3.A Note 13 exponent-correspondence with RSA-4096
+# sign does not apply and Note 14 allows any single approved modulus size).
+bool_flag(
+    name = "disable_rsa_sign_flag",
     build_setting_default = False,
 )

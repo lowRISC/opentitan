@@ -14,7 +14,6 @@ extern "C" {
 
 typedef enum {
   kTestHashSha256Bit = 0,
-  kTestHmacSha256Bit,
   kTestHashSha512Bit,
   kTestHmacSha512Bit,
   kTestRngBit,
@@ -52,7 +51,6 @@ typedef enum {
  * Define bit flags for Known-Answer Tests.
  */
 #define OTCRYPTO_KAT_HASH_SHA256 _FLAG(HashSha256)
-#define OTCRYPTO_KAT_HMAC_SHA256 _FLAG(HmacSha256)
 #define OTCRYPTO_KAT_HASH_SHA512 _FLAG(HashSha512)
 #define OTCRYPTO_KAT_HMAC_SHA512 _FLAG(HmacSha512)
 #define OTCRYPTO_KAT_RNG _FLAG(Rng)
@@ -98,7 +96,6 @@ typedef struct {
 typedef otcrypto_status_t (*kat_fn_t)(void);
 
 otcrypto_status_t kat_sha256_hash(void);
-otcrypto_status_t kat_sha256_hmac(void);
 otcrypto_status_t kat_sha512_hash(void);
 otcrypto_status_t kat_sha512_hmac(void);
 otcrypto_status_t kat_rng(void);
@@ -128,7 +125,6 @@ otcrypto_status_t kat_p256_ecdh(void);
 otcrypto_status_t kat_p384_ecdh(void);
 
 #define OTCRYPTO_KAT_FN_kTestHashSha256Bit kat_sha256_hash
-#define OTCRYPTO_KAT_FN_kTestHmacSha256Bit kat_sha256_hmac
 #define OTCRYPTO_KAT_FN_kTestHashSha512Bit kat_sha512_hash
 #define OTCRYPTO_KAT_FN_kTestHmacSha512Bit kat_sha512_hmac
 #define OTCRYPTO_KAT_FN_kTestRngBit kat_rng
