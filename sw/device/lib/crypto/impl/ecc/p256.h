@@ -10,6 +10,7 @@
 
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/crypto/drivers/otbn.h"
+#include "sw/device/lib/crypto/impl/ecc/nist_curve.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -464,6 +465,11 @@ status_t p256_base_point_mult(p256_masked_scalar_t *private_key,
 OT_WARN_UNUSED_RESULT
 status_t p256_arith_share_private_key(p256_masked_scalar_t *boolean_private_key,
                                       p256_masked_scalar_t *arith_private_key);
+
+/**
+ * Returns the runtime OTBN curve descriptor for P-256.
+ */
+nist_curve_desc_t p256_get_curve_desc(void);
 
 #ifdef __cplusplus
 }  // extern "C"
