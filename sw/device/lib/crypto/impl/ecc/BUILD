@@ -32,9 +32,9 @@ cc_library(
 )
 
 cc_library(
-    name = "p256",
-    srcs = ["p256.c"],
-    hdrs = ["p256.h"],
+    name = "nist_curve",
+    srcs = ["nist_curve.c"],
+    hdrs = ["nist_curve.h"],
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         "//sw/device/lib/base:crc32",
@@ -45,6 +45,18 @@ cc_library(
         "//sw/device/lib/crypto/drivers:rv_core_ibex",
         "//sw/device/lib/crypto/impl:integrity",
         "//sw/device/lib/crypto/impl:status",
+    ],
+)
+
+cc_library(
+    name = "p256",
+    srcs = ["p256.c"],
+    hdrs = ["p256.h"],
+    target_compatible_with = [OPENTITAN_CPU],
+    deps = [
+        ":nist_curve",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/crypto/drivers:otbn",
         "//sw/otbn/crypto:run_p256",
     ],
 )
@@ -55,13 +67,9 @@ cc_library(
     hdrs = ["p384.h"],
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
-        "//sw/device/lib/base:crc32",
+        ":nist_curve",
         "//sw/device/lib/base:hardened",
-        "//sw/device/lib/base:hardened_memory",
-        "//sw/device/lib/crypto/drivers:keymgr",
         "//sw/device/lib/crypto/drivers:otbn",
-        "//sw/device/lib/crypto/drivers:rv_core_ibex",
-        "//sw/device/lib/crypto/impl:status",
         "//sw/otbn/crypto:run_p384",
     ],
 )

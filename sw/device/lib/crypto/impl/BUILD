@@ -179,6 +179,33 @@ cc_library(
 )
 
 cc_library(
+    name = "ecc_nist",
+    srcs = ["ecc_nist.c"],
+    hdrs = ["ecc_nist.h"],
+    local_defines = select({
+        "//sw/device/lib/crypto/configs:hashed": [
+            "FIPS_MODE",
+        ],
+        "//conditions:default": [],
+    }),
+    target_compatible_with = [OPENTITAN_CPU],
+    deps = [
+        ":cmvp",
+        ":config",
+        ":hash",
+        ":integrity",
+        ":keyblob",
+        ":state",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/crypto/drivers:hmac",
+        "//sw/device/lib/crypto/impl/ecc:nist_curve",
+        "//sw/device/lib/crypto/impl/ecc:p256",
+        "//sw/device/lib/crypto/impl/ecc:p384",
+        "//sw/device/lib/crypto/include:datatypes",
+    ],
+)
+
+cc_library(
     name = "ecc_p256",
     srcs = ["ecc_p256.c"],
     hdrs = ["//sw/device/lib/crypto/include:ecc_p256.h"],
@@ -192,10 +219,10 @@ cc_library(
     deps = [
         ":cmvp",
         ":config",
-        ":hash",
+        ":ecc_nist",
+        ":integrity",
         ":keyblob",
         ":state",
-        "//sw/device/lib/crypto/drivers:hmac",
         "//sw/device/lib/crypto/impl/ecc:p256",
         "//sw/device/lib/crypto/include:datatypes",
     ],
@@ -213,13 +240,7 @@ cc_library(
     }),
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
-        ":cmvp",
-        ":config",
-        ":hash",
-        ":keyblob",
-        ":state",
-        "//sw/device/lib/crypto/drivers:hmac",
-        "//sw/device/lib/crypto/impl/ecc:p384",
+        ":ecc_nist",
         "//sw/device/lib/crypto/include:datatypes",
     ],
 )
