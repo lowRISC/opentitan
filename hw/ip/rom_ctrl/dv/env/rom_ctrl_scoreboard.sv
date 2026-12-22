@@ -73,7 +73,11 @@ class rom_ctrl_scoreboard extends cip_base_scoreboard #(
   // The pwrmgr_data done and the keymgr_data valid flags should each pulse for a single cycle. This
   // task checks that they don't go high more than once and checks that the pwrmgr_data.good and
   // keymgr_data.data signals match what we expect (based on the response from KMAC).
-  extern task monitor_rom_ctrl_if();
+  extern local task monitor_rom_ctrl_if();
+
+  // A helper task for monitor_rom_ctrl_if that assumes cfg.en_scb is true. This is killed by
+  // monitor_rom_ctrl_if if en_scb is cleared.
+  extern local task monitor_rom_ctrl_if_when_enabled();
 
   // Check a TL item thac corresponds to a ROM access, making sure that invalid requests return
   // errors and any other operation returns the correct ROM data.
@@ -279,7 +283,19 @@ function void rom_ctrl_scoreboard::update_ral_digests(bit [DIGEST_SIZE-1:0] kmac
 endfunction
 
 task rom_ctrl_scoreboard::monitor_rom_ctrl_if();
-  if (!cfg.get_en_scb()) return;
+  forever begin
+    cfg.wait_en_scb(1);
+    fork begin : isolation_fork
+      fork
+        monitor_rom_ctrl_if_when_enabled();
+        cfg.wait_en_scb(0);
+      join_any
+      disable fork;
+    end join
+  end
+endtask
+
+task rom_ctrl_scoreboard::monitor_rom_ctrl_if_when_enabled();
   forever begin
     // Wait until a change to pwrmgr_data or keymgr_data (dropping out early on reset)
     fork begin : isolation_fork
