@@ -90,12 +90,16 @@ status_t read_state_pointer(crypto_state_t **state);
 static inline otcrypto_status_t locked_state_check(void) { return OTCRYPTO_OK; }
 
 // Standard build: Stateful KAT evaluation is disabled (non FIPS).
-static inline otcrypto_status_t stateful_health_check(kat_bits_t kat_bit) {
+static inline otcrypto_status_t stateful_health_check(kat_bits_t kat_bit,
+                                                      kat_fn_t kat_fn) {
   (void)kat_bit;
+  (void)kat_fn;
   return OTCRYPTO_OK;
 }
 
 #define OTCRYPTO_HEALTH_CHECK(kat_bit) ((void)(kat_bit))
+#define OTCRYPTO_HEALTH_CHECK_COND(cond, true_bit, false_bit) \
+  ((void)(cond), (void)(true_bit), (void)(false_bit))
 #define OTCRYPTO_LOCKED_STATE_CHECK() ((void)0)
 
 #else
@@ -103,15 +107,26 @@ static inline otcrypto_status_t stateful_health_check(kat_bits_t kat_bit) {
 // FIPS build: Checks if the cryptolib is in an error/locked state.
 otcrypto_status_t locked_state_check(void);
 
-// FIPS build: Evaluates kats in a stateful manner
-otcrypto_status_t stateful_health_check(kat_bits_t kat_bit);
+// FIPS build: Evaluates a KAT in a stateful manner by direct function pointer.
+otcrypto_status_t stateful_health_check(kat_bits_t kat_bit, kat_fn_t kat_fn);
 
-#define OTCRYPTO_HEALTH_CHECK(kat_bit)              \
-  do {                                              \
-    status_t res_ = stateful_health_check(kat_bit); \
-    if (res_.value < 0) {                           \
-      return res_;                                  \
-    }                                               \
+#define OTCRYPTO_HEALTH_CHECK(kat_bit)                                        \
+  do {                                                                        \
+    status_t res_ = stateful_health_check(kat_bit, OTCRYPTO_KAT_FN(kat_bit)); \
+    if (res_.value < 0) {                                                     \
+      return res_;                                                            \
+    }                                                                         \
+  } while (0)
+
+#define OTCRYPTO_HEALTH_CHECK_COND(cond, true_bit, false_bit)            \
+  do {                                                                   \
+    bool cond_ = (cond);                                                 \
+    status_t res_ = stateful_health_check(                               \
+        cond_ ? (true_bit) : (false_bit),                                \
+        cond_ ? OTCRYPTO_KAT_FN(true_bit) : OTCRYPTO_KAT_FN(false_bit)); \
+    if (res_.value < 0) {                                                \
+      return res_;                                                       \
+    }                                                                    \
   } while (0)
 
 #define OTCRYPTO_LOCKED_STATE_CHECK()     \

@@ -104,9 +104,8 @@ otcrypto_status_t otcrypto_sha2_512(const otcrypto_const_byte_buf_t *message,
 otcrypto_status_t otcrypto_sha2_init(otcrypto_hash_mode_t hash_mode,
                                      otcrypto_sha2_context_t *ctx) {
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_SHA2_INIT);
-  OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (ctx == NULL) {
     return OTCRYPTO_BAD_ARGS;
@@ -195,9 +194,8 @@ otcrypto_status_t otcrypto_sha2_update(
 
   hmac_ctx_t *hmac_ctx = (hmac_ctx_t *)ctx->data;
   HARDENED_TRY(check_lengths(hmac_ctx));
-  OTCRYPTO_HEALTH_CHECK(hmac_ctx->digest_wordlen == kHmacSha256DigestWords
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hmac_ctx->digest_wordlen == kHmacSha256DigestWords,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
   return otcrypto_eval_exit(hmac_update(hmac_ctx, message));
 }
 
@@ -213,9 +211,8 @@ otcrypto_status_t otcrypto_sha2_final(otcrypto_sha2_context_t *ctx,
 
   hmac_ctx_t *hmac_ctx = (hmac_ctx_t *)ctx->data;
   HARDENED_TRY(check_lengths(hmac_ctx));
-  OTCRYPTO_HEALTH_CHECK(hmac_ctx->digest_wordlen == kHmacSha256DigestWords
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hmac_ctx->digest_wordlen == kHmacSha256DigestWords,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
 
   if (launderw(digest->len) != launderw(hmac_ctx->digest_wordlen)) {
     return OTCRYPTO_BAD_ARGS;
@@ -303,9 +300,8 @@ otcrypto_status_t otcrypto_hash_update(
     case kOtcryptoHashModeSha256:
     case kOtcryptoHashModeSha384:
     case kOtcryptoHashModeSha512: {
-      OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                                ? kTestHashSha256Bit
-                                : kTestHashSha512Bit);
+      OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                                 kTestHashSha256Bit, kTestHashSha512Bit);
       otcrypto_sha2_context_t *sha2_ctx =
           (otcrypto_sha2_context_t *)&ctx->data[1];
       HARDENED_TRY(otcrypto_sha2_update(sha2_ctx, input_message));
@@ -342,9 +338,8 @@ otcrypto_status_t otcrypto_hash_final(otcrypto_hash_context_t *ctx,
     case kOtcryptoHashModeSha256:
     case kOtcryptoHashModeSha384:
     case kOtcryptoHashModeSha512: {
-      OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                                ? kTestHashSha256Bit
-                                : kTestHashSha512Bit);
+      OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                                 kTestHashSha256Bit, kTestHashSha512Bit);
       otcrypto_sha2_context_t *sha2_ctx =
           (otcrypto_sha2_context_t *)&ctx->data[1];
       status = otcrypto_sha2_final(sha2_ctx, digest);
