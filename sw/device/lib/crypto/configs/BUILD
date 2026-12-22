@@ -84,6 +84,13 @@ config_setting(
     },
 )
 
+config_setting(
+    name = "disable_aes_gcm",
+    flag_values = {
+        ":disable_aes_gcm_flag": "True",
+    },
+)
+
 # Indicate how crypto API should be compiled:
 #    - static: using cc_library rule
 #    - binary_blob: using opentitan_binary_blob rule which create a binary blob
@@ -139,5 +146,12 @@ bool_flag(
 # Replace fault-hardened double-branch sequences in cryptolib with single checks.
 bool_flag(
     name = "disable_hardening_flag",
+    build_setting_default = False,
+)
+
+# Use AES-KWP KATs instead of AES-GCM KATs on AES/KWP entry points for SKUs
+# that omit AES-GCM and CMAC (per FIPS 140-3 IG 10.3.A Resolution 1.d).
+bool_flag(
+    name = "disable_aes_gcm_flag",
     build_setting_default = False,
 )

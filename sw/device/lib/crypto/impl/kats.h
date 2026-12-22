@@ -30,6 +30,8 @@ typedef enum {
   kTestAesGcm256EncryptBit,
   kTestAesGcm256DecryptBit,
   kTestAesEcb256DecryptBit,
+  kTestAesKwp256WrapBit,
+  kTestAesKwp256UnwrapBit,
   kTestRsa4096VerifyBit,
   kTestRsa4096SignBit,
   kTestShake256Bit,
@@ -68,6 +70,8 @@ typedef enum {
 #define OTCRYPTO_KAT_AES_GCM_256_ENCRYPT _FLAG(AesGcm256Encrypt)
 #define OTCRYPTO_KAT_AES_GCM_256_DECRYPT _FLAG(AesGcm256Decrypt)
 #define OTCRYPTO_KAT_AES_ECB_256_DECRYPT _FLAG(AesEcb256Decrypt)
+#define OTCRYPTO_KAT_AES_KWP_256_WRAP _FLAG(AesKwp256Wrap)
+#define OTCRYPTO_KAT_AES_KWP_256_UNWRAP _FLAG(AesKwp256Unwrap)
 #define OTCRYPTO_KAT_SHAKE_256 _FLAG(Shake256)
 #define OTCRYPTO_KAT_KMAC_256 _FLAG(Kmac256)
 #define OTCRYPTO_KAT_ED25519_SIGN _FLAG(Ed25519Sign)
@@ -110,6 +114,8 @@ otcrypto_status_t kat_p384_point_on_curve(void);
 otcrypto_status_t kat_aes_gcm_256_encrypt(void);
 otcrypto_status_t kat_aes_gcm_256_decrypt(void);
 otcrypto_status_t kat_aes_ecb_256_decrypt(void);
+otcrypto_status_t kat_aes_kwp_256_wrap(void);
+otcrypto_status_t kat_aes_kwp_256_unwrap(void);
 otcrypto_status_t kat_rsa4096_verify(void);
 otcrypto_status_t kat_rsa4096_sign(void);
 otcrypto_status_t kat_shake_256(void);
@@ -138,6 +144,8 @@ otcrypto_status_t kat_p384_ecdh(void);
 #define OTCRYPTO_KAT_FN_kTestAesGcm256EncryptBit kat_aes_gcm_256_encrypt
 #define OTCRYPTO_KAT_FN_kTestAesGcm256DecryptBit kat_aes_gcm_256_decrypt
 #define OTCRYPTO_KAT_FN_kTestAesEcb256DecryptBit kat_aes_ecb_256_decrypt
+#define OTCRYPTO_KAT_FN_kTestAesKwp256WrapBit kat_aes_kwp_256_wrap
+#define OTCRYPTO_KAT_FN_kTestAesKwp256UnwrapBit kat_aes_kwp_256_unwrap
 #define OTCRYPTO_KAT_FN_kTestRsa4096VerifyBit kat_rsa4096_verify
 #define OTCRYPTO_KAT_FN_kTestRsa4096SignBit kat_rsa4096_sign
 #define OTCRYPTO_KAT_FN_kTestShake256Bit kat_shake_256
