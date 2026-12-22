@@ -71,6 +71,10 @@ package kmac_env_pkg;
 
   parameter uint NUM_EDN = 1;
 
+  // SHA3 control signals that kmac_mubi_vseq faults with invalid MuBi values
+  parameter string SHA3_DONE_PATH = "tb.dut.sha3_done";
+  parameter string SHA3_ABSORBED_PATH = "tb.dut.sha3_absorbed";
+
   parameter uint NUM_APP_INTF = 4;
   parameter app_config_t APP_CFG[NUM_APP_INTF] =
     '{kmac_pkg::AppCfgKeyMgr, kmac_pkg::AppCfgLcCtrl,
