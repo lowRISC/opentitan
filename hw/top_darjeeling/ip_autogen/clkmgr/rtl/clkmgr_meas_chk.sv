@@ -40,6 +40,17 @@ module clkmgr_meas_chk
   logic src_slow_err;
   logic ref_timeout_err;
 
+  // The enable is combinational and could glitch, so it must be registered before it is
+  // synchronized to the reference clock.
+  logic src_en_q;
+  always_ff @(posedge clk_src_i or negedge rst_src_ni) begin
+    if (!rst_src_ni) begin
+      src_en_q <= 1'b0;
+    end else begin
+      src_en_q <= src_en_i;
+    end
+  end
+
   prim_clock_meas #(
     .Cnt(Cnt),
     .RefCnt(RefCnt),
@@ -50,7 +61,7 @@ module clkmgr_meas_chk
     .rst_ni(rst_src_ni),
     .clk_ref_i,
     .rst_ref_ni,
-    .en_i(src_en_i),
+    .en_i(src_en_q),
     .max_cnt(src_max_cnt_i),
     .min_cnt(src_min_cnt_i),
     .valid_o(),
