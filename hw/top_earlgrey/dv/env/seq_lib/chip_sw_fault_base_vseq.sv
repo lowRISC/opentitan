@@ -36,7 +36,7 @@ class chip_sw_fault_base_vseq extends chip_sw_base_vseq;
               UVM_MEDIUM)
 
     // Disable scoreboard tl error checks since we will trigger faults which cannot be predicted.
-    cfg.en_scb_tl_err_chk = 0;
+    cfg.set_en_scb_tl_err_chk(0);
 
     // Let SW know the expected alert.
     sw_alert_num = {alert_id};

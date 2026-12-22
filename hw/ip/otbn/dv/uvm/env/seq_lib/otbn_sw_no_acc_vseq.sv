@@ -32,7 +32,7 @@ class otbn_sw_no_acc_vseq extends otbn_single_vseq;
 
     key = cfg.get_dmem_key();
     nonce = cfg.get_dmem_nonce();
-    cfg.en_scb_tl_err_chk = 0;
+    cfg.set_en_scb_tl_err_chk(0);
 
     `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(data, $countones(data) != BUS_DW;)
     `DV_CHECK_STD_RANDOMIZE_FATAL(write)
@@ -59,7 +59,7 @@ class otbn_sw_no_acc_vseq extends otbn_single_vseq;
                   UVM_LOW)
         `DV_CHECK_FATAL(data == '1)
       end
-    cfg.en_scb_tl_err_chk = 1;
+    cfg.set_en_scb_tl_err_chk(1);
   endtask
 
 endclass

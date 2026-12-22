@@ -10,7 +10,10 @@ class cip_base_env_cfg #(type RAL_T = dv_base_reg_block) extends dv_base_env_cfg
 
   // True if the scoreboard should check TL transactions for integrity. A transaction that fails its
   // integrity check is expected to be ignored (although it may cause an alert).
-  bit en_scb_tl_err_chk = 1;
+  //
+  // This is a protected variable to allow higher level cfg objects to update child cfgs. Set/get
+  // value with set_en_scb_tl_err_chk() and get_en_scb_tl_err_chk().
+  protected bit en_scb_tl_err_chk = 1;
 
   // True if the common sequences (TL errors, memory partial access) may abandon a request that has
   // not been accepted (drop a_valid before a_ready). Turn this off when the host being modelled
@@ -128,13 +131,106 @@ class cip_base_env_cfg #(type RAL_T = dv_base_reg_block) extends dv_base_env_cfg
 
     `DV_COMMON_CLK_CONSTRAINT(edn_clk_freq_mhz)
   }
-  `uvm_object_param_utils_begin(cip_base_env_cfg #(RAL_T))
-    `uvm_field_aa_object_string(m_tl_agent_cfgs,   UVM_DEFAULT)
-    `uvm_field_aa_object_string(m_alert_agent_cfgs, UVM_DEFAULT)
-    `uvm_field_int             (num_interrupts,    UVM_DEFAULT)
-  `uvm_object_utils_end
 
-  `uvm_object_new
+  `uvm_object_param_utils(cip_base_env_cfg #(RAL_T))
+
+  function new (string name="");
+    super.new(name);
+  endfunction
+
+  virtual function void do_print(uvm_printer printer);
+    super.do_print(printer);
+
+    printer.print_field_int("en_tl_err_cov", en_tl_err_cov, 1);
+    printer.print_field_int("en_tl_intg_err_cov", en_tl_intg_err_cov, 1);
+    printer.print_field_int("en_scb_tl_err_chk", en_scb_tl_err_chk, 1);
+    printer.print_field_int("en_tl_req_abort", en_tl_req_abort, 1);
+    printer.print_field_int("en_scb_ping_chk", en_scb_ping_chk, 1);
+    printer.print_field_int("will_reset", will_reset, 1);
+    printer.print_field_int("can_reset_with_csr_accesses", can_reset_with_csr_accesses, 1);
+
+    // Only print out m_tl_agent_cfg under UVM_FULL (because a handle to it is also stored in
+    // m_tl_agent_cfgs, which will be printed below)
+    if (uvm_report_enabled(UVM_FULL, UVM_INFO, "config")) begin
+      printer.print_object("m_tl_agent_cfg", m_tl_agent_cfg);
+    end
+
+    printer.print_array_header("m_tl_agent_cfgs", m_tl_agent_cfgs.size());
+    foreach (m_tl_agent_cfgs[ral_name]) begin
+      printer.print_object($sformatf("[%0s]", ral_name), m_tl_agent_cfgs[ral_name]);
+    end
+    printer.print_array_footer(m_tl_agent_cfgs.size());
+
+    printer.print_string("tl_intg_alert_name", tl_intg_alert_name);
+    printer.print_string("sec_cm_alert_name", sec_cm_alert_name);
+
+    print_field_value_array("tl_intg_alert_fields", tl_intg_alert_fields, printer);
+
+    printer.print_field_int("tl_mem_access_gated", tl_mem_access_gated, 1);
+    printer.print_field_int("is_chip", is_chip, 1);
+
+    print_field_value_array("shadow_update_err_status_fields",
+                            shadow_update_err_status_fields, printer);
+    print_field_value_array("shadow_storage_err_status_fields",
+                            shadow_storage_err_status_fields, printer);
+
+    printer.print_array_header("m_alert_agent_cfgs", m_alert_agent_cfgs.size());
+    foreach (m_alert_agent_cfgs[name]) begin
+      printer.print_object($sformatf("[%0s]", name), m_alert_agent_cfgs[name]);
+    end
+    printer.print_array_footer(m_alert_agent_cfgs.size());
+
+    printer.print_array_header("m_edn_pull_agent_cfgs", m_edn_pull_agent_cfgs.size());
+    foreach (m_edn_pull_agent_cfgs[i]) begin
+      printer.print_object($sformatf("[%0d]", i), m_edn_pull_agent_cfgs[i]);
+    end
+    printer.print_array_footer(m_edn_pull_agent_cfgs.size());
+
+    printer.print_field_int("edn_clk_freq_mhz", edn_clk_freq_mhz, 32, UVM_DEC);
+    printer.print_generic("tlul_and_edn_clk_freq_diff",
+                          "clk_freq_diff_e",
+                          $bits(clk_freq_diff_e),
+                          $sformatf("%0s (%0d)",
+                                    ((tlul_and_edn_clk_freq_diff.name() == "") ?
+                                     "??" : tlul_and_edn_clk_freq_diff.name()),
+                                    tlul_and_edn_clk_freq_diff));
+
+    printer.print_field_int("tl_access_timeout_ns", tl_access_timeout_ns, 32, UVM_DEC);
+    printer.print_field_int("disable_d_user_data_intg_check_for_passthru_mem",
+                            disable_d_user_data_intg_check_for_passthru_mem,
+                            1);
+    printer.print_field_int("num_interrupts", num_interrupts, 32);
+    printer.print_field_int("num_edn", num_edn, 32);
+
+    printer.print_array_header("disabled_prim_cdc_rand_delays",
+                               disabled_prim_cdc_rand_delays.size());
+    foreach (disabled_prim_cdc_rand_delays[i]) begin
+      printer.print_string($sformatf("[%0d]", i), disabled_prim_cdc_rand_delays[i]);
+    end
+    printer.print_array_footer(disabled_prim_cdc_rand_delays.size());
+
+    printer.print_array_header("list_of_alerts", list_of_alerts.size());
+    foreach (list_of_alerts[i]) begin
+      printer.print_string($sformatf("[%0d]", i), list_of_alerts[i]);
+    end
+    printer.print_array_footer(list_of_alerts.size());
+  endfunction
+
+  // A helper for do_print when it prints an array of values associated with fields
+  //
+  // Used for tl_intg_alert_fields, shadow_update_err_status_fields and
+  // shadow_storage_err_status_fields.
+  local function void print_field_value_array(string                   name,
+                                              const ref uvm_reg_data_t array[dv_base_reg_field],
+                                              uvm_printer              printer);
+    printer.print_array_header(name, array.size());
+    foreach (array[fld]) begin
+      printer.print_field_int($sformatf("[%0s]", fld.get_full_name()),
+                              array[fld],
+                              $bits(uvm_reg_data_t));
+    end
+    printer.print_array_footer(array.size());
+  endfunction
 
   // Initialize the register models in the environment
   //
@@ -197,6 +293,18 @@ class cip_base_env_cfg #(type RAL_T = dv_base_reg_block) extends dv_base_env_cfg
     end
 
     if (jtag_riscv_map != null) ral.set_base_addr(ral.default_map.get_base_addr(), jtag_riscv_map);
+  endfunction
+
+  // Return whether the scoreboard should check TL transactions for integrity.
+  function bit get_en_scb_tl_err_chk();
+    return en_scb_tl_err_chk;
+  endfunction
+
+  // Set whether the scoreboard should check TL transactions for integrity.
+  //
+  // This is a function to allow higher-level cfg objects to update children.
+  virtual function void set_en_scb_tl_err_chk(bit value);
+    en_scb_tl_err_chk = value;
   endfunction
 
   protected virtual function void post_build_ral_settings(dv_base_reg_block ral);

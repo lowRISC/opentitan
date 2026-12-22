@@ -54,7 +54,7 @@ class chip_sw_data_integrity_vseq extends chip_sw_base_vseq;
     end
 
     // Disable scoreboard tl error checks since we will trigger faults which cannot be predicted.
-    cfg.en_scb_tl_err_chk = 0;
+    cfg.set_en_scb_tl_err_chk(0);
 
     // Let SW know the address that will trigger an error when read.
     sw_error_ram_address = {<<byte{error_ram_address}};
