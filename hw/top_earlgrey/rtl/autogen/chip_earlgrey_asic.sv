@@ -156,8 +156,8 @@ module chip_earlgrey_asic #(
       BidirStr, // MIO Pad 32
       BidirStr, // MIO Pad 31
       BidirStr, // MIO Pad 30
-      BidirStd, // MIO Pad 29
-      BidirStd, // MIO Pad 28
+      BidirStr, // MIO Pad 29
+      BidirStr, // MIO Pad 28
       BidirStr, // MIO Pad 27
       BidirStr, // MIO Pad 26
       BidirStr, // MIO Pad 25
@@ -167,15 +167,15 @@ module chip_earlgrey_asic #(
       BidirStr, // MIO Pad 21
       BidirStr, // MIO Pad 20
       BidirStr, // MIO Pad 19
-      BidirStd, // MIO Pad 18
-      BidirStd, // MIO Pad 17
-      BidirStd, // MIO Pad 16
-      BidirStd, // MIO Pad 15
-      BidirStd, // MIO Pad 14
-      BidirStd, // MIO Pad 13
-      BidirStd, // MIO Pad 12
-      BidirStd, // MIO Pad 11
-      BidirStd, // MIO Pad 10
+      BidirStr, // MIO Pad 18
+      BidirStr, // MIO Pad 17
+      BidirStr, // MIO Pad 16
+      BidirStr, // MIO Pad 15
+      BidirStr, // MIO Pad 14
+      BidirStr, // MIO Pad 13
+      BidirStr, // MIO Pad 12
+      BidirStr, // MIO Pad 11
+      BidirStr, // MIO Pad 10
       BidirStr, // MIO Pad 9
       BidirStr, // MIO Pad 8
       BidirStr, // MIO Pad 7
@@ -586,8 +586,8 @@ module chip_earlgrey_asic #(
       BidirStr, // IOB11
       BidirStr, // IOB10
       BidirStr, // IOB9
-      BidirStd, // IOB8
-      BidirStd, // IOB7
+      BidirStr, // IOB8
+      BidirStr, // IOB7
       BidirStr, // IOB6
       BidirStr, // IOB5
       BidirStr, // IOB4
@@ -597,15 +597,15 @@ module chip_earlgrey_asic #(
       BidirStr, // IOB0
       BidirStr, // IOA8
       BidirStr, // IOA7
-      BidirStd, // IOA6
-      BidirStd, // IOA5
-      BidirStd, // IOA4
-      BidirStd, // IOA3
-      BidirStd, // IOA2
-      BidirStd, // IOA1
-      BidirStd, // IOA0
-      BidirStd, // SPI_DEV_CS_L
-      BidirStd, // SPI_DEV_CLK
+      BidirStr, // IOA6
+      BidirStr, // IOA5
+      BidirStr, // IOA4
+      BidirStr, // IOA3
+      BidirStr, // IOA2
+      BidirStr, // IOA1
+      BidirStr, // IOA0
+      BidirStr, // SPI_DEV_CS_L
+      BidirStr, // SPI_DEV_CLK
       BidirStr, // SPI_DEV_D3
       BidirStr, // SPI_DEV_D2
       BidirStr, // SPI_DEV_D1

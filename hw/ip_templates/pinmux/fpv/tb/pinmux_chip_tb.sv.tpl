@@ -154,8 +154,8 @@ module pinmux_chip_tb
       BidirStr, // MIO Pad 32
       BidirStr, // MIO Pad 31
       BidirStr, // MIO Pad 30
-      BidirStd, // MIO Pad 29
-      BidirStd, // MIO Pad 28
+      BidirStr, // MIO Pad 29
+      BidirStr, // MIO Pad 28
       BidirStr, // MIO Pad 27
       BidirStr, // MIO Pad 26
       BidirStr, // MIO Pad 25
@@ -165,15 +165,15 @@ module pinmux_chip_tb
       BidirStr, // MIO Pad 21
       BidirStr, // MIO Pad 20
       BidirStr, // MIO Pad 19
-      BidirStd, // MIO Pad 18
-      BidirStd, // MIO Pad 17
-      BidirStd, // MIO Pad 16
-      BidirStd, // MIO Pad 15
-      BidirStd, // MIO Pad 14
-      BidirStd, // MIO Pad 13
-      BidirStd, // MIO Pad 12
-      BidirStd, // MIO Pad 11
-      BidirStd, // MIO Pad 10
+      BidirStr, // MIO Pad 18
+      BidirStr, // MIO Pad 17
+      BidirStr, // MIO Pad 16
+      BidirStr, // MIO Pad 15
+      BidirStr, // MIO Pad 14
+      BidirStr, // MIO Pad 13
+      BidirStr, // MIO Pad 12
+      BidirStr, // MIO Pad 11
+      BidirStr, // MIO Pad 10
       BidirStr, // MIO Pad 9
       BidirStr, // MIO Pad 8
       BidirStr, // MIO Pad 7

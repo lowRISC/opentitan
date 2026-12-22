@@ -17133,7 +17133,7 @@
       }
       {
         name: SPI_DEV_CLK
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: SPI device clock
@@ -17142,7 +17142,7 @@
       }
       {
         name: SPI_DEV_CS_L
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: SPI device chip select
@@ -17152,7 +17152,7 @@
       }
       {
         name: IOA0
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
@@ -17162,7 +17162,7 @@
       }
       {
         name: IOA1
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
@@ -17171,7 +17171,7 @@
       }
       {
         name: IOA2
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
@@ -17181,7 +17181,7 @@
       }
       {
         name: IOA3
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
@@ -17191,7 +17191,7 @@
       }
       {
         name: IOA4
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
@@ -17200,7 +17200,7 @@
       }
       {
         name: IOA5
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
@@ -17209,7 +17209,7 @@
       }
       {
         name: IOA6
-        type: BidirStd
+        type: BidirStr
         bank: VIOA
         connection: muxed
         desc: Muxed IO pad
@@ -17302,7 +17302,7 @@
       }
       {
         name: IOB7
-        type: BidirStd
+        type: BidirStr
         bank: VIOB
         connection: muxed
         desc: Muxed IO pad
@@ -17311,7 +17311,7 @@
       }
       {
         name: IOB8
-        type: BidirStd
+        type: BidirStr
         bank: VIOB
         connection: muxed
         desc: Muxed IO pad
