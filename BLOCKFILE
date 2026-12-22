@@ -95,3 +95,135 @@ hw/top_earlgrey/data/xbar_peri.hjson
 
 # The ROM self hash test including the golden ROM hashes
 sw/device/silicon_creator/rom/e2e/release/rom_e2e_self_hash_test.c
+
+# ROM_EXT and ROM_EXT_IMM freeze
+# Top-level ROM_EXT production files (no wildcard as it would also match e2e/,
+# doc/, and data/ due to fnmatch matching '/' with '*').
+sw/device/silicon_creator/rom_ext/BUILD
+sw/device/silicon_creator/rom_ext/defs.bzl
+sw/device/silicon_creator/rom_ext/rom_ext.c
+sw/device/silicon_creator/rom_ext/rom_ext.h
+sw/device/silicon_creator/rom_ext/rom_ext_boot_policy.c
+sw/device/silicon_creator/rom_ext/rom_ext_boot_policy.h
+sw/device/silicon_creator/rom_ext/rom_ext_boot_policy_ptrs.c
+sw/device/silicon_creator/rom_ext/rom_ext_boot_policy_ptrs.h
+sw/device/silicon_creator/rom_ext/rom_ext_boot_services.c
+sw/device/silicon_creator/rom_ext/rom_ext_boot_services.h
+sw/device/silicon_creator/rom_ext/rom_ext_common.ld
+sw/device/silicon_creator/rom_ext/rom_ext_isrs.c
+sw/device/silicon_creator/rom_ext/rom_ext_isrs.h
+sw/device/silicon_creator/rom_ext/rom_ext_manifest.c
+sw/device/silicon_creator/rom_ext/rom_ext_manifest.h
+sw/device/silicon_creator/rom_ext/rom_ext_slot_a.ld
+sw/device/silicon_creator/rom_ext/rom_ext_slot_b.ld
+sw/device/silicon_creator/rom_ext/rom_ext_slot_virtual.ld
+sw/device/silicon_creator/rom_ext/rom_ext_start.S
+sw/device/silicon_creator/rom_ext/rom_ext_verify.c
+sw/device/silicon_creator/rom_ext/rom_ext_verify.h
+sw/device/silicon_creator/rom_ext/sigverify_keys.c
+sw/device/silicon_creator/rom_ext/sigverify_keys.h
+
+# ROM_EXT immutable section (no wildcard as it would also match imm_section/e2e/)
+sw/device/silicon_creator/rom_ext/imm_section/BUILD
+sw/device/silicon_creator/rom_ext/imm_section/defs.bzl
+sw/device/silicon_creator/rom_ext/imm_section/imm_section.c
+sw/device/silicon_creator/rom_ext/imm_section/imm_section.h
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_common.ld
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_epmp.c
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_epmp.h
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_slot_a.ld
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_slot_b.ld
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_slot_virtual.ld
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_start.S
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_version.h
+sw/device/silicon_creator/rom_ext/imm_section/imm_section_version_def.c
+sw/device/silicon_creator/rom_ext/imm_section/utils.bzl
+sw/device/silicon_creator/rom_ext/imm_section/prebuilts/*
+
+# ROM_EXT production / SiVal targets and artifacts
+sw/device/silicon_creator/rom_ext/sival/*
+
+# Silicon creator libraries used by ROM_EXT and ROM_EXT_IMM
+sw/device/silicon_creator/lib/*
+
+# Shared manuf headers/sources compiled into ROM_EXT (without blocking manuf/)
+sw/device/silicon_creator/manuf/base/perso_tlv_data.c
+sw/device/silicon_creator/manuf/base/perso_tlv_data.h
+sw/device/silicon_creator/manuf/base/perso_tlv_data_v0.h
+sw/device/silicon_creator/manuf/base/perso_tlv_data_v1.h
+sw/device/silicon_creator/manuf/lib/flash_info_fields.c
+sw/device/silicon_creator/manuf/lib/flash_info_fields.h
+
+# Third-party ML-DSA implementation compiled into ROM_EXT / ROM_EXT_IMM
+third_party/embedpqc/*
+
+# Cryptolib freeze
+sw/device/lib/crypto/BUILD
+sw/device/lib/crypto/configs/*
+sw/device/lib/crypto/drivers/*
+sw/device/lib/crypto/impl/*
+sw/device/lib/crypto/include/*
+
+# OTBN crypto assembly used by cryptolib and ROM_EXT (no wildcard so
+# sw/otbn/crypto/tests/ and SCA wrappers remain unblocked)
+sw/otbn/crypto/BUILD
+sw/otbn/crypto/25519.s
+sw/otbn/crypto/25519_scalar.s
+sw/otbn/crypto/boot.s
+sw/otbn/crypto/div.s
+sw/otbn/crypto/field25519.s
+sw/otbn/crypto/gcd.s
+sw/otbn/crypto/lcm.s
+sw/otbn/crypto/modexp.s
+sw/otbn/crypto/montmul.s
+sw/otbn/crypto/mul.s
+sw/otbn/crypto/p256_a2b.s
+sw/otbn/crypto/p256_b2a.s
+sw/otbn/crypto/p256_base.s
+sw/otbn/crypto/p256_isoncurve.s
+sw/otbn/crypto/p256_isoncurve_check.s
+sw/otbn/crypto/p256_isoncurve_proj.s
+sw/otbn/crypto/p256_shared_key.s
+sw/otbn/crypto/p256_sign.s
+sw/otbn/crypto/p256_verify.s
+sw/otbn/crypto/p384_a2b.s
+sw/otbn/crypto/p384_b2a.s
+sw/otbn/crypto/p384_base.s
+sw/otbn/crypto/p384_base_mult.s
+sw/otbn/crypto/p384_internal_mult.s
+sw/otbn/crypto/p384_isoncurve.s
+sw/otbn/crypto/p384_isoncurve_proj.s
+sw/otbn/crypto/p384_keygen.s
+sw/otbn/crypto/p384_keygen_from_seed.s
+sw/otbn/crypto/p384_mem.s
+sw/otbn/crypto/p384_modinv.s
+sw/otbn/crypto/p384_scalar_mult.s
+sw/otbn/crypto/p384_sign.s
+sw/otbn/crypto/p384_verify.s
+sw/otbn/crypto/rsa_key_from_cofactor.s
+sw/otbn/crypto/rsa_keygen.s
+sw/otbn/crypto/rsa_modinv_f4.s
+sw/otbn/crypto/rsa_primality.s
+sw/otbn/crypto/run_curve25519.s
+sw/otbn/crypto/run_p256.s
+sw/otbn/crypto/run_p384.s
+sw/otbn/crypto/run_rsa.s
+sw/otbn/crypto/run_rsa_key_from_cofactor.s
+sw/otbn/crypto/run_rsa_key_from_cofactor_mem.s
+sw/otbn/crypto/run_rsa_mem.s
+sw/otbn/crypto/run_sha256.s
+sw/otbn/crypto/run_sha512.s
+sw/otbn/crypto/sha256.s
+sw/otbn/crypto/sha512.s
+sw/otbn/crypto/sha512_compact.s
+
+# Shared low-level device SW compiled into ROM_EXT, ROM_EXT_IMM, and cryptolib
+sw/device/info_sections.ld
+sw/device/lib/arch/boot_stage.h
+sw/device/lib/arch/device.h
+sw/device/lib/base/*
+sw/device/lib/crt/*
+sw/device/lib/dif/dif_base.h
+sw/device/lib/runtime/BUILD
+sw/device/lib/runtime/hart.c
+sw/device/lib/runtime/hart.h
