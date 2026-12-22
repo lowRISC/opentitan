@@ -84,6 +84,13 @@ config_setting(
     },
 )
 
+config_setting(
+    name = "disable_sha1",
+    flag_values = {
+        ":disable_sha1_flag": "True",
+    },
+)
+
 # Indicate how crypto API should be compiled:
 #    - static: using cc_library rule
 #    - binary_blob: using opentitan_binary_blob rule which create a binary blob
@@ -139,5 +146,11 @@ bool_flag(
 # Replace fault-hardened double-branch sequences in cryptolib with single checks.
 bool_flag(
     name = "disable_hardening_flag",
+    build_setting_default = False,
+)
+
+# Disable SHA-1 support in generic hash dispatch and hash metadata to save code size.
+bool_flag(
+    name = "disable_sha1_flag",
     build_setting_default = False,
 )

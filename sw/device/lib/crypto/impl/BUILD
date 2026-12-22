@@ -636,7 +636,6 @@ cc_library(
         ":cmvp",
         ":config",
         ":integrity",
-        ":sha1",
         ":status",
         "//sw/device/lib/base:hardened",
         "//sw/device/lib/base:hardened_memory",
@@ -644,7 +643,10 @@ cc_library(
         "//sw/device/lib/crypto/drivers:hmac",
         "//sw/device/lib/crypto/drivers:rv_core_ibex",
         "//sw/device/lib/crypto/include:datatypes",
-    ],
+    ] + select({
+        "//sw/device/lib/crypto/configs:disable_sha1": [],
+        "//conditions:default": [":sha1"],
+    }),
 )
 
 cc_library(
@@ -687,6 +689,11 @@ cc_library(
         # HARDENED_CHECK_* with a single check to save code size.
         # Activate it by building the library with `--disable_hardening=true`.
         "//sw/device/lib/crypto/configs:disable_hardening": ["OT_DISABLE_HARDENING"],
+        "//conditions:default": [],
+    }) + select({
+        # Disable SHA-1 in generic hash dispatch and metadata to save code size.
+        # Activate it by building the library with `--disable_sha1=true`.
+        "//sw/device/lib/crypto/configs:disable_sha1": ["OTCRYPTO_DISABLE_SHA1"],
         "//conditions:default": [],
     }),
     deps = [
