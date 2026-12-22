@@ -1105,9 +1105,9 @@ otcrypto_status_t kat_aes_gcm_256_decrypt(void) {
   return OTCRYPTO_OK;
 }
 
-otcrypto_status_t kat_aes_ecb_256_decrypt(void) {
+static status_t kat_aes_ecb_256(otcrypto_aes_operation_t op, const uint8_t *in,
+                                const uint8_t *expected) {
   const otcrypto_key_config_t kAes256Config = {
-
       .version = otcrypto_lib_version(),
       .key_mode = kOtcryptoKeyModeAesEcb,
       .key_length = 32,
@@ -1125,26 +1125,32 @@ otcrypto_status_t kat_aes_ecb_256_decrypt(void) {
   };
   key.checksum = otcrypto_integrity_blinded_checksum(&key);
 
-  otcrypto_const_byte_buf_t ct_buf =
-      otcrypto_make_const_byte_buf((const uint8_t *)aes_256_ct, 16);
+  otcrypto_const_byte_buf_t in_buf = otcrypto_make_const_byte_buf(in, 16);
 
-  uint32_t pt_act[4] = {0};
-  otcrypto_byte_buf_t pt_buf = otcrypto_make_byte_buf((uint8_t *)pt_act, 16);
+  uint32_t out_act[4] = {0};
+  otcrypto_byte_buf_t out_buf = otcrypto_make_byte_buf((uint8_t *)out_act, 16);
 
   uint32_t dummy_iv_data[4] = {0};
   otcrypto_word32_buf_t dummy_iv = otcrypto_make_word32_buf(dummy_iv_data, 4);
 
-  HARDENED_TRY(otcrypto_aes(&key, &dummy_iv, kOtcryptoAesModeEcb,
-                            kOtcryptoAesOperationDecrypt, &ct_buf,
-                            kOtcryptoAesPaddingNull, &pt_buf));
+  HARDENED_TRY(otcrypto_aes(&key, &dummy_iv, kOtcryptoAesModeEcb, op, &in_buf,
+                            kOtcryptoAesPaddingNull, &out_buf));
 
-  if (memcmp(pt_act, aes_256_pt, 16)) {
+  if (memcmp(out_act, expected, 16)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
     return OTCRYPTO_FATAL_ERR;
   }
 
   return OTCRYPTO_OK;
+}
+
+otcrypto_status_t kat_aes_ecb_256_encrypt(void) {
+  return kat_aes_ecb_256(kOtcryptoAesOperationEncrypt, aes_256_pt, aes_256_ct);
+}
+
+otcrypto_status_t kat_aes_ecb_256_decrypt(void) {
+  return kat_aes_ecb_256(kOtcryptoAesOperationDecrypt, aes_256_ct, aes_256_pt);
 }
 
 otcrypto_status_t kat_shake_256(void) {
@@ -1696,6 +1702,9 @@ otcrypto_status_t run_kats(kat_id_t tests) {
   }
   if ((tests.flags & OTCRYPTO_KAT_AES_GCM_256_DECRYPT) != 0) {
     HARDENED_TRY(kat_aes_gcm_256_decrypt());
+  }
+  if ((tests.flags & OTCRYPTO_KAT_AES_ECB_256_ENCRYPT) != 0) {
+    HARDENED_TRY(kat_aes_ecb_256_encrypt());
   }
   if ((tests.flags & OTCRYPTO_KAT_AES_ECB_256_DECRYPT) != 0) {
     HARDENED_TRY(kat_aes_ecb_256_decrypt());

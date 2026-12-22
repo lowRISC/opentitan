@@ -29,6 +29,7 @@ typedef enum {
   kTestP384PointOnCurveBit,
   kTestAesGcm256EncryptBit,
   kTestAesGcm256DecryptBit,
+  kTestAesEcb256EncryptBit,
   kTestAesEcb256DecryptBit,
   kTestRsa4096VerifyBit,
   kTestRsa4096SignBit,
@@ -67,6 +68,7 @@ typedef enum {
 #define OTCRYPTO_KAT_P384_VERIFY _FLAG(P384Verify)
 #define OTCRYPTO_KAT_AES_GCM_256_ENCRYPT _FLAG(AesGcm256Encrypt)
 #define OTCRYPTO_KAT_AES_GCM_256_DECRYPT _FLAG(AesGcm256Decrypt)
+#define OTCRYPTO_KAT_AES_ECB_256_ENCRYPT _FLAG(AesEcb256Encrypt)
 #define OTCRYPTO_KAT_AES_ECB_256_DECRYPT _FLAG(AesEcb256Decrypt)
 #define OTCRYPTO_KAT_SHAKE_256 _FLAG(Shake256)
 #define OTCRYPTO_KAT_KMAC_256 _FLAG(Kmac256)
@@ -109,6 +111,7 @@ otcrypto_status_t kat_p384_base_point_mul(void);
 otcrypto_status_t kat_p384_point_on_curve(void);
 otcrypto_status_t kat_aes_gcm_256_encrypt(void);
 otcrypto_status_t kat_aes_gcm_256_decrypt(void);
+otcrypto_status_t kat_aes_ecb_256_encrypt(void);
 otcrypto_status_t kat_aes_ecb_256_decrypt(void);
 otcrypto_status_t kat_rsa4096_verify(void);
 otcrypto_status_t kat_rsa4096_sign(void);
@@ -137,6 +140,7 @@ otcrypto_status_t kat_p384_ecdh(void);
 #define OTCRYPTO_KAT_FN_kTestP384PointOnCurveBit kat_p384_point_on_curve
 #define OTCRYPTO_KAT_FN_kTestAesGcm256EncryptBit kat_aes_gcm_256_encrypt
 #define OTCRYPTO_KAT_FN_kTestAesGcm256DecryptBit kat_aes_gcm_256_decrypt
+#define OTCRYPTO_KAT_FN_kTestAesEcb256EncryptBit kat_aes_ecb_256_encrypt
 #define OTCRYPTO_KAT_FN_kTestAesEcb256DecryptBit kat_aes_ecb_256_decrypt
 #define OTCRYPTO_KAT_FN_kTestRsa4096VerifyBit kat_rsa4096_verify
 #define OTCRYPTO_KAT_FN_kTestRsa4096SignBit kat_rsa4096_sign
