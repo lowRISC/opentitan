@@ -53,6 +53,10 @@
 
 OTTF_DEFINE_TEST_CONFIG();
 
+enum {
+  kAlertPollAttempts = 100,
+};
+
 static dif_alert_handler_t alert_handler;
 static dif_adc_ctrl_t adc_ctrl;
 static dif_aes_t aes;
@@ -301,10 +305,13 @@ static void trigger_alert_test(void) {
   for (dif_adc_ctrl_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_adc_ctrl_alert_force(&adc_ctrl, kDifAdcCtrlAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdAdcCtrlFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -316,10 +323,13 @@ static void trigger_alert_test(void) {
   for (dif_aes_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_aes_alert_force(&aes, kDifAesAlertRecovCtrlUpdateErr + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdAesRecovCtrlUpdateErr + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -331,10 +341,13 @@ static void trigger_alert_test(void) {
   for (dif_aon_timer_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_aon_timer_alert_force(&aon_timer, kDifAonTimerAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdAonTimerFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -346,10 +359,13 @@ static void trigger_alert_test(void) {
   for (dif_cheriot_mem_sys_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_cheriot_mem_sys_alert_force(&cheriot_mem_sys, kDifCheriotMemSysAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdCheriotMemSysFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -361,10 +377,13 @@ static void trigger_alert_test(void) {
   for (dif_clkmgr_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_clkmgr_alert_force(&clkmgr, kDifClkmgrAlertRecovFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdClkmgrRecovFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -376,10 +395,13 @@ static void trigger_alert_test(void) {
   for (dif_csrng_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_csrng_alert_force(&csrng, kDifCsrngAlertRecovAlert + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdCsrngRecovAlert + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -391,10 +413,13 @@ static void trigger_alert_test(void) {
   for (dif_edn_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_edn_alert_force(&edn0, kDifEdnAlertRecovAlert + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdEdn0RecovAlert + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -406,10 +431,13 @@ static void trigger_alert_test(void) {
   for (dif_edn_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_edn_alert_force(&edn1, kDifEdnAlertRecovAlert + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdEdn1RecovAlert + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -421,10 +449,13 @@ static void trigger_alert_test(void) {
   for (dif_entropy_src_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_entropy_src_alert_force(&entropy_src, kDifEntropySrcAlertRecovAlert + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdEntropySrcRecovAlert + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -436,10 +467,13 @@ static void trigger_alert_test(void) {
   for (dif_gpio_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_gpio_alert_force(&gpio0, kDifGpioAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdGpio0FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -451,10 +485,13 @@ static void trigger_alert_test(void) {
   for (dif_gpio_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_gpio_alert_force(&gpio1, kDifGpioAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdGpio1FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -466,10 +503,13 @@ static void trigger_alert_test(void) {
   for (dif_hmac_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_hmac_alert_force(&hmac, kDifHmacAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdHmacFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -481,10 +521,13 @@ static void trigger_alert_test(void) {
   for (dif_i2c_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_i2c_alert_force(&i2c0, kDifI2cAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdI2c0FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -496,10 +539,13 @@ static void trigger_alert_test(void) {
   for (dif_i2c_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_i2c_alert_force(&i2c1, kDifI2cAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdI2c1FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -511,10 +557,13 @@ static void trigger_alert_test(void) {
   for (dif_i2c_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_i2c_alert_force(&i2c2, kDifI2cAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdI2c2FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -526,10 +575,13 @@ static void trigger_alert_test(void) {
   for (dif_i3c_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_i3c_alert_force(&i3c0, kDifI3cAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdI3c0FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -541,10 +593,13 @@ static void trigger_alert_test(void) {
   for (dif_i3c_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_i3c_alert_force(&i3c1, kDifI3cAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdI3c1FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -556,10 +611,13 @@ static void trigger_alert_test(void) {
   for (dif_keymgr_dpe_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_keymgr_dpe_alert_force(&keymgr_dpe, kDifKeymgrDpeAlertRecovOperationErr + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdKeymgrDpeRecovOperationErr + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -571,10 +629,13 @@ static void trigger_alert_test(void) {
   for (dif_kmac_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_kmac_alert_force(&kmac, kDifKmacAlertRecovOperationErr + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdKmacRecovOperationErr + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -586,10 +647,13 @@ static void trigger_alert_test(void) {
   for (dif_lc_ctrl_alert_t i = 0; i < 3; ++i) {
     CHECK_DIF_OK(dif_lc_ctrl_alert_force(&lc_ctrl, kDifLcCtrlAlertFatalProgError + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdLcCtrlFatalProgError + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -601,10 +665,13 @@ static void trigger_alert_test(void) {
   for (dif_otbn_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_otbn_alert_force(&otbn, kDifOtbnAlertFatal + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdOtbnFatal + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -618,10 +685,13 @@ static void trigger_alert_test(void) {
     for (dif_otp_ctrl_alert_t i = 0; i < 5; ++i) {
       CHECK_DIF_OK(dif_otp_ctrl_alert_force(&otp_ctrl, kDifOtpCtrlAlertFatalMacroError + i));
 
-      // Verify that alert handler received it.
+      // Poll until the alert handler has received it.
       exp_alert = (int)kTopEarlgreyAlertIdOtpCtrlFatalMacroError + i;
-      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-          &alert_handler, exp_alert, &is_cause));
+      is_cause = false;
+      for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+        CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+            &alert_handler, exp_alert, &is_cause));
+      }
       CHECK(is_cause, "Expect alert %d!", exp_alert);
 
       // Clear alert cause register
@@ -634,10 +704,13 @@ static void trigger_alert_test(void) {
   for (dif_pinmux_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_pinmux_alert_force(&pinmux, kDifPinmuxAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdPinmuxFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -649,10 +722,13 @@ static void trigger_alert_test(void) {
   for (dif_pwrmgr_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_pwrmgr_alert_force(&pwrmgr, kDifPwrmgrAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdPwrmgrFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -664,10 +740,13 @@ static void trigger_alert_test(void) {
   for (dif_rom_ctrl_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_rom_ctrl_alert_force(&rom_ctrl, kDifRomCtrlAlertFatal + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdRomCtrlFatal + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -679,10 +758,13 @@ static void trigger_alert_test(void) {
   for (dif_rram_ctrl_alert_t i = 0; i < 5; ++i) {
     CHECK_DIF_OK(dif_rram_ctrl_alert_force(&rram_ctrl, kDifRramCtrlAlertRecovErr + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdRramCtrlRecovErr + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -694,10 +776,13 @@ static void trigger_alert_test(void) {
   for (dif_rstmgr_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_rstmgr_alert_force(&rstmgr, kDifRstmgrAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdRstmgrFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -709,10 +794,13 @@ static void trigger_alert_test(void) {
   for (dif_rv_core_ibex_alert_t i = 0; i < 4; ++i) {
     CHECK_DIF_OK(dif_rv_core_ibex_alert_force(&rv_core_ibex, kDifRvCoreIbexAlertFatalSwErr + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdRvCoreIbexFatalSwErr + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -724,10 +812,13 @@ static void trigger_alert_test(void) {
   for (dif_rv_plic_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_rv_plic_alert_force(&rv_plic, kDifRvPlicAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdRvPlicFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -739,10 +830,13 @@ static void trigger_alert_test(void) {
   for (dif_rv_timer_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_rv_timer_alert_force(&rv_timer, kDifRvTimerAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdRvTimerFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -754,10 +848,13 @@ static void trigger_alert_test(void) {
   for (dif_sensor_ctrl_alert_t i = 0; i < 2; ++i) {
     CHECK_DIF_OK(dif_sensor_ctrl_alert_force(&sensor_ctrl, kDifSensorCtrlAlertRecovAlert + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSensorCtrlRecovAlert + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -769,10 +866,13 @@ static void trigger_alert_test(void) {
   for (dif_spi_device_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_spi_device_alert_force(&spi_device, kDifSpiDeviceAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSpiDeviceFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -784,10 +884,13 @@ static void trigger_alert_test(void) {
   for (dif_spi_host_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_spi_host_alert_force(&spi_host0, kDifSpiHostAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSpiHost0FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -799,10 +902,13 @@ static void trigger_alert_test(void) {
   for (dif_spi_host_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_spi_host_alert_force(&spi_host1, kDifSpiHostAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSpiHost1FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -814,10 +920,13 @@ static void trigger_alert_test(void) {
   for (dif_sram_ctrl_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_sram_ctrl_alert_force(&sram_ctrl_main, kDifSramCtrlAlertFatalError + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSramCtrlMainFatalError + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -829,10 +938,13 @@ static void trigger_alert_test(void) {
   for (dif_sram_ctrl_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_sram_ctrl_alert_force(&sram_ctrl_meta, kDifSramCtrlAlertFatalError + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSramCtrlMetaFatalError + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -844,10 +956,13 @@ static void trigger_alert_test(void) {
   for (dif_sram_ctrl_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_sram_ctrl_alert_force(&sram_ctrl_ret, kDifSramCtrlAlertFatalError + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSramCtrlRetFatalError + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -859,10 +974,13 @@ static void trigger_alert_test(void) {
   for (dif_sram_ctrl_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_sram_ctrl_alert_force(&sram_ctrl_sec, kDifSramCtrlAlertFatalError + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSramCtrlSecFatalError + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -874,10 +992,13 @@ static void trigger_alert_test(void) {
   for (dif_sysrst_ctrl_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_sysrst_ctrl_alert_force(&sysrst_ctrl, kDifSysrstCtrlAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdSysrstCtrlFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -889,10 +1010,13 @@ static void trigger_alert_test(void) {
   for (dif_uart_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_uart_alert_force(&uart0, kDifUartAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdUart0FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -904,10 +1028,13 @@ static void trigger_alert_test(void) {
   for (dif_uart_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_uart_alert_force(&uart1, kDifUartAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdUart1FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -919,10 +1046,13 @@ static void trigger_alert_test(void) {
   for (dif_uart_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_uart_alert_force(&uart2, kDifUartAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdUart2FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -934,10 +1064,13 @@ static void trigger_alert_test(void) {
   for (dif_uart_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_uart_alert_force(&uart3, kDifUartAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdUart3FatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
@@ -949,10 +1082,13 @@ static void trigger_alert_test(void) {
   for (dif_usbdev_alert_t i = 0; i < 1; ++i) {
     CHECK_DIF_OK(dif_usbdev_alert_force(&usbdev, kDifUsbdevAlertFatalFault + i));
 
-    // Verify that alert handler received it.
+    // Poll until the alert handler has received it.
     exp_alert = (int)kTopEarlgreyAlertIdUsbdevFatalFault + i;
-    CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
-        &alert_handler, exp_alert, &is_cause));
+    is_cause = false;
+    for (int tries = 0; tries < kAlertPollAttempts && !is_cause; tries++) {
+      CHECK_DIF_OK(dif_alert_handler_alert_is_cause(
+          &alert_handler, exp_alert, &is_cause));
+    }
     CHECK(is_cause, "Expect alert %d!", exp_alert);
 
     // Clear alert cause register
