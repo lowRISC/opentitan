@@ -470,7 +470,7 @@ module kmac_app
 
   always_comb begin
     for (int unsigned i = 0; i < NumAppIntf; i++) begin
-      if (i == app_id) begin
+      if (i == unsigned'(int'(app_id))) begin
         app_o[i] = app_rsp;
       end else begin
         app_o[i] = APP_RSP_DEFAULT;
