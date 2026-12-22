@@ -66,6 +66,21 @@ TEST_F(RomExtBootPolicyTest, ManifestCheckBadLength) {
             kErrorBootPolicyBadLength);
 }
 
+TEST_F(RomExtBootPolicyTest, ManifestCheckMaxBl0Length) {
+  boot_data_t boot_data{};
+  manifest_t manifest{};
+  manifest.identifier = CHIP_BL0_IDENTIFIER;
+  manifest.length = CHIP_BL0_SIZE_MAX;
+  manifest.manifest_version.major = kManifestVersionMajor2;
+  manifest.signed_region_end = CHIP_BL0_SIZE_MAX;
+  manifest.code_start = sizeof(manifest_t);
+  manifest.code_end = CHIP_BL0_SIZE_MAX;
+  manifest.entry_point = manifest.code_start;
+
+  EXPECT_EQ(rom_ext_boot_policy_manifest_check(&manifest, &boot_data),
+            kErrorOk);
+}
+
 TEST_F(RomExtBootPolicyTest, ManifestCheckBadBl0SecVer) {
   boot_data_t boot_data{};
   boot_data.min_security_version_bl0 = 1;

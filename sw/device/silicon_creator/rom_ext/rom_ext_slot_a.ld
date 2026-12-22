@@ -13,9 +13,10 @@
  */
 
 INCLUDE OPENTITAN_TOP_MEMORY_LD
+#include "slot_spec_asserts.ld"
 
 /* Slot A starts at begining of the NVM. */
-_rom_ext_size = LENGTH(nvm) / 2;
+_rom_ext_slot_size = LENGTH(nvm) / 2;
 _rom_ext_start_address = ORIGIN(nvm);
 
 /* Bounded to leave `_nvm_slot_reserved_bytes` empty at the end of Slot A. */

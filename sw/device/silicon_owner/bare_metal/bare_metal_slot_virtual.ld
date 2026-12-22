@@ -13,6 +13,7 @@
  */
 
 INCLUDE OPENTITAN_TOP_MEMORY_LD
+#include "slot_spec_asserts.ld"
 
 /**
  * Symbols to be used in the setup of the address translation for ROM_EXT.

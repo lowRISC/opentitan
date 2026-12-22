@@ -20,8 +20,11 @@ package(default_visibility = ["//visibility:public"])
 
 BOOT_POLICY_BIG_IMAGE_CASES = [
     {
-        "suffix": "bigger_than_64k",
-        "array_size": 65000,
+        # A payload of CHIP_ROM_EXT_SIZE_MAX bytes makes the image larger than
+        # the ROM_EXT slot in both normal and coverage builds, exercising the
+        # resizable ROM_EXT path.
+        "suffix": "bigger_than_rom_ext_size",
+        "array_size": "CHIP_ROM_EXT_SIZE_MAX",
     },
 ]
 

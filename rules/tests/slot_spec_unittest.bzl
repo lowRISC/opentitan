@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Unit tests for Earl Grey slot_spec layout."""
+"""Unit tests for Earl Grey slot_spec layout and derived CONST limits."""
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load(
@@ -17,6 +17,7 @@ load(
     "EARLGREY_SLOTS_NORMAL",
     "earlgrey_slot_spec",
 )
+load("//rules:const.bzl", "CONST")
 
 def _earlgrey_slots_test(ctx):
     env = unittest.begin(ctx)
@@ -59,8 +60,29 @@ def _earlgrey_slots_test(ctx):
 
 earlgrey_slots_test = unittest.make(_earlgrey_slots_test)
 
+def _const_slot_limits_test(ctx):
+    env = unittest.begin(ctx)
+
+    asserts.equals(env, EARLGREY_ROM_EXT_SIZE, CONST.ROM_EXT_SIZE_MAX)
+    asserts.equals(
+        env,
+        EARLGREY_NVM_SLOT_SIZE - EARLGREY_ROM_EXT_SIZE - EARLGREY_NVM_SLOT_RESERVED_SIZE,
+        CONST.BL0_SIZE_MAX,
+    )
+    asserts.equals(
+        env,
+        EARLGREY_NVM_SLOT_SIZE - EARLGREY_NVM_SLOT_RESERVED_SIZE,
+        CONST.ROM_EXT_RESIZABLE_SIZE_MAX,
+    )
+    asserts.equals(env, CONST.ROM_EXT_SIZE_MAX + CONST.BL0_SIZE_MAX, CONST.ROM_EXT_RESIZABLE_SIZE_MAX)
+
+    return unittest.end(env)
+
+const_slot_limits_test = unittest.make(_const_slot_limits_test)
+
 def slot_spec_test_suite():
     unittest.suite(
         "slot_spec_tests",
         earlgrey_slots_test,
+        const_slot_limits_test,
     )

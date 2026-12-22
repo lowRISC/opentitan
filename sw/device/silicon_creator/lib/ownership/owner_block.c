@@ -183,7 +183,7 @@ rom_error_t owner_block_rescue_check(const owner_rescue_config_t *rescue) {
     return kErrorOwnershipInvalidTagLength;
   }
   uint32_t end = rescue->start + rescue->size;
-  if (rescue->start < kRomExtSizeInPages || end > kNvmSlotSize) {
+  if (rescue->start < kRomExtSizeInPages || end > kNvmSlotAEnd) {
     return kErrorOwnershipInvalidRescueBounds;
   }
   return kErrorOk;

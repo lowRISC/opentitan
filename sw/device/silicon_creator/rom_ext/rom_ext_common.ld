@@ -29,6 +29,16 @@ _owner_virtual_size = LENGTH(owner_virtual);
 ASSERT((_owner_virtual_size <= (LENGTH(nvm) / 2)),
   "Error: owner flash is bigger than slot.");
 
+/*
+ * The Bazel slot spec (passed as `_<key>` symbols) must describe the same
+ * slots as this top's memory layout.
+ */
+ASSERT(!DEFINED(_nvm_slot_size) || _nvm_slot_size == LENGTH(nvm) / 2,
+  "Error: slot_spec nvm_slot_size does not match the NVM slot size.");
+ASSERT(!DEFINED(_nvm_slot_reserved_size) ||
+  _nvm_slot_reserved_size == _nvm_slot_reserved_bytes,
+  "Error: slot_spec nvm_slot_reserved_size does not match _nvm_slot_reserved_bytes.");
+
 /**
  * Marking the entry point correctly for the ELF file. The signer tool will
  * transfer this value to the `entry_point` field of the manifest, which will
