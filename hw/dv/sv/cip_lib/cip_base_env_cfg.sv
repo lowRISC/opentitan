@@ -49,10 +49,11 @@ class cip_base_env_cfg #(type RAL_T = dv_base_reg_block) extends dv_base_env_cfg
   string              tl_intg_alert_name = "fatal_fault";
   string              sec_cm_alert_name  = "fatal_fault";
 
-  // If there is a bit in an "alert cause" register that will be set by a corrupt bus access, this
-  // should be the name of that field (with syntax "reg.field"). Used by cip_base_scoreboard to
-  // update the relevant field in the RAL model if it sees an error.
-  // Format: tl_intg_alert_fields[ral.a_reg.a_field] = value
+  // A description of fields whose values will change after an alert caused by a corrupt bus access
+  //
+  // This is an associative array, keyed by fields and with a value that is the value that the field
+  // will take after the corrupt bus access. (The fields are usually single bit, so the value will
+  // either be 1 (for a "error detected" flag) or 0 (for an "everything clear" flag).
   uvm_reg_data_t      tl_intg_alert_fields[dv_base_reg_field];
 
   // Flag to indicate tl mem access are gated due to local or global escalation.
