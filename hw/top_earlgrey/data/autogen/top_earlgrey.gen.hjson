@@ -10010,6 +10010,7 @@
       [
         {
           name: keymgr_key
+          desc: Sideloaded key from the key manager in two shares.
           struct: hw_key_req
           package: keymgr_dpe_pkg
           type: uni
@@ -10023,6 +10024,7 @@
         }
         {
           name: app
+          desc: Application interfaces through which other hardware blocks request Keccak-based operations.
           struct: app
           package: kmac_pkg
           type: req_rsp
@@ -10047,6 +10049,11 @@
         }
         {
           name: keymgr_sensitive_key
+          desc:
+            '''
+            Indicates that the key manager forwards its internal key on keymgr_key.
+            Unless this is MuBi4False, only the key manager app interface may use the sideloaded key.
+            '''
           struct: mubi4
           package: prim_mubi_pkg
           type: uni
@@ -10061,6 +10068,7 @@
         }
         {
           name: entropy
+          desc: EDN interface used to reseed the PRNG that generates the masking randomness.
           struct: edn
           package: edn_pkg
           type: req_rsp
@@ -10074,6 +10082,7 @@
         }
         {
           name: idle
+          desc: MuBi4True if the SHA3 engine is idle, the message FIFO is empty and SW does not hold the block to write the Keccak state.
           struct: mubi4
           package: prim_mubi_pkg
           type: uni
@@ -10087,6 +10096,7 @@
         }
         {
           name: en_masking
+          desc: Set if the KMAC is built with masking, i.e., if the EnMasking parameter is 1.
           struct: logic
           type: uni
           act: req
@@ -10101,6 +10111,11 @@
         }
         {
           name: lc_escalate_en
+          desc:
+            '''
+            Life cycle escalation input.
+            When asserted, all FSMs of the KMAC move to their terminal error state.
+            '''
           struct: lc_tx
           package: lc_ctrl_pkg
           type: uni
@@ -33366,6 +33381,7 @@
       }
       {
         name: keymgr_key
+        desc: Sideloaded key from the key manager in two shares.
         struct: hw_key_req
         package: keymgr_dpe_pkg
         type: uni
@@ -33379,6 +33395,7 @@
       }
       {
         name: app
+        desc: Application interfaces through which other hardware blocks request Keccak-based operations.
         struct: app
         package: kmac_pkg
         type: req_rsp
@@ -33403,6 +33420,11 @@
       }
       {
         name: keymgr_sensitive_key
+        desc:
+          '''
+          Indicates that the key manager forwards its internal key on keymgr_key.
+          Unless this is MuBi4False, only the key manager app interface may use the sideloaded key.
+          '''
         struct: mubi4
         package: prim_mubi_pkg
         type: uni
@@ -33417,6 +33439,7 @@
       }
       {
         name: entropy
+        desc: EDN interface used to reseed the PRNG that generates the masking randomness.
         struct: edn
         package: edn_pkg
         type: req_rsp
@@ -33430,6 +33453,7 @@
       }
       {
         name: idle
+        desc: MuBi4True if the SHA3 engine is idle, the message FIFO is empty and SW does not hold the block to write the Keccak state.
         struct: mubi4
         package: prim_mubi_pkg
         type: uni
@@ -33443,6 +33467,7 @@
       }
       {
         name: en_masking
+        desc: Set if the KMAC is built with masking, i.e., if the EnMasking parameter is 1.
         struct: logic
         type: uni
         act: req
@@ -33457,6 +33482,11 @@
       }
       {
         name: lc_escalate_en
+        desc:
+          '''
+          Life cycle escalation input.
+          When asserted, all FSMs of the KMAC move to their terminal error state.
+          '''
         struct: lc_tx
         package: lc_ctrl_pkg
         type: uni
