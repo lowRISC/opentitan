@@ -583,4 +583,13 @@ class chip_env_cfg #(type RAL_T = chip_ral_pkg::chip_reg_block) extends cip_base
   virtual function void update_otp_test_status();
     otp_test_status = 0;
   endfunction
+
+  // Set whether the environment's scoreboard enables block-specific checks
+  //
+  // This is an override of dv_base_env_cfg::set_en_scb_model, and also controls whether the
+  // rom_ctrl child environment block-specific enables checks in its scoreboard.
+  virtual function void set_en_scb_model(bit value);
+    super.set_en_scb_model(value);
+    m_rom_ctrl_env_cfg.set_en_scb_model(value);
+  endfunction
 endclass
