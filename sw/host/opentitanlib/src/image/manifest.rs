@@ -61,9 +61,16 @@ pub const MANIFEST_EXT_NAME_MLDSA87_SIGNATURE: u32 = 0x53384c4d;
 pub const CHIP_ROM_EXT_IDENTIFIER: u32 = 0x4552544f;
 pub const CHIP_BL0_IDENTIFIER: u32 = 0x3042544f;
 pub const CHIP_ROM_EXT_SIZE_MIN: u32 = 8788;
-pub const CHIP_ROM_EXT_SIZE_MAX: u32 = 0x10000;
 pub const CHIP_BL0_SIZE_MIN: u32 = 8788;
-pub const CHIP_BL0_SIZE_MAX: u32 = 0x70000;
+
+// Slot layout and image size limits, derived from the Earl Grey Bazel slot
+// spec (hw/top_earlgrey/slots.bzl) the same way as chip.h.
+pub const CHIP_NVM_PAGE_SIZE: u32 = ot_slot_spec::NVM_PAGE_SIZE;
+pub const CHIP_NVM_SLOT_SIZE: u32 = ot_slot_spec::NVM_SLOT_SIZE;
+pub const CHIP_NVM_SLOT_RESERVED_SIZE: u32 = ot_slot_spec::NVM_SLOT_RESERVED_SIZE;
+pub const CHIP_ROM_EXT_SIZE_MAX: u32 = ot_slot_spec::ROM_EXT_SIZE;
+pub const CHIP_BL0_SIZE_MAX: u32 =
+    CHIP_NVM_SLOT_SIZE - CHIP_ROM_EXT_SIZE_MAX - CHIP_NVM_SLOT_RESERVED_SIZE;
 
 with_unknown! {
     pub enum ManifestKind: u32 {
@@ -390,5 +397,18 @@ mod tests {
         assert_eq!(offset_of!(Manifest, entry_point), 900);
         assert_eq!(offset_of!(Manifest, extensions), 904);
         assert_eq!(size_of::<Manifest>(), CHIP_MANIFEST_SIZE as usize);
+    }
+
+    #[test]
+    pub fn test_slot_spec_limits() {
+        const _: () = assert!(CHIP_NVM_SLOT_SIZE.is_multiple_of(CHIP_NVM_PAGE_SIZE));
+        const _: () = assert!(CHIP_NVM_SLOT_RESERVED_SIZE.is_multiple_of(CHIP_NVM_PAGE_SIZE));
+        const _: () = assert!(CHIP_ROM_EXT_SIZE_MAX.is_multiple_of(CHIP_NVM_PAGE_SIZE));
+        const _: () = assert!(CHIP_ROM_EXT_SIZE_MAX >= CHIP_ROM_EXT_SIZE_MIN);
+        const _: () = assert!(CHIP_BL0_SIZE_MAX >= CHIP_BL0_SIZE_MIN);
+        const _: () = assert!(
+            CHIP_ROM_EXT_SIZE_MAX + CHIP_BL0_SIZE_MAX + CHIP_NVM_SLOT_RESERVED_SIZE
+                == CHIP_NVM_SLOT_SIZE
+        );
     }
 }
