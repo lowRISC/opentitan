@@ -342,7 +342,7 @@
         rst_ast_rng_ni: "sys",
         rst_ast_usb_ni: "usb"
       },
-      base_addr: "0x40480000",
+      base_addrs: {core: "0x40480000", rt_ds: "0x40481000", rt_as: "0x40482000"},
       attr: "reggen_only",
     },
     { name: "flash_ctrl",
@@ -639,7 +639,7 @@
         'flash_ctrl.fla_obs'              : 'flash_obs',
         # 'entropy_src.entropy_src_rng'  : '',
         # 'entropy_src.rng_fips'         : '',
-        'peri.tl_ast'                  : 'ast_tl',
+        'peri.tl_ast__core'            : 'ast_tl',
         'pinmux_aon.dft_strap_test'    : 'dft_strap_test'
         'pinmux_aon.dft_hold_tap_sel'  : 'dft_hold_tap_sel',
         'pinmux_aon.usb_dppullup_en'   : 'usb_dp_pullup_en',
