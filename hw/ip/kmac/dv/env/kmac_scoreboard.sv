@@ -716,10 +716,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   endtask : process_mem_read
 
   // Returns 1 if a read of STATE at offset must return zero, as far as process_mem_read() knows.
-  // With en_scb = 0, as in the memory tests, the KMAC model is off but en_scb_mem_chk keeps
-  // cip_base_scoreboard calling process_mem_read() on STATE reads. These tests write STATE without
-  // a state_write claim, so STATE keeps the cleared state of the reset until a command or an app
-  // session runs.
+  // With en_scb = 0, as in the memory tests, the KMAC model is off but the cfg returning 1 from
+  // get_en_scb_mem_chk() keeps cip_base_scoreboard calling process_mem_read() on STATE reads. These
+  // tests write STATE without a state_write claim, so STATE keeps the cleared state of the reset
+  // until a command or an app session runs.
   protected function bit state_read_is_zero(uvm_reg_addr_t offset);
     return (offset inside {[KMAC_STATE_SHARE0_BASE : KMAC_STATE_SHARE0_END],
                            [KMAC_STATE_SHARE1_BASE : KMAC_STATE_SHARE1_END]}) &&

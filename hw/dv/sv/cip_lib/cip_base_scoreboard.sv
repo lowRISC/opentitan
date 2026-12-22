@@ -243,7 +243,7 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
       end
       if (predict_tl_err(item, DataChannel, ral_name)) return;
     end
-    if (cfg.en_scb_mem_chk && is_tl_mem_addr(item.a_addr, cfg.ral_models[ral_name])) begin
+    if (cfg.get_en_scb_mem_chk() && is_tl_mem_addr(item.a_addr, cfg.ral_models[ral_name])) begin
       if (item.is_write()) begin
         process_mem_write(item, ral_name);
       end else begin

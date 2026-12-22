@@ -245,7 +245,7 @@ class chip_sw_sram_ctrl_scrambled_access_vseq extends chip_sw_base_vseq;
 
     // Disable SRAM data integrity checks.
     cfg.disable_d_user_data_intg_check_for_passthru_mem = 1;
-    cfg.en_scb_mem_chk = 0;
+    cfg.set_en_scb_mem_chk(0);
 
     check_hdl_paths();
 
