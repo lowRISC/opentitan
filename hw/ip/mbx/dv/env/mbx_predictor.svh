@@ -363,6 +363,10 @@ class mbx_predictor extends uvm_component;
   // and INTR_STATE clear (programmer's guide).
   extern local function void fw_reset_fields();
 
+  // Start a request with word, which the SoC wrote to WDATA in the current time step. Used by an
+  // event of the RoT side that lets the mailbox take a word of the same clock edge.
+  extern local function void start_request(bit [top_pkg::TL_DW-1:0] word);
+
   // Record an event that changes DOE_INTR_STATUS, starting a new time step if time has moved on
   extern local function void doe_intr_event(doe_intr_event_e ev);
 
@@ -742,6 +746,16 @@ function void mbx_predictor::fw_reset_fields();
   end
 endfunction : fw_reset_fields
 
+function void mbx_predictor::start_request(bit [top_pkg::TL_DW-1:0] word);
+  ptr_def_change();
+  ptrs_change();
+  m_ibmbx_start   = 1'b0;
+  m_ibmbx_ptr     = `gmv(ral.inbound_base_address);
+  m_ib_wdata_ptr  = m_ibmbx_ptr + 4;
+  m_ib_wdata_time = $realtime;
+  m_ib_data_q.push_back(word);
+endfunction : start_request
+
 function void mbx_predictor::doe_intr_event(doe_intr_event_e ev);
   if (m_doe_intr_step_time != $realtime) begin
     m_doe_intr_before_step = doe_intr_after_step();
@@ -951,6 +965,15 @@ function void mbx_predictor::process_tl_mbx_core_access(tl_seq_item item, tl_cha
         // A write during a transfer is undefined, and there the model follows the RTL: BUSY changes
         // in the same way and the transfer goes on.
         if (!locked) begin
+          // The outcome of a WDATA write accepted on the clock edge that declares the ranges valid
+          // is implementation-defined (WDATA). The model follows the RTL, where the write starts a
+          // request. If its item came first, the model dropped the word and takes it here.
+          if (valid && !m_range_valid && m_last_wdata_time == $realtime && m_ibmbx_start &&
+              !m_mbx_error && !m_mbx_abort) begin
+            // Any write left from the previous request has happened or been dropped by now
+            m_ib_inflight_valid = 1'b0;
+            start_request(m_last_wdata);
+          end
           fork
             begin : range_valid_busy
               cfg.clk_rst_vif.wait_clks(1);
@@ -996,12 +1019,7 @@ function void mbx_predictor::process_tl_mbx_core_access(tl_seq_item item, tl_cha
           ptrs_change();
           m_obdwcnt       = 0;
           if (restart_word) begin
-            ptr_def_change();
-            m_ibmbx_start   = 1'b0;
-            m_ibmbx_ptr     = `gmv(ral.inbound_base_address);
-            m_ib_wdata_ptr  = m_ibmbx_ptr + 4;
-            m_ib_wdata_time = $realtime;
-            m_ib_data_q.push_back(word);
+            start_request(word);
           end
         end
         // Setting of error condition. A FW error leaves a SoC abort waiting for its
