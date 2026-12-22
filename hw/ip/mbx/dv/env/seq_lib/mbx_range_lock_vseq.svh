@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Check that ADDRESS_RANGE_REGWEN locks the four address range registers until the next reset.
+// Check that ADDRESS_RANGE_REGWEN locks the address range registers until the next reset.
 //
 // With the mailbox idle after a reset, the sequence writes the range a few times, then writes a
 // value other than True to the lock. After that, no write to the range or the lock may change the
@@ -17,8 +17,9 @@ class mbx_range_lock_vseq extends mbx_base_vseq;
   constraint num_iters_c { num_iters inside {[2:4]}; }
   constraint num_txns_c { num_txns inside {[2:6]}; }
 
-  // The four address range registers
-  local uvm_reg m_range_csrs[4];
+  // The registers that ADDRESS_RANGE_REGWEN locks: the four base and limit registers and
+  // ADDRESS_RANGE_VALID
+  local uvm_reg m_range_csrs[5];
 
   // Standard SV/UVM methods
   extern function new(string name = "");
@@ -41,7 +42,7 @@ class mbx_range_lock_vseq extends mbx_base_vseq;
   // Write a random value to some of the range registers
   extern local task write_range();
 
-  // Read the four range registers
+  // Read all the range registers
   extern local task read_range();
 
   // Write the lock and read it back
@@ -59,7 +60,8 @@ endfunction : new
 
 task mbx_range_lock_vseq::body();
   m_range_csrs = '{ral.inbound_base_address, ral.inbound_limit_address,
-                   ral.outbound_base_address, ral.outbound_limit_address};
+                   ral.outbound_base_address, ral.outbound_limit_address,
+                   ral.address_range_valid};
 
   // The lock holds until the next reset, so each round ends with one. The next round then checks
   // that the range is unlocked again, and the last reset unlocks it for the traffic below.
@@ -121,7 +123,7 @@ task mbx_range_lock_vseq::try_change_locked_range();
 endtask : try_change_locked_range
 
 task mbx_range_lock_vseq::write_range();
-  bit [3:0] mask;
+  bit [$size(m_range_csrs)-1:0] mask;
 
   `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(mask, mask != 0;)
   foreach (m_range_csrs[i]) begin

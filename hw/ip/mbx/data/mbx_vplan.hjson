@@ -918,7 +918,7 @@
                     mbx_guide#initialization
                     mbx_regs#address_range_regwen
                     '''
-                Description: MBX.ADDRESS_RANGE.CONFIG.REGWEN_MUBI: once ADDRESS_RANGE_REGWEN holds any value other than MuBi4True, writes to the four base and limit registers have no effect until reset, and ADDRESS_RANGE_REGWEN cannot return to MuBi4True.
+                Description: MBX.ADDRESS_RANGE.CONFIG.REGWEN_MUBI: once ADDRESS_RANGE_REGWEN holds any value other than MuBi4True, writes to the four base and limit registers and to ADDRESS_RANGE_VALID have no effect until reset, and ADDRESS_RANGE_REGWEN cannot return to MuBi4True.
                 Node_Type: metric
                 Milestone: V2S
                 Priority: 1

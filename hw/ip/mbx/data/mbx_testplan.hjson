@@ -115,12 +115,12 @@
     }
     { name: mbx_range_lock
       desc: '''
-            Attempt to modify the Inbound and Outbound memory limits whilst the DUT should have locked the memory ranges to prevent changes.
+            Attempt to modify the Inbound and Outbound memory ranges and `ADDRESS_RANGE_VALID` whilst the DUT should have locked the memory ranges to prevent changes.
             Also attempt to unlock the memory range whilst the DUT is operating.
 
             - Set up memory ranges for the Inbound and Outbound message boxes, and mark them as valid.
             - Randomly choose whether to lock the memory ranges.
-            - Attempt to change one or more of the memory range registers and/or the lock itself.
+            - Attempt to change one or more of the memory range registers, `ADDRESS_RANGE_VALID` and/or the lock itself.
             - Check that the registers value(s) change iff the memory range is unlocked.
             '''
       stage: V2
