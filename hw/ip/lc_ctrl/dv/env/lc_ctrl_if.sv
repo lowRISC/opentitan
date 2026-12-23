@@ -237,9 +237,18 @@ interface lc_ctrl_if #(
                         lc_tx_test_true_strict(lc_rma_state_o) ||
                         lc_tx_test_true_strict(lc_keymgr_en_o);
 
+  // Set once hw_debug_clr has been seen since the last reset
+  logic hw_debug_clr_seen;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) hw_debug_clr_seen <= 1'b0;
+    else if (hw_debug_clr) hw_debug_clr_seen <= 1'b1;
+  end
+
   `ASSERT(HwDebugClrSticky_A, hw_debug_clr |=> hw_debug_clr, clk, !rst_n)
   `ASSERT(HwDebugClrOnEsc_A, escalate_en |-> hw_debug_clr, clk, !rst_n)
   `ASSERT(HwDebugClrMeansAllOff_A, hw_debug_clr |-> !any_en, clk, !rst_n)
+  `ASSERT(HwDebugEnOffAfterClr_A, hw_debug_clr_seen |-> !hw_debug_en, clk, !rst_n)
+  `COVER(HwDebugEnOnBeforeClr_C, hw_debug_en ##1 hw_debug_clr, clk, !rst_n)
 endinterface
 
 `undef LC_CTRL_FSM_PATH
