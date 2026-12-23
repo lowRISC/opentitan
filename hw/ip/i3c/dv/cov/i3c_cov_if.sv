@@ -970,6 +970,12 @@ interface i3c_cov_if #(
       };
     }
     `I3C_COV_DEFB_CPS
+    // ENTTM's defining byte: 8'h00 leaves test mode, 8'h01 enters it, any other is ignored.
+    cp_enttm_defb: coverpoint defb iff (has_defb && ccc == ENTTM) {
+      bins exit    = {8'h00};
+      bins enter   = {8'h01};
+      bins ignored = {[8'h02 : 8'hff]};
+    }
     // A Direct CCC that the Target does not support: it ignores the CCC, so NACKs the address.
     cp_unsupported: coverpoint ack iff (!i3c_pkg::broadcast_ccc(ccc) &&
                                         !(ccc inside {`I3C_COV_CCCS, ENTTM, ENTHDR0})) {
@@ -1299,7 +1305,8 @@ interface i3c_cov_if #(
   endgroup : i3c_tgt_ibi_cg
   // Each Hot-Join request that the Controller receives, and each that the Target sends.
   covergroup i3c_hot_join_cg with function sample (
-      bit tgt, bit idle = 1'b0, bit acked = 1'b0, bit notify = 1'b0, tgt_ibi_result_e res = IbiLost
+      bit tgt, bit idle = 1'b0, bit acked = 1'b0, bit notify = 1'b0, tgt_ibi_result_e res = IbiLost,
+      bit own_start = 1'b0
   );
     cp_idle: coverpoint idle iff (!tgt);
     cp_acked: coverpoint acked iff (!tgt);
@@ -1309,6 +1316,12 @@ interface i3c_cov_if #(
       // A Hot-Join (7'h02) never loses arbitration.
       ignore_bins lost = {IbiLost};
     }
+    // The Target sends 7'h02 after its own START (Standard), or in a Controller's header (Passive).
+    cp_method: coverpoint own_start iff (tgt) {
+      bins passive = {1'b0};
+      bins standard = {1'b1};
+    }
+    cr_method: cross cp_method, cp_result;
   endgroup : i3c_hot_join_cg
   // Each RSTACT byte stored, Target Reset Pattern command, and pattern that the detector reports.
   covergroup i3c_reset_action_cg with function sample (
@@ -2370,6 +2383,8 @@ interface i3c_cov_if #(
   targ_phase_e tgt_ibi_ph_q;
   bit tgt_ibi_won;  // Has an IBI request won arbitration, awaiting ACK/NACK?
   bit tgt_ibi_hj, tgt_ibi_susp_q, tgt_hdr_rtoggle_q, tgt_gap_active;
+  bit tgt_sreq_seen;  // Has the Target driven its own START since the last arbitration?
+  bit tgt_ibi_own;  // Did the current IBI or Hot-Join request follow the Target's own START?
   int unsigned       tgt_ibi_nacks;  // NACKs of the current IBI so far.
   logic        [4:0] tgt_hdr_st_q;
   bit tgt_stop_q, tgt_sr_q, tgt_start_q, tgt_hdrx_q, tgt_last_bit_q;
@@ -2437,6 +2452,9 @@ interface i3c_cov_if #(
   function automatic bit tgt_ibi_hj_now();
     if (!tgt_arb_end()) return tgt_ibi_hj;
     return !`I3C_COV_TFSM.arb_data_o.ibi && `I3C_COV_TFSM.arb_data_o.addr == 7'h02;
+  endfunction
+  function automatic bit tgt_ibi_own_now();
+    return tgt_arb_end() ? tgt_sreq_seen : tgt_ibi_own;
   endfunction
   // Whether the Target's IBI or Hot-Join request wins arbitration now, or has its result now.
   function automatic bit tgt_ibi_arb_req();
@@ -2555,6 +2573,8 @@ interface i3c_cov_if #(
       tgt_ibi_won       <= 1'b0;
       tgt_ibi_nacks     <= 0;
       tgt_ibi_susp_q    <= 1'b0;
+      tgt_sreq_seen     <= 1'b0;
+      tgt_ibi_own       <= 1'b0;
       tgt_hdr_rtoggle_q <= 1'b0;
       tgt_hdr_st_q      <= '0;
       tgt_ddr_active    <= 1'b0;
@@ -2609,12 +2629,15 @@ interface i3c_cov_if #(
       if (!`I3C_COV_TFSM.ibi_desc_rvalid_i) tgt_ibi_at_head <= 1'b0;
       // The bus result of an IBI or Hot-Join request: lost, or ACK or NACK of the request.
       if (tgt_arb_end()) tgt_ibi_hj <= tgt_ibi_hj_now();
+      if (tgt_arb_end()) tgt_ibi_own <= tgt_ibi_own_now();
+      if (u_core.targ_sreq_sda_od_en) tgt_sreq_seen <= 1'b1;
+      else if (tgt_arb_end()) tgt_sreq_seen <= 1'b0;
       if (tgt_ibi_arb_req() && `I3C_COV_TTRX.state_q == `I3C_COV_TTRX.State_WaitAck) begin
         tgt_ibi_won <= 1'b1;
       end
       if (tgt_ibi_acknack()) tgt_ibi_won <= 1'b0;
       if (tgt_ibi_got() && tgt_ibi_hj_now()) begin
-        `I3C_COV_SAMPLE(hot_join, (.tgt(1'b1), .res(tgt_ibi_res())))
+        `I3C_COV_SAMPLE(hot_join, (.tgt(1'b1), .res(tgt_ibi_res()), .own_start(tgt_ibi_own_now())))
       end
       if (tgt_ibi_got() && !tgt_ibi_hj_now()) begin
         `I3C_COV_SAMPLE(tgt_ibi, (.smp(IbiOutcome), .res(tgt_ibi_res()),
