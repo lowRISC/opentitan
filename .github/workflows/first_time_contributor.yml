@@ -1,0 +1,42 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: First-Time Contributor
+
+# `pull_request_target` runs in the context of the default branch. Unlike
+# `pull_request`, it doesn't need approval from a committer for first-time
+# contributors and its token can have write permissions for PRs from forks.
+#
+# SECURITY: Never check out or execute code from the pull request here.
+on:
+  pull_request_target:
+    # Only `opened`, such that the comment is posted once per pull request.
+    types: [opened]
+
+permissions:
+  pull-requests: write # To comment on the pull request
+
+jobs:
+  request-cla:
+    name: Request CLA
+    # GitHub reports authors without a commit in this repository as one of these
+    # associations. Bots (e.g., for backports) are exempt.
+    if: >-
+      github.event.pull_request.user.type != 'Bot' &&
+      contains(fromJSON('["FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "NONE"]'),
+               github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment on the pull request
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: 'Thank you for your pull request. In order to contribute to OpenTitan, a ' +
+                    'Contributor License Agreement (CLA) needs to be signed. Please reach out to ' +
+                    'get-involved@opentitan.org.',
+            });
