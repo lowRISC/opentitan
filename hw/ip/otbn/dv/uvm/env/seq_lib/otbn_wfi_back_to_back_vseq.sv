@@ -20,7 +20,7 @@ class otbn_wfi_back_to_back_vseq extends otbn_base_vseq;
 
   task body();
     string       elf_path = pick_elf_path();
-    string       status_path = {cfg.dut_instance_hier, ".status_d"};
+    string       status_path = {cfg.dut_instance_hier, ".status"};
     logic [7:0]  rtl_status;
     int unsigned resume_delay;
     uvm_status_e txn_status;

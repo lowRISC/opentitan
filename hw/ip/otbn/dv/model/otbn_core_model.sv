@@ -237,7 +237,8 @@ module otbn_core_model
       end
 
       OtbnCoreModelUrndStateAwaitStart: begin
-        if (start_q) begin
+        // The core ignores a start that arrives together with a lock.
+        if (start_q && !new_escalation && rma_req_stable != lc_ctrl_pkg::On) begin
           urnd_state_d = OtbnCoreModelUrndStateAwaitPostStartAck;
         end
       end

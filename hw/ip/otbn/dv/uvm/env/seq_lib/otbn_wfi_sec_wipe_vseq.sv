@@ -43,7 +43,7 @@ class otbn_wfi_sec_wipe_vseq extends otbn_base_vseq;
 
   task body();
     string       elf_path = pick_elf_path();
-    string       status_path = {cfg.dut_instance_hier, ".status_d"};
+    string       status_path = {cfg.dut_instance_hier, ".status"};
     string       insn_addr_path = {cfg.dut_instance_hier, ".u_otbn_core.insn_addr"};
 
     uvm_reg_data_t act_val;
