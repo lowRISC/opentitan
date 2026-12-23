@@ -10,11 +10,20 @@ class keymgr_dpe_base_test extends cip_base_test #(
   `uvm_component_utils(keymgr_dpe_base_test)
 
   extern function new(string name, uvm_component parent);
+  extern virtual function void configure_sequence(uvm_sequence seq);
   extern virtual task run_phase(uvm_phase phase);
 endclass
 
 function keymgr_dpe_base_test::new(string name, uvm_component parent);
   super.new(name, parent);
+endfunction
+
+function void keymgr_dpe_base_test::configure_sequence(uvm_sequence seq);
+  super.configure_sequence(seq);
+
+  // keymgr_dpe_base_vseq::pre_start() extracts the sequencer (m_sqr) in virtual_sequencer that will
+  // start the keymgr_dpe_base_seq in keymgr_dpe_base_vseq::post_apply_reset().
+  env.virtual_sequencer.set_sequencer(cfg.m_agent_cfg.get_sequencer());
 endfunction
 
 task keymgr_dpe_base_test::run_phase(uvm_phase phase);

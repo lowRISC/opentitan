@@ -13,6 +13,7 @@ filesets:
       - lowrisc:ip:keymgr_dpe
       - lowrisc:ip:keymgr_dpe_pkg
       - lowrisc:ip:kmac_pkg
+      - lowrisc:dv:keymgr_dpe_agent
     files:
       - keymgr_dpe_env_pkg.sv
       - keymgr_dpe_ctrl_if.sv
