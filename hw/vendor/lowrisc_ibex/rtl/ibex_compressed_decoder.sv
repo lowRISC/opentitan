@@ -17,7 +17,8 @@
 module ibex_compressed_decoder import ibex_pkg::*; #(
   parameter ibex_pkg::rv32zc_e   RV32ZC   = ibex_pkg::RV32ZcaZcbZcmp,
   parameter bit                  ResetAll = 1'b0,
-  parameter ibex_pkg::base_isa_e BaseIsa  = ibex_pkg::BaseIsaRV32IorCHERIoT
+  parameter ibex_pkg::base_isa_e BaseIsa  = ibex_pkg::BaseIsaRV32IorCHERIoT,
+  parameter bit                  RV32E    = 1'b0
 ) (
   input  logic                 clk_i,
   input  logic                 rst_ni,
@@ -194,6 +195,11 @@ module ibex_compressed_decoder import ibex_pkg::*; #(
   logic [4:0] cm_rlist_d, cm_rlist_q;
   logic [4:0] cm_sp_offset_d, cm_sp_offset_q;
   cm_state_e  cm_state_d, cm_state_q;
+
+  // RV32E has no s2-s7, so cm.mvsa01 and cm.mva01s naming them in r1s' or r2s' are reserved. This
+  // must be caught before the expansion, as the regular decoder only sees the second move fail.
+  logic cm_mv_reserved_rv32e;
+  assign cm_mv_reserved_rv32e = RV32E && (instr_i[9:8] != 2'b00 || instr_i[4:3] != 2'b00);
 
   // Gate the `gets_expanded_o` to ensure that a invalid instruction looking like expandable cm.*
   // instructions will not be stalled/blocked in later control logic because it is waiting for
@@ -788,8 +794,9 @@ module ibex_compressed_decoder import ibex_pkg::*; #(
                           // No cm.mvsa01 instruction is active yet; start a new one.
                           // Move a0 to register indicated by r1s'.
                           instr_o = cm_mvsa01(.a01(1'b0), .rs(instr_i[9:7]));
-                          if (instr_i[9:7] == instr_i[4:2]) begin
-                            // r1s' == r2s' is reserved --> illegal instruction, not expanded.
+                          if (instr_i[9:7] == instr_i[4:2] || cm_mv_reserved_rv32e) begin
+                            // r1s' == r2s' and s2-s7 in RV32E are reserved --> illegal
+                            // instruction, not expanded.
                             illegal_instr_o = 1'b1;
                             gets_expanded   = INSTR_NOT_EXPANDED;
                           end else begin
@@ -822,10 +829,16 @@ module ibex_compressed_decoder import ibex_pkg::*; #(
                           // No cm.mva01s instruction is active yet; start a new one.
                           // Move register indicated by r1s' into a0.
                           instr_o = cm_mva01s(.rs(instr_i[9:7]), .a01(1'b0));
-                          // Ensure the second move happens atomically with this one.
-                          gets_expanded = INSTR_EXPANDED_COMMIT;
-                          if (valid_i && id_in_ready_i) begin
-                            cm_state_d = CmMvSecondReg;
+                          if (cm_mv_reserved_rv32e) begin
+                            // s2-s7 in RV32E are reserved --> illegal instruction, not expanded.
+                            illegal_instr_o = 1'b1;
+                            gets_expanded   = INSTR_NOT_EXPANDED;
+                          end else begin
+                            // Ensure the second move happens atomically with this one.
+                            gets_expanded = INSTR_EXPANDED_COMMIT;
+                            if (valid_i && id_in_ready_i) begin
+                              cm_state_d = CmMvSecondReg;
+                            end
                           end
                         end
                         CmMvSecondReg: begin

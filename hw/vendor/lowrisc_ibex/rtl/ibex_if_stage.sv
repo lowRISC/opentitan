@@ -120,6 +120,8 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // CSRs
   input  logic [31:0]                 csr_mepc_i,               // PC to restore after handling
                                                                 // the interrupt/exception
+  input  logic [31:0]                 csr_mnepc_i,              // PC to restore after handling
+                                                                // the NMI
   input  logic [31:0]                 csr_depc_i,               // PC to restore after handling
                                                                 // the debug request
   input  logic [31:0]                 csr_mtvec_i,              // base PC to jump to on exception
@@ -241,14 +243,15 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // fetch address selection mux
   always_comb begin : fetch_addr_mux
     unique case (pc_mux_internal)
-      PC_BOOT: fetch_addr_n = { boot_addr_i[31:8], 8'h80 };
-      PC_JUMP: fetch_addr_n = branch_target_ex_i;
-      PC_EXC:  fetch_addr_n = exc_pc;                       // set PC to exception handler
-      PC_ERET: fetch_addr_n = csr_mepc_i;                   // restore PC when returning from EXC
-      PC_DRET: fetch_addr_n = csr_depc_i;
+      PC_BOOT:  fetch_addr_n = { boot_addr_i[31:8], 8'h80 };
+      PC_JUMP:  fetch_addr_n = branch_target_ex_i;
+      PC_EXC:   fetch_addr_n = exc_pc;                       // set PC to exception handler
+      PC_ERET:  fetch_addr_n = csr_mepc_i;                   // restore PC when returning from EXC
+      PC_MNRET: fetch_addr_n = csr_mnepc_i;                  // restore PC when returning from NMI
+      PC_DRET:  fetch_addr_n = csr_depc_i;
       // Without branch predictor will never get pc_mux_internal == PC_BP. We still handle no branch
       // predictor case here to ensure redundant mux logic isn't synthesised.
-      PC_BP:   fetch_addr_n = BranchPredictor ? predict_branch_pc : { boot_addr_i[31:8], 8'h80 };
+      PC_BP:    fetch_addr_n = BranchPredictor ? predict_branch_pc : { boot_addr_i[31:8], 8'h80 };
       default: fetch_addr_n = { boot_addr_i[31:8], 8'h80 };
     endcase
   end
@@ -486,7 +489,8 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   ibex_compressed_decoder #(
     .RV32ZC   (RV32ZC),
     .ResetAll (ResetAll),
-    .BaseIsa  (BaseIsa)
+    .BaseIsa  (BaseIsa),
+    .RV32E    (RV32E)
   ) compressed_decoder_i (
     .clk_i            (clk_i),
     .rst_ni           (rst_ni),
@@ -783,6 +787,7 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     assign instr_skid_en = predict_branch_taken & ~pc_set_i & ~id_in_ready_i & ~instr_skid_valid_q;
 
     assign instr_skid_valid_d = (instr_skid_valid_q & ~id_in_ready_i & ~stall_dummy_instr &
+                                 ~pc_set_i &
                                  !(instr_gets_expanded inside
                                  {INSTR_EXPANDED, INSTR_EXPANDED_COMMIT})) | instr_skid_en;
 
@@ -888,6 +893,7 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
         PC_JUMP,
         PC_EXC,
         PC_ERET,
+        PC_MNRET,
         PC_DRET,
         PC_BP},
       pc_set_i)
@@ -978,6 +984,7 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
         PC_JUMP,
         PC_EXC,
         PC_ERET,
+        PC_MNRET,
         PC_DRET},
       pc_set_i)
   end

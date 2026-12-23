@@ -39,8 +39,9 @@ SpikeCosim::SpikeCosim(const std::string &isa_string, uint32_t start_pc,
                        uint32_t pmp_num_regions, uint32_t pmp_granularity,
                        uint32_t mhpm_counter_num, uint32_t dm_start_addr,
                        uint32_t dm_end_addr)
-    : nmi_mode(false),
-      pending_iside_error(false),
+    : pending_iside_error(false),
+      pending_intg_error(false),
+      load_intg_err_seen(false),
       insn_cnt(0),
       mhpm_counter_num(mhpm_counter_num) {
   FILE *log_file = nullptr;
@@ -49,18 +50,20 @@ SpikeCosim::SpikeCosim(const std::string &isa_string, uint32_t start_pc,
     log_file = log->get();
   }
 
+  // Every Ibex configuration implements Smrnmi
+  const std::string isa = isa_string + "_smrnmi";
+
 #ifdef OLD_SPIKE
-  processor =
-      std::make_unique<processor_t>(isa_string.c_str(), "MU", DEFAULT_VARCH,
-                                    this, 0, false, log_file, std::cerr);
+  processor = std::make_unique<processor_t>(
+      isa.c_str(), "MU", DEFAULT_VARCH, this, 0, false, log_file, std::cerr);
 #else
 
 #ifdef COSIM_SIGSEGV_WORKAROUND
-  isa_parser = new isa_parser_t(isa_string.c_str(), "MU");
+  isa_parser = new isa_parser_t(isa.c_str(), "MU");
   processor = std::make_unique<processor_t>(isa_parser, DEFAULT_VARCH, this, 0,
                                             false, log_file, std::cerr);
 #else
-  isa_parser = std::make_unique<isa_parser_t>(isa_string.c_str(), "MU");
+  isa_parser = std::make_unique<isa_parser_t>(isa.c_str(), "MU");
   processor = std::make_unique<processor_t>(
       isa_parser.get(), DEFAULT_VARCH, this, 0, false, log_file, std::cerr);
 #endif
@@ -193,7 +196,7 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
 
   uint32_t initial_spike_pc;
   uint32_t suppressed_write_reg;
-  uint32_t suppressed_write_reg_data;
+  reg_t suppressed_write_reg_data;
   bool pending_sync_exception = false;
 
   if (suppress_reg_write) {
@@ -221,6 +224,7 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
   // A trap on a stepped instruction enters debug mode within this step, but
   // the cpuctrlsts update depends on the mode the trap was taken in.
   bool initial_spike_debug_mode = processor->get_state()->debug_mode;
+  load_intg_err_seen = false;
   processor->step(1);
 
   // ISS
@@ -294,11 +298,6 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
 
   if (!sync_trap && pc_is_mret(pc)) {
     change_cpuctrlsts_sync_exc_seen(false);
-
-    if (nmi_mode) {
-      // Do handling for recoverable NMI
-      leave_nmi_mode();
-    }
   }
 
   if (pending_iside_error) {
@@ -309,6 +308,22 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
     return false;
   }
   pending_iside_error = false;
+
+  // Loads suppress their register write if and only if they saw an integrity
+  // error
+  if (suppress_reg_write != load_intg_err_seen) {
+    std::stringstream err_str;
+    if (suppress_reg_write) {
+      err_str << "DUT suppressed the register write of the load at PC: "
+              << std::hex << pc << " but it saw no integrity error";
+    } else {
+      err_str << "Load at PC: " << std::hex << pc
+              << " saw an integrity error but the DUT didn't suppress its "
+                 "register write";
+    }
+    errors.emplace_back(err_str.str());
+    return false;
+  }
 
   if (suppress_reg_write) {
     // If we suppressed a register write restore the old register state now
@@ -424,12 +439,6 @@ bool SpikeCosim::check_sync_trap(uint32_t write_reg, uint32_t dut_pc,
     misaligned_pmp_fixup();
   }
 
-  // If we see an internal NMI, that means we receive an extra memory intf item.
-  // Deleting that is necessary since next Load/Store would fail otherwise.
-  if (processor->get_state()->mcause->read() == 0xFFFFFFE0) {
-    pending_dside_accesses.erase(pending_dside_accesses.begin());
-  }
-
   // Errors may have been generated outside of step() (e.g. in
   // check_mem_access()), return false if there are any.
   if (errors.size() != 0) {
@@ -517,26 +526,6 @@ void SpikeCosim::on_csr_write(const commit_log_reg_t::value_type &reg_change) {
   fixup_csr(cosim_write_csr, cosim_write_csr_data);
 }
 
-void SpikeCosim::leave_nmi_mode() {
-  nmi_mode = false;
-
-  // Restore CSR status from mstack
-  uint32_t mstatus = processor->get_csr(CSR_MSTATUS);
-  mstatus = set_field(mstatus, MSTATUS_MPP, mstack.mpp);
-  mstatus = set_field(mstatus, MSTATUS_MPIE, mstack.mpie);
-#ifdef OLD_SPIKE
-  processor->set_csr(CSR_MSTATUS, mstatus);
-
-  processor->set_csr(CSR_MEPC, mstack.epc);
-  processor->set_csr(CSR_MCAUSE, mstack.cause);
-#else
-  processor->put_csr(CSR_MSTATUS, mstatus);
-
-  processor->put_csr(CSR_MEPC, mstack.epc);
-  processor->put_csr(CSR_MCAUSE, mstack.cause);
-#endif
-}
-
 void SpikeCosim::handle_cpuctrl_exception_entry(bool debug_mode_at_trap) {
   if (!debug_mode_at_trap) {
     bool old_sync_exc_seen = change_cpuctrlsts_sync_exc_seen(true);
@@ -605,8 +594,7 @@ void SpikeCosim::set_mip(uint32_t pre_mip, uint32_t post_mip) {
   processor->get_state()->mip->write_with_mask(0xffffffff, post_mip);
   processor->get_state()->mip->write_pre_val(pre_mip);
 
-  if (processor->get_state()->debug_mode ||
-      (processor->halt_request == processor_t::HR_REGULAR) ||
+  if (!irqs_unmasked() ||
       (!get_field(processor->get_csr(CSR_MSTATUS), MSTATUS_MIE) &&
        processor->get_state()->prv == PRV_M)) {
     // Return now if new MIP won't trigger an interrupt handler either because
@@ -691,45 +679,81 @@ void SpikeCosim::misaligned_pmp_fixup() {
                   << top_pending_access_info.addr << std::endl;
         std::cout << std::dec;
 
+        // Ibex has done this store but Spike has not, so write the bytes the
+        // testbench memory accepted (it ignores stores with an error response).
+        if (top_pending_access_info.store && !top_pending_access_info.error) {
+          for (unsigned i = 0; i < 4; ++i) {
+            if (top_pending_access_info.be & (1u << i)) {
+              uint8_t mirror_byte = top_pending_access_info.data >> (8 * i);
+              if (!backdoor_write_mem(top_pending_access_info.addr + i, 1,
+                                      &mirror_byte)) {
+                errors.emplace_back(
+                    "Failed to mirror dropped misaligned store beat");
+                return;
+              }
+            }
+          }
+        }
+
+        // Ibex reports the first half's address (the access fault address)
+        if (top_pending_access_info.intg_error) {
+          record_intg_error(processor->get_csr(CSR_MTVAL));
+        }
+
         pending_dside_accesses.erase(pending_dside_accesses.begin());
       }
     }
   }
 }
 
-void SpikeCosim::set_nmi(bool nmi) {
-  if (nmi && !nmi_mode && !processor->get_state()->debug_mode &&
-      processor->halt_request != processor_t::HR_REGULAR) {
-    processor->get_state()->nmi = true;
-    nmi_mode = true;
+void SpikeCosim::record_intg_error(uint32_t addr) {
+  // Further errors are ignored while one is pending
+  if (!pending_intg_error) {
+    pending_intg_error = true;
+    pending_intg_err_addr = addr;
+  }
+}
 
-    // When NMI is set it is guaranteed NMI trap will be taken at the next step
-    // so save CSR state for recoverable NMI to mstack now.
-    mstack.mpp = get_field(processor->get_csr(CSR_MSTATUS), MSTATUS_MPP);
-    mstack.mpie = get_field(processor->get_csr(CSR_MSTATUS), MSTATUS_MPIE);
-    mstack.epc = processor->get_csr(CSR_MEPC);
-    mstack.cause = processor->get_csr(CSR_MCAUSE);
+bool SpikeCosim::nmie() {
+  return get_field(processor->get_csr(CSR_MNSTATUS), MNSTATUS_NMIE);
+}
+
+// All interrupts, including NMIs, are masked while mnstatus.NMIE is clear,
+// during a single step and when we're in or heading to debug mode.
+bool SpikeCosim::irqs_unmasked() {
+  return nmie() && !processor->get_state()->dcsr->step &&
+         !processor->get_state()->debug_mode &&
+         processor->halt_request != processor_t::HR_REGULAR;
+}
+
+void SpikeCosim::set_nmi(bool nmi) {
+  if (nmi && irqs_unmasked()) {
+    // The NMI trap is taken at the next step, which clears NMIE.
+    processor->get_state()->nmi = true;
 
     early_interrupt_handle();
   }
 }
 
 void SpikeCosim::set_nmi_int(bool nmi_int) {
-  if (nmi_int && !nmi_mode && !processor->get_state()->debug_mode &&
-      processor->halt_request != processor_t::HR_REGULAR) {
-    processor->get_state()->nmi_int = true;
-    nmi_mode = true;
+  if (nmi_int && irqs_unmasked()) {
+    if (pending_intg_error) {
+      pending_intg_error = false;
+    } else {
+      errors.emplace_back(
+          "DUT took an internal NMI but no dside integrity error was seen");
+    }
 
-    // When NMI is set it is guaranteed NMI trap will be taken at the next step
-    // so save CSR state for recoverable NMI to mstack now.
-    mstack.mpp = get_field(processor->get_csr(CSR_MSTATUS), MSTATUS_MPP);
-    mstack.mpie = get_field(processor->get_csr(CSR_MSTATUS), MSTATUS_MPIE);
-    mstack.epc = processor->get_csr(CSR_MEPC);
-    mstack.cause = processor->get_csr(CSR_MCAUSE);
+    // The NMI trap is taken at the next step, which clears NMIE and writes the
+    // address of the integrity error to mnval.
+    processor->get_state()->nmi_int = true;
+    processor->get_state()->nmi_int_addr = pending_intg_err_addr;
 
     early_interrupt_handle();
   }
 }
+
+void SpikeCosim::set_nmip(bool nmip) { processor->get_state()->nmip = nmip; }
 
 void SpikeCosim::set_debug_req(bool debug_req) {
   processor->halt_request =
@@ -810,7 +834,8 @@ void SpikeCosim::fixup_csr(int csr_num, uint32_t csr_val) {
 #endif
       break;
     }
-    case CSR_MCAUSE: {
+    case CSR_MCAUSE:
+    case CSR_MNCAUSE: {
       uint32_t any_interrupt = csr_val & 0x80000000;
       uint32_t int_interrupt = csr_val & 0x40000000;
 
@@ -908,6 +933,14 @@ SpikeCosim::check_mem_result_e SpikeCosim::check_mem_access(
   bool pending_access_done = false;
   bool misaligned = top_pending_access_info.misaligned_first ||
                     top_pending_access_info.misaligned_second;
+
+  load_intg_err_seen |= top_pending_access_info.intg_error && !store;
+
+  // Ibex reports the address of the first byte spike accesses (in ascending
+  // order for misaligned accesses)
+  if (top_pending_access_info.intg_error && top_pending_access.be_spike == 0) {
+    record_intg_error(addr);
+  }
 
   if (misaligned) {
     // For misaligned accesses spike will generated multiple single byte
@@ -1036,6 +1069,12 @@ SpikeCosim::check_mem_result_e SpikeCosim::check_mem_access(
 
       // TODO: How to check BE? May need length of transaction?
 
+      // Spike never touches the second half, Ibex reports the first half's
+      // address for an integrity error on it
+      if (pending_dside_accesses[1].dut_access_info.intg_error) {
+        record_intg_error(addr);
+      }
+
       // Remove the top pending access now so both the first and second DUT
       // accesses for this misaligned access are removed.
       pending_dside_accesses.erase(pending_dside_accesses.begin());
@@ -1070,8 +1109,10 @@ bool SpikeCosim::pc_is_debug_ebreak(uint32_t pc) {
   // ebreak debug entry is controlled by the ebreakm (bit 15) and ebreaku (bit
   // 12) fields of DCSR. If the appropriate bit of the current privilege level
   // isn't set ebreak won't enter debug so return false.
-  if (((processor->get_state()->prv == PRV_M) && ((dcsr & 0x1000) == 0)) ||
-      ((processor->get_state()->prv == PRV_U) && ((dcsr & 0x8000) == 0))) {
+  if (((processor->get_state()->prv == PRV_M) &&
+       ((dcsr & DCSR_EBREAKM) == 0)) ||
+      ((processor->get_state()->prv == PRV_U) &&
+       ((dcsr & DCSR_EBREAKU) == 0))) {
     return false;
   }
 
@@ -1140,7 +1181,7 @@ bool SpikeCosim::pc_is_load(uint32_t pc, uint32_t &rd_out) {
     return rd_out != 0;
   }
 
-  uint16_t insn_32;
+  uint32_t insn_32;
 
   if (!backdoor_read_mem(pc, 4, reinterpret_cast<uint8_t *>(&insn_32))) {
     return false;

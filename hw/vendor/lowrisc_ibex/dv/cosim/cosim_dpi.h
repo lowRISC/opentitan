@@ -21,6 +21,7 @@ void riscv_cosim_set_mip(Cosim *cosim, const svBitVecVal *pre_mip,
                          const svBitVecVal *post_mip);
 void riscv_cosim_set_nmi(Cosim *cosim, svBit nmi);
 void riscv_cosim_set_nmi_int(Cosim *cosim, svBit nmi_int);
+void riscv_cosim_set_nmip(Cosim *cosim, svBit nmip);
 void riscv_cosim_set_debug_req(Cosim *cosim, svBit debug_req);
 void riscv_cosim_set_mcycle(Cosim *cosim, svBitVecVal *mcycle);
 void riscv_cosim_set_csr(Cosim *cosim, const int csr_id,
@@ -29,7 +30,7 @@ void riscv_cosim_set_ic_scr_key_valid(Cosim *cosim, svBit valid);
 void riscv_cosim_notify_dside_access(Cosim *cosim, svBit store,
                                      svBitVecVal *addr, svBitVecVal *data,
                                      svBitVecVal *be, svBit error,
-                                     svBit misaligned_first,
+                                     svBit intg_error, svBit misaligned_first,
                                      svBit misaligned_second,
                                      svBit misaligned_first_saw_error,
                                      svBit m_mode_access);

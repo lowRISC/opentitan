@@ -444,6 +444,10 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       IDLE: begin
         pmp_err_d   = 1'b0;
         cheriot_err_d = 1'b0;
+        // The access completes here, so a later (spurious) response must not repeat its error
+        if (lsu_resp_valid_o) begin
+          lsu_intg_err_d = 1'b0;
+        end
 
         if ((BaseIsa == BaseIsaRV32IorCHERIoT) & (cheriot_enable_i == IbexMuBiOn) &
             cpu_req_erred) begin
@@ -800,7 +804,8 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // Set when awaiting the response for the second half of a misaligned access
   logic fcov_mis_2_en_d, fcov_mis_2_en_q;
 
-  // fcov_mis_rvalid_1: Set when the response is received to the first half of a misaligned access,
+  // fcov_mis_rvalid_1: Set when the response is received to the first half of a misaligned access
+  //                    whose second half passes the PMP check (a blocked half gets no response),
   // fcov_mis_rvalid_2: Set when response is received for the second half
   logic fcov_mis_rvalid_1, fcov_mis_rvalid_2;
 
@@ -808,7 +813,7 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic fcov_mis_bus_err_1_d, fcov_mis_bus_err_1_q;
 
   assign fcov_mis_rvalid_1 = ls_fsm_cs inside {WAIT_RVALID_MIS, WAIT_RVALID_MIS_GNTS_DONE} &&
-                                data_rvalid_i;
+                                data_rvalid_i && !data_pmp_err_i;
 
   assign fcov_mis_rvalid_2 = ls_fsm_cs inside {IDLE} && fcov_mis_2_en_q && data_rvalid_i;
 

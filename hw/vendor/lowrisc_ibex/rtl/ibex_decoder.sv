@@ -23,6 +23,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
   output logic                 ebrk_insn_o,           // trap instr encountered
   output logic                 mret_insn_o,           // return from exception instr
                                                       // encountered
+  output logic                 mnret_insn_o,          // return from NMI instr encountered
   output logic                 dret_insn_o,           // return from debug instr encountered
   output logic                 ecall_insn_o,          // syscall instr encountered
   output logic                 wfi_insn_o,            // wait for interrupt instr encountered
@@ -118,6 +119,11 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
   logic        illegal_reg_16;
   logic        csr_illegal;
   logic        rf_we;
+  logic        csr_access;
+  logic        data_req;
+  logic        jump_in_dec;
+  logic        jump_set;
+  logic        branch_in_dec;
 
   logic [31:0] instr;
   logic [31:0] instr_alu;
@@ -226,9 +232,9 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
   /////////////
 
   always_comb begin
-    jump_in_dec_o           = 1'b0;
-    jump_set_o              = 1'b0;
-    branch_in_dec_o         = 1'b0;
+    jump_in_dec             = 1'b0;
+    jump_set                = 1'b0;
+    branch_in_dec           = 1'b0;
     icache_inval_o          = 1'b0;
 
     multdiv_operator_o      = MD_OP_MULL;
@@ -239,7 +245,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
     rf_ren_a_o              = 1'b0;
     rf_ren_b_o              = 1'b0;
 
-    csr_access_o            = 1'b0;
+    csr_access              = 1'b0;
     csr_illegal             = 1'b0;
     csr_op                  = CSR_OP_READ;
     csr_cheriot_always_ok_o = 1'b0;
@@ -247,12 +253,13 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
     data_we_o               = 1'b0;
     data_type_o             = 2'b00;
     data_sign_extension_o   = 1'b0;
-    data_req_o              = 1'b0;
+    data_req                = 1'b0;
     cheriot_data_req_o      = 1'b0;
 
     illegal_insn            = 1'b0;
     ebrk_insn_o             = 1'b0;
     mret_insn_o             = 1'b0;
+    mnret_insn_o            = 1'b0;
     dret_insn_o             = 1'b0;
     ecall_insn_o            = 1'b0;
     wfi_insn_o              = 1'b0;
@@ -285,12 +292,12 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           cheriot_adder_b_sel_o   = CHERIOT_ADDER_B_PC;
           cheriot_setaddr_sel_o   = SETADDR_PCC_PCNXT;
         end else begin
-          jump_in_dec_o     = 1'b1;
+          jump_in_dec       = 1'b1;
 
           if (instr_first_cycle_i) begin
             // Calculate jump target (and store PC + 4 if BranchTargetALU is configured)
             rf_we            = BranchTargetALU;
-            jump_set_o       = 1'b1;
+            jump_set         = 1'b1;
           end else begin
             // Calculate and store PC+4
             rf_we            = 1'b1;
@@ -314,12 +321,12 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             illegal_insn    = 1'b1;
           end
         end else begin
-          jump_in_dec_o      = 1'b1;
+          jump_in_dec        = 1'b1;
 
           if (instr_first_cycle_i) begin
             // Calculate jump target (and store PC + 4 if BranchTargetALU is configured)
             rf_we            = BranchTargetALU;
-            jump_set_o       = 1'b1;
+            jump_set         = 1'b1;
           end else begin
             // Calculate and store PC+4
             rf_we            = 1'b1;
@@ -333,7 +340,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
       end
 
       OPCODE_BRANCH: begin // Branch
-        branch_in_dec_o       = 1'b1;
+        branch_in_dec         = 1'b1;
         // Check branch condition selection
         unique case (instr[14:12])
           3'b000,
@@ -356,7 +363,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
       OPCODE_STORE: begin
         rf_ren_a_o         = 1'b1;
         rf_ren_b_o         = 1'b1;
-        data_req_o         = 1'b1;  // keep this to pass LEC w/ ibex
+        data_req           = 1'b1;  // keep this to pass LEC w/ ibex
         data_we_o          = 1'b1;
 
         if (instr[14]) begin
@@ -366,7 +373,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             cheriot_operator_o.CSTORE_CAP = ~illegal_c_insn_i;
             instr_is_cheriot_o            = ~illegal_c_insn_i;
             cheriot_data_req_o            = ~illegal_c_insn_i;
-            data_req_o                    = 1'b0;
+            data_req                      = 1'b0;
             illegal_insn                  = 1'b0;
           end else begin
             cheriot_data_req_o = 1'b0;
@@ -386,7 +393,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
 
       OPCODE_LOAD: begin
         rf_ren_a_o          = 1'b1;
-        data_req_o          = 1'b1;
+        data_req            = 1'b1;
         data_type_o         = 2'b00;
 
         // sign/zero extension
@@ -412,7 +419,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
               cheriot_operator_o.CLOAD_CAP = 1'b1;
               instr_is_cheriot_o           = 1'b1;
               cheriot_data_req_o           = 1'b1;
-              data_req_o                   = 1'b0;    // req generated by cheriot_ex
+              data_req                     = 1'b0;    // req generated by cheriot_ex
               illegal_insn                 = 1'b0;
             end else begin                // CHERIoT consider instr[14]=1 illegal
               cheriot_data_req_o = 1'b0;
@@ -649,12 +656,12 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             // behaviour (iside prefetch buffer flushed and response to any outstanding iside
             // requests will be ignored).
             // If present, the ICache will also be flushed.
-            jump_in_dec_o   = 1'b1;
+            jump_in_dec     = 1'b1;
 
             rf_we           = 1'b0;
 
             if (instr_first_cycle_i) begin
-              jump_set_o       = 1'b1;
+              jump_set         = 1'b1;
               icache_inval_o   = 1'b1;
             end
           end
@@ -679,6 +686,9 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             12'h302:  // mret
               mret_insn_o = 1'b1;
 
+            12'h702:  // mnret
+              mnret_insn_o = 1'b1;
+
             12'h7b2:  // dret
               dret_insn_o = 1'b1;
 
@@ -695,7 +705,7 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
           end
         end else begin
           // instruction to read/modify CSR
-          csr_access_o     = 1'b1;
+          csr_access       = 1'b1;
           rf_wdata_sel_o   = RF_WD_CSR;
           rf_we            = 1'b1;
 
@@ -844,16 +854,16 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
     // make sure illegal instructions detected in the decoder do not propagate from decoder
     // into register file, LSU, EX, WB, CSRs, PC
     // NOTE: instructions can also be detected to be illegal inside the CSRs (upon accesses with
-    // insufficient privileges), or when accessing non-available registers in RV32E,
-    // these cases are not handled here
+    // insufficient privileges), this case is not handled here. Accesses to non-available
+    // registers in RV32E or CHERIoT mode are handled below.
     if (illegal_insn) begin
       rf_we           = 1'b0;
-      data_req_o      = 1'b0;
+      data_req        = 1'b0;
       data_we_o       = 1'b0;
-      jump_in_dec_o   = 1'b0;
-      jump_set_o      = 1'b0;
-      branch_in_dec_o = 1'b0;
-      csr_access_o    = 1'b0;
+      jump_in_dec     = 1'b0;
+      jump_set        = 1'b0;
+      branch_in_dec   = 1'b0;
+      csr_access      = 1'b0;
     end
   end
 
@@ -1256,8 +1266,13 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
   // Trap on illegal register addresses (x16-x31 in RV32E or CHERIoT mode).
   assign illegal_insn_o = illegal_insn | illegal_reg_16;
 
-  // Suppress regfile write enable when an illegal register is addressed.
-  assign rf_we_o = rf_we & ~illegal_reg_16;
+  // Suppress side effects when an illegal register is addressed.
+  assign rf_we_o         = rf_we         & ~illegal_reg_16;
+  assign data_req_o      = data_req      & ~illegal_reg_16;
+  assign csr_access_o    = csr_access    & ~illegal_reg_16;
+  assign jump_in_dec_o   = jump_in_dec   & ~illegal_reg_16;
+  assign jump_set_o      = jump_set      & ~illegal_reg_16;
+  assign branch_in_dec_o = branch_in_dec & ~illegal_reg_16;
 
   // Not all bits are used
   assign unused_instr_alu = {instr_alu[19:15], instr_alu[11:7]};

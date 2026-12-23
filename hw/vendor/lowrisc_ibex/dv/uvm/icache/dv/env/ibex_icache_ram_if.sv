@@ -2,6 +2,9 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+`include "prim_assert.sv"
+`include "dv_macros.svh"
+
 interface ibex_icache_ram_if
   import ibex_pkg::*;
 #(

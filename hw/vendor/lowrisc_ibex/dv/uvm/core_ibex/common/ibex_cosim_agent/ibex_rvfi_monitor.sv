@@ -41,6 +41,7 @@ class ibex_rvfi_monitor extends uvm_monitor;
       trans_collected.post_mip         = vif.monitor_cb.ext_post_mip;
       trans_collected.nmi              = vif.monitor_cb.ext_nmi;
       trans_collected.nmi_int          = vif.monitor_cb.ext_nmi_int;
+      trans_collected.nmip             = vif.monitor_cb.ext_nmip;
       trans_collected.debug_req        = vif.monitor_cb.ext_debug_req;
       trans_collected.rf_wr_suppress   = vif.monitor_cb.ext_rf_wr_suppress;
       trans_collected.mcycle           = vif.monitor_cb.ext_mcycle;

@@ -485,8 +485,10 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
   `uvm_component_new
 
   string ibex_top_path = "core_ibex_tb_top.dut.u_ibex_top";
+  string main_icache_path = "u_ibex_core.if_stage_i.gen_icache.icache_i";
 
   int unsigned num_ways, num_entries, tag_size, line_size;
+  int unsigned lockstep_offset;
 
   bit data_valid[][];
   bit tag_valid[][];
@@ -513,6 +515,27 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
   function automatic void release_force(string subpath);
     string path = $sformatf("%s.%s", ibex_top_path, subpath);
     `DV_CHECK_FATAL(uvm_hdl_release(path))
+  endfunction
+
+  // Read the main core's IC1 lookup state. The hit way only has to be known for a valid lookup.
+  // The shadow core repeats the same lookup LockstepOffset cycles later.
+  function automatic void read_lookup(output logic valid,
+                                      output logic [ibex_pkg::IC_NUM_WAYS-1:0] hit_way);
+    uvm_hdl_data_t lookup_valid = read_data({main_icache_path, ".lookup_valid_ic1"});
+    uvm_hdl_data_t hit_way_ic1 = read_data({main_icache_path, ".hit_way_ic1"});
+    valid = lookup_valid[0];
+    hit_way = hit_way_ic1[ibex_pkg::IC_NUM_WAYS-1:0];
+    `DV_CHECK_FATAL(!$isunknown(valid))
+    if (valid) begin
+      `DV_CHECK_FATAL(!$isunknown(hit_way))
+    end
+  endfunction
+
+  // ECC is only checked on a lookup. The cache also reads its RAMs while it is disabled.
+  function automatic bit read_is_lookup();
+    uvm_hdl_data_t lookup = read_data($sformatf("%s.lookup_actual_ic0", main_icache_path));
+    `DV_CHECK_FATAL(!$isunknown(lookup[0]))
+    return lookup[0];
   endfunction
 
   virtual function void build_phase(uvm_phase phase);
@@ -581,8 +604,8 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
       data_req = dut_vif.signal_probe_ic_data_req(dv_utils_pkg::SignalProbeSample);
       data_write = dut_vif.signal_probe_ic_data_write(dv_utils_pkg::SignalProbeSample);
 
-      // Check if at least one data way is being read.
-      if (data_req != '0 && data_write == 1'b0) begin
+      // Check if at least one data way is being read for a lookup.
+      if (data_req != '0 && data_write == 1'b0 && read_is_lookup()) begin
         int unsigned valid_and_used_ways[$];
 
         // Probe the data address.
@@ -599,15 +622,20 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
         // Check if at least one data way is valid and used.
         if (valid_and_used_ways.size() > 0) begin
           int unsigned way_idx, bit_idx;
-          uvm_hdl_data_t data_rdata, mask, lookup_valid, tag_hit, alert_minor;
+          uvm_hdl_data_t data_rdata, mask, alert_minor;
+          logic main_valid;
+          logic [ibex_pkg::IC_NUM_WAYS-1:0] main_hit_way;
           logic exp_alert_minor;
+
+          read_lookup(main_valid, main_hit_way);
+          `DV_CHECK_FATAL(main_valid, "The corrupted read is not a main core lookup")
 
           `uvm_info(`gfn,
               $sformatf("The following I$ data ways are valid and used in this clock cycle: %p",
                         valid_and_used_ways), UVM_LOW)
 
           // Pick a way to corrupt.
-          way_idx = $urandom_range(valid_and_used_ways.size() - 1);
+          way_idx = valid_and_used_ways[$urandom_range(valid_and_used_ways.size() - 1)];
           `uvm_info(`gfn, $sformatf("Corrupting data way %0d", way_idx), UVM_LOW)
 
           // Probe response data.
@@ -627,23 +655,20 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
           // Force the corrupt value.
           force_data($sformatf("ic_data_rdata[%0d]", way_idx), data_rdata);
 
-          // Give the DUT one clock cycle to react.
-          clk_vif.wait_n_clks(1);
+          // Data ECC is only checked for the hit way, the lowest way that matches. The main core
+          // handles the read in this cycle: check its alert at the next rising edge.
+          exp_alert_minor = main_hit_way[way_idx];
+          @(dut_vif.dut_cb);
+          `DV_CHECK_EQ_FATAL(dut_vif.dut_cb.alert_minor, exp_alert_minor)
 
-          // Decide if an error is expected: if the lookup is valid and the tag hit.
-          lookup_valid = read_data($sformatf(
-              "u_ibex_core.if_stage_i.gen_icache.icache_i.lookup_valid_ic1"));
-          tag_hit = read_data($sformatf(
-              "u_ibex_core.if_stage_i.gen_icache.icache_i.tag_hit_ic1"));
-          exp_alert_minor = lookup_valid & tag_hit;
-          `DV_CHECK_FATAL(!$isunknown(exp_alert_minor))
+          // The lockstep delay captured the forced rdata at that edge. Release the force, so that
+          // only the shadow core sees it, LockstepOffset cycles after the main core.
+          release_force($sformatf("ic_data_rdata[%0d]", way_idx));
+          clk_vif.wait_n_clks(lockstep_offset);
 
-          // Check that the minor alert matches the expectation.
+          // The shadow core repeats the main core's lookup, so the expected alert is the same.
           alert_minor = dut_vif.signal_probe_alert_minor(dv_utils_pkg::SignalProbeSample);
           `DV_CHECK_EQ_FATAL(alert_minor, exp_alert_minor)
-
-          // Release force and complete task.
-          release_force($sformatf("ic_data_rdata[%0d]", way_idx));
           return;
         end
       end else begin
@@ -659,8 +684,8 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
       tag_req = dut_vif.signal_probe_ic_tag_req(dv_utils_pkg::SignalProbeSample);
       tag_write = dut_vif.signal_probe_ic_tag_write(dv_utils_pkg::SignalProbeSample);
 
-      // Check if at least one tag way is being read.
-      if (tag_req != '0 && tag_write == 1'b0) begin
+      // Check if at least one tag way is being read for a lookup.
+      if (tag_req != '0 && tag_write == 1'b0 && read_is_lookup()) begin
         int unsigned valid_and_used_ways[$];
 
         // Probe the tag address.
@@ -678,14 +703,18 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
         if (valid_and_used_ways.size() > 0) begin
           int unsigned way_idx, bit_idx;
           uvm_hdl_data_t tag_rdata, mask, alert_minor;
-          logic lookup_valid;
+          logic main_valid;
+          logic [ibex_pkg::IC_NUM_WAYS-1:0] main_hit_way;
+
+          read_lookup(main_valid, main_hit_way);
+          `DV_CHECK_FATAL(main_valid, "The corrupted read is not a main core lookup")
 
           `uvm_info(`gfn,
               $sformatf("The following I$ tag ways are valid and used in this clock cycle: %p",
                         valid_and_used_ways), UVM_LOW)
 
           // Pick a way to corrupt.
-          way_idx = $urandom_range(valid_and_used_ways.size() - 1);
+          way_idx = valid_and_used_ways[$urandom_range(valid_and_used_ways.size() - 1)];
           `uvm_info(`gfn, $sformatf("Corrupting tag way %0d", way_idx), UVM_LOW)
 
           // Probe response data.
@@ -705,20 +734,16 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
           // Force the corrupt value.
           force_data($sformatf("ic_tag_rdata[%0d]", way_idx), tag_rdata);
 
-          // Give the DUT one clock cycle to react.
-          clk_vif.wait_n_clks(1);
-
-          // Decide if an error is expected: if the lookup is valid.
-          lookup_valid = read_data($sformatf(
-              "u_ibex_core.if_stage_i.gen_icache.icache_i.lookup_valid_ic1"));
-          `DV_CHECK_FATAL(!$isunknown(lookup_valid))
-
-          // Check that the minor alert matches the expectation.
-          alert_minor = dut_vif.signal_probe_alert_minor(dv_utils_pkg::SignalProbeSample);
-          `DV_CHECK_EQ_FATAL(alert_minor, lookup_valid)
-
-          // Release force and complete task.
+          // Tag ECC is checked on all ways of a valid lookup. Check the main core and release the
+          // force as for data.
+          @(dut_vif.dut_cb);
+          `DV_CHECK_EQ_FATAL(dut_vif.dut_cb.alert_minor, main_valid)
           release_force($sformatf("ic_tag_rdata[%0d]", way_idx));
+          clk_vif.wait_n_clks(lockstep_offset);
+
+          // The shadow core repeats the main core's lookup, so the expected alert is the same.
+          alert_minor = dut_vif.signal_probe_alert_minor(dv_utils_pkg::SignalProbeSample);
+          `DV_CHECK_EQ_FATAL(alert_minor, main_valid)
           return;
         end
       end else begin
@@ -728,21 +753,35 @@ class core_ibex_icache_intg_test extends core_ibex_base_test;
   endtask
 
   task automatic corrupt_used_icache_entries();
-    fork
-      corrupt_used_icache_data();
-      corrupt_used_icache_tag();
-    join_any
+    // Run one corruptor only: a thread left over from a fork could corrupt again after the
+    // alert assertion is re-armed.
+    if ($urandom_range(1)) corrupt_used_icache_data();
+    else                   corrupt_used_icache_tag();
+
+    // The shadow core holds the corrupt rdata until the next rising edge.
+    clk_vif.wait_n_clks(1);
 
     // Re-enable TB assertion for alerts.
     `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b1)
   endtask
 
   virtual task send_stimulus();
+    // The shadow checks need the lockstep: this read fails without it.
+    lockstep_offset = read_uint("gen_lockstep.u_ibex_lockstep.LockstepOffset");
     vseq.start(env.vseqr);
-    fork
-      track_icache_status();
-      corrupt_used_icache_entries();
-    join_any
+    // Outer fork limits "disable fork" to these threads, sparing the vseq's responders.
+    fork begin
+      fork
+        track_icache_status();
+        corrupt_used_icache_entries();
+        begin
+          // Fail if the test ends before the corruption check has completed.
+          wait (test_done == 1'b1);
+          `uvm_fatal(`gfn, "Test ended before the I$ corruption check completed")
+        end
+      join_any
+      disable fork;
+    end join
   endtask
 
 endclass
@@ -851,6 +890,8 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
   bit [ibex_mem_intf_pkg::DATA_WIDTH-1:0] mip;
   bit [ibex_mem_intf_pkg::DATA_WIDTH-1:0] mie;
   bit                                           in_nested_trap;
+  // The interrupt being handled is an NMI, which uses the Smrnmi CSRs and returns with MNRET
+  bit                                           handling_nmi;
 
   virtual task send_stimulus();
     fork
@@ -953,34 +994,42 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
     check_next_core_status(HANDLING_IRQ, "Core did not jump to vectored interrupt handler", 7500);
     check_priv_mode(PRIV_LVL_M);
     operating_mode = dut_vif.dut_cb.priv_mode;
+    handling_nmi = irq_txn.irq_nm;
+    if (handling_nmi) begin
+      bit [ibex_mem_intf_pkg::DATA_WIDTH-1:0] mnstatus;
+      // An NMI does not write the regular trap CSRs. Its handler reports mnstatus and mncause.
+      wait_for_csr_write(CSR_MNSTATUS, 5000);
+      mnstatus = signature_data;
+      `DV_CHECK_EQ_FATAL(mnstatus[CSR_MNSTATUS_MNPP_BIT_HIGH:CSR_MNSTATUS_MNPP_BIT_LOW],
+                         select_mode(), "Incorrect mnstatus.mnpp")
+      `DV_CHECK_EQ_FATAL(mnstatus[CSR_MNSTATUS_NMIE_BIT], 1'b0,
+                         "mnstatus.nmie was not set to 1'b0 after entering handler")
+      wait_for_csr_write(CSR_MNCAUSE, 10000);
+      `DV_CHECK_EQ_FATAL(signature_data, {1'b1, 26'b0, ExcCauseIrqNm.lower_cause},
+                         "mncause is not the external NMI cause")
+      return;
+    end
     // check mstatus
     wait_for_csr_write(CSR_MSTATUS, 5000);
     mstatus = signature_data;
     `DV_CHECK_EQ_FATAL(mstatus[12:11], select_mode(), "Incorrect mstatus.mpp")
     // mstatus.MPIE must be 1 when trap from M mode otherwise not necessarily be 1
-    // as lower priv modes could trap when mstatus.MPIE is 0, or even nmi interrupt
-    `DV_CHECK_EQ_FATAL(mstatus[7] | ~&mstatus[12:11] | (irq_id == ExcCauseIrqNm.lower_cause), 1'b1,
+    // as lower priv modes could trap when mstatus.MPIE is 0
+    `DV_CHECK_EQ_FATAL(mstatus[7] | ~&mstatus[12:11], 1'b1,
         "mstatus.mpie was not set to 1'b1 after entering handler")
     `DV_CHECK_EQ_FATAL(mstatus[3], 1'b0, "mstatus.mie was not set to 1'b0 after entering handler")
     // check mcause against the interrupt id
     check_mcause(1'b1, irq_id);
-    // Wait for MIE and MIP to be written regardless of what interrupt ibex is dealing with, to
-    // prevent the case where MIP/MIE stays at 0 due to a nonmaskable interrupt, which will falsely
-    // trigger the following call of check_next_core_status()
     wait_for_csr_write(CSR_MIE, 5000);
     mie = signature_data;
     wait_for_csr_write(CSR_MIP, 5000);
     mip = signature_data;
-    // only check mip, and mie if the interrupt is not irq_nm, as Ibex's implementation of MIP and
-    // MIE CSRs do not contain a bit for irq_nm
-    if (!irq_txn.irq_nm) begin
-      // check that the proper bit in MIE is high
-      `DV_CHECK_EQ_FATAL(mie[irq_id], 1'b1,
-          $sformatf("mie[%0d] is not set, but core responded to corresponding interrupt", irq_id))
-      // check that the proper bit in MIP is high
-      `DV_CHECK_EQ_FATAL(mip[irq_id], 1'b1,
-          $sformatf("mip[%0d] is not set, but core responded to corresponding interrupt", irq_id))
-    end
+    // check that the proper bit in MIE is high
+    `DV_CHECK_EQ_FATAL(mie[irq_id], 1'b1,
+        $sformatf("mie[%0d] is not set, but core responded to corresponding interrupt", irq_id))
+    // check that the proper bit in MIP is high
+    `DV_CHECK_EQ_FATAL(mip[irq_id], 1'b1,
+        $sformatf("mip[%0d] is not set, but core responded to corresponding interrupt", irq_id))
   endtask
 
   virtual task send_irq_stimulus_end();
@@ -996,7 +1045,8 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
              irq_txn.irq_timer, 3'b0, irq_txn.irq_software, 3'b0};
       `DV_CHECK_EQ_FATAL(irq, 0, "Interrupt lines have not been dropped")
     end
-    wait_ret("mret", 10000);
+    wait_ret(handling_nmi ? "mnret" : "mret", 10000);
+    handling_nmi = 1'b0;
   endtask
 
   virtual task send_irq_stimulus(bit no_nmi = 1'b0, bit no_fast = 1'b0);
@@ -1089,6 +1139,9 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
         "mret": begin
           wait (dut_vif.dut_cb.mret === 1'b1);
         end
+        "mnret": begin
+          wait (dut_vif.dut_cb.mnret === 1'b1);
+        end
         default: begin
           `uvm_fatal(`gfn, $sformatf("Invalid xRET instruction %0s", ret))
         end
@@ -1099,7 +1152,7 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
 
   // Task that waits for xRET to be asserted within a certain number of cycles
   virtual task wait_ret(string ret, int timeout);
-    cur_run_phase.raise_objection(this);
+    raise_run_objection();
     fork begin : isolation_fork
       fork
         begin
@@ -1114,7 +1167,7 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
       // Will only get here if dret successfully detected within timeout period
       disable fork;
     end join
-    cur_run_phase.drop_objection(this);
+    drop_run_objection();
   endtask
 
   virtual function void check_priv_mode(priv_lvl_e mode);
@@ -1173,7 +1226,7 @@ class core_ibex_directed_test extends core_ibex_debug_intr_basic_test;
           // disable.
           vseq.wait_for_stop();
           disable fork;
-          if (cur_run_phase.get_objection_count(this) > 1) begin
+          if (!run_phase_closing && cur_run_phase.get_objection_count(this) > 1) begin
             cur_run_phase.drop_objection(this);
           end
         end
@@ -1986,6 +2039,19 @@ class core_ibex_mem_error_test extends core_ibex_directed_test;
 
 endclass
 
+// Directed test whose loads see integrity errors, which raise the major bus alert
+class core_ibex_intg_err_nmi_test extends core_ibex_base_test;
+
+  `uvm_component_utils(core_ibex_intg_err_nmi_test)
+  `uvm_component_new
+
+  virtual task send_stimulus();
+    `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b0)
+    super.send_stimulus();
+  endtask
+
+endclass
+
 // U-mode mstatus.tw test class
 class core_ibex_umode_tw_test extends core_ibex_directed_test;
 
@@ -2187,6 +2253,86 @@ class core_ibex_debug_halt_once_test extends core_ibex_base_test;
         vseq.start_debug_single_seq();
       end
     join_none
+  endtask
+
+endclass
+
+// Bench for the directed resumable NMI tests. Raises the NMI each time the program sleeps in WFI
+// and drops it once the NMI is taken. With +enable_debug_seq=1 it first sends one halt request,
+// when the program reports INITIALIZED. With +expect_intg_err=1 the program causes integrity
+// errors, so alerts are expected.
+//
+// The program reports mnepc and mnval on each NMI entry and mepc and mtval on each exception
+// entry. The crash dump must show the values of the trap taken last.
+class core_ibex_nmi_directed_test extends core_ibex_base_test;
+
+  `uvm_component_utils(core_ibex_nmi_directed_test)
+  `uvm_component_new
+
+  virtual task send_stimulus();
+    bit expect_intg_err;
+
+    `DV_CHECK_FATAL(cfg.enable_irq_nmi_seq, "Needs +enable_irq_nmi_seq=1")
+    void'($value$plusargs("expect_intg_err=%0d", expect_intg_err));
+    if (expect_intg_err) begin
+      `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b0)
+    end
+
+    fork
+      super.send_stimulus();
+      begin
+        if (cfg.enable_debug_seq) begin
+          check_next_core_status(INITIALIZED, "Program did not report INITIALIZED", 10000);
+          // No extra hold: the request still waits for debug mode and RVFI, then drops before DRET
+          vseq.debug_seq_single_h.drop_delay = 0;
+          vseq.start_debug_single_seq();
+        end
+        fork
+          drive_nmi();
+          check_crash_dump();
+        join
+      end
+    join_none
+  endtask
+
+  virtual task drive_nmi();
+    forever begin
+      wait (dut_vif.dut_cb.wfi === 1'b1);
+      wait (dut_vif.dut_cb.core_sleep === 1'b1);
+      // No delay: raise the NMI as soon as the core sleeps
+      vseq.irq_raise_nmi_seq_h.max_delay = 0;
+      vseq.start_nmi_raise_seq();
+      // The NMI can stay pending for a while, e.g. while mnstatus.NMIE is clear. Only drop it
+      // after the clock edge that takes it.
+      do begin
+        @(dut_vif.dut_cb);
+      end while (!(dut_vif.dut_cb.csr_save_cause === 1'b1 &&
+                   (dut_vif.dut_cb.exc_cause.irq_int ||
+                    dut_vif.dut_cb.exc_cause == ExcCauseIrqNm)));
+      vseq.start_irq_drop_seq();
+    end
+  endtask
+
+  virtual task check_crash_dump();
+    bit [11:0] csr_addr;
+    forever begin
+      wait_for_mem_txn(cfg.signature_addr, WRITE_CSR);
+      csr_addr       = signature_data_q.pop_front();
+      signature_data = signature_data_q.pop_front();
+      case (csr_addr)
+        CSR_MNEPC, CSR_MEPC: begin
+          `DV_CHECK_EQ_FATAL(dut_vif.crash_dump.exception_pc, signature_data,
+                             $sformatf("Crash dump exception_pc is not CSR 0x%0x", csr_addr))
+        end
+        CSR_MNVAL, CSR_MTVAL: begin
+          `DV_CHECK_EQ_FATAL(dut_vif.crash_dump.exception_addr, signature_data,
+                             $sformatf("Crash dump exception_addr is not CSR 0x%0x", csr_addr))
+        end
+        default: begin
+          `uvm_fatal(`gfn, $sformatf("Program reported unexpected CSR 0x%0x", csr_addr))
+        end
+      endcase
+    end
   endtask
 
 endclass

@@ -35,3 +35,15 @@
 #define MSECCFG_MML 0x1
 #define MSECCFG_MMWP 0x2
 #define MSECCFG_RLB 0x4
+
+// Smrnmi CSRs and MNRET, given by address and encoding as the assembler does
+// not know them yet
+#define CSR_MNSCRATCH 0x740
+#define CSR_MNEPC 0x741
+#define CSR_MNCAUSE 0x742
+#define CSR_MNSTATUS 0x744
+#define MNSTATUS_NMIE 0x8
+#define MNSTATUS_MNPP 0x1800
+#define MNRET .4byte 0x70200073
+// Ibex custom CSR with the fault address of the internal NMI
+#define CSR_MNVAL 0xfc0

@@ -96,7 +96,8 @@ class ibex_mem_intf_response_seq extends uvm_sequence #(ibex_mem_intf_seq_item);
       req = ibex_mem_intf_seq_item::type_id::create("req");
       error_synch = 1'b0;
       if (suppress_error_on_exc &&
-            (ibex_dut_vif.dut_cb.sync_exc_seen || ibex_dut_vif.dut_cb.irq_exc_seen)) begin
+            (ibex_dut_vif.dut_cb.sync_exc_seen || ibex_dut_vif.dut_cb.irq_exc_seen ||
+             ibex_dut_vif.dut_cb.nmi_seen)) begin
         enable_error = 1'b0;
         enable_intg_error = 1'b0;
       end

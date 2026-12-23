@@ -85,6 +85,17 @@ module core_ibex_tb_top;
   // Ibex Inputs
   parameter int unsigned BootAddr         = 32'h`BOOT_ADDR; // ResetVec = BootAddr/256b + 0x80
 
+  // +cheriot_enable=1 runs the core in CHERIoT mode from reset (CHERIoT builds only)
+  ibex_pkg::ibex_mubi_t cheriot_enable;
+  initial begin
+    int unsigned enable = 0;
+    void'($value$plusargs("cheriot_enable=%d", enable));
+    if (enable && BaseIsa != ibex_pkg::BaseIsaRV32IorCHERIoT) begin
+      `uvm_fatal("core_ibex_tb_top", "+cheriot_enable=1 needs BaseIsa = BaseIsaRV32IorCHERIoT")
+    end
+    cheriot_enable = enable ? ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
+  end
+
   // Scrambling interface instantiation
   logic [ibex_pkg::SCRAMBLE_KEY_W-1:0]   scramble_key;
   logic [ibex_pkg::SCRAMBLE_NONCE_W-1:0] scramble_nonce;
@@ -187,9 +198,9 @@ module core_ibex_tb_top;
     .crash_dump_o              (                           ),
     .double_fault_seen_o       (dut_if.double_fault_seen   ),
 
-    .cheriot_enable_i          (ibex_pkg::IbexMuBiOff      ),
-    .cheriot_enable_shadow_i   (ibex_pkg::IbexMuBiOff      ),
-    .cheriot_enable_cmp_i      (ibex_pkg::IbexMuBiOff      ),
+    .cheriot_enable_i          (cheriot_enable             ),
+    .cheriot_enable_shadow_i   (cheriot_enable             ),
+    .cheriot_enable_cmp_i      (cheriot_enable             ),
 
     .fetch_enable_i            (dut_if.fetch_enable        ),
     .mcounteren_writable_i     (dut_if.mcounteren_writable ),
@@ -231,6 +242,18 @@ module core_ibex_tb_top;
     `define IBEX_LOCKSTEP_PATH core_ibex_tb_top.dut.u_ibex_top.gen_lockstep.u_ibex_lockstep
     `DV_ASSERT_CTRL("tb_no_spurious_response",
       `IBEX_LOCKSTEP_PATH.u_shadow_core.NoMemResponseWithoutPendingAccess)
+  end
+
+  if (SecureIbex) begin : g_data_intg_nmi_assert
+    prim_secded_pkg::secded_inv_39_32_t data_rdata_dec;
+
+    assign data_rdata_dec =
+      prim_secded_pkg::prim_secded_inv_39_32_dec({data_mem_vif.rintg, data_mem_vif.rdata});
+
+    // A data response with bad integrity sets the internal NMI pending in every mode. Only taking
+    // the NMI clears it.
+    `ASSERT(DataIntgErrRaisesNmi, data_mem_vif.rvalid && |data_rdata_dec.err |=>
+      dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.irq_nm_int, clk, !rst_n)
   end
 
   if (BaseIsa == ibex_pkg::BaseIsaRV32IorCHERIoT) begin : g_trvk_assert_ctrl
@@ -287,6 +310,7 @@ module core_ibex_tb_top;
   assign rvfi_if.ext_post_mip         = dut.rvfi_ext_post_mip;
   assign rvfi_if.ext_nmi              = dut.rvfi_ext_nmi;
   assign rvfi_if.ext_nmi_int          = dut.rvfi_ext_nmi_int;
+  assign rvfi_if.ext_nmip             = dut.rvfi_ext_nmip;
   assign rvfi_if.ext_debug_req        = dut.rvfi_ext_debug_req;
   assign rvfi_if.ext_rf_wr_suppress   = dut.rvfi_ext_rf_wr_suppress;
   assign rvfi_if.ext_mcycle           = dut.rvfi_ext_mcycle;
@@ -304,6 +328,7 @@ module core_ibex_tb_top;
       = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.illegal_insn_d;
   assign dut_if.dret             = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.dret_insn;
   assign dut_if.mret             = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.mret_insn;
+  assign dut_if.mnret            = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.mnret_insn;
   assign dut_if.reset            = ~rst_n;
   assign dut_if.ic_tag_req       = dut.u_ibex_top.ic_tag_req;
   assign dut_if.ic_tag_write     = dut.u_ibex_top.ic_tag_write;
@@ -322,8 +347,10 @@ module core_ibex_tb_top;
   assign dut_if.sync_exc_seen    =
       dut.u_ibex_top.u_ibex_core.cs_registers_i.cpuctrlsts_part_q.sync_exc_seen;
   assign dut_if.csr_save_cause   = dut.u_ibex_top.u_ibex_core.csr_save_cause;
+  assign dut_if.csr_save_nmi     = dut.u_ibex_top.u_ibex_core.csr_save_nmi;
   assign dut_if.exc_cause        = dut.u_ibex_top.u_ibex_core.exc_cause;
   assign dut_if.wb_exception     = dut.u_ibex_top.u_ibex_core.id_stage_i.wb_exception;
+  assign dut_if.crash_dump       = dut.u_ibex_top.crash_dump_o;
   // Instruction monitor connections
   assign instr_monitor_if.reset        = ~rst_n;
   assign instr_monitor_if.valid_id     = dut.u_ibex_top.u_ibex_core.id_stage_i.instr_valid_i;

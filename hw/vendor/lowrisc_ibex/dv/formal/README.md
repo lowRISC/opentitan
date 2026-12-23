@@ -177,6 +177,8 @@ That said it might be more convenient to check a lower level property.
 2. Bus errors are assumed not to occur.
    They are not specified, though the bigger issue is that they would be hard to prove correctness of.
 3. There are no NMIs or fast IRQs, since there are not specified.
+   The Sail model has no Smrnmi yet, so the Smrnmi CSRs are not checked, `mnret` is assumed not to be executed and `mstatus.MPRV` is assumed not to be set while `mnstatus.NMIE` is clear.
+   Interrupts are only taken once the program has set `mnstatus.NMIE`.
 4. We forbid attempting to enter debug mode, as this is also not specified.
 5. We assume `ResetAll` and no clock gating.
    Both of these could be fixed with probably fairly little effort.

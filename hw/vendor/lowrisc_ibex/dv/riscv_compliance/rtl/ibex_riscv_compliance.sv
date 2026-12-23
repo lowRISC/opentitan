@@ -2,6 +2,27 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+// Enum parameters are passed by FuseSoC as defines, see ibex_simple_system.sv.
+`ifndef BaseIsa
+  `define BaseIsa ibex_pkg::BaseIsaRV32I
+`endif
+
+`ifndef RV32M
+  `define RV32M ibex_pkg::RV32MFast
+`endif
+
+`ifndef RV32B
+  `define RV32B ibex_pkg::RV32BNone
+`endif
+
+`ifndef RV32ZC
+  `define RV32ZC ibex_pkg::RV32Zca
+`endif
+
+`ifndef RegFile
+  `define RegFile ibex_pkg::RegFileFF
+`endif
+
 /**
  * Ibex simulation to run the RISC-V compliance test on
  *
@@ -15,17 +36,17 @@ module ibex_riscv_compliance (
   input IO_RST_N
 );
 
-  parameter ibex_pkg::base_isa_e BaseIsa  = ibex_pkg::BaseIsaRV32IorCHERIoT;
+  parameter ibex_pkg::base_isa_e BaseIsa  = `BaseIsa;
   parameter bit          PMPEnable        = 1'b0;
   parameter int unsigned PMPGranularity   = 0;
   parameter int unsigned PMPNumRegions    = 4;
   parameter int unsigned MHPMCounterNum   = 0;
   parameter int unsigned MHPMCounterWidth = 40;
   parameter bit RV32E                     = 1'b0;
-  parameter ibex_pkg::rv32m_e RV32M       = ibex_pkg::RV32MFast;
-  parameter ibex_pkg::rv32b_e RV32B       = ibex_pkg::RV32BNone;
-  parameter ibex_pkg::rv32zc_e RV32ZC     = ibex_pkg::RV32Zca;
-  parameter ibex_pkg::regfile_e RegFile   = ibex_pkg::RegFileFF;
+  parameter ibex_pkg::rv32m_e RV32M       = `RV32M;
+  parameter ibex_pkg::rv32b_e RV32B       = `RV32B;
+  parameter ibex_pkg::rv32zc_e RV32ZC     = `RV32ZC;
+  parameter ibex_pkg::regfile_e RegFile   = `RegFile;
   parameter bit BranchTargetALU           = 1'b0;
   parameter bit WritebackStage            = 1'b0;
   parameter bit ICache                    = 1'b0;

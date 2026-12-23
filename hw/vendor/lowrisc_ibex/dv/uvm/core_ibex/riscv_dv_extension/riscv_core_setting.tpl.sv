@@ -131,6 +131,11 @@ const privileged_reg_t implemented_csr[] = {
     MTVAL,            // Machine bad address or instruction
     MIE,              // Machine interrupt enable
     MIP,              // Machine interrupt pending
+    MNSCRATCH,        // Resumable NMI scratch register
+    MNEPC,            // Resumable NMI program counter
+    MNCAUSE,          // Resumable NMI cause
+    MNSTATUS,         // Resumable NMI status
+    MNVAL,            // Fault address of the internal NMI (Ibex Specific)
     CPUCTRLSTS,       // CPU Control and Status (Ibex Specific)
     SECURESEED,       // Secure Seed (Ibex Specific)
     MCYCLE,           // Machine cycle counter (lower 32 bits)

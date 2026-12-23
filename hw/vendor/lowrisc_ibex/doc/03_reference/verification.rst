@@ -109,7 +109,7 @@ In order to run the co-simulation flow, you'll need:
   lowRISC maintains a `lowRISC-specific Spike fork <LRSpike_>`_, needed to model:
   + Cosimulation (needed for verification)
   + Some custom CSRs
-  + Custom NMI behavior
+  + Ibex-specific NMI behavior (handler address, cause values, ``mnval``)
 
   Ibex verification should work with the Spike version that named ``ibex_cosim``.
 

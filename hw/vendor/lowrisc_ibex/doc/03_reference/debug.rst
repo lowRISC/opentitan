@@ -54,6 +54,9 @@ See :ref:`csr-tselect`, :ref:`csr-tdata1` and :ref:`csr-tdata2` for details.
 All those registers are accessible from Debug Mode only.
 If software tries to access them without the core being in Debug Mode, an illegal instruction exception is triggered.
 
+In Debug Mode and during a single step no interrupt is taken, including the NMI (see :ref:`exceptions-interrupts`).
+``dcsr``.stepie is tied to 0 and ``dcsr``.nmip shows a pending NMI.
+
 .. _debug-cheriot:
 
 Debug Mode in CHERIoT
