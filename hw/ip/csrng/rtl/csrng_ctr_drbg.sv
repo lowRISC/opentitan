@@ -292,7 +292,9 @@ module csrng_ctr_drbg import csrng_pkg::*; (
 
     unique case (state_q)
       Idle: begin
-        if (enable_i && cmd_req_i) begin
+        // Wait for block_encrypt to be ready, such that a stray response does not interfere with
+        // the next command.
+        if (enable_i && cmd_req_i && block_encrypt_req_rdy_i) begin
           unique case (core_data.cmd)
             UNI: begin
               // No further action needed, write to state db and flag response valid
@@ -425,19 +427,10 @@ module csrng_ctr_drbg import csrng_pkg::*; (
     endcase
 
     // Avoid wrapping every state body in an `if (enable_i)` by collectively handling !enable_i
-    // here, at least for most states.
-    if (!enable_i && (state_q == RspWait)) begin
-      // We have to handle this edge case, where there is an outstanding response from block_encrypt
-      // while CSRNG gets disabled. Wait until the response arrives; otherwise, it can arrive at a
-      // somewhat random time during other states and might corrupt or deadlock the control flow
-      if (block_encrypt_rsp_vld_i) begin
-        state_d = Idle;
-      end
-    end else if (!(state_q inside {Idle, Error}) && (state_d != Error)) begin
-      // Be careful to not enable error-state escape by accident (checked by assertions).
-      if (!enable_i) begin
-        state_d = Idle;
-      end
+    // here, at least for most states. Be careful to not enable error-state escape by accident
+    // (checked by assertions).
+    if (!enable_i && !(state_q inside {Idle, Error}) && (state_d != Error)) begin
+      state_d = Idle;
     end
   end
 
