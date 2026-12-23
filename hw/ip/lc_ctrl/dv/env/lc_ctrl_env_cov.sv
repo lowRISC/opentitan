@@ -43,6 +43,24 @@ class lc_ctrl_env_cov extends cip_base_env_cov #(
     }
   endgroup : volatile_raw_unlock_cg
 
+  // The values of lc_hw_debug_en_o and lc_hw_debug_clr_o, and the changes between them. A change
+  // through reset is covered as the step into reset, since both outputs are Off there.
+  //
+  // This must be sampled on every clock, including in reset, for the transition bins to work.
+  covergroup lc_hw_debug_cg with function sample(logic rst_n, lc_tx_t en, lc_tx_t clr);
+    en_clr_cp: coverpoint {rst_n, en, clr} {
+      bins both_off     = {{1'b1, Off, Off}};
+      bins en_on        = {{1'b1, On,  Off}};
+      bins clr_on       = {{1'b1, Off, On}};
+
+      bins off_to_en    = ({1'b1, Off, Off} => {1'b1, On,  Off});
+      bins off_to_clr   = ({1'b1, Off, Off} => {1'b1, Off, On});
+      bins en_to_clr    = ({1'b1, On,  Off} => {1'b1, Off, On});
+      bins en_to_reset  = ({1'b1, On,  Off} => {1'b0, Off, Off});
+      bins clr_to_reset = ({1'b1, Off, On}  => {1'b0, Off, Off});
+    }
+  endgroup : lc_hw_debug_cg
+
   // Error injections
   covergroup err_inj_cg;
 
@@ -119,6 +137,7 @@ class lc_ctrl_env_cov extends cip_base_env_cov #(
     super.new(name, parent);
     err_inj_cg = new();
     volatile_raw_unlock_cg = new();
+    lc_hw_debug_cg = new();
   endfunction : new
 
   virtual function void sample_cov();

@@ -56,6 +56,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     super.run_phase(phase);
     fork
       check_lc_output();
+      sample_hw_debug_cov();
       process_otp_prog_rsp();
       if (cfg.jtag_riscv_map != null) process_jtag_riscv();
     join_none
@@ -128,6 +129,18 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
         // OTP program error expected
         set_exp_alert(.alert_name("fatal_prog_error"), .is_fatal(1),
                       .max_delay(cfg.alert_max_delay));
+      end
+    end
+  endtask
+
+  // Sample lc_hw_debug_cg on every clock, including in reset.
+  local task sample_hw_debug_cov();
+    forever begin
+      @(posedge cfg.clk_rst_vif.clk);
+      if (cfg.en_cov) begin
+        cov.lc_hw_debug_cg.sample(cfg.clk_rst_vif.rst_n,
+                                  cfg.lc_ctrl_vif.lc_hw_debug_en_o,
+                                  cfg.lc_ctrl_vif.lc_hw_debug_clr_o);
       end
     end
   endtask
