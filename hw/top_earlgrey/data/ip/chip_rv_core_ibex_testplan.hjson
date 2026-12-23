@@ -289,6 +289,26 @@
      bazel: []
     }
     {
+      name: chip_sw_cheriot_switch_error
+      desc: '''Verify that an invalid CHERIoT mode selection disables Ibex
+            (CHERIOT_ENABLE.CTRL.MUBI).
+
+            - Write an invalid pair to CHERIOT_ENA and CHERIOT_ENA_BAR: a valid CHERIOT_ENA
+              without its complement in CHERIOT_ENA_BAR, or an invalid CHERIOT_ENA. Then write
+              MuBi4True to CHERIOT_LOCK.
+            - Check that the `fatal_hw_err` alert of rv_core_ibex and the `fatal_fault` alert of
+              cheriot_mem_sys fire.
+            - Read ERR_STATUS over the system bus access of the debug module and check that
+              FATAL_CORE_ERR is set.
+            - Check that Ibex stops: the software reports a failure if it gets past a short loop
+              after the lock.
+            '''
+      stage: V2S
+      si_stage: NA
+      tests: ["chip_sw_cheriot_switch_error"]
+      bazel: []
+    }
+    {
       name: chip_sw_rv_core_ibex_mcounteren_writable
       desc: '''Verifies that the mcounteren_writable register is lockable.
             '''

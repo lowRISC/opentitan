@@ -2079,6 +2079,14 @@
       run_opts: ["+disable_assert_final_checks"]
     }
     {
+      name: chip_sw_cheriot_switch_error
+      uvm_test_seq: chip_sw_cheriot_switch_error_vseq
+      sw_images: ["//sw/device/tests:rv_core_ibex_cheriot_switch_error_test:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      // The fatal alerts keep firing until reset, so do not wait for them to settle.
+      run_opts: ["+bypass_alert_ready_to_end_check=1"]
+    }
+    {
       name: chip_sw_rv_core_ibex_icache_invalidate
       uvm_test_seq: chip_sw_rv_core_ibex_icache_invalidate_vseq
       sw_images: ["//sw/device/tests:rv_core_ibex_icache_invalidate_test:1:new_rules"]
