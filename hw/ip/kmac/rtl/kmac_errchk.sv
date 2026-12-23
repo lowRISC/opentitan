@@ -132,14 +132,14 @@ module kmac_errchk
   //
   localparam int StateWidth = 7;
   typedef enum logic [StateWidth-1:0] {
-    StIdle = 7'b0111010,
-    StStateWrite = 7'b1110001,
-    StMsgFeed = 7'b0111101,
-    StProcessing = 7'b1011011,
-    StAbsorbed = 7'b1110110,
-    StStopped = 7'b0000111,
-    StSqueezing = 7'b1101000,
-    StTerminalError = 7'b1001110
+    StErrChkIdle = 7'b0111010,
+    StErrChkStateWrite = 7'b1110001,
+    StErrChkMsgFeed = 7'b0111101,
+    StErrChkProcessing = 7'b1011011,
+    StErrChkAbsorbed = 7'b1110110,
+    StErrChkStopped = 7'b0000111,
+    StErrChkSqueezing = 7'b1101000,
+    StErrChkTerminalError = 7'b1001110
   } st_e;
   st_e st, st_d;
 
@@ -200,14 +200,14 @@ module kmac_errchk
     sparse_fsm_error_o = 1'b 0;
 
     unique case (st)
-      StIdle: begin
+      StErrChkIdle: begin
         // Allow Start and StateWrite command only
         if (!(sw_cmd_i inside {CmdNone, CmdStart, CmdStateWrite})) begin
           err_swsequence = 1'b 1;
         end
       end
 
-      StStateWrite: begin
+      StErrChkStateWrite: begin
         // Allow Continue to resume the restored context, and Done to release
         // the block again without resuming.
         if (!(sw_cmd_i inside {CmdNone, CmdContinue, CmdDone})) begin
@@ -215,40 +215,40 @@ module kmac_errchk
         end
       end
 
-      StMsgFeed: begin
+      StErrChkMsgFeed: begin
         // Allow Process and Stop only
         if (!(sw_cmd_i inside {CmdNone, CmdProcess, CmdStop})) begin
           err_swsequence = 1'b 1;
         end
       end
 
-      StProcessing: begin
+      StErrChkProcessing: begin
         if (sw_cmd_i != CmdNone) begin
           err_swsequence = 1'b 1;
         end
       end
 
-      StAbsorbed: begin
+      StErrChkAbsorbed: begin
         // Allow ManualRun and Done
         if (!(sw_cmd_i inside {CmdNone, CmdManualRun, CmdDone})) begin
           err_swsequence = 1'b 1;
         end
       end
 
-      StStopped: begin
+      StErrChkStopped: begin
         // Allow Done only
         if (!(sw_cmd_i inside {CmdNone, CmdDone})) begin
           err_swsequence = 1'b 1;
         end
       end
 
-      StSqueezing: begin
+      StErrChkSqueezing: begin
         if (sw_cmd_i != CmdNone) begin
           err_swsequence = 1'b 1;
         end
       end
 
-      StTerminalError: begin
+      StErrChkTerminalError: begin
         err_swsequence = 1'b 0;
         sparse_fsm_error_o = 1'b 1;
       end
@@ -280,7 +280,7 @@ module kmac_errchk
   always_comb begin : check_modestrength
     err_modestrength = 1'b 0;
 
-    if (st == StIdle && st_d == StMsgFeed) begin
+    if (st == StErrChkIdle && st_d == StErrChkMsgFeed) begin
       // When moving to the next stage, checks the config
       if (!((cfg_mode_i == Sha3 &&
              cfg_strength_i inside {L224, L256, L384, L512}) ||
@@ -296,7 +296,7 @@ module kmac_errchk
   always_comb begin : check_prefix
     err_prefix = 1'b 0;
 
-    if (st == StIdle && st_d == StMsgFeed && kmac_en_i) begin
+    if (st == StErrChkIdle && st_d == StErrChkMsgFeed && kmac_en_i) begin
       if (cfg_prefix_6B_i != EncodedStringKMAC) begin
         err_prefix = 1'b 1;
       end
@@ -306,7 +306,7 @@ module kmac_errchk
   always_comb begin : check_entropy_ready
     err_entropy_ready = 1'b 0;
 
-    if (st inside {StIdle, StStateWrite} && st_d == StMsgFeed && kmac_en_i) begin
+    if (st inside {StErrChkIdle, StErrChkStateWrite} && st_d == StErrChkMsgFeed && kmac_en_i) begin
       if (!entropy_ready_i) begin
         err_entropy_ready = 1'b 1;
       end
@@ -315,14 +315,14 @@ module kmac_errchk
 
   always_comb begin : recode_st
     unique case (st)
-      StIdle       : stL = StIdleL;
-      StStateWrite : stL = StStateWriteL;
-      StMsgFeed    : stL = StMsgFeedL;
-      StProcessing : stL = StProcessingL;
-      StAbsorbed   : stL = StAbsorbedL;
-      StStopped    : stL = StStoppedL;
-      StSqueezing  : stL = StSqueezingL;
-      default      : stL = StErrorL;
+      StErrChkIdle       : stL = StIdleL;
+      StErrChkStateWrite : stL = StStateWriteL;
+      StErrChkMsgFeed    : stL = StMsgFeedL;
+      StErrChkProcessing : stL = StProcessingL;
+      StErrChkAbsorbed   : stL = StAbsorbedL;
+      StErrChkStopped    : stL = StStoppedL;
+      StErrChkSqueezing  : stL = StSqueezingL;
+      default            : stL = StErrorL;
     endcase
   end : recode_st
 
@@ -412,7 +412,7 @@ module kmac_errchk
   ///////////////////
   st_e st_gated_d;
 
-  `PRIM_FLOP_SPARSE_FSM(u_state_regs, st_gated_d, st, st_e, StIdle)
+  `PRIM_FLOP_SPARSE_FSM(u_state_regs, st_gated_d, st, st_e, StErrChkIdle)
 
   // ICEBOX(#14631): Move block_swcmd to PRIM_FLOP_SPARSE_FSM()
   //
@@ -426,73 +426,73 @@ module kmac_errchk
     st_d = st;
 
     unique case (st)
-      StIdle: begin
+      StErrChkIdle: begin
         if (!app_active_i && sw_cmd_i == CmdStart) begin
           // Proceed to the next state only when the SW issues the Start
           // command in a valid period.
-          st_d = StMsgFeed;
+          st_d = StErrChkMsgFeed;
         end else if (!app_active_i && sw_cmd_i == CmdStateWrite) begin
           // SW claims the block to write a saved Keccak state back.
-          st_d = StStateWrite;
+          st_d = StErrChkStateWrite;
         end
       end
 
-      StStateWrite: begin
+      StErrChkStateWrite: begin
         if (app_active_i) begin
           // An app won the arbitration in KMAC_APP in the same cycle the StateWrite command
           // arrived there. KMAC_APP dropped the command and reported an error, so return to Idle.
-          st_d = StIdle;
+          st_d = StErrChkIdle;
         end else if (sw_cmd_i == CmdContinue) begin
           // The context is restored, resume absorbing the message.
-          st_d = StMsgFeed;
+          st_d = StErrChkMsgFeed;
         end else if (sw_cmd_i == CmdDone) begin
           // SW gives the block back without resuming a context.
-          st_d = StIdle;
+          st_d = StErrChkIdle;
         end
       end
 
-      StMsgFeed: begin
+      StErrChkMsgFeed: begin
         if (sw_cmd_i inside {CmdProcess, CmdStop}) begin
-          st_d = StProcessing;
+          st_d = StErrChkProcessing;
         end
       end
 
-      StProcessing: begin
+      StErrChkProcessing: begin
         if (prim_mubi_pkg::mubi4_test_true_strict(sha3_absorbed_i)) begin
-          st_d = StAbsorbed;
+          st_d = StErrChkAbsorbed;
         end else if (prim_mubi_pkg::mubi4_test_true_strict(sha3_stopped_i)) begin
-          st_d = StStopped;
+          st_d = StErrChkStopped;
         end
       end
 
-      StAbsorbed: begin
+      StErrChkAbsorbed: begin
         if (sw_cmd_i == CmdManualRun) begin
-          st_d = StSqueezing;
+          st_d = StErrChkSqueezing;
         end else if (sw_cmd_i == CmdDone) begin
-          st_d = StIdle;
+          st_d = StErrChkIdle;
         end
       end
 
-      StStopped: begin
+      StErrChkStopped: begin
         if (sw_cmd_i == CmdDone) begin
-          st_d = StIdle;
+          st_d = StErrChkIdle;
         end
       end
 
-      StSqueezing: begin
+      StErrChkSqueezing: begin
         if (keccak_done_i) begin
-          st_d = StAbsorbed;
+          st_d = StErrChkAbsorbed;
         end
       end
 
-      StTerminalError: begin
+      StErrChkTerminalError: begin
         // this state is terminal
         st_d = st;
       end
 
       default: begin
         // this state is terminal
-        st_d = StTerminalError;
+        st_d = StErrChkTerminalError;
       end
     endcase
 
@@ -500,12 +500,12 @@ module kmac_errchk
     // Unconditionally jump into the terminal error state
     // if the life cycle controller triggers an escalation.
     if (lc_ctrl_pkg::lc_tx_test_true_loose(lc_escalate_en_i)) begin
-      st_d = StTerminalError;
+      st_d = StErrChkTerminalError;
     end
 
-    if (st_d != StTerminalError &&
+    if (st_d != StErrChkTerminalError &&
         prim_mubi_pkg::mubi4_test_true_strict(clear_after_error_i)) begin
-      st_d = StIdle;
+      st_d = StErrChkIdle;
     end
   end : next_state
   `ASSERT_KNOWN(StKnown_A, st)

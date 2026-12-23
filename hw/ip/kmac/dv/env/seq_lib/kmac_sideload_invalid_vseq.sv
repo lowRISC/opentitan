@@ -58,7 +58,7 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
       target_state inside {kmac_pkg::StAppCfg, kmac_pkg::StAppMsg, kmac_pkg::StAppOutLen,
                            kmac_pkg::StAppProcess, kmac_pkg::StAppWait};
     } else {
-      target_state inside {kmac_pkg::StSw};
+      target_state inside {kmac_pkg::StAppSw};
     }
   }
 
@@ -106,7 +106,7 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
     // Monitor the KMAC app FSM state. When the target state is reached & the sideload
     // key is valid, invalidate the key. Abort if the send_kmac_req signals with the
     // kmac_done flag that the operation already is finished.
-    bit [9:0] curr_state = kmac_pkg::StIdle;
+    bit [9:0] curr_state = kmac_pkg::StAppIdle;
     bit invalidate_key = 0;
     `DV_SPINWAIT_EXIT(
       begin

@@ -350,7 +350,7 @@ module kmac_app
       sha3_mode_d       = app_ses_cfg_pending.mode == AppSHA3  ? sha3_pkg::Sha3  :
                           app_ses_cfg_pending.mode == AppShake ? sha3_pkg::Shake : sha3_pkg::CShake;
       keccak_strength_d = app_ses_cfg_pending.kstrength;
-    end else if (st inside {StIdle, StStateWrite}) begin
+    end else if (st inside {StAppIdle, StAppStateWrite}) begin
       // In idle/write always propagate the latest CSR values as there is no latch trigger when SW
       // starts a hashing operation.
       app_ses_cfg_d     = AppSesCfgDefault;
@@ -470,7 +470,7 @@ module kmac_app
 
   always_comb begin
     for (int unsigned i = 0; i < NumAppIntf; i++) begin
-      if (i == app_id) begin
+      if (i == unsigned'(int'(app_id))) begin
         app_o[i] = app_rsp;
       end else begin
         app_o[i] = APP_RSP_DEFAULT;
@@ -516,7 +516,7 @@ module kmac_app
   logic err_processed_d, err_processed_q;
 
   // State register
-  `PRIM_FLOP_SPARSE_FSM(u_state_regs, st_d, st, st_e, StIdle)
+  `PRIM_FLOP_SPARSE_FSM(u_state_regs, st_d, st, st_e, StAppIdle)
 
   // Next State & output logic
   // SEC_CM: FSM.SPARSE
@@ -567,7 +567,7 @@ module kmac_app
     disable_entropy_fast_process = 1'b0;
 
     unique case (st)
-      StIdle: begin
+      StAppIdle: begin
         clear_app_trackers = 1'b1;
 
         if (arb_valid) begin
@@ -576,11 +576,11 @@ module kmac_app
           set_appid = 1'b1;
         end else if (sw_cmd_i == CmdStart) begin
           // Software initiates the sequence from scratch.
-          st_d = StSw;
+          st_d = StAppSw;
           cmd_o = CmdStart;
         end else if (sw_cmd_i == CmdStateWrite) begin
           // Software claims the block to restore a previously saved context.
-          st_d          = StStateWrite;
+          st_d          = StAppStateWrite;
           state_clear_o = prim_mubi_pkg::MuBi4True;
         end
       end
@@ -592,7 +592,7 @@ module kmac_app
           // invalid. In this error case we still go to the "message absorb" phase but no data is
           // forwarded to the actual SHA3 core. This simplifies the error handling on the
           // application side.
-          st_d                       = StErrorAwaitMsg;
+          st_d                       = StAppErrorAwaitMsg;
           service_rejected_error_set = 1'b1;
         end else begin
           // The configuration is valid and also latched. We can now send the start command and
@@ -642,7 +642,7 @@ module kmac_app
           end
         end else begin
           // If KMAC is disabled, this state should never be reached.
-          st_d = StTerminalError;
+          st_d = StAppTerminalError;
           sparse_fsm_error_o = 1'b 1;
         end
       end
@@ -697,7 +697,7 @@ module kmac_app
       StAppFinish: begin
         if (app_cfg.if_type == AppStatic) begin
           // Immediately end the session for static interfaces.
-          st_d      = StIdle;
+          st_d      = StAppIdle;
           cmd_o     = CmdDone;
           clr_appid = 1'b1;
         end else begin
@@ -711,7 +711,7 @@ module kmac_app
 
             // Once the finish response is handshaked the session can be terminated.
             if (app_finish_rsp_valid && app_req.rsp_ready) begin
-              st_d      = StIdle;
+              st_d      = StAppIdle;
               cmd_o     = CmdDone;
               clr_appid = 1'b1;
             end
@@ -719,41 +719,41 @@ module kmac_app
         end
       end
 
-      StStateWrite: begin
+      StAppStateWrite: begin
         // SW has claimed the interface to restore the state. Any app interface cannot claim the
         // KMAC HWIP anymore.
         state_write_allowed = 1'b 1;
 
         if (sw_cmd_i == CmdContinue) begin
-          st_d  = StSw;
+          st_d  = StAppSw;
           cmd_o = CmdContinue;
         end else if (sw_cmd_i == CmdDone) begin
           // The Done command always clears the Keccak state, also when SW releases the block
           // without restoring a context.
-          st_d          = StIdle;
+          st_d          = StAppIdle;
           state_clear_o = prim_mubi_pkg::MuBi4True;
         end else begin
-          st_d = StStateWrite;
+          st_d = StAppStateWrite;
         end
       end
 
-      StSw: begin
+      StAppSw: begin
         mux_sel = SelSw;
 
         cmd_o = sw_cmd_i;
         absorbed_o = absorbed_i;
 
         if (sw_cmd_i == CmdDone) begin
-          st_d = StIdle;
+          st_d = StAppIdle;
         end else begin
-          st_d = StSw;
+          st_d = StAppSw;
         end
       end
 
-      StErrorKeyNotValid: begin
+      StAppErrorKeyNotValid: begin
         // Signal the error to SW and start the error recovery. This state won't accept any
         // requests, so we cannot miss the last message request.
-        st_d = StErrorAwaitMsg;
+        st_d = StAppErrorAwaitMsg;
 
         // Clear the error as we now start handling it.
         err_key_used_but_invalid_clear = 1'b1;
@@ -764,10 +764,10 @@ module kmac_app
         fsm_err.info = 24'(app_id);
       end
 
-      StErrorAwaitMsg: begin
+      StAppErrorAwaitMsg: begin
         if (err_during_sw_q) begin
           // Only wait for SW to ack the error.
-          st_d = StErrorAwaitSw;
+          st_d = StAppErrorAwaitSw;
         end else begin
           // Track if the last message arrives.
           last_msg_part_received_set = last_req_hs;
@@ -777,7 +777,7 @@ module kmac_app
           // termination request in case we enter this error state after the message has already
           // been received.
           if (last_msg_part_received_q) begin
-            st_d = StErrorNotify;
+            st_d = StAppErrorNotify;
           end else begin
             // Continue to absorb data or a process command on the app interface.
             app_error_req_ready = 1'b1;
@@ -785,26 +785,26 @@ module kmac_app
         end
       end
 
-      StErrorNotify: begin
+      StAppErrorNotify: begin
         // Send error response back to app. Once response is handshaked, wait for termination
         // request. Static interfaces don't wait for a termination request and skip this state.
         app_error_rsp_valid = 1'b1;
 
         if (app_rsp.rsp_valid && app_req.rsp_ready) begin
-          st_d = app_cfg.if_type == AppDynamic ? StErrorAwaitTermination : StErrorFinish;
+          st_d = app_cfg.if_type == AppDynamic ? StAppErrorAwaitTermination : StAppErrorFinish;
         end
       end
 
-      StErrorAwaitTermination: begin
+      StAppErrorAwaitTermination: begin
         // A state entered only for dynamic interfaces. Wait for the app to send a termination
         // request.
         if (app_req.req_valid && app_req.req_last) begin
-          st_d          = StErrorFinish;
+          st_d          = StAppErrorFinish;
           app_req_ready = 1'b1;
         end
       end
 
-      StErrorFinish: begin
+      StAppErrorFinish: begin
         // Send finish response (dynamic) or exit immediately (static).
         // For service-rejected errors, return to idle without SW interaction.
         // For other errors, wait for SW to acknowledge the error.
@@ -817,14 +817,14 @@ module kmac_app
           if (service_rejected_error_q) begin
             clr_appid           = 1'b1;
             clear_after_error_o = prim_mubi_pkg::MuBi4True;
-            st_d                = StIdle;
+            st_d                = StAppIdle;
           end else begin
-            st_d = StErrorAwaitSw;
+            st_d = StAppErrorAwaitSw;
           end
         end
       end
 
-      StErrorAwaitSw: begin
+      StAppErrorAwaitSw: begin
         // Wait for SW to have processed the error.
         if (err_processed_q) begin
           // Flush the message FIFO and let the SHA3 engine compute a digest (which won't be used
@@ -833,7 +833,7 @@ module kmac_app
           // already ongoing or has already finished. Note, the process command is not tracked
           // during SW operation to have the same behaviour as the KMAC before the extended app
           // interface was added.
-          st_d = StErrorAwaitAbsorbed;
+          st_d = StAppErrorAwaitAbsorbed;
 
           if (!process_cmd_sent_q) begin
             cmd_o = CmdProcess;
@@ -841,7 +841,7 @@ module kmac_app
         end
       end
 
-      StErrorAwaitAbsorbed: begin
+      StAppErrorAwaitAbsorbed: begin
         // Wait until the hashing engine has finished computing the garbage digest. Use the
         // squeezing_i signal to cover the case when the engine finishes before we wait for it.
 
@@ -850,7 +850,7 @@ module kmac_app
           clr_appid           = 1'b1;
           clear_after_error_o = prim_mubi_pkg::MuBi4True;
           cmd_o               = CmdDone;
-          st_d                = StIdle;
+          st_d                = StAppIdle;
           // If error originated from SW, report 'absorbed' to SW.
           if (err_during_sw_q) begin
             absorbed_o = prim_mubi_pkg::MuBi4True;
@@ -858,7 +858,7 @@ module kmac_app
         end
       end
 
-      StTerminalError: begin
+      StAppTerminalError: begin
         // this state is terminal
         st_d = st;
         sparse_fsm_error_o = 1'b 1;
@@ -868,7 +868,7 @@ module kmac_app
       end
 
       default: begin
-        st_d = StTerminalError;
+        st_d = StAppTerminalError;
         sparse_fsm_error_o = 1'b 1;
       end
     endcase
@@ -879,10 +879,10 @@ module kmac_app
     //   This is not applicable in the SW state because no app req is accepted.
     // - When the key error handling starts. Otherwise the FSM would get trapped.
     // Note, the key error is cleared when the error handling starts.
-    if (err_key_used_but_invalid && !any_request_outstanding && st != StErrorKeyNotValid) begin
-      st_d = StErrorKeyNotValid;
+    if (err_key_used_but_invalid && !any_request_outstanding && st != StAppErrorKeyNotValid) begin
+      st_d = StAppErrorKeyNotValid;
       // Track if error occurred during SW.
-      err_during_sw_set = st == StSw;
+      err_during_sw_set = st == StAppSw;
     end
 
     // Detect if a hashing engine error occurred whilst an app was active. This can only happen if
@@ -890,7 +890,7 @@ module kmac_app
     // design never violates the command order, we treat this as a fatal alert.
     if (error_i && (st inside {StAppCfg, StAppMsg, StAppOutLen, StAppProcess, StAppWait,
                                StAppPushDigest, StAppFinish})) begin
-      st_d = StTerminalError;
+      st_d = StAppTerminalError;
     end
 
     // Enforce the entropy_fast_process bit is set to 0 for the duration of the error handling.
@@ -898,24 +898,25 @@ module kmac_app
     // in turn ensures that no improperly masked hashing operation can be triggered by an
     // adversary.
     disable_entropy_fast_process =
-        st inside {StErrorKeyNotValid, StErrorAwaitMsg, StErrorNotify, StErrorAwaitTermination,
-                   StErrorFinish, StErrorAwaitSw, StErrorAwaitAbsorbed};
+        st inside {StAppErrorKeyNotValid, StAppErrorAwaitMsg, StAppErrorNotify,
+                   StAppErrorAwaitTermination, StAppErrorFinish, StAppErrorAwaitSw,
+                   StAppErrorAwaitAbsorbed};
 
     // SEC_CM: FSM.GLOBAL_ESC, FSM.LOCAL_ESC
     // Unconditionally jump into the terminal error state if the life cycle controller triggers an
     // escalation.
     if (lc_ctrl_pkg::lc_tx_test_true_loose(lc_escalate_en_i)) begin
-      st_d = StTerminalError;
+      st_d = StAppTerminalError;
     end
 
     // Ensure we stay in this state.
-    if (st == StTerminalError) begin
-      st_d = StTerminalError;
+    if (st == StAppTerminalError) begin
+      st_d = StAppTerminalError;
     end
   end
 
   // Indicate if any app req is outstanding if the FSM is not in the SW state.
-  assign any_request_outstanding = (st != StSw) && app_req.req_valid && !app_rsp.req_ready;
+  assign any_request_outstanding = (st != StAppSw) && app_req.req_valid && !app_rsp.req_ready;
 
   assign last_req_pending    = app_req.req_valid && app_req.req_last;
   // An empty message request issues a process command and does not forward any message data.
@@ -938,7 +939,7 @@ module kmac_app
   // operations).
   assign err_processed_d =
       clear_app_trackers                  ? 1'b0 :           // clear
-      (err_processed_i && (st != StIdle)) ? 1'b1 :           // set
+      (err_processed_i && (st != StAppIdle)) ? 1'b1 :           // set
                                             err_processed_q; // hold
 
   // Track errors occurring in SW mode.
@@ -985,7 +986,7 @@ module kmac_app
 
   // Check that dynamic app only states are never entered for a static app.
   `ASSERT(InvalidStateForStaticApp_A,
-          st inside {StErrorAwaitTermination} |-> (app_cfg.if_type == AppDynamic))
+          st inside {StAppErrorAwaitTermination} |-> (app_cfg.if_type == AppDynamic))
 
   //////////////
   // Datapath //
@@ -1088,7 +1089,7 @@ module kmac_app
         code: ErrSwPushedMsgFifo,
         info: 24'({8'h 00, 8'(st), 8'(mux_sel_buf_err_check)})
       };
-    end else if ((app_active_o || (st == StIdle && arb_valid)) && sw_cmd_i != CmdNone) begin
+    end else if ((app_active_o || (st == StAppIdle && arb_valid)) && sw_cmd_i != CmdNone) begin
       // If SW issues a command while an app is active, or in the same cycle an app wins the
       // arbitration in the Idle state. The command is dropped in both cases.
       mux_err = '{
@@ -1215,7 +1216,7 @@ module kmac_app
       sha3_pkg::CShake: begin
         // Expose the requested output length for KMAC. Expose the full rate for SHAKE and cSHAKE.
         if (kmac_en_q) begin
-          digest_top = AppDigestW / DynAppDigestW;
+          digest_top = DigestCntW'(AppDigestW / DynAppDigestW);
         end else begin
           unique case (keccak_strength_q)
             sha3_pkg::L128: digest_top = DigestCntW'((sha3_pkg::StateW - 2 * 128) / DynAppDigestW);
@@ -1405,7 +1406,7 @@ module kmac_app
                                    mubi4_test_true_loose(keymgr_sensitive_key);
         end
 
-        StSw: begin
+        StAppSw: begin
           if (keymgr_key_en_i) begin
             // Key from KeyMgr is actually used if *keyed* MAC is enabled.
             keymgr_key_used = kmac_en_q;
@@ -1475,7 +1476,7 @@ module kmac_app
         end
       end
 
-      StSw: begin
+      StAppSw: begin
         sha3_prefix_o = reg_prefix_i;
       end
 

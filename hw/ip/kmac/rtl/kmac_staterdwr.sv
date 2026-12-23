@@ -150,7 +150,7 @@ module kmac_staterdwr
 
   // Only the first StateWrEntries words of a share map to the Keccak state.
   logic state_waddr_valid;
-  assign state_waddr_valid = tlram_addr[StateWrAddrW-1:0] < StateWrEntries;
+  assign state_waddr_valid = int'(tlram_addr[StateWrAddrW-1:0]) < StateWrEntries;
 
   for (genvar i = 0 ; i < Share ; i++) begin : gen_state_we
     assign state_we_o[i] = state_wr & state_waddr_valid & (int'(addr_sel) == i);
