@@ -219,8 +219,9 @@ interface lc_ctrl_if #(
   `COVER(NvmRmaReq_C, (nvm_rma_req_o == On), clk, !rst_n)
 
   // Single-bit versions of the lc_tx_t outputs. An invalid encoding counts as Off for the enables
-  // and as On for lc_escalate_en_o and lc_hw_debug_clr_o.
-  logic escalate_en, hw_debug_clr, hw_debug_en, any_en;
+  // and as On for lc_init_done_o, lc_escalate_en_o and lc_hw_debug_clr_o.
+  logic init_done, escalate_en, hw_debug_clr, hw_debug_en, any_en;
+  assign init_done    = lc_tx_test_true_loose(lc_init_done_o);
   assign escalate_en  = lc_tx_test_true_loose(lc_escalate_en_o);
   assign hw_debug_clr = lc_tx_test_true_loose(lc_hw_debug_clr_o);
   assign hw_debug_en  = lc_tx_test_true_strict(lc_hw_debug_en_o);
@@ -248,6 +249,7 @@ interface lc_ctrl_if #(
   `ASSERT(HwDebugClrOnEsc_A, escalate_en |-> hw_debug_clr, clk, !rst_n)
   `ASSERT(HwDebugClrMeansAllOff_A, hw_debug_clr |-> !any_en, clk, !rst_n)
   `ASSERT(HwDebugEnOffAfterClr_A, hw_debug_clr_seen |-> !hw_debug_en, clk, !rst_n)
+  `ASSERT(HwDebugOffBeforeInit_A, !init_done |-> !hw_debug_en && !hw_debug_clr, clk, !rst_n)
   `COVER(HwDebugEnOnBeforeClr_C, hw_debug_en ##1 hw_debug_clr, clk, !rst_n)
 endinterface
 
