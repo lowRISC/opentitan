@@ -108,7 +108,7 @@ class adc_ctrl_scoreboard extends cip_base_scoreboard #(
       if (cfg.clk_rst_vif.rst_n == 1'b0) continue;
       m_interrupt = cfg.intr_vif.sample_pin(ADC_CTRL_INTERRUPT_INDEX);
       // Compare against expected every change of interrupt line
-      if (cfg.en_scb) begin
+      if (cfg.get_en_scb()) begin
         intr_en = ral.intr_enable.match_pending.get_mirrored_value();
         `uvm_info(`gfn, $sformatf(
                   "monitor_intr_proc: interrupt pin change m_interrupt=%b", m_interrupt),
@@ -131,7 +131,7 @@ class adc_ctrl_scoreboard extends cip_base_scoreboard #(
     forever begin
       @(cfg.wakeup_vif.pins);
       m_wakeup = cfg.wakeup_vif.sample_pin(0);
-      if (cfg.en_scb) begin
+      if (cfg.get_en_scb()) begin
         `uvm_info(`gfn, $sformatf("monitor_wakeup_proc: wakeup pin change m_wakeup=%b", m_wakeup),
                   UVM_MEDIUM)
         `DV_CHECK_EQ(m_wakeup, m_expected_wakeup)
@@ -398,7 +398,7 @@ class adc_ctrl_scoreboard extends cip_base_scoreboard #(
 
     // On reads, if do_read_check, is set, then check mirrored_value against item.d_data
     if (data_phase_read) begin
-      if (do_read_check && cfg.en_scb) begin
+      if (do_read_check && cfg.get_en_scb()) begin
         `DV_CHECK_EQ(csr.get_mirrored_value(), item.d_data, $sformatf(
                      "reg name: %0s", csr.get_full_name()))
       end

@@ -35,7 +35,7 @@ class ${name}_env extends dv_base_env #(
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
 % if env_agents != []:
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
 % endif
 % for agent in env_agents:
       m_${agent}_agent.monitor.analysis_port.connect(scoreboard.${agent}_fifo.analysis_export);

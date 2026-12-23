@@ -25,6 +25,7 @@ class dv_base_test #(type CFG_T = dv_base_env_cfg,
   virtual function void build_phase(uvm_phase phase);
     uvm_object_wrapper cfg_type;
     uvm_object         base_cfg;
+    bit                plusarg_bit;
 
     dv_report_server  m_dv_report_server = new();
     dv_report_catcher m_report_catcher;
@@ -78,8 +79,11 @@ class dv_base_test #(type CFG_T = dv_base_env_cfg,
     uvm_config_db#(CFG_T)::set(this, "env", "cfg", cfg);
 
     // Enable scoreboard (and sub-scoreboard checks) via plusarg.
-    void'($value$plusargs("en_scb=%0b", cfg.en_scb));
+    if ($value$plusargs("en_scb=%0b", plusarg_bit)) begin
+      cfg.set_en_scb(plusarg_bit);
+    end
     void'($value$plusargs("en_scb_mem_chk=%0b", cfg.en_scb_mem_chk));
+
     // Enable fastest design performance by configuring zero delays in all agents.
     void'($value$plusargs("zero_delays=%0b", cfg.zero_delays));
 

@@ -182,7 +182,7 @@ class sram_ctrl_base_vseq #(
     end
 
     // The following flags are set in the process_tl_access when the scoreboard is enabled.
-    if (!cfg.en_scb) begin
+    if (!cfg.get_en_scb()) begin
       cfg.in_init = 1'b1;
       `uvm_info(`gfn, "In req_mem_init setting in_key_req = 1", UVM_MEDIUM)
       cfg.in_key_req = 1'b1;
@@ -203,7 +203,7 @@ class sram_ctrl_base_vseq #(
     ral.ctrl.renew_scr_key.set(1);
     csr_update(.csr(ral.ctrl));
     // The following flags are set in process_tl_access when the scoreboard is enabled.
-    if (!cfg.en_scb) begin
+    if (!cfg.get_en_scb()) begin
       `uvm_info(`gfn, "In req_src_init setting in_key_req = 1", UVM_MEDIUM)
       cfg.in_key_req = 1'b1;
     end

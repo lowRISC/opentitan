@@ -633,7 +633,7 @@ class csrng_scoreboard extends cip_base_scoreboard #(
     bit [MaxNumApps-1:0] initial_fips_received = '0;
 
     // Without the scoreboard, the seeds from entropy_src aren't collected.
-    if (!cfg.en_scb) return;
+    if (!cfg.get_en_scb()) return;
     `DV_CHECK_FATAL(uvm_hdl_check_path(cmd_arb_idx_q_path))
     forever begin
       cfg.clk_rst_vif.wait_n_clks(1);

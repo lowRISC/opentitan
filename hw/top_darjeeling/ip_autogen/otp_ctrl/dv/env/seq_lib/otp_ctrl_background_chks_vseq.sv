@@ -36,7 +36,7 @@ class otp_ctrl_background_chks_vseq extends otp_ctrl_dai_lock_vseq;
       if (trigger_chks[1]) csr_wr(ral.consistency_check_period, check_period);
       `uvm_info(`gfn, $sformatf("trigger background check %0h", trigger_chks), UVM_LOW)
 
-      cfg.en_scb = 0;
+      cfg.set_en_scb(0);
       // According to spec, check period will append an 'hFF from the LSF. Add 10 cycle buffers for
       // register updates.
       check_wait_cycles = (check_period + 1) << 8 + 10;

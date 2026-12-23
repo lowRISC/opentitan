@@ -28,7 +28,7 @@ class spi_device_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       spi_host_agent.monitor.host_analysis_port.connect(
           scoreboard.upstream_spi_host_fifo.analysis_export);
       spi_host_agent.monitor.device_analysis_port.connect(

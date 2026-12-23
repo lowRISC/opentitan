@@ -73,7 +73,11 @@ class rom_ctrl_scoreboard extends cip_base_scoreboard #(
   // The pwrmgr_data done and the keymgr_data valid flags should each pulse for a single cycle. This
   // task checks that they don't go high more than once and checks that the pwrmgr_data.good and
   // keymgr_data.data signals match what we expect (based on the response from KMAC).
-  extern task monitor_rom_ctrl_if();
+  extern local task monitor_rom_ctrl_if();
+
+  // A helper task for monitor_rom_ctrl_if that assumes cfg.en_scb is true. This is killed by
+  // monitor_rom_ctrl_if if en_scb is cleared.
+  extern local task monitor_rom_ctrl_if_when_enabled();
 
   // Check a TL item thac corresponds to a ROM access, making sure that invalid requests return
   // errors and any other operation returns the correct ROM data.
@@ -122,7 +126,7 @@ function void rom_ctrl_scoreboard::write_kmac_req(kmac_app_req_packet_item packe
   // of 32-bit words that should have been read from ROM to generate the message to KMAC.
   int unsigned  num_kmac_msg_words = rom_size_words - DIGEST_SIZE / 32;
 
-  if (!cfg.en_scb) return;
+  if (!cfg.get_en_scb()) return;
 
   // Check that we haven't already sent a packet
   if (m_kmac_req_sent) begin
@@ -253,7 +257,7 @@ endfunction
 function void rom_ctrl_scoreboard::write_kmac_txn(kmac_app_mon_item txn);
   bit [DIGEST_SIZE-1:0] expected_digest;
 
-  if (!cfg.en_scb) return;
+  if (!cfg.get_en_scb()) return;
 
   kmac_digest = DIGEST_SIZE'(txn.m_rsp.m_digest_s0 ^ txn.m_rsp.m_digest_s1);
   expected_digest = cfg.get_expected_digest();
@@ -279,7 +283,19 @@ function void rom_ctrl_scoreboard::update_ral_digests(bit [DIGEST_SIZE-1:0] kmac
 endfunction
 
 task rom_ctrl_scoreboard::monitor_rom_ctrl_if();
-  if (!cfg.en_scb) return;
+  forever begin
+    cfg.wait_en_scb(1);
+    fork begin : isolation_fork
+      fork
+        monitor_rom_ctrl_if_when_enabled();
+        cfg.wait_en_scb(0);
+      join_any
+      disable fork;
+    end join
+  end
+endtask
+
+task rom_ctrl_scoreboard::monitor_rom_ctrl_if_when_enabled();
   forever begin
     // Wait until a change to pwrmgr_data or keymgr_data (dropping out early on reset)
     fork begin : isolation_fork
@@ -468,7 +484,7 @@ endfunction
 function void rom_ctrl_scoreboard::check_phase(uvm_phase phase);
   super.check_phase(phase);
   // post test checks - ensure that all local fifos and queues are empty
-  if (cfg.en_scb) begin
+  if (cfg.get_en_scb()) begin
     `DV_CHECK_EQ(rom_check_complete, 1'b1, "rom check didn't finish")
     `DV_CHECK_EQ(pwrmgr_complete, 1'b1, "pwrmgr signals never checked")
     `DV_CHECK_EQ(keymgr_complete, 1'b1, "keymgr signals never checked")
@@ -497,7 +513,7 @@ function void rom_ctrl_scoreboard::phase_ready_to_end(uvm_phase phase);
   // Only raise when there is something to wait for. Each drop restarts the run-phase drain, which
   // calls this function again, so an objection raised and dropped at once repeats up to UVM's
   // ready-to-end iteration limit and holds the run phase for that many drain times.
-  if (phase.get_name() != "run" || !cfg.en_scb || pwrmgr_complete) begin
+  if (phase.get_name() != "run" || !cfg.get_en_scb() || pwrmgr_complete) begin
     return;
   end
 

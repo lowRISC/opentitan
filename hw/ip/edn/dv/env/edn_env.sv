@@ -48,7 +48,7 @@ class edn_env extends cip_base_env #(
 
     virtual_sequencer.csrng_sequencer_h = m_csrng_agent.sequencer;
 
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       m_csrng_agent.m_genbits_push_agent.monitor.analysis_port.connect
           (scoreboard.genbits_fifo.analysis_export);
 

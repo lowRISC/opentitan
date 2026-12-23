@@ -197,7 +197,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
       automatic int i = i_;
       fork track_state_window_app(i); join_none
     end
-    if (cfg.en_scb) begin
+    if (cfg.get_en_scb()) begin
       fork : isolation_fork begin
         fork
           process_checked_kmac_cmd();
@@ -723,7 +723,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   protected function bit state_read_is_zero(uvm_reg_addr_t offset);
     return (offset inside {[KMAC_STATE_SHARE0_BASE : KMAC_STATE_SHARE0_END],
                            [KMAC_STATE_SHARE1_BASE : KMAC_STATE_SHARE1_END]}) &&
-           ((!cfg.en_scb && state_window_cleared) ||
+           ((!cfg.get_en_scb() && state_window_cleared) ||
             ((offset >= KMAC_STATE_SHARE1_BASE) && !cfg.enable_masking));
   endfunction : state_read_is_zero
 
@@ -1576,7 +1576,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
     bit use_keymgr_keys = sideload_en || (in_kmac_app && app_mode == AppKeymgr);
 
-    if (cfg.en_scb == 0) return;
+    if (cfg.get_en_scb() == 0) return;
 
     if (use_keymgr_keys) key_len = key_len_e'(Key256);
     key_word_len = get_key_size_words(key_len);

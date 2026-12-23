@@ -19,7 +19,7 @@ class kmac_key_error_vseq extends kmac_app_vseq;
 
   virtual task body();
     kmac_pkg::err_t kmac_err;
-    cfg.en_scb = 0;
+    cfg.set_en_scb(0);
     check_keymgr_rsp_nonblocking();
 
     for (int i = 0; i < num_trans; i++) begin
@@ -80,7 +80,7 @@ class kmac_key_error_vseq extends kmac_app_vseq;
   // to keymgr will always return 0 digest value, and assert error when the process is done.
   virtual task check_keymgr_rsp_nonblocking();
     fork begin
-      while (cfg.en_scb == 0) begin
+      while (!cfg.get_en_scb()) begin
         wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.req_ready);
         `DV_CHECK_EQ(cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_digest_s0, '0)
         `DV_CHECK_EQ(cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_digest_s1, '0)
@@ -89,7 +89,7 @@ class kmac_key_error_vseq extends kmac_app_vseq;
     end join_none
 
     fork begin
-      while (cfg.en_scb == 0) begin
+      while (!cfg.get_en_scb()) begin
         wait (cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid);
         `DV_CHECK_EQ(cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_error, 1)
         wait (!cfg.m_kmac_app_agent_cfg[app_mode].vif.mon_cb.rsp_valid);

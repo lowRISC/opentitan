@@ -57,6 +57,7 @@ class rv_dm_base_vseq extends cip_base_vseq #(
   rand logic [NUM_HARTS-1:0]  unavailable;
 
   rand int unsigned tck_period_ps;
+
   constraint tck_period_ps_c {
     tck_period_ps dist {
       [100_000:200_000] :/ 1,  // 5-10MHz
@@ -64,6 +65,9 @@ class rv_dm_base_vseq extends cip_base_vseq #(
       [420_001:1000_000] :/ 1  // 1-2.4MHz
     };
   }
+
+  // A copy of cfg.en_scb that is taken in pre_randomize() and used in some constraints
+  local bit en_scb;
 
   // A constraint that disables scanmode. This is generally needed because scan mode breaks JTAG
   // access for the usual jtag_driver: the driver sees a different clock from the TAP and everything
@@ -113,7 +117,7 @@ class rv_dm_base_vseq extends cip_base_vseq #(
   // that, when there is no scoreboard, assert the value matches the reset value. This doesn't work
   // if we call set_late_debug_enable_with_reg(1) from dut_init.
   constraint no_reg_late_debug_enable_when_no_scb_c {
-    cfg.en_scb == 1'b0 -> reg_late_debug_enable == 1'b0;
+    en_scb == 1'b0 -> reg_late_debug_enable == 1'b0;
   }
 
   // A constraint to make sure that pin_disable_late_debug and reg_late_debug_enable correctly
@@ -130,6 +134,11 @@ class rv_dm_base_vseq extends cip_base_vseq #(
   jtag_dmi_reg_block jtag_dmi_ral;
   rv_dm_mem_reg_block tl_mem_ral;
   dv_base_reg_block dv_base_ral;
+
+  function void pre_randomize();
+    super.pre_randomize();
+    en_scb = cfg.get_en_scb();
+  endfunction
 
   virtual function void set_handles();
     super.set_handles();
@@ -235,7 +244,7 @@ class rv_dm_base_vseq extends cip_base_vseq #(
     // randomizing. If there is no scoreboard, check that reg_late_debug_enable is false (so we can
     // leave the register at its default value) and skip this step. See the note above
     // no_reg_late_debug_enable_when_no_scb_c for an explanation.
-    if (cfg.en_scb == 1'b0) begin
+    if (!cfg.get_en_scb()) begin
       `DV_CHECK(!reg_late_debug_enable)
     end else begin
       set_late_debug_enable_with_reg(reg_late_debug_enable);

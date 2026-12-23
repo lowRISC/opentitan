@@ -393,7 +393,7 @@ function void ac_range_check_scoreboard::check_phase(uvm_phase phase);
   // This condition seems useless, but the way the environment builds the scoreboard, it doesn't
   // care about this configuration field for some reason. We don't need to check the following
   // things when the ran test is related to the CSR checks in particular.
-  if (cfg.en_scb) begin
+  if (cfg.get_en_scb()) begin
     if (a_chan_matching_cnt == 0) begin
       // Downgrading this to an info. If all input TL transaction for some reason get
       // filtered, the block has legally done its job. Cannot downgrade this to a warning as all

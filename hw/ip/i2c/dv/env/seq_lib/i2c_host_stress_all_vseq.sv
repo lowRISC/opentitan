@@ -75,13 +75,13 @@ class i2c_host_stress_all_vseq extends i2c_rx_tx_vseq;
           i2c_common_vseq common_vseq;
           `downcast(common_vseq, i2c_vseq);
           common_vseq.common_seq_type = "intr_test";
-          cfg.en_scb = 1'b1;
+          cfg.set_en_scb(1);
         end
         "i2c_override_vseq": begin
-          cfg.en_scb = 1'b0;
+          cfg.set_en_scb(0);
         end
         default: begin
-          cfg.en_scb = 1'b1;
+          cfg.set_en_scb(1);
         end
       endcase
       // run vseq

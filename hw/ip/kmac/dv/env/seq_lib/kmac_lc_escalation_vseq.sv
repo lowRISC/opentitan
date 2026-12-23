@@ -39,7 +39,7 @@ class kmac_lc_escalation_vseq extends kmac_app_vseq;
           end
           cfg.kmac_vif.drive_lc_escalate(
               get_rand_lc_tx_val(.t_weight(1), .f_weight(0), .other_weight(1)));
-          cfg.en_scb = 0;
+          cfg.set_en_scb(0);
           check_fatal_alert_nonblocking("fatal_fault_err");
         end
       join_any;
@@ -48,7 +48,7 @@ class kmac_lc_escalation_vseq extends kmac_app_vseq;
     end join
 
     // Check only if lc_escalate_en is not `Off`.
-    if (cfg.en_scb == 0) begin
+    if (!cfg.get_en_scb()) begin
       cfg.clk_rst_vif.wait_clks($urandom_range(5, 100));
 
       // Randomly turns off lc_escalate_en.

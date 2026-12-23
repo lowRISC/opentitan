@@ -96,7 +96,7 @@ class rv_timer_random_vseq extends rv_timer_base_vseq;
   task pre_start();
     super.pre_start();
     // Check Scoreboard is enabled
-    `DV_CHECK_EQ_FATAL(cfg.en_scb, 1'b1)
+    `DV_CHECK_EQ_FATAL(cfg.get_en_scb(), 1'b1)
     num_trans.rand_mode(0);
   endtask
 

@@ -577,7 +577,20 @@ class ${module_instance_name}_scoreboard extends cip_base_scoreboard #(
 
   virtual task check_crashdump();
     forever begin
-      wait (cfg.under_reset == 0 && cfg.en_scb == 1);
+      // Wait until the scoreboard is enabled and we are not in reset
+      fork begin : isolation_fork
+        bit en_scb = cfg.get_en_scb();
+
+        fork
+          forever begin
+            cfg.wait_en_scb(!en_scb);
+            en_scb = !en_scb;
+          end
+          wait(en_scb && !cfg.under_reset);
+        join_any
+        disable fork;
+      end join
+
       @(cfg.crashdump_vif.pins) begin
         ${module_instance_name}_pkg::alert_crashdump_t crashdump_before = settled_crashdump;
         ${module_instance_name}_pkg::alert_crashdump_t crashdump_val;

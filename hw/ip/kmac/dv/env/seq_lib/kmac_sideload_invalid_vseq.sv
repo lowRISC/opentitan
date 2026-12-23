@@ -214,14 +214,14 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
 
 
       // Disable the scoreboard for the error injection test.
-      cfg.en_scb = 0;
+      cfg.set_en_scb(0);
       // Trigger KMAC operation and invalidate the sideloading key in a parallel
       // thread.
       fork
           send_kmac_req();
           inject_error(app_fsm_path, key_valid_path, exp_kmac_err);
       join
-      cfg.en_scb = 1;
+      cfg.set_en_scb(1);
 
       // Read out the digest and wait until sha3_idle is asserted.
       read_digest_chunk(KMAC_STATE_SHARE0_BASE, keccak_block_size, share0);

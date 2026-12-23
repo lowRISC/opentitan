@@ -1,0 +1,27 @@
+From 1fd67a8ce0b0e1886827f1abac55a95ecdabb2fb Mon Sep 17 00:00:00 2001
+From: Rupert Swarbrick <rswarbrick@lowrisc.org>
+Date: Mon, 21 Dec 2026 17:31:15 +0000
+Subject: [PATCH] [vendor-patch] Check for scoreboard enable with the new
+ get_en_scb() function
+
+Signed-off-by: Rupert Swarbrick <rswarbrick@lowrisc.org>
+---
+ uvm/icache/dv/env/ibex_icache_env.sv | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/uvm/icache/dv/env/ibex_icache_env.sv b/uvm/icache/dv/env/ibex_icache_env.sv
+index 952c8332b2..2df2bb824f 100644
+--- a/uvm/icache/dv/env/ibex_icache_env.sv
++++ b/uvm/icache/dv/env/ibex_icache_env.sv
+@@ -48,7 +48,7 @@ class ibex_icache_env extends dv_base_env #(
+ 
+   function void connect_phase(uvm_phase phase);
+     super.connect_phase(phase);
+-    if (cfg.en_scb) begin
++    if (cfg.get_en_scb()) begin
+       core_agent.monitor.analysis_port.connect(scoreboard.core_fifo.analysis_export);
+       mem_agent.monitor.analysis_port.connect(scoreboard.mem_fifo.analysis_export);
+       core_agent.driver.analysis_port.connect(scoreboard.seed_fifo.analysis_export);
+-- 
+2.54.0
+
