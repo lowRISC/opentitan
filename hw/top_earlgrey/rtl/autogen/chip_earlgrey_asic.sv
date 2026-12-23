@@ -551,7 +551,7 @@ module chip_earlgrey_asic #(
       BidirTol, // CC1
       DualBidirTol, // USB_N
       DualBidirTol, // USB_P
-      InputStd, // PORA_N
+      BidirStr, // PORA_N
       InputStd  // POR_N
     }),
     .MioPadType ({
@@ -827,6 +827,7 @@ module chip_earlgrey_asic #(
 
   assign manual_out_por_n = 1'b0;
   assign manual_oe_por_n = 1'b0;
+  // PORA_N is a strong bidirectional pad that is only used as an input.
   assign manual_out_pora_n = 1'b0;
   assign manual_oe_pora_n = 1'b0;
 

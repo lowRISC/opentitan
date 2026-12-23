@@ -16980,7 +16980,7 @@
       }
       {
         name: PORA_N
-        type: InputStd
+        type: BidirStr
         bank: VIOA
         connection: manual
         desc: System reset based on VIOA
