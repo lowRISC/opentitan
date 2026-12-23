@@ -191,6 +191,8 @@ RVTEST_CODE_BEGIN
 
   la   t0, irq_vector
   csrw mtvec, t0
+  # No interrupt is taken until mnstatus.NMIE is set.
+  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
   li   t0, MIE_ALL
   csrw mie, t0
   csrsi mstatus, MSTATUS_MIE
@@ -228,15 +230,17 @@ popretz_sub:
   j    fail
 
   # Vectored mtvec: exceptions (none are expected) at the base, interrupt n at
-  # base + 4n. The testbench drops each interrupt line on its own.
+  # base + 4n. The testbench drops each interrupt line on its own. Interrupt 31
+  # is the NMI, which returns with MNRET.
   .balign 256
 irq_vector:
   .option push
   .option norvc
   j    fail
-  .rept 31
+  .rept 30
   mret
   .endr
+  MNRET
   .option pop
 
 RVTEST_CODE_END

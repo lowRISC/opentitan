@@ -63,6 +63,7 @@ class core_ibex_env_cfg extends uvm_object;
     void'($value$plusargs("is_double_fault_detected_fatal=%0d", is_double_fault_detected_fatal));
     void'($value$plusargs("is_timeout_s_fatal=%0d", is_timeout_s_fatal));
     void'($value$plusargs("enable_mem_intg_err=%0d", enable_mem_intg_err));
+    void'($value$plusargs("spurious_response_pct=%0d", spurious_response_pct));
     void'($value$plusargs("enable_irq_single_seq=%0d", enable_irq_single_seq));
     void'($value$plusargs("enable_irq_multiple_seq=%0d", enable_irq_multiple_seq));
     void'($value$plusargs("enable_irq_nmi_seq=%0d", enable_irq_nmi_seq));

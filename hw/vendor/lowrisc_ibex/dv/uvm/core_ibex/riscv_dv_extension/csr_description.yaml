@@ -337,6 +337,93 @@
       msb: 31
       lsb: 0
 
+# MNSCRATCH
+- csr: mnscratch
+  description: >
+    Resumable NMI scratch register
+  address: 0x740
+  privilege_mode: M
+  rv32:
+    - field_name: mnscratch
+      description: >
+        scratch register
+      type: WARL
+      reset_val: 0
+      msb: 31
+      lsb: 0
+
+# MNEPC
+- csr: mnepc
+  description: >
+    Stores the address of the instruction that was interrupted by an NMI
+  address: 0x741
+  privilege_mode: M
+  rv32:
+    - field_name: mnepc
+      description: >
+        Resumable NMI PC register
+      type: WARL
+      reset_val: 0
+      msb: 31
+      lsb: 1
+
+# MNCAUSE
+- csr: mncause
+  description: >
+    Indicates NMI cause
+  address: 0x742
+  privilege_mode: M
+  rv32:
+    - field_name: Interrupt info
+      description: >
+        Indicates if the NMI was external or internal
+      type: WARL
+      reset_val: 0
+      msb: 31
+      lsb: 5
+      warl_legalize: |
+        if val_in & 0x4000000:
+          if val_in & 0x2000000:
+            val_out = 0x7ffffff
+          else:
+            val_out = 0x4000000
+        else:
+          val_out = 0x0000000
+    - field_name: Exception Code
+      type: WLRL
+      reset_val: 0
+      msb: 4
+      lsb: 0
+
+# MNSTATUS
+- csr: mnstatus
+  description: >
+    Resumable NMI status
+  address: 0x744
+  privilege_mode: M
+  rv32:
+    - field_name: mnpp
+      description: >
+        Privilege mode the NMI interrupted
+      type: WARL
+      reset_val: 0
+      msb: 12
+      lsb: 11
+      warl_legalize: |
+        if val_in == 0b11 or val_in == 0b00:
+          val_out = val_in
+        else:
+          val_out = 0b00
+    - field_name: nmie
+      description: >
+        NMI enable, software can set it but not clear it
+      type: WARL
+      reset_val: 0
+      msb: 3
+      lsb: 3
+      warl_legalize: |
+        val_out = val_in | val_orig
+
 # MTVEC
 - csr: mtvec
   description: >

@@ -17,6 +17,7 @@ interface core_ibex_dut_probe_if(input logic clk);
   logic                              ebreak;
   logic                              dret;
   logic                              mret;
+  logic                              mnret;
   ibex_pkg::ibex_mubi_t              fetch_enable;
   ibex_pkg::ibex_mubi_t              mcounteren_writable;
   logic                              core_sleep;
@@ -41,18 +42,29 @@ interface core_ibex_dut_probe_if(input logic clk);
   logic                              rf_write_wb;
   logic                              sync_exc_seen;
   logic                              irq_exc_seen;
+  logic                              nmi_seen;
   logic                              csr_save_cause;
+  logic                              csr_save_nmi;
   ibex_pkg::exc_cause_t              exc_cause;
   logic                              wb_exception;
+  ibex_pkg::crash_dump_t             crash_dump;
 
+  // An NMI handler ends with MNRET and can interrupt an interrupt handler, so it has its own flag.
   always @(posedge clk or posedge reset) begin
     if (reset) begin
       irq_exc_seen <= 1'b0;
+      nmi_seen     <= 1'b0;
     end else begin
-      if (ctrl_fsm_cs == ibex_pkg::IRQ_TAKEN) begin
+      if (ctrl_fsm_cs == ibex_pkg::IRQ_TAKEN && !csr_save_nmi) begin
         irq_exc_seen <= 1'b1;
       end else if (mret) begin
         irq_exc_seen <= 1'b0;
+      end
+
+      if (ctrl_fsm_cs == ibex_pkg::IRQ_TAKEN && csr_save_nmi) begin
+        nmi_seen <= 1'b1;
+      end else if (mnret) begin
+        nmi_seen <= 1'b0;
       end
     end
   end
@@ -68,6 +80,7 @@ interface core_ibex_dut_probe_if(input logic clk);
     input ebreak;
     input dret;
     input mret;
+    input mnret;
     input core_sleep;
     input alert_minor;
     input alert_major_internal;
@@ -89,6 +102,9 @@ interface core_ibex_dut_probe_if(input logic clk);
     input rf_write_wb;
     input sync_exc_seen;
     input irq_exc_seen;
+    input nmi_seen;
+    input csr_save_cause;
+    input exc_cause;
     input wb_exception;
   endclocking
 

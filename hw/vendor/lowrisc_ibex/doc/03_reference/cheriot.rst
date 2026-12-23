@@ -94,7 +94,8 @@ Nothing else (for example another bus host, or a debugger through system bus acc
 * Debugging is not supported during the switch.
   The core must not halt or be in debug mode from the start of the sequence until ``mtcc`` is set up.
 * From the instruction that triggers the switch until ``mtcc`` is set up, either no non-maskable interrupt (NMI) may be taken, or the NMI handler must work in both modes, including a mode change while it runs.
-  Ibex cannot mask NMIs, so without such a handler the integration must make sure that ``irq_nm_i`` is not raised in this window.
+  The simplest way is to set ``mnstatus``.NMIE only after the switch, as NMIs are masked until then.
+  A system that needs NMIs before the switch must use such a handler, or make sure that ``irq_nm_i`` is not raised in this window.
   An NMI taken earlier in the sequence must leave ``x16``–``x31`` zero.
 
 The reasons are:

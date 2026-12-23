@@ -9,6 +9,6 @@
   upstream:
   {
     url: https://github.com/lowRISC/ibex.git
-    rev: fc139e9338e791950174ad8dc66cb25901611c15
+    rev: 011fb9990b9d3e37dbf42ed0d3150cf0ba777bbb
   }
 }
