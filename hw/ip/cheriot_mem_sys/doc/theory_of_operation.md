@@ -137,8 +137,8 @@ NVM's response:
 | W0 | `AccessAck`; `d_error` if the NVM read failed, the store is not a full-word `PutFullData`, is out of sequence, or its data or data integrity differ from the NVM's. |
 | W1 | If W1 and W0 both matched, W1's NVM response turns into the capability's tag write towards the meta port (ahead of any lookup); the tag filter joins a local `AccessAck` with the tag write's response, so W1 carries its error. Otherwise `AccessAck` with `d_error`, and no tag write. |
 
-A capability store that fails leaves the tag as it was and changes nothing else. Its answer is a
-bus error, never an alert: software can store anything to the NVM.
+A data mismatch on an otherwise valid capability store returns a bus error and leaves the tag
+unchanged. The mismatch alone does not raise an alert: software can store anything to the NVM.
 
 A four-state FSM tracks the capability being stored and its address, so that W1 is only verified
 together with the W0 of the same capability:
@@ -161,6 +161,11 @@ out of sequence as soon as it is presented: the tag filter hands its lookup to t
 is presented, so the lookup could reach the meta port before W1's tag write. Ibex cannot present
 one, and `NoReqBeforeTagWr_A` asserts it.
 
+A command integrity error raises `fatal_fault`, but the WTRC still converts the store to a `Get`
+with recomputed command integrity. If both reads succeed and both words of an otherwise valid store
+match the NVM data and data integrity, W1 requests the tag write, and its response includes any
+error from the tag write.
+
 ### RMW Filter
 
 Because tags are bit-granular, a tag write cannot be a plain TL-UL write. The RMW filter turns each
@@ -169,7 +174,7 @@ access into meta SRAM traffic with a four-state FSM:
 | State | Behaviour |
 |-------|-----------|
 | `Passthrough`  | A read is forwarded and the tag bit is picked out of the response word. A write is turned into a `Get` of the meta word and the FSM advances to `Fill`. |
-| `Fill`         | The meta word arrives. If the stored tag bit already equals the tag to be written, the read response is converted into an `AccessAck` towards the core and the FSM returns to `Passthrough`. Otherwise the word is captured, the bit is modified, and the FSM advances. |
+| `Fill`         | The meta word arrives. If the read reports `d_error` or the stored tag bit already equals the tag to be written, the read response is converted into an `AccessAck` with the read's error status and the FSM returns to `Passthrough`. Otherwise the word is captured, the bit is modified, and the FSM advances. |
 | `WriteBackReq` | The modified word is written back with `PutFullData` and freshly computed command and data integrity. |
 | `WriteBackAck` | The write response is forwarded to the core and the FSM returns to `Passthrough`. |
 
@@ -178,6 +183,10 @@ meta SRAM read per 32-bit store, and a read plus a write only when the tag actua
 
 The filter checks the response integrity and response data integrity of every meta SRAM response
 and separately reports `d_error`.
+A meta SRAM response with `d_error`, invalid response integrity or invalid data integrity raises
+`fatal_fault` when accepted.
+An integrity error alone leaves the tag comparison in effect: if the returned tag differs and the
+read has no `d_error`, the filter writes the updated word with fresh command and data integrity.
 
 The filter holds the state of a single operation, so it takes a new request only while no
 operation is unanswered, or in the cycle a read is answered. This keeps back-to-back reads at one
