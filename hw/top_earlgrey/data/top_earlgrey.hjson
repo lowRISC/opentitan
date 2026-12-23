@@ -1707,7 +1707,9 @@
     pads: [
       // Special manually connected pads
       { name: 'POR_N'           , type: 'InputStd',     bank: 'VCC' , connection: 'manual', desc: 'System reset based on VCC'},
-      { name: 'PORA_N'          , type: 'InputStd',     bank: 'VIOA', connection: 'manual', desc: 'System reset based on VIOA'},
+      // PORA_N uses the strong pad cell like the other VIOA pads.
+      // It is only used as an input and its output is tied off in the chip level.
+      { name: 'PORA_N'          , type: 'BidirStr',     bank: 'VIOA', connection: 'manual', desc: 'System reset based on VIOA'},
       { name: 'USB_P'           , type: 'DualBidirTol', bank: 'AVCC', connection: 'manual', desc: 'USB P signal'},
       { name: 'USB_N'           , type: 'DualBidirTol', bank: 'AVCC', connection: 'manual', desc: 'USB N signal'},
       { name: 'CC1'             , type: 'BidirTol',     bank: 'AVCC', connection: 'manual', desc: 'ADC input 1', port_type: '`INOUT_AI'},
