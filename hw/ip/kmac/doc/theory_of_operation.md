@@ -8,7 +8,7 @@ The above figure shows the KMAC/SHA3 HWIP block diagram.
 The KMAC has register interfaces for SW to configure the module, initiate the hashing process, and acquire the result digest from the STATE memory region.
 It also has a sideload interface to the KeyMgr to get a secret key for KMAC operation.
 The key is always Boolean masked with two shares.
-The IP has N x [application interfaces](#application-interface), which allows other HWIPs to request hashing operations.
+The IP has N x [application interfaces](#application-interfaces), which allows other HWIPs to request hashing operations.
 An application interface can either be static where the hashing operation is predefined at compile-time or it can be dynamic where the application can select the hashing mode at runtime.
 
 Similar to HMAC, the KMAC HWIP also has a message FIFO (MSG_FIFO) whose depth was determined based on criteria such as the register interface width, its latency, and the latency of the hashing algorithm (Keccak).
@@ -450,7 +450,6 @@ StAppCfg --> StAppMsg: valid config
 
 StAppMsg --> StAppProcess: Last message handshaked && !KMAC
 StAppMsg --> StAppOutLen: Last message handshaked && KMAC
-StErrorKeyNotValid --> StErrorAwaitMsg: if APP
 
 StAppCfg --> StErrorAwaitMsg: invalid config
 StAppOutLen --> StAppProcess: KMAC output length appended
@@ -465,8 +464,9 @@ StAppPushDigest --> StAppFinish: DYN && termination request
 
 StAppFinish --> StIdle: finish rsp sent || STATIC
 
-StErrorKeyNotValid --> StErrorAwaitSw: if SW error
+StErrorKeyNotValid --> StErrorAwaitMsg
 
+StErrorAwaitMsg --> StErrorAwaitSw: error during SW
 StErrorAwaitMsg --> StErrorNotify: last message part received
 StErrorNotify --> StErrorAwaitTermination: DYN && error rsp sent
 StErrorNotify --> StErrorFinish: STATIC && error rsp sent
@@ -475,10 +475,22 @@ StErrorAwaitTermination --> StErrorFinish: termination req
 StErrorFinish --> StIdle: (finish rsp sent || STATIC) && ServiceRejected
 StErrorFinish --> StErrorAwaitSw: (finish rsp sent || STATIC) && !ServiceRejected
 
-StErrorAwaitSw --> StErrorAwaitAbsorb: err_processed
+StErrorAwaitSw --> StErrorAwaitAbsorbed: err_processed
 
-StErrorAwaitAbsorb --> StIdle: absorbed
+StErrorAwaitAbsorbed --> StIdle: absorbed
 
+StTerminalError
+
+note right of StErrorKeyNotValid
+    Entered from any state when a key is used but invalid
+    and no app request is outstanding.
+end note
+
+note right of StTerminalError
+    Entered from any StApp* state on a SHA3 engine error,
+    and from any state on a life cycle escalation or an
+    invalid state encoding. StTerminalError is terminal.
+end note
 ```
 
 #### Example operation
