@@ -20,3 +20,4 @@
 `include "lc_ctrl_volatile_unlock_smoke_vseq.sv"
 `include "lc_ctrl_claim_transition_if_vseq.sv"
 `include "lc_ctrl_stress_all_vseq.sv"
+`include "lc_ctrl_hw_debug_vseq.sv"
