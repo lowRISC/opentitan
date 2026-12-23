@@ -2260,21 +2260,28 @@ endclass
 // Bench for the directed resumable NMI tests. Raises the NMI each time the program sleeps in WFI
 // and drops it once the NMI is taken. With +enable_debug_seq=1 it first sends one halt request,
 // when the program reports INITIALIZED. With +expect_intg_err=1 the program causes integrity
-// errors, so alerts are expected.
+// errors, so alerts are expected. With +expect_cheriot_fatal_err=1 the core must raise its major
+// internal alert in the cycle after an NMI entry, as the program takes an NMI with an untagged
+// mntcc.
 //
 // The program reports mnepc and mnval on each NMI entry and mepc and mtval on each exception
-// entry. The crash dump must show the values of the trap taken last.
+// entry. The crash dump must show the values of the trap taken last. The CHERIoT tests report
+// nothing, so they do not check the crash dump.
 class core_ibex_nmi_directed_test extends core_ibex_base_test;
 
   `uvm_component_utils(core_ibex_nmi_directed_test)
   `uvm_component_new
+
+  bit expect_cheriot_fatal_err;
+  bit cheriot_fatal_err_seen;
 
   virtual task send_stimulus();
     bit expect_intg_err;
 
     `DV_CHECK_FATAL(cfg.enable_irq_nmi_seq, "Needs +enable_irq_nmi_seq=1")
     void'($value$plusargs("expect_intg_err=%0d", expect_intg_err));
-    if (expect_intg_err) begin
+    void'($value$plusargs("expect_cheriot_fatal_err=%0d", expect_cheriot_fatal_err));
+    if (expect_intg_err || expect_cheriot_fatal_err) begin
       `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b0)
     end
 
@@ -2290,6 +2297,7 @@ class core_ibex_nmi_directed_test extends core_ibex_base_test;
         fork
           drive_nmi();
           check_crash_dump();
+          if (expect_cheriot_fatal_err) check_cheriot_fatal_err();
         join
       end
     join_none
@@ -2334,5 +2342,24 @@ class core_ibex_nmi_directed_test extends core_ibex_base_test;
       endcase
     end
   endtask
+
+  // The fatal error is registered and stays set, so the alert rises one cycle after the NMI entry.
+  virtual task check_cheriot_fatal_err();
+    bit nmi_entry;
+    do begin
+      nmi_entry = dut_vif.dut_cb.csr_save_cause === 1'b1 &&
+                  dut_vif.dut_cb.exc_cause == ExcCauseIrqNm;
+      @(dut_vif.dut_cb);
+    end while (dut_vif.dut_cb.alert_major_internal !== 1'b1);
+    `DV_CHECK_FATAL(nmi_entry, "Major internal alert without an NMI entry in the cycle before")
+    cheriot_fatal_err_seen = 1'b1;
+  endtask
+
+  virtual function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    if (expect_cheriot_fatal_err && !cheriot_fatal_err_seen) begin
+      `uvm_fatal(`gfn, "The core did not raise its major internal alert")
+    end
+  endfunction
 
 endclass

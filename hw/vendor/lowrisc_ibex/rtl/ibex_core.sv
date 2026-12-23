@@ -394,6 +394,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic        csr_mepcc_clrtag;
   logic        csr_mtvec_init;
   logic [31:0] csr_mtvec;
+  logic [31:0] csr_mntcc;
   logic [31:0] csr_mtval;
   logic        csr_mstatus_tw;
   priv_lvl_e   priv_mode_id;
@@ -623,6 +624,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .csr_mnepc_i     (csr_mnepc),  // NMI return address
     .csr_depc_i      (csr_depc),  // debug return address
     .csr_mtvec_i     (csr_mtvec),  // trap-vector base address
+    .csr_mntcc_i     (csr_mntcc),  // NMI handler address (CHERIoT)
     .csr_mtvec_init_o(csr_mtvec_init),
 
     // pipeline stalls
@@ -1482,6 +1484,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
     // mtvec
     .csr_mtvec_o     (csr_mtvec),
+    .csr_mntcc_o     (csr_mntcc),
     .csr_mtvec_init_i(csr_mtvec_init),
     .boot_addr_i     (boot_addr_i),
 

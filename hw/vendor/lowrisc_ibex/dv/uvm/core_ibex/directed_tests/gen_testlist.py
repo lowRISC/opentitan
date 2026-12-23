@@ -185,6 +185,45 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_nmi_test
+  desc: >
+    Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
+    enters at mntcc and MNRET returns to mnepcc, an NMI inside a trap
+    handler keeps mepcc, an exception inside the NMI handler is taken
+    through mtcc, MNRET with an untagged mnepcc faults at the return
+    address, and MNRET and the NMI SCRs need the SR permission. The test
+    checks itself: the cosim does not model CHERIoT yet.
+  iterations: 1
+  test_srcs: cheriot_nmi_test/cheriot_nmi_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_nmi_directed_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+            +enable_irq_nmi_seq=1
+
+- test: cheriot_nmi_untagged_mntcc_test
+  desc: >
+    cheriot_nmi_test, followed by an NMI taken with an untagged mntcc: the
+    fetch fault at the handler address is taken through mtcc with mnepcc
+    intact, and the bench checks that the core raises its major internal
+    alert.
+  iterations: 1
+  test_srcs: cheriot_nmi_test/cheriot_nmi_test.S
+  config: riscv-tests
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -I../../../vendor/riscv-test-env/
+            -I../../../vendor/riscv-test-env/p/
+            -I../../../vendor/riscv-tests/isa/macros/scalar/
+            -DUNTAGGED_MNTCC
+  rtl_test: core_ibex_nmi_directed_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+            +enable_irq_nmi_seq=1 +expect_cheriot_fatal_err=1
+
 - test: dummy_instr_minstret_test
   desc: >
     Dummy instructions must not be counted in minstret: the minstret delta

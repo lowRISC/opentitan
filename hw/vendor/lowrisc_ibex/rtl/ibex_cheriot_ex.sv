@@ -466,8 +466,8 @@ module ibex_cheriot_ex import ibex_cheriot_pkg::*; import ibex_pkg::*; #(
           csr_op_en_raw = ~instr_fault && is_write;
           csr_addr_o    = cheriot_cs2_dec_i;
 
-          if (cheriot_cs2_dec_i == CHERIOT_SCR_MTCC) begin
-            // MTVEC/MTCC legalization (clear tag if checking fails)
+          if (cheriot_cs2_dec_i inside {CHERIOT_SCR_MTCC, CHERIOT_SCR_MNTCC}) begin
+            // MTVEC/MTCC and MNTCC legalization (clear tag if checking fails)
             // The cheriot_set_address call is required to recompute cap_cor for the legalized
             // address, updating the correction values only when the trimmed address falls below
             // the lower bound. Although the capability will be invalidated here regardless,
@@ -482,8 +482,8 @@ module ibex_cheriot_ex import ibex_cheriot_pkg::*; import ibex_pkg::*; #(
             else
               trcap.valid = rf_fullcap_a.valid;
             csr_wcap_o = trcap;
-          end else if (cheriot_cs2_dec_i == CHERIOT_SCR_MEPCC) begin
-            // MEPCC legalization (clear tag if checking fails)
+          end else if (cheriot_cs2_dec_i inside {CHERIOT_SCR_MEPCC, CHERIOT_SCR_MNEPCC}) begin
+            // MEPCC and MNEPCC legalization (clear tag if checking fails)
             // Apply the same legalization and Sail-matching logic as with MTCC above.
             scr_legalization = 1'b1;
             csr_wdata_o      = {rf_rdata_a[31:1], 1'b0};
@@ -845,8 +845,10 @@ module ibex_cheriot_ex import ibex_cheriot_pkg::*; import ibex_pkg::*; #(
       perm_vio_vec[PVIO_EX]    = ~rf_fullcap_a.perms.EX;
     end else if (cheriot_operator_i.CCSR_RW) begin
       perm_vio_vec[PVIO_ASR]   = ~pcc_cap_i.perms.SR;
-      illegal_scr_addr         = (csr_addr_o < 24) | (csr_addr_o == 27) |
-                                 (~debug_mode_i & (csr_addr_o < 28));
+      // SCRs 20, 22 and 23 are the resumable NMI SCRs, 24 to 26 the debug SCRs and 28 to 31
+      // the regular trap SCRs.
+      illegal_scr_addr         = (csr_addr_o < 20) | (csr_addr_o == 21) | (csr_addr_o == 27) |
+                                 (~debug_mode_i & (csr_addr_o inside {[24:26]}));
     end else begin
       perm_vio_vec = '0;
     end
