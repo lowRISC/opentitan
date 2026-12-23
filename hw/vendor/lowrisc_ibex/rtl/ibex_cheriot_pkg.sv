@@ -918,6 +918,10 @@ package ibex_cheriot_pkg;
   parameter logic [4:0] CHERIOT_SCR_DSCRATCHC1 = 5'h1a;
   parameter logic [4:0] CHERIOT_SCR_DSCRATCHC0 = 5'h19;
   parameter logic [4:0] CHERIOT_SCR_DEPCC      = 5'h18;
+  // SCRs for resumable NMIs. Index 5'h15 is reserved.
+  parameter logic [4:0] CHERIOT_SCR_MNEPCC     = 5'h17;
+  parameter logic [4:0] CHERIOT_SCR_MNSCRATCHC = 5'h16;
+  parameter logic [4:0] CHERIOT_SCR_MNTCC      = 5'h14;
 
   // permission violations
   parameter int unsigned W_PVIO = 8;

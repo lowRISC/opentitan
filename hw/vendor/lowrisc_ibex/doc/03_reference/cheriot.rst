@@ -118,7 +118,7 @@ The reasons are:
 
 **State after the switch:**
 The special capability registers only change in CHERIoT mode, so they still hold their reset values.
-PCC, ``mtcc`` and ``mepcc`` hold the root executable capability, ``mtdc`` the root memory capability and ``mscratchc`` the root sealing capability, while ``depcc``, ``dscratchc0`` and ``dscratchc1`` are null.
+PCC, ``mtcc``, ``mntcc`` and ``mepcc`` hold the root executable capability, ``mtdc`` the root memory capability and ``mscratchc`` the root sealing capability, while ``mnscratchc``, ``mnepcc``, ``depcc``, ``dscratchc0`` and ``dscratchc1`` are null.
 ``mtcc`` and ``mepcc`` keep the values of ``mtvec`` and ``mepc``, so ``mtcc`` still has the vectored mode bit (bit 0) set, which traps ignore.
 ``x1``–``x15`` keep their RV32I integer values and their capabilities are null.
 Software should treat them as uninitialized, as after a reset.
@@ -348,6 +348,67 @@ CHERIoT violations produce RISC-V exceptions with ``mcause`` set to 0x1C (CHERIo
 +------+------------------------------------------------------------------+
 | 0x18 | PERMIT_ACCESS_SYSTEM_REGISTERS violation                         |
 +------+------------------------------------------------------------------+
+
+.. _cheriot-nmi:
+
+Non-Maskable Interrupts
+-----------------------
+
+The CHERIoT specification does not define NMIs.
+Ibex extends its resumable NMIs (see :ref:`resumable-nmi`) to CHERIoT mode with three special capability registers, which mirror ``mtcc``, ``mscratchc`` and ``mepcc``.
+
++----+----------------+--------------------------------------------------------------+---------------------------+
+| ID | Name           | Purpose                                                      | Reset value               |
++====+================+==============================================================+===========================+
+| 20 | ``mntcc``      | Entry point of the NMI handler                               | Root executable, address 0|
++----+----------------+--------------------------------------------------------------+---------------------------+
+| 21 |                | Reserved, any access is illegal                              |                           |
++----+----------------+--------------------------------------------------------------+---------------------------+
+| 22 | ``mnscratchc`` | Data capability for the NMI handler, e.g. to its save area   | Null                      |
++----+----------------+--------------------------------------------------------------+---------------------------+
+| 23 | ``mnepcc``     | Return capability, its address is ``mnepc``                  | Null                      |
++----+----------------+--------------------------------------------------------------+---------------------------+
+
+* The NMI SCRs and MNRET require the **SR** permission in PCC, like the other SCRs and MRET.
+* Writes to ``mntcc`` and ``mnepcc`` are legalised like writes to ``mtcc`` and ``mepcc``: the tag is cleared if the capability is sealed, not executable or has a misaligned address.
+* The integer ``mnepc`` CSR is illegal in CHERIoT mode, like ``mepc``.
+  ``mnscratch`` stays an independent integer CSR, like ``mscratch``.
+* On NMI entry, ``mnepcc`` is set to the interrupted PCC and PCC to ``mntcc``, without any check.
+  If ``mntcc`` is untagged, the first instruction fetch of the handler raises a tag violation.
+  As ``mnstatus``.NMIE is 0 at that point, this exception is taken through ``mtcc``.
+  The core also raises its fatal error, as for a trap taken with an untagged ``mtcc``.
+* MNRET sets PCC to ``mnepcc``, without any check.
+  If ``mnepcc`` is untagged, the first instruction fetch at the return address raises a tag violation, which is taken through ``mtcc`` like any other exception.
+* NMI entry and MNRET do not change ``mstatus``.
+  CHERIoT software runs in M-Mode only, so ``mnstatus``.MNPP is always M-Mode.
+
+Software chooses how to use ``mntcc``:
+
+* **Dedicated handler (recommended).**
+  ``mntcc`` points to a small handler outside the RTOS that saves crash state, using a data capability from ``mnscratchc``, and resets the system without returning.
+* **Shared entry.**
+  ``mntcc`` is set to the same value as ``mtcc``, so NMIs enter the regular trap handler and there is a single entry point.
+  The trap handler must check ``mnstatus``.NMIE to recognise an NMI, as NMI entry does not write ``mcause``.
+  NMIE is also 0 for an exception inside the NMI handler and for any trap before NMIE is first set, so NMIE alone does not identify an NMI.
+  The handler must track this itself, for example with a flag that boot code sets together with NMIE and a second one that the NMI path sets on entry and clears before MNRET.
+
+Boot code must program ``mntcc`` and ``mnscratchc`` before an NMI can be taken in CHERIoT mode.
+This means before it sets ``mnstatus``.NMIE, or, if NMIE is already set at the switch to CHERIoT mode, while the integration still holds off NMIs (see :ref:`cheriot-mode-switch`).
+The NMI handler must follow these rules:
+
+* ``mntcc`` needs the **SR** permission, otherwise the handler faults on its first CSR access.
+* The handler uses a dedicated save area that ``mnscratchc`` points to, not the stack of the interrupted thread.
+  Stores to that stack would lower its ``mshwm``, and the data would stay readable by the thread.
+* An NMI can interrupt code that runs with interrupts disabled through a sentry.
+  A handler that returns with MNRET must not change state that such code protects, otherwise it must treat the NMI as fatal.
+* If the handler calls through interrupt-enabling or interrupt-disabling sentries without a matching return, it must restore ``mstatus``.MIE before MNRET.
+  The simplest way is to save MIE on entry and restore it before MNRET.
+
+.. note::
+   An exception inside the NMI handler is taken through ``mtcc``.
+   A trap handler that swaps a register with ``mtdc`` on entry can loop if the NMI interrupted it between that swap and its restore.
+   This case is unrecoverable.
+   SCR 21 is reserved for a dedicated NMI exception capability that could resolve it.
 
 CSRs Added by CHERIoT
 ----------------------

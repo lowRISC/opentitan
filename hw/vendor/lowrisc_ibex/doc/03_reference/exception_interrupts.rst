@@ -137,8 +137,7 @@ Crash dump
   From an NMI until MNRET or the next regular trap, ``crash_dump_o.exception_pc`` and ``crash_dump_o.exception_addr`` carry ``mnepc`` and ``mnval`` instead of ``mepc`` and ``mtval``.
 
 CHERIoT mode
-  An NMI enters at ``mtcc``, like any other trap in CHERIoT mode, and MNRET leaves PCC unchanged.
-  The capability of the interrupted PCC is not saved, so resuming from an NMI is not supported in CHERIoT mode.
+  The NMI has its own special capability registers ``mntcc``, ``mnscratchc`` and ``mnepcc`` (see :ref:`cheriot-nmi`).
 
 .. _nmi-migration:
 

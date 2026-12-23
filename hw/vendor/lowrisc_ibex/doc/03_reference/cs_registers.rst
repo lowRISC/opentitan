@@ -858,8 +858,8 @@ Accessing an SCR via ``CSpecialRW`` requires the **SR** (AccessSysReg) permissio
 Without it, a CHERIoT fault (``mcause`` = 0x1C, violation code 0x18) is raised (see :ref:`cheriot`).
 The same SR requirement applies to all regular ``csrr``/``csrw`` accesses in CHERIoT mode (the sole exception being the unprivileged read-only counters 0xC00–0xC9F).
 
-In CHERIoT mode, the standard ``mtvec`` (0x305) and ``mepc`` (0x341) CSR addresses are inaccessible via ``csrr``/``csrw`` — they raise an illegal instruction exception.
-``mtcc`` and ``mepcc`` replace them entirely and are only accessible via ``CSpecialRW``.
+In CHERIoT mode, the standard ``mtvec`` (0x305), ``mepc`` (0x341) and ``mnepc`` (0x741) CSR addresses are inaccessible via ``csrr``/``csrw`` — they raise an illegal instruction exception.
+``mtcc``, ``mepcc`` and ``mnepcc`` replace them entirely and are only accessible via ``CSpecialRW``.
 
 +----+-----------------------+-------+--------------------------------------------------------------------+
 | ID |   Name                | Mode  | Description                                                        |
@@ -871,6 +871,22 @@ In CHERIoT mode, the standard ``mtvec`` (0x305) and ``mepc`` (0x341) CSR address
 | 30 | ``mscratchc``         | RW    | Machine Scratch Capability (independent of the integer mscratch)   |
 +----+-----------------------+-------+--------------------------------------------------------------------+
 | 31 | ``mepcc``             | RW    | Machine Exception Program Counter Capability (holds mepc as cap)   |
++----+-----------------------+-------+--------------------------------------------------------------------+
+
+The following SCRs belong to the resumable NMI.
+They are specific to Ibex and not part of the CHERIoT specification, which does not define NMIs (see :ref:`cheriot-nmi`).
+Any access to SCR 21 raises an illegal instruction exception.
+
++----+-----------------------+-------+--------------------------------------------------------------------+
+| ID |   Name                | Mode  | Description                                                        |
++====+=======================+=======+====================================================================+
+| 20 | ``mntcc``             | RW    | NMI Trap Code Capability (entry point of the NMI handler)          |
++----+-----------------------+-------+--------------------------------------------------------------------+
+| 21 |                       |       | Reserved                                                           |
++----+-----------------------+-------+--------------------------------------------------------------------+
+| 22 | ``mnscratchc``        | RW    | NMI Scratch Capability (independent of the integer mnscratch)      |
++----+-----------------------+-------+--------------------------------------------------------------------+
+| 23 | ``mnepcc``            | RW    | NMI Program Counter Capability (holds mnepc as a capability)       |
 +----+-----------------------+-------+--------------------------------------------------------------------+
 
 The following debug-mode SCRs are accessible only in Debug Mode.
