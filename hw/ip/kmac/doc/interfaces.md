@@ -10,16 +10,16 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 ## [Inter-Module Signals](https://opentitan.org/book/doc/contributing/hw/comportability/index.html#inter-signal-handling)
 
-| Port Name            | Package::Struct            | Type    | Act   | Width      | Description   |
-|:---------------------|:---------------------------|:--------|:------|:-----------|:--------------|
-| keymgr_key           | keymgr_dpe_pkg::hw_key_req | uni     | rcv   | 1          |               |
-| app                  | kmac_pkg::app              | req_rsp | rsp   | NumAppIntf |               |
-| keymgr_sensitive_key | prim_mubi_pkg::mubi4       | uni     | rcv   | 1          |               |
-| entropy              | edn_pkg::edn               | req_rsp | req   | 1          |               |
-| idle                 | prim_mubi_pkg::mubi4       | uni     | req   | 1          |               |
-| en_masking           | logic                      | uni     | req   | 1          |               |
-| lc_escalate_en       | lc_ctrl_pkg::lc_tx         | uni     | rcv   | 1          |               |
-| tl                   | tlul_pkg::tl               | req_rsp | rsp   | 1          |               |
+| Port Name            | Package::Struct            | Type    | Act   | Width      | Description                                                                                                                                                       |
+|:---------------------|:---------------------------|:--------|:------|:-----------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| keymgr_key           | keymgr_dpe_pkg::hw_key_req | uni     | rcv   | 1          | Sideloaded key from the key manager in two shares.                                                                                                                |
+| app                  | kmac_pkg::app              | req_rsp | rsp   | NumAppIntf | Application interfaces through which other hardware blocks request Keccak-based operations.                                                                       |
+| keymgr_sensitive_key | prim_mubi_pkg::mubi4       | uni     | rcv   | 1          | Indicates that the key manager forwards its internal key on keymgr_key. Unless this is MuBi4False, only the key manager app interface may use the sideloaded key. |
+| entropy              | edn_pkg::edn               | req_rsp | req   | 1          | EDN interface used to reseed the PRNG that generates the masking randomness.                                                                                      |
+| idle                 | prim_mubi_pkg::mubi4       | uni     | req   | 1          | MuBi4True if the SHA3 engine is idle, the message FIFO is empty and SW does not hold the block to write the Keccak state.                                         |
+| en_masking           | logic                      | uni     | req   | 1          | Set if the KMAC is built with masking, i.e., if the EnMasking parameter is 1.                                                                                     |
+| lc_escalate_en       | lc_ctrl_pkg::lc_tx         | uni     | rcv   | 1          | Life cycle escalation input. When asserted, all FSMs of the KMAC move to their terminal error state.                                                              |
+| tl                   | tlul_pkg::tl               | req_rsp | rsp   | 1          |                                                                                                                                                                   |
 
 ## Interrupts
 
