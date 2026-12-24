@@ -99,6 +99,7 @@
             If fatal error is triggered, this test will check:
             - OTP initialization failure triggers fatal alert
             - `status`, `intr_state`, `err_code` CSRs reflect correct fatal error
+            - OTBN and SRAM key requests are not acknowledged
 
             If OTP initialization finished without any fatal error, this test will check:
             - OTP initialization finishes with power init output goes to 1

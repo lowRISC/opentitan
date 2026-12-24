@@ -147,7 +147,7 @@
       name: sec_cm_kdi_fsm_local_esc
       desc: "Verify the countermeasure(s) KDI.FSM.LOCAL_ESC."
       stage: V2S
-      tests: ["otp_ctrl_parallel_lc_esc"]
+      tests: ["otp_ctrl_parallel_lc_esc", "otp_ctrl_sec_cm", "otp_ctrl_init_fail"]
     }
     {
       name: sec_cm_part_fsm_local_esc
@@ -159,7 +159,7 @@
       name: sec_cm_scrmbl_fsm_local_esc
       desc: "Verify the countermeasure(s) SCRMBL.FSM.LOCAL_ESC."
       stage: V2S
-      tests: ["otp_ctrl_parallel_lc_esc"]
+      tests: ["otp_ctrl_parallel_lc_esc", "otp_ctrl_sec_cm"]
     }
     {
       name: sec_cm_timer_fsm_local_esc

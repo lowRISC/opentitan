@@ -2425,21 +2425,24 @@
           { bits: "4"
             name: "LFSR_FSM_ERROR"
             desc: '''
-                  Set to 1 if the LFSR timer FSM has reached an invalid state.
+                  Set to 1 if the LFSR timer FSM has reached an invalid state, or if a local or
+                  global escalation has moved it into its error state.
                   This raises an fatal_check_error alert and is an unrecoverable error condition.
                   '''
           }
           { bits: "5"
             name: "SCRAMBLING_FSM_ERROR"
             desc: '''
-                  Set to 1 if the scrambling datapath FSM has reached an invalid state.
+                  Set to 1 if the scrambling datapath FSM has reached an invalid state, or if a
+                  local or global escalation has moved it into its error state.
                   This raises an fatal_check_error alert and is an unrecoverable error condition.
                   '''
           }
           { bits: "6"
             name: "KEY_DERIV_FSM_ERROR"
             desc: '''
-                  Set to 1 if the key derivation FSM has reached an invalid state.
+                  Set to 1 if the key derivation FSM has reached an invalid state, or if a local or
+                  global escalation has moved it into its error state.
                   This raises an fatal_check_error alert and is an unrecoverable error condition.
                   '''
           }

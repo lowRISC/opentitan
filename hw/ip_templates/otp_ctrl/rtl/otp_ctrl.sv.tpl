@@ -573,7 +573,10 @@ module otp_ctrl
       part_errors_reduced[k] = |part_error[k];
       // Filter for integrity and consistency check failures.
       fatal_check_error_d |= part_error[k] inside {CheckFailError, FsmStateError};
+    end
 
+    // This also covers the KDI, the LFSR timer and the scrambling datapath.
+    for (int k = 0; k < NumAgentsIdx+2; k++) begin
       // If a fatal alert has been observed in any of the partitions/FSMs,
       // we locally trigger escalation within OTP, which moves all FSMs
       // to a terminal error state.

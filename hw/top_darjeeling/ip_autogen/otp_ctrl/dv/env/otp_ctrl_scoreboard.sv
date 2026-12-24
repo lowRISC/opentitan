@@ -315,10 +315,13 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
 
       if (exp_alert != OtpCheckAlert) set_exp_alert("fatal_check_error", 1, 5);
 
-      // If the lc_escalation is triggered by internal fatal alert, wait 2 negedge until status is
-      // updated internally
+      // After an internal fatal error, the LFSR timer, scrambling and key derivation FSMs show the
+      // escalation in STATUS in the same cycle as the alert, the other FSMs one cycle later. Predict
+      // at the negedge, so that a read accepted at the preceding posedge keeps its old prediction.
       if (cfg.otp_ctrl_vif.lc_esc_on == 0) begin
-        cfg.clk_rst_vif.wait_n_clks(2);
+        cfg.clk_rst_vif.wait_n_clks(1);
+        exp_status[OtpDerivKeyFsmErrIdx:OtpLfsrFsmErrIdx] = '1;
+        cfg.clk_rst_vif.wait_n_clks(1);
         exp_status[OtpCheckPendingIdx] = 0;
         exp_status[OtpDaiIdleIdx] = 0;
       end else begin
@@ -326,7 +329,6 @@ class otp_ctrl_scoreboard #(type CFG_T = otp_ctrl_env_cfg)
         foreach (exp_partition_status[i]) begin
           exp_partition_status[i] = '0;
         end
-        // Only lc_esc_on will set these bits to 1.
         exp_status[OtpDerivKeyFsmErrIdx:OtpLfsrFsmErrIdx] = '1;
       end
 
