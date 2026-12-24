@@ -86,3 +86,36 @@ cc_library(
         "//sw/device/lib/base:multibits",
     ],
 )
+
+cc_library(
+    name = "params",
+    srcs = [
+        "eg2_params.c",
+        "eg2_params_none.c",
+    ],
+    hdrs = ["eg2_params.h"],
+    target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
+    deps = [
+        ":status",
+        "//sw/device/lib/base:macros",
+    ],
+)
+
+# The framework's test_main: parameters, status, the test's eg2_test_main, the final sweep.
+cc_library(
+    name = "test",
+    srcs = ["eg2_test.c"],
+    hdrs = ["eg2_test.h"],
+    target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey") + select({
+        "//toolchain:isa_cheriot": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+    deps = [
+        ":params",
+        ":status",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/lib/testing/test_framework:ottf_test_config",
+    ],
+    alwayslink = True,
+)
