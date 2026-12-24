@@ -192,7 +192,10 @@ class cheriot_mem_sys_ref_model extends uvm_component;
       end
       forever begin
         @(cfg.clk_rst_vif.cbn);
-        while (pin_wait_q.size()) read_pin[pin_wait_q.pop_front()] = cfg.intr_vif.pins[0];
+        while (pin_wait_q.size()) begin
+          bit [top_pkg::TL_AIW-1:0] source = pin_wait_q.pop_front();
+          read_pin[source] = cfg.intr_vif.pins[0];
+        end
       end
       forever begin
         tl_seq_item it;
@@ -599,7 +602,7 @@ class cheriot_mem_sys_ref_model extends uvm_component;
     end
     // The accepted read's own effect, after its check: it cancels a staged shadowed write.
     cms_cmodel_pkg::cms_update_csr_read(model, off, it.d_data);
-    check_read_pin(it.a_source, exp);
+    check_read_pin(it.a_source, off, exp);
     exp.what = $sformatf("register read 0x%02x", off);
     csr_exp_port.write(exp);
   endfunction
@@ -607,12 +610,13 @@ class cheriot_mem_sys_ref_model extends uvm_component;
   // The interrupt pin sampled for a register read: known, and allowed by a history, which it
   // then narrows like a read of INTR_STATE.
   protected function void check_read_pin(bit [top_pkg::TL_AIW-1:0] source,
+                                         int unsigned off,
                                          cheriot_mem_sys_rsp_exp exp);
     string err;
     logic  pin = read_pin.exists(source) ? read_pin[source] : 1'bx;
     read_pin.delete(source);
     if ($isunknown(pin)) err = "intr_tbre_done_o unknown at the read";
-    else if (!cms_cmodel_pkg::cms_observe_intr_pin(model, int'(pin))) begin
+    else if (!cms_cmodel_pkg::cms_observe_intr_pin(model, off, int'(pin))) begin
       err = $sformatf("intr_tbre_done_o %0d at the read outside the model's histories", pin);
     end
     if (err == "") return;

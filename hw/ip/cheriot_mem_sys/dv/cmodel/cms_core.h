@@ -63,6 +63,7 @@ class Model {
     revbm_open_.assign(revbm_.size(), 0);
     intr_enable_ = false;
     intr_ = kIdle0;
+    pin_may_lag_ = false;
     alert_test_regwen_ = true;
     shadow_staged_[0] = shadow_staged_[1] = shadow_update_err_ = false;
     base_ = num_ = 0;
@@ -91,6 +92,7 @@ class Model {
     fatal_ = false;  // latched until reset
     intr_enable_ = false;
     intr_ = kIdle0;
+    pin_may_lag_ = false;
     alert_test_regwen_ = true;
     shadow_staged_[0] = shadow_staged_[1] = shadow_update_err_ = false;
     base_ = num_ = 0;
@@ -428,9 +430,13 @@ class Model {
   // would, from a read of TBRE_STATUS.busy or TBRE_EPOCH.active at 0, or
   // TBRE_REGWEN at 1 (sync_sweep_end, before the read is predicted).
   void sync_sweep_end(uint32_t off, uint32_t rdata) {
+    pin_may_lag_ = false;
     if (active_ &&
         (off == kTbreStatus || off == kTbreEpoch || off == kTbreRegwen) &&
         !shows_busy(off, rdata)) {
+      // REGWEN and EPOCH change one cycle before busy and INTR_STATE.
+      // On that edge the pin still reflects the previous interrupt state.
+      pin_may_lag_ = off != kTbreStatus && (intr_ & kRunning0);
       sweep_end();
     } else if (active_ && shows_busy(off, rdata) && (intr_ & kRunning)) {
       intr_ &= kRunning;  // a busy read: the engine has not finished yet
@@ -769,11 +775,24 @@ class Model {
   // The pin as it was when a register read took its value: false if no history
   // allows it. The pin is INTR_STATE & INTR_ENABLE, so with the interrupt
   // enabled it tells INTR_STATE.
-  bool observe_intr_pin(bool pin) {
-    if (!(intr_pins_allowed() >> pin & 1))
+  bool observe_intr_pin(uint32_t off, bool pin) {
+    bool lag = pin_may_lag_;
+    pin_may_lag_ = false;
+    // The next register request is at least two clocks later. Keep the
+    // completed histories for it, even if this sample preceded the IRQ.
+    if (lag && !pin && (off == kTbreEpoch || off == kTbreRegwen))
+      return true;
+    if (!intr_enable_)
+      return !pin;
+    // These reads already narrowed the histories to the sampled cycle.
+    // For other registers the pin is the first observation of completion.
+    bool sampled = off == kIntrState || off == kTbreStatus ||
+                   off == kTbreEpoch || off == kTbreRegwen;
+    uint8_t possible = sampled ? intr_ : closed();
+    uint8_t match = possible & (pin ? kRunning1 | kIdle1 : kRunning0 | kIdle0);
+    if (!match)
       return false;
-    if (intr_enable_)
-      intr_ = closed() & (pin ? kRunning1 | kIdle1 : kRunning0 | kIdle0);
+    intr_ = match;
     return true;
   }
   bool sweep_active() const { return active_; }
@@ -909,6 +928,7 @@ class Model {
   }
 
   void csr_write(uint32_t off, uint32_t v) {
+    pin_may_lag_ = false;
     switch (off) {
       case kIntrState:
         if (v & 1)
@@ -1066,6 +1086,7 @@ class Model {
     kFinished = kIdle0 | kIdle1
   };
   uint8_t intr_ = kIdle0;
+  bool pin_may_lag_ = false;
   // The histories with the engine finishing now added (it finishes once per
   // sweep).
   uint8_t closed() const { return intr_ & kRunning ? intr_ | kIdle1 : intr_; }

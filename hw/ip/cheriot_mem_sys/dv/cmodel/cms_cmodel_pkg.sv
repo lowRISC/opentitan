@@ -107,7 +107,7 @@ package cms_cmodel_pkg;
 
   // The interrupt pin values the model allows: bit 0 for low, bit 1 for high.
   import "DPI-C" function int cms_intr_pins_allowed(chandle h);
-  import "DPI-C" function int cms_observe_intr_pin(chandle h, int pin);
+  import "DPI-C" function int cms_observe_intr_pin(chandle h, int unsigned off, int pin);
   import "DPI-C" function int cms_alerts_expected(chandle h);
   import "DPI-C" function int cms_tag(chandle h, int unsigned addr);
   import "DPI-C" function int cms_check_meta_word(chandle h, int unsigned off, int unsigned actual);

@@ -213,8 +213,8 @@ int cms_sweep_reads_word(void *h, unsigned addr) {
 }
 
 int cms_intr_pins_allowed(void *h) { return int(M(h)->intr_pins_allowed()); }
-int cms_observe_intr_pin(void *h, int pin) {
-  return M(h)->observe_intr_pin(pin != 0);
+int cms_observe_intr_pin(void *h, unsigned off, int pin) {
+  return M(h)->observe_intr_pin(off, pin != 0);
 }
 int cms_alerts_expected(void *h) { return int(M(h)->alerts_expected()); }
 // The tag the model allows at addr: 1 only 0, 2 only 1, 3 either.

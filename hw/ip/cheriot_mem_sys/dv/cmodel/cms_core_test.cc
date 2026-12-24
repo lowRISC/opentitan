@@ -340,17 +340,78 @@ static void test_intr_histories() {
     m.sync_sweep_end(kTbreStatus, 1);
     EXPECT(m.csr(false, kTbreStatus, 0, 1) == 0, "busy is still possible");
   }
+  // The read data and the pin are sampled together. The sweep cannot
+  // finish between those two observations.
+  for (uint32_t off : {kIntrState, kTbreStatus, kTbreEpoch, kTbreRegwen}) {
+    Model m(Map::cms_small());
+    start_sweep(m);
+    uint32_t data = off == kIntrState ? 0 : m.predict_csr_read(off).rdata;
+    m.sync_sweep_end(off, data);
+    EXPECT(m.csr_read_allowed(off, data), "read while the sweep is running");
+    m.update_csr_read(off, data);
+    Model wrong = m;
+    EXPECT(!wrong.observe_intr_pin(off, true),
+           "must fail: premature interrupt at this read");
+    EXPECT(m.observe_intr_pin(off, false),
+           "low pin agrees with the running sweep");
+    m.sync_sweep_end(kIntrState, 1);
+    m.update_csr_read(kIntrState, 1);
+    EXPECT(m.observe_intr_pin(kIntrState, true),
+           "the sweep can finish before the next read");
+  }
+  {
+    Model m(Map::cms_small());
+    start_sweep(m);
+    m.update_csr_write(kIntrTest, 1);
+    m.sync_sweep_end(kTbreStatus, 1);
+    m.update_csr_read(kTbreStatus, 1);
+    EXPECT(m.observe_intr_pin(kTbreStatus, true),
+           "a pending interrupt can coexist with busy");
+  }
+  // REGWEN and EPOCH can show the end one cycle before INTR_STATE.
+  for (uint32_t off : {kTbreRegwen, kTbreEpoch}) {
+    uint32_t idle = off == kTbreRegwen ? 1 : 2;
+    Model m(Map::cms_small());
+    start_sweep(m);
+    Model pending = m;
+    pending.update_csr_write(kIntrTest, 1);
+    EXPECT(split_read(pending, off, idle),
+           "idle with a previous interrupt pending");
+    EXPECT(!pending.observe_intr_pin(off, false),
+           "a previous interrupt must stay high");
+    EXPECT(split_read(m, off, idle), "first idle read");
+    Model later = m;
+    EXPECT(later.observe_intr_pin(off, true),
+           "the read may be after completion");
+    EXPECT(m.observe_intr_pin(off, false),
+           "the read may be on the completion edge");
+    EXPECT(split_read(m, off, idle), "second idle read");
+    EXPECT(!m.observe_intr_pin(off, false),
+           "the next read must see the interrupt");
+    EXPECT(m.observe_intr_pin(off, true), "completion sets the interrupt");
+  }
+  {
+    Model m(Map::cms_small());
+    start_sweep(m);
+    EXPECT(split_read(m, kTbreStatus, 0), "busy cleared");
+    EXPECT(!m.observe_intr_pin(kTbreStatus, false),
+           "busy falls with INTR_STATE set");
+  }
   {  // The pin at a read: low while disabled; high while enabled shows the end.
     Model m(Map::cms_small());
     start_sweep(m, false);
-    EXPECT(!m.observe_intr_pin(true), "must fail: the pin high while disabled");
-    EXPECT(m.observe_intr_pin(false), "the pin low while disabled");
+    EXPECT(!m.observe_intr_pin(kIntrEnable, true),
+           "must fail: the pin high while disabled");
+    EXPECT(m.observe_intr_pin(kIntrEnable, false),
+           "the pin low while disabled");
     m.csr(true, kIntrEnable, 1, 0);
-    EXPECT(m.observe_intr_pin(false), "enabled, the pin low: still running");
-    EXPECT(m.observe_intr_pin(true), "enabled, the pin high: finished");
+    EXPECT(m.observe_intr_pin(kIntrEnable, false),
+           "enabled, the pin low: still running");
+    EXPECT(m.observe_intr_pin(kIntrEnable, true),
+           "enabled, the pin high: finished");
     EXPECT(m.csr(false, kTbreStatus, 0, 1) == 1,
            "must fail: busy after the pin showed the end");
-    EXPECT(!m.observe_intr_pin(false),
+    EXPECT(!m.observe_intr_pin(kIntrEnable, false),
            "must fail: the pin low again with no clear");
   }
 }
