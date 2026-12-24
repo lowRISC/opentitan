@@ -88,6 +88,7 @@
 `include "chip_sw_rv_core_ibex_icache_invalidate_vseq.sv"
 `include "chip_sw_exit_test_unlocked_bootstrap_vseq.sv"
 `include "chip_sw_spi_device_tpm_vseq.sv"
+`include "chip_sw_eg2_scenarios_base_vseq.sv"
 `include "chip_sw_aes_masking_off_vseq.sv"
 `include "chip_padctrl_attributes_vseq.sv"
 `include "chip_sw_rom_e2e_base_vseq.sv"

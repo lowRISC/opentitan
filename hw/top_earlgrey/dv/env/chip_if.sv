@@ -232,6 +232,8 @@ interface chip_if;
   // Functional (muxed) interface: SPI host interface (drives traffic into the chip).
   bit enable_spi_host = 1;
   bit enable_spi_tpm;
+  // The TPM chip select's pad: IOA7, or IOA2 when set (spi_device accepts IOA2, IOA4, IOA7).
+  bit spi_tpm_csb_ioa2;
   spi_if spi_host_if(
     .rst_n(`SPI_DEVICE_HIER.rst_ni),
     .sio  (mios[top_earlgrey_pkg::MioPadSpiDevD3:top_earlgrey_pkg::MioPadSpiDevD0])
@@ -239,7 +241,10 @@ interface chip_if;
   assign mios[top_earlgrey_pkg::MioPadSpiDevClk] = enable_spi_host | enable_spi_tpm ?
       spi_host_if.sck : 1'bz;
   assign mios[top_earlgrey_pkg::MioPadSpiDevCsL] = enable_spi_host ? spi_host_if.csb[0] : 1'bz;
-  assign mios[top_earlgrey_pkg::MioPadIoa7] = enable_spi_tpm ? spi_host_if.csb[1] : 1'bz;
+  assign mios[top_earlgrey_pkg::MioPadIoa7] = enable_spi_tpm && !spi_tpm_csb_ioa2 ?
+      spi_host_if.csb[1] : 1'bz;
+  assign mios[top_earlgrey_pkg::MioPadIoa2] = enable_spi_tpm && spi_tpm_csb_ioa2 ?
+      spi_host_if.csb[1] : 1'bz;
   initial begin
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_host_agent*", "vif", spi_host_if);
     do begin
