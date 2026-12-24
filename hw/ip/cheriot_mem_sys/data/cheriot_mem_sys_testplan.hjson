@@ -190,9 +190,14 @@
       desc: '''
             The `tbre_done` interrupt at the end of every sweep, including a failed one; INTR_STATE
             as a level; INTR_ENABLE masking; INTR_TEST; no interrupt for an ignored start.
+            Check the read-time pin sample across a response stall, queued writes and reset.
+            Clear the interrupt at sweep completion and one cycle later.
             '''
       stage: V2
-      tests: ["cheriot_mem_sys_tbre_intr"]
+      tests: ["cheriot_mem_sys_tbre_intr",
+              "cheriot_mem_sys_intr_collision",
+              "cheriot_mem_sys_intr_order",
+              "cheriot_mem_sys_intr_sample"]
     }
     {
       name: revocation_causes
@@ -314,10 +319,10 @@
       name: checker_negative
       desc: '''
             Show that the environment's checks can fail. Each test corrupts one value the checker
-            sees (a load's tag, a swept capability, a bitmap word, an error, an epoch, a latency, a
-            model response, the address a core write is forwarded with) with a plusarg. A report
-            catcher turns the expected error into an info message, and the test fails if the
-            error never came.
+            sees (a load's tag, a swept capability, a bitmap word, an error, an epoch, a
+            latency, an interrupt pin sample, a model response or the address a core write
+            is forwarded with). A report catcher handles the expected error. The test fails
+            if that error never arrives.
             '''
       stage: V2
       // Planned registrations awaiting implementation on this branch.
@@ -333,7 +338,11 @@
               "cheriot_mem_sys_tbre_epoch_corrupt_epoch",
               "cheriot_mem_sys_latency_corrupt_latency",
               "cheriot_mem_sys_trvk_backpressure_corrupt_backpressure",
-              "cheriot_mem_sys_cmodel_random_inject_fail"]
+              "cheriot_mem_sys_cmodel_random_inject_fail",
+              "cheriot_mem_sys_intr_order_control",
+              "cheriot_mem_sys_intr_sample_control",
+              "cheriot_mem_sys_intr_sample_x",
+              "cheriot_mem_sys_intr_sample_z"]
     }
   ]
 

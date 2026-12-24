@@ -65,6 +65,55 @@
   // List of test specifications.
   tests: [
     {
+      name: cheriot_mem_sys_intr_collision
+      uvm_test_seq: cheriot_mem_sys_intr_collision_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_intr_order
+      uvm_test_seq: cheriot_mem_sys_intr_order_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+intr_order_fault=0"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_intr_order_control
+      uvm_test_seq: cheriot_mem_sys_intr_order_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+intr_order_fault=1"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_intr_sample_x
+      uvm_test_seq: cheriot_mem_sys_intr_sample_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+intr_pin_fault=2"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_intr_sample_z
+      uvm_test_seq: cheriot_mem_sys_intr_sample_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+intr_pin_fault=3"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_intr_sample
+      uvm_test_seq: cheriot_mem_sys_intr_sample_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+intr_pin_fault=0"]
+      reseed: 1
+    }
+    {
+      name: cheriot_mem_sys_intr_sample_control
+      uvm_test_seq: cheriot_mem_sys_intr_sample_vseq
+      build_mode: "cms_map"
+      run_opts: ["+cheriot_mem_sys_cmodel=1", "+intr_pin_fault=1"]
+      reseed: 1
+    }
+    {
       name: cheriot_mem_sys_smoke
       uvm_test_seq: cheriot_mem_sys_smoke_vseq
       run_opts: ["+cms_check_epmp_smoke"]
@@ -532,6 +581,13 @@
         "cheriot_mem_sys_nvm_cap_store"
         "cheriot_mem_sys_tbre_epoch"
         "cheriot_mem_sys_tbre_intr"
+        "cheriot_mem_sys_intr_collision"
+        "cheriot_mem_sys_intr_order"
+        "cheriot_mem_sys_intr_sample"
+        "cheriot_mem_sys_intr_order_control"
+        "cheriot_mem_sys_intr_sample_control"
+        "cheriot_mem_sys_intr_sample_x"
+        "cheriot_mem_sys_intr_sample_z"
         "cheriot_mem_sys_cmodel_random"
         "cheriot_mem_sys_cmodel_random_inject_fail"
         "cheriot_mem_sys_reset"

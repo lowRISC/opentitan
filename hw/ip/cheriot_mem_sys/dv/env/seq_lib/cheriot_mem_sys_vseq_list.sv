@@ -31,6 +31,7 @@
 `include "cheriot_mem_sys_tbre_snoop_window_vseq.sv"
 `include "cheriot_mem_sys_tbre_epoch_vseq.sv"
 `include "cheriot_mem_sys_tbre_intr_vseq.sv"
+`include "cheriot_mem_sys_intr_sample_vseq.sv"
 `include "cheriot_mem_sys_alert_test_reg_vseq.sv"
 `include "cheriot_mem_sys_err_data_path_vseq.sv"
 `include "cheriot_mem_sys_err_meta_intg_vseq.sv"
