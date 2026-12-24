@@ -14,7 +14,7 @@ class cheriot_mem_sys_tbre_snoop_window_vseq extends cheriot_mem_sys_feature_vse
 
   virtual task body();
     bit [31:0]   b, g, cb, w0, w1, f0, f1;
-    bit          t, nvm;
+    bit          t, nvm, e0, e1;
     int unsigned k, n, kept_nvm, failed_nvm;
     cheriot_on();
     for (int unsigned rep = 0; rep < 64; rep++) begin
@@ -39,8 +39,8 @@ class cheriot_mem_sys_tbre_snoop_window_vseq extends cheriot_mem_sys_feature_vse
       tbre_sweep(b, n, 1'b0);
       wait_cycles($urandom_range(8 * k + 12));
       if (nvm) begin
-        core_store_cap(g, f0, f1, 1'b1);  // differs from the NVM: d_error, nothing written
-        failed_nvm++;
+        nvm_cap_store_wait(g, f0, f1, e0, e1);
+        if (e1) failed_nvm++;
       end else begin
         case ($urandom_range(3))
           0:       core_store_cap(g, f0, f1, 1'b1);
@@ -52,15 +52,20 @@ class cheriot_mem_sys_tbre_snoop_window_vseq extends cheriot_mem_sys_feature_vse
       tbre_wait_idle();
       wait_quiet();
       if (nvm) begin
-        core_load_cap(g, t);
-        if (t) kept_nvm++;
+        core_load_cap_ok(g, t);
+        if (e1 && t) kept_nvm++;
       end
     end
-    // Reported, not judged here (the C model judges it, from the document): a capability store to
-    // the NVM that fails writes nothing, yet as a watched write it stops the clear.
-    `uvm_info(`gfn, $sformatf({"snoop window: %0d failed capability store(s) to the NVM, %0d ",
-                               "revoked capability(ies) there still tagged after the sweep"},
-                              failed_nvm, kept_nvm), UVM_LOW)
+    // A refused tagged capability store leaves the NVM tag unchanged. Report any
+    // revoked capability that was still tagged when read back after the sweep.
+    if (kept_nvm > 0) begin
+      `uvm_warning(`gfn, $sformatf({"snoop window: %0d of %0d refused capability store(s) to the ",
+                                    "NVM left a revoked capability tagged after the sweep"},
+                                   kept_nvm, failed_nvm))
+    end else begin
+      `uvm_info(`gfn, $sformatf("snoop window: %0d refused NVM capability stores, no retained tags",
+                                failed_nvm), UVM_LOW)
+    end
   endtask
 
 endclass
