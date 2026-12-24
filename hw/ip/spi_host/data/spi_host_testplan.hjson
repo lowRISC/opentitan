@@ -375,6 +375,8 @@
             Collect coverage on the control register to make sure all options are exercised
             - Tx and RX water mark should have a bin for min value, max value
               and one for everything in between
+            - Cross SW_RST with STATUS.ACTIVE, STATUS.RXEMPTY and STATUS.TXEMPTY, to cover resets
+              during a transaction and with data in each FIFO
             '''
     }
     {
