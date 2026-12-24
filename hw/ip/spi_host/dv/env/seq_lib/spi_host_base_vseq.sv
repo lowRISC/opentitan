@@ -96,37 +96,30 @@ class spi_host_base_vseq extends cip_base_vseq #(
   }
 
   function void post_randomize();
+    longint unsigned queue_time_ns;
     super.post_randomize();
     // We currently support 1 chip-select line only
 
-    // We set the timeout to it's default value every time upon entry here.
-    // This is because the sim may go through multiple resets and if we don't
-    // re-set it's value it may not be useful as a timeout value
+    queue_time_ns = max_queue_sck_cycles() * clks_per_sck_cycle() *
+                    cfg.clk_rst_vif.clk_period_ps / 1000;
+    // Set the timeout every time, because an earlier sequence may have changed it.
     cfg.set_default_csr_timeout();
-    case(spi_config_regs.clkdiv) inside
-      // After randomization we set a different timeout based on the clock divider
-      [cfg.seq_cfg.host_spi_min_clkdiv : cfg.seq_cfg.host_spi_lower_middle_clkdiv]: ;
-      [cfg.seq_cfg.host_spi_lower_middle_clkdiv+1 : cfg.seq_cfg.host_spi_middle_clkdiv]: begin
-        cfg.csr_spinwait_timeout_ns *= 1.5;
-      end
-      [cfg.seq_cfg.host_spi_middle_clkdiv+1 : cfg.seq_cfg.host_spi_upper_middle_clkdiv]: begin
-        cfg.csr_spinwait_timeout_ns *= 3;
-      end
-      [cfg.seq_cfg.host_spi_middle_clkdiv+1 : 16'hFFF] : begin
-        cfg.csr_spinwait_timeout_ns *= 5;
-      end
-      [16'hFFF+1 : cfg.seq_cfg.host_spi_max_clkdiv] : begin
-        cfg.csr_spinwait_timeout_ns *= 10;
-      end
-      default : begin
-        `uvm_fatal(`gfn, $sformatf("spi_config_regs.clkdiv[0]=0x%0x is out of range",
-                                   spi_config_regs.clkdiv))
-      end
-    endcase
+    if (queue_time_ns > cfg.csr_spinwait_timeout_ns) cfg.csr_spinwait_timeout_ns = queue_time_ns;
     `uvm_info(`gfn, $sformatf("%m: CSR_SPINWAIT Timeout set to %0dns", cfg.csr_spinwait_timeout_ns),
               UVM_DEBUG)
   endfunction
 
+  // The most SCK cycles needed to finish the current command and a full command queue
+  protected function longint unsigned max_queue_sck_cycles();
+    uint max_bytes = max2(max2(cfg.num_cmd_bytes, cfg.num_dummy), cfg.seq_cfg.host_spi_max_len);
+    // CSNLEAD, CSNTRAIL and CSNIDLE take up to 8 SCK cycles each. A change of configuration adds
+    // another CSNIDLE.
+    return (SPI_HOST_CMD_DEPTH + 1) * (8 * max_bytes + 4 * 8);
+  endfunction
+
+  protected virtual function longint unsigned clks_per_sck_cycle();
+    return 2 * (spi_config_regs.clkdiv + 1);
+  endfunction
 
   virtual task pre_start();
     // sync monitor and scoreboard setting
@@ -174,10 +167,9 @@ class spi_host_base_vseq extends cip_base_vseq #(
                                         .map(map),
                                         .user_ftdr(user_ftdr),
                                         .spinwait_delay_ns(spinwait_delay_ns),
-                                        // Timeout is 1000 longer than actual timeout so
-                                        // the stoppable timeout part of the fork below can
-                                        // block the count
-                                        .timeout_ns(timeout_ns*10000),
+                                        // Use the longest timeout, so that the stoppable timeout
+                                        // part of the fork below can block the count
+                                        .timeout_ns('1),
                                         .compare_op(compare_op),
                                         .backdoor(backdoor),
                                         .verbosity(verbosity)
