@@ -139,10 +139,10 @@ The length, CSAAT flag, direction and speed settings for that segment should all
 
 The [`COMMAND`](registers.md#command) should only be written when [`STATUS.READY`](registers.md#status) is asserted.
 
-While each command segment is being processed, the SPI_HOST has room to queue up exactly one additional segment descriptor in the Command Clock Domain Crossing.
-Once a second command segment descriptor has been submitted, software must wait for the state machine to finish processing the current segment before submitting more.
+While each command segment is being processed, the SPI_HOST can hold further segment descriptors in its command queue, which has `CmdDepth` entries (four by default).
+Once the command queue is full, software must wait for the state machine to take the next descriptor before submitting more.
 Software can poll the [`STATUS.READY`](registers.md#status) field to determine when it is safe to insert another segment descriptor.
-Otherwise the [`EVENT_ENABLE.IDLE`](registers.md#event_enable) bit can be enabled (along with [`INTR_ENABLE.spi_event`](registers.md#intr_enable)) to trigger an event interrupt whenever [`STATUS.READY`](registers.md#status) is asserted.
+Otherwise the [`EVENT_ENABLE.READY`](registers.md#event_enable) bit can be enabled (along with [`INTR_ENABLE.spi_event`](registers.md#intr_enable)) to trigger an event interrupt whenever [`STATUS.READY`](registers.md#status) is asserted.
 
 ### Reading Back the Device Response
 
