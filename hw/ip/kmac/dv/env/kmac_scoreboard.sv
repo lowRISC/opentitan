@@ -1832,8 +1832,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   endfunction
 
   // Return `info` field for ErrSwCmdSequence with the current kmac_cmd as input.
-  // This scb do not predict kmac internal state, so the FSM state information is all 0 and will be
-  // masked out during read check.
+  // See the SwCmdSequence section of the Theory of Operation: info[10:8] holds the KMAC_ERRCHK
+  // state and info[5:0] holds the received command.
+  // This scb does not predict the KMAC_ERRCHK state, so info[10:8] is set to 0 and masked out
+  // during the read check.
   function kmac_sw_cmd_seq_err_info_t get_kmac_sw_cmd_seq_err_info(bit [KmacCmdIdx:0] kmac_cmd);
     kmac_sw_cmd_seq_err_info_t err_info;
     err_info.sw_cmd = kmac_cmd;
