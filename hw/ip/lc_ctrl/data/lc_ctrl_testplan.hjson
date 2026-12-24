@@ -153,6 +153,29 @@
               ]
     }
     {
+      name: secrets_valid
+      desc: '''
+            Check how otp_lc_data_i.secrets_valid, which is On when the device is personalized,
+            affects the seed enables and the `lc_id_state` CSR.
+
+            **Stimulus**:
+            - Initialize lc_ctrl into DEV, PROD, PROD_END or RMA with secrets_valid On or Off.
+
+            **Checks**:
+            - In DEV, PROD and PROD_END:
+              - With secrets_valid On, lc_creator_seed_sw_rw_en_o is Off and lc_seed_hw_rd_en_o is
+                On.
+              - With secrets_valid Off, lc_creator_seed_sw_rw_en_o is On and lc_seed_hw_rd_en_o is
+                Off.
+            - In RMA, both outputs are On whether secrets_valid is On or Off.
+            - Until lc_ctrl enters a terminal state, `lc_id_state` reads PERSONALIZED with
+              secrets_valid On and BLANK with secrets_valid Off.
+            '''
+      stage: V2
+      tests: ["lc_ctrl_smoke",
+              "lc_ctrl_jtag_smoke"]
+    }
+    {
       name: jtag_access
       desc: '''
             This test checks jtag debug interface in lc_ctrl.
