@@ -545,7 +545,8 @@ typedef struct otcrypto_key_config {
   hardened_bool_t hw_backed;
   /// Determines which keymgr DPE slot (see `slot_src_sel` in
   /// `keymgr_dpe_diversification_t`) is used as the parent for key generation.
-  /// Only applicable if `hw_backed` is `kHardenedBoolTrue`.
+  /// Only applicable if `hw_backed` is `kHardenedBoolTrue`. The slot must exist
+  /// on the device. An index of 8 or more is rejected when the key is used.
   uint32_t keymgr_dpe_slot_idx;
   /// Whether the key can be exported (always false if `hw_backed` is true).
   hardened_bool_t exportable;
