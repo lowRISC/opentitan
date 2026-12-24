@@ -249,15 +249,14 @@ class i2c_base_vseq extends cip_base_vseq #(
     thd_dat inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
 
     solve t_r, tsu_dat, thd_dat before tlow;
-    solve t_r                   before t_buf;
+    solve tsu_sta, t_r          before t_buf;
     solve t_f, thigh            before t_sda_unstable, t_sda_interference;
 
     thd_sta > thd_dat + 1;
     // thd_sta must at least be long enough to cover the round-trip time
     thd_sta > 3;
-    // tsu_sto + t_r must cover the round-trip time.
-    tsu_sto > 3 - t_r;
-    t_buf > thd_dat + 1;
+    // tsu_sto + t_r must cover the round-trip time (avoid unsigned 32-bit underflow).
+    int'(tsu_sto) + int'(t_r) > 3;
 
     if (program_incorrect_regs) {
       // force derived timing parameters to be negative (incorrect DUT config)
@@ -269,6 +268,7 @@ class i2c_base_vseq extends cip_base_vseq #(
       t_scl_interference == 0;
     } else {
       tsu_sta inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
+      t_buf > thd_dat + 1;
       // If we are generating a fixed_period SCL in the agent, we need the clock pulses
       // to be at-least long enough to contain an RSTART condition to chain transfers
       // together.
@@ -277,8 +277,9 @@ class i2c_base_vseq extends cip_base_vseq #(
       // because the flopped clock (see #15003 below) reduces tClockLow by 1.
       tlow    inside {[(t_r + tsu_dat + thd_dat + 2) :
                        (t_r + tsu_dat + thd_dat + 2) + cfg.seq_cfg.i2c_time_range]};
-      t_buf   inside {[(tsu_sta - t_r + 1) :
-                       (tsu_sta - t_r + 1) + cfg.seq_cfg.i2c_time_range]};
+      int'(t_buf) + int'(t_r) >= int'(tsu_sta) + 1;
+      int'(t_buf) + int'(t_r) <= int'(tsu_sta) + 1 + int'(cfg.seq_cfg.i2c_time_range);
+      t_buf <= cfg.seq_cfg.i2c_max_timing + cfg.seq_cfg.i2c_time_range;
       // These need to be at least 2 cycles to overcome CDC instrumentation's
       // deletion.
       t_sda_unstable     inside {[2 : t_r + thigh - 2]};

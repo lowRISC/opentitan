@@ -24,7 +24,7 @@ class i2c_target_perf_vseq extends i2c_target_smoke_vseq;
     tlow      == 8;
     // tHoldStop must be at least 2 cycles which implies, t_r + t_buf - tsu_sta >= 2
     // in order for stop condition to propagate to internal FSM via prim flop
-    t_buf     >= tsu_sta - t_r + 2;
+    int'(t_buf) + int'(t_r) >= int'(tsu_sta) + 2;
     // In addition, t_buf > thd_dat + 1 to satisfy the Start/Stop decoder,
     // which rejects decoding Start/Stop symbols if SCL changes after SDA within
     // thd_dat cycles (+1 for CDC skew)
