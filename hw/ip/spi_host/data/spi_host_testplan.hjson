@@ -251,6 +251,30 @@
       tests: ["spi_host_spien"]
     }
     {
+      name: error_halt
+      desc: '''
+            Verify that an error halts the block until software clears it.
+
+            Stimulus:
+              - With every error enabled in ERROR_ENABLE, cause each type of error in ERROR_STATUS
+                while a segment is running and another command is queued
+              - Cause each type of error except CMDBUSY while the block is idle, then write a
+                command
+              - After CMDINVAL or CSIDINVAL, trigger a software reset and then clear the error
+              - After any other error, clear it both with and without a software reset first
+
+            Checking:
+              - While the error is set in ERROR_STATUS, ensure that CSB and SCK don't change and
+                that the valid commands stay in the queue
+              - After the error is cleared without a software reset, ensure that the interrupted
+                segment finishes and the queued command runs
+              - After the error is cleared with a software reset, ensure that the earlier commands
+                don't run and that a new command does
+            '''
+      stage: V2
+      tests: []
+    }
+    {
       name: stall
       desc: '''
             Stimulus:
