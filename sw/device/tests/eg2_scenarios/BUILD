@@ -1,0 +1,63 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+load("//rules/opentitan:defs.bzl", "opentitan_test")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "scenario_protocol",
+    srcs = ["scenario_protocol.c"],
+    hdrs = [
+        "scenario.h",
+        "scenario_ids.h",
+        "scenario_protocol.h",
+    ],
+)
+
+cc_test(
+    name = "scenario_protocol_unittest",
+    srcs = ["scenario_protocol_unittest.cc"],
+    deps = [
+        ":scenario_protocol",
+        "@googletest//:gtest_main",
+    ],
+)
+
+# The session and the scenario switch; a test image adds its scenarios.
+cc_library(
+    name = "dispatcher",
+    srcs = [
+        "eg2_scenarios.c",
+        "scenario_dispatch.c",
+    ],
+    hdrs = ["scenario_internal.h"],
+    deps = [
+        ":scenario_protocol",
+        "//hw/top:pinmux_c_regs",
+        "//hw/top:spi_device_c_regs",
+        "//hw/top:top_lib",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/dif:spi_device",
+        "//sw/device/lib/testing/eg2:test",
+    ],
+    alwayslink = True,
+)
+
+opentitan_test(
+    name = "eg2_scenarios",
+    srcs = ["scenario_boot.c"],
+    exec_env = {
+        "//hw/top_earlgrey:sim_dv": None,
+    },
+    deps = [
+        ":dispatcher",
+        "//hw/top:rstmgr_c_regs",
+        "//hw/top:rv_core_ibex_c_regs",
+        "//hw/top:sram_ctrl_c_regs",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/lib/testing/eg2:dev",
+        "//sw/device/silicon_creator/lib/drivers:retention_sram",
+    ],
+)
