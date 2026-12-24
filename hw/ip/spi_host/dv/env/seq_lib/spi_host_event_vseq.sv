@@ -51,6 +51,13 @@ class spi_host_event_vseq extends spi_host_tx_rx_vseq;
     check_event(ral.status.txempty, 1);
     check_event(ral.status.active, 0);
 
+    // TXEMPTY and IDLE are both true now. Check that spi_event is high with both events enabled.
+    csr_wr(.ptr(ral.event_enable), .value((1 << ral.event_enable.txempty.get_lsb_pos()) |
+                                          (1 << ral.event_enable.idle.get_lsb_pos())));
+    cfg.clk_rst_vif.wait_clks(1);
+    check_interrupts(1 << ral.intr_state.spi_event.get_lsb_pos(), 1);
+    csr_wr(.ptr(ral.event_enable), .value(0));
+
     cfg.clk_rst_vif.wait_clks(100);
 
     fork
