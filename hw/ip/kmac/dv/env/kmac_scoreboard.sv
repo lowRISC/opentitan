@@ -1106,7 +1106,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
             // Mask out the kmac_state FSM information because the SCB is not cycle accurate to
             // track in which SHA state does the error happen.
             kmac_pkg::err_t err_chk_mask = '1;
-            err_chk_mask.info[kmac_st_idx +: 2] = 0;
+            err_chk_mask.info[kmac_st_idx +: 3] = 0;
             // ICEBOX: add some direct sequence to check this error information.
             do_read_check = 0;
             `DV_CHECK_EQ(csr.get_mirrored_value() & err_chk_mask, item.d_data & err_chk_mask,
@@ -1919,8 +1919,10 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
   endfunction
 
   // Return `info` field for ErrSwCmdSequence with the current kmac_cmd as input.
-  // This scb do not predict kmac internal state, so the FSM state information is all 0 and will be
-  // masked out during read check.
+  // See the SwCmdSequence section of the Theory of Operation: info[10:8] holds the KMAC_ERRCHK
+  // state and info[5:0] holds the received command.
+  // This scb does not predict the KMAC_ERRCHK state, so info[10:8] is set to 0 and masked out
+  // during the read check.
   function kmac_sw_cmd_seq_err_info_t get_kmac_sw_cmd_seq_err_info(bit [KmacCmdIdx:0] kmac_cmd);
     kmac_sw_cmd_seq_err_info_t err_info;
     err_info.sw_cmd = kmac_cmd;
