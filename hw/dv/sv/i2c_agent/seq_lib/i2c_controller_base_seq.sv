@@ -35,7 +35,8 @@ class i2c_controller_base_seq extends i2c_base_seq;
           finish_item(req);
         end
 
-        if (got_nack) begin
+        // Don't drive a second STOP if the NACK arrived with the one that ends the transaction.
+        if (got_nack && req.drv_type != HostStop) begin
           `uvm_info(`gfn, "Got a NACK, driving a STOP symbol now to end the txn.", UVM_MEDIUM)
           `uvm_create_obj(REQ, req)
           req.drv_type = HostStop;
