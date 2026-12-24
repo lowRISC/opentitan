@@ -86,8 +86,8 @@ enum {
   kModeKeygenSideloadInsCnt = 573807,
   kModeEcdhInsCnt = 581605,
   kModeEcdhSideloadInsCnt = 581665,
-  kModeEcdsaSignInsCnt = 607094,
-  kModeEcdsaSignSideloadInsCnt = 607154,
+  kModeEcdsaSignInsCnt = 607110,
+  kModeEcdsaSignSideloadInsCnt = 607170,
 };
 
 static status_t p256_masked_scalar_write(p256_masked_scalar_t *src,
