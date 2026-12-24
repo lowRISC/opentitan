@@ -59,6 +59,11 @@ class chip_env extends cip_base_env #(
       `uvm_fatal(`gfn, "failed to get sw_logger_vif from uvm_config_db")
     end
 
+    if (!uvm_config_db#(virtual eg2_dv_console_if)::get(this, "", "eg2_console_vif",
+                                                       cfg.eg2_console_vif)) begin
+      `uvm_fatal(`gfn, "failed to get eg2_console_vif from uvm_config_db")
+    end
+
     if (!uvm_config_db#(virtual sw_test_status_if)::get(
             this, "", "sw_test_status_vif", cfg.sw_test_status_vif
         )) begin
