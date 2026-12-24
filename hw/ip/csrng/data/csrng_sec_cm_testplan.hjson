@@ -55,8 +55,8 @@
             Verify the countermeasure(s) MAIN_SM.FSM.SPARSE.
             The csrng_intr and csrng_err tests verify that if the FSM state is forced to an illegal
             state encoding 1) this is reported with a cs_fatal_err interrupt in the INTR_STATE
-            register and 2) the corresponding bit in the ERR_CODE register is set.
-            They currently don't check whether the DUT actually triggers a fatal alert.
+            register, 2) the corresponding bit in the ERR_CODE register is set and 3) this signals a
+            fatal alert.
             Alert connection and triggering are verified through automated FPV.
             '''
       stage: V2S
@@ -68,8 +68,8 @@
             Verify the countermeasure(s) CMD_STAGE.FSM.SPARSE.
             The csrng_intr and csrng_err tests verify that if the FSM state is forced to an illegal
             state encoding 1) this is reported with a cs_fatal_err interrupt in the INTR_STATE
-            register and 2) the corresponding bit in the ERR_CODE register is set.
-            They currently don't check whether the DUT actually triggers a fatal alert.
+            register, 2) the corresponding bit in the ERR_CODE register is set and 3) this signals a
+            fatal alert.
             Alert connection and triggering are verified through automated FPV.
             '''
       stage: V2S
@@ -81,8 +81,8 @@
             Verify the countermeasure(s) CTR_DRBG.FSM.SPARSE.
             The csrng_intr and csrng_err tests verify that if the FSM state is forced to an illegal
             state encoding 1) this is reported with a cs_fatal_err interrupt in the INTR_STATE
-            register and 2) the corresponding bit in the ERR_CODE register is set.
-            They currently don't check whether the DUT actually triggers a fatal alert.
+            register, 2) the corresponding bit in the ERR_CODE register is set and 3) this signals a
+            fatal alert.
             Alert connection and triggering are verified through automated FPV.
             '''
       stage: V2S
@@ -95,9 +95,8 @@
             Verify the countermeasure(s) CTR_DRBG.CTR.REDUN.
             The csrng_intr and csrng_err tests verify that if there is a mismatch in the redundant
             counters of the CTR_DRBG generate counter 1) this is reported with a cs_fatal_err
-            interrupt in the INTR_STATE register and 2) the corresponding bit in the ERR_CODE
-            register is set.
-            They currently don't check whether the DUT actually triggers a fatal alert.
+            interrupt in the INTR_STATE register, 2) the corresponding bit in the ERR_CODE register
+            is set and 3) this signals a fatal alert.
             Alert connection and triggering are verified through automated FPV.
             '''
       stage: V2S
@@ -110,9 +109,8 @@
             Verify the countermeasure(s) STATE_DB.CTR.REDUN.
             The csrng_intr and csrng_err tests verify that if there is a mismatch in the redundant
             counters of the INT_STATE_VAL word pointer 1) this is reported with a cs_fatal_err
-            interrupt in the INTR_STATE register and 2) the corresponding bit in the ERR_CODE
-            register is set.
-            They currently don't check whether the DUT actually triggers a fatal alert.
+            interrupt in the INTR_STATE register, 2) the corresponding bit in the ERR_CODE register
+            is set and 3) this signals a fatal alert.
             Alert connection and triggering are verified through automated FPV.
             '''
       stage: V2S
@@ -175,8 +173,8 @@
             Verify the countermeasure(s) AES_CIPHER.FSM.SPARSE.
             The csrng_intr and csrng_err tests verify that if the FSM state is forced to an illegal
             state encoding 1) this is reported with a cs_fatal_err interrupt in the INTR_STATE
-            register and 2) the corresponding bit in the ERR_CODE register is set.
-            They currently don't check whether the DUT actually triggers a fatal alert.
+            register, 2) the corresponding bit in the ERR_CODE register is set and 3) this signals a
+            fatal alert.
             Alert connection and triggering are verified through automated FPV.
             '''
       stage: V2S

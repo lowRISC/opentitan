@@ -372,7 +372,7 @@ class csrng_intr_vseq extends csrng_base_vseq;
       test_cmd_sts_errs(app);
     end
 
-    // Turn off fatal alert check
+    // Skip the check that no fatal alert fired
     expect_fatal_alerts = 1'b1;
 
     // Turn off assertions
@@ -389,6 +389,9 @@ class csrng_intr_vseq extends csrng_base_vseq;
 
     // Test cs_fatal_err interrupt
     test_cs_fatal_err();
+
+    // The alert sender latches a fatal alert request, so the alert repeats until the next reset.
+    repeat (3) wait_alert_trigger("fatal_alert", .wait_complete(1));
 
     cfg.clk_rst_vif.wait_clks(50);
     // Clear intr_enable
