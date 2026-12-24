@@ -41,7 +41,7 @@ interface lc_ctrl_fsm_cov_if
       bins IllegalEncoding = default;
 
       bins arcs[] =
-        (ResetSt => IdleSt),
+        (ResetSt => IdleSt, EscalateSt, InvalidSt),
         (IdleSt => ScrapSt, ClkMuxSt),
         (ClkMuxSt => CntIncrSt),
         (CntIncrSt => PostTransSt, CntProgSt),

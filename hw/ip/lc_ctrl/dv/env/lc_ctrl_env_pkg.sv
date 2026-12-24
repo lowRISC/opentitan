@@ -87,6 +87,8 @@ package lc_ctrl_env_pkg;
     bit token_response_err;
     // otp_lc_data_i.valid == 0
     bit otp_lc_data_i_valid_err;
+    // otp_lc_data_i.valid drops after initialization
+    bit otp_lc_data_i_valid_drop_err;
     // Invalid state driven via OTP interface
     bit state_err;
     // Illegal (bad symbol encoding) state driven via OTP interface
@@ -99,6 +101,8 @@ package lc_ctrl_env_pkg;
     bit lc_fsm_backdoor_err;
     // Invalid KMAC IF fsm state - via force in lc_ctrl_if
     bit kmac_fsm_backdoor_err;
+    // Invalid KMAC IF fsm state before lc_ctrl is asked to initialize
+    bit kmac_fsm_before_init_err;
     // Invalid state - via force in lc_ctrl_if
     bit state_backdoor_err;
     // Invalid count - via force in lc_ctrl_if

@@ -19,6 +19,8 @@ class lc_ctrl_stress_all_vseq extends lc_ctrl_base_vseq;
   constraint num_trans_c {num_trans inside {[3 : 10]};}
 
   virtual task pre_start();
+    // A random reset may have stopped the previous sequence while it was injecting errors
+    cfg.err_inj = 0;
     super.pre_start();
     // Find the jtag and tilelink adress map.
     jtag_map = ral.get_map_by_name("jtag_riscv_map");

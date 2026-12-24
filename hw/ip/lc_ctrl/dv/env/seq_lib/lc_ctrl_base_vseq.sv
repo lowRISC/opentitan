@@ -97,6 +97,12 @@ class lc_ctrl_base_vseq extends cip_base_vseq #(
 
   // some registers won't set to default value until otp_init is done
   virtual protected task read_and_check_all_csrs_after_reset();
+    // lc_ctrl can't initialize if the previous sequence left otp_lc_data_i.valid low
+    if (cfg.err_inj.otp_lc_data_i_valid_drop_err) begin
+      cfg.lc_ctrl_vif.otp_i.valid = 1'b1;
+    end
+    // The reset has cleared any KMAC FSM error, so lc_ctrl should initialize normally
+    cfg.err_inj.kmac_fsm_before_init_err = 0;
     lc_ctrl_init();
     super.read_and_check_all_csrs_after_reset();
   endtask

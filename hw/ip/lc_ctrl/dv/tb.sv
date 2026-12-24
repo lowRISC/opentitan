@@ -291,6 +291,12 @@ module tb;
   `ASSERT(HwRevReserved_A, hw_rev_o.reserved == '0,
                        clk, ~rst_n)
 
+  // lc_init_done_o must be On exactly when lc_done is 1.
+  `ASSERT(LcInitDoneMatchesLcDone_A,
+          (lc_ctrl_if.lc_init_done_o == On && pwr_lc[LcPwrDoneRsp] == 1'b1) ||
+          (lc_ctrl_if.lc_init_done_o == Off && pwr_lc[LcPwrDoneRsp] == 1'b0),
+          clk, ~rst_n)
+
 
   // Assertion controls
   `DV_ASSERT_CTRL("OtpProgH_DataStableWhenBidirectionalAndReq_A",
