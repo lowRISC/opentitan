@@ -168,7 +168,7 @@
       Verify the behavior of MUBI inputs as follows:
 
       1) `lc_clk_byp_ack_i`: Verify that an inconsistent input value
-      (`lc_clk_byp_ack_i` != `lc_clk_byp_ack_o`) causes an OTP_ERROR when a life
+      (`lc_clk_byp_ack_i` != `lc_clk_byp_req_o`) causes an OTP_ERROR when a life
       cycle transition is initiated.
 
       There are two ways this condition can be triggered: either no external
@@ -179,7 +179,7 @@
       progressed through the `ClkMuxSt` state should trigger this error.
 
       2) `lc_nvm_rma_ack_i`: Verify that an inconsistent input value
-      (`lc_nvm_rma_ack_i` != `lc_nvm_rma_ack_o`) causes a NVM_RMA_ERROR
+      (`lc_nvm_rma_ack_i` != `lc_nvm_rma_req_o`) causes a NVM_RMA_ERROR
       when a life cycle transition is initiated.
 
       There are two ways this condition can be triggered: either no RMA
