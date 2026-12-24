@@ -272,7 +272,7 @@
                 don't run and that a new command does
             '''
       stage: V2
-      tests: []
+      tests: ["spi_host_error_halt"]
     }
     {
       name: stall
