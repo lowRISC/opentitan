@@ -38,17 +38,28 @@ interface fi_cipher_if
    };
 
   // multi bit forces
-  string intf_mul_array[] = {
-    $sformatf("%s.%s", par_hier, "cyc_ctr_q"),
-    $sformatf("%s.%s", par_hier, "rnd_ctr_o"),
-    $sformatf("%s.%s", par_hier, "rnd_ctr_q"),
-    $sformatf("%s.%s", par_hier, "state_sel_o"),
-    $sformatf("%s.%s", par_hier, "add_rk_sel_o"),
-    $sformatf("%s.%s", par_hier, "key_full_sel_o"),
-    $sformatf("%s.%s", par_hier, "key_dec_sel_o"),
-    $sformatf("%s.%s", par_hier, "key_words_sel_o"),
-    $sformatf("%s.%s", par_hier, "round_key_sel_o")
-  };
+  typedef string str_array_t[];
+  string intf_mul_array[] = get_mul_targets();
+
+  // Returns the multi bit targets.
+  // cyc_ctr_q is only a register with the DOM S-Box.
+  // With any other S-Box nothing reads it, so forcing it raises no alert, and it is left out.
+  function automatic str_array_t get_mul_targets();
+    string targets[$] = {
+      $sformatf("%s.%s", par_hier, "rnd_ctr_o"),
+      $sformatf("%s.%s", par_hier, "rnd_ctr_q"),
+      $sformatf("%s.%s", par_hier, "state_sel_o"),
+      $sformatf("%s.%s", par_hier, "add_rk_sel_o"),
+      $sformatf("%s.%s", par_hier, "key_full_sel_o"),
+      $sformatf("%s.%s", par_hier, "key_dec_sel_o"),
+      $sformatf("%s.%s", par_hier, "key_words_sel_o"),
+      $sformatf("%s.%s", par_hier, "round_key_sel_o")
+    };
+    if (`SBOX_IMPL == SBoxImplDom) begin
+      targets.push_front($sformatf("%s.%s", par_hier, "cyc_ctr_q"));
+    end
+    return targets;
+  endfunction
 
   // check whether the given hier_name ends with signal_name
   function automatic int check_target_name(string hier_name, string signal_name);
