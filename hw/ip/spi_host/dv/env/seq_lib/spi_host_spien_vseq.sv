@@ -29,7 +29,7 @@ class spi_host_spien_vseq extends spi_host_tx_rx_vseq;
     fork
       begin
         // Read RXFIFO until STATUS.ACTIVE == 0
-        read_rx_fifo();
+        read_rx_fifo(.wait_txn_sent(1'b1));
       end
       begin
         start_spi_host_trans(.num_transactions(3), .wait_ready(1));
