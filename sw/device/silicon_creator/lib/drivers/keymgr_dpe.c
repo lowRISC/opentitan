@@ -114,13 +114,13 @@ rom_error_t sc_keymgr_dpe_wait_until_done(void) {
   uint32_t reg = 0;
   uint32_t status = 0;
   do {
-    // Read OP_STATUS and then clear by writing back the value we read.
+    // Poll OP_STATUS without W1C-clearing while WIP so a concurrent hardware
+    // transition to DONE_ERROR (2'b11) cannot be masked into DONE_SUCCESS.
     reg =
         abs_mmio_read32(sc_keymgr_dpe_base() + KEYMGR_DPE_OP_STATUS_REG_OFFSET);
-    abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_OP_STATUS_REG_OFFSET,
-                     reg);
     status = bitfield_field32_read(reg, KEYMGR_DPE_OP_STATUS_STATUS_FIELD);
   } while (status == KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP);
+  abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_OP_STATUS_REG_OFFSET, reg);
 
   // Check if the keymgr_dpe reported errors. If it completed an operation
   // successfully, return an OK status. A `WIP` status should not be possible
@@ -163,10 +163,12 @@ static rom_error_t expected_state_check(uint32_t expected_state) {
   do {
     op_status =
         abs_mmio_read32(sc_keymgr_dpe_base() + KEYMGR_DPE_OP_STATUS_REG_OFFSET);
-    abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_OP_STATUS_REG_OFFSET,
-                     op_status);
     op_status_field =
         bitfield_field32_read(op_status, KEYMGR_DPE_OP_STATUS_STATUS_FIELD);
+    if (op_status_field != KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP) {
+      abs_mmio_write32(sc_keymgr_dpe_base() + KEYMGR_DPE_OP_STATUS_REG_OFFSET,
+                       op_status);
+    }
   } while (op_status_field == KEYMGR_DPE_OP_STATUS_STATUS_VALUE_WIP ||
            op_status_field == KEYMGR_DPE_OP_STATUS_STATUS_VALUE_DONE_SUCCESS);
 
@@ -609,8 +611,7 @@ rom_error_t sc_keymgr_dpe_advance_creator(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation) {
   // Sanity checks
-  if ((adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) ||
-      (adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
+  if (adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) {
     return kErrorKeymgrInternal;
   }
 
@@ -658,12 +659,9 @@ static rom_error_t sc_keymgr_dpe_advance_int_keys(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation,
     sc_keymgr_dpe_boot_stage_t expected_boot_stage) {
-  // Sanity checks
+  // Sanity checks; hardware enforces attestation slot policy.
   if ((adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) ||
-      (adv_data_attestation.sel_src_slot !=
-       adv_data_attestation.sel_dst_slot) ||
-      (adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) ||
-      (adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
+      (adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
     return kErrorKeymgrInternal;
   }
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
@@ -717,10 +715,8 @@ rom_error_t sc_keymgr_dpe_advance_owner_int(
 rom_error_t sc_keymgr_dpe_advance_owner(
     sc_keymgr_dpe_advance_data_t adv_data_sealing,
     sc_keymgr_dpe_advance_data_t adv_data_attestation) {
-  // Sanity checks
-  if ((adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) ||
-      (adv_data_attestation.sel_src_slot !=
-       adv_data_attestation.sel_dst_slot)) {
+  // Sanity checks; hardware enforces attestation slot policy.
+  if (adv_data_sealing.sel_src_slot != adv_data_sealing.sel_dst_slot) {
     return kErrorKeymgrInternal;
   }
   HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));

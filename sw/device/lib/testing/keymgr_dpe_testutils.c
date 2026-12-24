@@ -133,6 +133,7 @@ status_t keymgr_dpe_testutils_wait_for_operation_done(
 #include "sw/device/silicon_creator/lib/base/chip.h"
 #include "sw/device/silicon_creator/lib/drivers/retention_sram.h"
 
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 #define MODULE_ID MAKE_MODULE_ID('k', 'm', 'd')
@@ -209,16 +210,34 @@ status_t keymgr_dpe_testutils_erase_slot(
   return keymgr_dpe_testutils_wait_for_operation_done(keymgr_dpe);
 }
 
-status_t keymgr_dpe_initialize_sim_dv(dif_keymgr_dpe_t *keymgr_dpe,
-                                      dif_kmac_t *kmac) {
-  // Initialize keymgr and advance to CreatorRootKey state.
-  TRY(keymgr_dpe_testutils_startup(keymgr_dpe, kmac));
-  LOG_INFO("Keymgr DPE generated the CreatorRootKey in slot %d",
-           kCreatorRootKeyParams.slot_dst_sel);
-  // Generate key at CreatorRootKey (to follow same sequence and reuse
-  // chip_sw_keymgr_key_derivation_vseq.sv).
-  TRY(keymgr_dpe_testutils_generate_key(keymgr_dpe, &kKeyVersionedParams));
-  LOG_INFO("Keymgr DPE generated key at CreatorRootKey State");
+status_t keymgr_dpe_testutils_advance_creator_to_owner_int(
+    const dif_keymgr_dpe_t *keymgr_dpe) {
+  dif_keymgr_dpe_metadata_t metadata;
+  TRY(dif_keymgr_dpe_get_metadata(keymgr_dpe, kCreatorIntKeyParams.slot_src_sel,
+                                  &metadata));
+  if (metadata.valid &&
+      (metadata.slot_policy &
+       (1u << KEYMGR_DPE_SLOT_POLICY_RETAIN_PARENT_BIT)) != 0) {
+    dif_keymgr_dpe_advance_params_t creator_int = kCreatorIntKeyParams;
+    creator_int.slot_dst_sel = 2;
+    creator_int.slot_policy |= (1u << KEYMGR_DPE_SLOT_POLICY_RETAIN_PARENT_BIT);
+    TRY(keymgr_dpe_testutils_advance_state(keymgr_dpe, &creator_int));
+    LOG_INFO("Keymgr DPE generated the CreatorIntKey in slot %d",
+             creator_int.slot_dst_sel);
+    dif_keymgr_dpe_erase_params_t erase_src = {
+        .slot_dst_sel = kCreatorIntKeyParams.slot_src_sel};
+    TRY(keymgr_dpe_testutils_erase_slot(keymgr_dpe, &erase_src));
+
+    dif_keymgr_dpe_advance_params_t owner_int = kOwnerIntKeyParams;
+    owner_int.slot_src_sel = creator_int.slot_dst_sel;
+    TRY(keymgr_dpe_testutils_advance_state(keymgr_dpe, &owner_int));
+    dif_keymgr_dpe_erase_params_t erase_alt = {.slot_dst_sel =
+                                                   creator_int.slot_dst_sel};
+    TRY(keymgr_dpe_testutils_erase_slot(keymgr_dpe, &erase_alt));
+    LOG_INFO("Keymgr DPE generated the OwnerIntKey in slot %d",
+             owner_int.slot_dst_sel);
+    return OK_STATUS();
+  }
 
   // Advance to CreatorIntermediateKey state.
   TRY(keymgr_dpe_testutils_advance_state(keymgr_dpe, &kCreatorIntKeyParams));
@@ -233,6 +252,20 @@ status_t keymgr_dpe_initialize_sim_dv(dif_keymgr_dpe_t *keymgr_dpe,
   return OK_STATUS();
 }
 
+status_t keymgr_dpe_initialize_sim_dv(dif_keymgr_dpe_t *keymgr_dpe,
+                                      dif_kmac_t *kmac) {
+  // Initialize keymgr and advance to CreatorRootKey state.
+  TRY(keymgr_dpe_testutils_startup(keymgr_dpe, kmac));
+  LOG_INFO("Keymgr DPE generated the CreatorRootKey in slot %d",
+           kCreatorRootKeyParams.slot_dst_sel);
+  // Generate key at CreatorRootKey (to follow same sequence and reuse
+  // chip_sw_keymgr_key_derivation_vseq.sv).
+  TRY(keymgr_dpe_testutils_generate_key(keymgr_dpe, &kKeyVersionedParams));
+  LOG_INFO("Keymgr DPE generated key at CreatorRootKey State");
+
+  return keymgr_dpe_testutils_advance_creator_to_owner_int(keymgr_dpe);
+}
+
 status_t keymgr_dpe_initialize_sival(dif_keymgr_dpe_t *keymgr_dpe,
                                      dif_kmac_t *kmac) {
   dif_keymgr_dpe_state_t keymgr_dpe_state;
@@ -240,11 +273,8 @@ status_t keymgr_dpe_initialize_sival(dif_keymgr_dpe_t *keymgr_dpe,
   // keymgr_dpe should have loaded the Creator Key after this function
   TRY(keymgr_dpe_testutils_try_startup(keymgr_dpe, kmac, &keymgr_dpe_state));
 
-  // Advance the Creator Key to the Creator Int Key
-  TRY(keymgr_dpe_testutils_advance_state(keymgr_dpe, &kCreatorIntKeyParams));
-
-  // Advance the Creator Int Key to the Owner Int Key
-  TRY(keymgr_dpe_testutils_advance_state(keymgr_dpe, &kOwnerIntKeyParams));
+  // Advance CreatorRootKey -> CreatorIntKey -> OwnerIntKey in Slot 1.
+  TRY(keymgr_dpe_testutils_advance_creator_to_owner_int(keymgr_dpe));
 
   // Advance the Owner Int Key to the Owner Key
   TRY(keymgr_dpe_testutils_advance_state(keymgr_dpe, &kOwnerKeyParams));
