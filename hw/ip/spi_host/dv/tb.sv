@@ -33,6 +33,7 @@ module tb;
   logic [3:0]                   cio_sd_o;
   logic [3:0]                   cio_sd_en_o;
   logic [3:0]                   cio_sd_i;
+  logic                         invert_sd;
   logic                         intr_error;
   logic                         intr_event;
 
@@ -98,7 +99,11 @@ module tb;
   assign spi_passthrough_if.cio_sd_en_o  = cio_sd_en_o;
   assign spi_passthrough_if.cio_sd_o     = cio_sd_o;
 
-  assign cio_sd_i = spi_passthrough_if.passthrough_en ? spi_passthrough_if.cio_sd_i : si_pulldown;
+  // Invert SD in the half of each SCK cycle that the DUT should not sample: the second half, or the
+  // first half if CONFIGOPTS.FULLCYC is set.
+  assign invert_sd = cio_sck_o ^ spi_if.sck_polarity ^ spi_if.sck_phase ^ spi_if.full_cyc;
+  assign cio_sd_i = spi_passthrough_if.passthrough_en ? spi_passthrough_if.cio_sd_i :
+                    invert_sd                         ? ~si_pulldown : si_pulldown;
 
   // configure spi_if i/o
   assign spi_if.sck = (cio_sck_en_o) ? cio_sck_o : 1'bz;
