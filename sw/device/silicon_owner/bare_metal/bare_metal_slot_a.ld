@@ -13,6 +13,7 @@
  */
 
 INCLUDE OPENTITAN_TOP_MEMORY_LD
+#include "slot_spec_asserts.ld"
 
 /* Slot A starts at the start of the NVM plus the fixed size of the first
  * Silicon Owner stage */

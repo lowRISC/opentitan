@@ -13,6 +13,7 @@
  */
 
 INCLUDE OPENTITAN_TOP_MEMORY_LD
+#include "slot_spec_asserts.ld"
 
 /* Slot B starts at the half-size mark of the NVM plus the fixed size of the
  * ROM_EXT.

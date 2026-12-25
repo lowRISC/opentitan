@@ -15,21 +15,22 @@
  */
 
 INCLUDE OPENTITAN_TOP_MEMORY_LD
+#include "slot_spec_asserts.ld"
 
 /**
  * Symbols to be used in the setup of the address translation for ROM_EXT.
  */
 _rom_ext_start_address = ORIGIN(rom_ext_virtual);
-_rom_ext_size = LENGTH(rom_ext_virtual);
+_rom_ext_slot_size = LENGTH(rom_ext_virtual);
 
 /*
  * rom_ext_virtual must be a power of two (NAPOT remap masking) and equal
  * one NVM slot. rom.ld/test_rom.ld check this too, but for a different
  * link unit than the ROM_EXT itself.
  */
-ASSERT((_rom_ext_size & (_rom_ext_size - 1)) == 0,
+ASSERT((_rom_ext_slot_size & (_rom_ext_slot_size - 1)) == 0,
   "Error: rom_ext_virtual must be a power of two (NAPOT remap/ePMP).");
-ASSERT(_rom_ext_size == LENGTH(nvm) / 2,
+ASSERT(_rom_ext_slot_size == LENGTH(nvm) / 2,
   "Error: rom_ext_virtual does not match the NVM slot size.");
 
 /*

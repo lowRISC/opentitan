@@ -375,9 +375,9 @@ void rescue_state_init(rescue_state_t *state, boot_data_t *bootdata,
   if ((hardened_bool_t)config == kHardenedBoolFalse) {
     HARDENED_CHECK_EQ((hardened_bool_t)config, kHardenedBoolFalse);
     // If there is no rescue config, then the rescue region starts immediately
-    // after the ROM_EXT and ends at the end of the flash bank.
+    // after the ROM_EXT and ends at the end of the usable slot.
     state->nvm_start = CHIP_ROM_EXT_SIZE_MAX;
-    state->nvm_limit = kNvmSlotSize;
+    state->nvm_limit = NVM_SLOT_USABLE_SIZE_BYTES;
     state->inactivity_deadline = 0;
   } else {
     state->nvm_start = (uint32_t)config->start * kNvmPageSize;

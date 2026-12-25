@@ -12,6 +12,9 @@ use std::io::{Read, Write};
 use super::GlobalFlags;
 use super::misc::{TlvHeader, TlvTag};
 use crate::chip::boot_svc::BootSvcKind;
+use crate::image::manifest::{
+    CHIP_NVM_PAGE_SIZE, CHIP_NVM_SLOT_RESERVED_SIZE, CHIP_NVM_SLOT_SIZE, CHIP_ROM_EXT_SIZE_MAX,
+};
 use crate::with_unknown;
 
 with_unknown! {
@@ -193,13 +196,24 @@ impl OwnerRescueConfig {
     }
 
     pub fn all() -> Self {
+        const _: () = assert!(CHIP_NVM_PAGE_SIZE > 0);
+        const fn pages(bytes: u32) -> u16 {
+            assert!(bytes.is_multiple_of(CHIP_NVM_PAGE_SIZE));
+            let count = bytes / CHIP_NVM_PAGE_SIZE;
+            assert!(count <= u16::MAX as u32);
+            count as u16
+        }
+        const START: u16 = pages(CHIP_ROM_EXT_SIZE_MAX);
+        const USABLE: u32 = CHIP_NVM_SLOT_SIZE - CHIP_NVM_SLOT_RESERVED_SIZE;
+        const _: () = assert!(USABLE > CHIP_ROM_EXT_SIZE_MAX);
+        const SIZE: u16 = pages(USABLE - CHIP_ROM_EXT_SIZE_MAX);
         OwnerRescueConfig {
             protocol: RescueProtocol::Xmodem,
             trigger: RescueTrigger::UartBreak,
             // Start after the ROM_EXT.
-            start: 32,
-            // End at the end of the partition.
-            size: 224,
+            start: START,
+            // End at the start of the reserved slot tail.
+            size: SIZE,
             command_allow: vec![
                 CommandTag::Empty,
                 CommandTag::MinBl0SecVerRequest,
@@ -311,5 +325,21 @@ mod test {
         eprintln!("{}", doc);
         assert_eq!(doc, OWNER_RESCUE_CONFIG_JSON);
         Ok(())
+    }
+
+    #[test]
+    fn test_owner_rescue_config_all_layout() {
+        let pages = |bytes: u32| (bytes / CHIP_NVM_PAGE_SIZE) as u16;
+        let cfg = OwnerRescueConfig::all();
+        assert_eq!(cfg.start, pages(CHIP_ROM_EXT_SIZE_MAX));
+        assert!(cfg.size > 0);
+        assert_eq!(
+            cfg.start + cfg.size,
+            pages(CHIP_NVM_SLOT_SIZE - CHIP_NVM_SLOT_RESERVED_SIZE)
+        );
+        assert_eq!(
+            u32::from(cfg.size) * CHIP_NVM_PAGE_SIZE,
+            crate::image::manifest::CHIP_BL0_SIZE_MAX
+        );
     }
 }

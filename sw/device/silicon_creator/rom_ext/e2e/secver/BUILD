@@ -106,7 +106,7 @@ opentitan_test(
     },
     fpga = fpga_params(
         timeout = "moderate",
-        assemble = "{rom_ext}@0 {boot_test_a}@0x10000",
+        assemble = "{rom_ext}@{rom_ext_slot_a} {boot_test_a}@{owner_slot_a}",
         binaries = {
             ":boot_test_slot_a": "boot_test_a",
             ":boot_test_slot_b": "boot_test_b",

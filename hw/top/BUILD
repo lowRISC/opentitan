@@ -9,7 +9,9 @@ load(
     "opentitan_ip_c_header",
     "opentitan_ip_rust_module",
 )
+load("//rules:linker.bzl", "ld_library")
 load("//rules/opentitan:hw.bzl", "get_top_attr")
+load("//rules/opentitan:slot_spec.bzl", "opentitan_slot_spec")
 load(
     "//hw/top:defs.bzl",
     "ALL_IP_NAMES",
@@ -84,6 +86,27 @@ opentitan_alias_top_attr(
 opentitan_alias_top_attr(
     name = "rom",
     attr_name = "rom",
+)
+
+# Firmware slot layout constants (`hw/top/slot_spec.h`). Tops without a slot
+# spec get an empty header and keep their hardcoded defaults in chip.h.
+opentitan_slot_spec(
+    name = "no_slot_spec",
+    gen_rust = False,
+    slot_spec = {},
+)
+
+opentitan_alias_top_attr(
+    name = "slot_spec",
+    attr_name = "slot_spec_lib",
+    default = ":no_slot_spec",
+    required = False,
+)
+
+ld_library(
+    name = "slot_spec_ld",
+    includes = ["slot_spec_asserts.ld"],
+    deps = [":slot_spec"],
 )
 
 opentitan_alias_top_attr(

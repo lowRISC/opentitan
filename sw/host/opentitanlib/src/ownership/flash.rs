@@ -12,6 +12,9 @@ use ot_hal::util::multibits::MultiBitBool4;
 
 use super::GlobalFlags;
 use super::misc::{TlvHeader, TlvTag};
+use crate::image::manifest::{
+    CHIP_NVM_PAGE_SIZE, CHIP_NVM_SLOT_RESERVED_SIZE, CHIP_NVM_SLOT_SIZE, CHIP_ROM_EXT_SIZE_MAX,
+};
 
 /// Describes the proprerties of a flash region.
 #[derive(Debug, Default, Clone, Copy, Deserialize, Annotate, PartialEq)]
@@ -200,20 +203,41 @@ impl Default for OwnerFlashConfig {
 
 impl OwnerFlashConfig {
     const BASE_SIZE: usize = 8;
+    /// Size of the filesystem region in the `basic()` layout.
+    const BASIC_FILESYSTEM_SIZE: u32 = 64 * 1024;
 
     pub fn default_header() -> TlvHeader {
         TlvHeader::new(TlvTag::FlashConfig, 0, "0.0")
     }
+    /// Default per-slot layout derived from the slot spec: ROM_EXT, then
+    /// firmware, then a filesystem region ending at the reserved slot tail.
     pub fn basic() -> Self {
+        const _: () = assert!(CHIP_NVM_PAGE_SIZE > 0);
+        const fn pages(bytes: u32) -> u16 {
+            assert!(bytes.is_multiple_of(CHIP_NVM_PAGE_SIZE));
+            let count = bytes / CHIP_NVM_PAGE_SIZE;
+            assert!(count <= u16::MAX as u32);
+            count as u16
+        }
+        const SLOT: u16 = pages(CHIP_NVM_SLOT_SIZE);
+        const ROM_EXT: u16 = pages(CHIP_ROM_EXT_SIZE_MAX);
+        const FILESYSTEM: u16 = pages(OwnerFlashConfig::BASIC_FILESYSTEM_SIZE);
+        const USABLE: u16 = pages(CHIP_NVM_SLOT_SIZE - CHIP_NVM_SLOT_RESERVED_SIZE);
+        const _: () = assert!(USABLE > ROM_EXT + FILESYSTEM);
+        const FIRMWARE: u16 = USABLE - ROM_EXT - FILESYSTEM;
         Self {
             header: TlvHeader::new(TlvTag::FlashConfig, 0, "0.0"),
             config: vec![
-                OwnerFlashRegion::new(0, 32, FlashFlags::rom_ext()),
-                OwnerFlashRegion::new(32, 192, FlashFlags::firmware()),
-                OwnerFlashRegion::new(224, 32, FlashFlags::filesystem()),
-                OwnerFlashRegion::new(256, 32, FlashFlags::rom_ext()),
-                OwnerFlashRegion::new(256 + 32, 192, FlashFlags::firmware()),
-                OwnerFlashRegion::new(256 + 224, 32, FlashFlags::filesystem()),
+                OwnerFlashRegion::new(0, ROM_EXT, FlashFlags::rom_ext()),
+                OwnerFlashRegion::new(ROM_EXT, FIRMWARE, FlashFlags::firmware()),
+                OwnerFlashRegion::new(ROM_EXT + FIRMWARE, FILESYSTEM, FlashFlags::filesystem()),
+                OwnerFlashRegion::new(SLOT, ROM_EXT, FlashFlags::rom_ext()),
+                OwnerFlashRegion::new(SLOT + ROM_EXT, FIRMWARE, FlashFlags::firmware()),
+                OwnerFlashRegion::new(
+                    SLOT + ROM_EXT + FIRMWARE,
+                    FILESYSTEM,
+                    FlashFlags::filesystem(),
+                ),
             ],
         }
     }
@@ -336,5 +360,41 @@ r#"00000000: 46 4c 53 48 2c 00 00 00 00 00 00 00 96 09 00 99  FLSH,...........
         let doc = serde_annotate::serialize(&ofr)?.to_json5().to_string();
         assert_eq!(doc, OWNER_FLASH_CONFIG_JSON);
         Ok(())
+    }
+
+    #[test]
+    fn test_owner_flash_config_basic_layout() {
+        let pages = |bytes: u32| (bytes / CHIP_NVM_PAGE_SIZE) as u16;
+        let cfg = OwnerFlashConfig::basic();
+        assert_eq!(cfg.config.len(), 6);
+        // Slot A: contiguous regions from 0 to the start of the reserved tail.
+        assert_eq!(cfg.config[0].start, 0);
+        assert_eq!(cfg.config[0].size, pages(CHIP_ROM_EXT_SIZE_MAX));
+        assert!(cfg.config[1].size > 0);
+        assert_eq!(
+            cfg.config[2].size,
+            pages(OwnerFlashConfig::BASIC_FILESYSTEM_SIZE)
+        );
+        assert_eq!(cfg.config[0].flags, FlashFlags::rom_ext());
+        assert_eq!(cfg.config[1].flags, FlashFlags::firmware());
+        assert_eq!(cfg.config[2].flags, FlashFlags::filesystem());
+        for i in 1..3 {
+            let prev = &cfg.config[i - 1];
+            assert_eq!(cfg.config[i].start, prev.start + prev.size);
+        }
+        let last = &cfg.config[2];
+        assert_eq!(
+            last.start + last.size,
+            pages(CHIP_NVM_SLOT_SIZE - CHIP_NVM_SLOT_RESERVED_SIZE)
+        );
+        // Slot B mirrors slot A one slot later.
+        for i in 0..3 {
+            assert_eq!(
+                cfg.config[i + 3].start,
+                cfg.config[i].start + pages(CHIP_NVM_SLOT_SIZE)
+            );
+            assert_eq!(cfg.config[i + 3].size, cfg.config[i].size);
+            assert_eq!(cfg.config[i + 3].flags, cfg.config[i].flags);
+        }
     }
 }

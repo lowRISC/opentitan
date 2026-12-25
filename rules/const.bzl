@@ -3,6 +3,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@bazel_skylib//lib:structs.bzl", "structs")
+load(
+    "//hw/top_earlgrey:slots.bzl",
+    "EARLGREY_NVM_SLOT_RESERVED_SIZE",
+    "EARLGREY_NVM_SLOT_SIZE",
+    "EARLGREY_ROM_EXT_SIZE",
+)
+
+# Image size limits derived from the Earl Grey slot layout (slots.bzl). Must
+# match the derivation in chip.h. Non-coverage values only.
+_ROM_EXT_SIZE_MAX = EARLGREY_ROM_EXT_SIZE
+_BL0_SIZE_MAX = EARLGREY_NVM_SLOT_SIZE - EARLGREY_ROM_EXT_SIZE - EARLGREY_NVM_SLOT_RESERVED_SIZE
 
 CONST = struct(
     # Must match the definitions in hardened.h.
@@ -18,11 +29,10 @@ CONST = struct(
     OWNER = 0x3042544f,
     MANIFEST_SIZE = 1024,
     ROM_EXT_SIZE_MIN = 1024,
-    ROM_EXT_SIZE_MAX = 0x10000,
-    # ROM_EXT_SIZE_MAX + BL0_SIZE_MAX
-    ROM_EXT_RESIZABLE_SIZE_MAX = 0x80000,
+    ROM_EXT_SIZE_MAX = _ROM_EXT_SIZE_MAX,
+    ROM_EXT_RESIZABLE_SIZE_MAX = _ROM_EXT_SIZE_MAX + _BL0_SIZE_MAX,
     BL0_SIZE_MIN = 1024,
-    BL0_SIZE_MAX = 0x70000,
+    BL0_SIZE_MAX = _BL0_SIZE_MAX,
     DEFAULT_USAGE_CONSTRAINTS = 0xa5a5a5a5,
     # Must match the definition in spx_verify.h
     SPX_DISABLED = 0x8d6c8c17,

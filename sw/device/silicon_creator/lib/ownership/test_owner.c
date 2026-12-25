@@ -137,14 +137,14 @@
       kBootSvcOwnershipUnlockReqType,
 #endif
 // Rescue's default bounds span from the end of the ROM_EXT to the end of the
-// slot; computed in NVM_BYTES_PER_PAGE units (RRAM's page size differs from
-// flash's, so these must not be hardcoded flash-page counts).
+// usable slot; computed in NVM_BYTES_PER_PAGE units (RRAM's page size differs
+// from flash's, so these must not be hardcoded flash-page counts).
 #ifndef WITH_RESCUE_START
 #define WITH_RESCUE_START (CHIP_ROM_EXT_SIZE_MAX / NVM_BYTES_PER_PAGE)
 #endif
 #ifndef WITH_RESCUE_SIZE
 #define WITH_RESCUE_SIZE \
-  (NVM_PAGES_PER_SLOT - CHIP_ROM_EXT_SIZE_MAX / NVM_BYTES_PER_PAGE)
+  ((NVM_SLOT_USABLE_SIZE_BYTES - CHIP_ROM_EXT_SIZE_MAX) / NVM_BYTES_PER_PAGE)
 #endif
 
 rom_error_t sku_creator_owner_init(boot_data_t *bootdata) {
