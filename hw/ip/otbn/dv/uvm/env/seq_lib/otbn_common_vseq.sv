@@ -118,15 +118,15 @@ class otbn_common_vseq extends otbn_base_vseq;
     // until it changes from the current execute / secure wipe state and then check that we have
     // locked, as expected.
     //
-    // Note that we do the waiting by looking at the model interface. This is safe (because we have
-    // assertions to check that it matches the genuine status).
+    // Note that we do the waiting by looking at the model interface. The model is told about the
+    // fault when it is injected, so it can lock a few cycles before the RTL. Poll STATUS until the
+    // RTL has locked too.
     //
-    // The CSR read uses a back-door interface because then we will get a response, even if TL
+    // The CSR reads use a back-door interface because then we will get a response, even if TL
     // access is frozen.
     `DV_WAIT(!(cfg.model_agent_cfg.vif.status inside {otbn_pkg::StatusBusyExecute,
                                                       otbn_pkg::StatusBusySecWipeInt}));
-    cfg.clk_rst_vif.wait_clks(1);
-    csr_utils_pkg::csr_rd_check(.ptr(ral.status), .compare_value('hFF), .backdoor(1));
+    csr_utils_pkg::csr_spinwait(.ptr(ral.status), .exp_data('hFF), .backdoor(1));
 
     // We know that we've locked. Check that the FATAL_ALERT_CAUSE register has the explanation that
     // we expect. This is normally a bad internal state, but there is a special case for faults
@@ -277,7 +277,8 @@ class otbn_common_vseq extends otbn_base_vseq;
       begin
         err_bits_reg_t err_bits = '{bad_internal_state: 1'b1, default: 1'b0};
         `uvm_info(`gfn, "injecting fsm error into ISS", UVM_HIGH)
-        if (!uvm_re_match("*u_otbn_start_stop_control*", if_proxy.path)) begin
+        if (!uvm_re_match("*u_otbn_start_stop_control*", if_proxy.path) ||
+            !uvm_re_match("*u_otbn_op_ctrl*", if_proxy.path)) begin
           cfg.model_agent_cfg.vif.lock_immediately(err_bits);
         end else begin
           cfg.model_agent_cfg.vif.send_err_escalation(err_bits);
