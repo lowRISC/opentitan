@@ -398,8 +398,6 @@ static status_t check_app_address_ranges(const otbn_app_t *app) {
   // be empty.
   if (app->imem_compressed_end <= app->imem_compressed_start ||
       app->imem_uncompressed_words == 0) {
-    // COVERAGE (SW ERR) This is an internal function, we only provide it valid
-    // inputs.
     return OTCRYPTO_BAD_ARGS;
   }
   HARDENED_CHECK_LT((uintptr_t)app->imem_compressed_start,
@@ -408,8 +406,6 @@ static status_t check_app_address_ranges(const otbn_app_t *app) {
 
   // Compressed DMEM must not be backwards.
   if (app->dmem_compressed_end < app->dmem_compressed_start) {
-    // COVERAGE (SW ERR) This is an internal function, we only provide it valid
-    // inputs.
     return OTCRYPTO_BAD_ARGS;
   }
   HARDENED_CHECK_LE((uintptr_t)app->dmem_compressed_start,
@@ -417,6 +413,11 @@ static status_t check_app_address_ranges(const otbn_app_t *app) {
 
   return OTCRYPTO_OK;
 }
+
+#ifdef OTBN_SHARED_LZ4_DICT
+extern const uint8_t _otbn_lz4_dict_start[];
+extern const uint8_t _otbn_lz4_dict_end[];
+#endif
 
 /**
  * Decompresses an LZ4-compressed payload and writes it to an OTBN address.
@@ -429,6 +430,12 @@ static status_t check_app_address_ranges(const otbn_app_t *app) {
  */
 static status_t decompress_load(const uint8_t *src, const uint8_t *src_end,
                                 uint32_t mmio_addr, size_t expected_words) {
+#ifdef OTBN_SHARED_LZ4_DICT
+  const char *dict = (const char *)_otbn_lz4_dict_start;
+  int dict_len =
+      (int)((uintptr_t)_otbn_lz4_dict_end - (uintptr_t)_otbn_lz4_dict_start);
+#endif
+
   // A 1024-byte stack buffer (256 32-bit words) for chunked
   // decompression.
   uint32_t local_chunk_buf[1024 / sizeof(uint32_t)];
@@ -438,8 +445,6 @@ static status_t decompress_load(const uint8_t *src, const uint8_t *src_end,
   while (src < src_end) {
     // Check the header size
     if ((size_t)(src_end - src) < 4) {
-      // COVERAGE (SW ERR) Decompression is only called on valid build-time
-      // compressed OTBN images.
       return OTCRYPTO_FATAL_ERR;
     }
     // Parse the 4-byte chunk header as unsigned 32-bit integers
@@ -448,30 +453,29 @@ static status_t decompress_load(const uint8_t *src, const uint8_t *src_end,
     src += 4;
 
     if (comp_len > (size_t)(src_end - src)) {
-      // COVERAGE (SW ERR) Decompression is only called on valid build-time
-      // compressed OTBN images.
       return OTCRYPTO_FATAL_ERR;
     }
 
     if (uncomp_len % sizeof(uint32_t) != 0) {
-      // COVERAGE (SW ERR) Decompression is only called on valid build-time
-      // compressed OTBN images.
       return OTCRYPTO_FATAL_ERR;
     }
 
-    if (LZ4_decompress((const char *)src, (char *)local_chunk_buf,
-                       (int)comp_len,
-                       (int)sizeof(local_chunk_buf)) != (int)uncomp_len) {
-      // COVERAGE (SW ERR) Decompression is only called on valid build-time
-      // compressed OTBN images.
+#ifdef OTBN_SHARED_LZ4_DICT
+    int decomp_len = LZ4_decompress_using_dict(
+        (const char *)src, (char *)local_chunk_buf, (int)comp_len,
+        (int)sizeof(local_chunk_buf), dict, dict_len);
+#else
+    int decomp_len =
+        LZ4_decompress((const char *)src, (char *)local_chunk_buf,
+                       (int)comp_len, (int)sizeof(local_chunk_buf));
+#endif
+    if (decomp_len != (int)uncomp_len) {
       return OTCRYPTO_FATAL_ERR;
     }
 
     // Write the decompressed data portion to OTBN memory.
     uint32_t words = uncomp_len / (uint32_t)sizeof(uint32_t);
     if (words > expected_words - words_written) {
-      // COVERAGE (SW ERR) Decompression is only called on valid build-time
-      // compressed OTBN images.
       return OTCRYPTO_FATAL_ERR;
     }
 
@@ -485,8 +489,6 @@ static status_t decompress_load(const uint8_t *src, const uint8_t *src_end,
   }
 
   if (words_written != expected_words) {
-    // COVERAGE (SW ERR) Decompression is only called on valid build-time
-    // compressed OTBN images.
     return OTCRYPTO_FATAL_ERR;
   }
 
