@@ -53,5 +53,8 @@
                exp_fail_hjson: "{proj_root}/hw/top_earlgrey/ip_autogen/rv_plic/fpv/rv_plic_expected_failure.hjson"
                after_load: ["{proj_root}/hw/top_earlgrey/ip_autogen/rv_plic/fpv/tb/coverage.tcl"]
              }
+
+             // rv_dm keeps its own cfg, so it can also be run on its own.
+             "{proj_root}/hw/ip/rv_dm/fpv/rv_dm_formal_cfg.hjson"
             ]
 }
