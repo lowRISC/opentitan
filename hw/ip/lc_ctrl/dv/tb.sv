@@ -278,6 +278,14 @@ module tb;
   end
 
   // Assertions
+  // pwrmgr can only enter low power while lc_idle is 1, so it must be 0 while OTP is programmed.
+  `ASSERT(LcIdleLowDuringOtpProg_A, otp_prog_if.req |-> !pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+  // lc_idle is registered, so it follows the FSM state by one cycle.
+  `ASSERT(LcIdleHighInIdleSt_A,
+          lc_ctrl_if.lc_ctrl_fsm_state == IdleSt |=> pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+  `ASSERT(LcIdleLowOutsideIdleSt_A,
+          lc_ctrl_if.lc_ctrl_fsm_state != IdleSt |=> !pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+
   // HW Revision
   `ASSERT(HwRevSiliconCreatorId_A, hw_rev_o.silicon_creator_id ==
                        LcCtrlSiliconCreatorId[lc_ctrl_reg_pkg::SiliconCreatorIdWidth-1:0],
