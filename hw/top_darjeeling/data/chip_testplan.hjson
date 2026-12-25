@@ -1222,9 +1222,10 @@
               alert escalation. When that NMI arrives, SW checks that it was the expected NMI (not a
               watchdog bark, because escalation should have disabled timer interrupts).
 
-            - We now expect there to be a reset, after which the SW can check that the expected
-              number of interrupts and NMI had been asserted and that the alert handler no longer
-              reports an alert cause (which should have been cleared by the reset).
+            - We now expect there to be a reset. After it, the SW checks that the alert handler no
+              longer reports an alert cause, because the reset cleared it. It also checks that the
+              expected number of interrupts and NMIs had been asserted, unless the retention SRAM is
+              corrupted (see below).
 
             The main check aim of this testpoint is to check that:
 
@@ -1235,6 +1236,11 @@
             The test SW has several extra checks. For example, corrupting the retention SRAM should
             cause it to block further access. If the sequence did this, the SW checks that access is
             indeed blocked.
+
+            The counters for the interrupts and the NMI are also in the retention SRAM. If it is
+            corrupted, the NMI handler checks that the interrupt came and that the access was
+            blocked, and only then enables the crash dump. After the reset, the SW checks that the
+            crash dump holds the alert.
             '''
       stage: V2
       tests: ["chip_sw_all_escalation_resets"]
