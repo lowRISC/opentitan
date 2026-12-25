@@ -217,6 +217,40 @@ interface lc_ctrl_if #(
         , ((nvm_rma_req_o == On) |=> $stable(nvm_rma_seed_o))
         , clk, !rst_n)
   `COVER(NvmRmaReq_C, (nvm_rma_req_o == On), clk, !rst_n)
+
+  // Single-bit versions of the lc_tx_t outputs. An invalid encoding counts as Off for the enables
+  // and as On for lc_init_done_o, lc_escalate_en_o and lc_hw_debug_clr_o.
+  logic init_done, escalate_en, hw_debug_clr, hw_debug_en, any_en;
+  assign init_done    = lc_tx_test_true_loose(lc_init_done_o);
+  assign escalate_en  = lc_tx_test_true_loose(lc_escalate_en_o);
+  assign hw_debug_clr = lc_tx_test_true_loose(lc_hw_debug_clr_o);
+  assign hw_debug_en  = lc_tx_test_true_strict(lc_hw_debug_en_o);
+  assign any_en       = hw_debug_en ||
+                        lc_tx_test_true_strict(lc_raw_test_rma_o) ||
+                        lc_tx_test_true_strict(lc_dft_en_o) ||
+                        lc_tx_test_true_strict(lc_nvm_debug_en_o) ||
+                        lc_tx_test_true_strict(lc_cpu_en_o) ||
+                        lc_tx_test_true_strict(lc_creator_seed_sw_rw_en_o) ||
+                        lc_tx_test_true_strict(lc_owner_seed_sw_rw_en_o) ||
+                        lc_tx_test_true_strict(lc_iso_part_sw_rd_en_o) ||
+                        lc_tx_test_true_strict(lc_iso_part_sw_wr_en_o) ||
+                        lc_tx_test_true_strict(lc_seed_hw_rd_en_o) ||
+                        lc_tx_test_true_strict(lc_rma_state_o) ||
+                        lc_tx_test_true_strict(lc_keymgr_en_o);
+
+  // Set once hw_debug_clr has been seen since the last reset
+  logic hw_debug_clr_seen;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) hw_debug_clr_seen <= 1'b0;
+    else if (hw_debug_clr) hw_debug_clr_seen <= 1'b1;
+  end
+
+  `ASSERT(HwDebugClrSticky_A, hw_debug_clr |=> hw_debug_clr, clk, !rst_n)
+  `ASSERT(HwDebugClrOnEsc_A, escalate_en |-> hw_debug_clr, clk, !rst_n)
+  `ASSERT(HwDebugClrMeansAllOff_A, hw_debug_clr |-> !any_en, clk, !rst_n)
+  `ASSERT(HwDebugEnOffAfterClr_A, hw_debug_clr_seen |-> !hw_debug_en, clk, !rst_n)
+  `ASSERT(HwDebugOffBeforeInit_A, !init_done |-> !hw_debug_en && !hw_debug_clr, clk, !rst_n)
+  `COVER(HwDebugEnOnBeforeClr_C, hw_debug_en ##1 hw_debug_clr, clk, !rst_n)
 endinterface
 
 `undef LC_CTRL_FSM_PATH
