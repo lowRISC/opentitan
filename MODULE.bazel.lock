@@ -531,6 +531,33 @@
         ]
       }
     },
+    "//third_party/lean:extensions.bzl%lean": {
+      "general": {
+        "bzlTransitiveDigest": "UPMlyWUdPxiqdDHV866TnQQY2FaIZfoB26sA34NcTXo=",
+        "usagesDigest": "HqAAkeU0gjcFA3cvUvZEBEdmzw7M78ScYvtAYzM+kOY=",
+        "recordedFileInputs": {},
+        "recordedDirentsInputs": {},
+        "envVariables": {},
+        "generatedRepoSpecs": {
+          "lean4": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_archive",
+            "attributes": {
+              "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst",
+              "sha256": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb",
+              "strip_prefix": "lean-4.36.0-linux",
+              "build_file_content": "\npackage(default_visibility = [\"//visibility:public\"])\n\nexports_files(glob([\"**\"]))\n\nfilegroup(\n    name = \"toolchain_files\",\n    srcs = glob([\"**\"]),\n)\n"
+            }
+          }
+        },
+        "recordedRepoMappingEntries": [
+          [
+            "",
+            "bazel_tools",
+            "bazel_tools"
+          ]
+        ]
+      }
+    },
     "//third_party/llvm_compiler_rt:extensions.bzl%llvm_compiler_rt": {
       "general": {
         "bzlTransitiveDigest": "KHlGSt8ZY5bi8kqXW9/1d/PmVIeCx9s4RD8uSDe/0d8=",
