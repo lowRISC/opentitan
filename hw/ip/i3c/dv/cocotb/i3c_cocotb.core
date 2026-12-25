@@ -1,0 +1,21 @@
+CAPI=2:
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+name: lowrisc:dv:i3c_cocotb:0.1
+description: OpenTitan I3C target cocotb smoke bench
+filesets:
+  rtl:
+    depend:
+      - lowrisc:ip:i3c
+    files:
+      - tb/i3c_smoke.sv
+    file_type: systemVerilogSource
+targets:
+  sim:
+    default_tool: verilator
+    filesets: [rtl]
+    toplevel: i3c_smoke
+    tools:
+      verilator:
+        mode: cc
