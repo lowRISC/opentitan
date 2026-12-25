@@ -67,9 +67,25 @@ class lc_ctrl_base_vseq extends cip_base_vseq #(
 
     cfg.lc_ctrl_vif.init(.lc_state(lc_state), .lc_cnt(lc_cnt), .otp_device_id(cfg.otp_device_id),
                          .otp_manuf_state(cfg.otp_manuf_state),
-                         .otp_vendor_test_status(cfg.otp_vendor_test_status));
+                         .otp_vendor_test_status(cfg.otp_vendor_test_status),
+                         .otp_secrets_valid(get_rand_secrets_valid()));
 
   endtask
+
+  // Return whether a device in lc_state can be personalized. In the other states, a secrets_valid
+  // value of On is a state error.
+  protected function bit can_be_personalized();
+    return lc_state inside {LcStDev, LcStProd, LcStProdEnd, LcStRma, LcStScrap};
+  endfunction
+
+  // Return a random secrets_valid value that is legal in lc_state.
+  //
+  // Without a reset, lc_ctrl sees the new secrets_valid one cycle before the new state. This would
+  // be a state error if the value is On and the old state can't be personalized, so return Off.
+  protected function lc_tx_t get_rand_secrets_valid();
+    bit allow_on = do_apply_reset && can_be_personalized();
+    return (allow_on && $urandom_range(0, 1)) ? lc_ctrl_pkg::On : lc_ctrl_pkg::Off;
+  endfunction
 
   // Read OTP CSRs
   virtual task read_otp_csrs();
@@ -175,11 +191,12 @@ class lc_ctrl_base_vseq extends cip_base_vseq #(
     if (trigger_alert) cfg.clk_rst_vif.wait_clks($urandom_range(20, 50));
   endtask
 
-  // checking of these two CSRs are done in scb
+  // checking of these CSRs are done in scb
   virtual task rd_lc_state_and_cnt_csrs();
     bit [TL_DW-1:0] val;
     csr_rd(ral.lc_state, val);
     csr_rd(ral.lc_transition_cnt, val);
+    csr_rd(ral.lc_id_state, val);
   endtask
 
   // Sample the coverage for this sequence

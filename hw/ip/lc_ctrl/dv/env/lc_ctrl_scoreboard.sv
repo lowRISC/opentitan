@@ -14,8 +14,6 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
   `uvm_component_utils(lc_ctrl_scoreboard)
 
   // local variables
-  bit is_personalized;
-
   lc_ctrl_pkg::lc_tx_t exp_clk_byp_req = lc_ctrl_pkg::Off;
 
   // Data to program OTP
@@ -57,6 +55,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     fork
       check_lc_output();
       process_otp_prog_rsp();
+      check_escalation_outputs();
       if (cfg.jtag_riscv_map != null) process_jtag_riscv();
     join_none
   endtask
@@ -65,30 +64,22 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     forever begin
       @(posedge cfg.pwr_lc_vif.pins[LcPwrDoneRsp] && cfg.en_scb) begin
         dec_lc_state_e lc_state = dec_lc_state(lc_state_e'(cfg.lc_ctrl_vif.otp_i.state));
+        lc_tx_t secrets_valid = cfg.lc_ctrl_vif.otp_i.secrets_valid;
         lc_outputs_t    exp_lc_o = EXP_LC_OUTPUTS[int'(lc_state)];
         lc_keymgr_div_t exp_div_o = cfg.parameters_cfg.get_exp_div(lc_state);
         string          err_msg = $sformatf("LC_St %0s", lc_state.name);
         cfg.clk_rst_vif.wait_n_clks(1);
-
-        // lc_creator_seed_sw_rw_en_o is ON only when device has NOT been personalized or RMA state
-        if (is_personalized && lc_state != DecLcStRma) begin
-          exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_ctrl_pkg::Off;
-        end
-        // lc_seed_hw_rd_en_o is ON only when device has been personalized or RMA state
-        if (!is_personalized && lc_state != DecLcStRma) begin
-          exp_lc_o.lc_seed_hw_rd_en_o = lc_ctrl_pkg::Off;
-        end
 
         // lc_rma_state_o is OFF when not in RMA state
         if (lc_state != DecLcStRma) begin
           exp_lc_o.lc_rma_state_o = lc_ctrl_pkg::Off;
         end
 
-        // lc_seed_hw_rd_en copies otp_secrets_valid in certain states
-        if (cfg.err_inj.otp_secrets_valid_mubi_err && lc_state_e'(cfg.lc_ctrl_vif.otp_i.state)
-            inside {LcStProd, LcStProdEnd, LcStDev}) begin
-          exp_lc_o.lc_seed_hw_rd_en_o = cfg.otp_secrets_valid;
-          exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_tx_t'(~cfg.otp_secrets_valid);
+        // In these states, software can only access the creator seed before the device is
+        // personalized, and hardware can only read the seeds afterwards.
+        if (lc_state inside {DecLcStDev, DecLcStProd, DecLcStProdEnd}) begin
+          exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_tx_t'(~secrets_valid);
+          exp_lc_o.lc_seed_hw_rd_en_o = secrets_valid;
         end
 
         if (cfg.escalate_injected) begin
@@ -260,6 +251,20 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     `DV_CHECK_EQ(cfg.lc_ctrl_vif.keymgr_div_o, exp_div_o, msg)
   endfunction
 
+  // Check the outputs after every escalation, whatever lc_ctrl was doing when it arrived
+  local task check_escalation_outputs();
+    forever begin
+      wait(cfg.escalate_injected);
+      // Allow the escalation to be recognised
+      cfg.clk_rst_vif.wait_clks_or_rst(5);
+      if (cfg.en_scb && cfg.escalate_injected && cfg.clk_rst_vif.rst_n) begin
+        check_lc_outputs(EXP_LC_OUTPUTS[int'(DecLcStEscalate)],
+                         cfg.parameters_cfg.keymgr_div_invalid, "After an escalation");
+      end
+      wait(!cfg.escalate_injected);
+    end
+  endtask
+
   virtual task process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
     uvm_reg         csr;
     bit             do_read_check = 1'b0;
@@ -321,6 +326,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
                           .value(predict_lc_transition_cnt()), .kind(UVM_PREDICT_READ)))
         end
 
+        "lc_id_state": begin
+          `DV_CHECK_FATAL(ral.lc_id_state.state.predict(
+                          .value(predict_lc_id_state()), .kind(UVM_PREDICT_READ)))
+        end
+
         "device_id_0",  "device_id_1", "device_id_2",
             "device_id_3",  "device_id_4", "device_id_5",
             "device_id_6",  "device_id_7" : begin
@@ -376,12 +386,13 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
 
     // On reads, if do_read_check, is set, then check mirrored_value against item.d_data
     if (data_phase_read) begin
-      if (csr.get_name() inside {"lc_state", "lc_transition_cnt",
+      if (csr.get_name() inside {"lc_state", "lc_transition_cnt", "lc_id_state",
         "device_id_0", "device_id_1", "device_id_2",
             "device_id_3",  "device_id_4", "device_id_5",
             "device_id_6",  "device_id_7", "manuf_state_0",  "manuf_state_1", "manuf_state_2",
             "manuf_state_3",  "manuf_state_4", "manuf_state_5",
-            "manuf_state_6",  "manuf_state_7", "otp_vendor_test_status", "hw_rev"
+            "manuf_state_6",  "manuf_state_7", "otp_vendor_test_status",
+            "hw_revision0", "hw_revision1"
           })
         do_read_check = 1;
 
@@ -493,6 +504,24 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
               ), UVM_MEDIUM)
 
     return lc_state_exp;
+  endfunction
+
+  // Predict the value of lc_id_state register
+  virtual function bit [31:0] predict_lc_id_state();
+    dec_lc_id_state_e lc_id_state_single_exp = DecLcIdInvalid;
+    bit [31:0] lc_state_exp = predict_lc_state();
+    dec_lc_state_e lc_state = dec_lc_state_e'(lc_state_exp[DecLcStateWidth-1:0]);
+
+    // The id state is only valid until lc_ctrl enters a terminal state
+    if (!(lc_state inside {DecLcStScrap, DecLcStPostTrans, DecLcStEscalate, DecLcStInvalid})) begin
+      case (cfg.lc_ctrl_vif.otp_i.secrets_valid)
+        lc_ctrl_pkg::On:  lc_id_state_single_exp = DecLcIdPersonalized;
+        lc_ctrl_pkg::Off: lc_id_state_single_exp = DecLcIdBlank;
+        default:          lc_id_state_single_exp = DecLcIdInvalid;
+      endcase
+    end
+
+    return {DecLcIdStateNumRep{lc_id_state_single_exp}};
   endfunction
 
   // Predict the value of lc_transition_cnt register
