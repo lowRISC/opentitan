@@ -590,5 +590,14 @@ TEST_F(OtbnReadTest, Success) {
   EXPECT_EQ(sc_otbn_dmem_read(2, kSrcAddr, test_data.data()), kErrorOk);
   EXPECT_THAT(test_data, ElementsAre(0x12345678, 0xabcdef01));
 }
+
+class ErrBitsGetTest : public OtbnTest {};
+
+TEST_F(ErrBitsGetTest, Success) {
+  constexpr uint32_t kErrBits = (1u << OTBN_ERR_BITS_FATAL_SOFTWARE_BIT) |
+                                (1u << OTBN_ERR_BITS_CALL_STACK_BIT);
+  EXPECT_ABS_READ32(base_ + OTBN_ERR_BITS_REG_OFFSET, kErrBits);
+  EXPECT_EQ(sc_otbn_err_bits_get(), kErrBits);
+}
 }  // namespace
 }  // namespace otbn_unittest

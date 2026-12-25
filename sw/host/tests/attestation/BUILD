@@ -17,9 +17,12 @@ rust_binary(
         "@crate_index//:clap",
         "@crate_index//:hex",
         "@crate_index//:humantime",
+        "@crate_index//:indexmap",
         "@crate_index//:log",
+        "@crate_index//:ml-dsa",
         "@crate_index//:num-bigint-dig",
         "@crate_index//:regex",
         "@crate_index//:serde_json",
+        "@crate_index//:sha2",
     ],
 )

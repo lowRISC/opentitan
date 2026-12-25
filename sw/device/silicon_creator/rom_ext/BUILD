@@ -224,6 +224,7 @@ ld_library(
     deps = [
         "//sw/device:info_sections",
         "//sw/device/lib/coverage:coverage_sections",
+        "//sw/device/silicon_creator/lib/base:imm_cdi0_handoff_sections",
         "//sw/device/silicon_creator/lib/base:static_critical_sections",
         "//sw/device/silicon_creator/lib/base:static_dice_sections",
     ],
@@ -285,6 +286,7 @@ cc_library(
             "//hw/top/dt",
             "//sw/device/lib/arch:device",
             "//sw/device/lib/base:csr",
+            "//sw/device/lib/base:hardened_memory",
             "//sw/device/lib/base:macros",
             "//sw/device/lib/base:memory",
             "//sw/device/lib/base:stdasm",
@@ -301,16 +303,18 @@ cc_library(
             "//sw/device/silicon_creator/lib:shutdown",
             "//sw/device/silicon_creator/lib/base:boot_measurements",
             "//sw/device/silicon_creator/lib/base:chip",
+            "//sw/device/silicon_creator/lib/base:imm_cdi0_handoff",
             "//sw/device/silicon_creator/lib/base:sec_mmio",
             "//sw/device/silicon_creator/lib/base:static_critical",
             "//sw/device/silicon_creator/lib/base:static_dice",
             "//sw/device/silicon_creator/lib/boot_svc:boot_svc_msg",
-            "//sw/device/silicon_creator/lib/cert:dice_chain",
+            "//sw/device/silicon_creator/lib/cert:dice_chain_api",
             "//sw/device/silicon_creator/lib/drivers:ast",
             "//sw/device/silicon_creator/lib/drivers:epmp",
             "//sw/device/silicon_creator/lib/drivers:hmac",
             "//sw/device/silicon_creator/lib/drivers:ibex",
             "//sw/device/silicon_creator/lib/drivers:lifecycle",
+            "//sw/device/silicon_creator/lib/drivers:otbn",
             "//sw/device/silicon_creator/lib/drivers:otp",
             "//sw/device/silicon_creator/lib/drivers:pinmux",
             "//sw/device/silicon_creator/lib/drivers:retention_sram",
@@ -328,7 +332,9 @@ cc_library(
             "//sw/device/silicon_creator/lib/sigverify",
             "//sw/device/silicon_creator/rom_ext/imm_section:imm_section_version",
             "//sw/otbn/crypto:boot",
-        ] + variation_deps,
+        ] + ([
+            "//sw/device/silicon_creator/rom_ext/imm_section:mldsa_verify_otbn_app_imm_desc",
+        ] if variation_name == "dice_x509" else []) + variation_deps,
     )
     for variation_name, variation_deps in ROM_EXT_VARIATIONS.items()
 ]
@@ -377,13 +383,15 @@ ROM_EXT_FEATURES = [
     for slot in SLOTS
 ]
 
-# 64-bit division is forbidden in the ROM_EXT (or needs to use udiv64_slow)
+# 64-bit division and duplicated run_mldsa87 OTBN binaries are forbidden in
+# mutable ROM_EXT (which resolves run_mldsa87 via IMM_ROM_EXT's descriptor).
 [
     check_elf_symbols_test(
         name = "rom_ext_{}_slot_{}_symbol_check".format(variation_name, slot),
         forbidden = [
             "__udivdi3",
             "__divdi3",
+            "_otbn_local_app_run_mldsa87__imem_start",
         ],
         target = ":rom_ext_{}_slot_{}".format(variation_name, slot),
     )

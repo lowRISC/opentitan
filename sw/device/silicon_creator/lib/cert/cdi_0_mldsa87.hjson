@@ -1,0 +1,87 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+    name: "cdi_0_mldsa87",
+
+    variables: {
+        // Owner intermediate ML-DSA-87 public key (FIPS 204 / RFC 9881, 2,592 bytes).
+        owner_intermediate_pub_key_mldsa87: {
+            type: "byte-array",
+            exact-size: 2592,
+        },
+        // Owner intermediate public key ID: 20-byte big-endian SHA-384 prefix
+        // derived from the raw ML-DSA-87 public key.
+        owner_intermediate_pub_key_id: {
+            type: "byte-array",
+            exact-size: 20,
+            tweak-msb: true,
+        },
+        // Identifier of the UDS public key used to sign this certificate.
+        creator_pub_key_id: {
+            type: "byte-array",
+            exact-size: 20,
+            tweak-msb: true,
+        },
+        // Hash of the ROM_EXT (SHA-256).
+        rom_ext_hash: {
+            type: "byte-array",
+            exact-size: 32,
+        },
+        // ROM_EXT security version, used to prevent rollback.
+        rom_ext_security_version: {
+            type: "byte-array",
+            exact-size: 4,
+            tweak-msb: true,
+        },
+        // Raw Pure ML-DSA-87 certificate signature (FIPS 204 / RFC 9881, 4,627 bytes).
+        cert_signature: {
+            type: "byte-array",
+            exact-size: 4627,
+        },
+    },
+
+    certificate: {
+        serial_number: { var: "owner_intermediate_pub_key_id", convert: "big-endian" },
+        issuer: [
+            { serial_number: { var: "creator_pub_key_id", convert: "lowercase-hex" } },
+        ],
+        subject: [
+            { serial_number: { var: "owner_intermediate_pub_key_id", convert: "lowercase-hex" } },
+        ],
+        // From the Open Profile for DICE specification:
+        // https://pigweed.googlesource.com/open-dice/+/refs/heads/main/docs/specification.md#x_509-cdi-certificates
+        not_before: "20180322235959Z",
+        not_after: "99991231235959Z",
+        subject_public_key_info: {
+            algorithm: "mldsa-87",
+            public_key: { var: "owner_intermediate_pub_key_mldsa87" },
+        },
+        authority_key_identifier: { var: "creator_pub_key_id" },
+        subject_key_identifier: { var: "owner_intermediate_pub_key_id" },
+        basic_constraints: { ca: true },
+        key_usage: { cert_sign: true },
+        private_extensions: [
+            {
+                type: "dice_tcb_info",
+                vendor: "OpenTitan",
+                model: "ROM_EXT",
+                svn: { var: "rom_ext_security_version", convert: "big-endian" },
+                layer: 1,
+                fw_ids: [
+                    { hash_algorithm: "sha256", digest: { var: "rom_ext_hash" } },
+                ],
+                flags: {
+                    not_configured: false,
+                    not_secure: false,
+                    recovery: false,
+                    debug: false,
+                },
+            },
+        ],
+        signature: {
+            algorithm: "mldsa-87",
+            value: { var: "cert_signature" },
+        },
+    },
+}
