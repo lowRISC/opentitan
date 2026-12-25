@@ -99,23 +99,16 @@ class chip_sw_dma_spi_hw_handshake_vseq extends chip_sw_base_vseq;
                 end,
                 "timeout while wait for test exit complete",
                 dma_busy_timeout)
-          // Wait a random delay
-          cfg.clk_rst_vif.wait_clks($urandom_range(1, 10000));
+          // Wait a random delay of up to about 20 us. It starts about 8 us into the SPI
+          // transaction, which takes 33 us, so the abort arrives before the end of the transaction.
+          cfg.clk_rst_vif.wait_clks($urandom_range(1, 1000));
 
-          // Backdoor the SW to perform the abort
+          // Backdoor the SW to perform the abort. Keep the SPI sequence running: when the SW resets
+          // the SPI host, CSB deasserts and the driver ends the current item. The sequence then
+          // sends the same data again from the start for the second transaction.
           kSoftwareBarrier[0] = 1;
           `uvm_info(`gfn, $sformatf("Setting kSoftwareBarrier = %0d", 1), UVM_LOW)
           sw_symbol_backdoor_overwrite("kSoftwareBarrier", kSoftwareBarrier);
-
-          // Stop the running sequence
-          p_sequencer.spi_device_sequencer_hs[0].stop_sequences();
-
-          // Wait for the sw to finish configuring the spi_host DUT
-          `DV_WAIT(cfg.sw_logger_vif.printed_log == "spi host re-configuration complete",
-             "Timedout waiting for spi host c configuration.")
-
-          // Restart the SPI sequence
-          m_device_dma_seq.start(p_sequencer.spi_device_sequencer_hs[0]);
         end
       end
     join_none
