@@ -101,7 +101,15 @@ module i3c_controller_ccc
         end
 
         // Address Assignment command using SETDASA.
-        SETDASA: begin  // 4.3.7.3.10
+        SETDASA: if (cmd_state_i.rep_start) begin
+          // The static address was ACKed. Send the new address with bit zero
+          // reserved and the normal SDR parity bit (I3C Basic 4.3.7.3.10).
+          ccc_rsp_o.req_dvalid = 1'b1;
+          ccc_rsp_o.req_type   = CReqType_SDRBytes;
+          ccc_rsp_o.req_wdata  = {ccc_req_i.dat_entry.dynamic_address[22:16], 25'b0};
+          ccc_rsp_o.req_last   = 1'b1;
+          ccc_rsp_o.done       = 1'b1;
+        end else begin  // 4.3.7.3.10
           unique case (ccc_req_i.idx)
             4'h1: begin
               // TODO(#31304): At this point we should be accepting/responding to ACK/NACK.
