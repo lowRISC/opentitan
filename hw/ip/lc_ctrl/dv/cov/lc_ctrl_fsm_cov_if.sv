@@ -42,18 +42,22 @@ interface lc_ctrl_fsm_cov_if
 
       bins arcs[] =
         (ResetSt => IdleSt),
-        (IdleSt => ScrapSt, ClkMuxSt),
+        (IdleSt => ScrapSt, PostTransSt, ClkMuxSt),
         (ClkMuxSt => CntIncrSt),
         (CntIncrSt => PostTransSt, CntProgSt),
         (CntProgSt => PostTransSt, TransCheckSt),
         (TransCheckSt => PostTransSt, TokenHashSt),
         (TokenHashSt => PostTransSt, NvmRmaSt),
         (NvmRmaSt => TokenCheck0St),
-        (TokenCheck0St, TokenCheck1St => PostTransSt, TokenCheck1St),
+        (TokenCheck0St => PostTransSt, TokenCheck1St),
+        (TokenCheck1St => PostTransSt, TransProgSt),
         (TransProgSt => PostTransSt),
         (IdleSt, ClkMuxSt, CntIncrSt, CntProgSt, TransCheckSt,
           TokenHashSt, NvmRmaSt, TokenCheck0St, TokenCheck1St,
-          TransProgSt, PostTransSt, InvalidSt => EscalateSt);
+          TransProgSt, PostTransSt, ScrapSt, InvalidSt => EscalateSt),
+        (IdleSt, ClkMuxSt, CntIncrSt, CntProgSt, TransCheckSt,
+          TokenHashSt, NvmRmaSt, TokenCheck0St, TokenCheck1St,
+          TransProgSt, PostTransSt, ScrapSt => InvalidSt);
 
     }
     esc_scrap_state0_i_cp: coverpoint esc_scrap_state0_i;
