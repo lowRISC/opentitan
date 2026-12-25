@@ -90,6 +90,16 @@ static const sc_keymgr_dpe_policies_t kDefaultPolicy = {
     .keygen = kScKeymgrDPESlotPolAllowKeygen,
 };
 
+/**
+ * DPE context policy retaining the parent slot across the next advance.
+ */
+static const sc_keymgr_dpe_policies_t kRetainParentPolicy = {
+    .child = kScKeymgrDPESlotPolAllowChild,
+    .parent = kScKeymgrDPESlotPolRetainParent,
+    .expo = kScKeymgrDPESlotPolNoExport,
+    .keygen = kScKeymgrDPESlotPolAllowKeygen,
+};
+
 enum {
   /** ROM key manager maximum version. */
   kMaxVerRom = 1,
@@ -103,6 +113,7 @@ enum {
   /** Pre defined slots for each secret. */
   kSealingSlot = 0,
   kAttestationSlot = 1,
+  kAttestationAltSlot = 2,
 };
 
 OTTF_DEFINE_TEST_CONFIG();
@@ -130,7 +141,7 @@ static void check_lock_otp_partition(const dif_otp_ctrl_t *otp) {
 rom_error_t keymgr_dpe_rom_test(void) {
   sc_keymgr_dpe_advance_data_t attestation_key = {
       .binding_value = &kBindingValueRom,
-      .policy = kDefaultPolicy,
+      .policy = kRetainParentPolicy,
       .sel_src_slot = kAttestationSlot,
       .sel_dst_slot = kAttestationSlot,
       .version = kMaxVerRom};
@@ -185,11 +196,15 @@ rom_error_t keymgr_dpe_rom_test(void) {
                                      &kDefaultPolicy) == kErrorOk);
   CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, creator_max_key_version,
                                      kScKeymgrDPEBootStageCreatorInt,
-                                     &kDefaultPolicy) == kErrorOk);
+                                     &kRetainParentPolicy) == kErrorOk);
 
   // ------ CreatorIntKey Stage ------------------------
-  // Derive both the attestation and sealing CreatorIntKey.
+  // Derive sealing in-place (0 -> 0) and attestation 1 -> 2 while keeping UDS
+  // retained in Slot 1 until CDI_0 is derived.
   attestation_key.binding_value = &kBindingValueCreatorIntAttestation;
+  attestation_key.policy = kDefaultPolicy;
+  attestation_key.sel_src_slot = kAttestationSlot;
+  attestation_key.sel_dst_slot = kAttestationAltSlot;
   attestation_key.version = kMaxVerRomExt;
   sealing_key.binding_value = &kBindingValueCreatorIntSealing;
   sealing_key.version = kMaxVerRomExt;
@@ -206,13 +221,20 @@ rom_error_t keymgr_dpe_rom_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(kSealingSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwnerInt,
                                      &kDefaultPolicy) == kErrorOk);
-  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, kMaxVerRomExt,
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, creator_max_key_version,
+                                     kScKeymgrDPEBootStageCreatorInt,
+                                     &kRetainParentPolicy) == kErrorOk);
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationAltSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwnerInt,
                                      &kDefaultPolicy) == kErrorOk);
 
   // ------ OwnerIntKey Stage ------------------------
-  // Derive both the attestation and sealing OwnerIntKey
+  // Derive sealing in-place (0 -> 0) and attestation CDI_0 in-place in Slot 2
+  // with RetainParent, then erase the retained UDS parent in Slot 1.
   attestation_key.binding_value = &kBindingValueRomExt;
+  attestation_key.policy = kRetainParentPolicy;
+  attestation_key.sel_src_slot = kAttestationAltSlot;
+  attestation_key.sel_dst_slot = kAttestationAltSlot;
   attestation_key.version = kMaxVerRomExt;
   sealing_key.binding_value = &kBindingValueRomExt;
   sealing_key.version = kMaxVerRomExt;
@@ -231,20 +253,24 @@ rom_error_t keymgr_dpe_rom_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(kSealingSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwner,
                                      &kDefaultPolicy) == kErrorOk);
-  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, kMaxVerRomExt,
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, creator_max_key_version,
+                                     kScKeymgrDPEBootStageCreatorInt,
+                                     &kRetainParentPolicy) == kErrorOk);
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationAltSlot, kMaxVerRomExt,
                                      kScKeymgrDPEBootStageOwner,
-                                     &kDefaultPolicy) == kErrorOk);
+                                     &kRetainParentPolicy) == kErrorOk);
+  RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(kAttestationSlot));
   return kErrorOk;
 }
 
 /** Key manager configuration steps performed in ROM_EXT. */
 rom_error_t keymgr_dpe_rom_ext_test(void) {
   // ------ OwnerKey Stage ------------------------
-  // Derive both the attestation and sealing OwnerKey
+  // Derive both the attestation (2 -> 1) and sealing (0 -> 0) OwnerKey.
   sc_keymgr_dpe_advance_data_t attestation_key = {
       .binding_value = &kBindingValueBl0Attestation,
       .policy = kDefaultPolicy,
-      .sel_src_slot = kAttestationSlot,
+      .sel_src_slot = kAttestationAltSlot,
       .sel_dst_slot = kAttestationSlot,
       .version = kMaxVerBl0};
   sc_keymgr_dpe_advance_data_t sealing_key = {
@@ -270,6 +296,11 @@ rom_error_t keymgr_dpe_rom_ext_test(void) {
   CHECK(sc_keymgr_dpe_check_metadata(kAttestationSlot, kMaxVerBl0,
                                      kScKeymgrDPEBootStageRuntime,
                                      &kDefaultPolicy) == kErrorOk);
+  // CDI_0 parent slot remains valid until explicitly erased.
+  CHECK(sc_keymgr_dpe_check_metadata(kAttestationAltSlot, kMaxVerRomExt,
+                                     kScKeymgrDPEBootStageOwner,
+                                     &kRetainParentPolicy) == kErrorOk);
+  RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(kAttestationAltSlot));
   return kErrorOk;
 }
 
