@@ -278,6 +278,31 @@ module tb;
   end
 
   // Assertions
+  // lc_idle must be 0 before initialization, during a transition and in the terminal states (see
+  // "Power Manager Interface" in interfaces.md).
+  `ASSERT(LcIdleLowBeforeInit_A, !pwr_lc[LcPwrDoneRsp] |-> !pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+  // lc_ctrl is idle after initialization, unless an escalation or an error came first.
+  `ASSERT(LcIdleHighAfterInit_A,
+          $rose(pwr_lc[LcPwrDoneRsp]) |->
+          pwr_lc[LcPwrIdleRsp] || lc_ctrl_if.lc_hw_debug_clr_o != Off, clk, ~rst_n)
+  // lc_ctrl stays idle until a transition command, an escalation or an error.
+  `ASSERT(LcIdleHighUntilTransCmd_A,
+          $fell(pwr_lc[LcPwrIdleRsp]) |->
+          $past(dut.transition_cmd, 2) || lc_ctrl_if.lc_hw_debug_clr_o != Off, clk, ~rst_n)
+  // lc_idle must be 0 once lc_ctrl has accepted a transition command. A volatile RAW unlock is left
+  // out if it succeeds, because lc_ctrl then stays idle.
+  `ASSERT(LcIdleLowAfterTransCmd_A,
+          dut.transition_cmd && !dut.trans_success_d |-> ##2 !pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+  // pwrmgr can only enter low power while lc_idle is 1, so it must be 0 while OTP is being
+  // programmed.
+  `ASSERT(LcIdleLowDuringOtpProg_A, otp_prog_if.req |-> !pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+  // lc_hw_debug_clr_o is On in exactly the terminal states. lc_idle can fall one cycle later.
+  `ASSERT(LcIdleLowInTerminalState_A,
+          lc_ctrl_if.lc_hw_debug_clr_o != Off |=> !pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+  // Every transition ends in a terminal state, so lc_idle can't return to 1 before a reset.
+  `ASSERT(LcIdleStaysLow_A,
+          pwr_lc[LcPwrDoneRsp] && !pwr_lc[LcPwrIdleRsp] |=> !pwr_lc[LcPwrIdleRsp], clk, ~rst_n)
+
   // HW Revision
   `ASSERT(HwRevSiliconCreatorId_A, hw_rev_o.silicon_creator_id ==
                        LcCtrlSiliconCreatorId[lc_ctrl_reg_pkg::SiliconCreatorIdWidth-1:0],
