@@ -57,6 +57,7 @@
 #include "sw/device/silicon_creator/rom_ext/rom_ext_boot_policy.h"
 #include "sw/device/silicon_creator/rom_ext/rom_ext_boot_policy_ptrs.h"
 #include "sw/device/silicon_creator/rom_ext/rom_ext_boot_services.h"
+#include "sw/device/silicon_creator/rom_ext/rom_ext_clk.h"
 #include "sw/device/silicon_creator/rom_ext/rom_ext_manifest.h"
 #include "sw/device/silicon_creator/rom_ext/rom_ext_verify.h"
 
@@ -153,6 +154,8 @@ static const epmp_region_t kSramSecRegion = {
 OT_WARN_UNUSED_RESULT
 static rom_error_t rom_ext_init(boot_data_t *boot_data) {
   sec_mmio_next_stage_init();
+  // No NVM program or erase operation is in progress at this point.
+  rom_ext_clk_init(kRomExtMainClkMode);
   lc_state = lifecycle_state_get();
   nvm_ecc_exc_handler_en =
       otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_NVM_ECC_EXC_HANDLER_EN_OFFSET);

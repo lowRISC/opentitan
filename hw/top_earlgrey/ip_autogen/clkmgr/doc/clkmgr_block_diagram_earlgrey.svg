@@ -114,6 +114,8 @@
 <text class="mono c s" x="593" y="509">SW CG</text>
 <rect class="chip" x="897" y="492" width="48" height="24" fill="url(#g_io_div4)" rx="3"/>
 <text class="mono c s halo" x="921" y="509">peri</text>
+<rect class="box" x="272" y="719" width="50" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="297" y="737">/1,/2</text>
 <rect class="chip" x="871" y="720" width="74" height="24" fill="#c9daf8" rx="3"/>
 <text class="mono c s" x="908" y="737">powerup</text>
 <rect class="box" x="410" y="751" width="80" height="26" fill="#ffffff" rx="2"/>
@@ -159,7 +161,8 @@
 <path class="case" d="M516 504  L549.0 504.0"/>
 <path class="case" d="M625 504  L884.0 504.0"/>
 <path class="case" d="M684 504  L684.0 325.0"/>
-<path class="case" d="M170 732  L858.0 732.0"/>
+<path class="case" d="M170 732  L259.0 732.0"/>
+<path class="case" d="M322 732  L858.0 732.0"/>
 <path class="case" d="M392 732 L392 764 L397.0 764.0"/>
 <path class="case" d="M490 764  L803.0 764.0"/>
 <path class="case" d="M516 764 L516 796 L549.0 796.0"/>
@@ -203,7 +206,9 @@
 <path class="head" d="M897.0 504.0 L884.0 512.0 L884.0 496.0 z" fill="#d9ead3"/>
 <path class="clk" d="M684 504  L684.0 325.0" stroke="#d9ead3"/>
 <path class="head" d="M684.0 312.0 L692.0 325.0 L676.0 325.0 z" fill="#d9ead3"/>
-<path class="clk" d="M170 732  L858.0 732.0" stroke="#c9daf8"/>
+<path class="clk" d="M170 732  L259.0 732.0" stroke="#c9daf8"/>
+<path class="head" d="M272.0 732.0 L259.0 740.0 L259.0 724.0 z" fill="#c9daf8"/>
+<path class="clk" d="M322 732  L858.0 732.0" stroke="#c9daf8"/>
 <path class="head" d="M871.0 732.0 L858.0 740.0 L858.0 724.0 z" fill="#c9daf8"/>
 <path class="clk" d="M392 732 L392 764 L397.0 764.0" stroke="#c9daf8"/>
 <path class="head" d="M410.0 764.0 L397.0 772.0 L397.0 756.0 z" fill="#c9daf8"/>
@@ -261,4 +266,7 @@
 <rect class="box" x="638" y="1147" width="37" height="26" fill="#ffffff" rx="2"/>
 <text class="mono c s" x="656" y="1165">/4</text>
 <text class="s" x="683" y="1165">divider</text>
+<rect class="box" x="767" y="1147" width="50" height="26" fill="#ffffff" rx="2"/>
+<text class="mono c s" x="792" y="1165">/1,/2</text>
+<text class="s" x="825" y="1165">MAIN_CLK_DIV</text>
 </svg>

@@ -19,6 +19,9 @@ filesets:
       - clkmgr_gated_clock_sva_if.sv
       - clkmgr_lost_calib_ctrl_en_sva_if.sv
       - clkmgr_lost_calib_regwen_sva_if.sv
+    % if main_clk_div:
+      - clkmgr_sw_div_sva_if.sv
+    % endif
       - clkmgr_trans_sva_if.sv
     file_type: systemVerilogSource
 

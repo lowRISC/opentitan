@@ -29,6 +29,9 @@ filesets:
       - rtl/clkmgr_clk_status.sv
       - rtl/clkmgr_meas_chk.sv
       - rtl/clkmgr_root_ctrl.sv
+% if main_clk_div:
+      - rtl/clkmgr_sw_div.sv
+% endif
       - rtl/clkmgr_trans.sv
     file_type: systemVerilogSource
 

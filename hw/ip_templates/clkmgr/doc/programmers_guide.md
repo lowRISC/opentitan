@@ -22,6 +22,8 @@ After every wake-up from a deep sleep, software should reinitialise the CSRs it 
 - [`JITTER_ENABLE`](registers.md#jitter_enable).
 - The measurement controls, `*_MEAS_CTRL_EN` and `*_MEAS_CTRL_SHADOWED`.
 - `EXTCLK_CTRL`, where the top has the external clock bypass.
+- `MAIN_CLK_DIV`, where the top has the main clock divider.
+  Software must follow the supported sequence in the theory of operation to set it.
 - The register locks, `*_REGWEN`, that it sets.
 
 ## Device Interface Functions (DIFs)

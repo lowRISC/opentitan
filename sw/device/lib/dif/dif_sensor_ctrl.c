@@ -186,3 +186,18 @@ dif_result_t dif_sensor_ctrl_get_io_power_status(
 
   return kDifOk;
 }
+
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_sensor_ctrl_get_temp_warn_status(
+    const dif_sensor_ctrl_t *sensor_ctrl, bool *heat, bool *cool) {
+  if (sensor_ctrl == NULL || heat == NULL || cool == NULL) {
+    return kDifBadArg;
+  }
+
+  uint32_t reg =
+      mmio_region_read32(sensor_ctrl->base_addr, SENSOR_CTRL_STATUS_REG_OFFSET);
+  *heat = bitfield_bit32_read(reg, SENSOR_CTRL_STATUS_TEMP_HEAT_WARN_BIT);
+  *cool = bitfield_bit32_read(reg, SENSOR_CTRL_STATUS_TEMP_COOL_WARN_BIT);
+
+  return kDifOk;
+}
