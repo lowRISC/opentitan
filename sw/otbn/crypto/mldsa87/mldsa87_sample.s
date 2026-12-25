@@ -45,8 +45,7 @@ rej_ntt_poly:
   jal x1, xof_shake128_init
   addi x20, x0, 34
   addi x21, x3, 0
-  addi x22, x0, 0
-  jal x1, xof_absorb
+  jal x1, _xof_absorb_fi
   jal x1, xof_process
 
   /*
@@ -58,12 +57,15 @@ rej_ntt_poly:
 
   addi x4, x2, 0
 
+  /* Accumulate OR of all 32 squeezes in w25 and check non-zero once per poly. */
+  bn.xor w25, w25, w25
+
   /* Sample 256 coefficients in the interval [0, 2^23 - 1]. */
-  loopi 32, 5
-    /* Squeeze 24 bytes from the XOF, enough to populate one 8-coefficient
-       WDR. */
+  loopi 32, 6
+    /* Squeeze 24 bytes from the XOF and unmask. */
     jal x1, xof_squeeze24
     bn.xor w8, w29, w30 /* unmask */
+    bn.or w25, w25, w8
 
     bn.unpk w0, w31, w8, 0
 
@@ -71,6 +73,11 @@ rej_ntt_poly:
     bn.and w0, w0, w5
     bn.sid x0, 0(x4++)
     /* End of loop */
+
+  jal x1, check_wdr_nonzero_w25
+
+  addi x20, x2, 1024
+  bne x4, x20, _sample_fatal
 
   /*
    * Part 2: Check and possibly correct the sampled polynomial. Every
@@ -211,26 +218,62 @@ _rej_ntt_poly_shift_right_recharge_skip:
  * @param[in] x3: DMEM location of rho (64 bytes).
  */
 sample_in_ball:
-  /* Push clobbered registers onto the stack. */
+  /* Save entry stack pointer in callee-immune x23 and verify push advance. */
+  addi x23, x31, 0
   push x5, x6, x7, x8, x9, x10, x11, x12
+  addi x20, x23, 32
+  bne x31, x20, _sample_fatal
 
+  /* Pass 1: compute C and record its non-zero 256-bit digest in w20. */
+  jal x1, _sample_in_ball_once
+  addi x22, x2, 0
+  jal x1, poly_digest_x22
+  jal x1, check_wdr_nonzero_w25
+  bn.mov w20, w25
+
+  /* Pass 2: independently recompute C and cross-check digest against Pass 1. */
+  jal x1, _sample_in_ball_once
+  addi x22, x2, 0
+  jal x1, poly_digest_x22
+  bn.mov w26, w20
+  jal x1, check_wdr_eq_w25_w26
+
+  /* Restore clobbered general-purpose registers and verify stack pointer. */
+  pop x12, x11, x10, x9, x8, x7, x6, x5
+  bne x31, x23, _sample_fatal
+
+  xori x19, x19, MLDSA87_VERIFY_STEP_SAMPLE_C
+  ret
+
+/**
+ * Single pass of `sample_in_ball`.
+ *
+ * @param[in] x2: Output location of the sampled polynomial C (1024 bytes).
+ * @param[in] x3: DMEM location of rho / c_tilde (64 bytes).
+ */
+_sample_in_ball_once:
   /* Scratch DMEM location to transfer a value in a WDR to a GPR. */
   la x4, mldsa87_sample_in_ball_scratch
 
-  /* Make sure the target location of the sampled polynomial is set to 0. */
+  /* Zeroize C and verify exact 1024-byte extent (catches skipped length). */
   addi x20, x2, 0
   addi x21, x0, 32
   jal x1, zeroize
+  addi x21, x2, 1024
+  bne x20, x21, _sample_fatal
 
   /* Loop counter: i = 256-TAU = 256-60 = 196. */
   addi x6, x0, 196
+
+  /* Assert seed (c_tilde) is non-zero (catches zero_dmem on sig_c_tilde). */
+  addi x22, x3, 0
+  jal x1, check_64b_nonzero_x22
 
   /* Initialize the SHAKE256 XOF and absorb the 64 bytes of rho. */
   jal x1, xof_shake256_init
   addi x20, x0, 64
   addi x21, x3, 0
-  addi x22, x0, 0
-  jal x1, xof_absorb
+  jal x1, _xof_absorb_fi
   jal x1, xof_process
 
   /*
@@ -238,8 +281,8 @@ sample_in_ball:
    */
 
   addi x20, x0, 8
-  jal x1, xof_squeeze32
-  bn.xor w29, w29, w30
+  jal x1, _xof_squeeze32_unmask_nz
+  bn.mov w29, w25
 
   /* Isolate the 64 least significant bits. */
   bn.rshi w2, w29, w31 >> 64
@@ -269,8 +312,8 @@ _sample_in_ball_coeff:
     /* Squeeze a new batch of 32 bytes, if the buffer has been depleted. */
     bne x10, x0, _sample_in_ball_skip_squeeze
 
-    jal x1, xof_squeeze32
-    bn.xor w29, w29, w30
+    jal x1, _xof_squeeze32_unmask_nz
+    bn.mov w29, w25
 
     addi x10, x0, 32
 
@@ -320,11 +363,11 @@ _sample_in_ball_skip_squeeze:
     bn.rshi w2, w31, w2 >> 1
     /* End of loop */
 
+  /* Verify all TAU = 60 iterations executed (i reached 256). */
+  addi x20, x0, 256
+  bne x6, x20, _sample_fatal
+
   jal x1, xof_finish
-
-  /* Restore clobbered general-purpose registers. */
-  pop x12, x11, x10, x9, x8, x7, x6, x5
-
   ret
 
 /**
@@ -336,34 +379,119 @@ _sample_in_ball_skip_squeeze:
  */
 challenge_hash:
   /* This routine is only called from the top-level, so no need to preserve
-     the clobbered registers. */
+     the clobbered registers (x19 is left untouched for mldsa87_verify). */
+  addi x10, x2, 0
+  bne x10, x2, _sample_fatal
+  addi x11, x3, 0
+  bne x11, x3, _sample_fatal
+  addi x12, x4, 0
+  addi x13, x4, 0
+  bne x12, x13, _sample_fatal
+
+  /* Run 1: compute SHAKE256(mu || w1_enc) into (w16, w17) and save to (w18, w19). */
+  jal x1, _challenge_hash_once
+  bn.mov w18, w16
+  bn.mov w19, w17
+
+  /* Run 2: independently recompute SHAKE256(mu || w1_enc) into (w16, w17). */
+  jal x1, _challenge_hash_once
+
+  /* Cross-check Run 1 and Run 2 digests (non-zero already checked per run). */
+  bn.mov w25, w16
+  bn.mov w26, w18
+  jal x1, check_wdr_eq_w25_w26
+  bn.mov w25, w17
+  bn.mov w26, w19
+  jal x1, check_wdr_eq_w25_w26
+
+  /* Store the 64-byte challenge hash c and read back via redundant pointer x13. */
+  li x20, 16
+  bn.sid x20, 0(x12)
+  li x20, 17
+  bn.sid x20, 32(x12)
+
+  li x20, 25
+  bn.lid x20, 0(x13)
+  bn.mov w26, w18
+  jal x1, check_wdr_eq_w25_w26
+
+  li x20, 25
+  bn.lid x20, 32(x13)
+  bn.mov w26, w19
+  jal x1, check_wdr_eq_w25_w26
+
+  xori x19, x19, MLDSA87_VERIFY_STEP_CHALL_HASH
+  ret
+
+/**
+ * Single pass of challenge_hash: computes SHAKE256(mu || w1_enc) into (w16, w17)
+ * and verifies that w1_enc is non-zero and all expected bytes were absorbed.
+ *
+ * @param[in] x10: DMEM address of mu (64 bytes).
+ * @param[in] x11: DMEM address of w1_enc (1024 bytes).
+ * @param[out] w16: First 32 bytes of challenge hash.
+ * @param[out] w17: Second 32 bytes of challenge hash.
+ */
+_challenge_hash_once:
+  /* Assert mu is non-zero (catches zero_dmem on mldsa87_mu). */
+  addi x22, x10, 0
+  jal x1, check_64b_nonzero_x22
 
   jal x1, xof_shake256_init
 
-  /* Absorb the 64 bytes of mu. */
+  /* Absorb 64 bytes of mu and 1024 bytes of w1_enc with full consumption checks. */
   addi x20, x0, 64
-  addi x21, x2, 0
-  addi x22, x0, 0
-  jal x1, xof_absorb
+  addi x21, x10, 0
+  jal x1, _xof_absorb_fi
 
-  /* Absorb the 1024 bytes of w1_enc vector. */
   addi x20, x0, 1024
-  addi x21, x3, 0
-  addi x22, x0, 0
-  jal x1, xof_absorb
+  addi x21, x11, 0
+  jal x1, _xof_absorb_fi
   jal x1, xof_process
 
-  /* Squeeze the 64-byte challenge hash c. */
-  jal x1, xof_squeeze32
-  bn.xor w0, w29, w30
-  bn.sid x0, 0(x4++)
-  jal x1, xof_squeeze32
-  bn.xor w0, w29, w30
-  bn.sid x0, 0(x4++)
+  /* Squeeze the 64-byte challenge hash and reject all-zero KMAC outputs. */
+  jal x1, _xof_squeeze32_unmask_nz
+  bn.mov w16, w25
+
+  jal x1, _xof_squeeze32_unmask_nz
+  bn.mov w17, w25
 
   jal x1, xof_finish
 
+  /* Verify w1_enc is non-zero (catches zero_dmem attacks on w1_enc). */
+  addi x22, x11, 0
+  jal x1, check_poly_nonzero_x22
+
   ret
+
+/**
+ * Absorb `x20` unmasked bytes from `DMEM[x21]` into KMAC and assert full
+ * byte/pointer consumption (rounded up to 32-byte WDR chunks).
+ * Preserves `x14`, clobbers `x20..x22`.
+ */
+_xof_absorb_fi:
+  push x14
+  addi x14, x20, 31
+  andi x14, x14, -32
+  add x14, x21, x14
+  addi x22, x0, 0
+  jal x1, xof_absorb
+  bne x20, x0, _sample_fatal
+  bne x21, x14, _sample_fatal
+  pop x14
+  ret
+
+/**
+ * Squeeze 32 public XOF bytes, unmask into `w25`, and assert non-zero.
+ */
+_xof_squeeze32_unmask_nz:
+  jal x1, xof_squeeze32
+  bn.xor w25, w29, w30
+  jal x0, check_wdr_nonzero_w25
+
+_sample_fatal:
+  jal x0, fatal_error
+  unimp
 
 .bss
 .balign 32

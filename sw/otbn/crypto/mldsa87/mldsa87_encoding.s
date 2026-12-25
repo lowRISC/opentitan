@@ -43,7 +43,7 @@ encode_w1:
 
   /* w1 is encoded in chunks of 64 32-bit coefficients that fit in a single
     256-bit WDR. */
-  loopi 4, 11
+  loopi 4, 13
     /* Load and unpack 64 32-bit coefficients into w0-w7. */
     addi x20, x0, 0
     bn.lid x20++, 0(x2)
@@ -55,8 +55,10 @@ encode_w1:
     bn.lid x20++, 192(x2)
     bn.lid x20++, 224(x2)
 
-    /* Encode the 64 32-bit coefficients into a single WDR. */
+    /* Encode the 64 32-bit coefficients into a single WDR and assert non-zero. */
     jal x1, _simple_bit_pack_w1_64x32_64x4
+    bn.mov w25, w8
+    jal x1, check_wdr_nonzero_w25
 
     addi x2, x2, 256
     /* End of loop */
@@ -803,10 +805,21 @@ decode_z:
     addi x5, x5, 160
     /* End of loop */
 
+  /* Verify input and output pointers advanced across the full polynomial. */
+  addi x20, x2, 640
+  bne x5, x20, _encoding_fatal
+  lw x20, -20(x31)
+  addi x20, x20, 1024
+  bne x3, x20, _encoding_fatal
+
   /* Restore clobbered general-purpose registers. */
   pop x7, x6, x5, x4, x3
 
   ret
+
+_encoding_fatal:
+  jal x0, fatal_error
+  unimp
 
 /*
  * Extract 1280 bits (64 20-bit coefficients) from w8-w12 and expand them into
@@ -989,18 +1002,21 @@ decode_h:
   /* Push clobbered registers onto the stack. */
   push x4, x5, x6, x7, x8, x9
 
-  /* A hint polynomial is very sparse, zeroize it here before the inserting
-     the non-zero coefficients. */
+  /* Zeroize destination polynomial and verify exact 1024-byte extent. */
   addi x20, x3, 0
   addi x21, x0, 32
   jal x1, zeroize
+  addi x21, x3, 1024
+  bne x20, x21, _encoding_fatal
 
-  /* Fetch the start and end position of the H[k] indices. */
+  /* Fetch start and redundant end positions of the H[k] indices. */
   addi x5, x4, MLDSA87_OMEGA
   slli x5, x5, 2
   add  x5, x5, x2
-  lw   x6, 0(x5) /* start */
-  lw   x7, 4(x5) /* end */
+  lw   x6, 0(x5)  /* start */
+  lw   x7, 4(x5)  /* end */
+  lw   x21, 4(x5) /* redundant end for post-loop FI check */
+  bne x7, x21, _encoding_fatal
 
   /* Calculate the number of iterations end - start. */
   sub x7, x7, x6
@@ -1008,8 +1024,10 @@ decode_h:
   /* This is the edge case where the entire hint is 0. */
   beq x7, x0, _decode_h_end
 
-  /* Constant coefficient 1. */
+  /* Constant coefficient 1 (verify against zero_write). */
   addi x8, x0, 1
+  addi x20, x0, 1
+  bne x8, x20, _encoding_fatal
 
   /* Iterate over all indices in h[start:end]. */
   loop x7, 7
@@ -1018,7 +1036,7 @@ decode_h:
     add  x9, x9, x2
     lw   x9, 0(x9)
 
-    /* H[k][x] = H[k][h[start+i] = 1. */
+    /* H[k][x] = H[k][h[start+i]] = 1. */
     slli x9, x9, 2
     add x9, x9, x3
     sw x8, 0(x9)
@@ -1027,6 +1045,11 @@ decode_h:
     /* End of loop */
 
 _decode_h_end:
+  /* Verify loop reached `end` (catches zero_read on beq or sub fault). */
+  bne x6, x21, _encoding_fatal
+
+  /* Increment verify call counter in callee-immune x23. */
+  addi x23, x23, 1
 
   /* Restore clobbered general-purpose registers. */
   pop x9, x8, x7, x6, x5, x4
