@@ -7,14 +7,19 @@ load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU")
 
 package(default_visibility = ["//visibility:public"])
 
+# eg2_mmio.c gives mmio.h and abs_mmio.h their capabilities in CHERIoT mode.
 cc_library(
     name = "dev",
-    srcs = ["eg2_dev.c"],
+    srcs = [
+        "eg2_dev.c",
+        "eg2_mmio.c",
+    ],
     hdrs = ["eg2_dev.h"],
     target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
     deps = [
         "//hw/top:top_lib",
         "//hw/top/dt",
+        "//sw/device/lib/base:mmio",
     ],
 )
 
