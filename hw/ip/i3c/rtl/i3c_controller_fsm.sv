@@ -365,6 +365,9 @@ module i3c_controller_fsm
 
   // Did the most recent Command Transfer, IBI request, Hot-Join or CRR receive a NACK in response?
   logic nacked;
+  // The DAT cache outputs are valid only during the lookup in WaitArb.
+  logic ibi_has_payload;
+  wire ibi_empty = (state_q == IBICheck) & !nacked & !ibi_has_payload;
   // Transfer mode for IBI payload fetch.
   i3c_xfer_mode_e ibi_xfer_mode;
 
@@ -398,7 +401,9 @@ module i3c_controller_fsm
                         // We must also be permitted to proceed with Command processing.
                         gstate_i == GState_Running};
   // Some command descriptors must be rejected immediately.
-  wire cmd_reject   = &{cmd_avail, !cmd_init_ok, !rsp_desc_wfull_i};
+  // - but not whilst suspended; responses must remain in order with the halted command processing.
+  wire cmd_reject   = &{cmd_avail, !cmd_init_ok, !rsp_desc_wfull_i,
+                        gstate_i != GState_Suspended};
 
   // Disable the Controller?
   wire disable_now  = (gstate_i == GState_Disabling);
@@ -422,6 +427,7 @@ module i3c_controller_fsm
     logic       nack_det;  // Too many NACK responses to command?
     logic       wroc;      // Write Response on Completion.
     logic       rnw;       // Read not Write.
+    logic       rd_nack;   // Private SDR read refused before any data.
     logic [3:0] tid;       // Transaction ID from the Command Descriptor.
   } rsp_info_t;
   rsp_info_t rsp_info;
@@ -436,6 +442,17 @@ module i3c_controller_fsm
   logic i3c_first;
 
   logic hj_crr_captured;
+
+  // RxData offers the next DWORD while the transceiver finishes the previous one.
+  // Cancel that request if the Target ended the transfer with a low T-bit.
+  wire rx_end = (state_q == RxData) & trx_rdvalid_i & trx_rdata_i.rearly;
+
+  // Send the CCC (and optional Defining Byte) before the directed transfer.
+  // Only the directed header starts a response.
+  wire ccc_read = cmd_attrs.is_ccc & cmd_attrs.rnw & direct_get(cmd_attrs.ccc);
+  wire setdasa = (cmd_attrs.attr == CmdAttr_AddrAssignment) &
+                 (cmd_daa.cmd == SETDASA) & (cmd_daa.dev_count == 1);
+  wire ccc_header = (ccc_read | setdasa) & cmd_attrs.addr_bcst;
 
   // Transition to the next state?
   // - most of these states are waiting on the occurrence of an external event that occurs on a
@@ -490,7 +507,7 @@ module i3c_controller_fsm
 
       // CCC handling; remains in `CCC` until we have a verdict for this CCC segment.
       // - `ccc_proceed` means advance the internal state used when handling this CCC.
-      CCC:       proceed = ccc_rsp.done & ccc_proceed;  // `done` signals command completion.
+      CCC:       proceed = (ccc_rsp.done | (ccc_header & ccc_rsp.req_dvalid)) & ccc_proceed;
 
       // Command Errors; these are non-fatal errors which are posted as responses.
       CmdDecErr: proceed = 1'b1;
@@ -534,7 +551,7 @@ module i3c_controller_fsm
       HotJoin:      state_d = StopSDR;
 
       // --- In-Band Interrupts ---
-      IBICheck:     state_d = nacked ? StopSDR : IBIRxData;
+      IBICheck:     state_d = (nacked | !ibi_has_payload) ? StopSDR : IBIRxData;
       IBIRxData:    state_d = IBIRxWait;
       IBIRxWait:    state_d = trx_rvalid_i ? StopSDR : IBIRxData;
 
@@ -592,6 +609,7 @@ module i3c_controller_fsm
 
       // Awaiting Ack/Nack from the Target/Group.
       WaitAckb: state_d = trx_arb_i.nack ? StopSDR  :
+                 ccc_read & cmd_state.rep_start ? RxData   :
                         cmd_attrs.is_ccc ? CCC      :
              (cmd_attrs.ddr & !curr_ddr) ? EnterDDR :
              // Sr before Private Transfer, after 7'h7e?
@@ -605,7 +623,8 @@ module i3c_controller_fsm
       CmdWord:  state_d = cmd_attrs.rnw ? RxData : TxData;
       TxData:   state_d = data_last ? (cmd_attrs.ddr ? TxCRC : (cmd_attrs.toc ? StopSDR : RepStSDR))
                                     : TxData;
-      RxData:   state_d = data_last ? (cmd_attrs.ddr ? RxCRC : (cmd_attrs.toc ? StopSDR : RepStSDR))
+      RxData:   state_d = rx_end ? (cmd_attrs.toc ? StopSDR : RepStSDR) :
+                          data_last ? (cmd_attrs.ddr ? RxCRC : (cmd_attrs.toc ? StopSDR : RepStSDR))
                                     : RxData;
       TxCRC,
       RxCRC:    state_d = cmd_attrs.toc ? ExitHDR : Idle;
@@ -620,7 +639,9 @@ module i3c_controller_fsm
       //
       // It will remain in the `CCC` state until this phase of the CCC is completed, successfully
       // or otherwise.
-      CCC: begin
+      CCC: if (ccc_header) begin
+        state_d = RepStPriv;
+      end else begin
         unique case (ccc_rsp.err_status)
           ErrStatus_SUCCESS: state_d = cmd_attrs.toc ? StopSDR : RepStSDR;
           default: state_d = ErrFatal;
@@ -651,8 +672,17 @@ module i3c_controller_fsm
   //   `enable_i` in the following cycle, leaving the FSM in `Inactive`.
   assign inactive_o = &{state_q == Idle, !direct_drive, disable_now};
 
-  // TODO(#31304): Suspend when an error condition occurs.
-  assign suspending_o = 1'b0;
+  // Suspend command processing when a Private SDR transfer is refused (NACK once any retries are
+  // exhausted); this also raises the transfer error interrupt (HCI 6.8.4, 6.13).
+  // - single-cycle notification, coinciding with command completion: the STOP request has already
+  //   been accepted by the transceiver and the error response is posted as usual.
+  // - `i3c_controller_state` acts upon this only in `GState_Running`, so Abort and Disable requests
+  //   take precedence; software leaves `GState_Suspended` by writing HC_CONTROL.RESUME.
+  // TODO(#31304): Suspend on the other error conditions too.
+  wire cmd_priv_sdr = &{(cmd_attrs.attr == CmdAttr_ImmTransfer) |
+                        (cmd_attrs.attr == CmdAttr_RegTransfer),
+                        !cmd_attrs.is_ccc, !cmd_attrs.ddr, !cmd_attrs.i2c};
+  assign suspending_o = cmd_nack_excess & cmd_priv_sdr;
 
   // Response to Abort request; this status indication is consulted only in `GState_Aborting`
   // so it needs no further qualification here.
@@ -781,6 +811,8 @@ module i3c_controller_fsm
             data_len  <= next_len;
             txd_imm   <= 1'b0;
           end
+          // The directed SETDASA byte has been accepted by the transceiver.
+          CCC: if (setdasa & cmd_state.rep_start) data_len <= '0;
           // Track when we've generated a Repeated Start (Sr).
           // - used within CCC transfers to decide whether we're targeting a specific address.
           // - used with Private Transfers that have been commenced using the I3C Broadcast Address.
@@ -1009,6 +1041,9 @@ module i3c_controller_fsm
 
   // Generate request to the transceiver logic; this is a purely combinational module that
   // constructs the request from the current FSM state and the data to be transferred.
+  logic req_valid;
+  assign trx_dvalid_o = req_valid & ~rx_end;
+
   i3c_ctrl_req_gen #(
     .ClkFreq   (ClkFreq),
     .DataWidth (DataWidth),
@@ -1047,7 +1082,7 @@ module i3c_controller_fsm
     .tcbp_d2_o      (tcbp_d2_o),
 
     // Request to the transceiver logic.
-    .trx_dvalid_o   (trx_dvalid_o),
+    .trx_dvalid_o   (req_valid),
     .trx_dreq_o     (trx_dreq_o)
   );
 
@@ -1223,8 +1258,15 @@ module i3c_controller_fsm
         rsp.reserved    <= 'b0;  // Not used; pacify synthesis.
         // TODO(#31304): The reported `DATA_LENGTH` field may presently be incorrect for reads that
         // suffer data loss, or writes that are terminated early.
-        rsp.data_length <= (rsp_info.nack_det | ~rsp_info.rnw) ? data_len :  // From the command.
-                                                 trx_rdvalid_i ? rx_next_len : rx_data_len;
+        // HCI 1.2 Table 146 counts received bytes for reads. A refused private read received
+        // none. Preserve the remaining count for writes and address assignment.
+        if (rsp_info.rd_nack) begin
+          rsp.data_length <= '0;
+        end else if (rsp_info.nack_det | ~rsp_info.rnw) begin
+          rsp.data_length <= data_len;
+        end else begin
+          rsp.data_length <= trx_rdvalid_i ? rx_next_len : rx_data_len;
+        end
       end
     end
   end
@@ -1245,7 +1287,7 @@ module i3c_controller_fsm
     // Is this acknowledgement for the Arbitrable I3C Broadcast Address of a Private SDR transfer?
     bcst_priv = &{cmd_attrs.addr_bcst, ~cmd_attrs.is_ccc, ~cmd_attrs.ddr};
 
-    if (|{cmd_acked & ~bcst_priv, dec_err, cmd_nack_excess}) begin
+    if (|{cmd_acked & ~bcst_priv & ~ccc_header, dec_err, cmd_nack_excess}) begin
       rsp_next.pending  = 1'b1;
       rsp_next.dec_err  = dec_err;
       rsp_next.nack_det = cmd_nack_excess;
@@ -1253,6 +1295,7 @@ module i3c_controller_fsm
       // - responses are optional only for successful write transfers.
       rsp_next.wroc     = cmd_attrs.wroc | cmd_attrs.rnw;
       rsp_next.rnw      = cmd_attrs.rnw;  // Read not Write transfer.
+      rsp_next.rd_nack  = cmd_nack_excess & cmd_priv_sdr & cmd_attrs.rnw;
       rsp_next.tid      = cmd_attrs.tid;  // Transaction ID from the Command Descriptor.
     end
   end
@@ -1286,9 +1329,9 @@ module i3c_controller_fsm
       // Hot-Join and CRR carry no data bytes and are transient states.
       HotJoin:  ibi_capt_crr_hj = reg2hw_i.ibi_notify_ctrl.notify_hj_rejected.q  | !nacked;
       CRR:      ibi_capt_crr_hj = reg2hw_i.ibi_notify_ctrl.notify_crr_rejected.q | !nacked;
-      // IBI (usually) carries a data payload and an ACKed IBI writes the status descriptor later.
-      // TODO(#31304): Some IBIs, as indicated by BCR[2], but we don't have that information!
-      IBICheck: ibi_capt_crr_hj = reg2hw_i.ibi_notify_ctrl.notify_ibi_rejected.q;
+      // An accepted IBI without a Mandatory Data Byte completes at the address ACK.
+      IBICheck: ibi_capt_crr_hj = ibi_empty |
+          (nacked & reg2hw_i.ibi_notify_ctrl.notify_ibi_rejected.q);
       default:  ibi_capt_crr_hj = 1'b0;
     endcase
   end
@@ -1317,7 +1360,7 @@ module i3c_controller_fsm
         ibi_stat_desc.ibi_sts     = nacked;
         // CRR and Hot-Join requests shall always return 1'b0 for these two fields (HCI 8.6.3).
         ibi_stat_desc.error       = (trx_rsp_i.err_status != ErrStatus_SUCCESS) & ~ibi_capt_crr_hj;
-        ibi_stat_desc.last_status = ibi_rlast & ~ibi_capt_crr_hj;
+        ibi_stat_desc.last_status = ibi_empty | (ibi_rlast & ~ibi_capt_crr_hj);
       end
       // Notes: IBIStatus_StbyCrBastCCC required when Controller Role Handoff is implemented.
       // - IBI Credit Counter, Scheduled Command Execution Reports and Auto-Command Read Data are
@@ -1386,15 +1429,12 @@ module i3c_controller_fsm
 
   // Commit to writing an IBI Status Descriptor now that its contents are known; in particular we
   // know how `LAST_STATUS`, `ERROR` and `IBI_STS` should be populated.
-  wire ibi_stat_commit = (ibi_stat_captured_q & (trx_rdvalid_i | ibi_capt_crr_hj)) | ibi_response;
+  wire ibi_stat_commit = (ibi_stat_captured_q & (trx_rdvalid_i | ibi_capt_crr_hj)) |
+                         ibi_response | ibi_empty;
   wire ibi_stat_last = trx_rvalid_i;
 
   // Capture the IBI Status Descriptor.
   //
-  // Should we NACK an IBI request if there is no slot available for a status descriptor?
-  // TODO(#31304): Check the semantics of IBI NACK. Normally the Controller is required to send
-  // `DISEC` afterwards which means that retrying will not occur, so perhaps it's a bit
-  // heavy-handed.
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       ibi_stat_captured_q <= 1'b0;
@@ -1410,7 +1450,8 @@ module i3c_controller_fsm
         ibi_stat_wvalid_q <= 1'b0;
       end
       if (ibi_stat_capture) begin
-        ibi_stat_captured_q <= 1'b1;
+        // A completed IBI has no outstanding descriptor to commit on the next transfer.
+        ibi_stat_captured_q <= !(ibi_response | ibi_empty);
         ibi_stat_desc_q     <= mod_stat_desc;
       end else if (ibi_stat_commit) begin
         ibi_stat_captured_q <= 1'b0;
@@ -1446,7 +1487,9 @@ module i3c_controller_fsm
   logic datc_hit;
   assign trx_aready_o = trx_avalid_i & (datc_gnt | ~trx_arb_i.arb_lost);
   // TODO(#31308) Controller Role Requests are always rejected, pending Handoff implementation.
-  assign arb_nack = (ibi_req ? ibi_reject : reg2hw_i.hc_control.hot_join_ctrl.q) | cr_role_req;
+  // No request can be reported without a free status slot (HCI 6.9).
+  assign arb_nack = ibi_stat_wfull_i | cr_role_req |
+                    (ibi_req ? ibi_reject : reg2hw_i.hc_control.hot_join_ctrl.q);
 
   i3c_dat_cache #(
     .NumDATEntries  (NumDATEntries),  // Number of entries in the DAT.
@@ -1486,11 +1529,13 @@ module i3c_controller_fsm
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       nacked        <= 1'b0;
+      ibi_has_payload <= 1'b0;
       ibi_xfer_mode <= XferMode_SDR0;
     end else if (enable_i) begin
       if (datc_req & datc_gnt) begin
         // Capture the information read from the DAT cache.
         nacked        <= arb_nack;
+        ibi_has_payload <= ibi_payload;
         ibi_xfer_mode <= xfer_mode;
       end else if ((state_q == WaitAckb) & trx_avalid_i) begin
         // Record whether the attempted transfer received an ACK or NACK response; we need this
@@ -1562,7 +1607,7 @@ module i3c_controller_fsm
                                stby_bcst_wvalid_i, stby_bcst_wdata_i};
   // - transceiver response fields that are not used yet.
   logic unused_trx_rsp;
-  assign unused_trx_rsp = ^{trx_rdata_i.rearly, trx_rdata_i.rerr, trx_rsp_i.wearly,
+  assign unused_trx_rsp = ^{trx_rdata_i.rerr, trx_rsp_i.wearly,
                             trx_rsp_i.werr, trx_rsp_i.wlen};
   // - reporting of data loss not yet implemented.
   logic unused_rxdata_loss;
