@@ -208,7 +208,7 @@ function void mbx_env_cov::build_phase(uvm_phase phase);
 endfunction : build_phase
 
 function void mbx_env_cov::write_reg_access(mbx_reg_access_t acc);
-  if (!cfg.en_scb) begin
+  if (!cfg.get_en_scb_model()) begin
     return;
   end
   if (acc.csr.get_parent() == m_mbx_soc_ral) begin

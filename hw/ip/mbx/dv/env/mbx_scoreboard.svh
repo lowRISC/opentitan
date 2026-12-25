@@ -119,7 +119,7 @@ function void mbx_scoreboard::write_read_exp(mbx_read_exp_t exp);
   // The expected bits outside the fields, with x on the field bits
   logic [top_pkg::TL_DW-1:0] other_bits = exp.d_data;
 
-  if (!cfg.en_scb) begin
+  if (!cfg.get_en_scb_model()) begin
     return;
   end
   if (exp.csr == null) begin
@@ -155,7 +155,7 @@ endfunction : write_read_exp
 function void mbx_scoreboard::write_sram_exp(mbx_sram_exp_t exp);
   bit in_range = exp.item.a_addr >= exp.range_base && exp.item.a_addr <= exp.range_limit;
 
-  if (!cfg.en_scb) begin
+  if (!cfg.get_en_scb_model()) begin
     return;
   end
   if (exp.channel == AddrChannel) begin
@@ -186,7 +186,7 @@ function void mbx_scoreboard::write_sram_exp(mbx_sram_exp_t exp);
 endfunction : write_sram_exp
 
 function void mbx_scoreboard::write_unspecified(string msg);
-  if (cfg.en_scb) begin
+  if (cfg.get_en_scb_model()) begin
     `uvm_error(`gfn, msg)
   end
 endfunction : write_unspecified
@@ -214,12 +214,16 @@ endtask : check_core_intr_pins_when_enabled
 
 task mbx_scoreboard::check_core_intr_pins();
   forever begin
-    wait (cfg.en_scb && cfg.clk_rst_vif.rst_n);
+    cfg.wait_en_scb_model(1);
+    wait (cfg.clk_rst_vif.rst_n);
     fork : isolation_fork begin
       fork
         begin : wait_for_disable
-          wait (!(cfg.en_scb && cfg.clk_rst_vif.rst_n));
+          cfg.wait_en_scb_model(0);
         end : wait_for_disable
+        begin : wait_for_reset
+          wait (!cfg.clk_rst_vif.rst_n);
+        end : wait_for_reset
         begin : check_pins
           check_core_intr_pins_when_enabled();
         end : check_pins
@@ -277,12 +281,16 @@ endtask : check_doe_intr_pins_when_enabled
 
 task mbx_scoreboard::check_doe_intr_pins();
   forever begin
-    wait (cfg.en_scb && cfg.clk_rst_vif.rst_n);
+    cfg.wait_en_scb_model(1);
+    wait (cfg.clk_rst_vif.rst_n);
     fork : isolation_fork begin
       fork
         begin : wait_for_disable
-          wait (!(cfg.en_scb && cfg.clk_rst_vif.rst_n));
+          cfg.wait_en_scb_model(0);
         end : wait_for_disable
+        begin : wait_for_reset
+          wait (!cfg.clk_rst_vif.rst_n);
+        end : wait_for_reset
         begin : check_pins
           check_doe_intr_pins_when_enabled();
         end : check_pins
