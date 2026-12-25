@@ -213,6 +213,10 @@ interface lc_ctrl_if #(
 
   `ASSERT(StrapEnHigh_A, strap_en_override_o |=> strap_en_override_o, clk, !rst_n)
 
+  `ASSERT(OtpVendorTestCtrlGated_A,
+          lc_raw_test_rma_o != On |-> otp_vendor_test_ctrl_o == '0,
+          clk, !rst_n)
+
   `ASSERT(NvmRmaSeedStable_A
         , ((nvm_rma_req_o == On) |=> $stable(nvm_rma_seed_o))
         , clk, !rst_n)
