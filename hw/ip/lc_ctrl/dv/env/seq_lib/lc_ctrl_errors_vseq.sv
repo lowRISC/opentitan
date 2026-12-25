@@ -783,11 +783,12 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
 
   endtask
 
-  // checking of these two CSRs are done in scb
+  // checking of these CSRs are done in scb
   virtual task rd_lc_state_and_cnt_csrs();
     bit [TL_DW-1:0] val;
     csr_rd(ral.lc_state, val);
     csr_rd(ral.lc_transition_cnt, val);
+    csr_rd(ral.lc_id_state, val);
   endtask
 
   // Update the error injection configuration

@@ -191,11 +191,12 @@ class lc_ctrl_base_vseq extends cip_base_vseq #(
     if (trigger_alert) cfg.clk_rst_vif.wait_clks($urandom_range(20, 50));
   endtask
 
-  // checking of these two CSRs are done in scb
+  // checking of these CSRs are done in scb
   virtual task rd_lc_state_and_cnt_csrs();
     bit [TL_DW-1:0] val;
     csr_rd(ral.lc_state, val);
     csr_rd(ral.lc_transition_cnt, val);
+    csr_rd(ral.lc_id_state, val);
   endtask
 
   // Sample the coverage for this sequence
