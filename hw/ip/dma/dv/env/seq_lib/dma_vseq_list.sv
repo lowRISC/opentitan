@@ -13,6 +13,7 @@
 `include "dma_memory_region_lock_vseq.sv"
 `include "dma_abort_vseq.sv"
 `include "dma_abort_inflight_read_vseq.sv"
+`include "dma_error_clear_vseq.sv"
 `include "dma_generic_stress_vseq.sv"
 `include "dma_memory_stress_vseq.sv"
 `include "dma_handshake_stress_vseq.sv"
