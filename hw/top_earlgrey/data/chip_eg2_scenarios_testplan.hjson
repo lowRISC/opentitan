@@ -21,8 +21,11 @@
             '''
       stage: V2
       si_stage: NA
-      tests: ["chip_sw_eg2_scenarios"]
-      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios"]
+      tests: ["chip_sw_eg2_scenarios", "chip_sw_eg2_scenarios_cheriot"]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios",
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot",
+      ]
     }
   ]
 }

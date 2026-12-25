@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-load("//rules/opentitan:defs.bzl", "opentitan_test")
+load("//rules/opentitan:defs.bzl", "CHERIOT_PLATFORM", "opentitan_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -45,19 +45,27 @@ cc_library(
     alwayslink = True,
 )
 
-opentitan_test(
-    name = "eg2_scenarios",
-    srcs = ["scenario_boot.c"],
-    exec_env = {
-        "//hw/top_earlgrey:sim_dv": None,
-    },
-    deps = [
-        ":dispatcher",
-        "//hw/top:rstmgr_c_regs",
-        "//hw/top:rv_core_ibex_c_regs",
-        "//hw/top:sram_ctrl_c_regs",
-        "//sw/device/lib/base:multibits",
-        "//sw/device/lib/testing/eg2:dev",
-        "//sw/device/silicon_creator/lib/drivers:retention_sram",
-    ],
-)
+# The scenario image, for RISC-V mode and for CHERIoT mode.
+[
+    opentitan_test(
+        name = "eg2_scenarios" + suffix,
+        srcs = ["scenario_boot.c"],
+        exec_env = {
+            "//hw/top_earlgrey:sim_dv": None,
+        },
+        platform = platform,
+        deps = [
+            ":dispatcher",
+            "//hw/top:rstmgr_c_regs",
+            "//hw/top:rv_core_ibex_c_regs",
+            "//hw/top:sram_ctrl_c_regs",
+            "//sw/device/lib/base:multibits",
+            "//sw/device/lib/testing/eg2:dev",
+            "//sw/device/silicon_creator/lib/drivers:retention_sram",
+        ],
+    )
+    for suffix, platform in [
+        ("", None),
+        ("_cheriot", CHERIOT_PLATFORM),
+    ]
+]

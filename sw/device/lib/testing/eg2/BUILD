@@ -106,21 +106,51 @@ cc_library(
     ],
 )
 
-# The framework's test_main: parameters, status, the test's eg2_test_main, the final sweep.
+# The framework's test_main: parameters, status, the test's eg2_test_main, the final sweep. OTTF
+# starts it in RISC-V mode, the start-up code in cheriot/ in CHERIoT mode.
 cc_library(
     name = "test",
     srcs = ["eg2_test.c"],
     hdrs = ["eg2_test.h"],
-    target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey") + select({
-        "//toolchain:isa_cheriot": ["@platforms//:incompatible"],
-        "//conditions:default": [],
-    }),
+    target_compatible_with = [OPENTITAN_CPU] + opentitan_require_top("earlgrey"),
     deps = [
         ":params",
         ":status",
-        "//sw/device/lib/arch:device",
-        "//sw/device/lib/testing/test_framework:ottf_main",
-        "//sw/device/lib/testing/test_framework:ottf_test_config",
+    ] + select({
+        "//toolchain:isa_cheriot": [":cheriot_crt"],
+        "//conditions:default": [
+            "//sw/device/lib/arch:device",
+            "//sw/device/lib/testing/test_framework:ottf_main",
+            "//sw/device/lib/testing/test_framework:ottf_test_config",
+        ],
+    }),
+    alwayslink = True,
+)
+
+# The runtime switch to CHERIoT mode, as Ibex documents it.
+cc_library(
+    name = "cheriot_switch",
+    hdrs = ["cheriot/eg2_cheriot_switch.h"],
+    deps = ["//sw/device/lib/base:csr"],
+)
+
+# The CHERIoT start-up code: from reset to the test with CHERIoT mode locked.
+cc_library(
+    name = "cheriot_crt",
+    srcs = [
+        "cheriot/eg2_cheriot_main.c",
+        "cheriot/eg2_cheriot_start.S",
+    ],
+    target_compatible_with = ["//toolchain:isa_cheriot"],
+    deps = [
+        ":cheriot_switch",
+        ":status",
+        "//hw/top:rv_core_ibex_c_regs",
+        "//hw/top:sram_ctrl_c_regs",
+        "//hw/top:top_lib",
+        "//hw/top:uart_c_regs",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/silicon_creator/lib:manifest_def",
     ],
     alwayslink = True,
 )
