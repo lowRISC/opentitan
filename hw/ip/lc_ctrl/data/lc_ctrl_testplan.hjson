@@ -177,6 +177,24 @@
               ]
     }
     {
+      name: scanmode
+      desc: '''
+            Check that scanmode_i controls the clock and reset of the JTAG TAP.
+
+            **Stimulus**:
+            - Switch scanmode_i between True, False and invalid values in a random order.
+            - While scanmode_i is True, reset the TAP with scan_rst_ni and read IDCODE, with TMS and
+              TDI driven on clk_i.
+            - While scanmode_i is False or invalid, hold scan_rst_ni low and read a CSR over JTAG.
+
+            **Checks**:
+            - While scanmode_i isn't True, the JTAG read works as normal.
+            - While scanmode_i is True, the TAP is clocked by clk_i and reset by scan_rst_ni.
+            '''
+      stage: V2
+      tests: ["lc_ctrl_scanmode"]
+    }
+    {
       name: jtag_priority
       desc: '''
             This test covers a corner case in JTAG and TLUL interfaces.
