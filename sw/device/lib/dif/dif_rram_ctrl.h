@@ -622,8 +622,9 @@ dif_result_t dif_rram_ctrl_get_default_region_properties(
  * @param handle The RRAM controller DIF state.
  * @param region The region to operate on.
  * @param config The memory properties to control for this `region`.
- * @return `kDifBadArg` if `handle` is null or `region` is invalid, `kDifLocked`
- * if region configuration has been locked, and `kDifOk` otherwise.
+ * @return `kDifBadArg` if `handle` is null, `region` is invalid, or the region
+ * in `config` is empty or does not end before the reserved OTP pages,
+ * `kDifLocked` if region configuration has been locked, and `kDifOk` otherwise.
  */
 OT_WARN_UNUSED_RESULT
 dif_result_t dif_rram_ctrl_set_data_region_properties(
