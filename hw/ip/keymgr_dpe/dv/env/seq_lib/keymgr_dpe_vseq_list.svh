@@ -5,3 +5,4 @@
 `include "keymgr_dpe_base_vseq.svh"
 `include "keymgr_dpe_common_vseq.svh"
 `include "keymgr_dpe_smoke_vseq.svh"
+`include "keymgr_dpe_fault_wipe_vseq.svh"
