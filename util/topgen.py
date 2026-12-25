@@ -29,7 +29,8 @@ from mako import exceptions
 from mako.lookup import TemplateLookup
 from mako.template import Template
 from raclgen.lib import DEFAULT_RACL_CONFIG
-from reggen import access, gen_rtl, gen_sec_cm_testplan, params, reg_block, window, vendor_specific
+from reggen import (access, gen_lint_top, gen_rtl, gen_sec_cm_testplan, params, reg_block, window,
+                    vendor_specific)
 from reggen.countermeasure import CounterMeasure
 from reggen.ip_block import IpBlock
 from reggen.window import Window
@@ -445,7 +446,7 @@ def _get_rv_plic_params(top: ConfigT, name: str) -> ParamsT:
 
 def generate_regfile_from_path(hjson_path: Path,
                                generated_rtl_path: Path) -> None:
-    """Generate RTL register file from path and check countermeasure labels"""
+    """Generate RTL register file and lint-only top from path and check countermeasure labels"""
     obj = IpBlock.from_path(str(hjson_path), [])
 
     # If this block has countermeasures, we grep for RTL annotations in
@@ -455,6 +456,8 @@ def generate_regfile_from_path(hjson_path: Path,
     rtl_names = CounterMeasure.search_rtl_files(sv_files)
     obj.check_cm_annotations(rtl_names, str(hjson_path))
     gen_rtl.gen_rtl(obj, str(generated_rtl_path))
+    if gen_lint_top.gen_lint_top(obj, str(generated_rtl_path.parent / 'lint')):
+        sys.exit(1)
     if gen_sec_cm_testplan.gen_sec_cm_testplan(obj, hjson_path.parent):
         sys.exit(1)
 

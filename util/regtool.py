@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from reggen import (
-    gen_cfg_md, gen_cheader, gen_dv, gen_fpv, gen_md, gen_html, gen_json, gen_rtl,
+    gen_cfg_md, gen_cheader, gen_dv, gen_fpv, gen_md, gen_html, gen_json, gen_lint_top, gen_rtl,
     gen_rust, gen_sec_cm_testplan, gen_selfdoc, systemrdl_exporter, gen_tock, version,
     vendor_specific
 )
@@ -87,6 +87,9 @@ def main():
     parser.add_argument('--sec-cm-testplan',
                         action='store_true',
                         help='Generate security countermeasures testplan.')
+    parser.add_argument('--lint-top',
+                        action='store_true',
+                        help='Generate the lint-only top of a split IP.')
     parser.add_argument('-s',
                         action='store_true',
                         help='Output as UVM Register class')
@@ -98,8 +101,9 @@ def main():
                         help='Output as FPV CSR rw assertion module')
     parser.add_argument('--outdir',
                         '-t',
-                        help='Target directory for generated RTL; '
-                        'tool uses ../rtl if blank.')
+                        help='Target directory for generated files. If blank, the tool '
+                        'uses a default per format, e.g. ../rtl for -r and ../lint for '
+                        '--lint-top.')
     parser.add_argument(
         '--dv-base-names',
         nargs="+",
@@ -181,6 +185,7 @@ def main():
                      ('r', ('rtl', 'rtl')), ('s', ('dv', 'dv')),
                      ('f', ('fpv', 'fpv/vip')), ('cdefines', ('cdh', None)),
                      ('sec_cm_testplan', ('sec_cm_testplan', 'data')),
+                     ('lint_top', ('lint_top', 'lint')),
                      ('rust', ('rs', None)), ('tock', ('trs', None)),
                      ('interfaces', ('interfaces', None)),
                      ('systemrdl', ('systemrdl', None)),
@@ -284,6 +289,8 @@ def main():
             return gen_rtl.gen_rtl(obj, outdir)
         if fmt == 'sec_cm_testplan':
             return gen_sec_cm_testplan.gen_sec_cm_testplan(obj, outdir)
+        if fmt == 'lint_top':
+            return gen_lint_top.gen_lint_top(obj, outdir)
         if fmt == 'dv':
             return gen_dv.gen_dv(obj, args.dv_base_names, outdir)
         if fmt == 'fpv':

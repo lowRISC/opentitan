@@ -408,6 +408,7 @@ aon = aon_src['name']
       type:    "req_rsp",
       name:    "pwr",
       act:     "rsp",
+      package: "pwrmgr_pkg",
       // The power manager is in the same power domain as the secondary partition.
       partition: "secondary",
       desc:    '''

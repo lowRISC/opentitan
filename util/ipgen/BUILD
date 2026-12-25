@@ -15,6 +15,7 @@ py_library(
         "renderer.py",
     ],
     deps = [
+        "//util/reggen:gen_lint_top",
         "//util/reggen:gen_rtl",
         "//util/reggen:lib",
         "//util/reggen:params",
