@@ -83,6 +83,12 @@
     }
 
     {
+      name: lc_ctrl_hw_debug
+      uvm_test_seq: lc_ctrl_hw_debug_vseq
+      reseed: 20
+    }
+
+    {
       name: lc_ctrl_volatile_unlock_smoke
       uvm_test_seq: lc_ctrl_volatile_unlock_smoke_vseq
       run_opts: ["+en_scb=0", "+create_jtag_riscv_map=1"]

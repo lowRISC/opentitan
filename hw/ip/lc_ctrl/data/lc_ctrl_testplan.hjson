@@ -255,7 +255,11 @@
               Off until reset. Cover that the model was On when lc_hw_debug_clr_o left Off.
             '''
       stage: V2
-      tests: []
+      tests: ["lc_ctrl_hw_debug",
+              "lc_ctrl_errors",
+              "lc_ctrl_state_failure",
+              "lc_ctrl_security_escalation",
+              "lc_ctrl_volatile_unlock_smoke"]
     }
     {
       name: lc_init_done
