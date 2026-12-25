@@ -159,6 +159,17 @@ static void otp_write_read_test(test_mode_t test_mode, uint32_t address,
 }
 
 /**
+ * Returns true if a testutils call failed with a locked access error.
+ */
+static bool is_locked_access(status_t result) {
+  const char *code;
+  int32_t arg;
+  char mod_id[3];
+  return status_extract(result, &code, &arg, mod_id) &&
+         status_err(result) == kInternal && arg == kDifOtpCtrlErrorLockedAccess;
+}
+
+/**
  * Test wrapper function that calls the write and read tests above for all
  * objects within the SECRET2 partition.
  */
@@ -387,6 +398,18 @@ bool test_main(void) {
     default:  // this covers all TEST_UNLOCKED* states.
       // Accesses to the SECRET2 partition should error out.
       run_otp_access_tests(kWriteReadMode, kExpectFailed);
+      // The testutils must report the errors as well. A read of HW_CFG0,
+      // which has no read lock, clears the DAI error before each denial.
+      uint32_t hw_cfg0_word;
+      uint64_t word;
+      CHECK_STATUS_OK(otp_ctrl_testutils_dai_read32(
+          &otp, kDifOtpCtrlPartitionHwCfg0, /*address=*/0, &hw_cfg0_word));
+      CHECK(is_locked_access(otp_ctrl_testutils_dai_read64(
+          &otp, kDifOtpCtrlPartitionSecret2, /*address=*/0, &word)));
+      CHECK_STATUS_OK(otp_ctrl_testutils_dai_read32(
+          &otp, kDifOtpCtrlPartitionHwCfg0, /*address=*/0, &hw_cfg0_word));
+      CHECK(is_locked_access(otp_ctrl_testutils_lock_partition(
+          &otp, kDifOtpCtrlPartitionSecret2, /*digest=*/0)));
       // Keymgr dpe initialization should not work in this state.
       keymgr_dpe_check_cannot_advance();
       // Test passed.

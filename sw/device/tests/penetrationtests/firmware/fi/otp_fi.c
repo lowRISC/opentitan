@@ -69,32 +69,32 @@ void init_otp_mem_dump_buffers(void) {
 
 status_t otp_vendor_test_dump(uint32_t *buffer) {
   // Read VENDOR_TEST partition
-  TRY(otp_ctrl_testutils_dai_read32_array(&otp, kDifOtpCtrlPartitionVendorTest,
-                                          0, buffer, kOtpFiVendorTestSize));
+  TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
+      &otp, kDifOtpCtrlPartitionVendorTest, 0, buffer, kOtpFiVendorTestSize));
 
   return OK_STATUS();
 }
 
 status_t otp_owner_sw_cfg_dump(uint32_t *buffer) {
   // Read OWNER_SW_CFG partition
-  TRY(otp_ctrl_testutils_dai_read32_array(&otp, kDifOtpCtrlPartitionOwnerSwCfg,
-                                          0, buffer, kOtpFiOwnerSwCfgSize));
+  TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
+      &otp, kDifOtpCtrlPartitionOwnerSwCfg, 0, buffer, kOtpFiOwnerSwCfgSize));
 
   return OK_STATUS();
 }
 
 status_t otp_hw_cfg_dump(uint32_t *buffer) {
   // Read HW_CFG partition
-  TRY(otp_ctrl_testutils_dai_read32_array(&otp, kDifOtpCtrlPartitionHwCfg0, 0,
-                                          buffer, kOtpFiHwCfg0Size));
+  TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
+      &otp, kDifOtpCtrlPartitionHwCfg0, 0, buffer, kOtpFiHwCfg0Size));
 
   return OK_STATUS();
 }
 
 status_t otp_life_cycle_dump(uint32_t *buffer) {
   // Read LIFE_CYCLE partition
-  TRY(otp_ctrl_testutils_dai_read32_array(&otp, kDifOtpCtrlPartitionLifeCycle,
-                                          0, buffer, kOtpFiLifeCycleSize));
+  TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
+      &otp, kDifOtpCtrlPartitionLifeCycle, 0, buffer, kOtpFiLifeCycleSize));
 
   return OK_STATUS();
 }

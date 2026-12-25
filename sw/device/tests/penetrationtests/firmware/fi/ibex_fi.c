@@ -415,14 +415,14 @@ static status_t init_ref_otp_data(void) {
   // Fetch faulty-free reference values from OTP partitions.
   if (!otp_ref_init) {
     // Read VENDOR_TEST partition.
-    TRY(otp_ctrl_testutils_dai_read32_array(
+    TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
         &otp, kDifOtpCtrlPartitionVendorTest, 0, otp_data_read_ref_vendor_test,
         (OTP_CTRL_PARAM_VENDOR_TEST_SIZE -
          OTP_CTRL_PARAM_VENDOR_TEST_DIGEST_SIZE) /
             sizeof(uint32_t)));
 
     // Read CREATOR_SW_CFG partition.
-    TRY(otp_ctrl_testutils_dai_read32_array(
+    TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
         &otp, kDifOtpCtrlPartitionCreatorSwCfg, 0,
         otp_data_read_ref_creator_sw_cfg,
         (OTP_CTRL_PARAM_CREATOR_SW_CFG_SIZE -
@@ -430,7 +430,7 @@ static status_t init_ref_otp_data(void) {
             sizeof(uint32_t)));
 
     // READ OWNER_SW_CFG partition.
-    TRY(otp_ctrl_testutils_dai_read32_array(
+    TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
         &otp, kDifOtpCtrlPartitionOwnerSwCfg, 0, otp_data_read_ref_owner_sw_cfg,
         (OTP_CTRL_PARAM_OWNER_SW_CFG_SIZE -
          OTP_CTRL_PARAM_OWNER_SW_CFG_DIGEST_SIZE) /
@@ -464,18 +464,18 @@ static status_t read_otp_partitions(ujson_t *uj) {
 
   pentest_set_trigger_high();
   asm volatile(NOP10);
-  TRY(otp_ctrl_testutils_dai_read32_array(
+  TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
       &otp, kDifOtpCtrlPartitionVendorTest, 0, otp_data_read_res_vendor_test,
       (OTP_CTRL_PARAM_VENDOR_TEST_SIZE -
        OTP_CTRL_PARAM_VENDOR_TEST_DIGEST_SIZE) /
           sizeof(uint32_t)));
-  TRY(otp_ctrl_testutils_dai_read32_array(
+  TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
       &otp, kDifOtpCtrlPartitionCreatorSwCfg, 0,
       otp_data_read_res_creator_sw_cfg,
       (OTP_CTRL_PARAM_CREATOR_SW_CFG_SIZE -
        OTP_CTRL_PARAM_CREATOR_SW_CFG_DIGEST_SIZE) /
           sizeof(uint32_t)));
-  TRY(otp_ctrl_testutils_dai_read32_array(
+  TRY(otp_ctrl_testutils_dai_read32_array_unchecked(
       &otp, kDifOtpCtrlPartitionOwnerSwCfg, 0, otp_data_read_res_owner_sw_cfg,
       (OTP_CTRL_PARAM_OWNER_SW_CFG_SIZE -
        OTP_CTRL_PARAM_OWNER_SW_CFG_DIGEST_SIZE) /
