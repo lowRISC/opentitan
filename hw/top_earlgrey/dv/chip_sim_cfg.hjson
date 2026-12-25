@@ -73,8 +73,7 @@
                 "{proj_root}/hw/ip/aes/model/aes_model_sim_opts.hjson",
 
                 "{proj_root}/hw/dv/tools/dvsim/tests/csr_tests.hjson",
-                // TODO #5484, comment these 2 lines out because spi host memory is dummy
-                // "{proj_root}/hw/dv/tools/dvsim/tests/mem_tests.hjson",
+                "{proj_root}/hw/dv/tools/dvsim/tests/mem_tests.hjson",
                 // xbar tests
                 "{proj_root}/hw/ip/tlul/generic_dv/xbar_tests.hjson",
                 // Config files to get the correct flags for otbn_memutil and otbn_tracer
@@ -474,7 +473,7 @@
       // Append stub cpu mode to mem_tests_mode.
       name: mem_tests_mode
       en_run_modes: ["stub_cpu_mode"]
-      reseed: 20
+      run_opts: ["+zero_delays=1"]
     }
     {
       name: strap_tests_mode
@@ -516,6 +515,11 @@
   // value by 20% and use the relationship that 5 minutes of runtime is roughly
   // 4 milliseconds of timeout.
   tests: [
+    {
+      // The UVM walk visits every word of the chip's accessible memories.
+      name: "chip_mem_walk"
+      run_timeout_mins: 180
+    }
     {
       // Reused from hw/dv/tools/dvsim/tests/csr_tests.hjson.
       name: "chip_csr_bit_bash"
