@@ -1,10 +1,10 @@
 # FIPS 140-3 Known Answer Tests (KATs) in ROM
 
-This directory contains the end-to-end (E2E) test (`fips_kat_rom_test.c`) for validating the FIPS 140-3 Known Answer Test (KAT) vector table embedded in the Mask ROM `.fips_kat` section (`sw/device/silicon_creator/rom/fips_kat_table.h` and `sw/device/silicon_creator/rom/fips_kat_ptrs.c`).
+This directory contains the end-to-end (E2E) test (`fips_kat_rom_test.c`) for validating the FIPS 140-3 Known Answer Test (KAT) vector table embedded in the Mask ROM `.fips_kat` section (`sw/device/silicon_creator/rom/lib/fips_kat_table.h` and `sw/device/silicon_creator/rom/lib/fips_kat_ptrs.c`).
 
 ## Transient 8 KiB NAPOT ePMP Mapping Model
 
-`sw/device/silicon_creator/rom/rom.ld` pins `.fips_kat` to a fixed 8 KiB NAPOT-aligned window at the top of ROM:
+`sw/device/silicon_creator/rom/lib/rom.ld` pins `.fips_kat` to a fixed 8 KiB NAPOT-aligned window at the top of ROM:
 
 - Base: `ORIGIN(rom) + LENGTH(rom) - 0x2000` (`kFipsKatRomEndOffset = 0x2000`)
 - ePMP window size: `0x2000` (8 KiB, `kFipsKatRegionSize = 0x2000`)
@@ -32,7 +32,7 @@ Use `bazelisk` (or the repository wrapper `./bazelisk.sh`) from the repository r
 Validates descriptor table invariants, bounds/alignment/overflow rejection, fixed 16-byte sparse signature unpacking, and all 30 embedded entries in `kFipsKatRomBlob`:
 
 ```sh
-bazelisk test --config=ubsan //sw/device/silicon_creator/rom:fips_kat_table_unittest
+bazelisk test --config=ubsan //sw/device/silicon_creator/rom/lib:fips_kat_table_unittest
 ```
 
 ### CW340 FPGA E2E Test

@@ -29,12 +29,14 @@
  * It is recommended to use 11-bit initial values to enable the use of load
  * immediate instructions in the generated assembly.
  *
- * Use the `CFI_DEFINE_COUNTERS()` macro to initialize the counter table as well
- * as constant values required by the CFI framework. The following example uses
- * the table definition from the previous step.
+ * Use the `CFI_DEFINE_COUNTERS()` macro to declare the constant values required
+ * by the CFI framework, and `CFI_DEFINE_COUNTERS_TABLE()` to define the counter
+ * table itself. The following example uses the table definition from the
+ * previous step.
  *
  * ```
- * CFI_DEFINE_COUNTERS(counters_table, CFI_FUNC_COUNTERS_TABLE);
+ * CFI_DEFINE_COUNTERS(CFI_FUNC_COUNTERS_TABLE);
+ * CFI_DEFINE_COUNTERS_TABLE(counters_table, CFI_FUNC_COUNTERS_TABLE);
  * ```
  *
  * Forward-edge checks:
@@ -77,7 +79,8 @@
 #define CFI_FUNC_COUNTER_INIT_CONSTANTS_(name_, value_) name_##Val0 = value_,
 
 /**
- * Initializes all counter values to zero. Used inside `CFI_DEFINE_COUNTERS()`.
+ * Initializes all counter values to zero. Used inside
+ * `CFI_DEFINE_COUNTERS_TABLE()`.
  */
 #define CFI_FUNC_COUNTERS_TABLE_INIT_(name_, value_) 0,
 
@@ -87,16 +90,23 @@
 #define CFI_FUNC_COUNTER_INDEXES_(name_, value_) name_,
 
 /**
- * Defines the counters table as well as constants required by other CFI counter
- * macros.
+ * Defines the constants required by other CFI counter macros.
+ *
+ * @param table_ Macro enumerating all the function identifiers and their
+ * respective initial values.
+ */
+#define CFI_DEFINE_COUNTERS(table_)                  \
+  enum { table_(CFI_FUNC_COUNTER_INIT_CONSTANTS_) }; \
+  enum { table_(CFI_FUNC_COUNTER_INDEXES_) }
+
+/**
+ * Defines the counters table
  *
  * @param table_name_ Name of the array variable used to store all the counters.
  * @param table_ Macro enumerating all the function identifiers and their
  * respective initial values.
  */
-#define CFI_DEFINE_COUNTERS(table_name_, table_)     \
-  enum { table_(CFI_FUNC_COUNTER_INIT_CONSTANTS_) }; \
-  enum { table_(CFI_FUNC_COUNTER_INDEXES_) };        \
+#define CFI_DEFINE_COUNTERS_TABLE(table_name_, table_) \
   uint32_t table_name_[] = {table_(CFI_FUNC_COUNTERS_TABLE_INIT_)}
 
 enum {
