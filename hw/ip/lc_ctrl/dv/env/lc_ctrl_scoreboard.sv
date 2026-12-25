@@ -14,8 +14,6 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
   `uvm_component_utils(lc_ctrl_scoreboard)
 
   // local variables
-  bit is_personalized;
-
   lc_ctrl_pkg::lc_tx_t exp_clk_byp_req = lc_ctrl_pkg::Off;
 
   // Data to program OTP
@@ -65,30 +63,22 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     forever begin
       @(posedge cfg.pwr_lc_vif.pins[LcPwrDoneRsp] && cfg.en_scb) begin
         dec_lc_state_e lc_state = dec_lc_state(lc_state_e'(cfg.lc_ctrl_vif.otp_i.state));
+        lc_tx_t secrets_valid = cfg.lc_ctrl_vif.otp_i.secrets_valid;
         lc_outputs_t    exp_lc_o = EXP_LC_OUTPUTS[int'(lc_state)];
         lc_keymgr_div_t exp_div_o = cfg.parameters_cfg.get_exp_div(lc_state);
         string          err_msg = $sformatf("LC_St %0s", lc_state.name);
         cfg.clk_rst_vif.wait_n_clks(1);
-
-        // lc_creator_seed_sw_rw_en_o is ON only when device has NOT been personalized or RMA state
-        if (is_personalized && lc_state != DecLcStRma) begin
-          exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_ctrl_pkg::Off;
-        end
-        // lc_seed_hw_rd_en_o is ON only when device has been personalized or RMA state
-        if (!is_personalized && lc_state != DecLcStRma) begin
-          exp_lc_o.lc_seed_hw_rd_en_o = lc_ctrl_pkg::Off;
-        end
 
         // lc_rma_state_o is OFF when not in RMA state
         if (lc_state != DecLcStRma) begin
           exp_lc_o.lc_rma_state_o = lc_ctrl_pkg::Off;
         end
 
-        // lc_seed_hw_rd_en copies otp_secrets_valid in certain states
-        if (cfg.err_inj.otp_secrets_valid_mubi_err && lc_state_e'(cfg.lc_ctrl_vif.otp_i.state)
-            inside {LcStProd, LcStProdEnd, LcStDev}) begin
-          exp_lc_o.lc_seed_hw_rd_en_o = cfg.otp_secrets_valid;
-          exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_tx_t'(~cfg.otp_secrets_valid);
+        // In these states, software can only access the creator seed before the device is
+        // personalized, and hardware can only read the seeds afterwards.
+        if (lc_state inside {DecLcStDev, DecLcStProd, DecLcStProdEnd}) begin
+          exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_tx_t'(~secrets_valid);
+          exp_lc_o.lc_seed_hw_rd_en_o = secrets_valid;
         end
 
         if (cfg.escalate_injected) begin

@@ -574,10 +574,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
   // Drive OTP input `lc_state` and `lc_cnt`.
   virtual task drive_otp_i(bit rand_otp_i = 1);
     // Get random values for the MUBI inputs
-    lc_ctrl_pkg::lc_tx_t otp_secrets_valid = err_inj.otp_secrets_valid_mubi_err ?
-        cip_base_pkg::get_rand_lc_tx_val(
-        .t_weight(0), .f_weight(0), .other_weight(1)
-    ) : lc_ctrl_pkg::Off;
+    lc_ctrl_pkg::lc_tx_t otp_secrets_valid;
     lc_ctrl_pkg::lc_tx_t otp_test_tokens_valid = err_inj.otp_test_tokens_valid_mubi_err ?
         cip_base_pkg::get_rand_lc_tx_val(
         .t_weight(0), .f_weight(0), .other_weight(1)
@@ -587,7 +584,6 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         .t_weight(0), .f_weight(0), .other_weight(1)
     ) : lc_ctrl_pkg::On;
 
-    cfg.otp_secrets_valid = otp_secrets_valid;
     `uvm_info(`gfn, $sformatf("drive_otp_i: started rand_otp_i=%0b err_inj=%p", rand_otp_i, err_inj
               ), UVM_MEDIUM)
     if (rand_otp_i) begin
@@ -637,6 +633,12 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       lc_state = LcStScrap;
       lc_cnt   = LcCnt24;
     end
+
+    // On is also a bad value if a device in lc_state can't be personalized
+    otp_secrets_valid = err_inj.otp_secrets_valid_mubi_err ?
+        cip_base_pkg::get_rand_lc_tx_val(
+        .t_weight(can_be_personalized() ? 0 : 1), .f_weight(0), .other_weight(1)
+    ) : get_rand_secrets_valid();
 
     cfg.lc_ctrl_vif.init(
         .lc_state(lc_state), .lc_cnt(lc_cnt),
