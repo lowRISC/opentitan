@@ -55,6 +55,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     fork
       check_lc_output();
       process_otp_prog_rsp();
+      check_escalation_outputs();
       if (cfg.jtag_riscv_map != null) process_jtag_riscv();
     join_none
   endtask
@@ -249,6 +250,20 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     `DV_CHECK_EQ(cfg.lc_ctrl_vif.clk_byp_req_o, exp_clk_byp_req, msg)
     `DV_CHECK_EQ(cfg.lc_ctrl_vif.keymgr_div_o, exp_div_o, msg)
   endfunction
+
+  // Check the outputs after every escalation, whatever lc_ctrl was doing when it arrived
+  local task check_escalation_outputs();
+    forever begin
+      wait(cfg.escalate_injected);
+      // Allow the escalation to be recognised
+      cfg.clk_rst_vif.wait_clks_or_rst(5);
+      if (cfg.en_scb && cfg.escalate_injected && cfg.clk_rst_vif.rst_n) begin
+        check_lc_outputs(EXP_LC_OUTPUTS[int'(DecLcStEscalate)],
+                         cfg.parameters_cfg.keymgr_div_invalid, "After an escalation");
+      end
+      wait(!cfg.escalate_injected);
+    end
+  endtask
 
   virtual task process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
     uvm_reg         csr;
