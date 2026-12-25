@@ -257,7 +257,7 @@ module i3c_controller_trx
   // - this can be successful completion, successful early termination, error or abort.
   wire req_ending = |{last_req_bit & bit_done, req_ending_early};
   // Continuation within an ongoing request?
-  wire req_continuing = unit_end & |req_q.len;
+  wire req_continuing = unit_end & |req_q.len & ~req_ending_early;
   // Starting to transmit an HDR-DDR word? (Command Word, Data Word or CRC Word.)
   wire ddr_tx_starting = req_starting & next_unit.ddr & !trx_dreq_i.rx;
   // Start a Command Word?
@@ -531,6 +531,9 @@ module i3c_controller_trx
         req_q.rx   <= trx_dreq_i.rx;
         // Timing parameters for this request; target- and mode-dependent.
         req_q.tm   <= trx_dreq_i.tm;
+      end else if (req_ending_early) begin
+        // A partial DWORD has no more units, even if the next request arrives later.
+        req_q.len <= '0;
       end else if (unit_end) begin
         // Repetition within the current request; one or more units left.
         // Note: do not underflow because the number of outstanding units is returned in our
