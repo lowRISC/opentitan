@@ -498,18 +498,21 @@ opentitan_test(
 opentitan_test(
     name = "spi_host_tx_rx_test",
     srcs = ["spi_host_tx_rx_test.c"],
-    exec_env = {"//hw/top_earlgrey:sim_dv": None},
+    exec_env = {
+        "//hw/top_earlgrey:sim_dv": None,
+        "//hw/top_darjeeling:sim_dv": None,
+    },
     deps = [
         "//hw/top:top_lib",
-        "//sw/device/lib/base:mmio",
+        "//hw/top/dt",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/dif:pinmux",
         "//sw/device/lib/dif:spi_host",
-        "//sw/device/lib/runtime:hart",
-        "//sw/device/lib/runtime:irq",
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/testing:pinmux_testutils",
         "//sw/device/lib/testing:rand_testutils",
         "//sw/device/lib/testing:spi_host_testutils",
+        "//sw/device/lib/testing/test_framework:check",
         "//sw/device/lib/testing/test_framework:ottf_main",
     ],
 )
