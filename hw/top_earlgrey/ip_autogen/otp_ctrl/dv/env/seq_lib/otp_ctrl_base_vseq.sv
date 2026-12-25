@@ -275,10 +275,6 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
       `DV_CHECK_STD_RANDOMIZE_FATAL(wdata);
       dai_wr(RotCreatorAuthCodesignDigestOffset, wdata[TL_DW-1:0], wdata[TL_DW*2-1:TL_DW]);
     end
-    if (wr_digest[RotCreatorAuthStateIdx]) begin
-      `DV_CHECK_STD_RANDOMIZE_FATAL(wdata);
-      dai_wr(RotCreatorAuthStateDigestOffset, wdata[TL_DW-1:0], wdata[TL_DW*2-1:TL_DW]);
-    end
   endtask
 
   virtual task write_sw_rd_locks(bit [NumPartUnbuf-1:0] do_rd_lock= $urandom());
@@ -287,6 +283,12 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
     if (do_rd_lock[OwnerSwCfgIdx]) csr_wr(ral.owner_sw_cfg_read_lock, 0);
     if (do_rd_lock[RotCreatorAuthCodesignIdx]) csr_wr(ral.rot_creator_auth_codesign_read_lock, 0);
     if (do_rd_lock[RotCreatorAuthStateIdx]) csr_wr(ral.rot_creator_auth_state_read_lock, 0);
+  endtask
+
+  virtual task write_sw_wr_locks(bit [NumPartUnbuf-1:0] do_wr_lock = $urandom());
+    if (do_wr_lock[RotCreatorAuthStateIdx]) begin
+      csr_wr(ral.rot_creator_auth_state_write_lock, prim_mubi_pkg::MuBi4False);
+    end
   endtask
 
   // The digest CSR values are verified in otp_ctrl_scoreboard
@@ -300,8 +302,6 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
     csr_rd(.ptr(ral.owner_sw_cfg_digest[1]), .value(val));
     csr_rd(.ptr(ral.rot_creator_auth_codesign_digest[0]), .value(val));
     csr_rd(.ptr(ral.rot_creator_auth_codesign_digest[1]), .value(val));
-    csr_rd(.ptr(ral.rot_creator_auth_state_digest[0]), .value(val));
-    csr_rd(.ptr(ral.rot_creator_auth_state_digest[1]), .value(val));
     csr_rd(.ptr(ral.hw_cfg0_digest[0]), .value(val));
     csr_rd(.ptr(ral.hw_cfg0_digest[1]), .value(val));
     csr_rd(.ptr(ral.hw_cfg1_digest[0]), .value(val));
@@ -344,11 +344,6 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
           !$urandom_range(0, 4)) begin
         forced_mubi_part_access[RotCreatorAuthCodesignIdx].write_lock = 1;
       end
-      if ((`gmv(ral.rot_creator_auth_state_digest[0]) ||
-           `gmv(ral.rot_creator_auth_state_digest[1])) &&
-          !$urandom_range(0, 4)) begin
-        forced_mubi_part_access[RotCreatorAuthStateIdx].write_lock = 1;
-      end
       if ((`gmv(ral.hw_cfg0_digest[0]) ||
            `gmv(ral.hw_cfg0_digest[1])) &&
           !$urandom_range(0, 4)) begin
@@ -378,6 +373,12 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
            `gmv(ral.secret3_digest[1])) &&
           !$urandom_range(0, 4)) begin
         forced_mubi_part_access[Secret3Idx].write_lock = 1;
+      end
+
+      // CSR write locks
+      if ((`gmv(ral.rot_creator_auth_state_write_lock) != prim_mubi_pkg::MuBi4True) &&
+          !$urandom_range(0, 4)) begin
+        forced_mubi_part_access[RotCreatorAuthStateIdx].write_lock = 1;
       end
 
       // CSR read locks

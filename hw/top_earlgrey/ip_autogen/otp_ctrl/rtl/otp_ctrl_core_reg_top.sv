@@ -57,9 +57,9 @@ module otp_ctrl_core_reg_top (
 
   // also check for spurious write enables
   logic reg_we_err;
-  logic [59:0] reg_we_check;
+  logic [58:0] reg_we_check;
   prim_reg_we_check #(
-    .OneHotWidth(60)
+    .OneHotWidth(59)
   ) u_prim_reg_we_check (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -298,6 +298,9 @@ module otp_ctrl_core_reg_top (
   logic rot_creator_auth_state_read_lock_we;
   logic rot_creator_auth_state_read_lock_qs;
   logic rot_creator_auth_state_read_lock_wd;
+  logic rot_creator_auth_state_write_lock_we;
+  logic [3:0] rot_creator_auth_state_write_lock_qs;
+  logic [3:0] rot_creator_auth_state_write_lock_wd;
   logic vendor_test_digest_0_re;
   logic [31:0] vendor_test_digest_0_qs;
   logic vendor_test_digest_1_re;
@@ -314,10 +317,6 @@ module otp_ctrl_core_reg_top (
   logic [31:0] rot_creator_auth_codesign_digest_0_qs;
   logic rot_creator_auth_codesign_digest_1_re;
   logic [31:0] rot_creator_auth_codesign_digest_1_qs;
-  logic rot_creator_auth_state_digest_0_re;
-  logic [31:0] rot_creator_auth_state_digest_0_qs;
-  logic rot_creator_auth_state_digest_1_re;
-  logic [31:0] rot_creator_auth_state_digest_1_qs;
   logic hw_cfg0_digest_0_re;
   logic [31:0] hw_cfg0_digest_0_qs;
   logic hw_cfg0_digest_1_re;
@@ -1765,6 +1764,39 @@ module otp_ctrl_core_reg_top (
   );
 
 
+  // R[rot_creator_auth_state_write_lock]: V(False)
+  // Create REGWEN-gated WE signal
+  logic rot_creator_auth_state_write_lock_gated_we;
+  assign rot_creator_auth_state_write_lock_gated_we =
+    rot_creator_auth_state_write_lock_we & direct_access_regwen_qs;
+  prim_subreg #(
+    .DW      (4),
+    .SwAccess(prim_subreg_pkg::SwAccessW0C),
+    .RESVAL  (4'h6),
+    .Mubi    (1'b1)
+  ) u_rot_creator_auth_state_write_lock (
+    .clk_i   (clk_i),
+    .rst_ni  (rst_ni),
+    .reinit_i(1'b0),
+
+    // from register interface
+    .we     (rot_creator_auth_state_write_lock_gated_we),
+    .wd     (rot_creator_auth_state_write_lock_wd),
+
+    // from internal hardware
+    .de     (1'b0),
+    .d      ('0),
+
+    // to internal hardware
+    .qe     (),
+    .q      (reg2hw.rot_creator_auth_state_write_lock.q),
+    .ds     (),
+
+    // to register interface (read)
+    .qs     (rot_creator_auth_state_write_lock_qs)
+  );
+
+
   // Subregister 0 of Multireg vendor_test_digest
   // R[vendor_test_digest_0]: V(True)
   prim_subreg_ext #(
@@ -1898,40 +1930,6 @@ module otp_ctrl_core_reg_top (
     .q      (),
     .ds     (),
     .qs     (rot_creator_auth_codesign_digest_1_qs)
-  );
-
-
-  // Subregister 0 of Multireg rot_creator_auth_state_digest
-  // R[rot_creator_auth_state_digest_0]: V(True)
-  prim_subreg_ext #(
-    .DW    (32)
-  ) u_rot_creator_auth_state_digest_0 (
-    .re     (rot_creator_auth_state_digest_0_re),
-    .we     (1'b0),
-    .wd     ('0),
-    .d      (hw2reg.rot_creator_auth_state_digest[0].d),
-    .qre    (),
-    .qe     (),
-    .q      (),
-    .ds     (),
-    .qs     (rot_creator_auth_state_digest_0_qs)
-  );
-
-
-  // Subregister 1 of Multireg rot_creator_auth_state_digest
-  // R[rot_creator_auth_state_digest_1]: V(True)
-  prim_subreg_ext #(
-    .DW    (32)
-  ) u_rot_creator_auth_state_digest_1 (
-    .re     (rot_creator_auth_state_digest_1_re),
-    .we     (1'b0),
-    .wd     ('0),
-    .d      (hw2reg.rot_creator_auth_state_digest[1].d),
-    .qre    (),
-    .qe     (),
-    .q      (),
-    .ds     (),
-    .qs     (rot_creator_auth_state_digest_1_qs)
   );
 
 
@@ -2140,7 +2138,7 @@ module otp_ctrl_core_reg_top (
 
 
 
-  logic [59:0] addr_hit;
+  logic [58:0] addr_hit;
   always_comb begin
     addr_hit[ 0] = (reg_addr == OTP_CTRL_INTR_STATE_OFFSET);
     addr_hit[ 1] = (reg_addr == OTP_CTRL_INTR_ENABLE_OFFSET);
@@ -2180,28 +2178,27 @@ module otp_ctrl_core_reg_top (
     addr_hit[35] = (reg_addr == OTP_CTRL_OWNER_SW_CFG_READ_LOCK_OFFSET);
     addr_hit[36] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_READ_LOCK_OFFSET);
     addr_hit[37] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_STATE_READ_LOCK_OFFSET);
-    addr_hit[38] = (reg_addr == OTP_CTRL_VENDOR_TEST_DIGEST_0_OFFSET);
-    addr_hit[39] = (reg_addr == OTP_CTRL_VENDOR_TEST_DIGEST_1_OFFSET);
-    addr_hit[40] = (reg_addr == OTP_CTRL_CREATOR_SW_CFG_DIGEST_0_OFFSET);
-    addr_hit[41] = (reg_addr == OTP_CTRL_CREATOR_SW_CFG_DIGEST_1_OFFSET);
-    addr_hit[42] = (reg_addr == OTP_CTRL_OWNER_SW_CFG_DIGEST_0_OFFSET);
-    addr_hit[43] = (reg_addr == OTP_CTRL_OWNER_SW_CFG_DIGEST_1_OFFSET);
-    addr_hit[44] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_OFFSET);
-    addr_hit[45] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_OFFSET);
-    addr_hit[46] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_OFFSET);
-    addr_hit[47] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_OFFSET);
-    addr_hit[48] = (reg_addr == OTP_CTRL_HW_CFG0_DIGEST_0_OFFSET);
-    addr_hit[49] = (reg_addr == OTP_CTRL_HW_CFG0_DIGEST_1_OFFSET);
-    addr_hit[50] = (reg_addr == OTP_CTRL_HW_CFG1_DIGEST_0_OFFSET);
-    addr_hit[51] = (reg_addr == OTP_CTRL_HW_CFG1_DIGEST_1_OFFSET);
-    addr_hit[52] = (reg_addr == OTP_CTRL_SECRET0_DIGEST_0_OFFSET);
-    addr_hit[53] = (reg_addr == OTP_CTRL_SECRET0_DIGEST_1_OFFSET);
-    addr_hit[54] = (reg_addr == OTP_CTRL_SECRET1_DIGEST_0_OFFSET);
-    addr_hit[55] = (reg_addr == OTP_CTRL_SECRET1_DIGEST_1_OFFSET);
-    addr_hit[56] = (reg_addr == OTP_CTRL_SECRET2_DIGEST_0_OFFSET);
-    addr_hit[57] = (reg_addr == OTP_CTRL_SECRET2_DIGEST_1_OFFSET);
-    addr_hit[58] = (reg_addr == OTP_CTRL_SECRET3_DIGEST_0_OFFSET);
-    addr_hit[59] = (reg_addr == OTP_CTRL_SECRET3_DIGEST_1_OFFSET);
+    addr_hit[38] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_OFFSET);
+    addr_hit[39] = (reg_addr == OTP_CTRL_VENDOR_TEST_DIGEST_0_OFFSET);
+    addr_hit[40] = (reg_addr == OTP_CTRL_VENDOR_TEST_DIGEST_1_OFFSET);
+    addr_hit[41] = (reg_addr == OTP_CTRL_CREATOR_SW_CFG_DIGEST_0_OFFSET);
+    addr_hit[42] = (reg_addr == OTP_CTRL_CREATOR_SW_CFG_DIGEST_1_OFFSET);
+    addr_hit[43] = (reg_addr == OTP_CTRL_OWNER_SW_CFG_DIGEST_0_OFFSET);
+    addr_hit[44] = (reg_addr == OTP_CTRL_OWNER_SW_CFG_DIGEST_1_OFFSET);
+    addr_hit[45] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_OFFSET);
+    addr_hit[46] = (reg_addr == OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_OFFSET);
+    addr_hit[47] = (reg_addr == OTP_CTRL_HW_CFG0_DIGEST_0_OFFSET);
+    addr_hit[48] = (reg_addr == OTP_CTRL_HW_CFG0_DIGEST_1_OFFSET);
+    addr_hit[49] = (reg_addr == OTP_CTRL_HW_CFG1_DIGEST_0_OFFSET);
+    addr_hit[50] = (reg_addr == OTP_CTRL_HW_CFG1_DIGEST_1_OFFSET);
+    addr_hit[51] = (reg_addr == OTP_CTRL_SECRET0_DIGEST_0_OFFSET);
+    addr_hit[52] = (reg_addr == OTP_CTRL_SECRET0_DIGEST_1_OFFSET);
+    addr_hit[53] = (reg_addr == OTP_CTRL_SECRET1_DIGEST_0_OFFSET);
+    addr_hit[54] = (reg_addr == OTP_CTRL_SECRET1_DIGEST_1_OFFSET);
+    addr_hit[55] = (reg_addr == OTP_CTRL_SECRET2_DIGEST_0_OFFSET);
+    addr_hit[56] = (reg_addr == OTP_CTRL_SECRET2_DIGEST_1_OFFSET);
+    addr_hit[57] = (reg_addr == OTP_CTRL_SECRET3_DIGEST_0_OFFSET);
+    addr_hit[58] = (reg_addr == OTP_CTRL_SECRET3_DIGEST_1_OFFSET);
   end
 
   assign addrmiss = (reg_re || reg_we) ? ~|addr_hit : 1'b0 ;
@@ -2267,8 +2264,7 @@ module otp_ctrl_core_reg_top (
                (addr_hit[55] & (|(OTP_CTRL_CORE_PERMIT[55] & ~reg_be))) |
                (addr_hit[56] & (|(OTP_CTRL_CORE_PERMIT[56] & ~reg_be))) |
                (addr_hit[57] & (|(OTP_CTRL_CORE_PERMIT[57] & ~reg_be))) |
-               (addr_hit[58] & (|(OTP_CTRL_CORE_PERMIT[58] & ~reg_be))) |
-               (addr_hit[59] & (|(OTP_CTRL_CORE_PERMIT[59] & ~reg_be)))));
+               (addr_hit[58] & (|(OTP_CTRL_CORE_PERMIT[58] & ~reg_be)))));
   end
 
   // Generate write-enables
@@ -2375,28 +2371,29 @@ module otp_ctrl_core_reg_top (
   assign rot_creator_auth_state_read_lock_we = addr_hit[37] & reg_we & !reg_error;
 
   assign rot_creator_auth_state_read_lock_wd = reg_wdata[0];
-  assign vendor_test_digest_0_re = addr_hit[38] & reg_re & !reg_error;
-  assign vendor_test_digest_1_re = addr_hit[39] & reg_re & !reg_error;
-  assign creator_sw_cfg_digest_0_re = addr_hit[40] & reg_re & !reg_error;
-  assign creator_sw_cfg_digest_1_re = addr_hit[41] & reg_re & !reg_error;
-  assign owner_sw_cfg_digest_0_re = addr_hit[42] & reg_re & !reg_error;
-  assign owner_sw_cfg_digest_1_re = addr_hit[43] & reg_re & !reg_error;
-  assign rot_creator_auth_codesign_digest_0_re = addr_hit[44] & reg_re & !reg_error;
-  assign rot_creator_auth_codesign_digest_1_re = addr_hit[45] & reg_re & !reg_error;
-  assign rot_creator_auth_state_digest_0_re = addr_hit[46] & reg_re & !reg_error;
-  assign rot_creator_auth_state_digest_1_re = addr_hit[47] & reg_re & !reg_error;
-  assign hw_cfg0_digest_0_re = addr_hit[48] & reg_re & !reg_error;
-  assign hw_cfg0_digest_1_re = addr_hit[49] & reg_re & !reg_error;
-  assign hw_cfg1_digest_0_re = addr_hit[50] & reg_re & !reg_error;
-  assign hw_cfg1_digest_1_re = addr_hit[51] & reg_re & !reg_error;
-  assign secret0_digest_0_re = addr_hit[52] & reg_re & !reg_error;
-  assign secret0_digest_1_re = addr_hit[53] & reg_re & !reg_error;
-  assign secret1_digest_0_re = addr_hit[54] & reg_re & !reg_error;
-  assign secret1_digest_1_re = addr_hit[55] & reg_re & !reg_error;
-  assign secret2_digest_0_re = addr_hit[56] & reg_re & !reg_error;
-  assign secret2_digest_1_re = addr_hit[57] & reg_re & !reg_error;
-  assign secret3_digest_0_re = addr_hit[58] & reg_re & !reg_error;
-  assign secret3_digest_1_re = addr_hit[59] & reg_re & !reg_error;
+  assign rot_creator_auth_state_write_lock_we = addr_hit[38] & reg_we & !reg_error;
+
+  assign rot_creator_auth_state_write_lock_wd = reg_wdata[3:0];
+  assign vendor_test_digest_0_re = addr_hit[39] & reg_re & !reg_error;
+  assign vendor_test_digest_1_re = addr_hit[40] & reg_re & !reg_error;
+  assign creator_sw_cfg_digest_0_re = addr_hit[41] & reg_re & !reg_error;
+  assign creator_sw_cfg_digest_1_re = addr_hit[42] & reg_re & !reg_error;
+  assign owner_sw_cfg_digest_0_re = addr_hit[43] & reg_re & !reg_error;
+  assign owner_sw_cfg_digest_1_re = addr_hit[44] & reg_re & !reg_error;
+  assign rot_creator_auth_codesign_digest_0_re = addr_hit[45] & reg_re & !reg_error;
+  assign rot_creator_auth_codesign_digest_1_re = addr_hit[46] & reg_re & !reg_error;
+  assign hw_cfg0_digest_0_re = addr_hit[47] & reg_re & !reg_error;
+  assign hw_cfg0_digest_1_re = addr_hit[48] & reg_re & !reg_error;
+  assign hw_cfg1_digest_0_re = addr_hit[49] & reg_re & !reg_error;
+  assign hw_cfg1_digest_1_re = addr_hit[50] & reg_re & !reg_error;
+  assign secret0_digest_0_re = addr_hit[51] & reg_re & !reg_error;
+  assign secret0_digest_1_re = addr_hit[52] & reg_re & !reg_error;
+  assign secret1_digest_0_re = addr_hit[53] & reg_re & !reg_error;
+  assign secret1_digest_1_re = addr_hit[54] & reg_re & !reg_error;
+  assign secret2_digest_0_re = addr_hit[55] & reg_re & !reg_error;
+  assign secret2_digest_1_re = addr_hit[56] & reg_re & !reg_error;
+  assign secret3_digest_0_re = addr_hit[57] & reg_re & !reg_error;
+  assign secret3_digest_1_re = addr_hit[58] & reg_re & !reg_error;
 
   // Assign write-enables to checker logic vector.
   always_comb begin
@@ -2438,7 +2435,7 @@ module otp_ctrl_core_reg_top (
     reg_we_check[35] = owner_sw_cfg_read_lock_gated_we;
     reg_we_check[36] = rot_creator_auth_codesign_read_lock_gated_we;
     reg_we_check[37] = rot_creator_auth_state_read_lock_gated_we;
-    reg_we_check[38] = 1'b0;
+    reg_we_check[38] = rot_creator_auth_state_write_lock_gated_we;
     reg_we_check[39] = 1'b0;
     reg_we_check[40] = 1'b0;
     reg_we_check[41] = 1'b0;
@@ -2459,7 +2456,6 @@ module otp_ctrl_core_reg_top (
     reg_we_check[56] = 1'b0;
     reg_we_check[57] = 1'b0;
     reg_we_check[58] = 1'b0;
-    reg_we_check[59] = 1'b0;
   end
 
   // Read data return
@@ -2651,90 +2647,86 @@ module otp_ctrl_core_reg_top (
       end
 
       addr_hit[38]: begin
-        reg_rdata_next[31:0] = vendor_test_digest_0_qs;
+        reg_rdata_next[3:0] = rot_creator_auth_state_write_lock_qs;
       end
 
       addr_hit[39]: begin
-        reg_rdata_next[31:0] = vendor_test_digest_1_qs;
+        reg_rdata_next[31:0] = vendor_test_digest_0_qs;
       end
 
       addr_hit[40]: begin
-        reg_rdata_next[31:0] = creator_sw_cfg_digest_0_qs;
+        reg_rdata_next[31:0] = vendor_test_digest_1_qs;
       end
 
       addr_hit[41]: begin
-        reg_rdata_next[31:0] = creator_sw_cfg_digest_1_qs;
+        reg_rdata_next[31:0] = creator_sw_cfg_digest_0_qs;
       end
 
       addr_hit[42]: begin
-        reg_rdata_next[31:0] = owner_sw_cfg_digest_0_qs;
+        reg_rdata_next[31:0] = creator_sw_cfg_digest_1_qs;
       end
 
       addr_hit[43]: begin
-        reg_rdata_next[31:0] = owner_sw_cfg_digest_1_qs;
+        reg_rdata_next[31:0] = owner_sw_cfg_digest_0_qs;
       end
 
       addr_hit[44]: begin
-        reg_rdata_next[31:0] = rot_creator_auth_codesign_digest_0_qs;
+        reg_rdata_next[31:0] = owner_sw_cfg_digest_1_qs;
       end
 
       addr_hit[45]: begin
-        reg_rdata_next[31:0] = rot_creator_auth_codesign_digest_1_qs;
+        reg_rdata_next[31:0] = rot_creator_auth_codesign_digest_0_qs;
       end
 
       addr_hit[46]: begin
-        reg_rdata_next[31:0] = rot_creator_auth_state_digest_0_qs;
+        reg_rdata_next[31:0] = rot_creator_auth_codesign_digest_1_qs;
       end
 
       addr_hit[47]: begin
-        reg_rdata_next[31:0] = rot_creator_auth_state_digest_1_qs;
-      end
-
-      addr_hit[48]: begin
         reg_rdata_next[31:0] = hw_cfg0_digest_0_qs;
       end
 
-      addr_hit[49]: begin
+      addr_hit[48]: begin
         reg_rdata_next[31:0] = hw_cfg0_digest_1_qs;
       end
 
-      addr_hit[50]: begin
+      addr_hit[49]: begin
         reg_rdata_next[31:0] = hw_cfg1_digest_0_qs;
       end
 
-      addr_hit[51]: begin
+      addr_hit[50]: begin
         reg_rdata_next[31:0] = hw_cfg1_digest_1_qs;
       end
 
-      addr_hit[52]: begin
+      addr_hit[51]: begin
         reg_rdata_next[31:0] = secret0_digest_0_qs;
       end
 
-      addr_hit[53]: begin
+      addr_hit[52]: begin
         reg_rdata_next[31:0] = secret0_digest_1_qs;
       end
 
-      addr_hit[54]: begin
+      addr_hit[53]: begin
         reg_rdata_next[31:0] = secret1_digest_0_qs;
       end
 
-      addr_hit[55]: begin
+      addr_hit[54]: begin
         reg_rdata_next[31:0] = secret1_digest_1_qs;
       end
 
-      addr_hit[56]: begin
+      addr_hit[55]: begin
         reg_rdata_next[31:0] = secret2_digest_0_qs;
       end
 
-      addr_hit[57]: begin
+      addr_hit[56]: begin
         reg_rdata_next[31:0] = secret2_digest_1_qs;
       end
 
-      addr_hit[58]: begin
+      addr_hit[57]: begin
         reg_rdata_next[31:0] = secret3_digest_0_qs;
       end
 
-      addr_hit[59]: begin
+      addr_hit[58]: begin
         reg_rdata_next[31:0] = secret3_digest_1_qs;
       end
 

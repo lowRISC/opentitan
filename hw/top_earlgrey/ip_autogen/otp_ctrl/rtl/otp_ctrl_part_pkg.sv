@@ -120,7 +120,7 @@ package otp_ctrl_part_pkg;
     '{
       variant:          Unbuffered,
       offset:           12'd64,
-      size:             416,
+      size:             432,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
       sw_digest:        1'b1,
@@ -136,7 +136,7 @@ package otp_ctrl_part_pkg;
     // OWNER_SW_CFG
     '{
       variant:          Unbuffered,
-      offset:           12'd480,
+      offset:           12'd496,
       size:             672,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -153,7 +153,7 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_CODESIGN
     '{
       variant:          Unbuffered,
-      offset:           12'd1152,
+      offset:           12'd1168,
       size:             472,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
@@ -170,15 +170,15 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_STATE
     '{
       variant:          Unbuffered,
-      offset:           12'd1632,
-      size:             40,
+      offset:           12'd1648,
+      size:             32,
       key_sel:          key_sel_e'('0),
       secret:           1'b0,
-      sw_digest:        1'b1,
+      sw_digest:        1'b0,
       hw_digest:        1'b0,
-      write_lock:       1'b1,
+      write_lock:       1'b0,
       read_lock:        1'b0,
-      integrity:        1'b1,
+      integrity:        1'b0,
       iskeymgr_creator: 1'b0,
       iskeymgr_owner:   1'b0,
       zeroizable:       1'b0,
@@ -363,7 +363,6 @@ package otp_ctrl_part_pkg;
     hw2reg.creator_sw_cfg_digest = part_digest[CreatorSwCfgIdx];
     hw2reg.owner_sw_cfg_digest = part_digest[OwnerSwCfgIdx];
     hw2reg.rot_creator_auth_codesign_digest = part_digest[RotCreatorAuthCodesignIdx];
-    hw2reg.rot_creator_auth_state_digest = part_digest[RotCreatorAuthStateIdx];
     hw2reg.hw_cfg0_digest = part_digest[HwCfg0Idx];
     hw2reg.hw_cfg1_digest = part_digest[HwCfg1Idx];
     hw2reg.secret0_digest = part_digest[Secret0Idx];
@@ -380,8 +379,7 @@ package otp_ctrl_part_pkg;
     unused_sigs = ^reg2hw;
     // Default (this will be overridden by partition-internal settings).
     part_access_pre = {{32'(2*NumPart)}{prim_mubi_pkg::MuBi8False}};
-    // Note: these could be made a MuBi CSRs in the future.
-    // The main thing that is missing right now is proper support for W0C.
+    // Note: the read lock CSRs could be made MuBi CSRs in the future, like the write lock CSRs.
     // VENDOR_TEST
     if (!reg2hw.vendor_test_read_lock) begin
       part_access_pre[VendorTestIdx].read_lock = prim_mubi_pkg::MuBi8True;
@@ -401,6 +399,12 @@ package otp_ctrl_part_pkg;
     // ROT_CREATOR_AUTH_STATE
     if (!reg2hw.rot_creator_auth_state_read_lock) begin
       part_access_pre[RotCreatorAuthStateIdx].read_lock = prim_mubi_pkg::MuBi8True;
+    end
+    // ROT_CREATOR_AUTH_STATE
+    // Any value other than MuBi4True locks the partition.
+    if (!prim_mubi_pkg::mubi4_test_true_strict(
+        prim_mubi_pkg::mubi4_t'(reg2hw.rot_creator_auth_state_write_lock.q))) begin
+      part_access_pre[RotCreatorAuthStateIdx].write_lock = prim_mubi_pkg::MuBi8True;
     end
     return part_access_pre;
   endfunction : named_part_access_pre
@@ -425,12 +429,10 @@ package otp_ctrl_part_pkg;
     unused ^= ^{part_init_done[RotCreatorAuthCodesignIdx],
                 part_buf_data[RotCreatorAuthCodesignOffset +: RotCreatorAuthCodesignSize]};
     // Unallocated space
-    unused ^= ^part_buf_data[1631:1624];
+    unused ^= ^part_buf_data[1647:1640];
     // ROT_CREATOR_AUTH_STATE
     unused ^= ^{part_init_done[RotCreatorAuthStateIdx],
                 part_buf_data[RotCreatorAuthStateOffset +: RotCreatorAuthStateSize]};
-    // Unallocated space
-    unused ^= ^part_buf_data[1679:1672];
     // HW_CFG0
     valid &= part_init_done[HwCfg0Idx];
     otp_broadcast.hw_cfg0_data = otp_hw_cfg0_data_t'(part_buf_data[HwCfg0Offset +: HwCfg0Size]);
@@ -483,12 +485,10 @@ package otp_ctrl_part_pkg;
     unused ^= ^{part_digest[RotCreatorAuthCodesignIdx],
                 part_buf_data[RotCreatorAuthCodesignOffset +: RotCreatorAuthCodesignSize]};
     // Unallocated space
-    unused ^= ^part_buf_data[1631:1624];
+    unused ^= ^part_buf_data[1647:1640];
     // ROT_CREATOR_AUTH_STATE
     unused ^= ^{part_digest[RotCreatorAuthStateIdx],
                 part_buf_data[RotCreatorAuthStateOffset +: RotCreatorAuthStateSize]};
-    // Unallocated space
-    unused ^= ^part_buf_data[1679:1672];
     // HW_CFG0
     unused ^= ^{part_digest[HwCfg0Idx],
                 part_buf_data[HwCfg0Offset +: HwCfg0Size]};

@@ -64,9 +64,7 @@ class otp_ctrl_csr_rd_after_alert_cg_wrap;
         ral.owner_sw_cfg_digest[0].get_offset(),
         ral.owner_sw_cfg_digest[1].get_offset(),
         ral.rot_creator_auth_codesign_digest[0].get_offset(),
-        ral.rot_creator_auth_codesign_digest[1].get_offset(),
-        ral.rot_creator_auth_state_digest[0].get_offset(),
-        ral.rot_creator_auth_state_digest[1].get_offset()
+        ral.rot_creator_auth_codesign_digest[1].get_offset()
       };
       bins hw_digests          = {
         ral.hw_cfg0_digest[0].get_offset(),
@@ -272,6 +270,8 @@ class otp_ctrl_env_cov extends cip_base_env_cov #(.CFG_T(otp_ctrl_env_cfg));
       illegal_bins vendor_test_ecc_uncorrectable_err =
                    binsof (partition.vendor_test) && binsof (err_code_vals.ecc_uncorr_err);
       ignore_bins vendor_test_ecc_ignore = binsof (partition.vendor_test) &&
+                  binsof(err_code_vals) intersect {OtpMacroEccCorrError, OtpMacroEccUncorrError};
+      ignore_bins rot_creator_auth_state_ecc_ignore = binsof (partition.rot_creator_auth_state) &&
                   binsof(err_code_vals) intersect {OtpMacroEccCorrError, OtpMacroEccUncorrError};
       ignore_bins life_cycle_ignore = binsof (partition.life_cycle) &&
                   binsof(err_code_vals) intersect {[OtpMacroError:OtpMacroWriteBlankError]};
