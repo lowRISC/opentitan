@@ -14,8 +14,8 @@
 // cross-references). Similarly, the cio_*_d2p and other output signals are driven
 // here and read back by the testbench in the same way.
 //
-// Note: Darjeeling has no USB. GPIO is not wired to the MIO pads in this simulation
-// top; the GPIO `cio_*` nets are kept for DPI compatibility but are not mapped.
+// Note: Darjeeling has no USB. The pad attributes, such as inversion and pull
+// resistors, are not modeled.
 
 module padring_verilator
   import top_darjeeling_pkg::*;
@@ -36,12 +36,13 @@ module padring_verilator
   // Pad-level signals                                                    //
   //////////////////////////////////////////////////////////////////////////
 
-  // GPIO (not mapped to MIO in the Verilator top; kept for DPI compatibility)
+  // GPIO (dedicated I/O)
   logic [31:0] cio_gpio_p2d;
   logic [31:0] cio_gpio_d2p;
   logic [31:0] cio_gpio_en_d2p;
   logic [31:0] cio_gpio_pull_en;
   logic [31:0] cio_gpio_pull_select;
+  logic [31:0] cio_gpio_pad;
 
   // UART (dedicated I/O)
   logic cio_uart_rx_p2d;
@@ -59,13 +60,25 @@ module padring_verilator
   // Dedicated I/O mapping                                                //
   //////////////////////////////////////////////////////////////////////////
 
+  // While the chip drives a pad it reads back its own value, and otherwise it
+  // sees whatever the DPI host drives.
+  assign cio_gpio_pad = (cio_gpio_en_d2p & cio_gpio_d2p) |
+                        (~cio_gpio_en_d2p & cio_gpio_p2d);
+
   always_comb begin : assign_dio_in
     dio_in_o = '0;
+    dio_in_o[DioGpio0Gpio31:DioGpio0Gpio0] = cio_gpio_pad;
     dio_in_o[DioSpiDeviceSck] = cio_spi_device_sck_p2d;
     dio_in_o[DioSpiDeviceCsb] = cio_spi_device_csb_p2d;
     dio_in_o[DioSpiDeviceSd0] = cio_spi_device_sdi_p2d;
     dio_in_o[DioUart0Rx]      = cio_uart_rx_p2d;
   end
+
+  assign cio_gpio_d2p    = dio_out_i[DioGpio0Gpio31:DioGpio0Gpio0];
+  assign cio_gpio_en_d2p = dio_oe_i[DioGpio0Gpio31:DioGpio0Gpio0];
+  // The dedicated pad attributes do not reach this module.
+  assign cio_gpio_pull_en     = '0;
+  assign cio_gpio_pull_select = '0;
 
   assign cio_spi_device_sdo_d2p    = dio_out_i[DioSpiDeviceSd1];
   assign cio_spi_device_sdo_en_d2p = dio_oe_i[DioSpiDeviceSd1];
@@ -76,17 +89,13 @@ module padring_verilator
   // Multiplexed I/O                                                      //
   //                                                                      //
   // No MIO peripherals are wired in the Verilator top, so mio_in is tied //
-  // off and the GPIO cio_* nets are left unmapped.                       //
+  // off.                                                                 //
   //////////////////////////////////////////////////////////////////////////
 
-  assign mio_in_o             = '0;
-  assign cio_gpio_d2p         = '0;
-  assign cio_gpio_en_d2p      = '0;
-  assign cio_gpio_pull_en     = '0;
-  assign cio_gpio_pull_select = '0;
+  assign mio_in_o = '0;
 
   // Tie off unused inputs.
   logic unused_sigs;
-  assign unused_sigs = ^{mio_out_i, mio_oe_i, mio_attr_i, cio_gpio_p2d};
+  assign unused_sigs = ^{mio_out_i, mio_oe_i, mio_attr_i};
 
 endmodule
