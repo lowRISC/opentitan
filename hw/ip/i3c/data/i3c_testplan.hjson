@@ -1486,7 +1486,7 @@
                 set. Other Virtual Targets are not affected.
               - Once software discards the rejected transfer and clears `SUSPENDED`, the
                 next valid descriptor is sent.
-              - An Rx overflow sets `TARG_INTR_STATUS.RX_BUFFER_OVF_STAT` or
+              - An Rx overflow sets `TARG_INTR_STATUS.RX_BUF_OVF_STAT` or
                 `RX_DESC_OVF_STAT`, and the write completes with status 3 (Rx buffer
                 overflowed). A Tx buffer that runs dry ends the read with T-bit 0, and the
                 transmission outcome event reports the bytes not sent.
@@ -1824,7 +1824,7 @@
             Checking:
               - When software refills the Tx buffer within the latency its threshold
                 allows, a read never ends early with T-bit 0, and no Rx data is lost (no
-                `TARG_INTR_STATUS.RX_BUFFER_OVF_STAT`).
+                `TARG_INTR_STATUS.RX_BUF_OVF_STAT`).
               - Measure and report the slowest software service that sustains each rate,
                 and the delay from an IBI request to its START on an Available bus.
             '''
