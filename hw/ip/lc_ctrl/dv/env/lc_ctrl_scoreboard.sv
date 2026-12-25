@@ -317,6 +317,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
                           .value(predict_lc_transition_cnt()), .kind(UVM_PREDICT_READ)))
         end
 
+        "lc_id_state": begin
+          `DV_CHECK_FATAL(ral.lc_id_state.state.predict(
+                          .value(predict_lc_id_state()), .kind(UVM_PREDICT_READ)))
+        end
+
         "device_id_0",  "device_id_1", "device_id_2",
             "device_id_3",  "device_id_4", "device_id_5",
             "device_id_6",  "device_id_7" : begin
@@ -372,14 +377,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
 
     // On reads, if do_read_check, is set, then check mirrored_value against item.d_data
     if (data_phase_read) begin
-      if (csr.get_name() inside {"lc_state", "lc_transition_cnt",
-        "device_id_0", "device_id_1", "device_id_2",
-            "device_id_3",  "device_id_4", "device_id_5",
-            "device_id_6",  "device_id_7", "manuf_state_0",  "manuf_state_1", "manuf_state_2",
-            "manuf_state_3",  "manuf_state_4", "manuf_state_5",
-            "manuf_state_6",  "manuf_state_7", "otp_vendor_test_status", "hw_rev"
-          })
+      if (csr inside {ral.lc_state, ral.lc_transition_cnt, ral.lc_id_state, ral.device_id,
+                      ral.manuf_state, ral.otp_vendor_test_status, ral.hw_revision0,
+                      ral.hw_revision1}) begin
         do_read_check = 1;
+      end
 
       if (do_read_check) begin
         `DV_CHECK_EQ(csr.get_mirrored_value(), item.d_data, $sformatf(
@@ -489,6 +491,23 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
               ), UVM_MEDIUM)
 
     return lc_state_exp;
+  endfunction
+
+  // Return the value that we expect to read from the LC_ID_STATE register
+  virtual function bit [31:0] predict_lc_id_state();
+    bit [31:0] lc_state_exp = predict_lc_state();
+
+    // The id state is only valid until lc_ctrl enters a terminal state
+    if (lc_state_exp[DecLcStateWidth-1:0] inside {DecLcStScrap, DecLcStPostTrans, DecLcStEscalate,
+                                                  DecLcStInvalid}) begin
+      return build_lc_id_state(DecLcIdInvalid);
+    end
+
+    case (cfg.lc_ctrl_vif.otp_i.secrets_valid)
+      lc_ctrl_pkg::On:  return build_lc_id_state(DecLcIdPersonalized);
+      lc_ctrl_pkg::Off: return build_lc_id_state(DecLcIdBlank);
+      default:          return build_lc_id_state(DecLcIdInvalid);
+    endcase
   endfunction
 
   // Predict the value of lc_transition_cnt register
