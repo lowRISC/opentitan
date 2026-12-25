@@ -398,7 +398,9 @@ module i3c_controller_fsm
                         // We must also be permitted to proceed with Command processing.
                         gstate_i == GState_Running};
   // Some command descriptors must be rejected immediately.
-  wire cmd_reject   = &{cmd_avail, !cmd_init_ok, !rsp_desc_wfull_i};
+  // - but not whilst suspended; responses must remain in order with the halted command processing.
+  wire cmd_reject   = &{cmd_avail, !cmd_init_ok, !rsp_desc_wfull_i,
+                        gstate_i != GState_Suspended};
 
   // Disable the Controller?
   wire disable_now  = (gstate_i == GState_Disabling);
@@ -651,8 +653,17 @@ module i3c_controller_fsm
   //   `enable_i` in the following cycle, leaving the FSM in `Inactive`.
   assign inactive_o = &{state_q == Idle, !direct_drive, disable_now};
 
-  // TODO(#31304): Suspend when an error condition occurs.
-  assign suspending_o = 1'b0;
+  // Suspend command processing when a Private SDR transfer is refused (NACK once any retries are
+  // exhausted); this also raises the transfer error interrupt (HCI 6.8.4, 6.13).
+  // - single-cycle notification, coinciding with command completion: the STOP request has already
+  //   been accepted by the transceiver and the error response is posted as usual.
+  // - `i3c_controller_state` acts upon this only in `GState_Running`, so Abort and Disable requests
+  //   take precedence; software leaves `GState_Suspended` by writing HC_CONTROL.RESUME.
+  // TODO(#31304): Suspend on the other error conditions too.
+  wire cmd_priv_sdr = &{(cmd_attrs.attr == CmdAttr_ImmTransfer) |
+                        (cmd_attrs.attr == CmdAttr_RegTransfer),
+                        !cmd_attrs.is_ccc, !cmd_attrs.ddr, !cmd_attrs.i2c};
+  assign suspending_o = cmd_nack_excess & cmd_priv_sdr;
 
   // Response to Abort request; this status indication is consulted only in `GState_Aborting`
   // so it needs no further qualification here.
