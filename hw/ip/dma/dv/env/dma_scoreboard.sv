@@ -622,6 +622,8 @@ class dma_scoreboard extends cip_base_scoreboard #(
             dir_fifo.get(dir);
             if (dir == DataChannel) begin
               got_data = 1;
+              // reset() clears req_awaiting_rsp, but it cannot clear the local got_addr.
+              got_addr = req_awaiting_rsp.exists(if_name) && req_awaiting_rsp[if_name];
               continue;
             end else begin
               `DV_CHECK_FATAL(dir == AddrChannel);
