@@ -398,7 +398,9 @@ module i3c_controller_fsm
                         // We must also be permitted to proceed with Command processing.
                         gstate_i == GState_Running};
   // Some command descriptors must be rejected immediately.
-  wire cmd_reject   = &{cmd_avail, !cmd_init_ok, !rsp_desc_wfull_i};
+  // - but not whilst suspended; responses must remain in order with the halted command processing.
+  wire cmd_reject   = &{cmd_avail, !cmd_init_ok, !rsp_desc_wfull_i,
+                        gstate_i != GState_Suspended};
 
   // Disable the Controller?
   wire disable_now  = (gstate_i == GState_Disabling);
@@ -422,6 +424,7 @@ module i3c_controller_fsm
     logic       nack_det;  // Too many NACK responses to command?
     logic       wroc;      // Write Response on Completion.
     logic       rnw;       // Read not Write.
+    logic       rd_nack;   // Private SDR read refused before any data.
     logic [3:0] tid;       // Transaction ID from the Command Descriptor.
   } rsp_info_t;
   rsp_info_t rsp_info;
@@ -651,8 +654,17 @@ module i3c_controller_fsm
   //   `enable_i` in the following cycle, leaving the FSM in `Inactive`.
   assign inactive_o = &{state_q == Idle, !direct_drive, disable_now};
 
-  // TODO(#31304): Suspend when an error condition occurs.
-  assign suspending_o = 1'b0;
+  // Suspend command processing when a Private SDR transfer is refused (NACK once any retries are
+  // exhausted); this also raises the transfer error interrupt (HCI 6.8.4, 6.13).
+  // - single-cycle notification, coinciding with command completion: the STOP request has already
+  //   been accepted by the transceiver and the error response is posted as usual.
+  // - `i3c_controller_state` acts upon this only in `GState_Running`, so Abort and Disable requests
+  //   take precedence; software leaves `GState_Suspended` by writing HC_CONTROL.RESUME.
+  // TODO(#31304): Suspend on the other error conditions too.
+  wire cmd_priv_sdr = &{(cmd_attrs.attr == CmdAttr_ImmTransfer) |
+                        (cmd_attrs.attr == CmdAttr_RegTransfer),
+                        !cmd_attrs.is_ccc, !cmd_attrs.ddr, !cmd_attrs.i2c};
+  assign suspending_o = cmd_nack_excess & cmd_priv_sdr;
 
   // Response to Abort request; this status indication is consulted only in `GState_Aborting`
   // so it needs no further qualification here.
@@ -1223,8 +1235,15 @@ module i3c_controller_fsm
         rsp.reserved    <= 'b0;  // Not used; pacify synthesis.
         // TODO(#31304): The reported `DATA_LENGTH` field may presently be incorrect for reads that
         // suffer data loss, or writes that are terminated early.
-        rsp.data_length <= (rsp_info.nack_det | ~rsp_info.rnw) ? data_len :  // From the command.
-                                                 trx_rdvalid_i ? rx_next_len : rx_data_len;
+        // HCI 1.2 Table 146 counts received bytes for reads. A refused private read received
+        // none. Preserve the remaining count for writes and address assignment.
+        if (rsp_info.rd_nack) begin
+          rsp.data_length <= '0;
+        end else if (rsp_info.nack_det | ~rsp_info.rnw) begin
+          rsp.data_length <= data_len;
+        end else begin
+          rsp.data_length <= trx_rdvalid_i ? rx_next_len : rx_data_len;
+        end
       end
     end
   end
@@ -1253,6 +1272,7 @@ module i3c_controller_fsm
       // - responses are optional only for successful write transfers.
       rsp_next.wroc     = cmd_attrs.wroc | cmd_attrs.rnw;
       rsp_next.rnw      = cmd_attrs.rnw;  // Read not Write transfer.
+      rsp_next.rd_nack  = cmd_nack_excess & cmd_priv_sdr & cmd_attrs.rnw;
       rsp_next.tid      = cmd_attrs.tid;  // Transaction ID from the Command Descriptor.
     end
   end
