@@ -67,9 +67,28 @@ class lc_ctrl_base_vseq extends cip_base_vseq #(
 
     cfg.lc_ctrl_vif.init(.lc_state(lc_state), .lc_cnt(lc_cnt), .otp_device_id(cfg.otp_device_id),
                          .otp_manuf_state(cfg.otp_manuf_state),
-                         .otp_vendor_test_status(cfg.otp_vendor_test_status));
+                         .otp_vendor_test_status(cfg.otp_vendor_test_status),
+                         .otp_secrets_valid(get_rand_secrets_valid()));
 
   endtask
+
+  // Return whether a device in lc_state can be personalized. In the other states, a secrets_valid
+  // value of On is a state error.
+  protected function bit can_be_personalized();
+    return lc_state inside {LcStDev, LcStProd, LcStProdEnd, LcStRma, LcStScrap};
+  endfunction
+
+  // Return a random value for otp_i.secrets_valid that doesn't cause a state error.
+  //
+  // If a device in lc_state can be personalized, this is On or Off at random. Otherwise, it is Off.
+  //
+  // It is also Off if do_apply_reset is 0, because lc_ctrl then keeps running when the OTP inputs
+  // change. It sees the new secrets_valid one cycle before the new lc_state, so On would be a state
+  // error if a device in the previous lc_state can't be personalized.
+  protected virtual function lc_tx_t get_rand_secrets_valid();
+    bit allow_on = do_apply_reset && can_be_personalized();
+    return (allow_on && $urandom_range(0, 1)) ? lc_ctrl_pkg::On : lc_ctrl_pkg::Off;
+  endfunction
 
   // Read OTP CSRs
   virtual task read_otp_csrs();

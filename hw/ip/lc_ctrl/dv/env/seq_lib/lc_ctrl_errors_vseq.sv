@@ -571,13 +571,18 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     foreach (err_bits[i]) cfg.m_otp_prog_pull_agent_cfg.add_d_user_data(err_bits[i]);
   endfunction
 
+  // If otp_secrets_valid_mubi_err is set, return a value that does cause a state error. This is an
+  // invalid encoding or, if a device in lc_state can't be personalized, possibly On.
+  protected virtual function lc_tx_t get_rand_secrets_valid();
+    if (!err_inj.otp_secrets_valid_mubi_err) return super.get_rand_secrets_valid();
+
+    return cip_base_pkg::get_rand_lc_tx_val(
+        .t_weight(can_be_personalized() ? 0 : 1), .f_weight(0), .other_weight(1));
+  endfunction
+
   // Drive OTP input `lc_state` and `lc_cnt`.
   virtual task drive_otp_i(bit rand_otp_i = 1);
     // Get random values for the MUBI inputs
-    lc_ctrl_pkg::lc_tx_t otp_secrets_valid = err_inj.otp_secrets_valid_mubi_err ?
-        cip_base_pkg::get_rand_lc_tx_val(
-        .t_weight(0), .f_weight(0), .other_weight(1)
-    ) : lc_ctrl_pkg::Off;
     lc_ctrl_pkg::lc_tx_t otp_test_tokens_valid = err_inj.otp_test_tokens_valid_mubi_err ?
         cip_base_pkg::get_rand_lc_tx_val(
         .t_weight(0), .f_weight(0), .other_weight(1)
@@ -587,7 +592,6 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         .t_weight(0), .f_weight(0), .other_weight(1)
     ) : lc_ctrl_pkg::On;
 
-    cfg.otp_secrets_valid = otp_secrets_valid;
     `uvm_info(`gfn, $sformatf("drive_otp_i: started rand_otp_i=%0b err_inj=%p", rand_otp_i, err_inj
               ), UVM_MEDIUM)
     if (rand_otp_i) begin
@@ -643,7 +647,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         .otp_lc_data_i_valid(!err_inj.otp_lc_data_i_valid_err),
         .otp_partition_err(err_inj.otp_partition_err), .otp_device_id(cfg.otp_device_id),
         .otp_manuf_state(cfg.otp_manuf_state), .otp_vendor_test_status(cfg.otp_vendor_test_status),
-        .otp_secrets_valid(otp_secrets_valid), .otp_test_tokens_valid(otp_test_tokens_valid),
+        .otp_secrets_valid(get_rand_secrets_valid()), .otp_test_tokens_valid(otp_test_tokens_valid),
         .otp_rma_token_valid(otp_rma_token_valid));
   endtask
 
