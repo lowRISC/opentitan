@@ -422,6 +422,8 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
             // Wait for escalate to be recognise
             if (cfg.err_inj.security_escalation_err) cfg.clk_rst_vif.wait_clks(5);
             check_lc_outputs(exp, exp_div, $sformatf("Called from line: %0d", `__LINE__));
+            `DV_CHECK_EQ(cfg.lc_ctrl_vif.otp_vendor_test_ctrl_o, 0,
+                         "lc_otp_vendor_test_o should be 0 after a transition")
           end
         join_none
       end
