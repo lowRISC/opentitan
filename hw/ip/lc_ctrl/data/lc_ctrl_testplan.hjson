@@ -282,6 +282,30 @@
       tests: []
     }
     {
+      name: lc_idle
+      desc: '''
+            Check the lc_idle signal to the power manager.
+
+            **Stimulus**:
+            - Initialize lc_ctrl into random LC states, including SCRAP and invalid states.
+            - Request transitions that succeed and transitions that fail.
+            - Trigger escalation before, during and after a transition.
+
+            **Checks**:
+            - Until lc_ctrl is initialized, lc_idle is 0.
+            - While lc_ctrl is waiting for a transition command, lc_idle is 1.
+            - While a transition is in progress, including while OTP is being programmed, lc_idle
+              is 0.
+            - Once lc_ctrl enters POST_TRANSITION, SCRAP, ESCALATE or INVALID, lc_idle stays 0 until
+              the next reset.
+            '''
+      stage: V2
+      tests: ["lc_ctrl_smoke",
+              "lc_ctrl_errors",
+              "lc_ctrl_state_failure",
+              "lc_ctrl_security_escalation"]
+    }
+    {
       name: stress_all
       desc: '''
             - Combine above sequences in one test to run sequentially, except csr sequence.
