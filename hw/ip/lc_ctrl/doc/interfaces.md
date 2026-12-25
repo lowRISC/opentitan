@@ -157,7 +157,9 @@ The power manager interface is comprised of three signals overall: an initializa
 The power manager asserts `pwr_lc_i.lc_init` in order to signal to the life cycle controller that it can start initialization, and the life cycle controller signals completion of the initialization sequence by asserting `pwr_lc_o.lc_done` (the signal will remain high until reset).
 
 The idle indication signal `pwr_lc_o.lc_idle` indicates that the life cycle controller is idle.
-If this bit is 0, the life cycle controller is either not initialized or in the middle of carrying out a life cycle state transition.
+This bit is 0 if the life cycle controller is not initialized or is in the middle of carrying out a life cycle state transition.
+It is also 0 in the terminal states (SCRAP, POST_TRANSITION, ESCALATE and INVALID).
+Otherwise, it is 1.
 The power manager uses that indication to determine whether a power down request needs to be aborted.
 
 Since the power manager may run in a different clock domain, the `pwr_lc_i.lc_init` signal is synchronized within the life cycle controller.
