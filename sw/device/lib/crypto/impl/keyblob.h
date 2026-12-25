@@ -125,10 +125,12 @@ status_t keyblob_write_shares(const uint32_t *share0, const uint32_t *share1,
  * while preserving full 256-bit salt entropy.
  *
  * @param keyblob Pointer to the keyblob.
- * @param keymgr_dpe_src_slot Source DPE context for the key.
+ * @param keymgr_dpe_src_slot Source DPE context for the key. Must be less than
+ * `KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT`.
  * @param mode Key mode to XOR into the last salt word.
  * @param[out] diversification Destination key manager dpe diversification
  * struct.
+ * @return OK, or `OTCRYPTO_BAD_ARGS` if `keymgr_dpe_src_slot` is out of range.
  */
 OT_WARN_UNUSED_RESULT
 status_t keyblob_buffer_to_keymgr_dpe_diversification(
@@ -144,8 +146,9 @@ status_t keyblob_buffer_to_keymgr_dpe_diversification(
  * of the salt (`salt[kKeymgrDPESaltNumWords - 1]`) for domain separation across
  * key modes.
  *
- * If the key configuration states that the key is not hardware-backed, or if
- * the keyblob is the wrong length, this function will return an error.
+ * If the key configuration states that the key is not hardware-backed, if the
+ * keyblob is the wrong length, or if the source slot index is out of range,
+ * this function will return an error.
  *
  * @param key Blinded key to use.
  * @param[out] diversification Destination key manager dpe diversification

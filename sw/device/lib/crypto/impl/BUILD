@@ -419,6 +419,7 @@ cc_library(
     deps = [
         ":integrity",
         ":status",
+        "//hw/top:keymgr_dpe_c_regs",
         "//sw/device/lib/base:hardened_memory",
         "//sw/device/lib/base:math",
         "//sw/device/lib/crypto/drivers:keymgr_dpe",
@@ -433,6 +434,7 @@ cc_test(
     deps = [
         ":cryptolib_build_info",
         ":keyblob",
+        "//hw/top:keymgr_dpe_c_regs",
         "@googletest//:gtest_main",
     ],
 )

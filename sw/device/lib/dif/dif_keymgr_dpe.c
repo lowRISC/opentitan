@@ -212,6 +212,10 @@ dif_result_t dif_keymgr_dpe_initialize(const dif_keymgr_dpe_t *keymgr_dpe,
     return kDifBadArg;
   }
 
+  if (slot_dst_sel >= KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT) {
+    return kDifBadArg;
+  }
+
   if (!is_ready(keymgr_dpe)) {
     return kDifLocked;
   }
@@ -236,6 +240,11 @@ dif_result_t dif_keymgr_dpe_advance_state(
     const dif_keymgr_dpe_t *keymgr_dpe,
     const dif_keymgr_dpe_advance_params_t *params) {
   if (keymgr_dpe == NULL || params == NULL) {
+    return kDifBadArg;
+  }
+
+  if (params->slot_src_sel >= KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT ||
+      params->slot_dst_sel >= KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT) {
     return kDifBadArg;
   }
 
@@ -307,6 +316,11 @@ dif_result_t dif_keymgr_dpe_erase_slot(
     const dif_keymgr_dpe_t *keymgr_dpe,
     const dif_keymgr_dpe_erase_params_t *params) {
   if (keymgr_dpe == NULL) {
+    return kDifBadArg;
+  }
+
+  if (params == NULL ||
+      params->slot_dst_sel >= KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT) {
     return kDifBadArg;
   }
 
@@ -397,6 +411,10 @@ dif_result_t dif_keymgr_dpe_generate(
     const dif_keymgr_dpe_t *keymgr_dpe,
     const dif_keymgr_dpe_generate_params_t *params) {
   if (keymgr_dpe == NULL || params == NULL) {
+    return kDifBadArg;
+  }
+
+  if (params->slot_src_sel >= KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT) {
     return kDifBadArg;
   }
 
