@@ -18,14 +18,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
   rand bit [KMAC_FSM_WIDTH-1:0] kmac_fsm_state_invert_bits;
   rand bit [LcCountWidth-1:0] count_invert_bits;
   rand bit [LcStateWidth-1:0] state_invert_bits;
-  rand int unsigned lc_fsm_state_err_inj_delay;
-  rand int unsigned lc_fsm_state_err_inj_period;
-  rand int unsigned kmac_fsm_state_err_inj_delay;
-  rand int unsigned kmac_fsm_state_err_inj_period;
-  rand int unsigned state_err_inj_delay;
-  rand int unsigned state_err_inj_period;
-  rand int unsigned count_err_inj_delay;
-  rand int unsigned count_err_inj_period;
+  // Main FSM state in which to inject a backdoor error
+  rand lc_ctrl_pkg::fsm_state_e backdoor_err_inj_state;
   rand bit [1:0] security_escalation_err_inj_channels;
   // Escalate injection trigger state
   rand lc_ctrl_pkg::fsm_state_e security_escalation_err_inj_state;
@@ -48,8 +42,6 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     `uvm_field_int(invalid_lc_count_bin, UVM_DEFAULT)
     `uvm_field_int(invalid_next_state, UVM_DEFAULT)
     `uvm_field_int(lc_fsm_state_invert_bits, UVM_DEFAULT)
-    `uvm_field_int(lc_fsm_state_err_inj_delay, UVM_DEFAULT)
-    `uvm_field_int(lc_fsm_state_err_inj_period, UVM_DEFAULT)
   `uvm_object_utils_end
   `uvm_object_new
 
@@ -106,25 +98,14 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
 
   constraint state_invert_bits_c {$onehot(state_invert_bits);}
 
-  constraint lc_fsm_state_err_inj_delay_c {
-    lc_fsm_state_err_inj_delay inside {[1 : 5]};
-    lc_fsm_state_err_inj_period inside {[2 : 4]};
-
-  }
-
-  constraint kmac_fsm_state_err_inj_delay_c {
-    kmac_fsm_state_err_inj_delay inside {[1 : 5]};
-    kmac_fsm_state_err_inj_period inside {[2 : 4]};
-  }
-
-  constraint state_err_inj_delay_c {
-    state_err_inj_delay inside {[1 : 5]};
-    state_err_inj_period inside {[2 : 4]};
-  }
-
-  constraint count_err_inj_delay_c {
-    count_err_inj_delay inside {[1 : 5]};
-    count_err_inj_period inside {[2 : 4]};
+  constraint backdoor_err_inj_state_c {
+    backdoor_err_inj_state inside {IdleSt, ClkMuxSt, CntIncrSt, CntProgSt, TransCheckSt,
+                                   TokenHashSt, NvmRmaSt, TokenCheck0St, TokenCheck1St,
+                                   TransProgSt, PostTransSt};
+    // The LC state and count are not checked in PostTransSt
+    if (err_inj.state_backdoor_err || err_inj.count_backdoor_err) {
+      backdoor_err_inj_state != PostTransSt;
+    }
   }
 
   constraint mubi_err_inj_c {
@@ -305,9 +286,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       if (err_inj.lc_fsm_backdoor_err) begin
         fork
           begin
-            cfg.clk_rst_vif.wait_clks(lc_fsm_state_err_inj_delay);
-            ->cfg.backdoor_err_inj_ev;
+            wait_backdoor_err_inj_state();
             lc_fsm_backdoor_err_inj();
+            check_fsm_invalid(1);
           end
         join_none
       end
@@ -316,9 +297,10 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       if (err_inj.kmac_fsm_backdoor_err) begin
         fork
           begin
-            cfg.clk_rst_vif.wait_clks(kmac_fsm_state_err_inj_delay);
-            ->cfg.backdoor_err_inj_ev;
+            wait_backdoor_err_inj_state();
             kmac_fsm_backdoor_err_inj();
+            // The error has to cross from the KMAC clock domain
+            check_fsm_invalid(5);
           end
         join_none
       end
@@ -327,9 +309,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       if (err_inj.state_backdoor_err) begin
         fork
           begin
-            cfg.clk_rst_vif.wait_clks(state_err_inj_delay);
-            ->cfg.backdoor_err_inj_ev;
+            wait_backdoor_err_inj_state();
             state_backdoor_err_inj();
+            check_fsm_invalid(0);
           end
         join_none
       end
@@ -338,9 +320,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       if (err_inj.count_backdoor_err) begin
         fork
           begin
-            cfg.clk_rst_vif.wait_clks(count_err_inj_delay);
-            ->cfg.backdoor_err_inj_ev;
+            wait_backdoor_err_inj_state();
             count_backdoor_err_inj();
+            check_fsm_invalid(0);
           end
         join_none
       end
@@ -460,7 +442,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     // Disable assertions depending on error injection
     if (err_inj.clk_byp_error_rsp || err_inj.clk_byp_rsp_mubi_err ||
         err_inj.security_escalation_err || err_inj.nvm_rma_error_rsp ||
-        err_inj.nvm_rma_rsp_mubi_err) begin
+        err_inj.nvm_rma_rsp_mubi_err || has_backdoor_err()) begin
       `DV_ASSERT_CTRL_REQ("OtpProgH_DataStableWhenBidirectionalAndReq_A", 0)
       `DV_ASSERT_CTRL_REQ("OtpProgReqHighUntilAck_A", 0)
       `DV_ASSERT_CTRL_REQ("OtpProgAckAssertedOnlyWhenReqAsserted_A", 0)
@@ -685,8 +667,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     // Write OTP vendor test reg
     csr_wr(ral.otp_vendor_test_ctrl, cfg.otp_vendor_test_ctrl);
     // Check  OTP vendor test status
-    if (!err_inj.lc_fsm_backdoor_err && !err_inj.kmac_fsm_backdoor_err &&
-        !err_inj.count_backdoor_err && !err_inj.state_backdoor_err) begin
+    if (!has_backdoor_err()) begin
       // Don't check for backdoor error injection as the results
       // are unpredictable
       csr_rd(ral.otp_vendor_test_status, val);
@@ -694,6 +675,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
 
     ->cfg.transition_cmd_wr_ev;
     csr_wr(ral.transition_cmd, 'h01);
+    // A backdoor error can arrive after a successful transition, so wait before reading STATUS
+    if (has_backdoor_err()) `DV_WAIT(cfg.lc_ctrl_vif.lc_ctrl_fsm_state == InvalidSt)
     // Wait for status done or terminal errors
     `DV_SPINWAIT(wait_status(trigger_alert, cfg.escalate_injected);)
     // always on alert, set time delay to make sure alert triggered
@@ -721,7 +704,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       if (cfg.test_phase == LcCtrlRandomEscalate) cfg.clk_rst_vif.wait_clks(5);
       csr_rd(ral.status, status_val);
       `uvm_info(`gfn, {"wait_status: ", ral.status.sprint(uvm_default_line_printer)}, UVM_MEDIUM)
-      if (get_field_val(ral.status.transition_successful, status_val)) break;
+      // Leave on success, unless there is also a state error, which is checked further down.
+      if (get_field_val(ral.status.transition_successful, status_val) &&
+          !get_field_val(ral.status.state_error, status_val)) break;
       if (get_field_val(ral.status.token_error, status_val)) break;
       if (get_field_val(ral.status.nvm_rma_error, status_val)) break;
       if (get_field_val(ral.status.transition_error, status_val)) break;
@@ -778,9 +763,20 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       end
       `DV_CHECK_EQ(nvm_rma_error_act, nvm_rma_error_exp)
       `DV_CHECK_EQ(otp_error_act, otp_error_exp)
-      `DV_CHECK_EQ(transition_count_error_exp, transition_count_error_act)
+      // Don't check transition_count_error after a backdoor error in the LC count. The logic that
+      // increments the count treats an invalid count like one that is already at its maximum, so it
+      // can report this error too. It only does so in some of the main FSM's states, so the result
+      // depends on the state in which the error was injected.
+      if (!cfg.err_inj.count_backdoor_err) begin
+        `DV_CHECK_EQ(transition_count_error_exp, transition_count_error_act)
+      end
       `DV_CHECK_EQ(otp_partition_error_exp, otp_partition_error_act)
-      `DV_CHECK_EQ(transition_error_exp, transition_error_act)
+      // Don't check transition_error after a backdoor error in the LC state. No transition is valid
+      // from an invalid state, so this error can be reported too. The transition is only checked in
+      // some of the main FSM's states, so the result again depends on where the error was injected.
+      if (!cfg.err_inj.state_backdoor_err) begin
+        `DV_CHECK_EQ(transition_error_exp, transition_error_act)
+      end
     end
 
   endtask
@@ -809,6 +805,30 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       forever @(cfg.fatal_state_error_ev) handle_fatal_state_error();
       forever @(cfg.fatal_bus_integ_error_ev) handle_fatal_bus_integ_error();
     join
+  endtask
+
+  protected function bit has_backdoor_err();
+    return err_inj.lc_fsm_backdoor_err || err_inj.kmac_fsm_backdoor_err ||
+           err_inj.state_backdoor_err || err_inj.count_backdoor_err;
+  endfunction
+
+  // Wait until the main FSM is in backdoor_err_inj_state, then tell the scoreboard that an error is
+  // about to be injected. The FSM stays in IdleSt until software requests a transition, so add a
+  // short random delay there to vary when the error comes.
+  protected task wait_backdoor_err_inj_state();
+    wait (cfg.lc_ctrl_vif.lc_ctrl_fsm_state == backdoor_err_inj_state);
+    if (backdoor_err_inj_state == IdleSt) cfg.clk_rst_vif.wait_clks($urandom_range(5, 1));
+    ->cfg.backdoor_err_inj_ev;
+  endtask
+
+  // Check that a backdoor error has moved the main FSM to InvalidSt, after waiting for delay cycles
+  protected task check_fsm_invalid(int unsigned delay);
+    cfg.clk_rst_vif.wait_clks(delay);
+    if (cfg.lc_ctrl_vif.lc_ctrl_fsm_state != InvalidSt) begin
+      `uvm_error(`gfn, $sformatf("Main FSM is in %0s after an error in %0s, expected InvalidSt",
+                                 cfg.lc_ctrl_vif.lc_ctrl_fsm_state.name(),
+                                 backdoor_err_inj_state.name()))
+    end
   endtask
 
   // Flip bits in LC FSM registers
