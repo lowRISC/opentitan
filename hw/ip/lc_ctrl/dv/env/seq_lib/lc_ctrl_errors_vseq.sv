@@ -306,6 +306,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         fork
           begin
             cfg.clk_rst_vif.wait_clks(lc_fsm_state_err_inj_delay);
+            ->cfg.backdoor_err_inj_ev;
             lc_fsm_backdoor_err_inj();
           end
         join_none
@@ -316,6 +317,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         fork
           begin
             cfg.clk_rst_vif.wait_clks(kmac_fsm_state_err_inj_delay);
+            ->cfg.backdoor_err_inj_ev;
             kmac_fsm_backdoor_err_inj();
           end
         join_none
@@ -326,6 +328,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         fork
           begin
             cfg.clk_rst_vif.wait_clks(state_err_inj_delay);
+            ->cfg.backdoor_err_inj_ev;
             state_backdoor_err_inj();
           end
         join_none
@@ -336,6 +339,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         fork
           begin
             cfg.clk_rst_vif.wait_clks(count_err_inj_delay);
+            ->cfg.backdoor_err_inj_ev;
             count_backdoor_err_inj();
           end
         join_none

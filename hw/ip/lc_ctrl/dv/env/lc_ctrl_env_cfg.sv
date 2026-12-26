@@ -32,6 +32,10 @@ class lc_ctrl_env_cfg extends cip_base_env_cfg #(
   event fatal_prog_error_ev;
   event fatal_state_error_ev;
   event fatal_bus_integ_error_ev;
+
+  // Triggered in the sequence, just before it injects a backdoor error. The scoreboard uses it to
+  // start the time limit for the fatal_state_error alert.
+  event backdoor_err_inj_ev;
   // Test phase - used to synchronise scoreboard
   lc_ctrl_test_phase_e test_phase;
   // Test phase has been set event
