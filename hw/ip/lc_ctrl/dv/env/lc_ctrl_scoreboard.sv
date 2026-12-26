@@ -57,6 +57,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     fork
       check_lc_output();
       process_otp_prog_rsp();
+      process_transition_cmd();
       if (cfg.jtag_riscv_map != null) process_jtag_riscv();
     join_none
   endtask
@@ -113,19 +114,28 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
         end
       join_none
 
+      // Bad values on the OTP inputs are detected right after initialisation
       if (cfg.err_inj.state_err || cfg.err_inj.count_err ||
-          cfg.err_inj.state_backdoor_err || cfg.err_inj.count_backdoor_err ||
           cfg.err_inj.count_illegal_err || cfg.err_inj.state_illegal_err ||
-          cfg.err_inj.lc_fsm_backdoor_err || cfg.err_inj.kmac_fsm_backdoor_err ||
-          cfg.err_inj.clk_byp_rsp_mubi_err || cfg.err_inj.otp_secrets_valid_mubi_err
-          ) begin // State/count error expected
+          cfg.err_inj.otp_secrets_valid_mubi_err) begin
+        set_exp_alert(.alert_name("fatal_state_error"), .is_fatal(1));
+      end
+
+      // Backdoor errors are injected later
+      if (cfg.err_inj.state_backdoor_err || cfg.err_inj.count_backdoor_err ||
+          cfg.err_inj.lc_fsm_backdoor_err || cfg.err_inj.kmac_fsm_backdoor_err) begin
         set_exp_alert(.alert_name("fatal_state_error"), .is_fatal(1),
                       .max_delay(cfg.alert_max_delay));
       end
+    end
+  endtask
 
-      if (cfg.err_inj.otp_prog_err || cfg.err_inj.clk_byp_error_rsp ||
-          cfg.err_inj.clk_byp_rsp_mubi_err) begin
-        // OTP program error expected
+  // The clock bypass ack is only checked during a transition
+  virtual task process_transition_cmd();
+    forever begin
+      @(cfg.transition_cmd_wr_ev);
+      if (cfg.get_en_scb_model() &&
+          (cfg.err_inj.clk_byp_error_rsp || cfg.err_inj.clk_byp_rsp_mubi_err)) begin
         set_exp_alert(.alert_name("fatal_prog_error"), .is_fatal(1),
                       .max_delay(cfg.alert_max_delay));
       end

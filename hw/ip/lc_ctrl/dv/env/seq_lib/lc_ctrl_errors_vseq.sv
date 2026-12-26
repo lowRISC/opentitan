@@ -428,6 +428,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         // verilog_format: on
       end else begin
         cfg.set_test_phase(LcCtrlBadNextState);
+        // The next reset clears the expected alert, so wait for the alert first
+        if (err_inj.state_illegal_err) `DV_WAIT(fatal_state_alert_received)
         // wait at least two clks for scb to finish checking lc outputs
         cfg.clk_rst_vif.wait_clks($urandom_range(15, 6));
       end
