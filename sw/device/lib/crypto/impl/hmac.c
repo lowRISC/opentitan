@@ -406,6 +406,7 @@ OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hmac_oneshot_core(
   if (tag->len < 2 || tag->len > digest_words) {
     return OTCRYPTO_BAD_ARGS;
   }
+  HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(tag));
 
   // Preload the tag with randomness.
   hardened_memshred(tag->data, tag->len);
@@ -490,6 +491,7 @@ otcrypto_status_t otcrypto_hmac(const otcrypto_blinded_key_t *key,
   }
 
   HARDENED_TRY(hmac_oneshot_core(key, input_message, tag));
+  HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(tag));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 
