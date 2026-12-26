@@ -124,34 +124,46 @@ class spi_host_tx_rx_vseq extends spi_host_base_vseq;
     `uvm_info(`gfn, $sformatf("transaction = %s",transaction.convert2string()), UVM_DEBUG)
   endtask
 
-  task check_event(uvm_reg_field fld, bit intr_value, bit state_value);
-    spi_host_intr_state_t intr_state;
-    uvm_reg_field enable_fld;
+  // Check that fld (in STATUS) has the value state_value. Then check the spi_event interrupt, first
+  // with only the matching event enabled (it should follow fld) and then with no events enabled (it
+  // should be low). This leaves EVENT_ENABLE at 0.
+  //
+  // The value of fld must not change while the task is running.
+  task check_event(uvm_reg_field fld, bit state_value);
+    bit [TL_DW-1:0] spi_event_mask = 1 << ral.intr_state.spi_event.get_lsb_pos();
+    uvm_reg_field   enable_fld;
+    bit             intr_value;
+
     if (fld == ral.status.active) begin
-      enable_fld = ral.event_enable.get_field_by_name("idle");
-    end
-    else begin
-      enable_fld = ral.event_enable.get_field_by_name(fld.get_name);
-    end
-    csr_rd_check(.ptr(fld), .compare_value(state_value));
-    if ((enable_fld != null) && enable_fld.get()) begin
-      bit enable = `gmv(enable_fld);
-      check_interrupts(1 << intr_state.spi_event, intr_value & enable);
+      // The event for STATUS.ACTIVE is IDLE, which happens when ACTIVE is low.
+      enable_fld = ral.event_enable.idle;
+      intr_value = !state_value;
     end else begin
-      check_interrupts(1 << intr_state.spi_event, 0);
+      enable_fld = ral.event_enable.get_field_by_name(fld.get_name());
+      intr_value = state_value;
     end
+
+    csr_rd_check(.ptr(fld), .compare_value(state_value));
+
+    // The interrupt pin is registered, so wait a cycle after each write before checking it.
+    csr_wr(.ptr(ral.event_enable), .value(1 << enable_fld.get_lsb_pos()));
+    cfg.clk_rst_vif.wait_clks(1);
+    check_interrupts(spi_event_mask, intr_value);
+
+    csr_wr(.ptr(ral.event_enable), .value(0));
+    cfg.clk_rst_vif.wait_clks(1);
+    check_interrupts(spi_event_mask, 0);
   endtask
 
   task check_error(uvm_reg_field fld, bit value);
-    spi_host_intr_state_t intr_state;
+    bit [TL_DW-1:0] error_mask = 1 << ral.intr_state.error.get_lsb_pos();
     uvm_reg_field enable_fld = ral.error_enable.get_field_by_name(fld.get_name);
     csr_rd_check(.ptr(fld), .compare_value(value));
-      if ((enable_fld != null) && enable_fld.get()) begin
-        bit enable = `gmv(enable_fld);
-        `DV_CHECK(ral.intr_enable.predict(.value(intr_enable.error), .kind(UVM_PREDICT_DIRECT)))
-        check_interrupts(1 << intr_state.error, value & enable);
-      end else begin
-        check_interrupts(1 << intr_state.error, 0);
-      end
+    if ((enable_fld != null) && enable_fld.get()) begin
+      bit enable = `gmv(enable_fld);
+      check_interrupts(error_mask, value & enable);
+    end else begin
+      check_interrupts(error_mask, 0);
+    end
   endtask
 endclass : spi_host_tx_rx_vseq
