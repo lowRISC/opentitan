@@ -58,7 +58,12 @@ typedef struct otcrypto_hmac_context {
  * SHA-512: 64 bytes
  *
  * The caller should also set the `len` field of `tag` to the equivalent number
- * of 32-bit words (e.g. 8 for SHA-256).
+ * of 32-bit words (e.g. 8 for SHA-256). A smaller `len` of at least 2 words
+ * gives a truncated tag.
+ *
+ * Create `tag` with `OTCRYPTO_MAKE_BUF` from `integrity.h`. If the buffer
+ * integrity checks are enabled, a wrong checksum of `tag` causes a trap before
+ * the first write to `tag`. An unsupported `len` is reported first.
  *
  * @param key Pointer to the blinded key struct with key shares.
  * @param input_message Input message to be hashed.
