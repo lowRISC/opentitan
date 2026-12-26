@@ -82,18 +82,4 @@ class lc_ctrl_common_vseq extends lc_ctrl_base_vseq;
     end
 
   endtask : check_sec_cm_fi_resp
-
-  bit skip_check_tl_intg_error;
-  virtual task sec_cm_inject_fault(sec_cm_base_if_proxy if_proxy);
-    super.sec_cm_inject_fault(if_proxy);
-    // The JTAG TAP does not support bus integrity.
-    if (!uvm_re_match("*u_reg_tap*", if_proxy.path)) skip_check_tl_intg_error = 1;
-    else                                             skip_check_tl_intg_error = 0;
-  endtask : sec_cm_inject_fault
-
-  virtual task check_tl_intg_error_response();
-    if (!skip_check_tl_intg_error) begin
-      super.check_tl_intg_error_response();
-    end
-  endtask : check_tl_intg_error_response
 endclass
