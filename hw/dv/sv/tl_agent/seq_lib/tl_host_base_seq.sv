@@ -49,6 +49,14 @@ class tl_host_base_seq #(type REQ_T = tl_seq_item) extends dv_base_seq #(
 
   `uvm_object_new
 
+  // The RAL map clones this sequence per access and clone() drops m_priority,
+  // so carry the priority set by tl_reg_adapter across to the clone.
+  virtual function void do_copy(uvm_object rhs);
+    tl_host_base_seq #(REQ_T) rhs_seq;
+    super.do_copy(rhs);
+    if ($cast(rhs_seq, rhs)) set_priority(rhs_seq.get_priority());
+  endfunction
+
   virtual function void get_cfg(uvm_sequence_item item);
     if (p_sequencer != null) begin
       cfg = p_sequencer.cfg;
