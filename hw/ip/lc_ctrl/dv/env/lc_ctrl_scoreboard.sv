@@ -58,7 +58,19 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
       check_lc_output();
       process_otp_prog_rsp();
       if (cfg.jtag_riscv_map != null) process_jtag_riscv();
+      process_backdoor_err_inj();
     join_none
+  endtask
+
+  // The alert limit starts when the error is injected, not at the end of initialisation
+  virtual task process_backdoor_err_inj();
+    forever begin
+      @(cfg.backdoor_err_inj_ev);
+      if (cfg.get_en_scb_model()) begin
+        set_exp_alert(.alert_name("fatal_state_error"), .is_fatal(1),
+                      .max_delay(cfg.alert_max_delay));
+      end
+    end
   endtask
 
   virtual task check_lc_output();
@@ -114,9 +126,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
       join_none
 
       if (cfg.err_inj.state_err || cfg.err_inj.count_err ||
-          cfg.err_inj.state_backdoor_err || cfg.err_inj.count_backdoor_err ||
           cfg.err_inj.count_illegal_err || cfg.err_inj.state_illegal_err ||
-          cfg.err_inj.lc_fsm_backdoor_err || cfg.err_inj.kmac_fsm_backdoor_err ||
           cfg.err_inj.clk_byp_rsp_mubi_err || cfg.err_inj.otp_secrets_valid_mubi_err
           ) begin // State/count error expected
         set_exp_alert(.alert_name("fatal_state_error"), .is_fatal(1),
@@ -415,8 +425,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
         exp.lc_escalate_en_o = lc_ctrl_pkg::On;
       end
 
-      // when lc successfully req a transition, all outputs are turned off.
-      if (ral.status.transition_successful.get()) begin
+      // A state error moves lc_ctrl to INVALID, which turns lc_escalate_en_o on.
+      if (ral.status.state_error.get()) exp.lc_escalate_en_o = lc_ctrl_pkg::On;
+
+      // After a successful transition or a state error, all other outputs are turned off.
+      if (ral.status.transition_successful.get() || ral.status.state_error.get()) begin
         fork
           begin
             // Wait for escalate to be recognise
