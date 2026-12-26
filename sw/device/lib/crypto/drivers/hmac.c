@@ -251,6 +251,44 @@ OT_USED static void hmac_wipe_guard(uint32_t *dummy) {
   (void)clear();
 }
 
+static_assert(sizeof(hmac_key_t) % sizeof(uint32_t) == 0,
+              "Size of `hmac_key_t` must be a multiple of the word size");
+static_assert(sizeof(hmac_ctx_t) % sizeof(uint32_t) == 0,
+              "Size of `hmac_ctx_t` must be a multiple of the word size");
+
+/**
+ * HMAC key cleanup guard.
+ */
+OT_USED static void hmac_key_shred(hmac_key_t *key) {
+  hardened_memshred((uint32_t *)key, sizeof(*key) / sizeof(uint32_t));
+}
+
+/**
+ * HMAC context cleanup guard.
+ *
+ * `hmac_final` wipes the context on success, which leaves `cfg_reg` at zero.
+ * The guard then has nothing left to do.
+ */
+OT_USED static void hmac_ctx_shred(hmac_ctx_t *ctx) {
+  if (launder32(ctx->cfg_reg) != 0) {
+    hardened_memshred((uint32_t *)ctx, sizeof(*ctx) / sizeof(uint32_t));
+  }
+}
+
+/**
+ * Padded key block cleanup guard.
+ */
+OT_USED static void key_pad_shred(uint32_t (*key_pad)[kHmacMaxBlockWords]) {
+  hardened_memshred(*key_pad, kHmacMaxBlockWords);
+}
+
+/**
+ * Inner digest cleanup guard.
+ */
+OT_USED static void digest_shred(uint32_t (*digest)[kHmacMaxDigestWords]) {
+  hardened_memshred(*digest, kHmacMaxDigestWords);
+}
+
 /**
  * Write given key to HMAC HWIP.
  *
@@ -561,8 +599,10 @@ static status_t hmac_redundant_core(const hmac_key_t *key,
                                     uint32_t opad_mask,
                                     void (*init_fn)(hmac_ctx_t *)) {
   size_t block_bytes = block_words * sizeof(uint32_t);
-  uint32_t o_key_pad[kHmacMaxBlockWords];
-  uint32_t i_key_pad[kHmacMaxBlockWords];
+  uint32_t o_key_pad[kHmacMaxBlockWords]
+      __attribute__((cleanup(key_pad_shred)));
+  uint32_t i_key_pad[kHmacMaxBlockWords]
+      __attribute__((cleanup(key_pad_shred)));
   memset(o_key_pad, 0, block_bytes);
   memset(i_key_pad, 0, block_bytes);
 
@@ -575,7 +615,7 @@ static status_t hmac_redundant_core(const hmac_key_t *key,
   HARDENED_TRY(hardened_xor(key->key_block, ipad, block_words, i_key_pad));
 
   // h_i_key_pad_msg = H(i_key_pad || m).
-  hmac_ctx_t ctx;
+  hmac_ctx_t ctx __attribute__((cleanup(hmac_ctx_shred)));
   init_fn(&ctx);
 
   otcrypto_const_byte_buf_t i_key_pad_buf = OTCRYPTO_MAKE_BUF(
@@ -583,7 +623,8 @@ static status_t hmac_redundant_core(const hmac_key_t *key,
   HARDENED_TRY(hmac_update(&ctx, &i_key_pad_buf));
   HARDENED_TRY(hmac_update(&ctx, msg));
 
-  uint32_t h_i_key_pad_msg[kHmacMaxDigestWords];
+  uint32_t h_i_key_pad_msg[kHmacMaxDigestWords]
+      __attribute__((cleanup(digest_shred)));
   memset(h_i_key_pad_msg, 0, sizeof(h_i_key_pad_msg));
   otcrypto_word32_buf_t inner_digest =
       OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, h_i_key_pad_msg, digest_words);
@@ -602,9 +643,6 @@ static status_t hmac_redundant_core(const hmac_key_t *key,
   HARDENED_TRY(hmac_update(&ctx, &h_i_key_pad_msg_buf));
 
   HARDENED_TRY(hmac_final(&ctx, tag));
-  hardened_memshred(o_key_pad, kHmacMaxBlockWords);
-  hardened_memshred(i_key_pad, kHmacMaxBlockWords);
-  hardened_memshred(h_i_key_pad_msg, kHmacMaxDigestWords);
   return OTCRYPTO_OK;
 }
 
@@ -625,7 +663,8 @@ static status_t hmac_init_redundant_core(const hmac_key_t *key, hmac_ctx_t *ctx,
   ctx->checksum = hmac_ctx_integrity_checksum(ctx);
   // Compute i_key_pad = key XOR ipad and absorb it so subsequent hmac_update
   // calls receive only message bytes.
-  uint32_t i_key_pad[kHmacMaxBlockWords];
+  uint32_t i_key_pad[kHmacMaxBlockWords]
+      __attribute__((cleanup(key_pad_shred)));
   uint32_t ipad[kHmacMaxBlockWords];
   memset(i_key_pad, 0, block_words * sizeof(uint32_t));
   memset(ipad, 0x36, block_words * sizeof(uint32_t));
@@ -634,7 +673,6 @@ static status_t hmac_init_redundant_core(const hmac_key_t *key, hmac_ctx_t *ctx,
       OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, (const uint8_t *)i_key_pad,
                         block_words * sizeof(uint32_t));
   HARDENED_TRY(hmac_update(ctx, &i_key_pad_buf));
-  hardened_memshred(i_key_pad, kHmacMaxBlockWords);
   return OTCRYPTO_OK;
 }
 
@@ -675,7 +713,7 @@ static status_t hmac_final_redundant_core(
   HARDENED_TRY(check_ctx_lengths(ctx));
   size_t block_bytes = block_words * sizeof(uint32_t);
   // Save key before hmac_final wipes the context.
-  hmac_key_t saved_key;
+  hmac_key_t saved_key __attribute__((cleanup(hmac_key_shred)));
   saved_key.key_len = ctx->key.key_len;
   saved_key.checksum = ctx->key.checksum;
   hardened_memcpy(saved_key.key_block, ctx->key.key_block, ctx->key.key_len);
@@ -683,13 +721,15 @@ static status_t hmac_final_redundant_core(
       hardened_memeq(saved_key.key_block, ctx->key.key_block, ctx->key.key_len),
       kHardenedBoolTrue);
   // Finalize inner hash: H(i_key_pad || msg).
-  uint32_t inner_digest_data[kHmacMaxDigestWords];
+  uint32_t inner_digest_data[kHmacMaxDigestWords]
+      __attribute__((cleanup(digest_shred)));
   memset(inner_digest_data, 0, sizeof(inner_digest_data));
   otcrypto_word32_buf_t inner_digest =
       OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, inner_digest_data, digest_words);
   HARDENED_TRY(hmac_final(ctx, &inner_digest));
   // Compute o_key_pad = key XOR opad and run the outer hash.
-  uint32_t o_key_pad[kHmacMaxBlockWords];
+  uint32_t o_key_pad[kHmacMaxBlockWords]
+      __attribute__((cleanup(key_pad_shred)));
   uint32_t opad[kHmacMaxBlockWords];
   memset(o_key_pad, 0, block_bytes);
   memset(opad, opad_mask & 0xFF, block_bytes);
@@ -703,9 +743,6 @@ static status_t hmac_final_redundant_core(
       digest_words * sizeof(uint32_t));
   HARDENED_TRY(hmac_update(ctx, &inner_buf));
   HARDENED_TRY(hmac_final(ctx, tag));
-  hardened_memshred(saved_key.key_block, kHmacMaxBlockWords);
-  hardened_memshred(o_key_pad, kHmacMaxBlockWords);
-  hardened_memshred(inner_digest_data, kHmacMaxDigestWords);
   return OTCRYPTO_OK;
 }
 
@@ -737,7 +774,8 @@ status_t hmac_hmac_sha256(const hmac_key_t *key,
                           otcrypto_word32_buf_t *tag) {
   // Always configure the key length as the underlying message block size.
   uint32_t cfg = cfg_get(/*hmac_en=*/true, kDigestLengthSha256, kKeyLength512);
-  return oneshot(cfg, key, msg, kHmacSha256DigestWords, tag->data);
+  HARDENED_CHECK_LE(tag->len, kHmacSha256DigestWords);
+  return oneshot(cfg, key, msg, tag->len, tag->data);
 }
 
 status_t hmac_hmac_sha256_redundant(const hmac_key_t *key,
@@ -753,7 +791,8 @@ status_t hmac_hmac_sha384(const hmac_key_t *key,
                           otcrypto_word32_buf_t *tag) {
   // Always configure the key length as the underlying message block size.
   uint32_t cfg = cfg_get(/*hmac_en=*/true, kDigestLengthSha384, kKeyLength1024);
-  return oneshot(cfg, key, msg, kHmacSha384DigestWords, tag->data);
+  HARDENED_CHECK_LE(tag->len, kHmacSha384DigestWords);
+  return oneshot(cfg, key, msg, tag->len, tag->data);
 }
 
 status_t hmac_hmac_sha384_redundant(const hmac_key_t *key,
@@ -769,7 +808,8 @@ status_t hmac_hmac_sha512(const hmac_key_t *key,
                           otcrypto_word32_buf_t *tag) {
   // Always configure the key length as the underlying message block size.
   uint32_t cfg = cfg_get(/*hmac_en=*/true, kDigestLengthSha512, kKeyLength1024);
-  return oneshot(cfg, key, msg, kHmacSha512DigestWords, tag->data);
+  HARDENED_CHECK_LE(tag->len, kHmacSha512DigestWords);
+  return oneshot(cfg, key, msg, tag->len, tag->data);
 }
 
 status_t hmac_hmac_sha512_redundant(const hmac_key_t *key,

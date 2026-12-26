@@ -21,6 +21,9 @@
 
 /**
  * HMAC FIFO flush cleanup guard.
+ *
+ * Declare it after at least one buffer with a shred guard. Guards run in
+ * reverse order, so on an error the last cleanup is a shred, not the flush.
  */
 OT_USED static void hmac_fifo_flush_guard(uint32_t *dummy) {
   (void)dummy;
@@ -55,12 +58,61 @@ static_assert(
     kOtcryptoSha2CtxStructWords == sizeof(hmac_ctx_t) / sizeof(uint32_t),
     "`kOtcryptoSha2CtxStructWords` must equal `sizeof(hmac_ctx_t)` in words.");
 
+/**
+ * HMAC key cleanup guard.
+ *
+ * The key and context guards are inlined, so that each core calls
+ * `hardened_memshred()` itself.
+ */
+static OT_ALWAYS_INLINE void hmac_key_shred(hmac_key_t *key) {
+  hardened_memshred((uint32_t *)key, sizeof(*key) / sizeof(uint32_t));
+}
+
+/**
+ * Internal HMAC context cleanup guard.
+ */
+static OT_ALWAYS_INLINE void hmac_ctx_shred(hmac_ctx_t *ctx) {
+  hardened_memshred((uint32_t *)ctx, sizeof(*ctx) / sizeof(uint32_t));
+}
+
+/**
+ * Cleanup guard for a pointer to a context that still has to be wiped.
+ *
+ * The pointer is NULL if there is nothing to wipe.
+ */
+static OT_ALWAYS_INLINE void hmac_ctx_ptr_shred(hmac_ctx_t **ctx) {
+  if (launderw((uintptr_t)*ctx) != 0) {
+    hmac_ctx_shred(*ctx);
+  }
+}
+
+/**
+ * Cleanup guard for a context that `hmac_hmac_sha*_init` has set up.
+ *
+ * Only the key and the checksum depend on the key. The other fields hold zeros
+ * and public settings.
+ */
+static OT_ALWAYS_INLINE void hmac_ctx_init_shred(hmac_ctx_t *ctx) {
+  hmac_key_shred(&ctx->key);
+  hardened_memshred(&ctx->checksum, 1);
+}
+
+/**
+ * Tag buffer cleanup guard.
+ */
+OT_USED static void tag_shred(otcrypto_word32_buf_t *tag) {
+  hardened_memshred(tag->data, tag->len);
+}
+
 enum {
   // Slot 0: security level (bits [15:0]) and hardened short-key flag
   // (`hardened_byte_bool_t` in bits [23:16]).
   kCtxSecurityLevelOffset = 0,
   // Slot 1: primary hmac_ctx_t.
   kCtxPrimaryOffset = 1,
+  // Message block in slot 1.
+  kCtxPrimaryBlockOffset =
+      1 + offsetof(hmac_ctx_t, partial_block) / sizeof(uint32_t),
   // Slot 2: redundant hmac_ctx_t (Medium/High only).
   kCtxRedundantOffset = 1 + kOtcryptoSha2CtxStructWords,
 };
@@ -108,32 +160,24 @@ static inline hardened_byte_bool_t hmac_ctx_is_short_key(
 }
 
 /**
- * Compute the key block (see FIPS 198-1, Section 4, Steps 1-3) together with
- * its checksum.
+ * Unmask the key and compute the key block and its checksum.
  *
- * Adds padding and in some cases pre-hashes the HMAC key to get a value the
- * length of the underlying message block size. This length is then set in
- * the key_len field of hmac_key_t.
- *
- * The caller must ensure that at least `key_block_wordlen` 32-bit words of
- * space is allocated at the destination `key_block` buffer.
+ * See `hmac_key_construct`. The caller must shred `unmasked_key`, also if this
+ * function returns an error.
  *
  * @param key The blinded input key.
  * @param key_block_wordlen Block size in 32-bit words.
+ * @param unmasked_key_len Length of the unmasked key in 32-bit words.
+ * @param[out] unmasked_key Buffer for the unmasked key.
  * @param[out] hmac_key Destination of the HMAC key struct.
  * @return Result of the operation.
  */
-static status_t hmac_key_construct(const otcrypto_blinded_key_t *key,
-                                   size_t key_block_wordlen,
-                                   hmac_key_t *hmac_key) {
-  // HMAC HWIP does not support masking, so we need to unmask the key.
-  size_t unmasked_key_len = keyblob_share_num_words(key->config);
-  if (unmasked_key_len == 0 || unmasked_key_len > kOtcryptoWrappedKeyMaxWords ||
-      key_block_wordlen > kHmacMaxBlockWords) {
-    return OTCRYPTO_BAD_ARGS;
-  }
-  uint32_t unmasked_key[kOtcryptoWrappedKeyMaxWords];
-
+OT_WARN_UNUSED_RESULT
+static status_t hmac_key_block_compute(const otcrypto_blinded_key_t *key,
+                                       size_t key_block_wordlen,
+                                       size_t unmasked_key_len,
+                                       uint32_t *unmasked_key,
+                                       hmac_key_t *hmac_key) {
   otcrypto_const_byte_buf_t unmasked_key_buf =
       OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t,
                         (unsigned char *)unmasked_key, key->config.key_length);
@@ -218,8 +262,42 @@ static status_t hmac_key_construct(const otcrypto_blinded_key_t *key,
   // Create the checksum of the key and store it in the key structure.
   hmac_key->checksum = hmac_key_integrity_checksum(hmac_key);
 
-  hardened_memshred(unmasked_key, unmasked_key_len);
   return OTCRYPTO_OK;
+}
+
+/**
+ * Compute the key block (see FIPS 198-1, Section 4, Steps 1-3) together with
+ * its checksum.
+ *
+ * Adds padding and in some cases pre-hashes the HMAC key to get a value the
+ * length of the underlying message block size. This length is then set in
+ * the key_len field of hmac_key_t.
+ *
+ * The caller must ensure that at least `key_block_wordlen` 32-bit words of
+ * space is allocated at the destination `key_block` buffer.
+ *
+ * @param key The blinded input key.
+ * @param key_block_wordlen Block size in 32-bit words.
+ * @param[out] hmac_key Destination of the HMAC key struct.
+ * @return Result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+static status_t hmac_key_construct(const otcrypto_blinded_key_t *key,
+                                   size_t key_block_wordlen,
+                                   hmac_key_t *hmac_key) {
+  // HMAC HWIP does not support masking, so we need to unmask the key.
+  size_t unmasked_key_len = keyblob_share_num_words(key->config);
+  if (unmasked_key_len == 0 || unmasked_key_len > kOtcryptoWrappedKeyMaxWords ||
+      key_block_wordlen > kHmacMaxBlockWords) {
+    return OTCRYPTO_BAD_ARGS;
+  }
+  uint32_t unmasked_key[kOtcryptoWrappedKeyMaxWords];
+
+  status_t status = hmac_key_block_compute(
+      key, key_block_wordlen, unmasked_key_len, unmasked_key, hmac_key);
+  // Shred the unmasked key before the caller checks the status.
+  hardened_memshred(unmasked_key, unmasked_key_len);
+  return status;
 }
 
 /**
@@ -263,25 +341,22 @@ static status_t check_key(const otcrypto_blinded_key_t *key) {
   return OTCRYPTO_OK;
 }
 
-OT_WARN_UNUSED_RESULT
-otcrypto_status_t otcrypto_hmac(const otcrypto_blinded_key_t *key,
-                                const otcrypto_const_byte_buf_t *input_message,
-                                otcrypto_word32_buf_t *tag) {
-  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_HMAC);
-  // Check the key for locked state, null pointers, or invalid configurations.
-  HARDENED_TRY(check_key(key));
-#ifndef OTCRYPTO_DISABLE_NULL_CHECKS
-  // Check for null pointers.
-  if (tag == NULL || tag->data == NULL || input_message == NULL ||
-      (input_message->data == NULL && input_message->len != 0)) {
-    return OTCRYPTO_BAD_ARGS;
-  }
-#endif
-
-  if (key->config.key_length < 14) {
-    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
-  }
-
+/**
+ * Compute the HMAC tag.
+ *
+ * Holds all secret stack buffers and is not inlined, so that they are shredded
+ * before the caller checks the status.
+ *
+ * @param key The blinded input key.
+ * @param input_message Input message.
+ * @param[out] tag Output authentication tag.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hmac_oneshot_core(
+    const otcrypto_blinded_key_t *key,
+    const otcrypto_const_byte_buf_t *input_message,
+    otcrypto_word32_buf_t *tag) {
+  hmac_key_t hmac_key __attribute__((cleanup(hmac_key_shred)));
   uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_fifo_flush_guard))) = 1;
   barrier32(hw_cleanup_guard);
 
@@ -335,102 +410,103 @@ otcrypto_status_t otcrypto_hmac(const otcrypto_blinded_key_t *key,
   // Preload the tag with randomness.
   hardened_memshred(tag->data, tag->len);
 
-  uint32_t full_tag_data[kHmacMaxDigestWords];
-  otcrypto_word32_buf_t full_tag =
-      OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, full_tag_data, digest_words);
-
-  hmac_key_t hmac_key;
   HARDENED_TRY(hmac_key_construct(key, block_words, &hmac_key));
 
   if (launder32(key->config.security_level) == kOtcryptoKeySecurityLevelLow) {
     // No protection against FI.
     HARDENED_CHECK_EQ(key->config.security_level, kOtcryptoKeySecurityLevelLow);
-    HARDENED_TRY(cl_fn(&hmac_key, input_message, &full_tag));
-    HARDENED_TRY(hardened_memcpy(tag->data, full_tag_data, tag->len));
-    hardened_memshred((uint32_t *)&hmac_key,
-                      sizeof(hmac_key) / sizeof(uint32_t));
-    return otcrypto_eval_exit(OTCRYPTO_OK);
-  } else if (launder32(key->config.security_level) ==
-             kOtcryptoKeySecurityLevelMedium) {
-    // Call the HMAC core twice and compare both tags. This serves as a FI
-    // countermeasure.
-    // First HMAC computation using the HMAC core.
-    HARDENED_CHECK_EQ(key->config.security_level,
-                      kOtcryptoKeySecurityLevelMedium);
-    HARDENED_TRY(cl_fn(&hmac_key, input_message, &full_tag));
-    // Second HMAC computation using the HMAC core.
-    uint32_t tag_redundant_data[kHmacMaxDigestWords];
-    otcrypto_word32_buf_t tag_redundant = OTCRYPTO_MAKE_BUF(
-        otcrypto_word32_buf_t, tag_redundant_data, digest_words);
-    hmac_key_t hmac_key_redundant;
-    HARDENED_TRY(hmac_key_construct(key, block_words, &hmac_key_redundant));
-    HARDENED_TRY(cl_fn(&hmac_key_redundant, input_message, &tag_redundant));
-    // Comparison of both tags.
-    HARDENED_CHECK_EQ(
-        hardened_memeq(full_tag_data, tag_redundant_data, digest_words),
-        kHardenedBoolTrue);
-    HARDENED_TRY(hardened_memcpy(tag->data, full_tag_data, tag->len));
-    HARDENED_CHECK_EQ(hardened_memeq(tag->data, tag_redundant_data, tag->len),
-                      kHardenedBoolTrue);
-    hardened_memshred((uint32_t *)&hmac_key,
-                      sizeof(hmac_key) / sizeof(uint32_t));
-    hardened_memshred((uint32_t *)&hmac_key_redundant,
-                      sizeof(hmac_key_redundant) / sizeof(uint32_t));
-    return otcrypto_eval_exit(OTCRYPTO_OK);
-  } else {
-    // Perform two HMAC operations. The first call uses the HMAC core. The
-    // second use uses a HMAC implementation that does not use the HMAC
-    // core. This serves as a FI countermeasure.
-    HARDENED_CHECK_EQ(launder32(key->config.security_level),
-                      kOtcryptoKeySecurityLevelHigh);
-    // First HMAC computation using the HMAC core.
-    HARDENED_TRY(cl_fn(&hmac_key, input_message, &full_tag));
-    // Second HMAC computation without using the HMAC core.
-    uint32_t tag_redundant_data[kHmacMaxDigestWords];
-    otcrypto_word32_buf_t tag_redundant = OTCRYPTO_MAKE_BUF(
-        otcrypto_word32_buf_t, tag_redundant_data, digest_words);
-    hmac_key_t hmac_key_redundant;
-    HARDENED_TRY(hmac_key_construct(key, block_words, &hmac_key_redundant));
-    HARDENED_TRY(
-        redundant_fn(&hmac_key_redundant, input_message, &tag_redundant));
-    // Comparison of both tags.
-    HARDENED_CHECK_EQ(
-        hardened_memeq(full_tag_data, tag_redundant_data, digest_words),
-        kHardenedBoolTrue);
-    HARDENED_TRY(hardened_memcpy(tag->data, full_tag_data, tag->len));
-    HARDENED_CHECK_EQ(hardened_memeq(tag->data, tag_redundant_data, tag->len),
-                      kHardenedBoolTrue);
-    hardened_memshred((uint32_t *)&hmac_key,
-                      sizeof(hmac_key) / sizeof(uint32_t));
-    hardened_memshred((uint32_t *)&hmac_key_redundant,
-                      sizeof(hmac_key_redundant) / sizeof(uint32_t));
-    return otcrypto_eval_exit(OTCRYPTO_OK);
+    HARDENED_TRY(cl_fn(&hmac_key, input_message, tag));
+    return OTCRYPTO_OK;
   }
 
-  // Should be unreachable.
-  HARDENED_TRAP();
-  return otcrypto_eval_exit(OTCRYPTO_FATAL_ERR);
+  // Check the security level before the first computation.
+  if (launder32(key->config.security_level) ==
+      kOtcryptoKeySecurityLevelMedium) {
+    HARDENED_CHECK_EQ(key->config.security_level,
+                      kOtcryptoKeySecurityLevelMedium);
+  } else {
+    HARDENED_CHECK_EQ(launder32(key->config.security_level),
+                      kOtcryptoKeySecurityLevelHigh);
+  }
+
+  // Compute the tag twice and compare both tags. This serves as a FI
+  // countermeasure.
+  uint32_t full_tag_data[kHmacMaxDigestWords];
+  otcrypto_word32_buf_t full_tag __attribute__((cleanup(tag_shred))) =
+      OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, full_tag_data, digest_words);
+  uint32_t tag_redundant_data[kHmacMaxDigestWords];
+  otcrypto_word32_buf_t tag_redundant __attribute__((cleanup(tag_shred))) =
+      OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_redundant_data,
+                        digest_words);
+
+  // First HMAC computation using the HMAC core.
+  HARDENED_TRY(cl_fn(&hmac_key, input_message, &full_tag));
+
+  // Construct the key again for the second computation. It uses the same
+  // buffer, so that there is only one copy to wipe. Corrupt the first key, so
+  // that a fault which skips the construction cannot reuse it.
+  hmac_key.key_block[0] = ~hmac_key.key_block[0];
+  HARDENED_TRY(hmac_key_construct(key, block_words, &hmac_key));
+  if (launder32(key->config.security_level) ==
+      kOtcryptoKeySecurityLevelMedium) {
+    // Second HMAC computation using the HMAC core.
+    HARDENED_CHECK_EQ(key->config.security_level,
+                      kOtcryptoKeySecurityLevelMedium);
+    HARDENED_TRY(cl_fn(&hmac_key, input_message, &tag_redundant));
+  } else {
+    // Second HMAC computation without using the HMAC core.
+    HARDENED_CHECK_EQ(launder32(key->config.security_level),
+                      kOtcryptoKeySecurityLevelHigh);
+    HARDENED_TRY(redundant_fn(&hmac_key, input_message, &tag_redundant));
+  }
+
+  // Comparison of both tags.
+  HARDENED_CHECK_EQ(
+      hardened_memeq(full_tag_data, tag_redundant_data, digest_words),
+      kHardenedBoolTrue);
+  HARDENED_TRY(hardened_memcpy(tag->data, full_tag_data, tag->len));
+  HARDENED_CHECK_EQ(hardened_memeq(tag->data, tag_redundant_data, tag->len),
+                    kHardenedBoolTrue);
+  return OTCRYPTO_OK;
 }
 
-otcrypto_status_t otcrypto_hmac_init(otcrypto_hmac_context_t *ctx,
-                                     const otcrypto_blinded_key_t *key) {
-  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_HMAC_INIT);
+OT_WARN_UNUSED_RESULT
+otcrypto_status_t otcrypto_hmac(const otcrypto_blinded_key_t *key,
+                                const otcrypto_const_byte_buf_t *input_message,
+                                otcrypto_word32_buf_t *tag) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_HMAC);
   // Check the key for locked state, null pointers, or invalid configurations.
   HARDENED_TRY(check_key(key));
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
-  if (ctx == NULL) {
+  // Check for null pointers.
+  if (tag == NULL || tag->data == NULL || input_message == NULL ||
+      (input_message->data == NULL && input_message->len != 0)) {
     return OTCRYPTO_BAD_ARGS;
   }
 #endif
 
-  hardened_byte_bool_t short_key = kHardenedByteBoolFalse;
-  if (launder32(key->config.key_length) < 14) {
-    // COVERAGE (MISSING) Short keys (< 14 bytes) in streaming HMAC init are
-    // not covered.
+  if (key->config.key_length < 14) {
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
-    short_key = kHardenedByteBoolTrue;
   }
 
+  HARDENED_TRY(hmac_oneshot_core(key, input_message, tag));
+  return otcrypto_eval_exit(OTCRYPTO_OK);
+}
+
+/**
+ * Set up an HMAC context. Uses both slots above the low security level.
+ *
+ * Not inlined, see `hmac_oneshot_core`.
+ *
+ * @param[out] ctx Generic HMAC context.
+ * @param key The blinded input key.
+ * @param short_key Whether the key length is shorter than 14 bytes.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hmac_init_core(
+    otcrypto_hmac_context_t *ctx, const otcrypto_blinded_key_t *key,
+    hardened_byte_bool_t short_key) {
+  hmac_ctx_t primary_ctx __attribute__((cleanup(hmac_ctx_init_shred))) = {0};
   uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_fifo_flush_guard))) = 1;
   barrier32(hw_cleanup_guard);
 
@@ -438,9 +514,10 @@ otcrypto_status_t otcrypto_hmac_init(otcrypto_hmac_context_t *ctx,
                             ? kTestHmacSha256Bit
                             : kTestHmacSha512Bit);
 
-  hmac_ctx_t primary_ctx = {0};
   hmac_ctx_t redundant_ctx = {0};
-  hmac_key_t hmac_key = {0};
+  hmac_ctx_t *redundant_wipe __attribute__((cleanup(hmac_ctx_ptr_shred))) =
+      NULL;
+  hmac_key_t hmac_key __attribute__((cleanup(hmac_key_shred))) = {0};
   otcrypto_hmac_key_mode_t key_mode_used = launder32(0);
 
   void (*init_fn)(const hmac_key_t *, hmac_ctx_t *) = NULL;
@@ -484,10 +561,12 @@ otcrypto_status_t otcrypto_hmac_init(otcrypto_hmac_context_t *ctx,
     // For a medium security level, call the init function a second time.
     HARDENED_CHECK_EQ(launder32(key->config.security_level),
                       kOtcryptoKeySecurityLevelMedium);
+    redundant_wipe = &redundant_ctx;
     init_fn(&hmac_key, &redundant_ctx);
   } else {
     // For a high security level, the redundant init is done using a
     // different implementation approach.
+    redundant_wipe = &redundant_ctx;
     HARDENED_TRY(init_redundant_fn(&hmac_key, &redundant_ctx));
   }
 
@@ -508,11 +587,29 @@ otcrypto_status_t otcrypto_hmac_init(otcrypto_hmac_context_t *ctx,
                              sizeof(hmac_ctx_t)),
         kHardenedBoolTrue);
   }
-  hardened_memshred((uint32_t *)&hmac_key, sizeof(hmac_key) / sizeof(uint32_t));
-  hardened_memshred((uint32_t *)&primary_ctx,
-                    sizeof(primary_ctx) / sizeof(uint32_t));
-  hardened_memshred((uint32_t *)&redundant_ctx,
-                    sizeof(redundant_ctx) / sizeof(uint32_t));
+  return OTCRYPTO_OK;
+}
+
+otcrypto_status_t otcrypto_hmac_init(otcrypto_hmac_context_t *ctx,
+                                     const otcrypto_blinded_key_t *key) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_HMAC_INIT);
+  // Check the key for locked state, null pointers, or invalid configurations.
+  HARDENED_TRY(check_key(key));
+#ifndef OTCRYPTO_DISABLE_NULL_CHECKS
+  if (ctx == NULL) {
+    return OTCRYPTO_BAD_ARGS;
+  }
+#endif
+
+  hardened_byte_bool_t short_key = kHardenedByteBoolFalse;
+  if (launder32(key->config.key_length) < 14) {
+    // COVERAGE (MISSING) Short keys (< 14 bytes) in streaming HMAC init are
+    // not covered.
+    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+    short_key = kHardenedByteBoolTrue;
+  }
+
+  HARDENED_TRY(hmac_init_core(ctx, key, short_key));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 
@@ -536,6 +633,59 @@ static status_t check_lengths(const hmac_ctx_t *hmac_ctx) {
   return OTCRYPTO_OK;
 }
 
+/**
+ * Update an HMAC context. Uses both slots above the low security level.
+ *
+ * Not inlined, see `hmac_oneshot_core`.
+ *
+ * @param ctx Generic HMAC context.
+ * @param input_message Input message.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hmac_update_core(
+    otcrypto_hmac_context_t *ctx,
+    const otcrypto_const_byte_buf_t *input_message) {
+  otcrypto_key_security_level_t security_level = hmac_ctx_security_level(ctx);
+
+  hmac_ctx_t hmac_ctx __attribute__((cleanup(hmac_ctx_shred)));
+  uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_fifo_flush_guard))) = 1;
+  barrier32(hw_cleanup_guard);
+
+  HARDENED_TRY(hardened_memcpy((uint32_t *)&hmac_ctx,
+                               (const uint32_t *)&ctx->data[kCtxPrimaryOffset],
+                               sizeof(hmac_ctx_t) / sizeof(uint32_t)));
+  HARDENED_TRY(check_lengths(&hmac_ctx));
+  OTCRYPTO_HEALTH_CHECK(hmac_ctx.digest_wordlen == kHmacSha256DigestWords
+                            ? kTestHmacSha256Bit
+                            : kTestHmacSha512Bit);
+  HARDENED_TRY(hmac_update(&hmac_ctx, input_message));
+  randomized_bytecopy(&ctx->data[kCtxPrimaryOffset], &hmac_ctx,
+                      sizeof(hmac_ctx_t));
+  HARDENED_CHECK_EQ(
+      consttime_memeq_byte(&hmac_ctx, &ctx->data[kCtxPrimaryOffset],
+                           sizeof(hmac_ctx_t)),
+      kHardenedBoolTrue);
+
+  if (launder32(security_level) != kOtcryptoKeySecurityLevelLow) {
+    // Repeat the update on the redundant context.
+    hardened_memshred((uint32_t *)&hmac_ctx,
+                      sizeof(hmac_ctx) / sizeof(uint32_t));
+    HARDENED_TRY(
+        hardened_memcpy((uint32_t *)&hmac_ctx,
+                        (const uint32_t *)&ctx->data[kCtxRedundantOffset],
+                        sizeof(hmac_ctx_t) / sizeof(uint32_t)));
+    HARDENED_TRY(check_lengths(&hmac_ctx));
+    HARDENED_TRY(hmac_update(&hmac_ctx, input_message));
+    randomized_bytecopy(&ctx->data[kCtxRedundantOffset], &hmac_ctx,
+                        sizeof(hmac_ctx_t));
+    HARDENED_CHECK_EQ(
+        consttime_memeq_byte(&hmac_ctx, &ctx->data[kCtxRedundantOffset],
+                             sizeof(hmac_ctx_t)),
+        kHardenedBoolTrue);
+  }
+  return OTCRYPTO_OK;
+}
+
 otcrypto_status_t otcrypto_hmac_update(
     otcrypto_hmac_context_t *const ctx,
     const otcrypto_const_byte_buf_t *input_message) {
@@ -552,74 +702,39 @@ otcrypto_status_t otcrypto_hmac_update(
   }
 #endif
 
-  uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_fifo_flush_guard))) = 1;
-  barrier32(hw_cleanup_guard);
-
   if (launder32(hmac_ctx_is_short_key(ctx)) != kHardenedByteBoolFalse) {
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
   }
-  otcrypto_key_security_level_t security_level = hmac_ctx_security_level(ctx);
 
-  hmac_ctx_t primary_ctx;
-  HARDENED_TRY(hardened_memcpy((uint32_t *)&primary_ctx,
-                               (const uint32_t *)&ctx->data[kCtxPrimaryOffset],
-                               sizeof(hmac_ctx_t) / sizeof(uint32_t)));
-  HARDENED_TRY(check_lengths(&primary_ctx));
-  OTCRYPTO_HEALTH_CHECK(primary_ctx.digest_wordlen == kHmacSha256DigestWords
-                            ? kTestHmacSha256Bit
-                            : kTestHmacSha512Bit);
-  HARDENED_TRY(hmac_update(&primary_ctx, input_message));
-  randomized_bytecopy(&ctx->data[kCtxPrimaryOffset], &primary_ctx,
-                      sizeof(hmac_ctx_t));
-  HARDENED_CHECK_EQ(
-      consttime_memeq_byte(&primary_ctx, &ctx->data[kCtxPrimaryOffset],
-                           sizeof(hmac_ctx_t)),
-      kHardenedBoolTrue);
-  hardened_memshred((uint32_t *)&primary_ctx,
-                    sizeof(primary_ctx) / sizeof(uint32_t));
-
-  if (launder32(security_level) != kOtcryptoKeySecurityLevelLow) {
-    // Perform the update a second time and check if the same context got
-    // procuced by both instances.
-    hmac_ctx_t redundant_ctx;
-    HARDENED_TRY(
-        hardened_memcpy((uint32_t *)&redundant_ctx,
-                        (const uint32_t *)&ctx->data[kCtxRedundantOffset],
-                        sizeof(hmac_ctx_t) / sizeof(uint32_t)));
-    HARDENED_TRY(check_lengths(&redundant_ctx));
-    HARDENED_TRY(hmac_update(&redundant_ctx, input_message));
-    randomized_bytecopy(&ctx->data[kCtxRedundantOffset], &redundant_ctx,
-                        sizeof(hmac_ctx_t));
-    HARDENED_CHECK_EQ(
-        consttime_memeq_byte(&redundant_ctx, &ctx->data[kCtxRedundantOffset],
-                             sizeof(hmac_ctx_t)),
-        kHardenedBoolTrue);
-    hardened_memshred((uint32_t *)&redundant_ctx,
-                      sizeof(redundant_ctx) / sizeof(uint32_t));
-  }
-
+  HARDENED_TRY(hmac_update_core(ctx, input_message));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 
-otcrypto_status_t otcrypto_hmac_final(otcrypto_hmac_context_t *const ctx,
-                                      otcrypto_word32_buf_t *tag) {
-  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_HMAC_FINAL);
-  OTCRYPTO_LOCKED_STATE_CHECK();
-#ifndef OTCRYPTO_DISABLE_NULL_CHECKS
-  if (ctx == NULL || tag == NULL || tag->data == NULL) {
-    return OTCRYPTO_BAD_ARGS;
-  }
-#endif
+/**
+ * Finalize an HMAC context. Above the low security level, finalizes both slots
+ * and compares their tags.
+ *
+ * Not inlined, see `hmac_oneshot_core`.
+ *
+ * @param ctx Generic HMAC context.
+ * @param[out] tag Output authentication tag.
+ * @return Result of the operation.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hmac_final_core(
+    otcrypto_hmac_context_t *ctx, otcrypto_word32_buf_t *tag) {
+  otcrypto_key_security_level_t security_level = hmac_ctx_security_level(ctx);
 
+  // The driver wipes a context when it finalizes it without an error. The
+  // guards wipe it in all other cases.
+  hmac_ctx_t primary_ctx;
+  hmac_ctx_t *primary_wipe __attribute__((cleanup(hmac_ctx_ptr_shred))) =
+      &primary_ctx;
+  hmac_ctx_t redundant_ctx;
+  hmac_ctx_t *redundant_wipe __attribute__((cleanup(hmac_ctx_ptr_shred))) =
+      NULL;
   uint32_t hw_cleanup_guard __attribute__((cleanup(hmac_fifo_flush_guard))) = 1;
   barrier32(hw_cleanup_guard);
 
-  if (launder32(hmac_ctx_is_short_key(ctx)) != kHardenedByteBoolFalse) {
-    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
-  }
-  otcrypto_key_security_level_t security_level = hmac_ctx_security_level(ctx);
-
-  hmac_ctx_t primary_ctx;
   HARDENED_TRY(hardened_memcpy((uint32_t *)&primary_ctx,
                                (const uint32_t *)&ctx->data[kCtxPrimaryOffset],
                                sizeof(hmac_ctx_t) / sizeof(uint32_t)));
@@ -638,23 +753,26 @@ otcrypto_status_t otcrypto_hmac_final(otcrypto_hmac_context_t *const ctx,
   if (launder32(security_level) == kOtcryptoKeySecurityLevelLow) {
     HARDENED_CHECK_EQ(launder32(security_level), kOtcryptoKeySecurityLevelLow);
     HARDENED_TRY(hmac_final(&primary_ctx, tag));
+    primary_wipe = NULL;
     hardened_memshred(ctx->data, ARRAYSIZE(ctx->data));
-    return otcrypto_eval_exit(OTCRYPTO_OK);
+    return OTCRYPTO_OK;
   }
 
   // For medium and high security levels, finalize both instances.
   HARDENED_TRY(hmac_final(&primary_ctx, tag));
+  primary_wipe = NULL;
 
-  hmac_ctx_t redundant_ctx;
+  redundant_wipe = &redundant_ctx;
   HARDENED_TRY(
       hardened_memcpy((uint32_t *)&redundant_ctx,
                       (const uint32_t *)&ctx->data[kCtxRedundantOffset],
                       sizeof(hmac_ctx_t) / sizeof(uint32_t)));
   HARDENED_TRY(check_lengths(&redundant_ctx));
 
-  uint32_t tag_redundant_data[kHmacMaxDigestWords];
-  otcrypto_word32_buf_t tag_redundant =
-      OTCRYPTO_MAKE_BUF(otcrypto_word32_buf_t, tag_redundant_data, tag->len);
+  // The primary slot of the caller's context is no longer needed and shredded
+  // below. Its message block can hold the redundant tag.
+  otcrypto_word32_buf_t tag_redundant = OTCRYPTO_MAKE_BUF(
+      otcrypto_word32_buf_t, &ctx->data[kCtxPrimaryBlockOffset], tag->len);
 
   if (launder32(security_level) == kOtcryptoKeySecurityLevelMedium) {
     HARDENED_CHECK_EQ(launder32(security_level),
@@ -687,8 +805,28 @@ otcrypto_status_t otcrypto_hmac_final(otcrypto_hmac_context_t *const ctx,
     }
   }
 
+  redundant_wipe = NULL;
+
   HARDENED_CHECK_EQ(hardened_memeq(tag->data, tag_redundant.data, tag->len),
                     kHardenedBoolTrue);
   hardened_memshred(ctx->data, ARRAYSIZE(ctx->data));
+  return OTCRYPTO_OK;
+}
+
+otcrypto_status_t otcrypto_hmac_final(otcrypto_hmac_context_t *const ctx,
+                                      otcrypto_word32_buf_t *tag) {
+  OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_HMAC_FINAL);
+  OTCRYPTO_LOCKED_STATE_CHECK();
+#ifndef OTCRYPTO_DISABLE_NULL_CHECKS
+  if (ctx == NULL || tag == NULL || tag->data == NULL) {
+    return OTCRYPTO_BAD_ARGS;
+  }
+#endif
+
+  if (launder32(hmac_ctx_is_short_key(ctx)) != kHardenedByteBoolFalse) {
+    OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
+  }
+
+  HARDENED_TRY(hmac_final_core(ctx, tag));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
