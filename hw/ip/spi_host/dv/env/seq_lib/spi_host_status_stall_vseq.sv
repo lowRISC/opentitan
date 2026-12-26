@@ -127,8 +127,11 @@ class spi_host_status_stall_vseq extends spi_host_tx_rx_vseq;
               begin
                 while (!ready) begin
                   csr_rd(.ptr(ral.status), .value(status), .backdoor(0));
-                  if (status.rxfull || status.rxstall)
-                    read_rx_fifo();
+                  // The FIFO is full and the DUT has stalled, so there are enough commands
+                  if (status.rxstall) begin
+                    rxqd = status.rx_qd;
+                    break;
+                  end
 
                   if (status.ready)
                     ready = 1;
@@ -167,6 +170,7 @@ class spi_host_status_stall_vseq extends spi_host_tx_rx_vseq;
           end // block: iso_fork
         join
 
+        if (rxqd == SPI_HOST_RX_DEPTH) break;
       end
       // Lock fifo to this task, write any data to TXFIFO if required, write COMMAND csr starts txn.
       spi_host_atomic.get(1); begin : locked_fifo_access
