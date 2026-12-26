@@ -106,6 +106,7 @@ module otbn_start_stop_control
 
   logic spurious_urnd_ack_error;
   logic spurious_secure_wipe_req, dropped_secure_wipe_req;
+  logic urnd_reseed_req, urnd_reseed_pending_q, urnd_reseed_pending_d;
 
   // There are three ways in which the start/stop controller can be told to stop.
   // 1. secure_wipe_req_i comes from the controller (which means "I've run some instructions and
@@ -115,9 +116,9 @@ module otbn_start_stop_control
   // If running, all three can be true at once.
   //
   // An escalation signal as well as RMA requests get latched into should_lock. We'll then go
-  // through the secure wipe process (unless we weren't running any instructions in case of an
-  // escalation). We'll see the should_lock_q signal when done and go into the local locked
-  // state. If necessary, the RMA request is acknowledged upon secure wipe completion.
+  // through the secure wipe process (unless we weren't running any instructions). We'll see the
+  // should_lock_q signal when done and go into the local locked state. If necessary, the RMA request
+  // is acknowledged when entering the locked state.
 
   // SEC_CM: CONTROLLER.FSM.GLOBAL_ESC
   logic esc_request, rma_request, should_lock_d, should_lock_q, stop;
@@ -170,7 +171,7 @@ module otbn_start_stop_control
       otbn_start_stop_state_e, OtbnStartStopStateInitial)
 
   always_comb begin
-    urnd_reseed_req_o               = 1'b0;
+    urnd_reseed_req                 = 1'b0;
     urnd_advance_o                  = 1'b0;
     urnd_control_allowed            = 1'b0;
     state_d                         = state_q;
@@ -210,57 +211,45 @@ module otbn_start_stop_control
     unique case (state_q)
       OtbnStartStopStateInitial: begin
         secure_wipe_running_d = 1'b1;
-        urnd_reseed_req_o     = 1'b1;
-        if (rma_request) begin
-          // If we get an RMA request before the URND got reseeded, proceed with the initial secure
-          // wipe, as the entropy complex may not be able to provide entropy at this point.
-          state_d = OtbnStartStopSecureWipeWdrUrnd;
-          // As we don't reseed URND, there's no point in doing two rounds of wiping, so we pretend
-          // that the first round is already the second round.
-          wipe_after_urnd_refresh_d = MuBi4True;
-        end else if (urnd_reseed_ack_i) begin
-          urnd_advance_o = 1'b1;
+        urnd_reseed_req       = 1'b1;
+        // When locking, don't wait for the URND seed, as the entropy complex may not be able to
+        // provide entropy at this point.
+        if (urnd_reseed_ack_i || should_lock_d) begin
+          urnd_advance_o = urnd_reseed_ack_i;
           state_d        = OtbnStartStopSecureWipeWdrUrnd;
         end
       end
       OtbnStartStopStateHalt: begin
-        // Keep start_reset_o asserted whilst in this state. We want to keep this signal early so do
+        // Keep state_reset_o asserted whilst in this state. We want to keep this signal early so do
         // not want to factor further logic into it.
         state_reset_o = 1'b1;
 
-        if (stop && !rma_request) begin
-          state_d = OtbnStartStopStateLocked;
-        end else if (start_i || rma_request) begin
+        if (stop) begin
+          // The internal state was already wiped at the end of the last secure wipe.
+          state_d   = OtbnStartStopStateLocked;
+          rma_ack_d = rma_req_i;
+        end else if (start_i) begin
           ispr_init_o          = 1'b1;
           insn_cnt_clear_int_o = 1'b1;
-          if (rma_request) begin
-            // Do not reseed URND before secure wipe for RMA, as the entropy complex may not be able
-            // to provide entropy at this point.
-            secure_wipe_running_d = 1'b1;
-            state_d               = OtbnStartStopSecureWipeWdrUrnd;
-            // As we don't reseed URND, there's no point in doing two rounds of wiping, so we
-            // pretend that the first round is already the second round.
-            wipe_after_urnd_refresh_d = MuBi4True;
-          end else begin // start_i
-            urnd_reseed_req_o = ~SecSkipUrndReseedAtStart;
-            state_d           = OtbnStartStopStateUrndRefresh;
-          end
+          urnd_reseed_req      = ~SecSkipUrndReseedAtStart;
+          state_d              = OtbnStartStopStateUrndRefresh;
         end
       end
       OtbnStartStopStateUrndRefresh: begin
-        urnd_reseed_req_o = ~skip_reseed_q;
+        urnd_reseed_req = ~skip_reseed_q;
         if (stop) begin
           if (mubi4_test_false_strict(wipe_after_urnd_refresh_q)) begin
             // We are told to stop and don't have to wipe after the current URND refresh is ack'd,
             // so we lock immediately.
-            state_d = OtbnStartStopStateLocked;
+            state_d   = OtbnStartStopStateLocked;
+            rma_ack_d = rma_req_i;
           end else begin
             // We are told to stop but should wipe after the current URND refresh is ack'd, so we
-            // wait for the ACK and then do a secure wipe.
+            // wait for the ACK and then do a secure wipe. When locking, we don't wait for the ACK.
             allow_secure_wipe     = 1'b1;
             expect_secure_wipe    = 1'b1;
             secure_wipe_running_d = 1'b1;
-            if (urnd_reseed_ack_i) begin
+            if (urnd_reseed_ack_i || should_lock_d) begin
               state_d = OtbnStartStopSecureWipeWdrUrnd;
             end
           end
@@ -273,11 +262,11 @@ module otbn_start_stop_control
             end
           end else begin
             // We are not stopping but should wipe after the current URND refresh is ack'd, so we
-            // wait for the ACK and then do a secure wipe.
+            // wait for the ACK and then do a secure wipe. When locking, we don't wait for the ACK.
             allow_secure_wipe     = 1'b1;
             expect_secure_wipe    = 1'b1;
             secure_wipe_running_d = 1'b1;
-            if (urnd_reseed_ack_i) begin
+            if (urnd_reseed_ack_i || should_lock_d) begin
               state_d = OtbnStartStopSecureWipeWdrUrnd;
             end
           end
@@ -413,9 +402,14 @@ module otbn_start_stop_control
       end
     endcase
 
-    if (urnd_reseed_ack_i &&
-        !(state_q inside {OtbnStartStopStateInitial, OtbnStartStopStateUrndRefresh})) begin
-      // We should never receive an ACK from URND when we're not refreshing the URND. Signal an
+    // When locking, the current or next secure wipe round is the last one, so that locking never
+    // waits for a URND reseed.
+    if (should_lock_d) begin
+      wipe_after_urnd_refresh_d = MuBi4True;
+    end
+
+    if (urnd_reseed_ack_i && !urnd_reseed_pending_q) begin
+      // We should never receive an ACK from URND when we haven't requested a reseed. Signal an
       // error if we see a stray ACK and lock the FSM.
       spurious_urnd_ack_error = 1'b1;
       state_d                 = OtbnStartStopStateLocked;
@@ -424,7 +418,7 @@ module otbn_start_stop_control
     // If the MuBi signals take on invalid values, something bad is happening. Put them back to
     // a safe value (if possible) and signal an error.
     // rma_req_i is synchronized with a stability check in otbn.sv, so it is always On or Off.
-    // rma_ack_d/q is driven by rma_req_i at the end of the secure wipe.
+    // rma_ack_d/q is driven by rma_req_i when entering the locked state.
     // An invalid rma_ack_q can therefore only come from a fault.
     if (mubi4_test_invalid(escalate_en_i)) begin
       mubi_err_d = 1'b1;
@@ -500,21 +494,30 @@ module otbn_start_stop_control
   // this module rather than the controller.
   assign dropped_secure_wipe_req  = expect_secure_wipe & init_sec_wipe_done_d & ~secure_wipe_req_i;
 
+  // A reseed is pending from its request until its ACK. Keep requesting while it is pending, even if
+  // the FSM has moved on to lock.
+  assign urnd_reseed_pending_d = urnd_reseed_ack_i ? 1'b0 :                  // clear
+                                 urnd_reseed_req   ? 1'b1 :                  // set
+                                                     urnd_reseed_pending_q;  // hold
+  assign urnd_reseed_req_o = urnd_reseed_req | urnd_reseed_pending_q;
+
   // Delay the "glitch req/ack" error signal by a cycle. Otherwise, you end up with a combinatorial
   // loop through the escalation signal that our fatal_error_o causes otbn_core to pass to the
   // controller.
   assign secure_wipe_error_d = spurious_secure_wipe_req | dropped_secure_wipe_req;
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      state_error_q       <= 1'b0;
-      mubi_err_q          <= 1'b0;
-      secure_wipe_error_q <= 1'b0;
-      urnd_reseed_err_q   <= 1'b0;
+      state_error_q         <= 1'b0;
+      mubi_err_q            <= 1'b0;
+      secure_wipe_error_q   <= 1'b0;
+      urnd_reseed_err_q     <= 1'b0;
+      urnd_reseed_pending_q <= 1'b0;
     end else begin
-      state_error_q       <= state_error_d;
-      mubi_err_q          <= mubi_err_d;
-      secure_wipe_error_q <= secure_wipe_error_d;
-      urnd_reseed_err_q   <= urnd_reseed_err_d;
+      state_error_q         <= state_error_d;
+      mubi_err_q            <= mubi_err_d;
+      secure_wipe_error_q   <= secure_wipe_error_d;
+      urnd_reseed_err_q     <= urnd_reseed_err_d;
+      urnd_reseed_pending_q <= urnd_reseed_pending_d;
     end
   end
 
