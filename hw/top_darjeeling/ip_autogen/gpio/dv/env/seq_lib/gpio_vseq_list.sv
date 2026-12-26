@@ -16,3 +16,4 @@
 `include "gpio_full_random_vseq.sv"
 `include "gpio_stress_all_vseq.sv"
 `include "gpio_rand_straps_vseq.sv"
+`include "gpio_pending_req_on_rst_vseq.sv"

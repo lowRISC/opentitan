@@ -208,7 +208,18 @@ class gpio_scoreboard extends cip_base_scoreboard #(.CFG_T (gpio_env_cfg),
         // If do_read_check, is set, then check mirrored_value against item.d_data
         if (do_read_check) begin
           // Checker-2: Check if reg read data matches expected value or not
-          `DV_CHECK_EQ(csr.get_mirrored_value(), item.d_data)
+          // Compare only the bits this scoreboard predicts (same predicted mask
+          // the framework's do_read_check uses). The data_in bit (bit 8) of
+          // PER_PIN_IO_N aliases the live pin input and is never predicted here,
+          // so an unmasked compare false-fails whenever that pin is high at read
+          // time, e.g. when csr_hw_reset_seq reads the register after a random
+          // reset.
+          begin
+            dv_base_reg dv_reg;
+            `downcast(dv_reg, csr)
+            `DV_CHECK_EQ(csr.get_mirrored_value() & dv_reg.get_predicted_mask(),
+                         item.d_data & dv_reg.get_predicted_mask())
+          end
           // Checker-3: Check value of interrupt pins against predicted value
           if (csr.get_name() == "intr_state") begin
             bit [TL_DW-1:0] intr_state = (intr_state_update_queue.size() > 0) ?
