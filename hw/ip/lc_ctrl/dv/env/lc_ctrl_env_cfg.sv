@@ -71,6 +71,7 @@ class lc_ctrl_env_cfg extends cip_base_env_cfg #(
     tl_intg_alert_name = "fatal_bus_integ_error";
     sec_cm_alert_name = "fatal_state_error";
     super.initialize(inherit_ral_models);
+    tl_intg_alert_fields[ral.status.bus_integ_error] = 1;
 
     // Find parameters on config db
     if (!uvm_config_db#(lc_ctrl_parameters_cfg)::get(
