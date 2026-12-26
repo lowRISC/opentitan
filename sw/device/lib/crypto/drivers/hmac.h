@@ -133,7 +133,8 @@ status_t hmac_hash_sha512(const otcrypto_const_byte_buf_t *msg,
  *
  * @param key HMAC key.
  * @param msg Input message buffer.
- * @param[out] tag Authentication tag (`kHmacSha256DigestWords` bytes).
+ * @param[out] tag Authentication tag, truncated to `tag->len` words (1 to
+ * `kHmacSha256DigestWords`).
  * @return OK or error.
  */
 OT_WARN_UNUSED_RESULT
@@ -171,7 +172,8 @@ status_t hmac_hmac_sha256_redundant(const hmac_key_t *key,
  *
  * @param key HMAC key.
  * @param msg Input message buffer.
- * @param[out] tag Authentication tag (`kHmacSha384DigestWords` bytes).
+ * @param[out] tag Authentication tag, truncated to `tag->len` words (1 to
+ * `kHmacSha384DigestWords`).
  * @return OK or error.
  */
 OT_WARN_UNUSED_RESULT
@@ -209,7 +211,8 @@ status_t hmac_hmac_sha384_redundant(const hmac_key_t *key,
  *
  * @param key HMAC key.
  * @param msg Input message buffer.
- * @param[out] tag Authentication tag (`kHmacSha512DigestWords` bytes).
+ * @param[out] tag Authentication tag, truncated to `tag->len` words (1 to
+ * `kHmacSha512DigestWords`).
  * @return OK or error.
  */
 OT_WARN_UNUSED_RESULT
