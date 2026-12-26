@@ -425,8 +425,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
         exp.lc_escalate_en_o = lc_ctrl_pkg::On;
       end
 
-      // when lc successfully req a transition, all outputs are turned off.
-      if (ral.status.transition_successful.get()) begin
+      // A state error moves lc_ctrl to INVALID, which turns lc_escalate_en_o on.
+      if (ral.status.state_error.get()) exp.lc_escalate_en_o = lc_ctrl_pkg::On;
+
+      // After a successful transition or a state error, all other outputs are turned off.
+      if (ral.status.transition_successful.get() || ral.status.state_error.get()) begin
         fork
           begin
             // Wait for escalate to be recognise
