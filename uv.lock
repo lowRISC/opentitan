@@ -314,7 +314,7 @@ wheels = [
 
 [[package]]
 name = "dvsim"
-version = "1.52.0"
+version = "1.55.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anybadge" },
@@ -333,9 +333,9 @@ dependencies = [
     { name = "toml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/17/d0/b9a9c2bcd144b260bd26f3ee3480c9ba9720a161c344f328c29ace53d4a9/dvsim-1.52.0.tar.gz", hash = "sha256:c506778a5c6d3d95ea6878c20985e654ce9bf23edaad9611aea10dda58816f62", size = 563509, upload-time = "2026-08-25T14:56:57.554Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/18/f6/4829bd579a93975303a6c53248cfe3de62a0daa7d5486baf8b4fa7e6cc46/dvsim-1.55.0.tar.gz", hash = "sha256:933ef9ef0b65b5dc9a5b4cfff4080363869a21eba82a8fa58b33d0c4d4aaaa3e", size = 571356, upload-time = "2026-10-05T15:22:21.523Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ea/a8/227ee08643a50bdd8c28d2024e183ab33f5fba4391461b9a1243abf69532/dvsim-1.52.0-py3-none-any.whl", hash = "sha256:e9342a189c838a5b592e8e8739057d25cc84a891ab2f9fd7e07f276552a6ff65", size = 316959, upload-time = "2026-08-25T14:56:55.925Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/df/af8eaa73110e80a730cee8aac9ed3b8bb74084137c5927cf2a298aa3c543/dvsim-1.55.0-py3-none-any.whl", hash = "sha256:1353551123bfa906a1efbc2df80d75e12c777fe14e4d6f18c203bbcb33c05b2f", size = 321900, upload-time = "2026-10-05T15:22:19.638Z" },
 ]
 
 [[package]]
@@ -368,7 +368,7 @@ name = "exceptiongroup"
 version = "1.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/50/79/66800aadf48771f6b62f7eb014e352e5d06856655206165d775e675a02c9/exceptiongroup-1.3.1.tar.gz", hash = "sha256:8b412432c6055b0b7d14c310000ae93352ed6754f70fa8f7c34141f91c4e3219", size = 30371, upload-time = "2025-11-21T23:01:54.787Z" }
 wheels = [
@@ -1454,7 +1454,7 @@ dependencies = [
 requires-dist = [
     { name = "anytree", specifier = "~=2.8" },
     { name = "beautifulsoup4", specifier = "~=4.12" },
-    { name = "dvsim", specifier = "==1.52.0" },
+    { name = "dvsim", specifier = "==1.55.0" },
     { name = "flake8", specifier = "~=7.1" },
     { name = "fusesoc", specifier = "==2.4.5" },
     { name = "hjson", specifier = "==3.1.0" },
