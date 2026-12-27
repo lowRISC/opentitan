@@ -2644,7 +2644,8 @@
                   name: "FSM_STATE_ERROR",
                   desc: '''
                   The FSM of the corresponding controller has reached an invalid state, or the FSM has
-                  been moved into a terminal error state due to an escalation action via lc_escalate_en_i.
+                  been moved into a terminal error state due to an escalation action, either via
+                  lc_escalate_en_i or locally after a fatal_macro_error or fatal_check_error.
                   This error should never occur during normal operation and is not recoverable.
                   If this error is present, this is a sign that the device has fallen victim to
                   an invasive attack. This error triggers an fatal_check_error alert.
