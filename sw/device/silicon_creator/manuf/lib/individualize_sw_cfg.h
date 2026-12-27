@@ -50,6 +50,8 @@ extern const otp_kv_t kOtpKvRotCreatorAuthState[];
  * Note:
  * - The operation will fail if there are any pre-programmed words not equal
  *   to the expected test values.
+ * - The AST calibration data is not copied if all of its words are ones. An
+ *   earlier run has then copied and erased it, or it was never written.
  * - This operation will explicitly NOT provision the NVM_DATA_DEFAULT_CFG
  *   and MANUF_STATE fields in the CREATOR_SW_CFG partition. These fields must
  * be explicitly configured after all other provisioning operations are done,
