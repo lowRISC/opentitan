@@ -530,5 +530,25 @@
       tests: []
       bazel: ["//sw/device/silicon_creator/manuf/tests:manuf_sram_program_crc_test_unlocked0_functest"]
     }
+
+    {
+      name: manuf_sram_program_failure_functest
+      desc: '''Verifies that a failed SRAM program is reported to the host.
+
+            Load an SRAM program whose `test_main()` returns false, and confirm that the CRT reports
+            the failure. The test runs with both versions of the SRAM CRT.
+            '''
+      features: []
+      tags: ["fpga", "silicon"]
+      stage: V3
+      si_stage: SV3
+      otp_mutate: false
+      lc_states: ["TEST_UNLOCKED"]
+      tests: []
+      bazel: [
+        "//sw/device/silicon_creator/manuf/tests:manuf_sram_program_failure_functest",
+        "//sw/device/silicon_creator/manuf/tests:manuf_sram_program_failure_no_ast_init_functest",
+      ]
+    }
   ]
 }

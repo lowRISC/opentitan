@@ -13,7 +13,7 @@ use anyhow::{Result, bail};
 use arrayvec::ArrayVec;
 use zerocopy::IntoBytes;
 
-use bindgen::sram_program::SRAM_MAGIC_SP_EXECUTION_DONE;
+use bindgen::sram_program::{SRAM_MAGIC_SP_EXECUTION_DONE, SRAM_MAGIC_SP_EXECUTION_FAILED};
 use cert_lib::{
     CaConfig, CaKey, EndorsedCert, parse_and_endorse_x509_cert, validate_cert_chain,
     validate_cwt_dice_chain,
@@ -135,6 +135,7 @@ pub fn run_sram_ft_individualize(
     log::info!("after timeout, sp = {:x}", sp);
     match sp {
         SRAM_MAGIC_SP_EXECUTION_DONE => {}
+        SRAM_MAGIC_SP_EXECUTION_FAILED => bail!("FT individualize reported a provisioning error."),
         _ => panic!("SRAM program load/execution failed: sp = {:?}.", sp),
     }
 

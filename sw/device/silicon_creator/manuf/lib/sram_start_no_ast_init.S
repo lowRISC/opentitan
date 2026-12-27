@@ -192,8 +192,11 @@ sram_start:
   // Jump into the C program entry point.
   call test_main
 
-  // Notify the host that we are done.
+  // Notify the host that we are done by loading a magic value in sp.
   li  sp, SRAM_MAGIC_SP_EXECUTION_DONE
+  bnez a0, .L_notify_host
+  li  sp, SRAM_MAGIC_SP_EXECUTION_FAILED
+.L_notify_host:
   ebreak
 
   // Set function size to allow disassembly.

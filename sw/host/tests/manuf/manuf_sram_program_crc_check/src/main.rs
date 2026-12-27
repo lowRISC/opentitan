@@ -26,6 +26,10 @@ struct Opts {
 
     #[command(flatten)]
     sram_program: SramProgramParams,
+
+    /// The SRAM program returns false: only check that the host sees a failure.
+    #[arg(long)]
+    expect_program_failure: bool,
 }
 
 fn test_sram_load(
@@ -136,10 +140,37 @@ fn test_sram_load(
     Ok(())
 }
 
+fn test_program_failure(opts: &Opts, transport: &TransportWrapper) -> Result<()> {
+    transport.pin_strapping("PINMUX_TAP_RISCV")?.apply()?;
+    transport.reset(UartRx::Clear)?;
+    let mut jtag = opts
+        .init
+        .jtag_params
+        .create(transport)?
+        .connect(JtagTap::RiscvTap)?;
+    jtag.halt()?;
+
+    let exec_res = opts.sram_program.load_and_execute(
+        &mut *jtag,
+        ExecutionMode::JumpAndWait(Duration::from_secs(5)),
+    )?;
+    jtag.halt()?;
+    jtag.disconnect()?;
+    match exec_res {
+        ExecutionResult::ExecutionError(ExecutionError::ProgramFailed) => Ok(()),
+        _ => bail!("expected a failed SRAM program, got {:?}", exec_res),
+    }
+}
+
 fn main() -> Result<()> {
     let opts = Opts::parse();
     opts.init.init_logging();
     let transport = opts.init.init_target()?;
+
+    if opts.expect_program_failure {
+        execute_test!(test_program_failure, &opts, &transport);
+        return Ok(());
+    }
 
     // First test is normal.
     execute_test!(

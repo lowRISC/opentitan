@@ -290,6 +290,40 @@ test_suite(
     ],
 )
 
+[
+    opentitan_test(
+        name = "manuf_sram_program_failure{}_functest".format(variant),
+        srcs = ["sram_failure_functest.c"],
+        exec_env = {
+            "//hw/top_earlgrey:fpga_cw340_sival": None,
+            "//hw/top_earlgrey:silicon_creator": None,
+        },
+        fpga = fpga_params(
+            needs_jtag = True,
+            otp = ":otp_img_sram_exec_en_test_unlocked0",
+            tags = ["manuf"],
+            test_cmd = "--elf={firmware} --expect-program-failure",
+            test_harness = "//sw/host/tests/manuf/manuf_sram_program_crc_check",
+            testopt_bootstrap = "False",
+        ),
+        kind = "ram",
+        linker_script = "//sw/device/silicon_creator/manuf/lib:sram_program_linker_script",
+        silicon = silicon_params(
+            needs_jtag = True,
+            test_cmd = "--elf={firmware} --expect-program-failure",
+            test_harness = "//sw/host/tests/manuf/manuf_sram_program_crc_check",
+        ),
+        deps = [
+            "//sw/device/lib/testing/test_framework:ottf_test_config",
+            "//sw/device/silicon_creator/manuf/lib:{}".format(start),
+        ],
+    )
+    for variant, start in {
+        "": "sram_start",
+        "_no_ast_init": "sram_start_no_ast_init",
+    }.items()
+]
+
 opentitan_binary(
     name = "sram_device_info_nvm_wr_functest",
     testonly = True,

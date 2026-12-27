@@ -216,5 +216,5 @@ bool test_main(void) {
   } else {
     CHECK_DIF_OK(dif_gpio_write(&gpio, kGpioPinTestDone, true));
   }
-  return true;
+  return status_ok(result);
 }

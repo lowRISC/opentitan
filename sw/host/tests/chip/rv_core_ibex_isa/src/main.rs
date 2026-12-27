@@ -12,7 +12,7 @@ use opentitanlib::execute_test;
 use opentitanlib::io::jtag::{JtagTap, RiscvGpr, RiscvReg};
 use opentitanlib::test_utils::init::InitializeTest;
 use opentitanlib::test_utils::load_sram_program::{
-    ExecutionMode, ExecutionResult, SramProgramParams,
+    ExecutionError, ExecutionMode, ExecutionResult, SramProgramParams,
 };
 
 #[derive(Debug, Parser)]
@@ -53,6 +53,8 @@ fn ibex_isa_smoke_test(opts: &Opts, transport: &TransportWrapper) -> Result<()> 
         ExecutionResult::ExecutionDone(_) => {
             log::info!("program successfully ran");
         }
+        // The error code in a1 is reported below.
+        ExecutionResult::ExecutionError(ExecutionError::ProgramFailed) => {}
         res => bail!("program execution failed: {:?}", res),
     };
 

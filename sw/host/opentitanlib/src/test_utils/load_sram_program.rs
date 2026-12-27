@@ -9,6 +9,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 use bindgen::sram_program::{
     SRAM_MAGIC_SP_CRC_ERROR, SRAM_MAGIC_SP_CRC_SKIPPED, SRAM_MAGIC_SP_EXECUTION_DONE,
+    SRAM_MAGIC_SP_EXECUTION_FAILED,
 };
 use byteorder::{ByteOrder, LittleEndian, WriteBytesExt};
 use clap::Args;
@@ -102,6 +103,8 @@ pub enum ExecutionError {
     Unknown,
     /// The SRAM program loader reported a CRC self-check error.
     CrcMismatch,
+    /// The SRAM program ran, but its `test_main()` returned false.
+    ProgramFailed,
 }
 
 /// Result of execution of a SRAM program.
@@ -467,6 +470,9 @@ pub fn execute_sram_program(
                 SRAM_MAGIC_SP_CRC_ERROR => {
                     Ok(ExecutionResult::ExecutionError(ExecutionError::CrcMismatch))
                 }
+                SRAM_MAGIC_SP_EXECUTION_FAILED => Ok(ExecutionResult::ExecutionError(
+                    ExecutionError::ProgramFailed,
+                )),
                 _ => Ok(ExecutionResult::ExecutionError(ExecutionError::Unknown)),
             }
         }
