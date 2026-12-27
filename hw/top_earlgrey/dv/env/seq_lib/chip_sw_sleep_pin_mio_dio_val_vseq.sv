@@ -183,6 +183,8 @@ class chip_sw_sleep_pin_mio_dio_val_vseq extends chip_sw_base_vseq;
     // During sleep, check_pads_retention_type() switches the testbench pulls on all pads between
     // none, pull-down and pull-up. So spi_device sees its clock and chip select float (X) and
     // toggle, and its SVAs fire. So we disable the spi_device SVAs for this test.
+    // The spi_device output enables then become X too, also on the pads they are muxed to.
+    // So we also disable the pinmux checks that these output enables are known.
     // TODO: deassert the below bit to reenable SVAs once we are back in active power.
     cfg.chip_vif.chip_sw_sleep_pin_mio_dio_val_sva_disable = 1;
 
