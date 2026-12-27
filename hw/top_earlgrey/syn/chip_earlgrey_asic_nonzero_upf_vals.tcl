@@ -16,3 +16,12 @@ set UPF_ISO_LC_OFF_PORTS_CLAMP1 {
   top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/lc_check_byp_en_i[3]  \
   top_earlgrey/earlgrey_pd_aon/u_pinmux_part_primary/lc_check_byp_en_i[1]
 }
+
+# The I3C Target Reset Detector can only wake the chip from deep sleep while these inputs are 1.
+# See "Target Reset Detector" in hw/ip/i3c/doc/integration_notes.md. Its other request bits are
+# isolated to 0.
+set UPF_ISO_I3C_WAKE_PORTS_CLAMP1 {
+  top_earlgrey/earlgrey_pd_aon/u_i3c0_part_secondary/rstdet_enable_i   \
+  top_earlgrey/earlgrey_pd_aon/u_i3c0_part_secondary/rstdet_i[3]       \
+  top_earlgrey/earlgrey_pd_aon/u_i3c0_part_secondary/rstdet_i[2]
+}
