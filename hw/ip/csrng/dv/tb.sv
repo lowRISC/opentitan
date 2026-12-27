@@ -56,8 +56,15 @@ module tb;
   csrng_agents_if csrng_agents_if();
   push_pull_if#(.HostDataWidth(entropy_src_pkg::FIPS_CSRNG_BUS_WIDTH))
       entropy_src_if(.clk(clk), .rst_n(entropy_src_disable === 1'b1 ? 1'b0 : rst_n));
-  csrng_path_if csrng_path_if (.seed_consumed_i(dut.u_csrng_core.seed_consumed),
-                               .seed_cleared_i(dut.u_csrng_core.seed_clear));
+  csrng_path_if csrng_path_if (
+    .clk_i(clk),
+    .reseed_counter_i(dut.u_csrng_core.state_db_reseed_counter),
+    .halted_i(dut.u_csrng_core.cmd_stage_halted),
+    .sw_ack_i(dut.u_csrng_core.cmd_stage_ack[NumHwApps]),
+    .sw_status_i(dut.u_csrng_core.cmd_stage_ack_sts[NumHwApps]),
+    .seed_consumed_i(dut.u_csrng_core.seed_consumed),
+    .seed_cleared_i(dut.u_csrng_core.seed_clear)
+  );
 
   bind dut csrng_assert_if csrng_assert_if (
     .clk_i,

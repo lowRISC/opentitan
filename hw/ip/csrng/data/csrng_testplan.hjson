@@ -57,7 +57,7 @@
             - When one is written to INTR_STATE.CS_FATAL_ERR with the module disabled, the bit is set again for a state machine or hardened counter error, and clears to 0 for a FIFO error.
             '''
       stage: V2
-      tests: ["csrng_intr"]
+      tests: ["csrng_intr", "csrng_gen_abort"]
     }
     {
       name: alerts
@@ -92,7 +92,7 @@
             - When zero is written to RECOV_ALERT_STS, all its bits are cleared.
             '''
       stage: V2
-      tests: ["csrng_alert"]
+      tests: ["csrng_alert", "csrng_gen_abort"]
     }
     {
       name: err
@@ -270,7 +270,7 @@
             - Commands on the other instances complete as normal.
             '''
       stage: V2
-      tests: []
+      tests: ["csrng_gen_abort"]
     }
     {
       name: stress_all

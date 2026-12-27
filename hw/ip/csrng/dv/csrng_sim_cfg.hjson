@@ -63,6 +63,12 @@
     }
 
     {
+      name: csrng_gen_abort
+      uvm_test_seq: csrng_gen_abort_vseq
+      reseed: 5
+    }
+
+    {
       name: csrng_cmds
       uvm_test: csrng_cmds_test
       uvm_test_seq: csrng_cmds_vseq

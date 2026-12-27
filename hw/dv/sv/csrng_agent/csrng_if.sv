@@ -40,13 +40,19 @@ interface csrng_if (input clk, input rst_n);
   assign cmd_rsp.genbits_fips  = (if_mode == dv_utils_pkg::Device) ?
                                  genbits_push_if.h_data[csrng_pkg::FIPS_GENBITS_BUS_WIDTH-1] : 'z;
 
+  // Backpressure from a host test. Keep the push agent and the DUT in agreement
+  // about which blocks actually transfer, including when an abort withdraws valid.
+  bit stall_genbits;
+
   // Host assigns
   assign cmd_push_if.ready       = (if_mode == dv_utils_pkg::Host) ? cmd_rsp.csrng_req_ready : 'z;
   assign cmd_req.csrng_req_valid = (if_mode == dv_utils_pkg::Host) ? cmd_push_if.valid : 'z;
   assign cmd_req.csrng_req_bus   = (if_mode == dv_utils_pkg::Host) ? cmd_push_if.h_data : 'z;
-  assign cmd_req.genbits_ready   = (if_mode == dv_utils_pkg::Host) ? genbits_push_if.ready : 'z;
+  assign cmd_req.genbits_ready   = (if_mode == dv_utils_pkg::Host) ?
+                                  genbits_push_if.ready && !stall_genbits : 'z;
 
-  assign genbits_push_if.valid   = (if_mode == dv_utils_pkg::Host) ? cmd_rsp.genbits_valid : 'z;
+  assign genbits_push_if.valid   = (if_mode == dv_utils_pkg::Host) ?
+                                  cmd_rsp.genbits_valid && !stall_genbits : 'z;
   assign genbits_push_if.h_data  = (if_mode == dv_utils_pkg::Host) ? cmd_rsp.genbits_bus   : 'z;
 
   clocking mon_cb @(posedge clk);

@@ -30,6 +30,7 @@ filesets:
       - seq_lib/csrng_common_vseq.sv: {is_include_file: true}
       - seq_lib/csrng_smoke_vseq.sv: {is_include_file: true}
       - seq_lib/csrng_cmds_vseq.sv: {is_include_file: true}
+      - seq_lib/csrng_gen_abort_vseq.sv: {is_include_file: true}
       - seq_lib/csrng_stress_all_vseq.sv: {is_include_file: true}
       - seq_lib/csrng_intr_vseq.sv: {is_include_file: true}
       - seq_lib/csrng_alert_vseq.sv: {is_include_file: true}
