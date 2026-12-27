@@ -779,6 +779,8 @@ chars = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
                 interrupt timeout) for Class ${chars[i]}. Note that interrupts can fire
                 regardless of whether the escalation mechanisms are enabled for
                 this class or not.
+                The mechanisms are enabled only if at least one of EN_E0 to EN_E3 is
+                set as well.
                 ''',
         }
         { bits: "1",
@@ -973,7 +975,7 @@ chars = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
           corresponding interrupt bit.
 
           If this class is in any of the escalation phases (e.g. Phase0), escalation protocol can be
-          aborted by writing to !!CLASS${chars[i]}_CLR_SHADOWED. Note however that has no effect if !!CLASS${chars[i]}_REGWEN
+          aborted by writing to !!CLASS${chars[i]}_CLR_SHADOWED. Note however that this has no effect if !!CLASS${chars[i]}_CLR_REGWEN
           is set to false (either by SW or by HW via the !!CLASS${chars[i]}_CTRL_SHADOWED.LOCK feature).
           '''
         }

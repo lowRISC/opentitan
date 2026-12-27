@@ -880,6 +880,8 @@
                 interrupt timeout) for Class A. Note that interrupts can fire
                 regardless of whether the escalation mechanisms are enabled for
                 this class or not.
+                The mechanisms are enabled only if at least one of EN_E0 to EN_E3 is
+                set as well.
                 ''',
         }
         { bits: "1",
@@ -1117,7 +1119,7 @@
           corresponding interrupt bit.
 
           If this class is in any of the escalation phases (e.g. Phase0), escalation protocol can be
-          aborted by writing to !!CLASSA_CLR_SHADOWED. Note however that has no effect if !!CLASSA_REGWEN
+          aborted by writing to !!CLASSA_CLR_SHADOWED. Note however that this has no effect if !!CLASSA_CLR_REGWEN
           is set to false (either by SW or by HW via the !!CLASSA_CTRL_SHADOWED.LOCK feature).
           '''
         }
@@ -1183,6 +1185,8 @@
                 interrupt timeout) for Class B. Note that interrupts can fire
                 regardless of whether the escalation mechanisms are enabled for
                 this class or not.
+                The mechanisms are enabled only if at least one of EN_E0 to EN_E3 is
+                set as well.
                 ''',
         }
         { bits: "1",
@@ -1420,7 +1424,7 @@
           corresponding interrupt bit.
 
           If this class is in any of the escalation phases (e.g. Phase0), escalation protocol can be
-          aborted by writing to !!CLASSB_CLR_SHADOWED. Note however that has no effect if !!CLASSB_REGWEN
+          aborted by writing to !!CLASSB_CLR_SHADOWED. Note however that this has no effect if !!CLASSB_CLR_REGWEN
           is set to false (either by SW or by HW via the !!CLASSB_CTRL_SHADOWED.LOCK feature).
           '''
         }
@@ -1486,6 +1490,8 @@
                 interrupt timeout) for Class C. Note that interrupts can fire
                 regardless of whether the escalation mechanisms are enabled for
                 this class or not.
+                The mechanisms are enabled only if at least one of EN_E0 to EN_E3 is
+                set as well.
                 ''',
         }
         { bits: "1",
@@ -1723,7 +1729,7 @@
           corresponding interrupt bit.
 
           If this class is in any of the escalation phases (e.g. Phase0), escalation protocol can be
-          aborted by writing to !!CLASSC_CLR_SHADOWED. Note however that has no effect if !!CLASSC_REGWEN
+          aborted by writing to !!CLASSC_CLR_SHADOWED. Note however that this has no effect if !!CLASSC_CLR_REGWEN
           is set to false (either by SW or by HW via the !!CLASSC_CTRL_SHADOWED.LOCK feature).
           '''
         }
@@ -1789,6 +1795,8 @@
                 interrupt timeout) for Class D. Note that interrupts can fire
                 regardless of whether the escalation mechanisms are enabled for
                 this class or not.
+                The mechanisms are enabled only if at least one of EN_E0 to EN_E3 is
+                set as well.
                 ''',
         }
         { bits: "1",
@@ -2026,7 +2034,7 @@
           corresponding interrupt bit.
 
           If this class is in any of the escalation phases (e.g. Phase0), escalation protocol can be
-          aborted by writing to !!CLASSD_CLR_SHADOWED. Note however that has no effect if !!CLASSD_REGWEN
+          aborted by writing to !!CLASSD_CLR_SHADOWED. Note however that this has no effect if !!CLASSD_CLR_REGWEN
           is set to false (either by SW or by HW via the !!CLASSD_CTRL_SHADOWED.LOCK feature).
           '''
         }
