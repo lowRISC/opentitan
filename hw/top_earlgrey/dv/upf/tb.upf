@@ -1,0 +1,31 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Power intent of the chip testbench (build mode en_upf): the chip's, loaded at tb.dut.
+
+upf_version 2.1
+
+set_design_top tb
+
+create_supply_port VDD_TB
+create_supply_port VSS_TB
+create_supply_net VDD_TB
+create_supply_net VSS_TB
+connect_supply_net VDD_TB -ports VDD_TB
+connect_supply_net VSS_TB -ports VSS_TB
+create_supply_set SS_TB -function {power VDD_TB} -function {ground VSS_TB}
+create_power_domain PD_TB -include_scope -supply {primary SS_TB}
+
+load_upf [file join [file dirname [info script]] chip_earlgrey_asic_sim.upf] -scope dut
+
+connect_supply_net VDD_TB -ports {dut/VCAON}
+connect_supply_net VSS_TB -ports {dut/VSS}
+
+# The main domain's assertions are off while it is powered down, as its resets are X too
+# (Cadence extension, enabled by -lps_enable_assertion_ctrl).
+create_assertion_control -name AC_PD_MAIN_OFF -domains {dut/PD_MAIN} -type reset
+
+# Bench interfaces bound into the main domain keep their state: a cleared if_mode reads as Host, and
+# the interface would drive the design after wake-up.
+set_simstate_behavior DISABLE -model {alert_if tl_if kmac_app_if}

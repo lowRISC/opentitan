@@ -17,6 +17,9 @@ class chip_sw_base_vseq extends chip_base_vseq;
   virtual task pre_start();
     super.pre_start();
     set_and_release_sw_strap_nonblocking();
+`ifdef UPF_SIM
+    randomize_main_sram_after_power_loss_nonblocking();
+`endif
     // Disable mem checks in scoreboard - it does not factor in memory scrambling.
     cfg.en_scb_mem_chk = 1'b0;
   endtask
@@ -42,6 +45,31 @@ class chip_sw_base_vseq extends chip_base_vseq;
     end join_none
   endtask
 
+  virtual function void randomize_main_sram();
+    // Assume each tile contains the same number of bytes.
+    int size_bytes = cfg.mem_bkdr_util_h[chip_mem_e'(RamMain0)].get_size_bytes();
+    int total_bytes = size_bytes * cfg.num_ram_main_tiles;
+
+    for (int addr = 0; addr < total_bytes; addr = addr + 4) begin
+      bit [31:0] rand_val;
+
+      `DV_CHECK_STD_RANDOMIZE_FATAL(rand_val, "Randomization failed!")
+      main_sram_bkdr_write32(addr, rand_val);
+    end
+  endfunction
+
+`ifdef UPF_SIM
+  // Main SRAM is X after its power returns, and the test ROM leaves initializing it to the bench.
+  virtual task randomize_main_sram_after_power_loss_nonblocking();
+    fork
+      forever begin
+        @(negedge cfg.chip_vif.pwrmgr_low_power_if.deep_powerdown);
+        randomize_main_sram();
+      end
+    join_none
+  endtask
+`endif
+
   virtual task dut_init(string reset_kind = "HARD");
     // Reset the sw_test_status.
     cfg.sw_test_status_vif.sw_test_status = SwTestStatusUnderReset;
@@ -59,9 +87,6 @@ class chip_sw_base_vseq extends chip_base_vseq;
   // Invoke cfg.chip_vif.cpu_clk_rst_vif.wait_for_reset() to bring the simulation to the point where
   // the CPU is out of reset and ready to execute code.
   virtual task cpu_init();
-     int size_bytes;
-     int total_bytes;
-
     `uvm_info(`gfn, "Starting cpu_init", UVM_MEDIUM)
 
     // Initialize the sw logger interface.
@@ -78,18 +103,7 @@ class chip_sw_base_vseq extends chip_base_vseq;
     cfg.sw_test_status_vif.sw_test_status_addr = SW_DV_TEST_STATUS_ADDR;
 
     `uvm_info(`gfn, "Initializing SRAMs", UVM_MEDIUM)
-
-    // Assume each tile contains the same number of bytes.
-    size_bytes = cfg.mem_bkdr_util_h[chip_mem_e'(RamMain0)].get_size_bytes();
-    total_bytes = size_bytes * cfg.num_ram_main_tiles;
-
-    // Randomize the main SRAM.
-    for (int addr = 0; addr < total_bytes; addr = addr + 4) begin
-      bit [31:0] rand_val;
-
-      `DV_CHECK_STD_RANDOMIZE_FATAL(rand_val, "Randomization failed!")
-      main_sram_bkdr_write32(addr, rand_val);
-    end
+    randomize_main_sram();
 
     // Initialize the info and data partition of the RRAM to all 0s.
     cfg.mem_bkdr_util_h[RramInfo].clear_mem();

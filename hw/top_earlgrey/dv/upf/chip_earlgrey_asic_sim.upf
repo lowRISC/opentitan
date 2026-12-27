@@ -1,0 +1,158 @@
+# Copyright lowRISC contributors (OpenTitan project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Power intent of chip_earlgrey_asic for simulation only (IEEE 1801-2013, UPF 2.1).
+# It is not an implementation input: supplies are only on or off, and pads are not described.
+
+upf_version 2.1
+
+################################################################################################
+# Supplies: the AST makes VCMAIN and VCAON from VCC (ast/README.md)
+################################################################################################
+
+create_supply_port VCAON
+create_supply_port VSS
+create_supply_net VCAON
+create_supply_net VSS
+create_supply_net VCMAIN
+connect_supply_net VCAON -ports VCAON
+connect_supply_net VSS -ports VSS
+
+create_supply_set SS_AON  -function {power VCAON}  -function {ground VSS}
+create_supply_set SS_MAIN -function {power VCMAIN} -function {ground VSS}
+
+################################################################################################
+# Power domains
+################################################################################################
+
+create_power_domain PD_AON -include_scope -supply {primary SS_AON}
+
+# Off in deep sleep
+create_power_domain PD_MAIN -elements {top_earlgrey/earlgrey_pd_main} -supply {primary SS_MAIN}
+
+# The AST's primary part is in the main partition's hierarchy but makes the system, IO and USB
+# clocks, so it stays on.
+create_power_domain PD_AST -elements {top_earlgrey/earlgrey_pd_main/u_ast_part_primary} \
+  -supply {primary SS_AON}
+
+# VCMAIN comes from its own regulator in the AST; a switch models its on and off states.
+create_power_switch SW_MAIN \
+  -domain PD_AON \
+  -input_supply_port  {vin  VCAON} \
+  -output_supply_port {vout VCMAIN} \
+  -control_port {main_pd_n top_earlgrey/earlgrey_pd_aon/pwrmgr_pwr_ast_req.main_pd_n} \
+  -on_state  {main_on  vin {main_pd_n}} \
+  -off_state {main_off {!main_pd_n}}
+
+# ROM and RRAM keep their contents without power. The OTP partitions are in the RRAM.
+set_simstate_behavior DISABLE \
+  -elements {top_earlgrey/earlgrey_pd_main/u_rom_ctrl/gen_rom_scramble_enabled.u_rom/u_rom/u_prim_rom \
+             top_earlgrey/earlgrey_pd_main/u_rram_macro/u_data_array \
+             top_earlgrey/earlgrey_pd_main/u_rram_macro/u_info_array}
+
+################################################################################################
+# Isolation, controlled by pwrmgr's pwr_clamp_env
+################################################################################################
+
+# -source leaves out what the AST's primary part drives, as that part stays on.
+set_isolation ISO_MAIN_OUT_0 \
+  -domain PD_MAIN \
+  -applies_to outputs \
+  -source SS_MAIN \
+  -clamp_value 0 \
+  -isolation_supply_set SS_AON \
+  -isolation_signal top_earlgrey/earlgrey_pd_aon/pwrmgr_pwr_ast_req.pwr_clamp_env \
+  -isolation_sense high \
+  -location parent
+
+# lc_tx_t Off is 4'b1010: bits 3 and 1 are clamped to 1
+# (syn/chip_earlgrey_asic_nonzero_upf_vals.tcl).
+set_isolation ISO_LC_OFF_1 \
+  -domain PD_MAIN \
+  -elements {top_earlgrey/earlgrey_pd_main/lc_ctrl_lc_escalate_en_o[3] \
+             top_earlgrey/earlgrey_pd_main/lc_ctrl_lc_escalate_en_o[1] \
+             top_earlgrey/earlgrey_pd_main/lc_ctrl_lc_check_byp_en_o[3] \
+             top_earlgrey/earlgrey_pd_main/lc_ctrl_lc_check_byp_en_o[1]} \
+  -applies_to outputs \
+  -clamp_value 1 \
+  -isolation_supply_set SS_AON \
+  -isolation_signal top_earlgrey/earlgrey_pd_aon/pwrmgr_pwr_ast_req.pwr_clamp_env \
+  -isolation_sense high \
+  -location parent
+
+# The I3C reset detector wakes the chip from deep sleep only while these inputs are 1
+# (hw/ip/i3c/doc/integration_notes.md); its other request bits are clamped to 0.
+set_isolation ISO_I3C_WAKE_1 \
+  -domain PD_MAIN \
+  -elements {top_earlgrey/earlgrey_pd_main/i3c0_rstdet_enable_o \
+             top_earlgrey/earlgrey_pd_main/i3c0_rstdet_req_o.activate \
+             top_earlgrey/earlgrey_pd_main/i3c0_rstdet_req_o.wake_up} \
+  -applies_to outputs \
+  -clamp_value 1 \
+  -isolation_supply_set SS_AON \
+  -isolation_signal top_earlgrey/earlgrey_pd_aon/pwrmgr_pwr_ast_req.pwr_clamp_env \
+  -isolation_sense high \
+  -location parent
+
+# The AST's primary part latches its inputs from main before isolation (main_env_iso_en_i,
+# ast/doc/interfaces.md). The open-source AST model does not, so these are clamped below: the clocks
+# and the register bus request to 0, the active-low resets to 0 (asserted) and the three clock-bypass
+# inputs to MuBi4False (4'b1001). They are excluded here because Xcelium drops a clamp on a port
+# that a -no_isolation strategy also covers.
+set_isolation ISO_MAIN_TO_AST_NONE \
+  -domain PD_MAIN \
+  -elements {top_earlgrey/earlgrey_pd_main/u_ast_part_primary} \
+  -exclude_elements {top_earlgrey/earlgrey_pd_main/u_ast_part_primary/io_clk_byp_req_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/tl_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/all_clk_byp_req_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/ext_freq_is_96m_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_tlul_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_tlul_ni \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_es_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_es_ni \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_rng_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_rng_ni \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_usb_i \
+                     top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_usb_ni} \
+  -applies_to outputs \
+  -no_isolation
+
+set_isolation ISO_AST_IN_1 \
+  -domain PD_AST \
+  -elements {top_earlgrey/earlgrey_pd_main/u_ast_part_primary/io_clk_byp_req_i[3] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/io_clk_byp_req_i[0] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/all_clk_byp_req_i[3] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/all_clk_byp_req_i[0] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/ext_freq_is_96m_i[3] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/ext_freq_is_96m_i[0]} \
+  -applies_to inputs \
+  -clamp_value 1 \
+  -isolation_supply_set SS_AON \
+  -isolation_signal top_earlgrey/earlgrey_pd_aon/pwrmgr_pwr_ast_req.pwr_clamp_env \
+  -isolation_sense high \
+  -location self
+
+set_isolation ISO_AST_IN_0 \
+  -domain PD_AST \
+  -elements {top_earlgrey/earlgrey_pd_main/u_ast_part_primary/io_clk_byp_req_i[2] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/io_clk_byp_req_i[1] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/all_clk_byp_req_i[2] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/all_clk_byp_req_i[1] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/ext_freq_is_96m_i[2] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/ext_freq_is_96m_i[1] \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/tl_i \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_tlul_i \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_tlul_ni \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_es_i \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_es_ni \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_rng_i \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_rng_ni \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/clk_ast_usb_i \
+             top_earlgrey/earlgrey_pd_main/u_ast_part_primary/rst_ast_usb_ni} \
+  -applies_to inputs \
+  -clamp_value 0 \
+  -isolation_supply_set SS_AON \
+  -isolation_signal top_earlgrey/earlgrey_pd_aon/pwrmgr_pwr_ast_req.pwr_clamp_env \
+  -isolation_sense high \
+  -location self
