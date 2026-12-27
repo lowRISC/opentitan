@@ -6,6 +6,7 @@
 
 #include "sw/device/lib/base/abs_mmio.h"
 #include "sw/device/lib/base/crc32.h"
+#include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/crypto/drivers/entropy.h"
 #include "sw/device/lib/dif/dif_gpio.h"
 #include "sw/device/lib/dif/dif_otp_ctrl.h"
@@ -13,20 +14,21 @@
 #include "sw/device/lib/runtime/print.h"
 #include "sw/device/lib/testing/json/provisioning_data.h"
 #include "sw/device/lib/testing/nvm_testutils.h"
+#include "sw/device/lib/testing/otp_ctrl_testutils.h"
 #include "sw/device/lib/testing/pinmux_testutils.h"
 #include "sw/device/lib/testing/test_framework/check.h"
 #include "sw/device/lib/testing/test_framework/ottf_console.h"
 #include "sw/device/lib/testing/test_framework/ottf_test_config.h"
 #include "sw/device/lib/testing/test_framework/status.h"
 #include "sw/device/lib/testing/test_framework/ujson_ottf.h"
-#include "sw/device/silicon_creator/lib/boot_data.h"
 #include "sw/device/silicon_creator/manuf/base/ft_device_id.h"
 #include "sw/device/silicon_creator/manuf/lib/individualize.h"
 #include "sw/device/silicon_creator/manuf/lib/individualize_sw_cfg.h"
 #include "sw/device/silicon_creator/manuf/lib/nvm_info_field.h"
 #include "sw/device/silicon_creator/manuf/lib/otp_fields.h"
 
-#include "hw/top/ast_regs.h"  // Generated.
+#include "hw/top/ast_regs.h"       // Generated.
+#include "hw/top/otp_ctrl_regs.h"  // Generated.
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 static dif_gpio_t gpio;
@@ -148,18 +150,21 @@ static status_t patch_ast_config_value(void) {
 }
 
 /**
- * Provisions the (default) boot data explicitly.
+ * Checks that the ROM may use the default boot data in the PROD states.
  *
- * This function is used to ensure the perso is bootable when the
- * `DEFAULT_BOOT_DATA_IN_PROD_EN` OTP is disabled. This is done by
- * explicitly provisioning the default boot data. This function is a
- * no-op if any boot data has already been provisioned.
+ * This flow does not write boot data. Without this OTP setting, the ROM could
+ * not boot the personalization firmware after a test exit to PROD.
  */
-static status_t provision_boot_data(void) {
-  boot_data_t boot_data;
-  TRY(boot_data_read(kLcStateTest, &boot_data));
-  TRY(boot_data_write(&boot_data));
-  return OK_STATUS();
+static status_t check_default_boot_data_en(void) {
+  uint32_t offset;
+  TRY(dif_otp_ctrl_relative_address(
+      kDifOtpCtrlPartitionCreatorSwCfg,
+      OTP_CTRL_PARAM_CREATOR_SW_CFG_DEFAULT_BOOT_DATA_IN_PROD_EN_OFFSET,
+      &offset));
+  uint32_t val = 0;
+  TRY(otp_ctrl_testutils_dai_read32(&otp_ctrl, kDifOtpCtrlPartitionCreatorSwCfg,
+                                    offset, &val));
+  return val == kHardenedBoolTrue ? OK_STATUS() : FAILED_PRECONDITION();
 }
 
 /**
@@ -188,7 +193,7 @@ static status_t provision(ujson_t *uj) {
   TRY(manuf_individualize_device_rot_creator_auth_state(&otp_ctrl));
   TRY(manuf_individualize_device_owner_sw_cfg(&otp_ctrl));
   TRY(manuf_individualize_device_creator_sw_cfg(&otp_ctrl));
-  TRY(provision_boot_data());
+  TRY(check_default_boot_data_en());
 
   return OK_STATUS();
 }
