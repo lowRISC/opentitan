@@ -378,7 +378,7 @@ fn disability_test(
                 get_expected_err_msg(CommandTag::BootSvcReq, params)
             };
 
-            const DUMMY_PAYLOAD: [u32; 64] = [0u32; 64];
+            const DUMMY_PAYLOAD: [u32; 53] = [0u32; 53];
             expect_disallowed_cmd!(
                 config.command_allow,
                 CommandTag::Empty,
