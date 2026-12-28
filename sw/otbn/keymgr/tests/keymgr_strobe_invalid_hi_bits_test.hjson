@@ -1,0 +1,20 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Negative test: strobe with bit 8 set must trap with ILLEGAL_INSN (unimp).
+{
+  "entrypoint": "keymgr_apply_last_strobe",
+  "input": {
+    "regs": {
+      "x21": "0x00000100",
+      "x15": "0x11223344",
+      "x16": "0x55667788"
+    }
+  },
+  "output": {
+    "regs": {
+      "ERR_BITS": "0x00000008"
+    }
+  }
+}

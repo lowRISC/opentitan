@@ -13,6 +13,13 @@ otbn_library(
     ],
 )
 
+otbn_library(
+    name = "keymgr_strobe",
+    srcs = [
+        "keymgr_strobe.s",
+    ],
+)
+
 otbn_binary(
     name = "keymgr_test",
     srcs = [
