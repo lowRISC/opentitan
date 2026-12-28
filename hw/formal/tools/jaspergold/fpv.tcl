@@ -211,7 +211,7 @@ if {($env(DUT_TOP) == "pinmux_tb") || ($env(DUT_TOP) == "pinmux_chip_tb")} {
   }
   clock clk_aon_i -factor 2
   clock -rate -default intraip_p2s_i.clk
-  reset -expr {!rst_ni !rst_por_ni}
+  reset -expr {!por_n_i[0] !por_n_i[1]}
 
 } else {
   clock clk_i -both_edges

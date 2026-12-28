@@ -298,10 +298,10 @@ leaf_clk = f"clk_{rst['clock']}_i"
 <% err_idx += 1 %>\
         % if names[0]!=rst_ni:
   if (SecCheck) begin : gen_d${domain.lower()}_${name}_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     D${domain.capitalize()}${rst_name_camel}FsmCheck_A,
     u_d${domain.lower()}_${name}.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
         % endif
       % endfor
@@ -494,5 +494,6 @@ out_arr = rstmgr_is_array(rst['domains'], power_domains)
 % endfor
 
   // Alert assertions for reg_we onehot check
-  `ASSERT_PRIM_REG_WE_ONEHOT_ERROR_TRIGGER_ALERT(RegWeOnehotCheck_A, u_reg, alert_tx_o[0])
+  `ASSERT_PRIM_REG_WE_ONEHOT_ERROR_TRIGGER_ERR(RegWeOnehotCheck_A, u_reg,
+                                              intraip_p2s_o.reg_intg_err)
 endmodule // rstmgr_part_primary

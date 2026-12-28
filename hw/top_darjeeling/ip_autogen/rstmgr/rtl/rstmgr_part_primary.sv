@@ -218,10 +218,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[0])
   );
   if (SecCheck) begin : gen_dmain_por_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainPorFsmCheck_A,
     u_dmain_por.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   // Generating resets for por_io
   // Power Domains: ['Aon', 'Main'], hosted in this partition: ['Main']
@@ -245,10 +245,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[1])
   );
   if (SecCheck) begin : gen_dmain_por_io_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainPorIoFsmCheck_A,
     u_dmain_por_io.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   // Generating resets for lc
   // Power Domains: ['Main'], hosted in this partition: ['Main']
@@ -272,10 +272,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[2])
   );
   if (SecCheck) begin : gen_dmain_lc_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainLcFsmCheck_A,
     u_dmain_lc.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   rstmgr_leaf_rst #(
     .SecCheck(SecCheck),
@@ -296,10 +296,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[3])
   );
   if (SecCheck) begin : gen_dmain_lc_shadowed_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainLcShadowedFsmCheck_A,
     u_dmain_lc_shadowed.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   // Generating resets for lc_aon
   // Power Domains: ['Main', 'Aon'], hosted in this partition: ['Main']
@@ -323,10 +323,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[4])
   );
   if (SecCheck) begin : gen_dmain_lc_aon_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainLcAonFsmCheck_A,
     u_dmain_lc_aon.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   // Generating resets for lc_io
   // Power Domains: ['Main', 'Aon'], hosted in this partition: ['Main']
@@ -389,10 +389,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[7])
   );
   if (SecCheck) begin : gen_dmain_sys_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainSysFsmCheck_A,
     u_dmain_sys.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   // Generating resets for spi_device
   // Power Domains: ['Main'], hosted in this partition: ['Main']
@@ -416,10 +416,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[8])
   );
   if (SecCheck) begin : gen_dmain_spi_device_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainSpiDeviceFsmCheck_A,
     u_dmain_spi_device.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   // Generating resets for spi_host0
   // Power Domains: ['Main'], hosted in this partition: ['Main']
@@ -443,10 +443,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[9])
   );
   if (SecCheck) begin : gen_dmain_spi_host0_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainSpiHost0FsmCheck_A,
     u_dmain_spi_host0.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
   // Generating resets for i2c0
   // Power Domains: ['Main'], hosted in this partition: ['Main']
@@ -470,10 +470,10 @@ module rstmgr_part_primary
     .fsm_err_o(fsm_errs[10])
   );
   if (SecCheck) begin : gen_dmain_i2c0_assert
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(
     DMainI2c0FsmCheck_A,
     u_dmain_i2c0.gen_rst_chk.u_rst_chk.u_state_regs,
-    alert_tx_o[0])
+    intraip_p2s_o.fsm_err)
   end
 
   ////////////////////////////////////////////////////
@@ -591,5 +591,6 @@ module rstmgr_part_primary
   `ASSERT_KNOWN(RstEnKnownO_A,       rst_en_o      )
 
   // Alert assertions for reg_we onehot check
-  `ASSERT_PRIM_REG_WE_ONEHOT_ERROR_TRIGGER_ALERT(RegWeOnehotCheck_A, u_reg, alert_tx_o[0])
+  `ASSERT_PRIM_REG_WE_ONEHOT_ERROR_TRIGGER_ERR(RegWeOnehotCheck_A, u_reg,
+                                              intraip_p2s_o.reg_intg_err)
 endmodule // rstmgr_part_primary
