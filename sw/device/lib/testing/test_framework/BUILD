@@ -341,6 +341,16 @@ dual_cc_library(
     ),
 )
 
+cc_test(
+    name = "ujson_ottf_unittest",
+    srcs = ["ujson_ottf_unittest.c"],
+    deps = [
+        ":ujson_ottf",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/ujson",
+    ],
+)
+
 cc_library(
     name = "ujson_ottf_commands",
     srcs = ["ujson_ottf_commands.c"],
