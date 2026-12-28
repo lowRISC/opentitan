@@ -402,7 +402,8 @@ static status_t personalize_otp_and_nvm_secrets(ujson_t *uj) {
     TRY(UJSON_WITH_CRC(ujson_deserialize_lc_token_hash_t, uj, &token_hash));
     TRY(dif_gpio_write(&gpio, kGpioPinSpiConsoleRxReady, false));
 
-    TRY(manuf_personalize_device_secrets(&lc_ctrl, &otp_ctrl, &token_hash));
+    // The attestation seed page is scrambled, so SECRET1 must be locked.
+    TRY(manuf_personalize_device_secret1_check(&otp_ctrl));
     TRY(manuf_personalize_nvm_asymm_key_seed(kNvmInfoFieldUdsAttestationKeySeed,
                                              kAttestationSeedWords));
     TRY(manuf_personalize_nvm_asymm_key_seed(
@@ -420,6 +421,9 @@ static status_t personalize_otp_and_nvm_secrets(ujson_t *uj) {
                                    /*data_in=*/&kKeyGenVersion, /*num_words=*/1,
                                    /*erase_page_before_write=*/false,
                                    /*readback=*/true));
+
+    // This locks SECRET2, and later runs then skip this block. Keep it last.
+    TRY(manuf_personalize_device_secrets(&lc_ctrl, &otp_ctrl, &token_hash));
     sw_reset();
   }
 
