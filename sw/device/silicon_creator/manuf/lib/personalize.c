@@ -52,6 +52,10 @@ static status_t shares_check(uint64_t *share0, uint64_t *share1, size_t len) {
 OT_WARN_UNUSED_RESULT
 status_t manuf_personalize_nvm_asymm_key_seed(nvm_info_field_t field,
                                               size_t len) {
+  if (len > kAttestationSeedWords) {
+    return INVALID_ARGUMENT();
+  }
+
   TRY(entropy_csrng_instantiate(/*disable_trng_input=*/kHardenedBoolFalse,
                                 /*seed_material=*/NULL));
 
@@ -65,13 +69,11 @@ status_t manuf_personalize_nvm_asymm_key_seed(nvm_info_field_t field,
   TRY(nvm_testutils_info_page_setup(field.page, kPageReadWrite,
                                     kPageScrambleCfg));
   if (field.byte_offset == 0) {
-    TRY(nvm_testutils_write_info_page(field.page, /*byte_offset=*/0, seed,
-                                      kAttestationSeedWords,
+    TRY(nvm_testutils_write_info_page(field.page, /*byte_offset=*/0, seed, len,
                                       /*erase_before_write=*/true,
                                       /*readback=*/true));
   } else {
-    TRY(nvm_testutils_write_info_page(field.page, field.byte_offset, seed,
-                                      kAttestationSeedWords,
+    TRY(nvm_testutils_write_info_page(field.page, field.byte_offset, seed, len,
                                       /*erase_before_write=*/false,
                                       /*readback=*/true));
   }

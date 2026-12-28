@@ -86,7 +86,7 @@ status_t manuf_personalize_device_secrets(
  *
  * @param field Info flash field location information.
  * @param len The number of uint32_t words to program starting at the beginning
- *            of the target flash info field.
+ *            of the target flash info field, at most `kAttestationSeedWords`.
  * @return OK_STATUS on success.
  */
 status_t manuf_personalize_nvm_asymm_key_seed(nvm_info_field_t field,

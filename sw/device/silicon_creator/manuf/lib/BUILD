@@ -266,6 +266,43 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "personalize_unittest",
+    srcs = [
+        "nvm_info_field.c",
+        "nvm_info_field.h",
+        "personalize.c",
+        "personalize.h",
+        "personalize_unittest.cc",
+        "util.h",
+        # These libraries only build for the device, so the test provides fakes.
+        "//sw/device/lib/arch:device.h",
+        "//sw/device/lib/runtime:log.h",
+        "//sw/device/lib/testing:lc_ctrl_testutils.h",
+        "//sw/device/lib/testing:nvm_testutils.h",
+        "//sw/device/lib/testing:otp_ctrl_testutils.h",
+        "//sw/device/lib/testing/test_framework:check.h",
+        "//sw/device/lib/testing/test_framework:status.h",
+    ],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":otp_fields",
+        "//hw/top:ast_c_regs",
+        "//hw/top:otp_ctrl_c_regs",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto/drivers:entropy",
+        "//sw/device/lib/dif:lc_ctrl",
+        "//sw/device/lib/dif:otp_ctrl",
+        "//sw/device/lib/runtime:hart",
+        "//sw/device/lib/testing/json:provisioning_data",
+        "//sw/device/silicon_creator/lib:attestation",
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "@googletest//:gtest_main",
+    ],
+)
+
 opentitan_test(
     name = "personalize_functest",
     srcs = ["personalize_functest.c"],
