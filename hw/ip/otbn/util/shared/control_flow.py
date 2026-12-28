@@ -3,7 +3,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-from typing import Dict, List, Set, Tuple
+from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 from .decode import OTBNProgram
 from .insn_yaml import Insn
@@ -400,50 +400,91 @@ def _populate_control_graph(graph: ControlGraph, program: OTBNProgram,
     return
 
 
-def _label_cycles(program: OTBNProgram, graph: ControlGraph, start_pc: int,
-                  visited_pcs: Set[int]) -> None:
-    '''Creates Cycle edges to remove cyclic control flow from the graph.
+def _split_sections(graph: ControlGraph) -> None:
+    '''Splits sections that overlap the start of another section.
 
-    Modifies graph in place. Works by replacing edges that loop back to an
-    already-traversed part of the control flow with a Cycle instance.
-    '''
-    sec, edges = graph.get_entry(start_pc)
-    for pc in sec:
-        visited_pcs.add(pc)
-    for i in range(len(edges)):
-        edge = edges[i]
-        if isinstance(edge, Ret) or isinstance(edge, ImemEnd) or isinstance(
-                edge, Ecall):
-            # Cannot possibly loop back
-            continue
-        elif isinstance(edge, Cycle):
-            # Done; no need to traverse or replace
-            continue
-        if edge.pc in visited_pcs:
-            # Replace with Cycle instance and do not traverse
-            edges[i] = Cycle(edge.pc)
-        else:
-            _label_cycles(program, graph, edge.pc, visited_pcs.copy())
-
-
-def _fix_cycles(program: OTBNProgram, graph: ControlGraph) -> None:
-    '''Labels cycles and splits them from other CodeSections in the graph.
+    _populate_control_graph creates a section for every PC that is the
+    destination of a branch or jump. If the code before such a PC falls through
+    into it, the section holding that code also holds the PC, so the two
+    sections overlap. Cut every such section just before the first PC that
+    starts another section, and link it to that section with a normal edge.
+    Afterwards, a PC that starts a section is not inside any other section.
 
     Modifies graph in place.
     '''
-    _label_cycles(program, graph, graph.start, set())
-    cycle_start_pcs = graph.get_cycle_starts()
-    # The new_entries dictionary will have the same structure as graph.graph.
+    section_starts = set(graph.graph.keys())
     new_entries = {}
-    for start_pc in graph.graph:
-        sec, _edges = graph.get_entry(start_pc)
+    for start_pc, (sec, _edges) in graph.graph.items():
         for pc in sec:
-            if pc in cycle_start_pcs and pc != sec.start:
-                # Split this section and create a new edge leading to the cycle
-                new_entries[start_pc] = (CodeSection(start_pc,
-                                                     pc), [ControlLoc(pc)])
+            if pc != start_pc and pc in section_starts:
+                new_entries[start_pc] = (CodeSection(start_pc, pc - 4),
+                                         [ControlLoc(pc)])
                 break
     graph.graph.update(new_entries)
+
+
+def _label_cycles(program: OTBNProgram, graph: ControlGraph,
+                  start_pc: int) -> None:
+    '''Creates Cycle edges to remove cyclic control flow from the graph.
+
+    Modifies graph in place. Works by replacing edges that loop back to a
+    section on the current path (the back edges of a depth-first search from
+    start_pc) with a Cycle instance. Expects sections not to overlap (see
+    _split_sections).
+
+    A section that ends in `jal x1, <func>` has the callee as its only edge,
+    but the information-flow analysis continues at the next PC once the callee
+    returns. The search follows that return address as well, so that cycles
+    which are only reachable after a call are labelled too.
+
+    The search is iterative and visits each section once.
+    '''
+    def successors(pc: int) -> Iterator[Tuple[Optional[int], int]]:
+        '''Yields (edge index, PC) for the locations that follow a section.
+
+        The edge index is None for the return address of a call, which is not
+        an edge of the graph.
+        '''
+        sec, edges = graph.get_entry(pc)
+        for i, edge in enumerate(edges):
+            if isinstance(edge, (Ret, ImemEnd, Ecall, Cycle)):
+                # Cannot possibly loop back, or already labelled
+                continue
+            yield i, edge.pc
+        insn = program.get_insn(sec.end)
+        operands = program.get_operands(sec.end)
+        if insn.mnemonic == 'jal' and operands['grd'] == 1:
+            yield None, sec.end + 4
+
+    on_path: Set[int] = {start_pc}
+    done: Set[int] = set()
+    stack = [(start_pc, successors(start_pc))]
+    while stack:
+        pc, todo = stack[-1]
+        nxt = next(todo, None)
+        if nxt is None:
+            # All successors of this section have been explored
+            stack.pop()
+            on_path.remove(pc)
+            done.add(pc)
+            continue
+        i, next_pc = nxt
+        if next_pc in on_path:
+            # Replace with Cycle instance and do not traverse
+            if i is not None:
+                graph.get_edges(pc)[i] = Cycle(next_pc)
+        elif next_pc not in done:
+            on_path.add(next_pc)
+            stack.append((next_pc, successors(next_pc)))
+
+
+def _fix_cycles(program: OTBNProgram, graph: ControlGraph) -> None:
+    '''Splits overlapping sections and labels cycles in the graph.
+
+    Modifies graph in place.
+    '''
+    _split_sections(graph)
+    _label_cycles(program, graph, graph.start)
 
 
 def _make_control_graph(program: OTBNProgram, start_pc: int) -> ControlGraph:
