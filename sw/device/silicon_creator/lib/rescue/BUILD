@@ -147,6 +147,18 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "dfu_unittest",
+    srcs = ["dfu_unittest.cc"],
+    deps = [
+        ":dfu",
+        ":rescue",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/drivers:usb",
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_library(
     name = "rescue_usbdfu",
     srcs = [

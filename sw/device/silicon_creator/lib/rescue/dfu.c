@@ -74,7 +74,12 @@ static rom_error_t validate_mode(uint32_t setting, dfu_ctx_t *ctx) {
     if (allow & kDfuAllowUpLoad) {
       // DFU upload means send to the host.  We stage the data that would
       // be sent to the rescue buffer.
-      rescue_send_handler(&ctx->state);
+      if (rescue_send_handler(&ctx->state) != kErrorRescueSendStart) {
+        // Staging failed: refuse an upload.  The permissions of the previous
+        // mode no longer apply either.
+        allow = 0;
+        ctx->allow = 0;
+      }
     }
   }
 
