@@ -723,15 +723,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lowRISC/qemu
-          ref: v10.2.0-2026-07-30
+          ref: v10.2.0-dev-2026-12-16
           path: qemu
       - name: Check that overrides works
         run: |
           # The following packages are required to build QEMU.
-          sudo apt-get install -y ninja-build libpixman-1-dev libglib2.0-dev
-          # We need to symlink the BUILD file and create an empty REPO file.
-          ln -s $PWD/opentitan/third_party/qemu/BUILD.qemu_opentitan.bazel qemu/BUILD.bazel
-          touch qemu/REPO.bazel
+          sudo apt-get install -y ninja-build libpixman-1-dev libglib2.0-dev libusb-1.0-0-dev
           # Just make sure all expected targets are there after building.
           opentitan/bazelisk.sh build --override_repository="+qemu+qemu_opentitan_src=$PWD/qemu/" //third_party/qemu/...
       - name: Upload error logs

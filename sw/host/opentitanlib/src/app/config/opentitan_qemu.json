@@ -6,44 +6,49 @@
   // like the SPI before the ROM has set them up.
   "reset_delay": "1000ms",
   "pins": [
-    // Resetting is done through the monitor on QEMU, but OpenTitanTool
-    // expects a pin. We map a pin-like interface to ID 255 which can be used
-    // to send reset commands to QEMU when pulled up and down.
+    // Resetting is done through the POR_N pin via ot_rstmgr.
     {
       "name": "RESET",
-      "alias_of": "255",
+      "alias_of": "POR_N",
+      "mode": "PushPull",
       "level": true,
     },
-    // VBUS control currently has to go through a special QEMU chardev because
-    // QEMU does not yet implement a real pinmux.
+    {
+      "name": "POR_N",
+      "mode": "PushPull",
+      "level": true,
+    },
     {
       "name": "VBUS_SENSE_EN",
-      "alias_of": "254",
+      "alias_of": "IOC7",
+      "mode": "PushPull",
       "level": false,
+      "pull_mode": "PullDown",
     },
-    // NOTE: these pins are actually going directly to GPIOs, not through pins.
-    // This is okay for straps which have a fixed GPIO, but should not be used
-    // for muxed GPIOs.
+    {
+      "name": "VBUS_SENSE",
+      "alias_of": "IOC7",
+    },
     {
       "name": "SW_STRAP0",
       "mode": "PushPull",
       "level": false,
       "pull_mode": "None",
-      "alias_of": "22"
+      "alias_of": "IOC0"
     },
     {
       "name": "SW_STRAP1",
       "mode": "PushPull",
       "level": false,
       "pull_mode": "None",
-      "alias_of": "23"
+      "alias_of": "IOC1"
     },
     {
       "name": "SW_STRAP2",
       "mode": "PushPull",
       "level": false,
       "pull_mode": "None",
-      "alias_of": "24"
+      "alias_of": "IOC2"
     },
   ],
   "strappings": [
@@ -52,6 +57,7 @@
       "pins": [
         {
           "name": "RESET",
+          "mode": "PushPull",
           "level": false
         }
       ]

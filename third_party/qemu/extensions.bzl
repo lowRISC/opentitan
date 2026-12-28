@@ -81,7 +81,7 @@ qemu_bazel_build_or_forward = repository_rule(
 )
 
 def _qemu_opentitan_repos():
-    QEMU_VERSION = "v10.2.0-dev-2026-11-02"
+    QEMU_VERSION = "v10.2.0-dev-2026-12-16"
 
     url = "/".join([
         "https://github.com/lowRISC/qemu/releases/download",
@@ -93,7 +93,7 @@ def _qemu_opentitan_repos():
         name = "qemu_opentitan_src",
         url = url,
         build_file = Label(":BUILD.qemu_opentitan.bazel"),
-        sha256 = "80dd920f339646c4b1a3cb8f3025256313107b7bf848860f9fa979683c21c50b",
+        sha256 = "4ee63aeab9c4e84717124d657f249cfd0d072e9d589aa5f4c1bf71d341d80f3b",
         patch_cmds = ["touch {}".format(_ARCHIVE_MARKER_FILE)],
     )
 

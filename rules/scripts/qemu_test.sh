@@ -68,7 +68,7 @@ chmod +w "$QEMU_SPIFLASH"
 export QEMU_LOG="qemu.log"
 export QEMU_PIDFILE="qemu.pid"
 export QEMU_MONITOR="qemu-monitor"
-export QEMU_GPIO="qemu-gpio.sock"
+export QEMU_PROXY="qemu-proxy.sock"
 export QEMU_RV_DM_JTAG="qemu-jtag.sock"
 export QEMU_LC_JTAG="qemu-jtag-lc-ctrl.sock"
 
@@ -101,7 +101,7 @@ cleanup() {
     rm -f "$mutable_otp" "$mutable_flash"
 
     # Clean up CharDevs
-    rm -f "$QEMU_MONITOR" "$QEMU_GPIO" "$QEMU_RV_DM_JTAG" "$QEMU_LC_JTAG"
+    rm -f "$QEMU_MONITOR" "$QEMU_PROXY" "$QEMU_RV_DM_JTAG" "$QEMU_LC_JTAG"
 
     exit "$ret"
 }
