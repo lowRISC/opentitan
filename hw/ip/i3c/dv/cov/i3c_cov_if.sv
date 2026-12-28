@@ -1464,11 +1464,11 @@ interface i3c_cov_if #(
       intr_grp_e grp, int unsigned src, intr_how_e how, bit signal_en
   );
     cp_grp: coverpoint grp;
-    cp_src: coverpoint src {bins src[] = {[0 : 17]};}
+    cp_src: coverpoint src {bins src[] = {[0 : 18]};}
     cp_how: coverpoint how;
     cp_signal_en: coverpoint signal_en iff (how != IntrMasked);
     cr_src_how: cross cp_grp, cp_src, cp_how{
-      // The groups have 5, 7, 13 and 18 sources.
+      // The groups have 5, 7, 13 and 19 sources.
       ignore_bins hc = binsof (cp_grp) intersect {IntrHc} && binsof (cp_src) intersect {
         [5 : $]
       };
@@ -2409,7 +2409,8 @@ interface i3c_cov_if #(
   bit [1:0] tgt_thp_thld_q, tgt_thp_wait;
   realtime tgt_thp_t[2];
   int unsigned tgt_thp_max_us[2];
-  assign tgt_thp_thld  = {|u_core.targ_interrupts.tx_thld, u_core.targ_interrupts.rx_desc_ready};
+  assign tgt_thp_thld  = {|u_core.targ_interrupts.tx_buf_thld,
+                          u_core.targ_interrupts.rx_desc_ready};
   assign tgt_thp_start = tgt_thp_thld & ~tgt_thp_thld_q & ~tgt_thp_wait;
   assign tgt_thp_done  = tgt_thp_srv & (tgt_thp_wait | tgt_thp_start);
   always_comb begin
