@@ -1477,6 +1477,14 @@ _compress_hint_skip_coeff:
  * @param[in] x5: DMEM address of the decoded signature vector Z.
  */
 sig_decode:
+  /* Save expected end pointers and stack pointer for post-loop FI checks. */
+  addi x14, x2, 84
+  addi x15, x3, 340
+  li x16, 4480
+  add x16, x16, x4
+  li x17, 7168
+  add x17, x17, x5
+  addi x18, x31, 0
 
   /*
    * Part 1: Decode the encoded hint vector H to an internal representation in
@@ -1489,10 +1497,13 @@ sig_decode:
   addi x8, x0, 0
   addi x9, x0, MLDSA87_OMEGA
 
-  /* Iterate over all 83 elements in 21 4-element steps. */
-  loopi 21, 11
+  /* Iterate over all 83 elements in 21 4-element steps, reading back each
+     stored word and verifying the re-packed 32-bit word against a fresh load
+     of sig_h (catches zero_write/zero_read on any hint byte, incl. padding). */
+  loopi 21, 18
     lw x6, 0(x2)
-    loopi 4, 8
+    addi x10, x0, 0
+    loopi 4, 12
       /* Only insert the 0-word after the 75th element. */
       bne x8, x9, _sig_decode_zero_insert_skip
       sw x0, 0(x3)
@@ -1500,16 +1511,29 @@ sig_decode:
 
 _sig_decode_zero_insert_skip:
 
-      /* Rotate out the least-significant byte and store it in DMEM. */
+      /* Rotate out the least-significant byte, store it, and read back. */
       and  x7, x6, 0xff
       sw   x7, 0(x3)
+      lw   x20, 0(x3)
+      srli x10, x10, 8
+      slli x20, x20, 24
+      or   x10, x10, x20
       srli x6, x6, 8
       addi x3, x3, 4
 
       addi x8, x8, 1
       /* End of loop */
+    lw x20, 0(x2)
+    bne x10, x20, _ops_verify_fatal
     addi x2, x2, 4
     /* End of loop */
+
+  /* Verify Part 1 pointers and iteration count (also confirms the zero word at
+     index 75 was inserted exactly once). */
+  bne x2, x14, _ops_verify_fatal
+  bne x3, x15, _ops_verify_fatal
+  addi x20, x0, 84
+  bne x8, x20, _ops_verify_fatal
 
   /*
    * Part 2: Decode the 7 signature polynomials Z[i] to the canonical
@@ -1525,6 +1549,12 @@ _sig_decode_zero_insert_skip:
     addi x5, x5, 1024
     /* End of loop */
 
+  /* Verify Part 2 pointers and stack pointer integrity (catches skipped
+     pointer advances and skipped push/pop in decode_z). */
+  bne x4, x16, _ops_verify_fatal
+  bne x5, x17, _ops_verify_fatal
+  bne x31, x18, _ops_verify_fatal
+
   ret
 
 /**
@@ -1539,19 +1569,65 @@ _sig_decode_zero_insert_skip:
  * @param[out] w0: 2^256-1 if |Z|_inf < GAMMA1 - BETA, else 0.
  */
 check_infinity_norm_z:
-  /* Init flag. w16 is not clobbered by `check_infinity_norm`. */
-  bn.subi w16, w31, 1
+  /* Save base pointer, expected end pointer, and stack pointer. */
+  addi x10, x2, 0
+  li x11, 7168
+  add x11, x11, x2
+  addi x12, x31, 0
 
-  /* Iterate over all Z polynomials. */
+  /* Pass 1 -> x15. */
+  addi x13, x0, MLDSA87_CHECK_NORM_DELTA_1
+  jal x1, _check_infinity_norm_z_pass
+  addi x15, x14, 0
+
+  /* Pass 2 -> x16. */
+  addi x13, x0, MLDSA87_CHECK_NORM_DELTA_2
+  jal x1, _check_infinity_norm_z_pass
+  addi x16, x14, 0
+
+  /* Constant-instruction-count tail-call to validate (x15, x16) and set w0. */
+  addi x20, x0, MLDSA87_CHECK_NORM_OK_1
+  addi x21, x0, MLDSA87_CHECK_NORM_OK_2
+  addi x22, x0, MLDSA87_CHECK_NORM_FAIL
+  jal x0, _verify_dual_pass_w0
+
+/**
+ * Single pass of `check_infinity_norm_z`.
+ *
+ * @param[in]  x10: Base DMEM address of Z.
+ * @param[in]  x11: Expected end DMEM address (x10 + 7168).
+ * @param[in]  x12: Expected stack pointer x31.
+ * @param[in]  x13: Delta (OK_token ^ FAIL_token) for branchless selection.
+ * @param[in]  x3:  DMEM address of the bound vector.
+ * @param[out] w17: Additive sum of `check_infinity_norm` results (2^256 - L on pass).
+ * @param[out] x14: Sparse pass or fail token.
+ */
+_check_infinity_norm_z_pass:
+  addi x2, x10, 0
+  bn.xor w17, w17, w17
   loopi MLDSA87_L, 3
     jal x1, check_infinity_norm
-
-    bn.and w16, w16, w0
+    bn.add w17, w17, w0
     addi x2, x2, 1024
     /* End of loop */
 
-  bn.mov w0, w16
+  bne x2, x11, _ops_verify_fatal
+  bne x31, x12, _ops_verify_fatal
 
+  /* Branchless dual-FG comparison of w17 == 2^256 - L into sparse token x14. */
+  bn.subi w18, w31, MLDSA87_L
+  bn.cmp w17, w18, FG0
+  csrrs x20, FG0, x0
+  andi x20, x20, 0x8
+  bn.cmp w17, w18, FG1
+  csrrs x21, FG1, x0
+  andi x21, x21, 0x8
+  and x20, x20, x21
+  srli x20, x20, 3
+  sub x20, x0, x20
+  and x20, x20, x13
+  addi x14, x0, MLDSA87_CHECK_NORM_FAIL
+  xor x14, x14, x20
   ret
 
 /**
@@ -1573,13 +1649,20 @@ check_infinity_norm_z:
  * @param[in] x7: DMEM address of a polynomial slot (1024 bytes).
  */
 compute_w_approx:
-  /* Save DMEM address pointers. */
+  /* Save DMEM address pointers plus callee-immune shadow copies of RHO and C. */
   addi x8, x2, 0  /* RHO */
+  addi x23, x2, 0 /* Shadow RHO (never spilled by callees) */
   addi x9, x3, 0  /* Z */
+  bne x9, x3, _ops_verify_fatal
   addi x10, x4, 0 /* C */
+  addi x26, x4, 0 /* Shadow C (never spilled by callees) */
   addi x11, x5, 0 /* T1_enc */
+  bne x11, x5, _ops_verify_fatal
   addi x12, x6, 0 /* W_approx */
+  bne x12, x6, _ops_verify_fatal
   addi x13, x7, 0 /* Slot */
+  bne x13, x7, _ops_verify_fatal
+  addi x18, x31, 0
 
   /* Make sure the output location is properly zeroized. Dangling non-zero
      values can make the matrix multiplication fail (see `poly_mul_add`). */
@@ -1601,6 +1684,10 @@ compute_w_approx:
     addi x14, x14, 1024
     /* End of loop */
 
+  li x20, 7168
+  add x20, x20, x9
+  bne x14, x20, _ops_verify_fatal
+
   /* Indices r, s for the expansion of A. */
   addi x14, x0, 0
   addi x15, x0, 0
@@ -1609,8 +1696,11 @@ compute_w_approx:
   addi x16, x9, 0
   addi x17, x12, 0
 
+  /* Verify RHO pointer survived `ntt(Z)` callee push/pop intact. */
+  bne x8, x23, _ops_verify_fatal
+
   /* Compute W_approx = A * NTT(Z). */
-  loopi MLDSA87_K, 24
+  loopi MLDSA87_K, 26
     loopi MLDSA87_L, 19
       /* Expand A[r][s] into the slot. */
       addi x2, x13, 0
@@ -1631,32 +1721,49 @@ compute_w_approx:
       addi x16, x16, 1024
       /* End of loop */
 
-  /* Increment r, reset s and the Z address pointer, advance the W_approx
-     pointer. */
-  addi x14, x14, 1
-  addi x15, x0, 0
-  addi x16, x9, 0
-  addi x17, x17, 1024
-  /* End of loop */
+    /* Verify inner loop completed all L = 7 columns. */
+    addi x20, x0, MLDSA87_L
+    bne x15, x20, _ops_verify_fatal
+
+    /* Increment r, reset s and the Z address pointer, advance the W_approx
+       pointer. */
+    addi x14, x14, 1
+    addi x15, x0, 0
+    addi x16, x9, 0
+    addi x17, x17, 1024
+    /* End of loop */
+
+  addi x20, x0, MLDSA87_K
+  bne x14, x20, _ops_verify_fatal
+  li x20, 8192
+  add x20, x20, x12
+  bne x17, x20, _ops_verify_fatal
 
   /*
    * Part 2: Compute the subtraction INTT(A * NTT(Z) - NTT(C) * NTT(T1)) by
    * decoding T1 on-the-fly.
    */
 
+  /* Expected T1_enc end pointer (K * 320 = 2560 bytes). */
+  li x15, 2560
+  add x15, x15, x11
+
   /* Temp W_approx address pointer. */
   addi x14, x12, 0
 
-  /* Map C into NTT domain in-place. */
+  /* Verify C pointer survived Part 1 callee push/pop and map C into NTT domain. */
   addi x2, x10, 0
-  addi x3, x10, 0
+  addi x3, x26, 0
+  bne x2, x3, _ops_verify_fatal
+  bne x10, x26, _ops_verify_fatal
   jal_fi ntt, 977 /* 7 instructions. */
 
   /* Compute W_approx[i] = INTT((A * NTT(Z))[i] - NTT(C) * NTT(T1[i] * 2^d)). */
-  loopi MLDSA87_K, 64
-    /* Decode T1[i] into slot 0. */
+  loopi MLDSA87_K, 69
+    /* Decode T1[i] into slot 0 (verify x3 == slot so C cannot be clobbered). */
     addi x2, x11, 0
     addi x3, x13, 0
+    bne x3, x13, _ops_verify_fatal
     jal_fi decode_t1, 1232 /* 7 instructions. */
 
     /* Shift left: T1[i] * 2^d. */
@@ -1669,11 +1776,18 @@ compute_w_approx:
     addi x3, x13, 0
     jal_fi ntt, 977 /* 7 instructions. */
 
-    /* Calculate T1[i] = c * T1[i]. */
+    /* Calculate T1[i] = c * T1[i] and assert non-zero (catches zero_dmem on
+       pk_t1 or NTT(c)). */
     addi x2, x10, 0
     addi x3, x13, 0
     addi x4, x13, 0
     jal_fi poly_mul, 179 /* 7 instructions. */
+    addi x22, x13, 0
+    jal x1, check_poly_nonzero_x22
+
+    /* Verify (A * NTT(Z))[i] was not zeroized in DMEM before subtraction. */
+    addi x22, x14, 0
+    jal x1, check_poly_nonzero_x22
 
     /* Calculate W[i] = W[i] - c * T1[i]. */
     addi x2, x14, 0
@@ -1690,6 +1804,13 @@ compute_w_approx:
     addi x14, x14, 1024
     /* End of loop */
 
+  /* x17 already holds verified x12 + 8192 from Part 1. */
+  bne x11, x15, _ops_verify_fatal
+  bne x14, x17, _ops_verify_fatal
+  bne x10, x26, _ops_verify_fatal
+  bne x31, x18, _ops_verify_fatal
+
+  xori x19, x19, MLDSA87_VERIFY_STEP_W_APPROX
   ret
 
 /**
@@ -1724,18 +1845,27 @@ use_hint:
     So the hint is basically the carry bits of the subtraction of CT0.
    */
 
-  /* Prepare the address pointers. */
-  addi x6, x2, 0 /* w1_approx */
+  /* Prepare the address pointers and save expected end / stack pointers. */
+  addi x6, x2, 0 /* w1_approx (verified post-loop against x14 = x2 + 8192) */
   addi x7, x3, 0 /* h */
+  bne x7, x3, _ops_verify_fatal
   addi x8, x4, 0 /* slot 0 */
+  bne x8, x4, _ops_verify_fatal
   addi x9, x5, 0 /* slot 1 */
+  bne x9, x5, _ops_verify_fatal
+  li x14, 8192
+  add x14, x14, x2
+  addi x15, x31, 0
 
-  /* Index counter for the decoding of the hint polynomials. */
+  /* Index counter for hint decoding + call counter x23 incremented by decode_h. */
   addi x10, x0, 0
+  addi x23, x0, 0
 
-  /* WDR pointers. */
+  /* WDR pointers (verify x12 == 1 so hint loads cannot alias w0). */
   addi x11, x0, 0
   addi x12, x0, 1
+  addi x20, x0, 1
+  bne x12, x20, _ops_verify_fatal
   addi x13, x0, 2
 
   /*
@@ -1743,13 +1873,17 @@ use_hint:
    * and high (r1) bits polynomials, then decodes the i-th hint polynomial and
    * adjusts each of the 256 coefficients in r1 per inner loop.
    */
-  loopi MLDSA87_K, 35
+  loopi MLDSA87_K, 37
     /* Decompose W[i] and put the high bits in the output location and the low
       bits into slot 0. */
     addi x2, x6, 0
     addi x3, x8, 0 /* r0 */
     addi x4, x6, 0 /* r1 */
     jal_fi decompose, 513 /* 7 instructions. */
+
+    /* Verify r0 is non-zero (catches zero_dmem on W_approx before decompose). */
+    addi x22, x8, 0
+    jal x1, check_poly_nonzero_x22
 
     /* Decode H[i] and place into slot 1. */
     addi x2, x7, 0
@@ -1805,17 +1939,30 @@ use_hint:
     addi x10, x10, 1
     /* End of loop */
 
+  /* Verify outer loop and decode_h both executed all K = 8 polynomials. */
+  addi x20, x0, MLDSA87_K
+  bne x10, x20, _ops_verify_fatal
+  bne x23, x20, _ops_verify_fatal
+  bne x6, x14, _ops_verify_fatal
+
   /* Restore the w1 pointer and encode w1 in-place.  */
   addi x2, x0, 1024
   slli x2, x2, 3
   sub  x2, x6, x2
   addi x3, x2, 0
   loopi MLDSA87_K, 10
-    jal_fi encode_w1, 690 /* 7 instructions. */
+    jal_fi encode_w1, 718 /* 7 instructions. */
     addi x2, x2, 1024
     addi x3, x3, 128
     /* End of loop */
 
+  bne x2, x14, _ops_verify_fatal
+  li x20, 7168
+  sub x20, x14, x20
+  bne x3, x20, _ops_verify_fatal
+  bne x31, x15, _ops_verify_fatal
+
+  xori x19, x19, MLDSA87_VERIFY_STEP_USE_HINT
   ret
 
 /**
@@ -1897,14 +2044,52 @@ check_hint:
    * return 2^256 - 1
    */
 
+  /* Save hint pointer and stack pointer across both independent passes. */
+  addi x17, x2, 0
+  bne x17, x2, _ops_verify_fatal
+  addi x18, x31, 0
+
+  /* Pass 1 -> x15 (MLDSA87_CHECK_HINT_OK_1 or MLDSA87_CHECK_HINT_FAIL). */
+  addi x2, x17, 0
+  addi x14, x0, MLDSA87_CHECK_HINT_OK_1
+  jal x1, _check_hint_once
+  addi x15, x13, 0
+
+  /* Pass 2 -> x16 (MLDSA87_CHECK_HINT_OK_2 or MLDSA87_CHECK_HINT_FAIL). */
+  addi x2, x17, 0
+  addi x14, x0, MLDSA87_CHECK_HINT_OK_2
+  jal x1, _check_hint_once
+  addi x16, x13, 0
+
+  bne x31, x18, _ops_verify_fatal
+
+  /* Cross-check Pass 1 vs Pass 2 via shared dual-pass helper. */
+  addi x20, x0, MLDSA87_CHECK_HINT_OK_1
+  addi x21, x0, MLDSA87_CHECK_HINT_OK_2
+  addi x22, x0, MLDSA87_CHECK_HINT_FAIL
+  jal x0, _verify_dual_pass_w0
+
+/**
+ * Single pass of `check_hint`.
+ *
+ * @param[in]  x2:  DMEM address of the hint in the intermediate representation.
+ * @param[in]  x14: Sparse pass token to return in x13 if valid.
+ * @param[out] x13: x14 if valid, else MLDSA87_CHECK_HINT_FAIL.
+ */
+_check_hint_once:
+  /* Default fail-closed return token. */
+  addi x13, x0, MLDSA87_CHECK_HINT_FAIL
+
+  /* Verify the inserted zero sentinel word at H[OMEGA] (byte offset 300). */
+  lw x7, 300(x2)
+  bne x7, x0, _check_hint_once_end
+
   /* Set up variables and constants. */
   addi x3, x0, 0 /* i */
   addi x4, x0, 0 /* index */
 
   addi x5, x0, MLDSA87_K
   addi x6, x0, MLDSA87_OMEGA
-
-  bn.xor w0, w0, w0 /* flag */
 
   /*
    * Outer for-loop and inner while-loop to check conditions 1 and 2.
@@ -1928,12 +2113,12 @@ _check_hint_outer_loop:
   /* H[OMEGA + i] >= index. */
   sub x7, x8, x4
   srai x7, x7, 31
-  bne x7, x0, _check_hint_end
+  bne x7, x0, _check_hint_once_end
 
   /* H[OMEGA + i] <= OMEGA. */
   sub x7, x6, x8
   srai x7, x7, 31
-  bne x7, x0, _check_hint_end
+  bne x7, x0, _check_hint_once_end
 
   addi x7, x4, 0 /* first = index. */
 
@@ -1969,7 +2154,7 @@ _check_hint_inner_loop_start:
   sub x9, x11, x10
   addi x9, x9, -1
   srai x9, x9, 31
-  bne x9, x0, _check_hint_end
+  bne x9, x0, _check_hint_once_end
 
 _check_hint_inner_loop_cond_skip:
 
@@ -1978,10 +2163,16 @@ _check_hint_inner_loop_cond_skip:
   jal x0, _check_hint_inner_loop_start
 
 _check_hint_inner_loop_end:
+  /* Verify the inner while-loop reached index == H[OMEGA + i] (catches early
+     loop abort / skipped jal). */
+  bne x4, x8, _ops_verify_fatal
 
   /* Increment i and jump back to the start of the for-loop if i < k. */
   addi x3, x3, 1
   bne x3, x5, _check_hint_outer_loop
+
+  /* Verify all K = 8 polynomials were checked (catches skipped bne). */
+  bne x3, x5, _ops_verify_fatal
 
   /* At this point conditions 1 and 2 have been successfully verified. */
 
@@ -2004,57 +2195,100 @@ _check_hint_final_loop_start:
 
   /* Condition 3. */
 
-  /* H[0] == 0. */
-  bne x10, x0, _check_hint_end
+  /* H[i] == 0. */
+  bne x10, x0, _check_hint_once_end
 
   /* Increment i and jump to the start of the final loop. */
   addi x3, x3, 1
   jal x0, _check_hint_final_loop_start
 
 _check_hint_final_loop_end:
+  /* Verify the padding loop actually reached i == OMEGA (catches zero_read on
+     beq or skipped jal). */
+  bne x3, x6, _ops_verify_fatal
 
-  /* Arriving here means the hint has passed the validity check and we can set
-     the return flag to 2^256 - 1. */
+  /* Arriving here means the hint has passed all checks in this pass. */
+  addi x13, x14, 0
 
-  bn.not w0, w0
-
-_check_hint_end:
+_check_hint_once_end:
   ret
 
 /**
- * Check the Hamming weight of the challenge polynomial c (scalar loop).
+ * Check the Hamming weight of the challenge polynomial c (hardened two-pass).
  *
- * The challenge polynomial must contain exactly 60 non-zero coefficients.
- * This routine calculates this Hamming weight coefficient-by-coefficient
- * across the 256 coefficients and asserts that it equals 60.
+ * The challenge polynomial produced by `SampleInBall` must always contain
+ * exactly TAU = 60 non-zero coefficients. Any other Hamming weight can only
+ * occur due to a fault and traps immediately via `fatal_error`.
  *
- * @param[in] x2: DMEM address of the challenge polynomial c (1024 bytes).
- * @param[out] w0: 2^256 - 1 if HW(c) == 60, else 0.
+ * @param[in]  x2:  DMEM address of the challenge polynomial c (1024 bytes).
+ * @param[out] w0:  2^256 - 1 on success (traps on failure).
+ * @param[out] x15: MLDSA87_CHECK_HWC_OK_1 on success.
+ * @param[out] x16: MLDSA87_CHECK_HWC_OK_2 on success.
  */
 check_hw_c:
-  li x3, 0  /* Counter for non-zero coefficients */
+  addi x10, x2, 0
+  bne x10, x2, _ops_verify_fatal
+  addi x11, x2, 1024
 
-  /*
-   * Loop over all 256 32-bit coefficients.
-   */
+  /* Pass 1 -> x3. */
+  jal x1, _check_hw_c_pass
+  addi x3, x6, 0
+  addi x15, x0, MLDSA87_CHECK_HWC_OK_1
+
+  /* Pass 2 -> x6. */
+  jal x1, _check_hw_c_pass
+  bne x3, x6, _ops_verify_fatal
+  addi x16, x0, MLDSA87_CHECK_HWC_OK_2
+
+  bn.not w0, w31
+  ret
+
+/**
+ * Single pass of `check_hw_c`: counts non-zero coefficients in DMEM[x10:x11]
+ * and traps via `_ops_verify_fatal` if pointer or Hamming weight mismatches.
+ *
+ * @param[in]  x10: Base DMEM address of c (1024 bytes).
+ * @param[in]  x11: Expected end address (x10 + 1024).
+ * @param[out] x6:  Verified Hamming weight (MLDSA87_TAU).
+ */
+_check_hw_c_pass:
+  addi x2, x10, 0
+  addi x6, x0, 0
   loopi 256, 6
     lw x4, 0(x2)
     addi x2, x2, 4
     sub x5, x0, x4      /* x5 = -c_i */
     or x5, x5, x4       /* x5 = c_i | (-c_i) (MSB is 1 iff c_i != 0) */
     srli x5, x5, 31     /* x5 = 1 if c_i != 0, else 0 */
-    add x3, x3, x5      /* counter += (c_i != 0) */
+    add x6, x6, x5      /* counter += (c_i != 0) */
 
-  /*
-   * Check if counter (x3) == 60.
-   * If x3 == 60: return w0 = 2^256 - 1.
-   * If x3 != 60: return w0 = 0.
-   */
-  bn.addi w0, w31, 0    /* Default w0 = 0 */
-  li x4, MLDSA87_TAU
-  bne x3, x4, _check_hw_c_end
-
-  bn.not w0, w31        /* w0 = 2^256 - 1 */
-
-_check_hw_c_end:
+  bne x2, x11, _ops_verify_fatal
+  addi x4, x0, MLDSA87_TAU
+  check_eq_fi x6, x4, _ops_verify_fatal
   ret
+
+/**
+ * Balanced constant-instruction-count validator for two-pass boolean checks.
+ *
+ * Expects (x15, x16) to match either (x20, x21) [both OK -> w0 = 2^256-1]
+ * or (x22, x22) [both FAIL -> w0 = 0]. Traps via `_ops_verify_fatal` on any
+ * discrepancy. Always executes 8 instructions on both OK and FAIL paths so
+ * callers wrapped in `jal_fi` retain a fixed instruction count.
+ */
+_verify_dual_pass_w0:
+  beq x15, x20, _verify_dual_pass_both_ok
+  check_eq_fi x15, x22, _ops_verify_fatal
+  check_eq_fi x16, x22, _ops_verify_fatal
+  bn.xor w0, w0, w0
+  jal x0, _verify_dual_pass_done
+_verify_dual_pass_both_ok:
+  check_eq_fi x15, x20, _ops_verify_fatal
+  check_eq_fi x16, x21, _ops_verify_fatal
+  bn.not w0, w31
+  nop
+_verify_dual_pass_done:
+  ret
+
+_ops_verify_fatal:
+  jal x0, fatal_error
+  unimp

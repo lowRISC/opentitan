@@ -287,9 +287,12 @@ check_infinity_norm:
     above algorithm on the bounds b - 1.
   */
 
-  /* Load the bound constant and subtract 1 from it. */
+  /* Load the bound constant, assert non-zero (catches zero_dmem on bound),
+     and subtract 1 from it. */
   addi x4, x0, 2
   bn.lid x4, 0(x3)
+  bn.mov w25, w2
+  jal x1, check_wdr_nonzero_w25
 
   bn.not w0, w31
   bn.shv.8s w0, w0 >> 31
@@ -322,12 +325,27 @@ check_infinity_norm:
     bn.or w1, w1, w0
     /* End of loop */
 
-  /* Set w0 = 2^256-1 if |X[i] mod^+- Q| < b for all 0 <= i < 256. */
-  bn.subi w0, w31, 1
+  /* Verify the polynomial pointer advanced across all 256 coefficients and that
+     the saved x2 on the stack was not corrupted by a skipped push. */
+  lw x20, -8(x31)
+  addi x20, x20, 1024
+  bne x2, x20, _rounding_fatal
+
+  /* Default w0 = 0 (fail). Set w0 = 2^256-1 only if two independent flag-group
+     comparisons confirm w1 == 0. */
+  bn.xor w0, w0, w0
+  bn.subi w5, w31, 1
   bn.cmp w1, w31, FG0
-  bn.sel w0, w0, w31, FG0.Z
+  bn.sel w6, w5, w31, FG0.Z
+  bn.cmp w1, w31, FG1
+  bn.sel w7, w5, w31, FG1.Z
+  bn.and w0, w6, w7
 
   /* Restore clobbered general-purpose registers. */
   pop x4, x2
 
   ret
+
+_rounding_fatal:
+  jal x0, fatal_error
+  unimp
