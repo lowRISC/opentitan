@@ -7,6 +7,9 @@ module lc_ctrl_cov_bind;
   // LC_CTRL FSM coverage
   bind lc_ctrl_fsm lc_ctrl_fsm_cov_if u_lc_ctrl_fsm_cov_if (.*);
 
+  // Not for merging: prints when an input combination from issue #29968 happens
+  bind lc_ctrl_fsm lc_ctrl_input_combo_monitor u_input_combo_monitor (.*);
+
   // MUBI coverage
   bind lc_ctrl cip_mubi_cov_if #(
     .Width(4)
