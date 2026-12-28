@@ -4,11 +4,14 @@
 #include "sw/device/lib/crypto/drivers/entropy.h"
 
 #include "sw/device/lib/base/abs_mmio.h"
+#include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/memory.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/crypto/drivers/entropy_kat.h"
 #include "sw/device/lib/crypto/impl/status.h"
 #include "sw/device/lib/dif/dif_otbn.h"
+#include "sw/device/lib/runtime/ibex.h"
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/testing/test_framework/check.h"
 #include "sw/device/lib/testing/test_framework/ottf_alerts.h"
@@ -17,11 +20,39 @@
 
 #include "csrng_regs.h"
 #include "edn_regs.h"
+#include "entropy_src_regs.h"
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 #define MODULE_ID MAKE_MODULE_ID('e', 'n', 't')
 
 OTTF_DEFINE_TEST_CONFIG();
+
+/**
+ * Reconfigures ENTROPY_SRC to Firmware Override: Extract & Insert mode.
+ */
+static status_t fw_override_enable(void) {
+  uint32_t base = TOP_EARLGREY_ENTROPY_SRC_BASE_ADDR;
+
+  abs_mmio_write32(base + ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET,
+                   kMultiBitBool4False);
+  IBEX_TRY_SPIN_FOR(
+      bitfield_bit32_read(
+          abs_mmio_read32(base + ENTROPY_SRC_DEBUG_STATUS_REG_OFFSET),
+          ENTROPY_SRC_DEBUG_STATUS_MAIN_SM_IDLE_BIT),
+      /*timeout_usec=*/10000);
+  IBEX_TRY_SPIN_FOR(abs_mmio_read32(base + ENTROPY_SRC_REGWEN_REG_OFFSET) == 1,
+                    /*timeout_usec=*/10000);
+
+  uint32_t ctrl = bitfield_field32_write(
+      0, ENTROPY_SRC_FW_OV_CONTROL_FW_OV_MODE_FIELD, kMultiBitBool4True);
+  ctrl = bitfield_field32_write(
+      ctrl, ENTROPY_SRC_FW_OV_CONTROL_FW_OV_ENTROPY_INSERT_FIELD,
+      kMultiBitBool4True);
+  abs_mmio_write32(base + ENTROPY_SRC_FW_OV_CONTROL_REG_OFFSET, ctrl);
+  abs_mmio_write32(base + ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET,
+                   kMultiBitBool4True);
+  return OK_STATUS();
+}
 
 static status_t entropy_complex_init_test(void) {
   TRY(entropy_complex_init(kHardenedBoolFalse));
@@ -53,6 +84,14 @@ static status_t run_negative_test(void) {
   CHECK(entropy_csrng_update(&bad_len_seed).value == OTCRYPTO_RECOV_ERR.value);
   bad_len_seed.len = kEntropySeedWords - 1;
   CHECK(entropy_csrng_update(&bad_len_seed).value == OTCRYPTO_RECOV_ERR.value);
+
+  // Test entropy_complex_check with firmware override enabled
+  TRY(fw_override_enable());
+  CHECK(entropy_complex_check(kHardenedBoolFalse).value ==
+        OTCRYPTO_RECOV_ERR.value);
+  // Initializing the entropy complex switches firmware override off again.
+  TRY(entropy_complex_init(kHardenedBoolFalse));
+  TRY(entropy_complex_check(kHardenedBoolFalse));
 
   // Test entropy_complex_check with a disabled CSRNG
   uint32_t csrng_ctrl_addr =
