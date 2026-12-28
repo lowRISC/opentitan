@@ -308,6 +308,8 @@ package csr_utils_pkg;
     end
   endtask
 
+  typedef class csr_rd_op;
+
   task automatic csr_rd(input  uvm_object         ptr, // accept reg or field
                         output uvm_reg_data_t     value,
                         input  uvm_check_e        check = default_csr_check,
@@ -319,68 +321,73 @@ package csr_utils_pkg;
                         input  uvm_reg_frontdoor  user_ftdr = default_user_frontdoor);
     uvm_status_e status;
     if (blocking) begin
-      csr_rd_sub(.ptr(ptr), .value(value), .status(status), .check(check), .path(path),
-                 .backdoor(backdoor), .timeout_ns(timeout_ns), .map(map), .user_ftdr(user_ftdr));
+      csr_rd_op::csr_rd_sub(.ptr(ptr), .value(value), .status(status), .check(check), .path(path),
+                            .backdoor(backdoor), .timeout_ns(timeout_ns), .map(map),
+                            .user_ftdr(user_ftdr));
     end else begin
       if (backdoor) `uvm_error($sformatf("%m"), "Non-blocking backdoor access doesn't make sense.")
       fork
-        csr_rd_sub(.ptr(ptr), .value(value), .status(status), .check(check), .path(path),
-                   .backdoor(backdoor), .timeout_ns(timeout_ns), .map(map), .user_ftdr(user_ftdr));
+        csr_rd_op::csr_rd_sub(.ptr(ptr), .value(value), .status(status), .check(check), .path(path),
+                              .backdoor(backdoor), .timeout_ns(timeout_ns), .map(map),
+                              .user_ftdr(user_ftdr));
       join_none
       // Add #0 to ensure that this thread starts executing before any subsequent call
       #0;
     end
   endtask
 
-  // subroutine of csr_rd, don't use it directly
-  task automatic csr_rd_sub(input  uvm_object         ptr, // accept reg or field
-                            output uvm_reg_data_t     value,
-                            output uvm_status_e       status,
-                            input  bit                backdoor = 0,
-                            input  uvm_check_e        check = default_csr_check,
-                            input  uvm_path_e         path = UVM_DEFAULT_PATH,
-                            input  uint               timeout_ns = default_timeout_ns,
-                            input  uvm_reg_map        map = null,
-                            input  uvm_reg_frontdoor  user_ftdr = default_user_frontdoor);
-    if (backdoor) begin
-      value = csr_peek(ptr, check);
-      status = UVM_IS_OK;
-      return;
-    end
-    fork
-      begin : isolation_fork
-        csr_field_t   csr_or_fld;
-        fork
-          begin
-            increment_outstanding_access();
-            csr_or_fld = decode_csr_or_field(ptr);
-            if (user_ftdr != null) csr_or_fld.csr.set_frontdoor(user_ftdr);
-            if (csr_or_fld.field != null) begin
-              csr_or_fld.field.read(.status(status), .value(value), .path(path), .map(map),
+  // subroutine of csr_rd, don't use it directly. It is a class method because Verilator inlines a
+  // package task, and overlapping calls from one place then lose the output of the earlier one.
+  class csr_rd_op;
+    static task automatic csr_rd_sub(input  uvm_object         ptr, // accept reg or field
+                                     output uvm_reg_data_t     value,
+                                     output uvm_status_e       status,
+                                     input  bit                backdoor = 0,
+                                     input  uvm_check_e        check = default_csr_check,
+                                     input  uvm_path_e         path = UVM_DEFAULT_PATH,
+                                     input  uint               timeout_ns = default_timeout_ns,
+                                     input  uvm_reg_map        map = null,
+                                     input  uvm_reg_frontdoor  user_ftdr = default_user_frontdoor);
+      if (backdoor) begin
+        value = csr_peek(ptr, check);
+        status = UVM_IS_OK;
+        return;
+      end
+      fork
+        begin : isolation_fork
+          csr_field_t   csr_or_fld;
+          fork
+            begin
+              increment_outstanding_access();
+              csr_or_fld = decode_csr_or_field(ptr);
+              if (user_ftdr != null) csr_or_fld.csr.set_frontdoor(user_ftdr);
+              if (csr_or_fld.field != null) begin
+                csr_or_fld.field.read(.status(status), .value(value), .path(path), .map(map),
+                                      .prior(100));
+              end else begin
+                csr_or_fld.csr.read(.status(status), .value(value), .path(path), .map(map),
                                     .prior(100));
-            end else begin
-              csr_or_fld.csr.read(.status(status), .value(value), .path(path), .map(map),
-                                  .prior(100));
+              end
+              // TODO: need to remove the frontdoor to switch back to the default,
+              // but this doesn't work: if (user_ftdr != null) ptr.set_frontdoor(null);
+              if (check == UVM_CHECK && !under_reset) begin
+                `DV_CHECK_EQ(status, UVM_IS_OK,
+                             $sformatf("trying to read csr/field %0s", ptr.get_full_name()),
+                             error, $sformatf("%m"))
+              end
+              decrement_outstanding_access();
             end
-            // TODO: need to remove the frontdoor to switch back to the default,
-            // but this doesn't work: if (user_ftdr != null) ptr.set_frontdoor(null);
-            if (check == UVM_CHECK && !under_reset) begin
-              `DV_CHECK_EQ(status, UVM_IS_OK,
-                           $sformatf("trying to read csr/field %0s", ptr.get_full_name()),
-                           error, $sformatf("%m"))
+            begin
+              `DV_WAIT_TIMEOUT(timeout_ns, $sformatf("%m"),
+                               $sformatf("Timeout waiting to csr_rd %0s (addr=0x%0h)",
+                                         ptr.get_full_name(), csr_or_fld.csr.get_address()))
             end
-            decrement_outstanding_access();
-          end
-          begin
-            `DV_WAIT_TIMEOUT(timeout_ns, $sformatf("%m"),
-                             $sformatf("Timeout waiting to csr_rd %0s (addr=0x%0h)",
-                                       ptr.get_full_name(), csr_or_fld.csr.get_address()))
-          end
-        join_any
-        disable fork;
-      end : isolation_fork
-    join
-  endtask
+          join_any
+          disable fork;
+        end : isolation_fork
+      join
+    endtask
+  endclass
 
   // backdoor read csr
   // uvm_reg::peek() returns a 2-state value, directly get data from hdl path
@@ -443,9 +450,9 @@ package csr_utils_pkg;
 
             csr_or_fld = decode_csr_or_field(ptr);
 
-            csr_rd_sub(.ptr(ptr), .value(obs), .status(status), .check(check), .path(path),
-                       .backdoor(backdoor), .timeout_ns(timeout_ns), .map(map),
-                       .user_ftdr(user_ftdr));
+            csr_rd_op::csr_rd_sub(.ptr(ptr), .value(obs), .status(status), .check(check),
+                                  .path(path), .backdoor(backdoor), .timeout_ns(timeout_ns),
+                                  .map(map), .user_ftdr(user_ftdr));
 
             // get mirrored value after read to make sure the read reg access is updated
             if (csr_or_fld.field != null) begin

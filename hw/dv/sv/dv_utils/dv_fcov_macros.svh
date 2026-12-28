@@ -11,10 +11,13 @@
 `endif
 
 // Disable instantiations of FCOV coverpoints or covergroups.
-`ifdef VERILATOR
+`ifdef DV_FCOV_DISABLE
   `define DV_FCOV_DISABLE_CP
-`elsif DV_FCOV_DISABLE
-  `define DV_FCOV_DISABLE_CP
+`elsif VERILATOR
+  // The Verilator UVM bench samples covergroups; other Verilator builds do not.
+  `ifndef UVM
+    `define DV_FCOV_DISABLE_CP
+  `endif
 `endif
 
 // Instantiates a covergroup in an interface or module.

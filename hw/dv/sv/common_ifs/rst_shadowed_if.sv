@@ -13,7 +13,7 @@ interface rst_shadowed_if (
   output rst_shadowed_n
 );
 
-`ifndef VERILATOR
+`ifdef UVM
   // include macros and import pkgs
   `include "dv_macros.svh"
   `include "uvm_macros.svh"

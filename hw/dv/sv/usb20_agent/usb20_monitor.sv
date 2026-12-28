@@ -518,6 +518,7 @@ class usb20_monitor extends dv_reactive_monitor #(
 //-------------------------------------------SOF Packet-------------------------------------------//
   function void sof_packet(pid_type_e pid, bit low_speed, bit valid_sync, bit valid_eop,
                            bit valid_stuffing, ref bit destuffed_packet[$]);
+    bit [15:0] fields;
     m_sof_pkt.m_pid_type = pid;
     m_sof_pkt.low_speed = low_speed;
     m_sof_pkt.valid_sync = valid_sync;
@@ -525,7 +526,8 @@ class usb20_monitor extends dv_reactive_monitor #(
     m_sof_pkt.valid_stuffing = valid_stuffing;
     if (destuffed_packet.size() == 32) begin
       // Unpack everything following the PID.
-      {m_sof_pkt.crc5, m_sof_pkt.framenum} = {<<{destuffed_packet[16:31]}};
+      fields = {<<{destuffed_packet[16:31]}};
+      {m_sof_pkt.crc5, m_sof_pkt.framenum} = fields;
       if (!m_sof_pkt.valid_crc()) begin
         // Informational report; the scoreboard may check this using `valid_crc().`
         `uvm_info(`gfn, $sformatf("Detected SOF packet CRC5 mismatch (0x%0x, expected 0x%0x)",
@@ -540,6 +542,7 @@ class usb20_monitor extends dv_reactive_monitor #(
 //------------------------------------------Token Packet------------------------------------------//
   function void token_packet(pid_type_e pid, bit low_speed, bit valid_sync, bit valid_eop,
                              bit valid_stuffing, ref bit destuffed_packet[$]);
+    bit [15:0] fields;
     m_token_pkt.m_pid_type = pid;
     m_token_pkt.low_speed = low_speed;
     m_token_pkt.valid_sync = valid_sync;
@@ -547,7 +550,8 @@ class usb20_monitor extends dv_reactive_monitor #(
     m_token_pkt.valid_stuffing = valid_stuffing;
     if (destuffed_packet.size() == 32) begin
       // Unpack everything following the PID.
-      {m_token_pkt.crc5, m_token_pkt.endpoint, m_token_pkt.address} = {<<{destuffed_packet[16:31]}};
+      fields = {<<{destuffed_packet[16:31]}};
+      {m_token_pkt.crc5, m_token_pkt.endpoint, m_token_pkt.address} = fields;
       if (!m_token_pkt.valid_crc()) begin
         // Informational report; the scoreboard may check this using `valid_crc().`
         `uvm_info(`gfn, $sformatf("Detected token packet CRC5 mismatch (0x%0x, expected 0x%0x)",

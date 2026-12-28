@@ -243,10 +243,8 @@ class data_pkt extends usb20_item;
   static function bit [15:0] generate_crc16(input byte unsigned data[]);
     bit [15:0] crc = 16'b1111_1111_1111_1111;
     bit [15:0] polynomial = 16'h8005;
-    typedef bit data_result[];
-    data_result data_array;
-    data_array = data_result'(data);
-    data_array = {<<8{data_array}};
+    bit data_array[];
+    data_array = {<<8{data}};
     data_array = {<<{data_array}};
     for (int i = 0; i < data_array.size(); i++) begin
       if ((crc[15] ^ data_array[i]) == 1) begin

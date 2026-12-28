@@ -21,7 +21,7 @@ class tl_device_seq #(type REQ = tl_seq_item, int unsigned AddrWidth = 32) exten
 
   int                                              min_rsp_delay = 0;
   int                                              max_rsp_delay = 10;
-  mem_model_pkg::mem_model#(.AddrWidth(AddrWidth)) mem;
+  mem_model#(.AddrWidth(AddrWidth))                mem;
   REQ                                              req_q[$];
   bit                                              out_of_order_rsp = 0;
 
@@ -64,13 +64,14 @@ class tl_device_seq #(type REQ = tl_seq_item, int unsigned AddrWidth = 32) exten
   //
   // req: A req item retrieved from the TLM fifo and returned back to the caller.
   protected virtual task get_a_chan_req(output REQ req);
+    REQ got;
     fork
       begin: isolation_thread
         fork
           begin
             tl_seq_item item;
             p_sequencer.a_chan_req_fifo.get(item);
-            `downcast(req, item)
+            `downcast(got, item)
           end
           wait (stop);
         join_any
@@ -80,6 +81,7 @@ class tl_device_seq #(type REQ = tl_seq_item, int unsigned AddrWidth = 32) exten
         disable fork;
       end
     join
+    req = got;
   endtask
 
   // A perpetually running task that collects and enqueues the incoming TL requests.
