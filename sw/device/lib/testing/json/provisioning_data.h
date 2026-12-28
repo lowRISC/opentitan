@@ -16,9 +16,12 @@ extern "C" {
 /**
  * Max sizes of the UJSON structs below when they are serialized.
  *
- * The are obtained by running the following FPGA test:
+ * They are obtained by running the following FPGA test:
  * bazel test --test_output=streamed \
  *  //sw/device/silicon_creator/manuf/tests:ujson_msg_size_functest
+ *
+ * A host test also checks the size of the certgen inputs:
+ * //sw/host/provisioning/ujson_lib:ujson_lib_test
  *
  * These should match the constants in:
  * sw/host/provisioning/ujson_lib/src/lib.rs
@@ -27,7 +30,7 @@ extern "C" {
 enum {
   kSerdesSha256HashSerializedMaxSize = 98,
   kLcTokenHashSerializedMaxSize = 52,
-  kManufCertgenInputsSerializedMaxSize = 215,
+  kManufCertgenInputsSerializedMaxSize = 227,
   kPersoBlobSerializedMaxSize = 20535,
 };
 #endif
