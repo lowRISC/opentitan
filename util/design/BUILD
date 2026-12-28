@@ -93,6 +93,17 @@ py_binary(
     ],
 )
 
+py_test(
+    name = "otp_gen_test",
+    srcs = ["test_otp_gen.py"],
+    data = ["//hw/top_darjeeling/data/otp:otp_ctrl_mmap.hjson"],
+    main = "test_otp_gen.py",
+    deps = [
+        "//util/design/lib:otp_mem_map",
+        requirement("hjson"),
+    ],
+)
+
 py_binary(
     name = "gen-otp-rot-auth-json",
     srcs = ["gen-otp-rot-auth-json.py"],
