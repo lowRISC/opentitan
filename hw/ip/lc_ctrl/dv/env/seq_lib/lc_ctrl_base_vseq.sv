@@ -169,6 +169,8 @@ class lc_ctrl_base_vseq extends cip_base_vseq #(
             break;
           end
         end)
+    // Only valid transitions are requested here, so they must all succeed
+    `DV_CHECK_EQ(get_field_val(ral.status.transition_successful, status_val), 1)
 
     // always on alert, set time delay to make sure alert triggered for at least for one
     // handshake cycle
