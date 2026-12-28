@@ -61,6 +61,8 @@ SECTIONS {
    */
   .crt : ALIGN(4) {
     KEEP(*(.crt))
+    /* Tables of the AST configuration map, read by test_rom_start.S. */
+    *(.crt.ast_trim)
   } > rom
 
   /**

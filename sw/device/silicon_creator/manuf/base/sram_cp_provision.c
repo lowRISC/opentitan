@@ -5,7 +5,6 @@
 #include <stdint.h>
 
 #include "sw/device/lib/arch/device.h"
-#include "sw/device/lib/base/abs_mmio.h"
 #include "sw/device/lib/crypto/drivers/entropy.h"
 #include "sw/device/lib/dif/dif_flash_ctrl.h"
 #include "sw/device/lib/dif/dif_lc_ctrl.h"
@@ -22,6 +21,7 @@
 #include "sw/device/lib/testing/test_framework/ujson_ottf.h"
 #include "sw/device/silicon_creator/manuf/base/cp_device_id.h"
 #include "sw/device/silicon_creator/manuf/base/flash_info_permissions.h"
+#include "sw/device/silicon_creator/manuf/lib/ast_program.h"
 #include "sw/device/silicon_creator/manuf/lib/flash_info_fields.h"
 #include "sw/device/silicon_creator/manuf/lib/individualize.h"
 #include "sw/device/silicon_creator/manuf/lib/otp_fields.h"
@@ -99,13 +99,6 @@ static status_t configure_ate_gpio_indicators(void) {
                                       0x1f));       // Enable first 5 GPIOs.
   TRY(dif_gpio_write_all(&gpio, /*write_val=*/0));  // Intialize all to 0.
   return OK_STATUS();
-}
-
-static void manually_init_ast(uint32_t *data) {
-  for (size_t i = 0; i < kFlashInfoAstCalibrationDataSizeIn32BitWords; ++i) {
-    abs_mmio_write32(TOP_EARLGREY_AST_BASE_ADDR + i * sizeof(uint32_t),
-                     data[i]);
-  }
 }
 
 static status_t flash_info_page_0_read_and_validate(
@@ -233,8 +226,9 @@ bool test_main(void) {
   CHECK_STATUS_OK(flash_ctrl_testutils_wait_for_init(&flash_ctrl_state));
   CHECK_STATUS_OK(flash_info_page_0_read_and_validate(&console_out));
 
-  // Initialize AST.
-  manually_init_ast(ast_cfg_data);
+  // Initialize AST. The calibration data has the layout of the OTP AST
+  // configuration, so it is written through the AST configuration map.
+  ast_program_write_fields(ast_cfg_data);
 
   // Perform CP provisioning operations.
   status_t result = provision(&uj, &console_out);

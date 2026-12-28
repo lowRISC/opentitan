@@ -55,6 +55,11 @@ enum {
    * AST Calibration Data Start / Size - Bank 0, Page 0
    *
    * Number of AST calibration words that will be stored in flash / OTP.
+   *
+   * The data is copied to CREATOR_SW_CFG_AST_CFG as is, so its size is the
+   * size of that OTP item, not the size of the AST register map: the ROM
+   * reads the AST configuration from OTP and writes it to the AST registers
+   * (`ast_trim_apply()`), so the two need not match.
    */
   kFlashInfoFieldAstCalibrationDataStartOffset = 128,
   kFlashInfoAstCalibrationDataSizeInBytes =
@@ -80,6 +85,10 @@ enum {
 
   /**
    * AST Individualize Patch Address Start / Size - Bank 0, Page 0
+   *
+   * The patch address is the index of the AST calibration data word that the
+   * patch value replaces, not an AST register index (see
+   * sram_ft_individualize.c).
    */
   kFlashInfoFieldAstIndividPatchAddrStartOffset = 400,
   kFlashInfoFieldAstIndividPatchAddrSizeIn32BitWords = 1,

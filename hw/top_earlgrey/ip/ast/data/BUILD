@@ -24,6 +24,17 @@ autogen_hjson_rust_header(
     ],
 )
 
+# AST configuration map of this top, generated from ast_trim.hjson with
+# util/design/gen-ast-trim.py. Usable from C and assembly.
+cc_library(
+    name = "ast_trim",
+    hdrs = ["ast_trim.h"],
+    deps = [
+        ":ast_c_regs",
+        "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+    ],
+)
+
 filegroup(
     name = "all_files",
     srcs = glob(["**"]),

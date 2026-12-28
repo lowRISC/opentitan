@@ -116,18 +116,20 @@
                     name: "CREATOR_SW_CFG_AST_CFG",
                     size: "156",
                     desc: '''
-                    AST configuration data. These values get blindly copied to
-                    the AST CSRs during ROM execution.
+                    AST configuration data. During ROM execution, the ROM writes
+                    each trim field in this item into its AST CSR field with a
+                    read-modify-write. The values are not copied 1:1 to the AST
+                    CSRs.
                     '''
                 }
                 {
                     name: "CREATOR_SW_CFG_AST_INIT_EN",
                     size: "4",
                     desc: '''
-                    Controls whether or not the CREATOR_SW_CFG_AST_CFG values
-                    get copied to the AST CSRs during ROM execution.
-                    A value of kMultiBitBool4True enables copying; all other
-                    values disable.
+                    Controls whether or not the ROM applies the
+                    CREATOR_SW_CFG_AST_CFG values to the AST CSRs during ROM
+                    execution. A value of kMultiBitBool4True enables it; all
+                    other values disable.
                     '''
                 }
                 {

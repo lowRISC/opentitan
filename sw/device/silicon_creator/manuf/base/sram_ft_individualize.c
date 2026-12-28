@@ -4,8 +4,6 @@
 
 #include <stdint.h>
 
-#include "sw/device/lib/arch/device.h"
-#include "sw/device/lib/base/abs_mmio.h"
 #include "sw/device/lib/crypto/drivers/entropy.h"
 #include "sw/device/lib/dif/dif_flash_ctrl.h"
 #include "sw/device/lib/dif/dif_gpio.h"
@@ -23,12 +21,12 @@
 #include "sw/device/silicon_creator/lib/boot_data.h"
 #include "sw/device/silicon_creator/manuf/base/flash_info_permissions.h"
 #include "sw/device/silicon_creator/manuf/base/ft_device_id.h"
+#include "sw/device/silicon_creator/manuf/lib/ast_program.h"
 #include "sw/device/silicon_creator/manuf/lib/flash_info_fields.h"
 #include "sw/device/silicon_creator/manuf/lib/individualize.h"
 #include "sw/device/silicon_creator/manuf/lib/individualize_sw_cfg.h"
 #include "sw/device/silicon_creator/manuf/lib/otp_fields.h"
 
-#include "ast_regs.h"  // Generated.
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
 
 static dif_flash_ctrl_state_t flash_ctrl_state;
@@ -105,7 +103,14 @@ static status_t configure_ate_gpio_indicators(void) {
 }
 
 /**
- * Patch AST config if patch exists in flash info page 0.
+ * Patches the AST configuration if a patch exists in flash info page 0.
+ *
+ * The patch is a word of the AST calibration data, which has the layout of
+ * CREATOR_SW_CFG_AST_CFG: the patch address is the index of the word and the
+ * patch value replaces it. The patched data is written to the AST registers
+ * through the AST configuration map, like at the start of this program. The
+ * patch only applies to this program: the calibration data in flash, which
+ * is copied to OTP later, is not changed.
  */
 static status_t patch_ast_config_value(void) {
   uint32_t byte_address = 0;
@@ -116,11 +121,10 @@ static status_t patch_ast_config_value(void) {
       &byte_address));
 
   // Read patch address and value from flash info 0.
-  uint32_t ast_patch_addr_offset;
+  uint32_t ast_patch_word;
   uint32_t ast_patch_value;
   TRY(manuf_flash_info_field_read(
-      &flash_ctrl_state, kFlashInfoFieldAstIndividPatchAddr,
-      &ast_patch_addr_offset,
+      &flash_ctrl_state, kFlashInfoFieldAstIndividPatchAddr, &ast_patch_word,
       kFlashInfoFieldAstIndividPatchAddrSizeIn32BitWords));
   TRY(manuf_flash_info_field_read(
       &flash_ctrl_state, kFlashInfoFieldAstIndividPatchVal, &ast_patch_value,
@@ -128,14 +132,14 @@ static status_t patch_ast_config_value(void) {
 
   // Only patch AST if the patch value is present.
   if (ast_patch_value != 0 && ast_patch_value != UINT32_MAX) {
-    // Check the address is within range before programming.
-    if (kDeviceType == kDeviceSilicon || kDeviceType == kDeviceSimDV) {
-      TRY_CHECK(ast_patch_addr_offset <= AST_REGAL_REG_OFFSET);
-    }
-    // Write patch value.
-    abs_mmio_write32(
-        TOP_EARLGREY_AST_BASE_ADDR + ast_patch_addr_offset * sizeof(uint32_t),
-        ast_patch_value);
+    // Check the word is within the calibration data before patching it.
+    TRY_CHECK(ast_patch_word < kFlashInfoAstCalibrationDataSizeIn32BitWords);
+    uint32_t ast_cfg[kFlashInfoAstCalibrationDataSizeIn32BitWords];
+    TRY(manuf_flash_info_field_read(
+        &flash_ctrl_state, kFlashInfoFieldAstCalibrationData, ast_cfg,
+        kFlashInfoAstCalibrationDataSizeIn32BitWords));
+    ast_cfg[ast_patch_word] = ast_patch_value;
+    ast_program_write_fields(ast_cfg);
   }
 
   return OK_STATUS();
