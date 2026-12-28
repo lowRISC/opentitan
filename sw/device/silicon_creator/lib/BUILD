@@ -73,10 +73,16 @@ dual_cc_library(
 cc_test(
     name = "boot_data_unittest",
     srcs = ["boot_data_unittest.cc"],
-    # Mocks flash_ctrl directly and predates RRAM support (TODO(#30967)).
-    target_compatible_with = opentitan_require_ip("flash_ctrl"),
+    target_compatible_with = opentitan_require_ip("rram_ctrl"),
     deps = [
         dual_cc_device_library_of(":boot_data"),
+        ":boot_data_header",
+        ":nvm_ctrl",
+        "//hw/top:otp_ctrl_c_regs",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:otp",
+        "//sw/device/silicon_creator/lib/drivers:rram_ctrl",
+        "//sw/device/silicon_creator/testing:rom_test",
         "@googletest//:gtest_main",
     ],
 )
