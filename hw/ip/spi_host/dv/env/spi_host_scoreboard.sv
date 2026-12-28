@@ -605,19 +605,19 @@ class spi_host_scoreboard extends cip_base_scoreboard #(
       case (csr_name)
         default:; // Do nothing
         "control": begin
-          bit active;
-          csr_rd(.ptr(ral.status.active), .value(active), .backdoor(1'b1));
+          spi_host_status_t status;
+          csr_rd(.ptr(ral.status), .value(status), .backdoor(1'b1));
           spi_ctrl_reg.spien        = get_field_val(ral.control.spien,      item.a_data);
           spi_ctrl_reg.sw_rst       = get_field_val(ral.control.sw_rst,     item.a_data);
           spi_ctrl_reg.output_en    = get_field_val(ral.control.output_en,  item.a_data);
           spi_ctrl_reg.tx_watermark = get_field_val(ral.control.tx_watermark, item.a_data);
           spi_ctrl_reg.rx_watermark = get_field_val(ral.control.rx_watermark, item.a_data);
           if (cfg.en_cov) begin
-            cov.control_cg.sample(spi_ctrl_reg, active);
+            cov.control_cg.sample(spi_ctrl_reg, status.active, status.rxempty, status.txempty);
           end
           if (spi_ctrl_reg.sw_rst) begin
             `uvm_info(`gfn, "CONTROL.sw_rst has been set", UVM_DEBUG)
-            if (active) begin
+            if (status.active) begin
               // Zero the checked segment counters here.
               // 'in_tx_seg_cnt' updates when we drive the stimulus, but 'checked_tx_seg_cnt' only
               // increments when the monitor sees the transaction on the bus. If the sw_rst is

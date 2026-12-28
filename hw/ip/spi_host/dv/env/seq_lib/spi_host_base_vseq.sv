@@ -427,10 +427,10 @@ class spi_host_base_vseq extends cip_base_vseq #(
 
   // wait until fifos empty
   virtual task wait_for_fifos_empty(spi_host_fifo_e fifo = AllFifos);
-    if (fifo == TxFifo || TxFifo == AllFifos) begin
+    if (fifo == TxFifo || fifo == AllFifos) begin
       csr_spinwait(.ptr(ral.status.txempty), .exp_data(1'b1));
     end
-    if (fifo == RxFifo || TxFifo == AllFifos) begin
+    if (fifo == RxFifo || fifo == AllFifos) begin
       csr_spinwait(.ptr(ral.status.rxempty), .exp_data(1'b1));
     end
   endtask : wait_for_fifos_empty

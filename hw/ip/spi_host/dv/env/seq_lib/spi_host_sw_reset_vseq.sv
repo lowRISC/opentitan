@@ -5,6 +5,8 @@
 // Trigger a software reset (CONTROL.SW_RST) randomly during an ongoing transaction
 // - Check rx and tx queues are empty post SW_RST application
 //
+// Finish with a software reset while the RX FIFO holds unread data.
+//
 class spi_host_sw_reset_vseq extends spi_host_tx_rx_vseq;
   `uvm_object_utils(spi_host_sw_reset_vseq)
   `uvm_object_new
@@ -77,5 +79,32 @@ class spi_host_sw_reset_vseq extends spi_host_tx_rx_vseq;
       csr_rd_check(.ptr(ral.status.txempty), .compare_value(1'b1));
 
     end : for_num_runs
+
+    sw_reset_with_rx_data();
   endtask : body
+
+  // Trigger a software reset while the RX FIFO holds data that nobody has read. spi_host_init()
+  // waits for the reset to empty the FIFO.
+  local task sw_reset_with_rx_data();
+    fork begin : isolation_fork
+      fork start_agent_reactive_seqs(); join_none
+
+      wait_ready_for_command();
+      program_spi_host_regs();
+      // Use a standard read with no TxOnly segments, so that every segment puts at least one word
+      // in the RX FIFO.
+      transaction_init();
+      transaction.tx_only_weight = 0;
+      if (!transaction.randomize() with { cmd == ReadStd; }) begin
+        `uvm_fatal(`gfn, "Failed to randomize transaction")
+      end
+      send_trans(transaction);
+
+      csr_spinwait(.ptr(ral.status.rxqd), .exp_data($urandom_range(1, transaction.num_segments)),
+                   .compare_op(CompareOpGe));
+      `uvm_info(`gfn, "Triggering CONTROL.SW_RST with data in the RX FIFO", UVM_LOW)
+      spi_host_init();
+      disable fork;
+    end : isolation_fork join
+  endtask : sw_reset_with_rx_data
 endclass : spi_host_sw_reset_vseq
