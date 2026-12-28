@@ -358,4 +358,17 @@ mod test {
     fn test_device_id_empty() {
         assert!(rescue(&[], &STATUS_OK).get_device_id().is_err());
     }
+
+    #[test]
+    fn test_short_status() {
+        assert!(rescue(&[], &STATUS_OK).get_status().is_ok());
+        assert!(rescue(&[], &STATUS_OK[..5]).get_status().is_err());
+    }
+
+    #[test]
+    fn test_short_state() {
+        let state = rescue(&[], &[DfuState::Error.0]).get_state().unwrap();
+        assert_eq!(state, DfuState::Error);
+        assert!(rescue(&[], &[]).get_state().is_err());
+    }
 }
