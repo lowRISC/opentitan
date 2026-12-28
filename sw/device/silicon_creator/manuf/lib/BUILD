@@ -334,13 +334,18 @@ opentitan_test(
 cc_library(
     name = "ast_program",
     srcs = ["ast_program.c"],
+    hdrs = ["ast_program.h"],
     deps = [
         ":flash_info_fields",
+        "//hw/top_earlgrey/ip/ast/data:ast_trim",
         "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/base:status",
         "//sw/device/lib/dif:flash_ctrl",
         "//sw/device/lib/dif:pinmux",
         "//sw/device/lib/dif:uart",
+        "//sw/device/lib/runtime:ibex",
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/runtime:print",
     ],
@@ -350,6 +355,7 @@ opentitan_test(
     name = "ast_program_functest",
     srcs = [
         "ast_program.c",
+        "ast_program.h",
         "ast_program_functest.c",
     ],
     defines = [
@@ -364,12 +370,15 @@ opentitan_test(
     ),
     deps = [
         ":flash_info_fields",
+        "//hw/top_earlgrey/ip/ast/data:ast_trim",
         "//hw/top_earlgrey/sw/autogen:top_earlgrey",
-        "//sw/device/lib/base:crc32",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/base:status",
         "//sw/device/lib/dif:flash_ctrl",
         "//sw/device/lib/dif:pinmux",
         "//sw/device/lib/dif:uart",
+        "//sw/device/lib/runtime:ibex",
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/runtime:print",
         "//sw/device/lib/testing:flash_ctrl_testutils",
