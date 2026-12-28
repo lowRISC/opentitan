@@ -14,9 +14,11 @@ filegroup(
 py_binary(
     name = "standalone",
     srcs = ["standalone.py"],
+    imports = ["."],
     deps = [
         "//hw/ip/otbn/dv/otbnsim/sim:load_elf",
         "//hw/ip/otbn/dv/otbnsim/sim:standalonesim",
         "//hw/ip/otbn/dv/otbnsim/sim:stats",
+        "//hw/ip/otbn/util/shared:testcase",
     ],
 )

@@ -16,6 +16,7 @@ py_library(
     name = "secded_gen",
     srcs = ["secded_gen.py"],
     data = ["//util/design/data:secded_cfg.hjson"],
+    imports = ["."],
     deps = [
         "//util/basegen",
         requirement("hjson"),
@@ -34,6 +35,7 @@ py_binary(
     name = "gen-flash-img",
     srcs = ["gen-flash-img.py"],
     deps = [
+        ":prince",
         ":secded_gen",
         "//util/design/lib:common",
         "//util/design/lib:otp_mem_map",
@@ -48,6 +50,7 @@ py_binary(
     name = "gen-rram-img",
     srcs = ["gen-rram-img.py"],
     deps = [
+        ":prince",
         ":secded_gen",
         "//util/design/lib:common",
         "//util/design/lib:otp_mem_map",

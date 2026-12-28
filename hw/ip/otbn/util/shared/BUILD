@@ -2,6 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
+load("@ot_python_deps//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "py_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -24,6 +25,7 @@ py_library(
 py_library(
     name = "check",
     srcs = ["check.py"],
+    imports = [".."],
 )
 
 py_library(
@@ -55,8 +57,17 @@ py_library(
 )
 
 py_library(
+    name = "dmem_dump",
+    srcs = ["dmem_dump.py"],
+    deps = [
+        ":mem_layout",
+    ],
+)
+
+py_library(
     name = "elf",
     srcs = ["elf.py"],
+    imports = [".."],
     deps = [
         ":mem_layout",
     ],
@@ -206,6 +217,14 @@ py_library(
 )
 
 py_library(
+    name = "testcase",
+    srcs = ["testcase.py"],
+    deps = [
+        requirement("hjson"),
+    ],
+)
+
+py_library(
     name = "testgen",
     srcs = ["testgen.py"],
 )
@@ -213,4 +232,5 @@ py_library(
 py_library(
     name = "toolchain",
     srcs = ["toolchain.py"],
+    imports = [".."],
 )

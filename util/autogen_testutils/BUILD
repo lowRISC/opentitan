@@ -15,5 +15,9 @@ py_library(
     name = "autogen_testutils",
     srcs = ["gen.py"],
     data = [":tpl_files"],
-    deps = ["//util/topgen:lib"],
+    deps = [
+        "//util:autogen_banner",
+        "//util/make_new_dif:ip",
+        "//util/topgen:lib",
+    ],
 )
