@@ -54,6 +54,15 @@ typedef struct scenario_command {
 uint32_t scenario_crc32(const uint32_t *words, size_t count);
 
 /**
+ * Packs a command into the frame scenario_decode accepts.
+ *
+ * @param command The command.
+ * @param[out] words The 13 words.
+ */
+void scenario_encode(const scenario_command_t *command,
+                     uint32_t words[kScenarioWords]);
+
+/**
  * Unpacks a received command.
  *
  * @param words The 13 received words.

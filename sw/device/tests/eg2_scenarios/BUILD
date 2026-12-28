@@ -47,7 +47,10 @@ cc_library(
 
 opentitan_test(
     name = "eg2_scenarios",
-    srcs = ["scenario_boot.c"],
+    srcs = [
+        "scenario_boot.c",
+        "scenario_reset.c",
+    ],
     exec_env = {
         "//hw/top_earlgrey:sim_dv": None,
     },
@@ -56,6 +59,7 @@ opentitan_test(
         "//hw/top:rstmgr_c_regs",
         "//hw/top:rv_core_ibex_c_regs",
         "//hw/top:sram_ctrl_c_regs",
+        "//hw/top:uart_c_regs",
         "//sw/device/lib/base:multibits",
         "//sw/device/lib/testing/eg2:dev",
         "//sw/device/silicon_creator/lib/drivers:retention_sram",

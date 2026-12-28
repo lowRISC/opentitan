@@ -40,7 +40,20 @@ static inline void scenario_equal(scenario_result_t *r, uint32_t actual,
   scenario_check(r, actual, expected, kScenarioDataMismatch);
 }
 
-/** Scenario 1: what a power-on boot left. */
+/** Scenario 1: what this boot left. */
 scenario_result_t scenario_cold_boot(const scenario_command_t *command);
+
+/**
+ * Scenario 2: saves the command in the retention SRAM and resets the chip.
+ *
+ * @param command The decoded command; argument 0 is the seed of the pattern the
+ * retention SRAM must keep.
+ * @return Only if the chip did not reset, with a failing status. The result of
+ * a reset comes from scenario_reset_resume on the next boot.
+ */
+scenario_result_t scenario_warm_reset(const scenario_command_t *command);
+
+/** The reset reason of this boot, as a RESET_INFO value. */
+uint32_t scenario_expected_reset_reason(void);
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

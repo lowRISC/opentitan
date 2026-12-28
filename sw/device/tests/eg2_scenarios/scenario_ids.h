@@ -9,6 +9,7 @@
 enum {
   kScenarioStop = 0,
   kScenarioColdBoot = 1,
+  kScenarioWarmReset = 2,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_

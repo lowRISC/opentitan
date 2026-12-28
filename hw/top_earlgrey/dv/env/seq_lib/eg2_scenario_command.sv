@@ -7,15 +7,16 @@
 class eg2_scenario_command extends uvm_object;
   // The scenario numbers.
   typedef enum bit [31:0] {
-    Stop     = 0,
-    ColdBoot = 1
+    Stop      = 0,
+    ColdBoot  = 1,
+    WarmReset = 2
   } scenario_e;
 
   rand scenario_e id;
   rand bit [31:0] arg[8];
 
   // The scenarios a random command may pick; STOP only ends the session.
-  constraint id_c {id inside {ColdBoot};}
+  constraint id_c {id inside {ColdBoot, WarmReset};}
 
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
@@ -23,9 +24,15 @@ class eg2_scenario_command extends uvm_object;
   // The number of checks a passing command of this scenario reports.
   function int unsigned expected_checks();
     case (id)
-      ColdBoot: return 5;
-      default:  return 0;
+      ColdBoot:  return 5;
+      WarmReset: return 8;
+      default:   return 0;
     endcase
+  endfunction
+
+  // Whether the firmware replies only after it has booted again.
+  function bit resets_chip();
+    return id == WarmReset;
   endfunction
 
   // The 13 words of the command with sequence number `sequence_id`.

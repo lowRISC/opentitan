@@ -19,6 +19,18 @@ uint32_t scenario_crc32(const uint32_t *words, size_t count) {
   return ~crc;
 }
 
+void scenario_encode(const scenario_command_t *command,
+                     uint32_t words[kScenarioWords]) {
+  words[0] = kScenarioMagic;
+  words[1] = kScenarioVersion;
+  words[2] = command->sequence;
+  words[3] = command->id;
+  for (size_t i = 0; i < kScenarioArguments; ++i) {
+    words[4 + i] = command->arg[i];
+  }
+  words[kScenarioWords - 1] = scenario_crc32(words, kScenarioWords - 1);
+}
+
 bool scenario_decode(const uint32_t words[kScenarioWords],
                      uint32_t expected_sequence, scenario_command_t *command) {
   if (words[0] != kScenarioMagic || words[1] != kScenarioVersion ||
@@ -54,6 +66,9 @@ bool scenario_arguments_valid(const scenario_command_t *command) {
       return stop_arguments_valid(command->arg);
     case kScenarioColdBoot:
       // Cold boot ignores its arguments.
+      return true;
+    case kScenarioWarmReset:
+      // Argument 0 is any 32-bit seed; the others are ignored.
       return true;
     default:
       return false;

@@ -2,14 +2,13 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Scenario 1, cold boot: what a power-on boot left, as this image sees it.
+// Scenario 1, cold boot: what the boot left, as this image sees it.
 
 #include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/testing/eg2/eg2_dev.h"
 #include "sw/device/silicon_creator/lib/drivers/retention_sram.h"
 #include "sw/device/tests/eg2_scenarios/scenario_internal.h"
 
-#include "hw/top/rstmgr_regs.h"
 #include "hw/top/rv_core_ibex_regs.h"
 #include "hw/top/sram_ctrl_regs.h"
 
@@ -38,10 +37,10 @@ scenario_result_t scenario_cold_boot(const scenario_command_t *command) {
                  eg2_dev_read32(kDtInstanceIdRvCoreIbex,
                                 RV_CORE_IBEX_CHERIOT_ENA_REG_OFFSET),
                  mode);
-  // 3: a power-on reset, as the test ROM recorded it before clearing
-  // RESET_INFO.
+  // 3: the reset reason, as the test ROM recorded it before clearing
+  // RESET_INFO: a power-on reset, or scenario 2's software reset.
   scenario_equal(&r, retention_sram_get()->creator.reset_reasons,
-                 1u << RSTMGR_RESET_INFO_POR_BIT);
+                 scenario_expected_reset_reason());
   const uint32_t status =
       eg2_dev_read32(kDtInstanceIdSramCtrlMain, SRAM_CTRL_STATUS_REG_OFFSET);
   // 4: no new main SRAM scrambling key from OTP; the test ROM never asks.

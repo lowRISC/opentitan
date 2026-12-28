@@ -50,6 +50,15 @@ TEST(ScenarioDecode, ValidFrame) {
   }
 }
 
+TEST(ScenarioEncode, MatchesValidFrame) {
+  Frame frame = ValidFrame();
+  scenario_command_t command;
+  ASSERT_TRUE(scenario_decode(frame.data(), 1, &command));
+  Frame encoded;
+  scenario_encode(&command, encoded.data());
+  EXPECT_EQ(encoded, frame);
+}
+
 TEST(ScenarioDecode, WrongSequence) {
   Frame frame = ValidFrame();
   scenario_command_t command;
@@ -132,8 +141,15 @@ TEST(ScenarioArguments, ColdBootIgnoresItsArguments) {
   EXPECT_TRUE(scenario_arguments_valid(&command));
 }
 
+TEST(ScenarioArguments, WarmResetTakesAnySeed) {
+  scenario_command_t command = Command(kScenarioWarmReset);
+  EXPECT_TRUE(scenario_arguments_valid(&command));
+  command.arg[0] = 0xffffffffu;
+  EXPECT_TRUE(scenario_arguments_valid(&command));
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
-  for (uint32_t id : {2u, 64u, 0xffffffffu}) {
+  for (uint32_t id : {3u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);
     EXPECT_FALSE(scenario_arguments_valid(&command)) << "scenario " << id;
   }

@@ -120,21 +120,41 @@ static void reply(uint32_t sequence, uint32_t id, scenario_result_t result) {
   put_line("SC_DONE", fields, sizeof(fields) / sizeof(fields[0]));
 }
 
-// Reads commands in sequence, runs each and replies, until STOP. Passes when
-// STOP is valid and no scenario failed.
-bool eg2_test_main(void) {
-  tpm_start();
-  // SC_READY: the protocol version, then 1 in CHERIoT mode, 0 in RISC-V mode.
+// SC_READY: the protocol version, then 1 in CHERIoT mode, 0 in RISC-V mode.
+static void announce(void) {
 #ifdef __CHERIOT__
   const uint32_t ready[] = {kScenarioVersion, 1};
 #else
   const uint32_t ready[] = {kScenarioVersion, 0};
 #endif
   put_line("SC_READY", ready, sizeof(ready) / sizeof(ready[0]));
+}
 
+// Reads commands in sequence, runs each and replies, until STOP. A scenario
+// that resets the chip replies on the next boot, which takes the commands after
+// it. Passes when STOP is valid and no scenario of this boot failed; the bench
+// checks every reply.
+bool eg2_test_main(void) {
+  tpm_start();
+  uint32_t sequence = 1;
   bool any_failed = false;
-  for (uint32_t sequence = 1; sequence <= kScenarioMaxCommands + 1;
-       ++sequence) {
+  scenario_command_t resumed;
+  scenario_result_t reset_result;
+  if (scenario_reset_resume(&resumed, &reset_result)) {
+    reply(resumed.sequence, resumed.id, reset_result);
+    if (reset_result.status != kScenarioOk) {
+      eg2_puts("SC_FAIL scenario\r\n");
+      any_failed = true;
+    }
+    if (resumed.sequence == 0) {
+      return false;
+    }
+    sequence = resumed.sequence + 1;
+  } else {
+    announce();
+  }
+
+  for (; sequence <= kScenarioMaxCommands + 1; ++sequence) {
     uint32_t words[kScenarioWords];
     scenario_command_t command;
     scenario_result_t result = {.status = kScenarioBadFrame};

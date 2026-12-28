@@ -54,10 +54,11 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
   endtask
 
   // Takes the command's SC_DONE line and checks every field but the digest, which is printed.
+  // A warm reset replies with the seed it recovered instead of a digest.
   protected task check_reply(int unsigned sequence_id, eg2_scenario_command command);
     string line;
     bit [31:0] fields[$];
-    time deadline = $time + reply_budget;
+    time deadline = $time + reply_budget + (command.resets_chip() ? ready_budget : 0);
     forever begin
       if ($time >= deadline) begin
         `uvm_fatal(`gfn, $sformatf("No SC_DONE for command %0d", sequence_id))
@@ -72,6 +73,9 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     `DV_CHECK_EQ(fields[1], command.id)
     `DV_CHECK_EQ(fields[2], StatusOk)
     `DV_CHECK_EQ(fields[3], command.expected_checks())
+    if (command.id == eg2_scenario_command::WarmReset) begin
+      `DV_CHECK_EQ(fields[4], command.arg[0])
+    end
     `DV_CHECK_EQ(fields[5], 0)
     `DV_CHECK_EQ(fields[6], 0)
   endtask

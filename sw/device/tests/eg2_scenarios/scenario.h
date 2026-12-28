@@ -44,7 +44,8 @@ typedef struct scenario_result {
   scenario_status_t status;
   // The number of checks made.
   uint32_t checks;
-  // The digest of every checked value, in order.
+  // The digest of every checked value, in order; for a passing warm reset, the
+  // seed recovered from the retention SRAM.
   uint32_t digest;
   // The number of the first failed check; 0 if none failed.
   uint32_t failed_check;
@@ -93,6 +94,18 @@ bool scenario_stop_valid(uint32_t sequence);
  * does not have.
  */
 scenario_result_t scenario_run(const scenario_command_t *command);
+
+/**
+ * Finishes a scenario that reset the chip. Call it once, before the first
+ * command.
+ *
+ * @param[out] command The command that caused the reset; all zero if its record
+ * was lost.
+ * @param[out] result Its result.
+ * @return False after a power-on reset, when there is nothing to finish.
+ */
+bool scenario_reset_resume(scenario_command_t *command,
+                           scenario_result_t *result);
 
 #ifdef __cplusplus
 }  // extern "C"
