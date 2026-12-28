@@ -11,6 +11,8 @@
 //
 // SPI ports don't check addresses, as the behavior is fixed in hardware.
 
+`include "prim_assert.sv"
+
 module spid_dpram
   import prim_ram_1r1w_pkg::*;
   import spi_device_pkg::*;
@@ -243,6 +245,37 @@ module spid_dpram
       .cfg_i                     (cfg_spi2sys_i),
       .cfg_o                     (cfg_spi2sys_o)
     );
+
+    if (SramAw > Sys2SpiAw) begin : gen_sys2spi_addr_unused
+      logic unused_sys2spi_addr_bits;
+      assign unused_sys2spi_addr_bits = ^{
+        sys2spi_wr_addr[SramAw-1:Sys2SpiAw],
+        sys2spi_rd_addr[SramAw-1:Sys2SpiAw]
+      };
+    end
+
+    if (SramAw > Spi2SysAw) begin : gen_spi2sys_addr_unused
+      logic unused_spi2sys_addr_bits;
+      assign unused_spi2sys_addr_bits = ^{
+        spi2sys_wr_addr[SramAw-1:Spi2SysAw],
+        spi2sys_rd_addr[SramAw-1:Spi2SysAw]
+      };
+    end
+  end
+
+  `ASSERT_INIT(SpiDpramDepth_A, Spi2SysMinDepth + Sys2SpiMinDepth == SramTotalDepth)
+  if (SramAw > Sys2SpiAw) begin : gen_sys2spi_addr_chk
+    `ASSERT(SpiDpramSys2SpiWrAddr_A,
+            sys2spi_wr_req |-> !sys2spi_wr_addr[SramAw-1:Sys2SpiAw],
+            clk_sys_i, !rst_sys_ni)
+    `ASSERT(SpiDpramSys2SpiRdAddr_A,
+            sys2spi_rd_req |-> !sys2spi_rd_addr[SramAw-1:Sys2SpiAw],
+            clk_spi_i, !rst_spi_ni)
+  end
+  if (SramAw > Spi2SysAw) begin : gen_spi2sys_addr_chk
+    `ASSERT(SpiDpramSpi2SysWrAddr_A,
+            spi2sys_wr_req |-> !spi2sys_wr_addr[SramAw-1:Spi2SysAw],
+            clk_spi_i, !rst_spi_ni)
   end
 
 endmodule  // spid_dpram
