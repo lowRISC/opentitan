@@ -98,7 +98,6 @@ interface otbn_trace_if
   input logic secure_wipe_ack,
   input logic sec_wipe_zero,
 
-  input logic locking_o,
   input logic urnd_all_zero,
   input logic insn_addr_err,
   input logic alu_bignum_predec_error,
@@ -573,6 +572,14 @@ interface otbn_trace_if
     end
   end
 
+  // The core is locking once it has decided to lock and no secure wipe is running anymore (or the
+  // wipe cannot complete due to an error). Errors are captured until then.
+  logic locking_o;
+  assign locking_o = (u_otbn_controller.state_d == OtbnStateLocked) &
+                     (~(u_otbn_controller.secure_wipe_running_i | secure_wipe_req) |
+                      u_otbn_start_stop_control.urnd_reseed_err_d |
+                      u_otbn_controller.mubi_err_d);
+
   // Internal Integrity Check Probes
   internal_intg_err_t internal_intg_err_i, internal_intg_err_d, internal_intg_err_q;
 
@@ -617,6 +624,7 @@ interface otbn_trace_if
   predec_err_t predec_err_i, predec_err_d, predec_err_q;
   start_stop_bad_int_t start_stop_bad_int_i, start_stop_bad_int_d, start_stop_bad_int_q;
   controller_bad_int_t controller_bad_int_i, controller_bad_int_d, controller_bad_int_q;
+  op_ctrl_bad_int_t op_ctrl_bad_int_i, op_ctrl_bad_int_d, op_ctrl_bad_int_q;
   missed_gnt_t missed_gnt_i, missed_gnt_d, missed_gnt_q;
   logic scramble_state_err_i, scramble_state_err_d, scramble_state_err_q;
   logic urnd_all_zero_d, urnd_all_zero_q;
@@ -630,6 +638,7 @@ interface otbn_trace_if
   assign insn_addr_err_d = (locking_o) ? '0 : (insn_addr_err_q | insn_addr_err);
   assign start_stop_bad_int_d = (locking_o) ? '0 : (start_stop_bad_int_q | start_stop_bad_int_i);
   assign controller_bad_int_d = (locking_o) ? '0 : (controller_bad_int_q | controller_bad_int_i);
+  assign op_ctrl_bad_int_d = (locking_o) ? '0 : (op_ctrl_bad_int_q | op_ctrl_bad_int_i);
   assign scramble_state_err_d = (locking_o) ? '0 : (scramble_state_err_q | scramble_state_err_i);
   assign rf_base_spurious_we_err_d = (locking_o) ? '0 :
    (rf_base_spurious_we_err_q | rf_base_spurious_we_err);
@@ -644,6 +653,7 @@ interface otbn_trace_if
       insn_addr_err_q <= '0;
       start_stop_bad_int_q <= '0;
       controller_bad_int_q <= '0;
+      op_ctrl_bad_int_q <= '0;
       scramble_state_err_q <= '0;
       rf_bignum_spurious_we_err_q <= '0;
       rf_base_spurious_we_err_q <= '0;
@@ -655,6 +665,7 @@ interface otbn_trace_if
       scramble_state_err_q <= scramble_state_err_d;
       start_stop_bad_int_q <= start_stop_bad_int_d;
       controller_bad_int_q <= controller_bad_int_d;
+      op_ctrl_bad_int_q <= op_ctrl_bad_int_d;
       rf_base_spurious_we_err_q <= rf_base_spurious_we_err_d;
       rf_bignum_spurious_we_err_q <= rf_bignum_spurious_we_err_d;
     end
@@ -674,8 +685,6 @@ interface otbn_trace_if
     (!u_otbn_rnd.edn_rnd_req_o);
   assign start_stop_bad_int_i.spr_secwipe_reqs = u_otbn_start_stop_control.secure_wipe_error_q;
 
-  assign start_stop_bad_int_i.mubi_rma_err = u_otbn_start_stop_control.mubi_err_d &&
-    prim_mubi_pkg::mubi4_test_invalid(u_otbn_start_stop_control.rma_ack_q);
   assign start_stop_bad_int_i.mubi_urnd_err = u_otbn_start_stop_control.mubi_err_d &&
     prim_mubi_pkg::mubi4_test_invalid(u_otbn_start_stop_control.wipe_after_urnd_refresh_q);
 

@@ -134,8 +134,9 @@ module otbn_idle_checker
   //  - If tracking the start/done registers suggests we should be running, idle should be false
   //    (NotIdleIfRunning_A)
   //
-  //  - If it suggests we should not be running and the STATUS register has a value other than
-  //    LOCKED, idle should be true. (IdleIfNotRunningOrLocked_A)
+  //  - If it suggests we should not be running, OTBN is not paused and neither a secure wipe nor a
+  //    key rotation is busy, idle should be true. This includes LOCKED.
+  //    (IdleIfNotRunningOrPaused_A)
   //
   //  - If the STATUS register has value LOCKED then idle should be false if key rotation is busy
   //    (NotIdleIfLockedAndRotatingKeys_A) and idle should be true if neither key rotation nor
@@ -145,7 +146,8 @@ module otbn_idle_checker
   //    (NoStartKeyRotationWhenLocked_A)
   //
   //  - We should only have a key request in flight if we are either running (as tracked by
-  //    start/done) or LOCKED (OnlyKeyRotationWhenRunningOrLocked_A)
+  //    start/done) or LOCKED. If OTBN locks while it is paused, the key request starts a cycle
+  //    before the secure wipe (OnlyKeyRotationWhenRunningOrLocked_A)
   //
   //  - If STATUS has value LOCKED and no secure wipe is running, we should not think OTBN is
   //    running (NotRunningWhenLocked_A).
@@ -153,30 +155,13 @@ module otbn_idle_checker
   `ASSERT(NotIdleIfRunning_A,
           running_q |-> ##[0:1] (idle_o_i == prim_mubi_pkg::MuBi4False))
 
-  // TODO(#23903):
-  //
-  //    The logic here is to cope with a single cycle of surprising behaviour we are neither running
-  //    nor locked but the idle_o signal is not high. This is probably a (minor) RTL bug. When it is
-  //    fixed, we can strengthen this check again to disallow a the single cycle mismatch.
-  logic running_or_locked;
-  logic missing_idle_d, missing_idle_q;
-  assign running_or_locked = running_qq ||
-                             busy_secure_wipe ||
-                             status_q_i == otbn_pkg::StatusLocked ||
-                             status_q_i == otbn_pkg::StatusPaused;
-  assign missing_idle_d = !running_or_locked && (idle_o_i != prim_mubi_pkg::MuBi4True);
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
-      missing_idle_q <= 1'b0;
-    end else begin
-      missing_idle_q <= missing_idle_d;
-    end
-  end
-
-  `ASSERT(IdleIfNotRunningOrLocked_A, !(missing_idle_d && missing_idle_q))
+  `ASSERT(IdleIfNotRunningOrPaused_A,
+          !(running_qq || busy_secure_wipe || keys_busy || was_paused_q ||
+            (status_q_i == otbn_pkg::StatusPaused)) |->
+          (idle_o_i == prim_mubi_pkg::MuBi4True))
 
   `ASSERT(NotIdleIfLockedAndRotatingKeys_A,
-          ((status_q_i == otbn_pkg::StatusLocked) && keys_busy) |->
+          ((status_q_i == otbn_pkg::StatusLocked) && keys_busy) |-> ##[0:1]
           (idle_o_i == prim_mubi_pkg::MuBi4False))
 
   `ASSERT(IdleIfLockedAndNotRotatingKeys_A,
@@ -190,21 +175,17 @@ module otbn_idle_checker
           (status_q_i == otbn_pkg::StatusLocked) |=> !$rose(keys_busy))
 
   `ASSERT(OnlyKeyRotationWhenRunningOrLocked_A,
-          keys_busy |-> (running_q || (status_q_i == otbn_pkg::StatusLocked)))
+          keys_busy |-> (running_q || was_paused_q || (status_q_i == otbn_pkg::StatusLocked)))
 
   `ASSERT(NotRunningWhenLocked_A,
           (status_q_i == otbn_pkg::StatusLocked && !busy_secure_wipe) |->
           !running_d)
 
-  // When OTBN locks bus read data integrity is forced to the correct value for 0 data (so reads to
-  // a locked OTBN don't cause an integrity error). There is a small window where running_q is set
-  // with status_q reporting 'StatusLocked'. So expected bus read data depends upon locked status
-  // when running.
+  // While OTBN is running, bus read data is blanked to 0 with valid integrity. The blanking starts a
+  // cycle after OTBN starts running.
   `ASSERT(NoMemRdataWhenBusy_A,
-    running_q && !(status_q_i == otbn_pkg::StatusBusySecWipeInt) |->
-      ((status_q_i == otbn_pkg::StatusLocked) ?
-      imem_rdata_bus == EccZeroWord && dmem_rdata_bus == EccWideZeroWord :
-      imem_rdata_bus == 'b0 && dmem_rdata_bus == 'b0))
+    running_q && running_qq && !(status_q_i == otbn_pkg::StatusBusySecWipeInt) |->
+      imem_rdata_bus == EccZeroWord && dmem_rdata_bus == EccWideZeroWord)
 
 
 endmodule
