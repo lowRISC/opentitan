@@ -233,6 +233,9 @@
       name:    "keymgr_key"
       act:     "rcv"
       package: "keymgr_dpe_pkg"
+      desc:    '''
+        Sideloaded key from the key manager in two shares.
+      '''
     }
     { struct:  "app"
       type:    "req_rsp"
@@ -241,6 +244,9 @@
       package: "kmac_pkg"
       width:   "NumAppIntf"
       default: "kmac_pkg::APP_REQ_DEFAULT"
+      desc:    '''
+        Application interfaces through which other hardware blocks request Keccak-based operations.
+      '''
     }
     { struct:  "mubi4",
       type:    "uni",
@@ -248,6 +254,10 @@
       act:     "rcv",
       package: "prim_mubi_pkg",
       default: "prim_mubi_pkg::MuBi4False",
+      desc:    '''
+        Indicates that the key manager forwards its internal key on keymgr_key.
+        Unless this is MuBi4False, only the key manager app interface may use the sideloaded key.
+      '''
     },
     { struct:  "edn"
       type:    "req_rsp"
@@ -255,6 +265,9 @@
       act:     "req"
       width:   "1"
       package: "edn_pkg"
+      desc:    '''
+        EDN interface used to reseed the PRNG that generates the masking randomness.
+      '''
     }
     { name:    "idle",
       type:    "uni",
@@ -262,11 +275,17 @@
       package: "prim_mubi_pkg",
       struct:  "mubi4",
       width:   "1"
+      desc:    '''
+        MuBi4True if the SHA3 engine is idle, the message FIFO is empty and SW does not hold the block to write the Keccak state.
+      '''
     }
     { struct:  "logic"
       type:    "uni"
       name:    "en_masking"
       act:     "req"
+      desc:    '''
+        Set if the KMAC is built with masking, i.e., if the EnMasking parameter is 1.
+      '''
     }
     { struct:  "lc_tx"
       type:    "uni"
@@ -274,6 +293,10 @@
       act:     "rcv"
       default: "lc_ctrl_pkg::Off"
       package: "lc_ctrl_pkg"
+      desc:    '''
+        Life cycle escalation input.
+        When asserted, all FSMs of the KMAC move to their terminal error state.
+      '''
     }
   ]
   features: [
