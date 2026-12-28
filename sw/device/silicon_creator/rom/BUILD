@@ -108,10 +108,27 @@ asm_library_with_coverage(
 )
 
 asm_library_with_coverage(
+    name = "rom_ast_trim_phases",
+    srcs = ["//sw/device/silicon_creator/lib/drivers:ast_trim_phases"],
+    target_compatible_with = [OPENTITAN_CPU],
+    deps = [
+        "//hw/ip/otp_ctrl/data:otp_ctrl_c_regs",
+        "//hw/top_earlgrey/ip/ast/data:ast_c_regs",
+        "//hw/top_earlgrey/ip/ast/data:ast_trim",
+        "//hw/top_earlgrey/ip_autogen/clkmgr:clkmgr_c_regs",
+        "//hw/top_earlgrey/sw/autogen:top_earlgrey",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/lib/coverage:api_asm",
+        "//sw/device/silicon_creator/lib/drivers:ast",
+    ],
+)
+
+asm_library_with_coverage(
     name = "mask_rom_lib",
     srcs = ["rom_start.S"],
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
+        ":rom_ast_trim_phases",
         ":rom_common",
         ":rom_epmp",
         "//hw/ip/aon_timer/data:aon_timer_c_regs",
@@ -124,6 +141,7 @@ asm_library_with_coverage(
         "//hw/ip/rv_core_ibex/data:rv_core_ibex_c_regs",
         "//hw/ip/sram_ctrl/data:sram_ctrl_c_regs",
         "//hw/top_earlgrey/ip/ast/data:ast_c_regs",
+        "//hw/top_earlgrey/ip/ast/data:ast_trim",
         "//hw/top_earlgrey/ip/pinmux/data/autogen:pinmux_c_regs",
         "//hw/top_earlgrey/ip/sensor_ctrl/data:sensor_ctrl_c_regs",
         "//hw/top_earlgrey/ip_autogen/clkmgr:clkmgr_c_regs",

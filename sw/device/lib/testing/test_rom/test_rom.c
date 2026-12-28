@@ -7,6 +7,7 @@
 #include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/csr.h"
 #include "sw/device/lib/base/mmio.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/dif/dif_base.h"
 #include "sw/device/lib/dif/dif_flash_ctrl.h"
 #include "sw/device/lib/dif/dif_gpio.h"
@@ -25,6 +26,7 @@
 #include "sw/device/silicon_creator/lib/build_info.h"
 #include "sw/device/silicon_creator/lib/drivers/flash_ctrl.h"
 #if !OT_IS_ENGLISH_BREAKFAST
+#include "sw/device/silicon_creator/lib/drivers/ast.h"
 #include "sw/device/silicon_creator/lib/drivers/retention_sram.h"
 #endif
 #include "sw/device/silicon_creator/lib/manifest.h"
@@ -98,6 +100,20 @@ bool rom_test_main(void) {
 
   // Initial sec_mmio, required by bootstrap and its dependencies.
   sec_mmio_init();
+
+#if !OT_IS_ENGLISH_BREAKFAST
+  // Complete the AST configuration, as the ROM does in `rom_init()`.
+  // test_rom_start.S has already applied the fields of the configuration map.
+  // Writing REGAL at the end of `ast_trim_apply()` sets AST_INIT_DONE.
+  if (abs_mmio_read32(TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR +
+                      OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET +
+                      OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_INIT_EN_OFFSET) ==
+      kMultiBitBool4True) {
+    CHECK(ast_trim_apply() == kErrorOk, "AST configuration differs from OTP");
+    while (ast_init_done() != kHardenedBoolTrue) {
+    }
+  }
+#endif
 
   // Configure the pinmux.
   CHECK_DIF_OK(dif_pinmux_init(
