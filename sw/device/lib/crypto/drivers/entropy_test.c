@@ -8,11 +8,14 @@
 #include "hw/top/dt/entropy_src.h"
 #include "hw/top/dt/otbn.h"
 #include "sw/device/lib/base/abs_mmio.h"
+#include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/memory.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/crypto/drivers/entropy_kat.h"
 #include "sw/device/lib/crypto/impl/status.h"
 #include "sw/device/lib/dif/dif_otbn.h"
+#include "sw/device/lib/runtime/ibex.h"
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/testing/test_framework/check.h"
 #include "sw/device/lib/testing/test_framework/ottf_alerts.h"
@@ -36,6 +39,36 @@ static inline uint32_t csrng_base(void) {
 
 static inline uint32_t edn0_base(void) {
   return dt_edn_primary_reg_block(kEdn0Dt);
+}
+
+/**
+ * Reconfigures ENTROPY_SRC to Firmware Override: Extract & Insert mode.
+ */
+static status_t fw_override_enable(void) {
+  uint32_t base = dt_entropy_src_primary_reg_block(kDtEntropySrc);
+
+  abs_mmio_write32(base + ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET,
+                   kMultiBitBool4False);
+  IBEX_TRY_SPIN_FOR(
+      bitfield_bit32_read(
+          abs_mmio_read32(base + ENTROPY_SRC_DEBUG_STATUS_REG_OFFSET),
+          ENTROPY_SRC_DEBUG_STATUS_MAIN_SM_IDLE_BIT),
+      /*timeout_usec=*/10000);
+  IBEX_TRY_SPIN_FOR(abs_mmio_read32(base + ENTROPY_SRC_REGWEN_REG_OFFSET) == 1,
+                    /*timeout_usec=*/10000);
+
+  // CSRNG stays enabled, so discard the seed from the old configuration.
+  abs_mmio_write32(csrng_base() + CSRNG_SEED_CLEAR_REG_OFFSET, 1);
+
+  uint32_t ctrl = bitfield_field32_write(
+      0, ENTROPY_SRC_FW_OV_CONTROL_FW_OV_MODE_FIELD, kMultiBitBool4True);
+  ctrl = bitfield_field32_write(
+      ctrl, ENTROPY_SRC_FW_OV_CONTROL_FW_OV_ENTROPY_INSERT_FIELD,
+      kMultiBitBool4True);
+  abs_mmio_write32(base + ENTROPY_SRC_FW_OV_CONTROL_REG_OFFSET, ctrl);
+  abs_mmio_write32(base + ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET,
+                   kMultiBitBool4True);
+  return OK_STATUS();
 }
 
 static status_t entropy_complex_init_test(void) {
@@ -64,6 +97,14 @@ static status_t run_negative_test(void) {
   entropy_seed_material_t bad_len_seed = {.len = kEntropySeedWords + 1,
                                           .data = {0}};
   CHECK(entropy_csrng_update(&bad_len_seed).value == OTCRYPTO_RECOV_ERR.value);
+
+  // Test entropy_complex_check with firmware override enabled
+  TRY(fw_override_enable());
+  CHECK(entropy_complex_check(kHardenedBoolFalse).value ==
+        OTCRYPTO_RECOV_ERR.value);
+  // Initializing the entropy complex switches firmware override off again.
+  TRY(entropy_complex_init(kHardenedBoolFalse));
+  TRY(entropy_complex_check(kHardenedBoolFalse));
 
   // Test entropy_complex_check with a disabled CSRNG
   uint32_t csrng_ctrl_addr = csrng_base() + CSRNG_CTRL_REG_OFFSET;

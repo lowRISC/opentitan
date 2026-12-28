@@ -982,6 +982,7 @@ OT_USED static status_t entropy_src_check(const entropy_src_config_t *config) {
   //   1. CONF.FIPS_ENABLE = true
   //   2. CONF.RNG_BIT_ENABLE = false
   //   3. CONTROL.ESFINAL_FIFO_CLEAR_WHILE_DISABLED_FIELD = true
+  //   4. FW_OV_CONTROL.FW_OV_MODE = false
   reg = abs_mmio_read32(entropy_src_base() + ENTROPY_SRC_CONF_REG_OFFSET);
   uint32_t conf_fips_enable =
       bitfield_field32_read(reg, ENTROPY_SRC_CONF_FIPS_ENABLE_FIELD);
@@ -996,6 +997,13 @@ OT_USED static status_t entropy_src_check(const entropy_src_config_t *config) {
   uint32_t control_esfinal_fifo_clear_while_disabled = bitfield_field32_read(
       reg, ENTROPY_SRC_ENTROPY_CONTROL_ESFINAL_FIFO_CLEAR_WHILE_DISABLED_FIELD);
   if (control_esfinal_fifo_clear_while_disabled != kMultiBitBool4True) {
+    return OTCRYPTO_RECOV_ERR;
+  }
+  reg = abs_mmio_read32(entropy_src_base() +
+                        ENTROPY_SRC_FW_OV_CONTROL_REG_OFFSET);
+  uint32_t fw_ov_mode =
+      bitfield_field32_read(reg, ENTROPY_SRC_FW_OV_CONTROL_FW_OV_MODE_FIELD);
+  if (fw_ov_mode != kMultiBitBool4False) {
     return OTCRYPTO_RECOV_ERR;
   }
 
