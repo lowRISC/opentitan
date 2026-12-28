@@ -23,6 +23,9 @@ constexpr uint8_t kStagedByte = 0xa5;
 rom_error_t owner_page_result;
 rom_error_t owner_block_result;
 
+// The number of blocks that the fake rescue received.
+int received_blocks;
+
 // The last transfer and the last result that were given to the transport.
 struct Transfer {
   usb_dir_t dir;
@@ -49,7 +52,10 @@ rom_error_t rescue_send_handler(rescue_state_t *state) {
   return kErrorRescueSendStart;
 }
 
-rom_error_t rescue_recv_handler(rescue_state_t *state) { return kErrorOk; }
+rom_error_t rescue_recv_handler(rescue_state_t *state) {
+  ++received_blocks;
+  return kErrorOk;
+}
 
 void dfu_transport_data(dfu_ctx_t *ctx, usb_dir_t dir, void *data, size_t len,
                         usb_transfer_flags_t flags) {
@@ -73,6 +79,7 @@ class DfuTest : public testing::Test {
     ctx_.state.nvm_limit = 1;
     owner_page_result = kErrorRescueSendStart;
     owner_block_result = kErrorOk;
+    received_blocks = 0;
   }
 
   // Both functions return the result that is reported to the host.
@@ -125,6 +132,39 @@ TEST_F(DfuTest, StagingErrorRefusesMode) {
   owner_block_result = kErrorRescueBadMode;
   EXPECT_EQ(SetMode(kRescueModeOwnerPage0), kErrorUsbBadSetup);
   EXPECT_EQ(Request(kDfuReqUpLoad, 2048), kErrorUsbBadSetup);
+}
+
+TEST_F(DfuTest, GetStateInIdle) {
+  EXPECT_EQ(SetMode(kRescueModeFirmware), kErrorOk);
+  EXPECT_EQ(Request(kDfuReqGetState, 1), kErrorOk);
+  EXPECT_EQ(transfer.dir, kUsbDirIn);
+  EXPECT_EQ(transfer.data, std::vector<uint8_t>({kDfuStateIdle}));
+  EXPECT_EQ(Request(kDfuReqDnLoad, 2048), kErrorOk);
+}
+
+// DFU_GETSTATE must leave dfuDNLOAD-SYNC, because the end of its answer would
+// otherwise count as the end of a data block.
+TEST_F(DfuTest, GetStateDuringDownload) {
+  EXPECT_EQ(SetMode(kRescueModeFirmware), kErrorOk);
+  EXPECT_EQ(Request(kDfuReqDnLoad, 2048), kErrorOk);
+  EXPECT_EQ(Request(kDfuReqGetState, 1), kErrorOk);
+  EXPECT_EQ(transfer.dir, kUsbDirIn);
+  size_t length = transfer.data.size();
+  EXPECT_EQ(length, 1);
+  dfu_protocol_handler(&ctx_, 0, kUsbTransferFlagsDone, &length);
+  EXPECT_EQ(received_blocks, 0);
+}
+
+// DFU_CLRSTATUS is only allowed in dfuERROR. The refusal is an error that the
+// host can clear.
+TEST_F(DfuTest, ClearStatusInIdle) {
+  EXPECT_EQ(Request(kDfuReqClrStatus, 0), kErrorUsbBadSetup);
+  EXPECT_EQ(Request(kDfuReqGetStatus, 6), kErrorOk);
+  EXPECT_EQ(transfer.data, std::vector<uint8_t>({kDfuErrStalledPkt, 100, 0, 0,
+                                                 kDfuStateError, 0}));
+  EXPECT_EQ(Request(kDfuReqClrStatus, 0), kErrorOk);
+  EXPECT_EQ(ctx_.dfu_state, kDfuStateIdle);
+  EXPECT_EQ(ctx_.dfu_error, kDfuErrOk);
 }
 
 }  // namespace

@@ -11,7 +11,7 @@ use std::time::Duration;
 use opentitanlib::app::TransportWrapper;
 use opentitanlib::io::eeprom::{AddressMode, MODE_111, Transaction};
 use opentitanlib::io::spi::SpiParams;
-use opentitanlib::rescue::dfu::{DfuOperations, DfuRequestType};
+use opentitanlib::rescue::dfu::{DfuOperations, DfuRequestType, DfuState};
 use opentitanlib::rescue::{EntryMode, Rescue, RescueMode, RescueParams, SpiDfu, UsbDfu};
 use opentitanlib::spiflash::SpiFlash;
 use opentitanlib::test_utils::init::InitializeTest;
@@ -59,7 +59,6 @@ const DFU_REQUEST_TYPE_INTERFACE: u8 = 0x01;
 
 const DFU_REQ_DN_LOAD: u8 = 0x01;
 const DFU_REQ_CLR_STATUS: u8 = 0x04;
-const DFU_REQ_GET_STATE: u8 = 0x05;
 const DFU_REQ_ABORT: u8 = 0x06;
 const DFU_REQ_INVALID: u8 = 0xff;
 
@@ -127,13 +126,15 @@ fn spi_dfu_state_transitions(params: &RescueParams, transport: &TransportWrapper
     rescue.write_control(DfuRequestType::Out.into(), DFU_REQ_ABORT, 0, 0, &[])?;
 
     // Test a `kDfuReqGetState` request. This should trigger the
-    // `kDfuActionStateResponse` action, causing a state transition from
-    // `kDfuStateIdle` to `kDfuStateUpLoadIdle`.
-    rescue.write_control(DfuRequestType::Out.into(), DFU_REQ_GET_STATE, 0, 0, &[])?;
+    // `kDfuActionStateResponse` action and leave the device in `kDfuStateIdle`.
+    let state = rescue.get_state()?;
+    if state != DfuState::Idle {
+        return Err(anyhow!("Unexpected DFU state: {state}"));
+    }
 
     // Test a `kDfuReqClrStatus` request when not in the error state. This should
     // trigger the `kDfuActionStall` action, causing a state transition from
-    // `kDfuStateUpLoadIdle` to `kDfuStateError`.
+    // `kDfuStateIdle` to `kDfuStateError`.
     expect_usb_bad_mode_write_control(
         &rescue,
         DfuRequestType::Out.into(),
