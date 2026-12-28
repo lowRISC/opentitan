@@ -885,11 +885,15 @@ otcrypto_status_t ecc_nist_ecdh_async_start(
 
 otcrypto_status_t ecc_nist_ecdh_async_finalize(
     otcrypto_blinded_key_t *shared_secret, nist_curve_id_t curve) {
+  // Record CMVP service entry and run curve-specific point-on-curve and ECDH
+  // self-tests before reading OTBN output.
   OTCRYPTO_SET_CMVP_INDICATOR(OTCRYPTO_FUNCTION_ECDH_P256_ASYNC_FINALIZE);
   OTCRYPTO_HEALTH_CHECK_COND(curve == kNistCurveP256, kTestP256PointOnCurveBit,
                              kTestP384PointOnCurveBit);
   OTCRYPTO_HEALTH_CHECK_COND(curve == kNistCurveP256, kTestP256EcdhBit,
                              kTestP384EcdhBit);
+
+  // Ensure any sideloaded OTBN key is cleared on early error return.
   hardened_bool_t should_wipe
       __attribute__((cleanup(ecc_nist_sideload_wipe_guard))) =
           kHardenedBoolTrue;
@@ -898,13 +902,17 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
     return OTCRYPTO_BAD_ARGS;
   }
 #endif
-  HARDENED_TRY(keyblob_ensure_xor_masked(shared_secret->config));
 
+  // Validate the output key configuration: the shared secret must be a
+  // software-masked (non-hardware-backed) key using XOR masking.
+  HARDENED_TRY(keyblob_ensure_xor_masked(shared_secret->config));
   if (launder32(shared_secret->config.hw_backed) != kHardenedBoolFalse) {
     return OTCRYPTO_BAD_ARGS;
   }
   HARDENED_CHECK_EQ(shared_secret->config.hw_backed, kHardenedBoolFalse);
 
+  // Accept either x-coordinate-only or full (x || y) shared secret lengths,
+  // with hardened tracking of the matched expected byte length.
   const ecc_nist_spec_t *spec = get_spec(curve);
   uint32_t expected_len = launder32(0);
   if (launder32(shared_secret->config.key_length) ==
@@ -921,6 +929,7 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
   HARDENED_CHECK_NE(expected_len, 0);
   HARDENED_CHECK_EQ(launder32(expected_len), shared_secret->config.key_length);
 
+  // Verify the caller-provided keyblob buffer matches the configured size.
   if (launder32(shared_secret->keyblob_length) !=
       keyblob_num_words(shared_secret->config) * sizeof(uint32_t)) {
     return OTCRYPTO_BAD_ARGS;
@@ -929,7 +938,8 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
       shared_secret->keyblob_length,
       keyblob_num_words(shared_secret->config) * sizeof(uint32_t));
 
-  // Randomize the output before computing it.
+  // Randomize the output buffer and temporary share buffers before reading
+  // secret shares from OTBN.
   hardened_memshred(shared_secret->keyblob,
                     keyblob_num_words(shared_secret->config));
 
@@ -944,6 +954,8 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
   hardened_memshred(y_share0, coord_words);
   hardened_memshred(y_share1, coord_words);
 
+  // Finalize OTBN execution, read back the two shares of (x, y), update the
+  // CMVP indicator if a sideloaded key was used, and verify share0's checksum.
   nist_curve_desc_t desc = get_curve_desc(curve);
   hardened_bool_t is_sideloaded = kHardenedBoolTrue;
   HARDENED_TRY_WIPE_DMEM(
@@ -957,7 +969,8 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
                         x_share0, y_share0, ss_checksum, spec->coord_bytes),
                     kHardenedBoolTrue);
 
-  // Assemble the two shares of the shared point: x_share || y_share.
+  // Assemble share0 as (x_share0 || y_share0), verify the copy, and shred
+  // temporary coordinate buffers.
   uint32_t share0[kNistCurveMaxSharedSecretWords];
   uint32_t share1[kNistCurveMaxSharedSecretWords];
   HARDENED_TRY(hardened_memcpy(share0, x_share0, coord_words));
@@ -969,6 +982,8 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
   hardened_memshred(x_share0, coord_words);
   hardened_memshred(y_share0, coord_words);
 
+  // Assemble share1 as (x_share1 || y_share1), verify the copy, and shred
+  // temporary coordinate buffers.
   HARDENED_TRY(hardened_memcpy(share1, x_share1, coord_words));
   HARDENED_TRY(hardened_memcpy(share1 + coord_words, y_share1, coord_words));
   HARDENED_CHECK_EQ(
@@ -978,6 +993,8 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
   hardened_memshred(x_share1, coord_words);
   hardened_memshred(y_share1, coord_words);
 
+  // Pack the shares into the output blinded keyblob, shred temporary share0,
+  // and compute the blinded key integrity checksum.
   HARDENED_CHECK_LE(keyblob_share_num_words(shared_secret->config),
                     spec->shared_secret_words);
   HARDENED_TRY(keyblob_from_shares(share0, share1, shared_secret->config,
