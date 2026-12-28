@@ -21,9 +21,10 @@
 #   - QEMU_LOG: The location QEMU should log to, default /dev/fd/1.
 #   - QEMU_ICOUNT: The "-icount shift N" value to use, defaults to 6.
 #   - QEMU_MONITOR: The path to use for the QEMU Monitor Socket.
-#   - QEMU_GPIO: The path to use for the QEMU GPIO Socket.
+#   - QEMU_PROXY: The path to use for the QEMU Proxy Socket.
 #   - QEMU_RV_DM_JTAG: The path to use for the RV_DM JTAG TAP Ctrl Socket.
 #   - QEMU_LC_JTAG: The path to use for the LC_CTRL JTAG TAP Ctrl Socket.
+#   - QEMU_USB_HOST: The path to use for QEMU's in-process USB host socket.
 
 set -e
 
@@ -42,9 +43,10 @@ if [ ! -f "$QEMU_OTP"      ]; then fail "expected QEMU_OTP to point to QEMU OTP 
 QEMU_ICOUNT="${QEMU_ICOUNT:-6}"
 QEMU_LOG="${QEMU_LOG:-/dev/fd/1}"
 QEMU_MONITOR="${QEMU_MONITOR:-qemu-monitor}"
-QEMU_GPIO="${QEMU_GPIO:-qemu-gpio.sock}"
+QEMU_PROXY="${QEMU_PROXY:-${QEMU_GPIO:-qemu-proxy.sock}}"
 QEMU_RV_DM_JTAG="${QEMU_RV_DM_JTAG:-qemu-jtag.sock}"
 QEMU_LC_JTAG="${QEMU_LC_JTAG:-qemu-jtag-lc-ctrl.sock}"
+QEMU_USB_HOST="${QEMU_USB_HOST:-qemu-usb.sock}"
 
 # Construct a list of arguments to provide to QEMU
 qemu_args=(
@@ -157,17 +159,16 @@ qemu_args+=(
   "-chardev" "pty,id=i2c0"
   "-chardev" "pty,id=i2c1"
   "-chardev" "pty,id=i2c2"
-  "-device" "ot-i2c_host_proxy,bus=ot-i2c0,chardev=i2c0"
-  "-device" "ot-i2c_host_proxy,bus=ot-i2c1,chardev=i2c1"
-  "-device" "ot-i2c_host_proxy,bus=ot-i2c2,chardev=i2c2"
+  "-device" "ot-i2c_host_proxy,bus=ot-i2c0,chardev=i2c0,scl-pad=IOA7"
+  "-device" "ot-i2c_host_proxy,bus=ot-i2c1,chardev=i2c1,scl-pad=IOB10"
+  "-device" "ot-i2c_host_proxy,bus=ot-i2c2,chardev=i2c2,scl-pad=IOB12"
 
-  # Connect GPIO interface to a socket.
-  "-chardev" "socket,id=gpio,path=${QEMU_GPIO},server=on,wait=off"
-  "-global" "ot-gpio-eg.chardev=gpio"
+  # Connect Proxy interface to a socket.
+  "-chardev" "socket,id=proxy,path=${QEMU_PROXY},server=on,wait=off"
+  "-global" "ot-proxy.chardev=proxy"
 
-  # Connect USB command & protocol interfaces to PTYs.
-  "-chardev" "pty,id=usbdev-cmd"
-  "-chardev" "pty,id=usbdev-host"
+  # Connect in-process USB host to a socket.
+  "-global" "ot-usbdev.libusb-sock=${QEMU_USB_HOST}"
 
   # Connect JTAG remote bit-bang for RV_DM & LC_CTRL TAPs to sockets.
   "-chardev" "socket,id=taprbb,path=${QEMU_RV_DM_JTAG},server=on,wait=off"

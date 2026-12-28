@@ -46,4 +46,9 @@ alias(
     actual = "@qemu_opentitan//:build/qemu-img",
 )
 
+alias(
+    name = "libot_libusb_shim",
+    actual = "@qemu_opentitan//:build/contrib/ot-usb-shim/libot_libusb_shim.so",
+)
+
 exports_files(["build_qemu.sh"])

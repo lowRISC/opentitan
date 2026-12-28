@@ -42,11 +42,11 @@ fi
 # Build QEMU
 build_log="$PWD/qemu_build.log"
 echo "Building QEMU (output log in $build_log)..."
-if ! ninja qemu-system-riscv32 &> "$build_log" ; then
-    echo "Failed (see $build_log)"
-    exit 1
+ninja_targets=(qemu-system-riscv32 qemu-system-riscv32-cov qemu-img)
+if [ "$(uname -s)" = "Linux" ]; then
+    ninja_targets+=(contrib/ot-usb-shim/libot_libusb_shim.so)
 fi
-if ! ninja qemu-img &>> "$build_log" ; then
+if ! ninja "${ninja_targets[@]}" &> "$build_log" ; then
     echo "Failed (see $build_log)"
     exit 1
 fi
