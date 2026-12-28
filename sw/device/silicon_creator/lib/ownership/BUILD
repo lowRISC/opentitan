@@ -5,6 +5,7 @@
 load("//hw/top:defs.bzl", "opentitan_require_ip")
 load(
     "//rules:cross_platform.bzl",
+    "dual_cc_device_library_of",
     "dual_cc_library",
     "dual_inputs",
 )
@@ -102,6 +103,20 @@ dual_cc_library(
             "//sw/device/silicon_creator/lib:error",
         ],
     ),
+)
+
+cc_test(
+    name = "ownership_key_unittest",
+    srcs = ["ownership_key_unittest.cc"],
+    target_compatible_with = opentitan_require_ip("rram_ctrl"),
+    deps = [
+        dual_cc_device_library_of(":ownership_key"),
+        "//sw/device/lib/arch:device",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:rram_ctrl",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
 )
 
 cc_library(

@@ -253,6 +253,7 @@ rom_error_t ownership_secret_new(uint32_t prior_key_alg,
                               sizeof(secret) / sizeof(uint32_t), &secret);
 
 exitproc:
+  hardened_memshred((uint32_t *)&secret, sizeof(secret) / sizeof(uint32_t));
   secret_page_enable(/*read=*/kMultiBitBool4False,
                      /*write=*/kMultiBitBool4False);
   return error;

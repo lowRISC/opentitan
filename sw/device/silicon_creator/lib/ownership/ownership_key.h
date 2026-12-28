@@ -12,6 +12,10 @@
 #include "sw/device/silicon_creator/lib/error.h"
 #include "sw/device/silicon_creator/lib/ownership/datatypes.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif  // __cplusplus
+
 /**
  * The OwnershipNoOwnerRecoveryKey is a silicon_creator key that allows
  * recovery of a device should it get into the Recovery state (ie:
@@ -125,5 +129,9 @@ rom_error_t ownership_history_get(uint32_t ownership_transfers,
  * @return Success or error code.
  */
 rom_error_t ownership_secret_update(boot_data_t *bootdata);
+
+#ifdef __cplusplus
+}  // extern "C"
+#endif  // __cplusplus
 
 #endif  // OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_OWNERSHIP_OWNERSHIP_KEY_H_
