@@ -265,6 +265,20 @@ extern "C" void OtbnTopApplyLoopWarp() {
     uint32_t total = loop_count_stack.back();
     uint32_t old_iters = loop_controller->prefetch_loop_iterations_o;
 
+    // If the current instruction is the last one of the loop body (and this
+    // is not the final iteration), the loop counter is decremented in this
+    // cycle and prefetch_loop_iterations_o already shows the count for the
+    // next iteration. Add the decrement back so that we look up the warp for
+    // the iteration that is executing now, as the ISS does. A cycle that pops
+    // the loop stack is excluded: there, prefetch_loop_iterations_o is the
+    // count of the enclosing loop, which is now at the top of
+    // loop_count_stack.
+    bool counter_dec = loop_controller->current_loop_counter_dec &&
+                       !loop_controller->current_loop_finish;
+    if (counter_dec) {
+      old_iters++;
+    }
+
     // The RTL's view of "iterations remaining" counts down rather than up and
     // for the final iteration the count will be 1 (not zero). Convert to the
     // indexing we use in loop warp symbols (counting up, starting at zero) by
@@ -280,6 +294,13 @@ extern "C" void OtbnTopApplyLoopWarp() {
       // Convert from new_cnt back to the "iters" format by subtracting from
       // the total, but bottom out at 1 (the last iteration).
       uint32_t new_iters = (new_cnt < total) ? (total - new_cnt) : 1;
+
+      // set_up_down_prim_count() writes the counter's value for the next
+      // cycle. If the counter is decremented in this cycle, that is the value
+      // after the decrement.
+      if (counter_dec && new_iters > 1) {
+        new_iters--;
+      }
 
       set_up_down_prim_count(
           get_loop_counter(loop_controller,
