@@ -435,24 +435,24 @@ In case `en_xof` is disabled, once the first full digest is sent, the interface 
 
 ```mermaid
 stateDiagram-v2
-[*] --> StIdle
+[*] --> StAppIdle
 
-StIdle --> StAppCfg: app selected
-StIdle --> StSw: Start command
-StIdle --> StStateWrite: StateWrite command
+StAppIdle --> StAppCfg: app selected
+StAppIdle --> StAppSw: Start command
+StAppIdle --> StAppStateWrite: StateWrite command
 
-StStateWrite --> StSw: Continue command
-StStateWrite --> StIdle: Done command
+StAppStateWrite --> StAppSw: Continue command
+StAppStateWrite --> StAppIdle: Done command
 
-StSw --> StIdle: Done command
+StAppSw --> StAppIdle: Done command
 
 StAppCfg --> StAppMsg: valid config
 
 StAppMsg --> StAppProcess: Last message handshaked && !KMAC
 StAppMsg --> StAppOutLen: Last message handshaked && KMAC
-StErrorKeyNotValid --> StErrorAwaitMsg: if APP
+StAppErrorKeyNotValid --> StAppErrorAwaitMsg: if APP
 
-StAppCfg --> StErrorAwaitMsg: invalid config
+StAppCfg --> StAppErrorAwaitMsg: invalid config
 StAppOutLen --> StAppProcess: KMAC output length appended
 
 StAppProcess --> StAppWait
@@ -463,21 +463,21 @@ StAppPushDigest --> StAppWait:   DYN && digest pushed && en_xof && mode != {SHA3
 StAppPushDigest --> StAppFinish: STATIC && first digest part pushed
 StAppPushDigest --> StAppFinish: DYN && termination request
 
-StAppFinish --> StIdle: finish rsp sent || STATIC
+StAppFinish --> StAppIdle: finish rsp sent || STATIC
 
-StErrorKeyNotValid --> StErrorAwaitSw: if SW error
+StAppErrorKeyNotValid --> StAppErrorAwaitSw: if SW error
 
-StErrorAwaitMsg --> StErrorNotify: last message part received
-StErrorNotify --> StErrorAwaitTermination: DYN && error rsp sent
-StErrorNotify --> StErrorFinish: STATIC && error rsp sent
-StErrorAwaitTermination --> StErrorFinish: termination req
+StAppErrorAwaitMsg --> StAppErrorNotify: last message part received
+StAppErrorNotify --> StAppErrorAwaitTermination: DYN && error rsp sent
+StAppErrorNotify --> StAppErrorFinish: STATIC && error rsp sent
+StAppErrorAwaitTermination --> StAppErrorFinish: termination req
 
-StErrorFinish --> StIdle: (finish rsp sent || STATIC) && ServiceRejected
-StErrorFinish --> StErrorAwaitSw: (finish rsp sent || STATIC) && !ServiceRejected
+StAppErrorFinish --> StAppIdle: (finish rsp sent || STATIC) && ServiceRejected
+StAppErrorFinish --> StAppErrorAwaitSw: (finish rsp sent || STATIC) && !ServiceRejected
 
-StErrorAwaitSw --> StErrorAwaitAbsorb: err_processed
+StAppErrorAwaitSw --> StAppErrorAwaitAbsorbed: err_processed
 
-StErrorAwaitAbsorb --> StIdle: absorbed
+StAppErrorAwaitAbsorbed --> StAppIdle: absorbed
 
 ```
 
@@ -578,7 +578,7 @@ As such, this error case does not need to end the app session gracefully.
 
 ##### Service rejected error
 This error occurs when the configuration is invalid (only for a dynamic interface) or a KMAC operation is requested when the `STATUS.entropy_ready` bit is not 1.
-If the app interface rejects an application request, it enters `StErrorAwaitMsg` and the messages from the application are still accepted but directly discarded.
+If the app interface rejects an application request, it enters `StAppErrorAwaitMsg` and the messages from the application are still accepted but directly discarded.
 After such an error, no data is sent to the hashing engine until the next session.
 After the last message request, the app interface then immediately sends a response with the error flag set.
 The data values in this response have no meaning.
@@ -633,7 +633,7 @@ There are three cases to consider:
 - The key gets invalidated before the interface sent the PROCESS command.
 - The key gets invalidated after the interface sent the PROCESS command.
 
-In case 1 & 2 the interface transitions into the `StErrorAwaitMsg` state as soon as the key is detected as invalid (when entering the message phase).
+In case 1 & 2 the interface transitions into the `StAppErrorAwaitMsg` state as soon as the key is detected as invalid (when entering the message phase).
 The app interface then no longer forwards message requests to the hashing engine.
 Similar to the service rejected error, the interface still accepts all the message requests but discards the data.
 Once the last message has arrived, a static app interface sends an error response (garbage digest with the `error` signal set).

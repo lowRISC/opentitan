@@ -111,7 +111,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                                info: '0};
   // Need to track the FSM in `kmac_app` and the mux select value,
   // these are used in App-related error reporting
-  kmac_app_st_e   app_st = StIdle;
+  kmac_app_st_e   app_st = StAppIdle;
   bit             app_fsm_active = 0;
   app_mux_sel_e   app_mux_sel = SelNone;
 
@@ -425,7 +425,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
           forever begin
             app_mux_sel = SelNone;
             case (app_st)
-              StIdle: begin
+              StAppIdle: begin
                 app_fsm_active = 0;
                 if (!in_kmac_app &&
                     (cfg.m_kmac_app_agent_cfg[AppKeymgr].vif.mon_cb.req_valid ||
@@ -434,7 +434,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                   app_st = StAppCfg;
                   app_fsm_active = 1;
                 end else if (checked_kmac_cmd == CmdStart) begin
-                  app_st = StSw;
+                  app_st = StAppSw;
                 end
               end
               StAppCfg: begin
@@ -443,7 +443,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                 // not raise an error here.
                 if (app_mode == AppKeymgr && cfg.enable_full_kmac &&
                     !cfg.keymgr_sideload_agent_cfg.vif.sideload_key.valid) begin
-                  app_st = StErrorKeyNotValid;
+                  app_st = StAppErrorKeyNotValid;
                 end else begin
                   app_st = StAppMsg;
                 end
@@ -474,18 +474,18 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                 app_st = StAppFinish;
               end
               StAppFinish: begin
-                app_st = StIdle;
+                app_st = StAppIdle;
                 app_fsm_active = 0;
               end
-              StSw: begin
+              StAppSw: begin
                 app_mux_sel = SelSw;
                 if (checked_kmac_cmd == CmdDone) begin
-                  app_st = StIdle;
+                  app_st = StAppIdle;
                   app_fsm_active = 0;
                 end
               end
-              StErrorKeyNotValid: begin
-                app_st = StError;
+              StAppErrorKeyNotValid: begin
+                app_st = StAppError;
                 app_fsm_active = 0;
                 in_kmac_app = 0;
                 sha3_squeeze = 0;
@@ -497,12 +497,12 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
                 predict_err(.is_kmac_err(1));
               end
-              StError: begin
+              StAppError: begin
 
                 if (`gmv(ral.cmd.err_processed)) begin
-                  app_st = StIdle;
+                  app_st = StAppIdle;
                 end else begin
-                  app_st = StError;
+                  app_st = StAppError;
                 end
 
                 // It's possible for SW to not clear the error until after the hash is done.
@@ -514,11 +514,11 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
 
               end
               default: begin
-                app_st = StIdle;
+                app_st = StAppIdle;
                 app_fsm_active = 0;
               end
             endcase
-            if (cfg.kmac_vif.lc_escalate_en_i != lc_ctrl_pkg::Off) app_st = StError;
+            if (cfg.kmac_vif.lc_escalate_en_i != lc_ctrl_pkg::Off) app_st = StAppError;
             cfg.clk_rst_vif.wait_clks(1);
             #0;
           end
@@ -1515,7 +1515,7 @@ class kmac_scoreboard extends cip_base_scoreboard #(.CFG_T(kmac_env_cfg),
                  code: sha3_pkg::ErrNone,
                  info: '0};
 
-    app_st = StIdle;
+    app_st = StAppIdle;
 
     keys          = '0;
     prefix        = '{default:0};
