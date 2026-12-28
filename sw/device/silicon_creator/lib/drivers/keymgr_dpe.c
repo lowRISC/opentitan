@@ -504,13 +504,23 @@ rom_error_t sc_keymgr_dpe_clear_key(sc_keymgr_dpe_dest_t destination) {
 }
 
 /**
+ * Starts advancing a DPE context without waiting for completion.
+ */
+rom_error_t sc_keymgr_dpe_advance_start(
+    sc_keymgr_dpe_sw_binding_t exl_sw_binding,
+    sc_keymgr_dpe_advance_data_t adv_data) {
+  HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
+  sc_keymgr_dpe_advance(exl_sw_binding, adv_data);
+  return kErrorOk;
+}
+
+/**
  * Enforces that only sw bindings are used for the advancement.
  */
 rom_error_t sc_keymgr_dpe_advance_dpe_context(
     sc_keymgr_dpe_advance_data_t adv_data) {
-  HARDENED_RETURN_IF_ERROR(expected_state_check(kScKeymgrDPEStateAvailable));
-  sc_keymgr_dpe_advance(kScKeymgrDPEUseExclusiveSwBinding, adv_data);
-  return kErrorOk;
+  return sc_keymgr_dpe_advance_start(kScKeymgrDPEUseExclusiveSwBinding,
+                                     adv_data);
 }
 
 /**

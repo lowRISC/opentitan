@@ -449,6 +449,31 @@ OT_WARN_UNUSED_RESULT
 rom_error_t sc_keymgr_dpe_clear_key(sc_keymgr_dpe_dest_t destination);
 
 /**
+ * Starts advancing the DPE context of one slot inside `keymgr_dpe` without
+ * waiting for the KDF operation to finish.
+ *
+ * Precondition: `keymgr_dpe` must be in `kScKeymgrDPEStateAvailable`.
+ *
+ * When using OTBN as the KDF engine, callers must call this function first so
+ * `keymgr_dpe` asserts its sensitive key indicator before starting OTBN, then
+ * run OTBN and wait for both OTBN and `sc_keymgr_dpe_wait_until_done()`.
+ *
+ * Performs `kScKeymgrDPESecMmioSwBindingSet + kScKeymgrDPESecMmioMaxVerSet +
+ * kScKeymgrDPESecMmioSlotPolicy` `sec_mmio` writes; callers using `sec_mmio`
+ * counter checks must increment their expected write count accordingly.
+ *
+ * @param exl_sw_binding Whether the software binding should be used
+ * exclusively or combined with the hardware binding.
+ * @param adv_data All required data to advance the key of one DPE context.
+ * @return `kErrorOk` if the advance operation was started,
+ * `kErrorKeymgrInternal` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sc_keymgr_dpe_advance_start(
+    sc_keymgr_dpe_sw_binding_t exl_sw_binding,
+    sc_keymgr_dpe_advance_data_t adv_data);
+
+/**
  * Advances the DPE context of one slot inside the keymgr_dpe.
  *
  * This function can only be called if the targeted key_slot has already

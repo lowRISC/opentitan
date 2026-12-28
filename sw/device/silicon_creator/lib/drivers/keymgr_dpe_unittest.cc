@@ -721,6 +721,62 @@ TEST_F(KeymgrDpeTest, AdvanceInitialBadState) {
             kErrorKeymgrInternal);
 }
 
+TEST_F(KeymgrDpeTest, AdvanceStartWithHwBinding) {
+  sc_keymgr_dpe_advance_data_t adv_data = {
+      .binding_value = &binding_value_sealing_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 0,
+      .sel_dst_slot = 0,
+      .version = 0xA5A5A5A5,
+  };
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectAdvanceWrapper(/*sw_binding_only=*/false, adv_data);
+
+  EXPECT_EQ(
+      sc_keymgr_dpe_advance_start(kScKeymgrDPEUseAdditionalHwBinding, adv_data),
+      kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, AdvanceStartExclusiveSwBinding) {
+  sc_keymgr_dpe_advance_data_t adv_data = {
+      .binding_value = &binding_value_attestation_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 1,
+      .sel_dst_slot = 2,
+      .version = 0x5A5A5A5A,
+  };
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_AVAILABLE,
+                    /*err_code=*/0u);
+  ExpectAdvanceWrapper(/*sw_binding_only=*/true, adv_data);
+
+  EXPECT_EQ(
+      sc_keymgr_dpe_advance_start(kScKeymgrDPEUseExclusiveSwBinding, adv_data),
+      kErrorOk);
+}
+
+TEST_F(KeymgrDpeTest, AdvanceStartBadState) {
+  sc_keymgr_dpe_advance_data_t adv_data = {
+      .binding_value = &binding_value_sealing_,
+      .policy = policy_erase_parent_,
+      .sel_src_slot = 0,
+      .sel_dst_slot = 0,
+      .version = 0xA5A5A5A5,
+  };
+
+  ExpectStatusCheck(KEYMGR_DPE_OP_STATUS_STATUS_VALUE_IDLE,
+                    KEYMGR_DPE_WORKING_STATE_STATE_VALUE_RESET,
+                    /*err_code=*/0u);
+
+  EXPECT_EQ(
+      sc_keymgr_dpe_advance_start(kScKeymgrDPEUseAdditionalHwBinding, adv_data),
+      kErrorKeymgrInternal);
+}
+
 TEST_F(KeymgrDpeTest, AdvanceCreator) {
   sc_keymgr_dpe_advance_data_t adv_data_sealing = {
       .binding_value = &binding_value_sealing_,
