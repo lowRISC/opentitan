@@ -157,7 +157,8 @@ impl Rescue for UsbDfu {
             offset += length;
         }
         */
-        self.upload(&mut data)?;
+        let length = self.upload(&mut data)?;
+        data.truncate(length);
         let status = self.get_status()?;
         log::warn!("State after DFU upload: {}", status.state());
         status.status()?;
@@ -345,5 +346,16 @@ mod test {
         let data = [0xA5; 2048];
         assert_eq!(rescue(&data, &STATUS_OK).recv().unwrap(), data);
         assert!(rescue(&data, &STATUS_ERROR).recv().is_err());
+    }
+
+    #[test]
+    fn test_recv_short() {
+        let data = rescue(&[0xA5; 128], &STATUS_OK).recv().unwrap();
+        assert_eq!(data.len(), 128);
+    }
+
+    #[test]
+    fn test_device_id_empty() {
+        assert!(rescue(&[], &STATUS_OK).get_device_id().is_err());
     }
 }
