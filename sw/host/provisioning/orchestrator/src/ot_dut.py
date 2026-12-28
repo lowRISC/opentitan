@@ -93,7 +93,9 @@ class OtDut():
                 json_data = hjson.loads(json_string)
             except hjson.HjsonDecodeError as e:
                 logging.error(f"Failed to parse {key}: {e}")
-                confirm()
+                if self.require_confirmation:
+                    confirm()
+                return {}
         else:
             logging.error(f"{key} not found.")
             if self.require_confirmation:
@@ -178,7 +180,7 @@ class OtDut():
             din_from_device = None
             if "cp_device_id" not in chip_probe_data:
                 logging.error("cp_device_id not found in CHIP_PROBE_DATA.")
-                confirm()
+                sys.exit(1)
             else:
                 # This can occur if the orchestrator is provisioning a chip that
                 # has already run through CP, and only needs to execute FT.

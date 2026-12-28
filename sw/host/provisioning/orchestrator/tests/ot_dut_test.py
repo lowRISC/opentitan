@@ -68,6 +68,16 @@ class TestOtDutSilicon(unittest.TestCase):
         cmd = self._run(self.dut.run_ft, f"PROVISIONING_DATA: {json.dumps(ft_data)}")
         self.assertIn("--interface=teacup", cmd)
 
+    def test_cp_without_device_id(self):
+        for output in ("", "CHIP_PROBE_DATA: {}",
+                       'CHIP_PROBE_DATA: {"cp_device_id": }'):
+            with self.subTest(output=output), \
+                    mock.patch.object(ot_dut, "confirm") as confirm:
+                with self.assertRaises(SystemExit) as e:
+                    self._run(self.dut.run_cp, output)
+                self.assertEqual(e.exception.code, 1)
+                confirm.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()
