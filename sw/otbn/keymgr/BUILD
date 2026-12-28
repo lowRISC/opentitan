@@ -20,6 +20,13 @@ otbn_library(
     ],
 )
 
+otbn_library(
+    name = "keymgr_hkdf_core",
+    srcs = [
+        "keymgr_hkdf_core.s",
+    ],
+)
+
 otbn_binary(
     name = "keymgr_test",
     srcs = [

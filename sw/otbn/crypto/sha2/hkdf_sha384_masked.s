@@ -5,6 +5,9 @@
 .globl hkdf_sha384_masked
 .globl hkdf_extract_sha384_masked
 .globl hkdf_expand_sha384_masked
+.globl sha384_init_state_masked
+.globl state_to_be_masked_sha384
+.globl mask_unmasked_wdr_384
 
 .text
 
