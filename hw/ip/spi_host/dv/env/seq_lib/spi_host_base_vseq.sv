@@ -357,7 +357,7 @@ class spi_host_base_vseq extends cip_base_vseq #(
     program_csid_reg();
     csr_wr(.ptr(ral.error_enable), .value(error_enable));
     csr_wr(.ptr(ral.event_enable), .value(event_enable));
-    csr_wr(.ptr(ral.intr_enable), .value(intr_enable));
+    csr_wr(.ptr(ral.intr_enable), .value(intr_enable), .predict(1));
     // TODO(#18886)
     update_spi_agent_regs();
   endtask : program_spi_host_regs

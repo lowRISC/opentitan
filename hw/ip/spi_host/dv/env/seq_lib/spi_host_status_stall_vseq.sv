@@ -55,17 +55,19 @@ class spi_host_status_stall_vseq extends spi_host_tx_rx_vseq;
                 break; // break because Q is full!
             end
 
-            check_event(ral.status.rxfull, 0, 0);
+            csr_rd_check(.ptr(ral.status.rxfull), .compare_value(1'b0));
             csr_rd_check(.ptr(ral.status.rxstall), .compare_value(1'b0));
           end
         end
       end
       disable fork;
     end : isolation_fork
-    // Check that rxfull and rxstall events are set now that the
-    // RXQD has indicated we are full.
+    // Wait for STATUS to show that the RX FIFO is full and the host has stalled. Neither can change
+    // until the FIFO is read, so check the interrupt for RXFULL and for ACTIVE (its event is IDLE).
     csr_spinwait(.ptr(ral.status.rxfull), .exp_data(1'b1));
     csr_spinwait(.ptr(ral.status.rxstall), .exp_data(1'b1));
+    check_event(ral.status.rxfull, 1);
+    check_event(ral.status.active, 1);
     // Check complete, clear all data from the RXFIFO, allowing the txn to complete.
     read_rx_fifo();
 

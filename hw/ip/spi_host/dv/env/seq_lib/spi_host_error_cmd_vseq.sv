@@ -22,6 +22,8 @@ class spi_host_error_cmd_vseq extends spi_host_tx_rx_vseq;
       send_cmd();
     end
     check_error(ral.error_status.cmdbusy, 1);
+    // The command queue is full and SPIEN is 0, so READY stays low.
+    check_event(ral.status.ready, 0);
   endtask : body
 
   virtual task send_cmd();
