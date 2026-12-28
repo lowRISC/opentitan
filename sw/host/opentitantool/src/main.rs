@@ -11,6 +11,7 @@ use std::env::{ArgsOs, args_os};
 use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::io::IsTerminal;
+use std::io::Write;
 use std::iter::{IntoIterator, Iterator};
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -121,17 +122,33 @@ struct Opts {
     command: RootCommandHierarchy,
 }
 
+// Opentitantool logger format.
+// [hh:mm:ss <level> <target>] ...
+fn logger(level: LevelFilter) -> env_logger::Builder {
+    let mut builder = env_logger::Builder::from_default_env();
+    builder
+        .format(|buf, record| {
+            let style = buf.default_level_style(record.level());
+            writeln!(
+                buf,
+                "[{} {style}{:<5}{style:#} {}] {}",
+                chrono::Local::now().format("%H:%M:%S"),
+                record.level(),
+                record.target(),
+                record.args()
+            )
+        })
+        .filter(None, level);
+    builder
+}
+
 // Given some existing option configuration, maybe re-evaluate command
 // line options by reading an `rcfile`.
 fn parse_command_line(opts: Opts, mut args: ArgsOs) -> Result<Opts> {
     // Initialize the logger if the user requested the non-defualt option.
     let logging = opts.logging;
     if logging != LevelFilter::Off {
-        env_logger::Builder::from_default_env()
-            .format_target(true)
-            .format_module_path(false)
-            .filter(None, opts.logging)
-            .init();
+        logger(opts.logging).init();
     }
     if opts.rcfile.as_os_str().is_empty() {
         // No rcfile to parse.
@@ -171,11 +188,7 @@ fn parse_command_line(opts: Opts, mut args: ArgsOs) -> Result<Opts> {
     let opts = Opts::parse_from(&arguments);
     if opts.logging != logging {
         // Try re-initializing the logger.  Ignore errors.
-        let _ = env_logger::Builder::from_default_env()
-            .format_target(true)
-            .format_module_path(false)
-            .filter(None, opts.logging)
-            .try_init();
+        let _ = logger(opts.logging).try_init();
     }
     Ok(opts)
 }
