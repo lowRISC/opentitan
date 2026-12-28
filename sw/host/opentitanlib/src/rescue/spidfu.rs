@@ -164,6 +164,7 @@ impl Rescue for SpiDfu {
         let _ = self.download(&[])?;
         let status = self.get_status()?;
         log::warn!("State after DFU download: {}", status.state());
+        status.status()?;
         Ok(())
     }
 
@@ -187,6 +188,7 @@ impl Rescue for SpiDfu {
         self.upload(&mut data)?;
         let status = self.get_status()?;
         log::warn!("State after DFU upload: {}", status.state());
+        status.status()?;
         Ok(data)
     }
 }
