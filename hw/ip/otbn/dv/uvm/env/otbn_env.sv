@@ -93,6 +93,9 @@ class otbn_env extends cip_base_env #(
                                                          cfg.mac_bignum_vif)) begin
       `uvm_fatal(`gfn, "failed to get otbn_mac_bignum_if handle from uvm_config_db")
     end
+    if (!uvm_config_db#(virtual otbn_mai_if)::get(this, "", "mai_vif", cfg.mai_vif)) begin
+      `uvm_fatal(`gfn, "failed to get otbn_mai_if handle from uvm_config_db")
+    end
     if (!uvm_config_db#(virtual otbn_rf_base_if)::get(this, "", "rf_base_vif",
                                                       cfg.rf_base_vif)) begin
       `uvm_fatal(`gfn, "failed to get otbn_rf_base_if handle from uvm_config_db")

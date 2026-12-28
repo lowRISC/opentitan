@@ -2273,6 +2273,407 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
 
   endgroup
 
+  // MAI covergroups ///////////////////////////////////////////////////////////
+  //
+  // These cover the testpoint mai_random_ops. The MAI works cycle by cycle, so they are sampled
+  // from a monitor process (mai_monitor) that watches the otbn_mai_if interface, rather than from
+  // instruction trace items.
+
+  // The four MAI operations
+  typedef enum {
+    MaiCovOpSecAdd,
+    MaiCovOpSecAddMod,
+    MaiCovOpA2B,
+    MaiCovOpB2A
+  } mai_cov_op_e;
+
+  // The class of the operand values of one operation (see mai_on_start for the value of each
+  // operation that is classified). Max is 0xFFFFFFFF for secAdd and MOD - 1 for the modular
+  // operations, the largest value that is legal there.
+  typedef enum {
+    MaiCovValZero,    // all eight elements are zero
+    MaiCovValMax,     // all eight elements have the maximum value
+    MaiCovValFixed,   // all eight elements are equal (and neither zero nor maximum)
+    MaiCovValVaried,  // the elements differ
+    MaiCovValNa       // the operation does not have this operand
+  } mai_cov_val_e;
+
+  // How many elements of an A2B operation have a share sum that needs a reduction by MOD
+  typedef enum {
+    MaiCovRedNone,
+    MaiCovRedSome,
+    MaiCovRedAll
+  } mai_cov_red_e;
+
+  // The class of the modulus
+  typedef enum {
+    MaiCovModZero,
+    MaiCovModOne,
+    MaiCovModSmall,       // 2 or 3
+    MaiCovModPow2,        // 2^k, k >= 2
+    MaiCovModPow2Plus1,   // 2^k + 1, k >= 2
+    MaiCovModPow2Minus1,  // 2^k - 1, k >= 3, except for 0xFFFFFFFF
+    MaiCovModMax,         // 0xFFFFFFFF
+    MaiCovModOther
+  } mai_cov_mod_e;
+
+  // What a read of a result WSR returns, relative to the operation that produces the results
+  typedef enum {
+    MaiCovRbPrevResult,  // an operation is running but has not yet written a result: the result of
+                         // the previous operation (the "documented window")
+    MaiCovRbPartial,     // an operation is running and has overwritten some of the results
+    MaiCovRbComplete     // no operation is running: the complete result
+  } mai_cov_rb_e;
+
+  // One sample for each MAI operation, taken when the operation starts
+  covergroup mai_ops_cg
+    with function sample(mai_cov_op_e op, bit is_b2b, mai_cov_val_e a_cls, mai_cov_val_e b_cls,
+                         mai_cov_red_e red_cls, bit sum_eq_mod, mai_cov_mod_e mod_cls,
+                         logic [2:0] start_idx);
+
+    op_cp: coverpoint op;
+
+    // The operation starts before the results of the previous operation were read back in full
+    // (back to back) or after (isolated). An operation after reset or a secure wipe is isolated.
+    b2b_cp: coverpoint is_b2b {
+      bins isolated = {1'b0};
+      bins b2b      = {1'b1};
+    }
+
+    op_b2b_cross: cross op_cp, b2b_cp;
+
+    // Edge cases of the operand values. Only secAdd has a second operand.
+    a_cls_cp: coverpoint a_cls {
+      bins zero   = {MaiCovValZero};
+      bins max    = {MaiCovValMax};
+      bins fixed  = {MaiCovValFixed};
+      bins varied = {MaiCovValVaried};
+    }
+
+    b_cls_cp: coverpoint b_cls {
+      bins zero   = {MaiCovValZero};
+      bins max    = {MaiCovValMax};
+      bins fixed  = {MaiCovValFixed};
+      bins varied = {MaiCovValVaried};
+      bins na     = {MaiCovValNa};
+    }
+
+    // For secAdd this includes a random first and a fixed second operand and vice versa.
+    operand_cross: cross op_cp, a_cls_cp, b_cls_cp {
+      ignore_bins secadd_without_b = binsof(op_cp) intersect {MaiCovOpSecAdd} &&
+                                     binsof(b_cls_cp.na);
+      ignore_bins others_with_b    = !binsof(op_cp) intersect {MaiCovOpSecAdd} &&
+                                     !binsof(b_cls_cp.na);
+    }
+
+    // Modulus reduction of the A2B conversion
+    a2b_red_cp: coverpoint red_cls iff (op == MaiCovOpA2B);
+
+    a2b_eq_mod_cp: coverpoint sum_eq_mod iff (op == MaiCovOpA2B) {
+      bins no_elem_eq_mod   = {1'b0};
+      bins some_elem_eq_mod = {1'b1};
+    }
+
+    // The modulus. secAdd does not use it, so it can also be zero there.
+    mod_cp: coverpoint mod_cls;
+
+    op_mod_cross: cross op_cp, mod_cp {
+      ignore_bins modular_op_zero_mod = !binsof(op_cp) intersect {MaiCovOpSecAdd} &&
+                                        binsof(mod_cp) intersect {MaiCovModZero};
+    }
+
+    // The shuffled start index
+    start_idx_cp: coverpoint start_idx {
+      bins idx[] = {[0:7]};
+    }
+
+  endgroup
+
+  // One sample for each read of MAI_RES_S0 or MAI_RES_S1
+  covergroup mai_readback_cg
+    with function sample(mai_cov_op_e op, mai_cov_rb_e rb_cls, int delay, bit share);
+
+    // The operation that produced the data that is read
+    op_cp: coverpoint op;
+
+    rb_cp: coverpoint rb_cls;
+
+    // The delay from the end of the input dispatch of that operation to the read, in cycles
+    delay_cp: coverpoint delay {
+      bins before_dispatch_done = {[$:-1]};
+      bins d0                   = {0};
+      bins d1_3                 = {[1:3]};
+      bins d4_7                 = {[4:7]};
+      bins d8_14                = {[8:14]};
+      bins d15_22               = {[15:22]};
+      bins d23_30               = {[23:30]};
+      bins d31_plus             = {[31:$]};
+    }
+
+    share_cp: coverpoint share {
+      bins s0 = {1'b0};
+      bins s1 = {1'b1};
+    }
+
+    op_rb_cross:    cross op_cp, rb_cp;
+    op_delay_cross: cross op_cp, delay_cp {
+      // The first result of secAddMod, A2B and B2A is written about 7 cycles after the input
+      // dispatch ends, and the next operation can only start once the previous one is no longer
+      // busy (at least ~14 cycles after dispatch). So results of these operations cannot be read
+      // earlier than ~4 cycles after dispatch, and these bins are unreachable.
+      ignore_bins long_op_early_read =
+          binsof(op_cp) intersect {MaiCovOpSecAddMod, MaiCovOpA2B, MaiCovOpB2A} &&
+          (binsof(delay_cp.before_dispatch_done) || binsof(delay_cp.d0) ||
+           binsof(delay_cp.d1_3));
+      // B2A writes its first result 8 cycles after the input dispatch ends (checked in the
+      // waveform, without rejection), one more than the other ops, so d4_7 is unreachable.
+      ignore_bins b2a_d4_7 =
+          binsof(op_cp) intersect {MaiCovOpB2A} && binsof(delay_cp.d4_7);
+    }
+    rb_share_cross: cross rb_cp, share_cp;
+
+  endgroup
+
+  // Tracking of the MAI operations, used to sample the MAI covergroups. All of this state is
+  // updated by mai_monitor.
+  //
+  // mai_cur_* describe the operation that was started last. It is in flight until BUSY drops.
+  // mai_prev_* describe the operation whose results are in the MAI_RES WSRs: the latest one that
+  // completed.
+  bit              mai_in_flight;
+  mai_cov_op_e     mai_cur_op;
+  int unsigned     mai_cur_written;
+  bit              mai_cur_dispatch_done;
+  longint unsigned mai_cur_dispatch_done_cycle;
+
+  bit              mai_prev_valid;
+  mai_cov_op_e     mai_prev_op;
+  bit              mai_prev_dispatch_done;
+  longint unsigned mai_prev_dispatch_done_cycle;
+  bit              mai_prev_read_s0;
+  bit              mai_prev_read_s1;
+
+  function void mai_reset_state();
+    mai_in_flight                = 1'b0;
+    mai_cur_op                   = MaiCovOpSecAdd;
+    mai_cur_written              = 0;
+    mai_cur_dispatch_done        = 1'b0;
+    mai_cur_dispatch_done_cycle  = 0;
+    mai_prev_valid               = 1'b0;
+    mai_prev_op                  = MaiCovOpSecAdd;
+    mai_prev_dispatch_done       = 1'b0;
+    mai_prev_dispatch_done_cycle = 0;
+    mai_prev_read_s0             = 1'b0;
+    mai_prev_read_s1             = 1'b0;
+  endfunction
+
+  function mai_cov_op_e mai_decode_op(otbn_pkg::mask_op_e op);
+    case (op)
+      otbn_pkg::SecAddMod:    return MaiCovOpSecAddMod;
+      otbn_pkg::ArithToBool:  return MaiCovOpA2B;
+      otbn_pkg::BoolToArith:  return MaiCovOpB2A;
+      default:                return MaiCovOpSecAdd;
+    endcase
+  endfunction
+
+  // Classify the eight values of an operand against the maximum value
+  function mai_cov_val_e mai_classify_vals(logic [31:0] vals [8], logic [31:0] max_val);
+    bit all_zero = 1'b1;
+    bit all_max  = 1'b1;
+    bit all_same = 1'b1;
+    for (int i = 0; i < 8; i++) begin
+      if (vals[i] != 32'd0) all_zero = 1'b0;
+      if (vals[i] != max_val) all_max = 1'b0;
+      if (vals[i] != vals[0]) all_same = 1'b0;
+    end
+    if (all_zero) return MaiCovValZero;
+    if (all_max)  return MaiCovValMax;
+    if (all_same) return MaiCovValFixed;
+    return MaiCovValVaried;
+  endfunction
+
+  function mai_cov_mod_e mai_classify_mod(logic [31:0] mod);
+    logic [32:0] m = {1'b0, mod};
+    if (mod == 32'd0)         return MaiCovModZero;
+    if (mod == 32'd1)         return MaiCovModOne;
+    if (mod <= 32'd3)         return MaiCovModSmall;
+    if (mod == 32'hFFFFFFFF)  return MaiCovModMax;
+    if ((m & (m - 33'd1)) == 33'd0) return MaiCovModPow2;
+    if (((m - 33'd1) & (m - 33'd2)) == 33'd0) return MaiCovModPow2Plus1;
+    if (((m + 33'd1) & m) == 33'd0) return MaiCovModPow2Minus1;
+    return MaiCovModOther;
+  endfunction
+
+  // A MAI operation starts. Sample mai_ops_cg.
+  //
+  // The operand value that is classified depends on the operation:
+  //   secAdd:    the operands a = in0_s0 ^ in0_s1 and b = in1_s0 ^ in1_s1.
+  //   secAddMod: inp1 + inp2 (modulo 2^32). The inputs are encoded as a + b = inp1 + inp2 + 2^32 -
+  //              MOD, so this is a + b + MOD. Neither inp1 nor inp2 can be recovered individually.
+  //   A2B:       (in0_s0 + in0_s1) modulo MOD.
+  //   B2A:       in0_s0 ^ in0_s1.
+  function void mai_on_start();
+    virtual otbn_mai_if vif = cfg.mai_vif;
+    mai_cov_op_e        op  = mai_decode_op(vif.ma_mask_op_d);
+    logic [31:0]        mod = vif.mod_word();
+    logic [31:0]        a_vals [8];
+    logic [31:0]        b_vals [8];
+    mai_cov_val_e       a_cls, b_cls;
+    mai_cov_red_e       red_cls;
+    int unsigned        n_red = 0;
+    bit                 sum_eq_mod = 1'b0;
+    bit                 is_b2b;
+
+    for (int idx = 0; idx < 8; idx++) begin
+      logic [31:0] in0_s0 = vif.in_word(0, idx);
+      logic [31:0] in0_s1 = vif.in_word(1, idx);
+      logic [31:0] in1_s0 = vif.in_word(2, idx);
+      logic [31:0] in1_s1 = vif.in_word(3, idx);
+      logic [32:0] sum33;
+
+      b_vals[idx] = '0;
+      case (op)
+        MaiCovOpSecAdd: begin
+          a_vals[idx] = in0_s0 ^ in0_s1;
+          b_vals[idx] = in1_s0 ^ in1_s1;
+        end
+        MaiCovOpSecAddMod: begin
+          sum33 = {1'b0, in0_s0 ^ in0_s1} + {1'b0, in1_s0 ^ in1_s1};
+          a_vals[idx] = sum33[31:0] + mod;
+        end
+        MaiCovOpA2B: begin
+          sum33 = {1'b0, in0_s0} + {1'b0, in0_s1};
+          if (sum33 >= {1'b0, mod}) n_red++;
+          if (sum33 == {1'b0, mod}) sum_eq_mod = 1'b1;
+          a_vals[idx] = (mod == 32'd0) ? sum33[31:0] : 32'(sum33 % {1'b0, mod});
+        end
+        default: begin  // MaiCovOpB2A
+          a_vals[idx] = in0_s0 ^ in0_s1;
+        end
+      endcase
+    end
+
+    if (op == MaiCovOpSecAdd) begin
+      a_cls = mai_classify_vals(a_vals, 32'hFFFFFFFF);
+      b_cls = mai_classify_vals(b_vals, 32'hFFFFFFFF);
+    end else begin
+      a_cls = mai_classify_vals(a_vals, mod - 32'd1);
+      b_cls = MaiCovValNa;
+    end
+
+    red_cls = (n_red == 0) ? MaiCovRedNone :
+              (n_red == 8) ? MaiCovRedAll  : MaiCovRedSome;
+
+    // Back to back: the results of the previous operation have not been read back in full.
+    is_b2b = mai_prev_valid && !(mai_prev_read_s0 && mai_prev_read_s1);
+
+    mai_ops_cg.sample(op, is_b2b, a_cls, b_cls, red_cls, sum_eq_mod, mai_classify_mod(mod),
+                      vif.in_cnt_load_val_q);
+
+    mai_in_flight         = 1'b1;
+    mai_cur_op            = op;
+    mai_cur_written       = 0;
+    mai_cur_dispatch_done = 1'b0;
+  endfunction
+
+  // The operation in flight has completed (BUSY dropped). Its results are now in the MAI_RES WSRs.
+  function void mai_on_complete();
+    mai_in_flight                = 1'b0;
+    mai_prev_valid               = 1'b1;
+    mai_prev_op                  = mai_cur_op;
+    mai_prev_dispatch_done       = mai_cur_dispatch_done;
+    mai_prev_dispatch_done_cycle = mai_cur_dispatch_done_cycle;
+    mai_prev_read_s0             = 1'b0;
+    mai_prev_read_s1             = 1'b0;
+  endfunction
+
+  // A read of MAI_RES_S0 (share = 0) or MAI_RES_S1 (share = 1). Sample mai_readback_cg.
+  function void mai_on_read(bit share);
+    virtual otbn_mai_if vif = cfg.mai_vif;
+    mai_cov_rb_e        rb_cls;
+    mai_cov_op_e        owner;
+    bit                 owner_dispatch_done;
+    longint unsigned    owner_dispatch_done_cycle;
+    int                 delay;
+
+    if (mai_in_flight && (mai_cur_written > 0)) begin
+      rb_cls                    = MaiCovRbPartial;
+      owner                     = mai_cur_op;
+      owner_dispatch_done       = mai_cur_dispatch_done;
+      owner_dispatch_done_cycle = mai_cur_dispatch_done_cycle;
+    end else if (mai_prev_valid) begin
+      rb_cls                    = mai_in_flight ? MaiCovRbPrevResult : MaiCovRbComplete;
+      owner                     = mai_prev_op;
+      owner_dispatch_done       = mai_prev_dispatch_done;
+      owner_dispatch_done_cycle = mai_prev_dispatch_done_cycle;
+    end else begin
+      // There are no results to read (the first operation has not produced any yet).
+      return;
+    end
+
+    delay = owner_dispatch_done ? int'(vif.cycle_q - owner_dispatch_done_cycle) : -1;
+    mai_readback_cg.sample(owner, rb_cls, delay, share);
+
+    // Reads of the results of the previous operation count towards its read back.
+    if (rb_cls != MaiCovRbPartial) begin
+      if (share) mai_prev_read_s1 = 1'b1;
+      else       mai_prev_read_s0 = 1'b1;
+    end
+  endfunction
+
+  // Watch the MAI and track its operations. This samples the MAI covergroups.
+  task mai_monitor();
+    virtual otbn_mai_if vif = cfg.mai_vif;
+    bit busy_q     = 1'b0;
+    bit in_valid_q = 1'b0;
+    bit rd_s0_q    = 1'b0;
+    bit rd_s1_q    = 1'b0;
+
+    mai_reset_state();
+
+    forever begin
+      bit rd_s0, rd_s1;
+
+      // Look at the signals in the middle of the cycle so that everything has settled.
+      @(negedge vif.clk_i);
+
+      rd_s0 = cfg.trace_vif.ispr_read[otbn_pkg::IsprMaiResS0];
+      rd_s1 = cfg.trace_vif.ispr_read[otbn_pkg::IsprMaiResS1];
+
+      if (!vif.rst_ni || vif.sec_wipe_mai_i) begin
+        // A reset or secure wipe discards any operation
+        mai_reset_state();
+      end else begin
+        if (vif.res_wr && mai_in_flight) mai_cur_written++;
+
+        // The inputs have all been dispatched when the dispatch stops
+        if (in_valid_q && !vif.ma_in_valid_q && mai_in_flight) begin
+          mai_cur_dispatch_done       = 1'b1;
+          mai_cur_dispatch_done_cycle = vif.cycle_q;
+        end
+
+        if (busy_q && !vif.ma_busy_q && mai_in_flight) mai_on_complete();
+
+        // A read is an instruction that starts to read the WSR. Reads in successive cycles are
+        // one read.
+        if (rd_s0 && !rd_s0_q) mai_on_read(1'b0);
+        if (rd_s1 && !rd_s1_q) mai_on_read(1'b1);
+
+        if (vif.ma_start) mai_on_start();
+      end
+
+      busy_q     = vif.ma_busy_q;
+      in_valid_q = vif.ma_in_valid_q;
+      rd_s0_q    = rd_s0;
+      rd_s1_q    = rd_s1;
+    end
+  endtask
+
+  virtual task run_phase(uvm_phase phase);
+    super.run_phase(phase);
+    if (cfg.mai_vif != null) mai_monitor();
+  endtask
+
   // A mapping from instruction name to the name of that instruction's encoding.
   string insn_encodings[mnem_str_t];
 
@@ -2356,6 +2757,8 @@ class otbn_env_cov extends cip_base_env_cov #(.CFG_T(otbn_env_cfg));
     insn_bn_xid_cg = new;
     insn_bn_movr_cg = new;
     insn_bn_wsrr_cg = new;
+    mai_ops_cg = new;
+    mai_readback_cg = new;
     // TODO(lowrisc/opentitan#29465): Add insn specific vectorized instruction covergroups
 
     // Set up instruction encoding mapping
