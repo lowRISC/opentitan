@@ -70,6 +70,7 @@ rom_error_t ownership_key_validate(size_t page, ownership_key_t key,
  *
  * @return Success or error code.
  */
+OT_WARN_UNUSED_RESULT
 rom_error_t ownership_seal_init(void);
 
 /**

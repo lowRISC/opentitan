@@ -675,7 +675,7 @@ static status_t personalize_gen_dice_certificates(ujson_t *uj) {
 
   // After we have cranked the keymgr to the CreatorRootKey (UDS) stage, we now
   // can initialize and seal the ownership block.
-  ownership_seal_init();
+  TRY(ownership_seal_init());
 
   // Mirror the immutable ROM_EXT section: derive the CreatorIntKeys with the
   // same static binding values before deriving the OwnerIntKeys.
