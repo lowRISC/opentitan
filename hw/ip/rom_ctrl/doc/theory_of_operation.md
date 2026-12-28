@@ -58,7 +58,7 @@ The select signal for this multiplexer has a redundant encoding to protect it ag
 If the select signal has an invalid value, this will trigger a fatal alert.
 Before starting to read data, it starts a cSHAKE operation on the [KMAC](../../kmac/README.md) module using one of its application interfaces.
 We expect to use the `cSHAKE256` algorithm, with prefix "ROM_CTRL".
-The [Application Interface](../../kmac/README.md#application-interface) section of the KMAC documentation details the parameters used.
+The [Application Interfaces](../../kmac/doc/theory_of_operation.md#application-interfaces) section of the KMAC documentation details the parameters used.
 
 The checker reads the ROM contents in address order, resulting in a scattered access pattern on the ROM itself because of the address scrambling.
 Each read produces 39 bits of data, which are padded with a zero to 40 bits to match the interface expected by the KMAC block.
