@@ -21,7 +21,7 @@ use cert_lib::{
 use ft_ext_lib::{ft_inject_certs_ext, ft_post_boot_ext};
 use opentitanlib::app::{TransportWrapper, UartRx};
 use opentitanlib::console::spi::SpiConsoleDevice;
-use opentitanlib::io::console::ConsoleError;
+use opentitanlib::io::console::{ConsoleDevice, ConsoleError};
 use opentitanlib::io::jtag::{JtagParams, JtagTap, RiscvGpr, RiscvReg};
 use opentitanlib::test_utils::init::InitializeTest;
 use opentitanlib::test_utils::lc_transition::trigger_lc_transition;
@@ -201,6 +201,19 @@ pub fn test_exit(
     Ok(())
 }
 
+/// Waits for `msg` from the personalization firmware, or fails as soon as it reports an error.
+fn wait_for_perso<T>(console: &T, msg: &str, timeout: Duration) -> Result<()>
+where
+    T: ConsoleDevice + ?Sized,
+{
+    let anchor_text = format!(r"{msg}|RESP_ERR:(.*) CRC:|(FAIL!)");
+    let error = UartConsole::wait_for(console, &anchor_text, timeout)?[1..].concat();
+    if !error.is_empty() {
+        bail!("Device error: {error}");
+    }
+    Ok(())
+}
+
 fn send_rma_unlock_token_hash(
     rma_unlock_token: &ArrayVec<u32, 4>,
     timeout: Duration,
@@ -212,7 +225,7 @@ fn send_rma_unlock_token_hash(
     };
 
     // Wait for test to start running.
-    let _ = UartConsole::wait_for(
+    wait_for_perso(
         spi_console,
         r"Waiting For RMA Unlock Token Hash ...",
         timeout,
@@ -340,7 +353,7 @@ fn provision_certificates(
 ) -> Result<()> {
     // Send attestation TCB measurements for generating DICE certificates.
     let t0 = Instant::now();
-    let _ = UartConsole::wait_for(spi_console, r"Waiting for certificate inputs ...", timeout)?;
+    wait_for_perso(spi_console, r"Waiting for certificate inputs ...", timeout)?;
     response.stats.log_elapsed_time("perso-wait-ready", t0);
 
     let t0 = Instant::now();
@@ -353,7 +366,7 @@ fn provision_certificates(
 
     // Wait until the device exports the TBS certificates.
     let t0 = Instant::now();
-    let _ = UartConsole::wait_for(spi_console, r"Exporting TBS certificates ...", timeout)?;
+    wait_for_perso(spi_console, r"Exporting TBS certificates ...", timeout)?;
     let perso_blob = PersoBlob::recv(
         spi_console,
         timeout,
@@ -538,12 +551,12 @@ fn provision_certificates(
         body: endorsed_cert_concat,
     };
     let t0 = Instant::now();
-    let _ = UartConsole::wait_for(spi_console, r"Importing endorsed certificates ...", timeout)?;
+    wait_for_perso(spi_console, r"Importing endorsed certificates ...", timeout)?;
     ujson_payloads.dut_in.insert(
         "FT_PERSO_DATA_IN".to_string(),
         manuf_perso_data_back.send_with_padding(spi_console, PERSO_BLOB_SERIALIZED_MAX_SIZE)?,
     );
-    let _ = UartConsole::wait_for(spi_console, r"Finished importing certificates.", timeout)?;
+    wait_for_perso(spi_console, r"Finished importing certificates.", timeout)?;
     response.stats.log_elapsed_time("perso-import-certs", t0);
 
     // Check the integrity of the certificates written to the device's flash by comparing a
@@ -636,7 +649,7 @@ pub fn run_ft_personalize(
     // Bootstrap personalization + ROM_EXT + Owner FW binaries into flash, since
     // flash scrambling seeds were provisioned in the previous step.
     let t0 = Instant::now();
-    let _ = UartConsole::wait_for(spi_console, r"Bootstrap requested.", timeout)?;
+    wait_for_perso(spi_console, r"Bootstrap requested.", timeout)?;
     response.stats.log_elapsed_time("first-bootstrap-done", t0);
     let t0 = Instant::now();
     init.bootstrap.load(transport, &second_bootstrap)?;
@@ -667,7 +680,7 @@ pub fn run_ft_personalize(
     )?;
     response.stats.log_elapsed_time("perso-all-certs-done", t0);
 
-    let _ = UartConsole::wait_for(spi_console, r"Personalization done.", timeout)?;
+    wait_for_perso(spi_console, r"Personalization done.", timeout)?;
     response
         .stats
         .log_elapsed_time("second-bootstrap-done", second_t0);
@@ -756,4 +769,62 @@ pub fn check_slot_b_boot_up(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::str::Bytes;
+    use std::task::{Context, Poll};
+
+    /// Prints one text and then stays silent.
+    struct MockConsole(RefCell<Bytes<'static>>);
+
+    impl ConsoleDevice for MockConsole {
+        fn poll_read(&self, _cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<Result<usize>> {
+            let Some(byte) = self.0.borrow_mut().next() else {
+                return Poll::Pending;
+            };
+            buf[0] = byte;
+            Poll::Ready(Ok(1))
+        }
+
+        fn write(&self, _buf: &[u8]) -> Result<()> {
+            unreachable!()
+        }
+    }
+
+    const TIMEOUT: Duration = Duration::from_millis(100);
+
+    fn console(text: &'static str) -> MockConsole {
+        MockConsole(RefCell::new(text.bytes()))
+    }
+
+    fn wait_for_done(text: &'static str) -> Result<()> {
+        wait_for_perso(&console(text), "Personalization done.", TIMEOUT)
+    }
+
+    #[test]
+    fn perso_done() {
+        assert!(wait_for_done("Some log\r\nPersonalization done.\r\n").is_ok());
+        assert!(wait_for_done("Some log\r\n").is_err());
+    }
+
+    #[test]
+    fn perso_failure_is_reported() {
+        const RESP_ERR: &str = "RESP_ERR:{\"Internal\":[\"FT_\",1174]} CRC:3667984622\n";
+        assert_eq!(
+            wait_for_done(RESP_ERR).unwrap_err().to_string(),
+            "Device error: {\"Internal\":[\"FT_\",1174]}"
+        );
+        // The host can also be waiting for data.
+        let hash = SerdesSha256Hash::recv(&console(RESP_ERR), TIMEOUT, true, true);
+        assert_eq!(
+            hash.unwrap_err().to_string(),
+            "Internal (module=FT_ line=1174)"
+        );
+        let error = wait_for_done("CHECK-fail: x\r\nFAIL!\r\n");
+        assert_eq!(error.unwrap_err().to_string(), "Device error: FAIL!");
+    }
 }

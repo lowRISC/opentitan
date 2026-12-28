@@ -1259,6 +1259,11 @@ static status_t provision(ujson_t *uj) {
   return OK_STATUS();
 }
 
+static status_t send_error(ujson_t *uj, status_t error) {
+  RESP_ERR(uj, error);
+  return OK_STATUS();
+}
+
 bool test_main(void) {
   // Log our boot status in the lifecycle token registers.
   const manifest_t *self = rom_ext_manifest_a_get();
@@ -1295,13 +1300,13 @@ bool test_main(void) {
   status_t result = provision(&uj);
   if (!status_ok(result)) {
     CHECK_DIF_OK(dif_gpio_write(&gpio, kGpioPinTestError, true));
+    CHECK_STATUS_OK(send_error(&uj, result));
   } else {
     CHECK_DIF_OK(dif_gpio_write(&gpio, kGpioPinTestDone, true));
+    // DO NOT CHANGE THE BELOW STRING without modifying the host code in
+    // sw/host/provisioning/ft_lib/src/lib.rs
+    base_printf("Personalization done.\n");
   }
 
-  // DO NOT CHANGE THE BELOW STRING without modifying the host code in
-  // sw/host/provisioning/ft_lib/src/lib.rs
-  base_printf("Personalization done.\n");
-
-  return true;
+  return status_ok(result);
 }
