@@ -23,6 +23,8 @@ enum {
   kScOtbnWideWordNumBits = 256,
   /* Length of an OTBN wide word in words */
   kScOtbnWideWordNumWords = kScOtbnWideWordNumBits / (sizeof(uint32_t) * 8),
+  /* Length of OTBN's expected IMEM SHA3-384 digest in 32-bit words */
+  kScOtbnExpImemDigestNumWords = 12,
 };
 
 /**
@@ -38,6 +40,8 @@ enum {
  */
 enum {
   kScOtbnSecMmioExecute = 1,
+  kScOtbnSecMmioExpImemDigestSet = kScOtbnExpImemDigestNumWords + 2,
+  kScOtbnSecMmioExpImemDigestLock = 1,
 };
 
 /**
@@ -204,6 +208,25 @@ typedef struct sc_otbn_app {
   })
 
 /**
+ * Declares the build-time SHA3-384 IMEM digest symbol for an OTBN application.
+ *
+ * The symbol contains `kScOtbnExpImemDigestNumWords` little-endian 32-bit
+ * words corresponding to `EXP_IMEM_DIGEST_0..11`.
+ *
+ * @param app_name Name of the application.
+ */
+#define OTBN_DECLARE_APP_IMEM_DIGEST(app_name) \
+  OTBN_DECLARE_SYMBOL_PTR(app_name, imem_sha3_384)
+
+/**
+ * Resolves the pointer to the build-time SHA3-384 IMEM digest for an OTBN app.
+ *
+ * @param app_name Name of the application.
+ */
+#define OTBN_APP_IMEM_DIGEST_PTR(app_name) \
+  OTBN_SYMBOL_PTR(app_name, imem_sha3_384)
+
+/**
  * Initializes an `sc_otbn_addr_t`.
  */
 #define OTBN_ADDR_T_INIT(app_name, symbol_name) \
@@ -221,6 +244,31 @@ typedef struct sc_otbn_app {
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t sc_otbn_load_app(const sc_otbn_app_t app);
+
+/**
+ * Configures OTBN's golden IMEM SHA3-384 digest and enables the digest check.
+ *
+ * Writes `EXP_IMEM_DIGEST_0..11`, sets `EXP_IMEM_DIGEST_LEN` to `imem_words`,
+ * and sets `EXP_IMEM_DIGEST_SKIP` to `kMultiBitBool4False` via `sec_mmio`.
+ * Does not lock `EXP_IMEM_DIGEST_REGWEN`; call
+ * `sc_otbn_exp_imem_digest_lock()` to write-protect these registers until
+ * reset.
+ *
+ * @param digest Pointer to `kScOtbnExpImemDigestNumWords` 32-bit digest words.
+ * @param imem_words Number of 32-bit IMEM words covered by `digest`.
+ * @return The result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sc_otbn_exp_imem_digest_set(const uint32_t *digest,
+                                        size_t imem_words);
+
+/**
+ * Locks OTBN's golden IMEM digest configuration until the next reset.
+ *
+ * Clears `EXP_IMEM_DIGEST_REGWEN` via `sec_mmio`, preventing further writes to
+ * `EXP_IMEM_DIGEST`, `EXP_IMEM_DIGEST_LEN`, and `EXP_IMEM_DIGEST_SKIP`.
+ */
+void sc_otbn_exp_imem_digest_lock(void);
 
 /**
  * Copies data from the CPU memory to OTBN data memory.

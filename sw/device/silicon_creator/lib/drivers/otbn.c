@@ -13,11 +13,16 @@
 #include "sw/device/lib/base/abs_mmio.h"
 #include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/crc32.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/silicon_creator/lib/base/sec_mmio.h"
 #include "sw/device/silicon_creator/lib/drivers/rnd.h"
 #include "sw/device/silicon_creator/lib/error.h"
 
 #include "hw/top/otbn_regs.h"  // Generated.
+
+static_assert(kScOtbnExpImemDigestNumWords ==
+                  OTBN_EXP_IMEM_DIGEST_MULTIREG_COUNT,
+              "Unexpected EXP_IMEM_DIGEST word count.");
 
 static inline uint32_t otbn_base(void) {
   return dt_otbn_primary_reg_block(kDtOtbn);
@@ -325,4 +330,46 @@ rom_error_t sc_otbn_load_app(const sc_otbn_app_t app) {
         data_num_words, app.dmem_data_start, app.dmem_data_start_addr));
   }
   return kErrorOk;
+}
+
+rom_error_t sc_otbn_exp_imem_digest_set(const uint32_t *digest,
+                                        size_t imem_words) {
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kScOtbnSecMmioExpImemDigestSet,
+                                  kScOtbnExpImemDigestNumWords + 2);
+  if (digest == NULL || imem_words == 0 ||
+      imem_words > OTBN_IMEM_SIZE_BYTES / sizeof(uint32_t) ||
+      imem_words > OTBN_EXP_IMEM_DIGEST_LEN_LEN_MASK) {
+    return kErrorOtbnBadOffsetLen;
+  }
+
+  // Registers can only be updated while OTBN is idle.
+  HARDENED_RETURN_IF_ERROR(sc_otbn_busy_wait_for_done());
+
+  const uint32_t kBase = otbn_base();
+  uint32_t i = 0, r = kScOtbnExpImemDigestNumWords - 1;
+  for (; launder32(i) < kScOtbnExpImemDigestNumWords &&
+         launder32(r) < kScOtbnExpImemDigestNumWords;
+       ++i, --r) {
+    sec_mmio_write32(
+        kBase + OTBN_EXP_IMEM_DIGEST_0_REG_OFFSET + i * sizeof(uint32_t),
+        digest[i]);
+  }
+  HARDENED_CHECK_EQ(i, kScOtbnExpImemDigestNumWords);
+  HARDENED_CHECK_EQ(r, UINT32_MAX);
+
+  uint32_t len_reg = bitfield_field32_write(
+      0, OTBN_EXP_IMEM_DIGEST_LEN_LEN_FIELD, (uint32_t)imem_words);
+  sec_mmio_write32(kBase + OTBN_EXP_IMEM_DIGEST_LEN_REG_OFFSET, len_reg);
+
+  uint32_t skip_reg = bitfield_field32_write(
+      0, OTBN_EXP_IMEM_DIGEST_SKIP_SKIP_FIELD, kMultiBitBool4False);
+  sec_mmio_write32(kBase + OTBN_EXP_IMEM_DIGEST_SKIP_REG_OFFSET, skip_reg);
+
+  return kErrorOk;
+}
+
+void sc_otbn_exp_imem_digest_lock(void) {
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kScOtbnSecMmioExpImemDigestLock, 1);
+  const uint32_t kBase = otbn_base();
+  sec_mmio_write32(kBase + OTBN_EXP_IMEM_DIGEST_REGWEN_REG_OFFSET, 0);
 }
