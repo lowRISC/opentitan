@@ -28,6 +28,20 @@ otbn_library(
 )
 
 otbn_binary(
+    name = "keymgr_hkdf",
+    srcs = [
+        "keymgr_hkdf.s",
+    ],
+    deps = [
+        ":keymgr",
+        ":keymgr_hkdf_core",
+        ":keymgr_strobe",
+        "//sw/otbn/crypto/sha2:hkdf_sha384_masked",
+        "//sw/otbn/crypto/sha2:sha384_masked",
+    ],
+)
+
+otbn_binary(
     name = "keymgr_test",
     srcs = [
         # do not sort
