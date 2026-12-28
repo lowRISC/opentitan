@@ -35,6 +35,7 @@ outputs:
 
 import argparse
 import binascii
+import hashlib
 import logging as log
 import os
 import shlex
@@ -399,10 +400,35 @@ def main() -> int:
         ]
         call_rv32_objcopy(comp_args + [str(comp_obj_intermediate), str(comp_obj)])
 
-        # Merge the uncompressed and compressed object into a single binary
-        # We rely on the garbage collection to filter out the unused binary
+        # Compute the SHA3-384 digest of IMEM for OTBN's EXP_IMEM_DIGEST CSRs
+        # and embed it as a 4-byte-aligned rodata symbol so callers can program
+        # the golden digest directly without duplicating hardcoded hashes.
+        imem_digest_bin = out_dir / f"{app_name}_imem_sha3_384.bin"
+        imem_digest_bin.write_bytes(hashlib.sha3_384(imem_data).digest())
+        imem_digest_obj_raw = out_dir / f"{app_name}_imem_sha3_384_raw.o"
+        imem_digest_obj = out_dir / f"{app_name}_imem_sha3_384.o"
+        call_rv32_objcopy(['-I', 'binary', '-O', 'elf32-littleriscv', '-B',
+                           'riscv', str(imem_digest_bin),
+                           str(imem_digest_obj_raw)])
+        imem_digest_sym_base = path_to_sym(imem_digest_bin)
+        call_rv32_objcopy([
+            '--rename-section',
+            '.data=.rodata.otbn.imem_digest,alloc,load,readonly,data,contents',
+            '--set-section-alignment', '.data=4',
+            '--redefine-sym',
+            f"{imem_digest_sym_base}_start={host_side_pfx}imem_sha3_384",
+            '--redefine-sym',
+            f"{imem_digest_sym_base}_end={host_side_pfx}imem_sha3_384_end",
+            '--strip-symbol', f"{imem_digest_sym_base}_size",
+            str(imem_digest_obj_raw), str(imem_digest_obj)
+        ])
+
+        # Merge the uncompressed, compressed, and IMEM digest objects into a
+        # single binary. We rely on garbage collection to filter out unused
+        # sections.
         run_cmd([rv32_tool_ld, '-r', '-m', 'elf32lriscv',
-                 '-o', str(out_embedded_obj), str(uncomp_obj), str(comp_obj)])
+                 '-o', str(out_embedded_obj), str(uncomp_obj), str(comp_obj),
+                 str(imem_digest_obj)])
 
         with open(out_embedded_obj, 'r+b') as emb_file:
             emb_file.seek(0x10)
