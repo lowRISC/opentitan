@@ -29,14 +29,27 @@ rom_e2e_keymgr_dpe_init_configs = [
     {
         "name": "otp_meas",
         "value": CONST.HARDENED_TRUE,
+        "kdf_engine": CONST.HARDENED_FALSE,
     },
     {
         "name": "otp_no_meas",
         "value": CONST.HARDENED_FALSE,
+        "kdf_engine": CONST.HARDENED_FALSE,
     },
     {
         "name": "otp_invalid_meas",
         "value": 0,
+        "kdf_engine": CONST.HARDENED_FALSE,
+    },
+    {
+        "name": "otp_meas_otbn_hkdf",
+        "value": CONST.HARDENED_TRUE,
+        "kdf_engine": CONST.HARDENED_TRUE,
+    },
+    {
+        "name": "otp_no_meas_otbn_hkdf",
+        "value": CONST.HARDENED_FALSE,
+        "kdf_engine": CONST.HARDENED_TRUE,
     },
 ]
 
@@ -48,6 +61,7 @@ rom_e2e_keymgr_dpe_init_configs = [
                 name = "OWNER_SW_CFG",
                 items = {
                     "OWNER_SW_CFG_ROM_KEYMGR_OTP_MEAS_EN": otp_hex(config["value"]),
+                    "OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION": otp_hex(config["kdf_engine"]),
                 },
             ),
         ],
@@ -70,7 +84,6 @@ rom_e2e_keymgr_dpe_init_configs = [
         name = "rom_e2e_keymgr_dpe_init_{}".format(config["name"]),
         srcs = [":rom_e2e_keymgr_dpe_init_test.c"],
         dv = dv_params(
-            otp = ":otp_img_keymgr_dpe_{}".format(config["name"]),
             rom = "//hw/top:rom",
         ),
         ecdsa_key = {"//sw/device/silicon_creator/rom/keys/fake/ecdsa:ecdsa_keyset": "prod_key_0"},
@@ -89,6 +102,7 @@ rom_e2e_keymgr_dpe_init_configs = [
                 # Test uses rstmgr, keep running on fatal resets:
                 "ot-rstmgr.fatal_reset": 0,
             },
+            otp = ":otp_img_keymgr_dpe_{}".format(config["name"]),
         ),
         verilator = verilator_params(
             timeout = "eternal",
@@ -97,15 +111,22 @@ rom_e2e_keymgr_dpe_init_configs = [
         ),
         deps = [
             "//hw/top:keymgr_dpe_c_regs",
+            "//hw/top:otbn_c_regs",
+            "//hw/top/dt:otbn",
+            "//sw/device/lib/base:memory",
+            "//sw/device/lib/base:multibits",
             "//sw/device/lib/dif:keymgr_dpe",
+            "//sw/device/lib/dif:otbn",
             "//sw/device/lib/dif:otp_ctrl",
             "//sw/device/lib/dif:rstmgr",
             "//sw/device/lib/testing:keymgr_dpe_testutils",
+            "//sw/device/lib/testing:otbn_testutils",
             "//sw/device/lib/testing:otp_ctrl_testutils",
             "//sw/device/lib/testing:rstmgr_testutils",
             "//sw/device/lib/testing/test_framework:ottf_ld_silicon_creator_slot_a",
             "//sw/device/lib/testing/test_framework:ottf_main",
             "//sw/device/silicon_creator/lib/drivers:otp",
+            "//sw/otbn/keymgr:keymgr_hkdf",
         ],
     )
     for config in rom_e2e_keymgr_dpe_init_configs
