@@ -1,0 +1,18 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Negative test: keymgr_msg_len = 249 (> 248 max) must trap with ILLEGAL_INSN.
+{
+  "entrypoint": "main",
+  "input": {
+    "dmem": {
+      "keymgr_msg_len": "0x000000f9"
+    }
+  },
+  "output": {
+    "regs": {
+      "ERR_BITS": "0x00000008"
+    }
+  }
+}

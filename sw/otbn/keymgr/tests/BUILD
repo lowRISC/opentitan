@@ -20,3 +20,24 @@ otbn_sim_test_suite(
         "//sw/otbn/keymgr:keymgr_strobe",
     ],
 )
+
+otbn_sim_test_suite(
+    name = "keymgr_hkdf_test",
+    srcs = [
+        "keymgr_hkdf_core_test.s",
+    ],
+    tests = [
+        "keymgr_hkdf_adv_144b_test.hjson",
+        "keymgr_hkdf_empty_0b_test.hjson",
+        "keymgr_hkdf_exact_128b_test.hjson",
+        "keymgr_hkdf_gen_100b_test.hjson",
+        "keymgr_hkdf_invalid_len_test.hjson",
+        "keymgr_hkdf_max_248b_test.hjson",
+        "keymgr_hkdf_odd_133b_test.hjson",
+    ],
+    deps = [
+        "//sw/otbn/crypto/sha2:hkdf_sha384_masked",
+        "//sw/otbn/crypto/sha2:sha384_masked",
+        "//sw/otbn/keymgr:keymgr_hkdf_core",
+    ],
+)
