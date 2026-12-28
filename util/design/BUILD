@@ -96,11 +96,15 @@ py_binary(
 py_test(
     name = "otp_gen_test",
     srcs = ["test_otp_gen.py"],
-    data = ["//hw/top_darjeeling/data/otp:otp_ctrl_mmap.hjson"],
+    data = [
+        "//hw/top_darjeeling/data/otp:otp_ctrl_mmap.hjson",
+        "//util/design/data:otp_ctrl_img.c.tpl",
+    ],
     main = "test_otp_gen.py",
     deps = [
         "//util/design/lib:otp_mem_map",
         requirement("hjson"),
+        requirement("mako"),
     ],
 )
 

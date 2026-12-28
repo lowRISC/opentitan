@@ -9,6 +9,7 @@ from pathlib import Path
 
 import hjson
 from lib.OtpMemMap import OtpMemMap
+from mako.template import Template
 
 
 def _part(name: str, size: str = "16", **kwargs) -> dict:
@@ -81,6 +82,16 @@ class TestOtpMemMap(unittest.TestCase):
     def test_map_too_large(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "available 128, bytes required 144"):
             _mmap(*[_part(f"P{k}") for k in range(8)])
+
+
+class TestOtpImgTemplate(unittest.TestCase):
+
+    def test_invalid_alignment(self) -> None:
+        template = Template(filename=str(Path(__file__).parent / "data" / "otp_ctrl_img.c.tpl"))
+        item = {"name": "ITEM", "num_items": 1, "values": ["0x0"]}
+        data = {"PART": {"alignment": 16, "items": [item]}}
+        with self.assertRaisesRegex(ValueError, "Invalid alignment: 16"):
+            template.render(fileheader="", data=data)
 
 
 if __name__ == "__main__":
