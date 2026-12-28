@@ -53,5 +53,16 @@
                exp_fail_hjson: "{proj_root}/hw/top_earlgrey/ip_autogen/rv_plic/fpv/rv_plic_expected_failure.hjson"
                after_load: ["{proj_root}/hw/top_earlgrey/ip_autogen/rv_plic/fpv/tb/coverage.tcl"]
              }
+
+             {
+               name: clkmgr_fpv
+               dut: clkmgr_tb
+               fusesoc_core: lowrisc:earlgrey_ip:clkmgr_fpv
+               import_cfgs: ["{proj_root}/hw/formal/tools/dvsim/common_fpv_cfg.hjson"]
+               // Resolve the virtual cores for Earl Grey, as the FPV lint entry does.
+               sv_flist_gen_flags: ["--mapping=lowrisc:systems:top_earlgrey:0.1"]
+               rel_path: "hw/top_earlgrey/ip_autogen/clkmgr/{sub_flow}/{tool}"
+               defines: "FPV_ALERT_NO_SIGINT_ERR"
+             }
             ]
 }
