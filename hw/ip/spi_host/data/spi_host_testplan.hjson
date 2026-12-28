@@ -49,7 +49,6 @@
       name: error_event_intr
       desc: '''
             This test includes multi tasks which verify error/event interrupt assertion
-            (except TX OVERFLOW error interrupt is verified in separate test)
 
             Stimulus:
               - Program ERROR_ENABLE/EVENT_ENABLE register to enable
@@ -219,7 +218,7 @@
 
             Stimulus:
               - Combine the above sequences in one test to run sequentially
-                except csr sequence and (requires zero_delays)
+                except the CSR sequences
               - Randomly add reset between each sequence
 
             Checking:
