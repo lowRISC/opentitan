@@ -248,7 +248,7 @@ class OtDut():
         else:
             # Set host flags and device binaries for Silicon DUT.
             host_flags = host_flags.format(target="teacup",
-                                           ottf_intf="teacup",
+                                           ott_intf="teacup",
                                            openocd_bin=openocd_bin,
                                            openocd_cfg=openocd_cfg)
             host_flags += " --disable-dft-on-reset"

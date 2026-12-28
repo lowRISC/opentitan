@@ -46,6 +46,23 @@ py_test(
 )
 
 py_test(
+    name = "ot_dut_test",
+    srcs = ["ot_dut_test.py"],
+    data = [
+        "//sw/device/silicon_creator/manuf/keys/fake:dice_ca.pem",
+        "//sw/device/silicon_creator/manuf/keys/fake:ext_ca.pem",
+        "//sw/device/silicon_creator/manuf/keys/fake:rma_unlock_enc_rsa3072.pub.der",
+        "//sw/device/silicon_creator/manuf/keys/fake:sk.pkcs8.der",
+        "//sw/host/provisioning/orchestrator/configs/skus:emulation",
+    ],
+    deps = [
+        "//sw/host/provisioning/orchestrator/src:device_id",
+        "//sw/host/provisioning/orchestrator/src:ot_dut",
+        "//sw/host/provisioning/orchestrator/src:sku_config",
+    ],
+)
+
+py_test(
     name = "util_test",
     srcs = ["util_test.py"],
     data = [
