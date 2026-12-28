@@ -78,6 +78,10 @@ class TestOtpMemMap(unittest.TestCase):
             with self.subTest(error), self.assertRaisesRegex(RuntimeError, error):
                 _mmap(*parts)
 
+    def test_map_too_large(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "available 128, bytes required 144"):
+            _mmap(*[_part(f"P{k}") for k in range(8)])
+
 
 if __name__ == "__main__":
     unittest.main()

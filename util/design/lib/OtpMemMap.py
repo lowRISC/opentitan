@@ -493,8 +493,7 @@ def _validate_mmap(config: Dict, generate_fresh_keys: bool) -> Dict:
     if offset > config["otp"]["size"]:
         raise RuntimeError(
             "OTP is not big enough to store all partitions. "
-            "Bytes available {}, bytes required {}", config["otp"]["size"],
-            offset)
+            f"Bytes available {config['otp']['size']}, bytes required {offset}")
 
     log.info("Total number of partitions: {}".format(len(
         config["partitions"])))
