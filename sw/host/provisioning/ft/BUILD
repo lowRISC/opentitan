@@ -15,7 +15,7 @@ package(default_visibility = ["//visibility:public"])
         name = "ft_{}".format(sku),
         srcs = ["src/main.rs"],
         data = [
-            "//sw/host/hsmtool",
+            "@opentitan_signing_infra//hsmtool",
         ],
         edition = "2024",
         deps = [

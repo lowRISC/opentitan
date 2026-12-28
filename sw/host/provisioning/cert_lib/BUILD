@@ -14,8 +14,8 @@ rust_library(
         "//sw/device/silicon_creator/manuf/keys/fake:dice_mldsa_ca.pem",
         "//sw/device/silicon_creator/manuf/keys/fake:ext_ca.pem",
         "//sw/device/silicon_creator/manuf/keys/fake:sk_mldsa.pkcs8.der",
-        "//sw/host/hsmtool",
         "@openssl",
+        "@opentitan_signing_infra//hsmtool",
     ],
     edition = "2024",
     deps = [

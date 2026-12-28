@@ -112,7 +112,6 @@ filegroup(
         ":fw_dependencies",
         "//hw/bitstream/universal:splice",
         "//sw/device/silicon_creator/manuf/keys:ca_data_all",
-        "//sw/host/hsmtool",
         "//sw/host/provisioning/cp",
         "//sw/host/provisioning/ft:ft_all",
         "//sw/host/provisioning/orchestrator/configs/skus:all",
@@ -120,6 +119,7 @@ filegroup(
         "//third_party/openocd:jtag_olimex_cfg",
         "//third_party/openocd:openocd_bin",
         "@openssl",
+        "@opentitan_signing_infra//hsmtool",
         "@sc_hsm",
     ],
 )

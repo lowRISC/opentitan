@@ -2,6 +2,13 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
+"""Test integration of HSMtool.
+
+This includes testing use of HSMtool with SoftHSM, and performing tests that sign with
+opentitantool and verify with hsmtool (and vice versa) for different schemes to ensure
+consistent implementations of cryptographic operations.
+"""
+
 package(default_visibility = ["//visibility:public"])
 
 sh_library(
@@ -24,10 +31,11 @@ sh_library(
         data = [
             "//signing/softhsm",
             "//signing/softhsm:conf",
-            "//sw/host/hsmtool",
+            "@opentitan_signing_infra//hsmtool",
             "@softhsm2//:gen_dir",
         ],
         env = {
+            "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
             "SOFTHSM2_CONF": "$(rootpath //signing/softhsm:conf)",
         },
         deps = [":test_lib"],
@@ -60,11 +68,12 @@ sh_test(
         "tqbf.txt",
         "//signing/softhsm",
         "//signing/softhsm:conf",
-        "//sw/host/hsmtool",
+        "@opentitan_signing_infra//hsmtool",
         "@softhsm2//:gen_dir",
     ],
     env = {
         "SOFTHSM2_CONF": "$(rootpath //signing/softhsm:conf)",
+        "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
         "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
     },
     deps = [":test_lib"],
@@ -80,10 +89,11 @@ sh_test(
         data = [
             "//signing/softhsm",
             "//signing/softhsm:conf",
-            "//sw/host/hsmtool",
+            "@opentitan_signing_infra//hsmtool",
             "@softhsm2//:gen_dir",
         ],
         env = {
+            "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
             "SOFTHSM2_CONF": "$(rootpath //signing/softhsm:conf)",
             "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
         },
@@ -104,11 +114,12 @@ sh_test(
     data = [
         "//signing/softhsm",
         "//signing/softhsm:conf",
-        "//sw/host/hsmtool",
         "//sw/host/opentitantool",
+        "@opentitan_signing_infra//hsmtool",
         "@softhsm2//:gen_dir",
     ],
     env = {
+        "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
         "SOFTHSM2_CONF": "$(rootpath //signing/softhsm:conf)",
         "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
         "HSMTOOL_SPX_MODULE": "pkcs11-ef",
@@ -128,10 +139,11 @@ sh_test(
     data = [
         "//signing/softhsm",
         "//signing/softhsm:conf",
-        "//sw/host/hsmtool",
+        "@opentitan_signing_infra//hsmtool",
         "@softhsm2//:gen_dir",
     ],
     env = {
+        "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
         "SOFTHSM2_CONF": "$(rootpath //signing/softhsm:conf)",
     },
     deps = [":test_lib"],
@@ -155,8 +167,8 @@ sh_test(
         "//signing/softhsm",
         "//signing/softhsm:conf",
         "//sw/device/silicon_creator/lib/ownership/keys/fake:ecdsa_keyset",
-        "//sw/host/hsmtool",
         "//sw/host/opentitantool",
+        "@opentitan_signing_infra//hsmtool",
         "@softhsm2//:gen_dir",
     ],
     env = {
@@ -169,6 +181,7 @@ sh_test(
                 --input=$(rootpath :tqbf_digest)
                 --output=tqbf.ecdsa_sig
         """,
+        "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
         "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
         "HSMTOOL_ARGS": """
             -t fake_keys -u user -p 123456
@@ -192,8 +205,8 @@ sh_test(
         "//signing/softhsm",
         "//signing/softhsm:conf",
         "//sw/device/silicon_creator/lib/ownership/keys/fake:app_prod_ecdsa_pub",
-        "//sw/host/hsmtool",
         "//sw/host/opentitantool",
+        "@opentitan_signing_infra//hsmtool",
         "@softhsm2//:gen_dir",
     ],
     env = {
@@ -206,6 +219,7 @@ sh_test(
                 --signature-file=tqbf.ecdsa_sig
                 sw/device/silicon_creator/lib/ownership/keys/fake/app_prod_ecdsa_p256.pub.der
         """,
+        "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
         "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
         # This hsmtool invocation computes the digest from the plain-text `tqbf.txt` input file.
         "HSMTOOL_ARGS": """
@@ -260,8 +274,8 @@ _SPX_TEST_CASES = {
             "//signing/softhsm",
             "//signing/softhsm:conf",
             "//sw/device/silicon_creator/lib/ownership/keys/fake:{}_keyset".format(algorithm),
-            "//sw/host/hsmtool",
             "//sw/host/opentitantool",
+            "@opentitan_signing_infra//hsmtool",
             "@softhsm2//:gen_dir",
         ],
         env = {
@@ -279,6 +293,7 @@ _SPX_TEST_CASES = {
                 domain = param["domain"],
                 rev_flag = param["rev_flag"],
             ),
+            "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
             "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
             "HSMTOOL_ARGS": """
                 -t fake_keys -u user -p 123456
@@ -311,8 +326,8 @@ _SPX_TEST_CASES = {
             "//signing/softhsm",
             "//signing/softhsm:conf",
             "//sw/device/silicon_creator/lib/ownership/keys/fake:app_prod_{}_pub".format(algorithm),
-            "//sw/host/hsmtool",
             "//sw/host/opentitantool",
+            "@opentitan_signing_infra//hsmtool",
             "@softhsm2//:gen_dir",
         ],
         env = {
@@ -330,6 +345,7 @@ _SPX_TEST_CASES = {
                 domain = param["domain"],
                 rev_flag = param["rev_flag"],
             ),
+            "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
             "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
             "HSMTOOL_ARGS": """
                 -t fake_keys -u user -p 123456
@@ -401,8 +417,8 @@ sh_test(
         "//signing/softhsm",
         "//signing/softhsm:conf",
         "//sw/device/silicon_creator/lib/ownership/keys/fake:ecdsa_keyset",
-        "//sw/host/hsmtool",
         "//sw/host/opentitantool",
+        "@opentitan_signing_infra//hsmtool",
         "@softhsm2//:gen_dir",
     ],
     env = {
@@ -415,6 +431,7 @@ sh_test(
                 --output=image.signed_bin
                 $(rootpath :image_bin)
         """,
+        "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
         "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
         "HSMTOOL_ARGS": """
             -t fake_keys -u user -p 123456
@@ -438,8 +455,8 @@ sh_test(
         "//signing/softhsm",
         "//signing/softhsm:conf",
         "//sw/device/silicon_creator/lib/ownership/keys/fake:app_prod_ecdsa_pub",
-        "//sw/host/hsmtool",
         "//sw/host/opentitantool",
+        "@opentitan_signing_infra//hsmtool",
         "@softhsm2//:gen_dir",
     ],
     env = {
@@ -456,6 +473,7 @@ sh_test(
             image manifest verify
                 image.signed_bin
         """,
+        "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
         "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
         "HSMTOOL_ARGS": """
             -t fake_keys -u user -p 123456
@@ -487,11 +505,12 @@ sh_test(
             "hash-slh-dsa-{}.pub.pem".format(parameter_set),
             "//signing/softhsm",
             "//signing/softhsm:conf",
-            "//sw/host/hsmtool",
             "@openssl",
+            "@opentitan_signing_infra//hsmtool",
             "@softhsm2//:gen_dir",
         ],
         env = {
+            "HSMTOOL": "$(rootpath @opentitan_signing_infra//hsmtool:hsmtool)",
             "OPENSSL": "$(rootpath @openssl)",
             "SOFTHSM2_CONF": "$(rootpath //signing/softhsm:conf)",
             "HSMTOOL_MODULE": "$(rootpath @softhsm2//:gen_dir)/lib/softhsm/libsofthsm2.so",
