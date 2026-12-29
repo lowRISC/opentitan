@@ -61,8 +61,9 @@ typedef struct rom_ctx {
   sigverify_otp_key_ctx_t sigverify_ctx;
   // A check value for the reset reason.
   uint32_t reset_reason_check;
-  // CFI counters for the ROM boot stages.
-  uint32_t *rom_counters;
+  // CFI counters for the ROM boot stages. Zero initialized with the rest of
+  // the context; each counter is set by `CFI_FUNC_COUNTER_INIT()` before use.
+  uint32_t rom_counters[CFI_COUNTERS_COUNT(ROM_CFI_FUNC_COUNTERS_TABLE)];
 } rom_ctx_t;
 
 /**

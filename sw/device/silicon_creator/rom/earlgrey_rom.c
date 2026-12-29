@@ -17,11 +17,8 @@
 #include "sw/device/silicon_creator/rom/lib/rom_state.h"
 #include "sw/device/silicon_creator/rom/lib/rom_try_boot.h"
 
-CFI_DEFINE_COUNTERS_TABLE(rom_counters, ROM_CFI_FUNC_COUNTERS_TABLE);
-
-// Place this in the .bss. to be zero initialized, rom_counters pointer set at
-// the top of rom_main() before first use — a non-null pointer initializer would
-// place this struct in .data.
+// Left uninitialized so that it lands in the .bss and is zero initialized,
+// which is what the CFI counters it embeds expect before their first use.
 static rom_ctx_t earlgrey_rom_ctx;
 
 /**
@@ -77,11 +74,12 @@ ROM_STATE_INIT_TABLE(rom_states, kRomStateCnt, ROM_STATES);
 
 static OT_WARN_UNUSED_RESULT rom_error_t rom_state_init(void *arg,
                                                         uint32_t *next_state) {
-  CFI_FUNC_COUNTER_INIT(rom_counters, kCfiRomMain);
+  CFI_FUNC_COUNTER_INIT(earlgrey_rom_ctx.rom_counters, kCfiRomMain);
 
-  CFI_FUNC_COUNTER_PREPCALL(rom_counters, kCfiRomMain, 1, kCfiRomInit);
+  CFI_FUNC_COUNTER_PREPCALL(earlgrey_rom_ctx.rom_counters, kCfiRomMain, 1,
+                            kCfiRomInit);
   HARDENED_RETURN_IF_ERROR(rom_init(&earlgrey_rom_ctx));
-  CFI_FUNC_COUNTER_INCREMENT(rom_counters, kCfiRomMain, 3);
+  CFI_FUNC_COUNTER_INCREMENT(earlgrey_rom_ctx.rom_counters, kCfiRomMain, 3);
 
   *next_state = kRomStateBootstrapCheck;
 
@@ -134,13 +132,13 @@ rom_state_bootstrap(void *arg, uint32_t *next_state) {
 static OT_WARN_UNUSED_RESULT rom_error_t
 rom_state_boot_rom_ext(void *arg, uint32_t *next_state) {
   // `rom_try_boot` will not return unless there is an error.
-  CFI_FUNC_COUNTER_PREPCALL(rom_counters, kCfiRomMain, 4, kCfiRomTryBoot);
+  CFI_FUNC_COUNTER_PREPCALL(earlgrey_rom_ctx.rom_counters, kCfiRomMain, 4,
+                            kCfiRomTryBoot);
   return rom_try_boot(&earlgrey_rom_ctx);
 }
 
 void rom_main(void) {
-  earlgrey_rom_ctx.rom_counters = rom_counters;
-  CFI_FUNC_COUNTER_INIT(rom_counters, kCfiRomMain);
+  CFI_FUNC_COUNTER_INIT(earlgrey_rom_ctx.rom_counters, kCfiRomMain);
   shutdown_finalize(rom_state_fsm_walk(rom_states, kRomStateCnt, kRomStateInit,
                                        rom_states_cfi));
 }
