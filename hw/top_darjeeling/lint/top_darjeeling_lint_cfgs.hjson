@@ -262,12 +262,6 @@
                   additional_fusesoc_argument: "--mapping=lowrisc:systems:top_darjeeling:0.1"
                   rel_path: "hw/ip/tlul/adapter_sram/lint/{tool}"
              },
-             {    name: sram2tlul
-                  fusesoc_core: lowrisc:tlul:sram2tlul
-                  import_cfgs: ["{proj_root}/hw/lint/tools/dvsim/common_lint_cfg.hjson"]
-                  additional_fusesoc_argument: "--mapping=lowrisc:systems:top_darjeeling:0.1"
-                  rel_path: "hw/ip/tlul/sram2tlul/lint/{tool}"
-             },
              {    name: chip_darjeeling_asic
                   fusesoc_core: lowrisc:systems:chip_darjeeling_asic
                   import_cfgs: ["{proj_root}/hw/lint/tools/dvsim/common_lint_cfg.hjson"]

@@ -226,9 +226,6 @@ if {$env(DUT_TOP) == "flash_ctrl"} {
   fvdisable -usage assert {*flash_ctrl.u_to_prog_fifo.rvalidHighWhenRspFifoFull}
 }
 
-# For sram2tlul, input tl_i.a_ready is constrained by below assertion
-fvassume {sram2tlul.validNotReady*}
-
 # Input scanmode_i should not be X
 fvassume -regexp {^\w*\.scanmodeKnown}
 # Notes on above regular expressions: ^ indicates the beginning of the string;

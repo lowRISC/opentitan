@@ -233,9 +233,6 @@ if {($env(DUT_TOP) == "pinmux_tb") || ($env(DUT_TOP) == "pinmux_chip_tb")} {
 # the assume only applies to module_name.tlul_assert_*, but not to
 # module_name.submodule.tlul_assert_*
 
-# For sram2tlul, input tl_i.a_ready is constrained by below asssertion
-assume -from_assert -remove_original {sram2tlul.validNotReady*}
-
 # Input scanmode_i should not be X
 assume -from_assert -remove_original -regexp {^\w*\.scanmodeKnown}
 
