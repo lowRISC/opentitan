@@ -30,14 +30,17 @@
  * immediate instructions in the generated assembly.
  *
  * Use the `CFI_DEFINE_COUNTERS()` macro to declare the constant values required
- * by the CFI framework, and `CFI_DEFINE_COUNTERS_TABLE()` to define the counter
- * table itself. The following example uses the table definition from the
- * previous step.
+ * by the CFI framework, and `CFI_COUNTERS_COUNT()` to size the counter table
+ * itself. The following example uses the table definition from the previous
+ * step.
  *
  * ```
  * CFI_DEFINE_COUNTERS(CFI_FUNC_COUNTERS_TABLE);
- * CFI_DEFINE_COUNTERS_TABLE(counters_table, CFI_FUNC_COUNTERS_TABLE);
+ * uint32_t counters_table[CFI_COUNTERS_COUNT(CFI_FUNC_COUNTERS_TABLE)];
  * ```
+ *
+ * The counter table must be zero initialized before its counters are
+ * initialized with `CFI_FUNC_COUNTER_INIT()`.
  *
  * Forward-edge checks:
  *
@@ -79,10 +82,9 @@
 #define CFI_FUNC_COUNTER_INIT_CONSTANTS_(name_, value_) name_##Val0 = value_,
 
 /**
- * Initializes all counter values to zero. Used inside
- * `CFI_DEFINE_COUNTERS_TABLE()`.
+ * Counts a single counter. Used inside `CFI_COUNTERS_COUNT()`.
  */
-#define CFI_FUNC_COUNTERS_TABLE_INIT_(name_, value_) 0,
+#define CFI_FUNC_COUNTER_COUNT_(name_, value_) +1
 
 /**
  * Defines counter indexes. Used inside `CFI_DEFINE_COUNTERS()`.
@@ -100,14 +102,13 @@
   enum { table_(CFI_FUNC_COUNTER_INDEXES_) }
 
 /**
- * Defines the counters table
+ * The number of counters enumerated by `table_`. Use it to size the counters
+ * table.
  *
- * @param table_name_ Name of the array variable used to store all the counters.
  * @param table_ Macro enumerating all the function identifiers and their
  * respective initial values.
  */
-#define CFI_DEFINE_COUNTERS_TABLE(table_name_, table_) \
-  uint32_t table_name_[] = {table_(CFI_FUNC_COUNTERS_TABLE_INIT_)}
+#define CFI_COUNTERS_COUNT(table_) (0 table_(CFI_FUNC_COUNTER_COUNT_))
 
 enum {
   // Counter increment constant used in counter initialization and increment
