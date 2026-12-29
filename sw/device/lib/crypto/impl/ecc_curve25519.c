@@ -472,6 +472,11 @@ static status_t ed25519_pct_verify(const otcrypto_blinded_key_t *private_key,
   HARDENED_TRY(otcrypto_ed25519_sign(private_key, &dummy_msg,
                                      kOtcryptoEddsaSignModeEddsa, &sig));
 
+#ifdef FIPS_DEMO_FAIL_PCT_ED25519
+  // Flip the LSB of scalar S (not compressed point R) so R stays on-curve and
+  // verify returns false (triggering the PCT lock) rather than BAD_ARGS (~50%).
+  sig_data[kCurve25519PointWords] ^= 1;
+#endif
   otcrypto_const_word32_buf_t sig_const =
       otcrypto_make_const_word32_buf(sig_data, kEd25519SigWords);
   hardened_bool_t result;

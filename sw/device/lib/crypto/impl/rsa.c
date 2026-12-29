@@ -933,8 +933,33 @@ static otcrypto_status_t rsa_pct_verify(
   otcrypto_hash_context_t ctx;
   HARDENED_TRY(otcrypto_hash_init(&ctx, kOtcryptoHashModeSha512));
   HARDENED_TRY(otcrypto_hash_update(&ctx, &msg));
+#ifdef FIPS_DEMO_FAIL_PCT_RSA
+  uint32_t digest_data[16];
+  otcrypto_hash_digest_t digest;
+  HARDENED_TRY(hash_context_final(&ctx, digest_data, &digest));
+  HARDENED_TRY(otcrypto_rsa_sign(&pct_private_key, digest,
+                                 kOtcryptoRsaPaddingPkcs, &sig));
+  // Fault one bit of the signature to induce a PCT mismatch without affecting
+  // KATs that also invoke otcrypto_rsa_hash_sign_verify_final.
+  sig_data[0] ^= 1;
+  otcrypto_const_word32_buf_t sig_check =
+      otcrypto_make_const_word32_buf(sig_data, sig_words);
+  hardened_bool_t verification_result = kHardenedBoolFalse;
+  HARDENED_TRY(otcrypto_rsa_verify(&pct_public_key, digest,
+                                   kOtcryptoRsaPaddingPkcs, &sig_check,
+                                   &verification_result));
+  if (launder32(verification_result) != kHardenedBoolTrue) {
+    crypto_state_t *state = NULL;
+    if (status_ok(read_state_pointer(&state)) && state != NULL) {
+      state->locked_state = kHardenedByteBoolTrue;
+    }
+    return OTCRYPTO_FATAL_ERR;
+  }
+  return OTCRYPTO_OK;
+#else
   return otcrypto_rsa_hash_sign_verify_final(
       &pct_private_key, &pct_public_key, &ctx, kOtcryptoRsaPaddingPkcs, &sig);
+#endif
 }
 #endif
 

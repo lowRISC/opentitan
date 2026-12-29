@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
+load(":fips_fault_inject.bzl", "FIPS_ALL_FAULTS")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -123,3 +124,22 @@ bool_flag(
     name = "disable_hardening_flag",
     build_setting_default = False,
 )
+
+# Opt-in fault injection selector for CMVP negative self-test demonstrations
+# (KAT, PCT, and entropy source health-test failures). Must remain "none" for
+# all production and release builds.
+string_flag(
+    name = "fips_fault_inject_flag",
+    build_setting_default = "none",
+    values = ["none"] + FIPS_ALL_FAULTS,
+)
+
+[
+    config_setting(
+        name = "fault_" + fault,
+        flag_values = {
+            ":fips_fault_inject_flag": fault,
+        },
+    )
+    for fault in FIPS_ALL_FAULTS
+]

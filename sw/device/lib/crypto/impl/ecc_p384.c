@@ -421,8 +421,31 @@ static otcrypto_status_t ecdsa_p384_pct_verify(
   otcrypto_hash_context_t ctx;
   HARDENED_TRY(otcrypto_hash_init(&ctx, kOtcryptoHashModeSha384));
   HARDENED_TRY(otcrypto_hash_update(&ctx, &msg));
+#ifdef FIPS_DEMO_FAIL_PCT_ECDSA_P384
+  uint32_t digest_data[12];
+  otcrypto_hash_digest_t digest;
+  HARDENED_TRY(hash_context_final(&ctx, digest_data, &digest));
+  HARDENED_TRY(otcrypto_ecdsa_p384_sign(private_key, digest, &sig));
+  // Fault one bit of the signature to induce a PCT mismatch without affecting
+  // KATs that also invoke otcrypto_ecdsa_p384_hash_sign_verify_final.
+  sig_data[0] ^= 1;
+  otcrypto_const_word32_buf_t sig_check =
+      otcrypto_make_const_word32_buf(sig_data, kEcdsaP384SigWords);
+  hardened_bool_t verification_result = kHardenedBoolFalse;
+  HARDENED_TRY(otcrypto_ecdsa_p384_verify(public_key, digest, &sig_check,
+                                          &verification_result));
+  if (launder32(verification_result) != kHardenedBoolTrue) {
+    crypto_state_t *state = NULL;
+    if (status_ok(read_state_pointer(&state)) && state != NULL) {
+      state->locked_state = kHardenedByteBoolTrue;
+    }
+    return OTCRYPTO_FATAL_ERR;
+  }
+  return OTCRYPTO_OK;
+#else
   return otcrypto_ecdsa_p384_hash_sign_verify_final(private_key, public_key,
                                                     &ctx, &sig);
+#endif
 }
 #endif
 
@@ -833,6 +856,9 @@ static otcrypto_status_t ecdh_p384_pct_verify(
   } else {
     HARDENED_TRY(otcrypto_ecc_p384_base_point_mult(private_key, &check_pk));
   }
+#ifdef FIPS_DEMO_FAIL_PCT_ECDH_P384
+  pk_buf[0] ^= 1;
+#endif
   hardened_bool_t result =
       hardened_memeq(public_key->key, check_pk.key, ARRAYSIZE(pk_buf));
   if (launder32(result) != kHardenedBoolTrue) {

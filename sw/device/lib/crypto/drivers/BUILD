@@ -222,6 +222,16 @@ dual_cc_library(
         host = ["mock_entropy.cc"],
     ),
     hdrs = ["entropy.h"],
+    local_defines = select({
+        "//sw/device/lib/crypto/configs:fault_entropy_repcnt": ["FIPS_DEMO_FAIL_ENTROPY_REPCNT"],
+        "//sw/device/lib/crypto/configs:fault_entropy_repcnts": ["FIPS_DEMO_FAIL_ENTROPY_REPCNTS"],
+        "//sw/device/lib/crypto/configs:fault_entropy_adaptp_hi": ["FIPS_DEMO_FAIL_ENTROPY_ADAPTP_HI"],
+        "//sw/device/lib/crypto/configs:fault_entropy_adaptp_lo": ["FIPS_DEMO_FAIL_ENTROPY_ADAPTP_LO"],
+        "//sw/device/lib/crypto/configs:fault_entropy_bucket": ["FIPS_DEMO_FAIL_ENTROPY_BUCKET"],
+        "//sw/device/lib/crypto/configs:fault_entropy_markov_hi": ["FIPS_DEMO_FAIL_ENTROPY_MARKOV_HI"],
+        "//sw/device/lib/crypto/configs:fault_entropy_markov_lo": ["FIPS_DEMO_FAIL_ENTROPY_MARKOV_LO"],
+        "//conditions:default": [],
+    }),
     deps = dual_inputs(
         device = [
             "//hw/ip/csrng/data:csrng_c_regs",
@@ -247,6 +257,11 @@ cc_library(
     name = "entropy_kat",
     srcs = ["entropy_kat.c"],
     hdrs = ["entropy_kat.h"],
+    local_defines = select({
+        "//sw/device/lib/crypto/configs:fault_kat_rng": ["FIPS_DEMO_FAIL_KAT_RNG"],
+        "//sw/device/lib/crypto/configs:fault_kat_entropy_sha3": ["FIPS_DEMO_FAIL_KAT_ENTROPY_SHA3"],
+        "//conditions:default": [],
+    }),
     deps = [
         ":entropy",
         "//hw/ip/csrng/data:csrng_c_regs",
