@@ -213,6 +213,17 @@ interface lc_ctrl_if #(
 
   `ASSERT(StrapEnHigh_A, strap_en_override_o |=> strap_en_override_o, clk, !rst_n)
 
+  // OTP only gets the vendor test control bits while lc_raw_test_rma_o is On.
+  `ASSERT(OtpVendorTestCtrlGated_A,
+          lc_raw_test_rma_o != On |-> otp_vendor_test_ctrl_o == '0,
+          clk, !rst_n)
+
+  // lc_raw_test_rma_o must be Off after any transition, escalation or error. lc_ctrl is then in a
+  // terminal state, where lc_hw_debug_clr_o is On.
+  `ASSERT(RawTestRmaOffInTerminalState_A,
+          lc_hw_debug_clr_o != Off |-> lc_raw_test_rma_o == Off,
+          clk, !rst_n)
+
   `ASSERT(NvmRmaSeedStable_A
         , ((nvm_rma_req_o == On) |=> $stable(nvm_rma_seed_o))
         , clk, !rst_n)
