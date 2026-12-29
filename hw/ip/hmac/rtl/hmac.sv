@@ -1128,6 +1128,11 @@ module hmac
   // Never allow saving or restoring the context when a sideload key is used.
   `ASSERT(SideloadNoContextSwitch_A, sideload_protect |-> !hash_stop && !hash_continue)
 
+  // An HMAC operation with a sideloaded key only completes after the outer hash.
+  `ASSERT(SideloadDoneOnlyAfterOuter_A,
+          reg_hash_done && sideload_use_key && prim_mubi_pkg::mubi4_test_true_strict(hmac_en)
+          |-> u_hmac.round_q == u_hmac.Outer && u_hmac.rnd_ctr_q == u_hmac.RndOuterDone)
+
   // The intermediate hash is never visible to SW while a sideloaded operation is in progress.
   `ASSERT(SideloadHidesIntermediateDigest_A, sideload_protect && cfg_block |-> hw2reg.digest == '0)
 
