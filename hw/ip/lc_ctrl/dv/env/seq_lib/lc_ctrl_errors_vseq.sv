@@ -399,6 +399,9 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
 
         cfg.set_test_phase(LcCtrlPostTransition);
 
+        // The scoreboard checks that this reads 0 after a transition
+        csr_rd(ral.otp_vendor_test_status, rdata);
+
         // Delay a few extra cycles if we are doing escalate injection
         if (err_inj.security_escalation_err) begin
           cfg.clk_rst_vif.wait_clks(security_escalation_err_inj_delay + 10);
