@@ -57,6 +57,11 @@ class spi_host_upper_range_clkdiv_vseq extends spi_host_speed_vseq;
     cfg.force_spi_fsm_vif.fast_mode = 0;
   endtask
 
+  // In fast mode, the counter is decremented by 16 at a time
+  protected virtual function longint unsigned clks_per_sck_cycle();
+    return 2 * (spi_config_regs.clkdiv / 16 + 1);
+  endfunction
+
   function void pre_randomize();
     super.pre_randomize();
     // Redefining the ranges to ensure 'num_cmd_bytes' gets randomised to a

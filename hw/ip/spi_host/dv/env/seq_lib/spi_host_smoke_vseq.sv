@@ -43,7 +43,7 @@ class spi_host_smoke_vseq extends spi_host_tx_rx_vseq;
         // Only calling rd_rx_fifo if there are reads on the bus
         // otherwise `rd_rx_fifo` will lock up
         if (num_rd > 0)
-          read_rx_fifo();
+          read_rx_fifo(.wait_txn_sent(1'b1));
       end
     join
   endtask : body

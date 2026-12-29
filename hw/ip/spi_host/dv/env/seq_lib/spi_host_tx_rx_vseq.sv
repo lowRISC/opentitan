@@ -19,10 +19,11 @@ class spi_host_tx_rx_vseq extends spi_host_base_vseq;
   semaphore spi_host_atomic = new(1);
 
   int unsigned num_wr, num_rd; // Keeps score of the reads/writes sent
-  bit          spi_host_txn_sent;
+  bit          spi_host_txn_sent; // Set when start_spi_host_trans has sent all its commands
 
   virtual task start_spi_host_trans(int num_transactions, bit wait_ready = 1'b1);
     spi_host_status_t status;
+    spi_host_txn_sent = 0;
     `uvm_info(`gfn, $sformatf("%m: start_spi_host_trans (num_transactions=%0d, bit wait_ready=%0d)",
                               num_transactions, wait_ready), UVM_DEBUG)
     program_spi_host_regs();
@@ -39,12 +40,15 @@ class spi_host_tx_rx_vseq extends spi_host_base_vseq;
       if (wait_ready)
         wait_ready_for_command();
     end
+    spi_host_txn_sent = 1;
   endtask
 
   // Read CSR.RXFIFO until spi_host is inactive and the fifo is empty.
+  // With wait_txn_sent, also keep reading until start_spi_host_trans has sent all its commands.
   // Wait until the TL-bus is inactive, then read status/intr_state for scb checking.
-  virtual task read_rx_fifo();
+  virtual task read_rx_fifo(bit wait_txn_sent = 1'b0);
     bit [7:0] read_q[$];
+    bit all_sent;
     spi_host_status_t status;
 
     // Wait until not-empty before entering the forever loop.
@@ -53,6 +57,7 @@ class spi_host_tx_rx_vseq extends spi_host_base_vseq;
       do begin
         // Add some delay here so other tb tasks can use the bus while we spin.
         #($urandom_range(500, 1000) * 1ns)
+        all_sent = spi_host_txn_sent || !wait_txn_sent;
         csr_rd(.ptr(ral.status), .value(status));
         // Read again if only 1 entry, in case we call 'access_data_fifo' at a time the Q is empty
         // To avoid deadlock and timeout
@@ -64,8 +69,10 @@ class spi_host_tx_rx_vseq extends spi_host_base_vseq;
           access_data_fifo(read_q, RxFifo);
         end
       end while (status.rx_qd > 0);
-      if (!status.active && status.rxempty && (status.rx_qd == 0)) begin
-        break;
+      if (all_sent && !status.active && status.rxempty && (status.rx_qd == 0)) begin
+        if (status.cmd_qd == 0) break;
+        // Commands can stay queued while SPIEN is low
+        csr_spinwait(.ptr(ral.status.cmdqd), .exp_data('0));
       end
     end : read_rxfifo_until_empty_and_inactive
 

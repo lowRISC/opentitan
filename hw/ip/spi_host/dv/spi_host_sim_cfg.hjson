@@ -64,6 +64,7 @@
     {
       name: spi_host_upper_range_clkdiv
       uvm_test_seq: spi_host_upper_range_clkdiv_vseq
+      run_opts: ["+test_timeout_ns=1_000_000_000"]
       reseed: 5
     }
     {
