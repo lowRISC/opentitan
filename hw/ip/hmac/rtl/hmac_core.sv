@@ -578,10 +578,10 @@ typedef enum logic [StateWidth-1:0] {
   end
 
   // raise reg_hash_stop_d flag at reg_hash_stop_i and keep it until sha_hash_done_i is asserted
-  // to indicate the hashing operation on current block has completed
-  assign reg_hash_stop_d = (abort_i == 1'b1)                                    ? 1'b0 :
-                           (reg_hash_stop_i == 1'b1)                            ? 1'b1 :
-                           (sha_hash_done_i == 1'b1 && reg_hash_stop_q == 1'b1) ? 1'b0 :
+  // to indicate the hashing operation on current block has completed, or a new operation starts
+  assign reg_hash_stop_d = (abort_i || reg_hash_start_i || reg_hash_continue_i) ? 1'b0 :
+                           reg_hash_stop_i                                      ? 1'b1 :
+                           (sha_hash_done_i && reg_hash_stop_q)                 ? 1'b0 :
                                                                                   reg_hash_stop_q;
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
