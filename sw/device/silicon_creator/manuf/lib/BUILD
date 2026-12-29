@@ -331,6 +331,7 @@ opentitan_test(
         "//hw/top:lc_ctrl_c_regs",
         "//hw/top:otp_ctrl_c_regs",
         "//hw/top:top_lib",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/base:status",
         "//sw/device/lib/dif:lc_ctrl",
         "//sw/device/lib/dif:otp_ctrl",

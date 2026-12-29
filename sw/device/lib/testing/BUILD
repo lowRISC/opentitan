@@ -189,6 +189,7 @@ cc_library(
     deps = [
         "//hw/top:rram_ctrl_c_regs",
         "//sw/device/lib/base:abs_mmio",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/base:mmio",
         "//sw/device/lib/dif:rram_ctrl",
         "//sw/device/lib/runtime:hart",
