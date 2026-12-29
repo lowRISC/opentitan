@@ -1,0 +1,20 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Negative test: non-contiguous strobe (0x55) must trap with ILLEGAL_INSN.
+{
+  "entrypoint": "keymgr_apply_last_strobe",
+  "input": {
+    "regs": {
+      "x21": "0x00000055",
+      "x15": "0x11223344",
+      "x16": "0x55667788"
+    }
+  },
+  "output": {
+    "regs": {
+      "ERR_BITS": "0x00000008"
+    }
+  }
+}

@@ -11,6 +11,7 @@
 #include "hw/top/dt/otbn.h"
 #include "sw/device/lib/base/mock_abs_mmio.h"
 #include "sw/device/lib/base/mock_crc32.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/silicon_creator/lib/base/mock_sec_mmio.h"
 #include "sw/device/silicon_creator/lib/drivers/mock_rnd.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
@@ -589,6 +590,52 @@ TEST_F(OtbnReadTest, Success) {
 
   EXPECT_EQ(sc_otbn_dmem_read(2, kSrcAddr, test_data.data()), kErrorOk);
   EXPECT_THAT(test_data, ElementsAre(0x12345678, 0xabcdef01));
+}
+
+class OtbnExpImemDigestTest : public OtbnTest {};
+
+TEST_F(OtbnExpImemDigestTest, SetAndLockSuccess) {
+  std::array<uint32_t, kScOtbnExpImemDigestNumWords> digest = {
+      0x01020304, 0x11121314, 0x21222324, 0x31323334, 0x41424344, 0x51525354,
+      0x61626364, 0x71727374, 0x81828384, 0x91929394, 0xa1a2a3a4, 0xb1b2b3b4,
+  };
+  constexpr size_t kImemWords = 1177;
+
+  EXPECT_ABS_READ32(base_ + OTBN_STATUS_REG_OFFSET, kScOtbnStatusIdle);
+  EXPECT_ABS_READ32(base_ + OTBN_STATUS_REG_OFFSET, kScOtbnStatusIdle);
+  for (size_t i = 0; i < digest.size(); ++i) {
+    EXPECT_SEC_WRITE32(
+        base_ + OTBN_EXP_IMEM_DIGEST_0_REG_OFFSET + i * sizeof(uint32_t),
+        digest[i]);
+  }
+  EXPECT_SEC_WRITE32(base_ + OTBN_EXP_IMEM_DIGEST_LEN_REG_OFFSET, kImemWords);
+  EXPECT_SEC_WRITE32(base_ + OTBN_EXP_IMEM_DIGEST_SKIP_REG_OFFSET,
+                     kMultiBitBool4False);
+
+  EXPECT_EQ(sc_otbn_exp_imem_digest_set(digest.data(), kImemWords), kErrorOk);
+
+  EXPECT_SEC_WRITE32(base_ + OTBN_EXP_IMEM_DIGEST_REGWEN_REG_OFFSET, 0);
+  sc_otbn_exp_imem_digest_lock();
+}
+
+TEST_F(OtbnExpImemDigestTest, SetInvalidArgs) {
+  std::array<uint32_t, kScOtbnExpImemDigestNumWords> digest = {0};
+
+  EXPECT_EQ(sc_otbn_exp_imem_digest_set(nullptr, 16), kErrorOtbnBadOffsetLen);
+  EXPECT_EQ(sc_otbn_exp_imem_digest_set(digest.data(), 0),
+            kErrorOtbnBadOffsetLen);
+  EXPECT_EQ(sc_otbn_exp_imem_digest_set(
+                digest.data(), (OTBN_IMEM_SIZE_BYTES / sizeof(uint32_t)) + 1),
+            kErrorOtbnBadOffsetLen);
+}
+
+TEST_F(OtbnExpImemDigestTest, SetWhenLocked) {
+  std::array<uint32_t, kScOtbnExpImemDigestNumWords> digest = {0};
+
+  EXPECT_ABS_READ32(base_ + OTBN_STATUS_REG_OFFSET, kScOtbnStatusLocked);
+
+  EXPECT_EQ(sc_otbn_exp_imem_digest_set(digest.data(), 16),
+            kErrorOtbnUnavailable);
 }
 }  // namespace
 }  // namespace otbn_unittest

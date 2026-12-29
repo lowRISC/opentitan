@@ -1,0 +1,26 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// RFC 5869 HKDF-SHA-384 test vector for keymgr_hkdf_sha384:
+//   248-byte KDFMaxWidth message (3-block SHA-384 salt pre-hash)
+//   salt = M (248 bytes), IKM = 48-byte masked key, info = "", L = 64 bytes
+{
+  "entrypoint": "main",
+  "input": {
+    "dmem": {
+      "keymgr_msg": "0xeeeeeeeeeeeeeeee908376695c4f4235281b0e01f4e7dacdc0b3a6998c7f7265584b3e3124170afdf0e3d6c9bcafa295887b6e6154473a2d201306f9ecdfd2c5b8ab9e9184776a5d504336291c0f02f5e8dbcec1b4a79a8d807366594c3f3225180bfef1e4d7cabdb0a396897c6f6255483b2e211407faede0d3c6b9ac9f9285786b5e5144372a1d1003f6e9dccfc2b5a89b8e8174675a4d403326190cfff2e5d8cbbeb1a4978a7d706356493c2f221508fbeee1d4c7baada09386796c5f5245382b1e1104f7eaddd0c3b6a99c8f8275685b4e4134271a0d00f3e6d9ccbfb2a5988b7e7164574a3d30231609fcefe2d5c8bbaea194877a6d605346392c1f1205",
+      "keymgr_msg_len": "0x000000f8",
+      "ikm_s0": "0xc8ab8e7154371afde0c3a6896c4f3215b49e8096b44e683604fed046648e88a6f4de2016742ec8f6e4be9066442ee806345e4056b48ee8b6447e1006e4cec8a6",
+      "ikm_s1": "0xc8ab8e7154371afde0c3a6896c4f3215f8dbbea184674a2d10f3d6b99c7f6245280beed1b4977a5d402306e9ccaf9275583b1e01e4c7aa8d70533619fcdfc2a5"
+    }
+  },
+  "output": {
+    "regs": {
+      "w2": "0x92440d5f57acdc1a1cc357edc746441bf6c05d91c76cc871a587e23cbce7e276",
+      "w3": "0x00000000000000000000000000000000ca8a058884f1f482b8c1af1945f66749",
+      "w4": "0x7c32e038b92679375275837783798b122067c7f27c8bf0e09db5e49e308fdf16",
+      "w5": "0xe65d9f62b8ba039aafe55134c479c0c14622072b213b17164499f6934ce9bd46"
+    }
+  }
+}

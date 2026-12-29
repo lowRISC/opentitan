@@ -505,6 +505,7 @@ cc_library(
         "//sw/device/lib/base:abs_mmio",
         "//sw/device/lib/base:bitfield",
         "//sw/device/lib/base:crc32",
+        "//sw/device/lib/base:multibits",
         "//sw/device/silicon_creator/lib:error",
         "//sw/device/silicon_creator/lib/base:sec_mmio",
         "//sw/device/silicon_creator/lib/drivers:rnd",
@@ -517,6 +518,7 @@ cc_test(
     deps = [
         ":otbn",
         "//sw/device/lib/base:crc32",
+        "//sw/device/lib/base:multibits",
         "//sw/device/silicon_creator/testing:rom_test",
         "@googletest//:gtest_main",
     ],

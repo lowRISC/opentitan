@@ -13,6 +13,34 @@ otbn_library(
     ],
 )
 
+otbn_library(
+    name = "keymgr_strobe",
+    srcs = [
+        "keymgr_strobe.s",
+    ],
+)
+
+otbn_library(
+    name = "keymgr_hkdf_core",
+    srcs = [
+        "keymgr_hkdf_core.s",
+    ],
+)
+
+otbn_binary(
+    name = "keymgr_hkdf",
+    srcs = [
+        "keymgr_hkdf.s",
+    ],
+    deps = [
+        ":keymgr",
+        ":keymgr_hkdf_core",
+        ":keymgr_strobe",
+        "//sw/otbn/crypto/sha2:hkdf_sha384_masked",
+        "//sw/otbn/crypto/sha2:sha384_masked",
+    ],
+)
+
 otbn_binary(
     name = "keymgr_test",
     srcs = [

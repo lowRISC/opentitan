@@ -29,6 +29,7 @@
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/kmac.h"
 #include "sw/device/silicon_creator/lib/drivers/lifecycle.h"
+#include "sw/device/silicon_creator/lib/drivers/otbn.h"
 #include "sw/device/silicon_creator/lib/drivers/otp.h"
 #include "sw/device/silicon_creator/lib/drivers/pinmux.h"
 #include "sw/device/silicon_creator/lib/drivers/pwrmgr.h"
@@ -127,6 +128,11 @@ static const sc_keymgr_dpe_policies_t kKeymgrDPEDefaultPolicy = {
     .parent = kScKeymgrDPESlotPolEraseParent,
     .keygen = kScKeymgrDPESlotPolAllowKeygen,
 };
+
+OTBN_DECLARE_APP_SYMBOLS(keymgr_hkdf);
+OTBN_DECLARE_APP_IMEM_DIGEST(keymgr_hkdf);
+
+static const sc_otbn_app_t kOtbnAppKeymgrHkdf = OTBN_APP_T_INIT(keymgr_hkdf);
 
 static inline bool rom_console_enabled(void) {
   return otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_BANNER_EN_OFFSET) !=
@@ -602,6 +608,66 @@ static hardened_bool_t rom_secret2_locked(void) {
 }
 
 /**
+ * Advances the sealing and attestation CreatorRootKeys using the OTBN HKDF
+ * application as the keymgr_dpe KDF engine.
+ *
+ * `keymgr_dpe` is started before OTBN for each advance so that
+ * `keymgr_sensitive_key` is already asserted when OTBN samples it on
+ * `CMD.EXECUTE`. Because sensitive-key execution automatically wipes OTBN's
+ * DMEM, the app is reloaded before the second advance.
+ * After both advances succeed, the OTBN boot-services application is reloaded
+ * for subsequent boot stages.
+ */
+OT_WARN_UNUSED_RESULT
+static rom_error_t rom_keymgr_dpe_advance_creator_otbn(
+    sc_keymgr_dpe_advance_data_t adv_data_sealing,
+    sc_keymgr_dpe_advance_data_t adv_data_attestation) {
+  if ((adv_data_sealing.policy.parent != kScKeymgrDPESlotPolEraseParent) ||
+      (adv_data_attestation.policy.parent != kScKeymgrDPESlotPolEraseParent)) {
+    return kErrorKeymgrInternal;
+  }
+
+  // Load the trusted keymgr_hkdf app into OTBN IMEM and DMEM.
+  HARDENED_RETURN_IF_ERROR(sc_otbn_load_app(kOtbnAppKeymgrHkdf));
+
+  // Advance the sealing key chain: start keymgr_dpe first so
+  // keymgr_sensitive_key is asserted before OTBN starts executing.
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_start(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_sealing));
+  HARDENED_RETURN_IF_ERROR(sc_otbn_execute_start());
+  SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExecute);
+  HARDENED_RETURN_IF_ERROR(sc_otbn_execute_finish());
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
+
+  // Load the UDS into the attestation source slot (does not invoke KDF).
+  HARDENED_RETURN_IF_ERROR(
+      sc_keymgr_dpe_load_uds(adv_data_attestation.sel_src_slot));
+
+  // Sensitive-key execution automatically wipes OTBN DMEM; reload keymgr_hkdf
+  // before the second advance.
+  HARDENED_RETURN_IF_ERROR(sc_otbn_load_app(kOtbnAppKeymgrHkdf));
+
+  // Advance the attestation key chain: start keymgr_dpe first, then OTBN.
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_start(
+      kScKeymgrDPEUseAdditionalHwBinding, adv_data_attestation));
+  HARDENED_RETURN_IF_ERROR(sc_otbn_execute_start());
+  SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExecute);
+  HARDENED_RETURN_IF_ERROR(sc_otbn_execute_finish());
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_wait_until_done());
+
+  // Verify both keys hold the expected metadata and boot stage CreatorInt (1).
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_check_metadata(
+      adv_data_sealing.sel_dst_slot, adv_data_sealing.version,
+      kScKeymgrDPEBootStageCreatorInt, &adv_data_sealing.policy));
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_check_metadata(
+      adv_data_attestation.sel_dst_slot, adv_data_attestation.version,
+      kScKeymgrDPEBootStageCreatorInt, &adv_data_attestation.policy));
+
+  // Restore the OTBN boot-services app expected by downstream boot stages.
+  return otbn_boot_app_load();
+}
+
+/**
  * Boots a ROM_EXT.
  *
  * Note: This function should not return under normal conditions. Any returns
@@ -644,6 +710,17 @@ static rom_error_t rom_boot(const manifest_t *manifest,
   // corresponding register.
   SEC_MMIO_WRITE_INCREMENT(kScKeymgrDPESecMmioKdfEngineSet);
   sc_keymgr_dpe_kdf_engine_set(rom_keymgr_dpe_fetch_kdf_engine());
+
+  // Configure and lock OTBN's golden IMEM SHA3-384 digest to the trusted
+  // keymgr_hkdf application so only this binary may execute when keymgr_dpe
+  // sideloads a sensitive key.
+  const size_t kKeymgrHkdfImemWords =
+      (size_t)(kOtbnAppKeymgrHkdf.imem_end - kOtbnAppKeymgrHkdf.imem_start);
+  HARDENED_RETURN_IF_ERROR(sc_otbn_exp_imem_digest_set(
+      OTBN_APP_IMEM_DIGEST_PTR(keymgr_hkdf), kKeymgrHkdfImemWords));
+  SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExpImemDigestSet);
+  sc_otbn_exp_imem_digest_lock();
+  SEC_MMIO_WRITE_INCREMENT(kScOtbnSecMmioExpImemDigestLock);
 
   // Without a locked SECRET2 partition the hardware does not release the
   // creator root key, which results in a fatal error if the keymgr dpe
@@ -731,17 +808,28 @@ static rom_error_t rom_boot(const manifest_t *manifest,
         .version = manifest->max_key_version,
     };
 
-    // Derive the attestation / sealing CreatorRootKey
+    // Derive the attestation / sealing CreatorRootKey using the selected KDF
+    // engine. Both paths verify that kKeymgrDPESealSlot / kKeymgrDPEAttestSlot
+    // hold keys with boot stage set to BootStageCreatorInt (1).
     SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
                                   kScKeymgrDPESecMmioMaxVerSet +
                                   kScKeymgrDPESecMmioSlotPolicy));
 
-    // TODO(#32503): Support HKDF on the OTBN as a KDF
-
-    // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold
-    // keys with boot stage set to BootStageCreatorInt (1).
-    HARDENED_RETURN_IF_ERROR(
-        sc_keymgr_dpe_advance_creator(adv_sealing_data, adv_attestation_data));
+    sc_keymgr_dpe_kdf_engine_t kdf_engine = rom_keymgr_dpe_fetch_kdf_engine();
+    switch (launder32(kdf_engine)) {
+      case kScKeymgrDPEKdfEngineKmac:
+        HARDENED_CHECK_EQ(kdf_engine, kScKeymgrDPEKdfEngineKmac);
+        HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_creator(
+            adv_sealing_data, adv_attestation_data));
+        break;
+      case kScKeymgrDPEKdfEngineOtbn:
+        HARDENED_CHECK_EQ(kdf_engine, kScKeymgrDPEKdfEngineOtbn);
+        HARDENED_RETURN_IF_ERROR(rom_keymgr_dpe_advance_creator_otbn(
+            adv_sealing_data, adv_attestation_data));
+        break;
+      default:
+        HARDENED_TRAP();
+    }
 
     // Lock the keymgr_dpe load root key (UDS) operation
     uint32_t keymgr_dpe_load_root_key_lock_en = otp_read32(
