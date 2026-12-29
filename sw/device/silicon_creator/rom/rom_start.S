@@ -283,7 +283,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   li   t6, HARDENED_BOOL_TRUE
   bne  t0, t6, .L_rma_spin_skip
 
-  COVERAGE_ASM_AUTOGEN_MARK(t6,13)
+  COVERAGE_ASM_MANUAL_MARK(t5,13)
   li   a1, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
   lw   t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_RMA_SPIN_EN_OFFSET(a1)
@@ -304,7 +304,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // |------------------+----------------+----------------+------------------|
   // | Configuration:   | Input          | Input          | Input            |
   // |                  | Pull-down      | Pull-down      | Pull-up          |
-  COVERAGE_ASM_AUTOGEN_MARK(t6,15)
+  COVERAGE_ASM_MANUAL_MARK(t5,15)
   li   a0, (TOP_EARLGREY_PINMUX_AON_BASE_ADDR + \
             PINMUX_MIO_PAD_ATTR_0_REG_OFFSET)
   li   t0, (1 << PINMUX_MIO_PAD_ATTR_0_PULL_EN_0_BIT) | \
@@ -328,12 +328,12 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   csrw mcycle, zero
   li   t0, PINMUX_PAD_ATTR_PROP_CYCLES
 .L_rma_strap_pu_spin_cycles_loop:
-  COVERAGE_ASM_AUTOGEN_MARK(t6,16)
+  COVERAGE_ASM_MANUAL_MARK(t5,16)
   csrr t1, mcycle
   bltu t1, t0, .L_rma_strap_pu_spin_cycles_loop
 
   // Read the strap GPIOs and check their value.
-  COVERAGE_ASM_AUTOGEN_MARK(t6,17)
+  COVERAGE_ASM_MANUAL_MARK(t5,17)
   li   a0, TOP_EARLGREY_GPIO_BASE_ADDR
   lw   t0, GPIO_DATA_IN_REG_OFFSET(a0)
   li   t5, SW_STRAP_MASK
@@ -451,7 +451,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   // Memory accesses will stall until initialization is complete.
   // Set `SRAM_KEY_RENEW_EN` OTP item to `HARDENED_BOOL_FALSE` to disable and
   // any other value to enable.
-  COVERAGE_ASM_BACKUP_COUNTERS(s10, s11)
+  COVERAGE_ASM_BACKUP_COUNTERS(s10, s11, a2, a3)
   li   a0, (TOP_EARLGREY_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
   lw   t2, OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_SRAM_READBACK_EN_OFFSET(a0)
@@ -459,7 +459,7 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   li   t1, HARDENED_BOOL_FALSE
   beq t0, t1, .L_sram_key_renew_skip
   COVERAGE_ASM_AUTOGEN_MARK(t6,28)
-  COVERAGE_ASM_BACKUP_COUNTERS(s10, s11)
+  COVERAGE_ASM_BACKUP_COUNTERS(s10, s11, a2, a3)
   li a0, TOP_EARLGREY_SRAM_CTRL_MAIN_REGS_BASE_ADDR
   li a1, (1 << SRAM_CTRL_CTRL_RENEW_SCR_KEY_BIT) | (1 << SRAM_CTRL_CTRL_INIT_BIT)
   sw a1, SRAM_CTRL_CTRL_REG_OFFSET(a0)

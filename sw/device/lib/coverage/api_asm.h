@@ -11,6 +11,7 @@
  * Initializes the coverage counter region in RAM to an "uncovered" state.
  *
  * The validity flag is set after initialization.
+ * This function may clobber any caller-saved register.
  *
  * This function is no-op in non-coverage builds.
  */
@@ -19,31 +20,49 @@
 /**
  * Initializes the transport runtime to send coverage report.
  *
+ * This function may clobber any caller-saved register.
  * This function is no-op in non-coverage builds.
  */
 #define COVERAGE_ASM_TRANSPORT_INIT() call coverage_transport_init;
 
 /**
+ * Packs 32 coverage counters into a register.
+ *
+ * Bit `i` is set iff counter `kOffset + i` is in range and zero (i.e. hit).
+ */
+#define COVERAGE_ASM_BACKUP_COUNTERS_WORD_(kReg, kOffset, kTemp0, kTemp1) \
+  li kReg, 0;                                                             \
+  la kTemp0, __llvm_prf_cnts_start + kOffset + 32;                        \
+  1 :;                                                                    \
+  addi kTemp0, kTemp0, -1;                                                \
+  slli kReg, kReg, 1;                                                     \
+  la kTemp1, __llvm_prf_cnts_end;                                         \
+  bgeu kTemp0, kTemp1, 2f;                                                \
+  lbu kTemp1, 0(kTemp0);                                                  \
+  seqz kTemp1, kTemp1;                                                    \
+  or kReg, kReg, kTemp1;                                                  \
+  2 :;                                                                    \
+  la kTemp1, __llvm_prf_cnts_start + kOffset;                             \
+  bne kTemp0, kTemp1, 1b;
+
+/**
  * Backup the first 64 coverage counters from RAM to registers.
  *
- * This function clobbers the a0 register.
  * This function is no-op in non-coverage builds.
  *
- * @param[out] kReg0 A temporary register to store the first 32 counters.
- * @param[out] kReg1 A temporary register to store the next 32 counters.
+ * @param[out] kReg0 A register to store the first 32 counters.
+ * @param[out] kReg1 A register to store the next 32 counters.
+ * @param kTemp0 A temporary register that will be clobbered.
+ * @param kTemp1 A temporary register that will be clobbered.
  */
-#define COVERAGE_ASM_BACKUP_COUNTERS(kReg0, kReg1) \
-  li a0, 0;                                        \
-  call coverage_backup_asm_counters;               \
-  mv kReg0, a0;                                    \
-  li a0, 32;                                       \
-  call coverage_backup_asm_counters;               \
-  mv kReg1, a0;
+#define COVERAGE_ASM_BACKUP_COUNTERS(kReg0, kReg1, kTemp0, kTemp1) \
+  COVERAGE_ASM_BACKUP_COUNTERS_WORD_(kReg0, 0, kTemp0, kTemp1)     \
+  COVERAGE_ASM_BACKUP_COUNTERS_WORD_(kReg1, 32, kTemp0, kTemp1)
 
 /**
  * Restore the first 64 coverage counters from registers to RAM.
  *
- * This function clobbers the a0 and a1 registers.
+ * This function may clobber any caller-saved register.
  * This function is no-op in non-coverage builds.
  *
  * @param kReg0 A temporary register that stores the first 32 counters.
@@ -60,6 +79,7 @@
  * If the coverage data is valid, it compresses the counter data and sends the
  * report.
  *
+ * This function may clobber any caller-saved register.
  * This function is no-op in non-coverage builds.
  */
 #define COVERAGE_ASM_REPORT() call coverage_report;
