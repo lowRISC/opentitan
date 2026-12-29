@@ -232,7 +232,11 @@ class kmac_sideload_invalid_vseq extends kmac_long_msg_and_output_vseq;
       end
 
       csr_spinwait(.ptr(ral.status.sha3_idle), .exp_data(1'b1), .backdoor(1));
-      csr_rd_check(.ptr(ral.status), .compare_value(ral.status.get_reset()));
+      // TODO: #32393 Add dedicated checks for entropy_ready/reseeding status transitions.
+      // These fields reflect runtime PRNG state and may differ from reset values.
+      csr_rd_check(.ptr(ral.status), .compare_value(ral.status.get_reset()),
+                   .compare_mask(~((32'h1 << KmacStatusEntropyReady) |
+                                   (32'h1 << KmacStatusEntropyReseeding))));
 
       // Disable the sideload key.
       cfg.clk_rst_vif.wait_clks($urandom_range(5, 10));
