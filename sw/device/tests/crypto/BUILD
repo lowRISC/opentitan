@@ -302,8 +302,16 @@ opentitan_test(
     name = "ecc_p256_dice_functest",
     srcs = ["ecc_p256_dice_functest.c"],
     exec_env = CRYPTOTEST_EXEC_ENVS,
+    fpga = fpga_params(
+        # Legacy ECDSA-P256 DICE test; default ROM_EXT now issues ML-DSA-87 DICE certs.
+        tags = ["manual"],
+    ),
+    silicon = silicon_params(
+        tags = ["manual"],
+    ),
     verilator = verilator_params(
         timeout = "eternal",
+        tags = ["manual"],
     ),
     deps = [
         "//sw/device/lib/crypto/drivers:entropy",
@@ -2006,7 +2014,6 @@ test_suite(
         ":ecc_ed25519_point_on_curve_check_functest",
         ":ecc_p256_arith_share_private_key_functest",
         ":ecc_p256_base_point_mult_functest",
-        ":ecc_p256_dice_functest",
         ":ecc_p256_key_import_export_functest",
         ":ecc_p256_point_on_curve_check_functest",
         ":ecc_p384_arith_share_private_key_functest",

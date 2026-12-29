@@ -1,0 +1,28 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Smoke test for `run_mldsa87` dispatch of `MLDSA87_MODE_KEYGEN_RND`, verifying
+// the updated `INSN_CNT` check completes with `ERR_BITS == 0`.
+{
+  "input": {
+    "dmem": {
+      // Mode (random keygen)
+      "mldsa87_mode": "0x000000000000000000000000000000000000000000000000000000005514edb7",
+      // Non-zero seed sentinel to ensure KEYGEN_RND overwrites `xi_share0`
+      // instead of falling into deterministic or sideload keygen.
+      "mldsa87_keygen_xi_share0": "0x1111111111111111111111111111111111111111111111111111111111111111",
+    }
+  },
+  "output": {
+    "dmem": {
+      // Expected `rho` under StandaloneSim's 2-element alternating `RND` feed
+      // (both reads land on matching parity, so the two shares overwrite the
+      // sentinel and XOR to 0^256).
+      "mldsa87_pk_rho": "0xb4b71dffb585a9148865a57f11973280e3d88ca1622e66dc85b83dc78cfc5fe4",
+    },
+    "regs": {
+      "ERR_BITS": "0x00000000",
+    }
+  }
+}

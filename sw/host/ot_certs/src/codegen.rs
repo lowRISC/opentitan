@@ -267,7 +267,7 @@ fn generate_test_case(
     // Generate constants holding the data.
     for (var_name, data) in unittest_data.values {
         match data {
-            SubstValue::ByteArray(bytes) => {
+            SubstValue::ByteArray(bytes) | SubstValue::TweakedByteArray(bytes) => {
                 writeln!(
                     source_unittest,
                     "static uint8_t g_{var_name}[] = {{ {} }};",
@@ -402,6 +402,14 @@ fn var_appears_in_sig(var_name: &str, sig: &Signature) -> bool {
                 return false;
             };
             r.refers_to(var_name) || s.refers_to(var_name)
+        }
+        Signature::Mldsa44 { value }
+        | Signature::Mldsa65 { value }
+        | Signature::Mldsa87 { value } => {
+            let Some(val) = value else {
+                return false;
+            };
+            val.refers_to(var_name)
         }
     }
 }

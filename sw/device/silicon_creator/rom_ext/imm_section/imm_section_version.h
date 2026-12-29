@@ -58,9 +58,14 @@ typedef struct imm_section_version {
    */
   uint32_t commit_hash;
   /**
+   * Byte offset from `_rom_ext_immutable_start` to the `.imm_otbn_desc`
+   * `mldsa87_otbn_desc_t` descriptor in `.rodata` (0 when absent).
+   */
+  uint32_t otbn_desc_offset;
+  /**
    * Reserved space for future update.
    */
-  uint8_t reserved[12];
+  uint8_t reserved[8];
 } imm_section_version_t;
 
 OT_ASSERT_MEMBER_OFFSET(imm_section_version_t, magic, 0);
@@ -68,6 +73,7 @@ OT_ASSERT_MEMBER_OFFSET(imm_section_version_t, major, 4);
 OT_ASSERT_MEMBER_OFFSET(imm_section_version_t, minor, 8);
 OT_ASSERT_MEMBER_OFFSET(imm_section_version_t, build_status, 12);
 OT_ASSERT_MEMBER_OFFSET(imm_section_version_t, commit_hash, 16);
+OT_ASSERT_MEMBER_OFFSET(imm_section_version_t, otbn_desc_offset, 20);
 OT_ASSERT_SIZE(imm_section_version_t, 32);
 
 #ifdef __cplusplus

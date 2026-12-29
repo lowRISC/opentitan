@@ -330,6 +330,7 @@ dual_cc_library(
             ":epmp_state",
             ":error",
             ":keymgr_dpe_binding",
+            "//sw/device/lib/base:hardened",
             "//sw/device/lib/base:macros",
             "//sw/device/silicon_creator/lib/drivers:lifecycle",
             "//sw/device/silicon_creator/lib/sigverify:ecdsa_p256_key",
@@ -604,6 +605,31 @@ dual_cc_library(
     ),
 )
 
+dual_cc_library(
+    name = "attestation_seed",
+    srcs = dual_inputs(
+        host = ["mock_attestation_seed.cc"],
+    ),
+    hdrs = dual_inputs(
+        host = ["mock_attestation_seed.h"],
+        shared = ["attestation_seed.h"],
+    ),
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = dual_inputs(
+        device = [":silicon_creator_hooks"],
+        host = [
+            "//sw/device/lib/base:global_mock",
+            "//sw/device/silicon_creator/testing:rom_test",
+            "@googletest//:gtest",
+        ],
+        shared = [
+            ":attestation",
+            ":error",
+            "//sw/device/lib/base:macros",
+        ],
+    ),
+)
+
 cc_library(
     name = "otbn_boot_services",
     srcs = ["otbn_boot_services.c"],
@@ -612,7 +638,7 @@ cc_library(
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":attestation",
-        ":silicon_creator_hooks",
+        ":attestation_seed",
         "//sw/device/lib/base:macros",
         "//sw/device/lib/base:memory",
         "//sw/device/silicon_creator/lib:dbg_print",

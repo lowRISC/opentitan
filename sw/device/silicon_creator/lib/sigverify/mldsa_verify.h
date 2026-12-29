@@ -1,0 +1,87 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_SIGVERIFY_MLDSA_VERIFY_H_
+#define OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_SIGVERIFY_MLDSA_VERIFY_H_
+
+#include <stdint.h>
+
+#include "sw/device/lib/base/macros.h"
+#include "sw/device/silicon_creator/lib/drivers/hmac.h"
+#include "sw/device/silicon_creator/lib/error.h"
+#include "sw/device/silicon_creator/lib/sigverify/mldsa87_key.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum {
+  /**
+   * Non-trivial keyslot 1 constant such that:
+   *   `kSigverifyMldsaSuccess ^ kSigverifySpxSuccess == kSigverifyFlashExec`
+   *   `kSigverifyMldsaSuccess ^ kSigverifySpxDisabledOtp ==
+   * kSigverifyFlashExec`
+   */
+  kSigverifyMldsaSuccess = 0x2f06b4e0,
+};
+
+/**
+ * Computes the 48-byte big-endian `SHA-384(pk)` key digest for OTP and
+ * ownership key pinning.
+ *
+ * @param key Pointer to ML-DSA-87 public key.
+ * @param[out] digest Output buffer receiving big-endian `SHA-384(pk)`.
+ */
+void sigverify_mldsa87_compute_key_digest(const sigverify_mldsa87_key_t *key,
+                                          hmac_sha384_digest_t *digest);
+
+/**
+ * Computes the key ID (first 32-bit word of big-endian `SHA-384(pk)`).
+ *
+ * @param key Pointer to ML-DSA-87 public key.
+ * @return Key ID of `key`.
+ */
+uint32_t sigverify_mldsa87_key_id_get(const sigverify_mldsa87_key_t *key);
+
+/**
+ * Verifies an ML-DSA-87 signature on OTBN (`run_mldsa87`) using two
+ * independent verification passes.
+ *
+ * Validates that the zero-padding byte at offset 4627 is 0x00 before loading
+ * OTBN. Each pass loads `run_mldsa87` (wiping OTBN IMEM and DMEM), writes all
+ * inputs, executes verification, and reads back the status word (twice) and
+ * `c_tilde_prime`. OTBN DMEM is wiped before returning when OTBN is idle (if
+ * OTBN entered `StatusLocked`, hardware already triggers an IMEM/DMEM secure
+ * wipe). Callers manage OTBN app residency explicitly after verification
+ * completes and must not access KMAC while OTBN executes.
+ *
+ * @param key Public key.
+ * @param sig Signature.
+ * @param mu Precomputed message representative `mu` (16 words).
+ * @param[in,out] flash_exec Flash execution token (`kSigverifyMldsaSuccess` is
+ *                           XORed in on valid signature; `UINT32_MAX`
+ *                           otherwise).
+ * @return Result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t sigverify_mldsa87_verify(const sigverify_mldsa87_key_t *key,
+                                     const sigverify_mldsa87_signature_t *sig,
+                                     const uint32_t *mu, uint32_t *flash_exec);
+
+/**
+ * Transforms `kSigverifyMldsaSuccess` (`0x2f06b4e0`) into `kErrorOk` (`0x739`).
+ *
+ * @param v A 32-bit flash_exec share value.
+ * @return `kErrorOk` if `v == kSigverifyMldsaSuccess`.
+ */
+OT_WARN_UNUSED_RESULT
+inline uint32_t sigverify_mldsa87_success_to_ok(uint32_t v) {
+  return (v << 22 ^ v << 19 ^ v << 3) >> 21;
+}
+
+#ifdef __cplusplus
+}  // extern "C"
+#endif
+
+#endif  // OPENTITAN_SW_DEVICE_SILICON_CREATOR_LIB_SIGVERIFY_MLDSA_VERIFY_H_

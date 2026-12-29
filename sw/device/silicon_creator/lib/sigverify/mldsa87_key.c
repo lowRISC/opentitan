@@ -4,8 +4,7 @@
 
 #include "sw/device/silicon_creator/lib/sigverify/mldsa87_key.h"
 
-const uint8_t kSigverifyMldsa87ImageContext[] = {
-    'O', 'T', '-', 'M', 'L', 'D', 'S', 'A', '-', 'I', 'M', 'A', 'G', 'E',
-};
-const size_t kSigverifyMldsa87ImageContextSize =
-    sizeof(kSigverifyMldsa87ImageContext);
+// Dummy placeholder byte for ISO C11 (no zero-length arrays); empty context is
+// selected by `kSigverifyMldsa87ImageContextSize = 0`.
+const uint8_t kSigverifyMldsa87ImageContext[] = {0};
+const size_t kSigverifyMldsa87ImageContextSize = 0;

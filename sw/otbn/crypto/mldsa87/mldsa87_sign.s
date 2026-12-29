@@ -68,43 +68,46 @@ mldsa87_sign:
   la x6, mldsa87_sign_rnd_share0
   la x7, mldsa87_sign_rnd_share1
 
-  /* Check if the abridged mode is selected and jump directly into the
-     rejection loop. */
+  /* Check if the abridged mode is selected and jump to its double-checked
+     entry guard before `_rej_loop`. */
   lw x8, 0(x5)
-  beq x2, x8, _rej_loop
-
-  /* Save the instruction count and set the expected number of instructions
-     for the random mode branch. */
-  csrrs x9, INSN_CNT, x0
-  addi x10, x0, 8
+  csrrs x9, INSN_CNT, x0             /* C      */
+  addi x10, x0, 0                    /* C + 1  */
+  beq x2, x8, _sign_abridged         /* C + 2  */
 
   /* Sample 32 bytes (two shares) of EDN1 randomness and store it to DMEM.
      Regardless of the selected mode (random or deterministic) this is always
      executed. */
-  bn.wsrr w0, RND
-  bn.sid x0, 0(x6)
-  bn.xor w31, w31, w31 /* dummy */
-  bn.wsrr w0, RND
-  bn.sid x0, 0(x7)
+  bn.wsrr w0, RND                    /* C + 3  */
+  bn.sid x0, 0(x6)                   /* C + 4  */
+  bn.xor w31, w31, w31 /* dummy */   /* C + 5  */
+  bn.wsrr w0, RND                    /* C + 6  */
+  bn.sid x0, 0(x7)                   /* C + 7  */
 
-  /* If the selected mode is random, jump to the computation of RHO_PRIME,
-     otherwise set the RND string to 0. */
-  beq x3, x8, _compute_rho_prime
-  bne x4, x8, _mldsa87_sign_fault /* sanity check */
+  /* Reload and verify the selected mode on each path before computing
+     RHO_PRIME. */
+  beq x3, x8, _sign_rnd              /* C + 8  */
+  bne x4, x8, _mldsa87_sign_fault    /* C + 9  */
+  lw x12, 0(x5)                      /* C + 10 */
+  bne x4, x12, _mldsa87_sign_fault   /* C + 11 */
 
   /* Set RND to 0 in DMEM. */
-  bn.xor w0, w0, w0
-  bn.sid x0, 0(x6)
-  bn.sid x0, 0(x7)
+  bn.xor w0, w0, w0                  /* C + 12 */
+  bn.sid x0, 0(x6)                   /* C + 13 */
+  bn.sid x0, 0(x7)                   /* C + 14 */
+  addi x10, x0, 17                   /* C + 15 */
+  jal x0, _compute_rho_prime         /* C + 16 */
 
-  /* Set the expected number of instructions for the deterministic branch. */
-  addi x10, x0, 13
+_sign_rnd:
+  lw x12, 0(x5)                      /* C + 9  */
+  bne x3, x12, _mldsa87_sign_fault   /* C + 10 */
+  addi x10, x0, 12                   /* C + 11 */
 
 _compute_rho_prime:
 
   /* Verify that the random or deterministic branch has run for the correct
      number of instructions. */
-  csrrs x2, INSN_CNT, x0
+  csrrs x2, INSN_CNT, x0             /* rnd: C + 12; det: C + 17 */
   sub x2, x2, x9
   bne x2, x10, _mldsa87_sign_fault
 
@@ -118,10 +121,29 @@ _compute_rho_prime:
   la x8, mldsa87_sign_var_rho_prime_share1
   jal x1, compute_rho_prime
 
-  /* Set KAPPA to 0. */
+  /* Verify `compute_rho_prime` squeezed all 64 bytes of both shares so a
+     skipped call cannot reuse aliased `mldsa87_pk_t1` bytes as nonce seed. */
+  la x2, mldsa87_sign_var_rho_prime_share0
+  addi x2, x2, 64
+  bne x7, x2, _mldsa87_sign_fault
+  la x3, mldsa87_sign_var_rho_prime_share1
+  addi x3, x3, 64
+  bne x8, x3, _mldsa87_sign_fault
+
+  /* Set KAPPA to 0. Fallthrough into `_sign_abridged` traps because `x2` holds
+     `mldsa87_sign_kappa`, not `MLDSA87_MODE_SIGN_ABRIDGED`. */
   bn.xor w0, w0, w0
   la x2, mldsa87_sign_kappa
   bn.sid x0, 0(x2)
+  jal x0, _rej_loop
+
+_sign_abridged:
+  lw x12, 0(x5)                      /* C + 3  */
+  bne x2, x12, _mldsa87_sign_fault   /* C + 4  */
+  addi x10, x0, 6                    /* C + 5  */
+  csrrs x2, INSN_CNT, x0             /* C + 6  */
+  sub x2, x2, x9
+  bne x2, x10, _mldsa87_sign_fault
 
 _rej_loop:
 

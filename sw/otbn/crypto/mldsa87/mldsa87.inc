@@ -10,10 +10,14 @@
 /*
  * Mode identifiers. The keygen and sign values must match the ones declared in
  * the cryptolib files `sw/device/lib/crypto/include/mldsa.h` and
- * `sw/device/lib/crypto/impl/mldsa/mldsa.c`.
+ * `sw/device/lib/crypto/impl/mldsa/mldsa.c`, and `MLDSA87_MODE_VERIFY` must
+ * match `kMldsa87ModeVerify` in
+ * `sw/device/silicon_creator/lib/sigverify/mldsa_verify_otbn_app.h`.
  */
 .equ MLDSA87_MODE_KEYGEN_RND, 0x5514edb7
 .equ MLDSA87_MODE_KEYGEN_DET, 0xfaacd725
+/* Silicon-creator sideload mode (HW 16, min HD 17 vs sibling modes). */
+.equ MLDSA87_MODE_KEYGEN_SIDELOAD, 0xe66603d3
 .equ MLDSA87_MODE_SIGN_ABRIDGED, 0x29d8e5c9
 .equ MLDSA87_MODE_SIGN_RND, 0x7138777c
 .equ MLDSA87_MODE_SIGN_DET, 0x8accea7f

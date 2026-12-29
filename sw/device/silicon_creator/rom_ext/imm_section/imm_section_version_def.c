@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include <stdint.h>
+
 #include "sw/device/silicon_creator/rom_ext/imm_section/imm_section_version.h"
 
 /*
@@ -21,6 +23,12 @@
 #define SCM_INDICATOR_modified '+'
 #define SCM_INDICATOR_clean ' '
 #define SCM_INDICATOR OT_CAT(SCM_INDICATOR_, BAZEL_BUILD_SCM_STATUS)
+
+/*
+ * Linker-provided offset of `.imm_otbn_desc` from `_rom_ext_immutable_start`
+ * (0 when `.imm_otbn_desc` is not linked).
+ */
+extern const char _imm_otbn_desc_offset[];
 
 /*
  * The version struct is stored at the end of imm_section.
@@ -47,4 +55,5 @@ const imm_section_version_t imm_section_version = {
     //   signatures.
     .build_status = SCM_INDICATOR_clean,
     .commit_hash = OT_CAT(0x0, BAZEL_BUILD_SCM_REVISION_SHORT),
+    .otbn_desc_offset = (uint32_t)(uintptr_t)_imm_otbn_desc_offset,
 };

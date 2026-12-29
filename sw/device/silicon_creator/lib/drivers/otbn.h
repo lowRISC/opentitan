@@ -324,6 +324,18 @@ OT_WARN_UNUSED_RESULT
 uint32_t sc_otbn_instruction_count_get(void);
 
 /**
+ * Read OTBN's error bits register.
+ *
+ * Hardware latches `OTBN_ERR_BITS` only when core execution finishes
+ * (`done_core`); memory wipes (`SEC_WIPE_DMEM` / `SEC_WIPE_IMEM`) and fatal
+ * idle-time locks do not update it.
+ *
+ * @return The raw value of `OTBN_ERR_BITS`.
+ */
+OT_WARN_UNUSED_RESULT
+uint32_t sc_otbn_err_bits_get(void);
+
+/**
  * Wipe IMEM securely.
  *
  * This function blocks until OTBN is idle.
