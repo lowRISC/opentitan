@@ -152,7 +152,7 @@ module tlul_socket_1n #(
   // if a host is not selected, or if requests are held off, blank the bus
   for (genvar i = 0 ; i < N ; i++) begin : gen_u_o
     logic dev_select;
-    assign dev_select = dev_select_t == NWD'(i) & ~hold_all_requests;
+    assign dev_select = dev_select_t == NWD'(unsigned'(i)) & ~hold_all_requests;
 
     assign tl_u_o[i].a_valid   = tl_t_o.a_valid & dev_select;
     assign tl_u_o[i].a_opcode  = tl_t_o.a_opcode;
@@ -178,7 +178,7 @@ module tlul_socket_1n #(
   logic hfifo_reqready;
   always_comb begin
     hfifo_reqready = tl_u_i[N].a_ready; // default to error
-    for (int idx = 0 ; idx < N ; idx++) begin
+    for (int unsigned idx = 0 ; idx < N ; idx++) begin
       //if (dev_select_outstanding == NWD'(idx)) hfifo_reqready = tl_u_i[idx].a_ready;
       if (dev_select_t == NWD'(idx)) hfifo_reqready = tl_u_i[idx].a_ready;
     end
@@ -190,7 +190,7 @@ module tlul_socket_1n #(
 
   always_comb begin
     tl_t_p = tl_u_i[N];
-    for (int idx = 0 ; idx < N ; idx++) begin
+    for (int unsigned idx = 0 ; idx < N ; idx++) begin
       if (dev_select_outstanding == NWD'(idx)) tl_t_p = tl_u_i[idx];
     end
   end
