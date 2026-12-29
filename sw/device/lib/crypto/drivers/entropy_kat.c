@@ -239,6 +239,9 @@ status_t entropy_csrng_kat(void) {
   abs_mmio_write32(kBaseCsrng + CSRNG_INT_STATE_READ_ENABLE_REGWEN_REG_OFFSET,
                    0);
 
+#ifdef FIPS_DEMO_FAIL_KAT_RNG
+  got[0] ^= 1;
+#endif
   if (!memcmp(got, kExpectedOutput, sizeof(kExpectedOutput))) {
     return OTCRYPTO_OK;
   }
@@ -444,6 +447,9 @@ status_t entropy_src_sha3_conditioning_kat(void) {
       0x751cc536, 0x337375f2, 0x85a1ac19, 0x1333abd4, 0xf745fe0f, 0xc5bbf151,
   };
 
+#ifdef FIPS_DEMO_FAIL_KAT_ENTROPY_SHA3
+  got[0] ^= 1;
+#endif
   if (memcmp(got, kExpectedDigest, sizeof(kExpectedDigest)) == 0) {
     abs_mmio_write32(kBaseEntropySrc + ENTROPY_SRC_MODULE_ENABLE_REG_OFFSET,
                      ENTROPY_SRC_MODULE_ENABLE_REG_RESVAL);

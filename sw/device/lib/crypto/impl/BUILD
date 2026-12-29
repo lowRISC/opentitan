@@ -17,6 +17,11 @@ load(
     "verilator_params",
 )
 load("//rules:cross_platform.bzl", "dual_cc_library", "dual_inputs")
+load(
+    "//sw/device/lib/crypto/configs:fips_fault_inject.bzl",
+    "FIPS_KAT_FAULTS",
+    "fips_fault_select",
+)
 
 cc_library(
     name = "tdes",
@@ -159,7 +164,7 @@ cc_library(
             "FIPS_MODE",
         ],
         "//conditions:default": [],
-    }),
+    }) + fips_fault_select(["pct_ed25519"]),
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":cmvp",
@@ -187,7 +192,10 @@ cc_library(
             "FIPS_MODE",
         ],
         "//conditions:default": [],
-    }),
+    }) + fips_fault_select([
+        "pct_ecdsa_p256",
+        "pct_ecdh_p256",
+    ]),
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":cmvp",
@@ -210,7 +218,10 @@ cc_library(
             "FIPS_MODE",
         ],
         "//conditions:default": [],
-    }),
+    }) + fips_fault_select([
+        "pct_ecdsa_p384",
+        "pct_ecdh_p384",
+    ]),
     target_compatible_with = [OPENTITAN_CPU],
     deps = [
         ":cmvp",
@@ -327,6 +338,7 @@ cc_library(
 cc_library(
     name = "kats",
     srcs = ["kats.c"],
+    local_defines = fips_fault_select(FIPS_KAT_FAULTS),
     deps = [
         ":aes",
         ":aes_gcm",
@@ -464,7 +476,7 @@ cc_library(
             "FIPS_MODE",
         ],
         "//conditions:default": [],
-    }),
+    }) + fips_fault_select(["pct_rsa"]),
     deps = [
         ":cmvp",
         ":config",

@@ -424,6 +424,9 @@ static status_t kat_sha256_hash(void) {
   uint32_t act_digest[256 / 32];
   HARDENED_TRY(sha2_message(kOtcryptoHashModeSha256, &msg_buf, act_digest));
 
+#ifdef FIPS_DEMO_FAIL_KAT_HASH_SHA256
+  act_digest[0] ^= 1;
+#endif
   if (memcmp(act_digest, sha256_ans, 256 / 8)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -444,6 +447,9 @@ static status_t kat_sha512_hash(void) {
   uint32_t act_digest[512 / 32];
   HARDENED_TRY(sha2_message(kOtcryptoHashModeSha512, &msg_buf, act_digest));
 
+#ifdef FIPS_DEMO_FAIL_KAT_HASH_SHA512
+  act_digest[0] ^= 1;
+#endif
   if (memcmp(act_digest, sha512_ans, 512 / 8)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -494,6 +500,9 @@ static status_t kat_sha256_hmac(void) {
 
   HARDENED_TRY(otcrypto_hmac(&blinded_key, &msg_buf, &tag_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_HMAC_SHA256
+  act_tag[0] ^= 1;
+#endif
   if (memcmp(act_tag, hmac_sha256_ans, 32)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -543,6 +552,9 @@ static status_t kat_sha512_hmac(void) {
 
   HARDENED_TRY(otcrypto_hmac(&blinded_key, &msg_buf, &tag_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_HMAC_SHA512
+  act_tag[0] ^= 1;
+#endif
   if (memcmp(act_tag, hmac_sha512_ans, 64)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -599,6 +611,9 @@ static status_t kat_p256_sign(void) {
   HARDENED_TRY(otcrypto_ecdsa_p256_sign_config_k(&private_key, &secret_scalar,
                                                  digest, &sig_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_P256_SIGN
+  sig[0] ^= 1;
+#endif
   if (memcmp(sig, p256_sig, 64)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -633,6 +648,9 @@ static status_t kat_p256_base_point_mul(void) {
 
   HARDENED_TRY(otcrypto_ecc_p256_base_point_mult(&private_key, &public_key));
 
+#ifdef FIPS_DEMO_FAIL_KAT_P256_BASE_POINT_MUL
+  pk_act[0] ^= 1;
+#endif
   if (memcmp(pk_act, p256_Q, 64)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -662,6 +680,9 @@ static status_t kat_p256_verify(void) {
   HARDENED_TRY(otcrypto_hash_update(&ctx, &msg_buf));
   HARDENED_TRY(otcrypto_ecdsa_p256_hash_verify_final(&public_key, &ctx,
                                                      &sig_buf, &result));
+#ifdef FIPS_DEMO_FAIL_KAT_P256_VERIFY
+  result = kHardenedBoolFalse;
+#endif
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -690,6 +711,9 @@ static status_t kat_p256_point_on_curve(void) {
   point.checksum = otcrypto_integrity_unblinded_checksum(&point);
 
   HARDENED_TRY(otcrypto_ecc_p256_point_on_curve(&point, &result));
+#ifdef FIPS_DEMO_FAIL_KAT_P256_POINT_ON_CURVE
+  result = kHardenedBoolFalse;
+#endif
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -758,6 +782,9 @@ static status_t kat_p384_sign(void) {
   HARDENED_TRY(otcrypto_ecdsa_p384_sign_config_k(&private_key, &secret_scalar,
                                                  digest, &sig_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_P384_SIGN
+  sig[0] ^= 1;
+#endif
   if (memcmp(sig, p384_sig, 96)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -795,6 +822,9 @@ static status_t kat_p384_base_point_mul(void) {
 
   HARDENED_TRY(otcrypto_ecc_p384_base_point_mult(&private_key, &public_key));
 
+#ifdef FIPS_DEMO_FAIL_KAT_P384_BASE_POINT_MUL
+  pk_act[0] ^= 1;
+#endif
   if (memcmp(pk_act, p384_Q, 96)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -824,6 +854,9 @@ static status_t kat_p384_verify(void) {
   HARDENED_TRY(otcrypto_hash_update(&ctx, &msg_buf));
   HARDENED_TRY(otcrypto_ecdsa_p384_hash_verify_final(&public_key, &ctx,
                                                      &sig_buf, &result));
+#ifdef FIPS_DEMO_FAIL_KAT_P384_VERIFY
+  result = kHardenedBoolFalse;
+#endif
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -852,6 +885,9 @@ static status_t kat_p384_point_on_curve(void) {
   point.checksum = otcrypto_integrity_unblinded_checksum(&point);
 
   HARDENED_TRY(otcrypto_ecc_p384_point_on_curve(&point, &result));
+#ifdef FIPS_DEMO_FAIL_KAT_P384_POINT_ON_CURVE
+  result = kHardenedBoolFalse;
+#endif
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -904,6 +940,9 @@ static status_t kat_rsa2048_verify(void) {
   HARDENED_TRY(otcrypto_rsa_hash_verify_final(
       &public_key, &ctx, kOtcryptoRsaPaddingPkcs, &sig_buf, &result));
 
+#ifdef FIPS_DEMO_FAIL_KAT_RSA2048_VERIFY
+  result = kHardenedBoolFalse;
+#endif
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -961,6 +1000,9 @@ static status_t kat_rsa4096_sign(void) {
   HARDENED_TRY(otcrypto_rsa_hash_sign_verify_final(
       &private_key, &public_key, &ctx, kOtcryptoRsaPaddingPkcs, &sig_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_RSA4096_SIGN
+  act_sig[0] ^= 1;
+#endif
   if (memcmp(act_sig, rsa4096_sig, 512)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -994,6 +1036,9 @@ static status_t kat_rsa4096_verify(void) {
   hardened_bool_t result = kHardenedBoolFalse;
   HARDENED_TRY(otcrypto_rsa_hash_verify_final(
       &public_key, &ctx, kOtcryptoRsaPaddingPkcs, &sig_buf, &result));
+#ifdef FIPS_DEMO_FAIL_KAT_RSA4096_VERIFY
+  result = kHardenedBoolFalse;
+#endif
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1040,6 +1085,9 @@ static status_t kat_aes_gcm_256_encrypt(void) {
                                         kOtcryptoAesGcmTagLen128, &ct_buf,
                                         &tag_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_AES_GCM_256_ENCRYPT
+  ct_act[0] ^= 1;
+#endif
   if (memcmp(ct_act, aes_gcm_256_ct, sizeof(aes_gcm_256_ct))) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1096,6 +1144,9 @@ static status_t kat_aes_gcm_256_decrypt(void) {
     return OTCRYPTO_FATAL_ERR;
   }
 
+#ifdef FIPS_DEMO_FAIL_KAT_AES_GCM_256_DECRYPT
+  pt_act[0] ^= 1;
+#endif
   if (memcmp(pt_act, aes_gcm_256_pt, sizeof(aes_gcm_256_pt))) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1138,6 +1189,9 @@ static status_t kat_aes_ecb_256_decrypt(void) {
                             kOtcryptoAesOperationDecrypt, &ct_buf,
                             kOtcryptoAesPaddingNull, &pt_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_AES_ECB_256_DECRYPT
+  pt_act[0] ^= 1;
+#endif
   if (memcmp(pt_act, aes_256_pt, 16)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1158,6 +1212,9 @@ static status_t kat_shake_256(void) {
   };
   HARDENED_TRY(otcrypto_shake256(&msg_buf, &digest_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_SHAKE_256
+  act_digest[0] ^= 1;
+#endif
   if (memcmp(act_digest, shake256_ans, 256 / 8)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1208,6 +1265,9 @@ static status_t kat_kmac_256(void) {
   HARDENED_TRY(
       otcrypto_kmac(&blinded_key, &msg_buf, &custom_buf, 64, &tag_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_KMAC_256
+  act_tag[0] ^= 1;
+#endif
   if (memcmp(act_tag, kmac_256_ans, 64)) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1285,6 +1345,9 @@ static status_t kat_ed25519_sign(void) {
   HARDENED_TRY(otcrypto_ed25519_sign(&private_key, &msg,
                                      kOtcryptoEddsaSignModeEddsa, &sig_buf));
 
+#ifdef FIPS_DEMO_FAIL_KAT_ED25519_SIGN
+  sig_act[0] ^= 1;
+#endif
   if (memcmp(sig_act, ed25519_sig, sizeof(ed25519_sig))) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1317,6 +1380,9 @@ static status_t kat_ed25519_verify(void) {
 
   HARDENED_TRY(otcrypto_ed25519_verify(
       &public_key, &msg, kOtcryptoEddsaSignModeEddsa, &sig_buf, &result));
+#ifdef FIPS_DEMO_FAIL_KAT_ED25519_VERIFY
+  result = kHardenedBoolFalse;
+#endif
   if (result != kHardenedBoolTrue) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1440,6 +1506,9 @@ static status_t kat_kdf_ctr_hmac(void) {
   uint32_t act_okm[12] = {0};
   HARDENED_TRY(keyblob_key_unmask(&okm, ARRAYSIZE(act_okm), act_okm));
 
+#ifdef FIPS_DEMO_FAIL_KAT_KDF_CTR_HMAC
+  act_okm[0] ^= 1;
+#endif
   if (memcmp(act_okm, kdf_ctr_hmac_ans, sizeof(kdf_ctr_hmac_ans))) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1505,6 +1574,9 @@ static status_t kat_kmac_kdf(void) {
   uint32_t act_okm[12] = {0};
   HARDENED_TRY(keyblob_key_unmask(&okm, ARRAYSIZE(act_okm), act_okm));
 
+#ifdef FIPS_DEMO_FAIL_KAT_KMAC_KDF
+  act_okm[0] ^= 1;
+#endif
   if (memcmp(act_okm, kmac_kdf_ans, sizeof(kmac_kdf_ans))) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1573,6 +1645,9 @@ static status_t kat_p256_ecdh(void) {
   uint32_t act_ss[16] = {0};
   HARDENED_TRY(keyblob_key_unmask(&shared_secret, ARRAYSIZE(act_ss), act_ss));
 
+#ifdef FIPS_DEMO_FAIL_KAT_P256_ECDH
+  act_ss[0] ^= 1;
+#endif
   if (memcmp(act_ss, ecdh_p256_z, sizeof(ecdh_p256_z))) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.
@@ -1625,6 +1700,9 @@ static status_t kat_p384_ecdh(void) {
   uint32_t act_ss[24] = {0};
   HARDENED_TRY(keyblob_key_unmask(&shared_secret, ARRAYSIZE(act_ss), act_ss));
 
+#ifdef FIPS_DEMO_FAIL_KAT_P384_ECDH
+  act_ss[0] ^= 1;
+#endif
   if (memcmp(act_ss, ecdh_p384_z, sizeof(ecdh_p384_z))) {
     // COVERAGE (HW ERR) KAT output mismatch only occurs on hardware fault or
     // FI.

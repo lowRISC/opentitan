@@ -342,13 +342,41 @@ static const entropy_complex_config_t
                     .threshold_scope = kMultiBitBool4True,
                     .fips_test_window_size = 512,
                     .alert_threshold = 4,
+#ifdef FIPS_DEMO_FAIL_ENTROPY_REPCNT
+                    .repcnt_threshold = 1,
+#else
                     .repcnt_threshold = 81,
+#endif
+#ifdef FIPS_DEMO_FAIL_ENTROPY_REPCNTS
+                    .repcnts_threshold = 1,
+#else
                     .repcnts_threshold = 21,
+#endif
+#ifdef FIPS_DEMO_FAIL_ENTROPY_ADAPTP_HI
+                    .adaptp_hi_threshold = 1,
+#else
                     .adaptp_hi_threshold = 1590,
+#endif
+#ifdef FIPS_DEMO_FAIL_ENTROPY_ADAPTP_LO
+                    .adaptp_lo_threshold = 2047,
+#else
                     .adaptp_lo_threshold = 2048 - 1590,  // 458
+#endif
+#ifdef FIPS_DEMO_FAIL_ENTROPY_BUCKET
+                    .bucket_threshold = 1,
+#else
                     .bucket_threshold = 200,
+#endif
+#ifdef FIPS_DEMO_FAIL_ENTROPY_MARKOV_HI
+                    .markov_hi_threshold = 1,
+#else
                     .markov_hi_threshold = 823,
+#endif
+#ifdef FIPS_DEMO_FAIL_ENTROPY_MARKOV_LO
+                    .markov_lo_threshold = 1023,
+#else
                     .markov_lo_threshold = 1024 - 823,  // 201
+#endif
                     .extht_hi_threshold = 0xffff,
                     .extht_lo_threshold = 0x0,
                 },
