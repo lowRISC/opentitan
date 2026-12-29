@@ -136,7 +136,6 @@ module hmac
   logic        hash_done_event;
   logic        reg_hash_process;
   logic        sha_hash_process;
-  logic        digest_on_blk;
 
   logic        reg_hash_done;
   logic        sha_hash_done;
@@ -164,9 +163,7 @@ module hmac
   logic hmac_core_idle;
   logic hmac_core_err;
   logic sha_core_idle;
-  logic hash_running;
   logic idle;
-  logic fsm_err;
   logic fatal_err;
   prim_mubi_pkg::mubi4_t fatal_err_d, fatal_err_q;
 
@@ -178,87 +175,18 @@ module hmac
   assign hw2reg.status.fifo_depth.d = fifo_depth;
   assign hw2reg.status.hmac_idle.d  = idle;
 
-  // Encoding generated at commit 1640db307c using Python 3.10.19 with:
-  // $ ./util/design/sparse-fsm-encode.py --language=sv \
-  //     --seed 2 --distance 3 --states 4 --bits 5
-  //
-  // Hamming distance histogram:
-  //
-  //  0: --
-  //  1: --
-  //  2: --
-  //  3: |||||||||||||||||||| (66.67%)
-  //  4: |||||||||| (33.33%)
-  //  5: --
-  //
-  // Minimum Hamming distance: 3
-  // Maximum Hamming distance: 4
-  // Minimum Hamming weight: 1
-  // Maximum Hamming weight: 4
-  //
-  localparam int StateWidth = 5;
-  typedef enum logic [StateWidth-1:0] {
-    DoneAwaitCmd             = 5'b11011,
-    DoneAwaitHashDone        = 5'b00001,
-    DoneAwaitMessageComplete = 5'b00110,
-    DoneAwaitHashComplete    = 5'b11100
-  } done_state_e;
+  // Signal done when the hash completes after a process or stop command. An aborted operation
+  // never completes.
+  logic done_pending_d, done_pending_q;
 
-  done_state_e done_state_d, done_state_q;
+  assign hash_done_event = done_pending_q & reg_hash_done & ~abort;
+  assign done_pending_d  = abort || hash_done_event      ? 1'b0 :
+                           sha_hash_process || hash_stop ? 1'b1 : done_pending_q;
 
-  always_comb begin : p_fsm
-    done_state_d    = done_state_q;
-    hash_done_event = 1'b0;
-    fsm_err         = 1'b0;
-
-    unique case (done_state_q)
-      DoneAwaitCmd: begin
-        if (sha_hash_process) begin
-          // SHA has been told to process the message, so signal *done* when the hash is done.
-          done_state_d = DoneAwaitHashDone;
-        end else if (hash_stop) begin
-          // SHA has been told to stop, so first wait for the current message block to be complete.
-          done_state_d = DoneAwaitMessageComplete;
-        end
-      end
-
-      DoneAwaitHashDone: begin
-        if (reg_hash_done) begin
-          hash_done_event = 1'b1;
-          done_state_d = DoneAwaitCmd;
-        end
-      end
-
-      DoneAwaitMessageComplete: begin
-        if (digest_on_blk) begin
-          // Once the digest is being computed for the complete message block, wait for the hash to
-          // complete.
-          done_state_d = DoneAwaitHashComplete;
-        end
-      end
-
-      DoneAwaitHashComplete: begin
-        if (!hash_running) begin
-          hash_done_event = 1'b1;
-          done_state_d = DoneAwaitCmd;
-        end
-      end
-
-      default: begin
-        done_state_d = DoneAwaitCmd;
-        fsm_err = 1'b1;
-      end
-    endcase
-
-    // An aborted operation never completes.
-    if (abort) begin
-      done_state_d    = DoneAwaitCmd;
-      hash_done_event = 1'b0;
-    end
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) done_pending_q <= 1'b0;
+    else         done_pending_q <= done_pending_d;
   end
-
-  // SEC_CM: FSM.SPARSE
-  `PRIM_FLOP_SPARSE_FSM(u_state_regs, done_state_d, done_state_q, done_state_e, DoneAwaitCmd)
 
   // SEC_CM: KEY.SEC_WIPE
   assign wipe_secret = reg2hw.wipe_secret.qe;
@@ -937,8 +865,8 @@ module hmac
     .digest_i             (digest_sw),
     .digest_we_i          (digest_sw_we),
     .digest_o             (digest),
-    .hash_running_o       (hash_running),
-    .digest_on_blk_o      (digest_on_blk),
+    .hash_running_o       (),
+    .digest_on_blk_o      (),
     .hash_done_o          (sha_hash_done),
     .idle_o               (sha_core_idle)
   );
@@ -981,7 +909,7 @@ module hmac
 
   // SEC_CM: FSM.LOCAL_ESC
   // Latch fatal faults detected inside HMAC.
-  assign fatal_err_d = (hmac_core_err | fsm_err | sha_en_err | sideload_err) ?
+  assign fatal_err_d = (hmac_core_err | sha_en_err | sideload_err) ?
                        prim_mubi_pkg::MuBi4True : fatal_err_q;
 
   prim_flop #(
@@ -1183,7 +1111,7 @@ module hmac
   `ASSERT(SideloadKeyInvalidAborts_A, sideload_key_invalid |-> !sha_en_engine)
 
   // An abort returns the done tracking to its initial state.
-  `ASSERT(AbortResetsDoneState_A, abort |=> done_state_q == DoneAwaitCmd)
+  `ASSERT(AbortResetsDoneState_A, abort |=> !done_pending_q)
 
   // The end of the message is only signaled while an operation is in progress, i.e., the packer
   // flush caused by an abort is never forwarded as hash_process.
@@ -1221,6 +1149,5 @@ module hmac
   `ASSERT_PRIM_REG_WE_ONEHOT_ERROR_TRIGGER_ALERT(RegWeOnehotCheck_A, u_reg, alert_tx_o[0])
 
   // FSM assertions.
-  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(HmacFsmCheck_A, u_state_regs, alert_tx_o[0])
   `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(HmacCoreFsmCheck_A, u_hmac.u_state_regs, alert_tx_o[0])
 endmodule

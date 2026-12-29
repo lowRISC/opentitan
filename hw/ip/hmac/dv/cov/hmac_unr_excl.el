@@ -246,12 +246,6 @@ ANNOTATION: "VC_COV_UNR"
 Branch 17 "72303213" "(!rst_ni)" (3) "(!rst_ni) 0,0,0"
 ANNOTATION: "VC_COV_UNR"
 Branch 19 "3063077316" "st_q" (17) "st_q default,-,-,-,-,-,-,-,-,-,-"
-CHECKSUM: "3270029850 3137485356"
-INSTANCE: tb.dut
-ANNOTATION: "VC_COV_UNR"
-Branch 4 "2459060006" "done_state_q" (8) "done_state_q DoneAwaitHashComplete ,-,-,-,-,0"
-ANNOTATION: "VC_COV_UNR"
-Branch 4 "2459060006" "done_state_q" (9) "done_state_q default,-,-,-,-,-"
 CHECKSUM: "3958139280 1127021223"
 INSTANCE: tb.dut.u_tlul_adapter.gen_no_sec_u_sramreqfifo.u_sramreqfifo
 ANNOTATION: "VC_COV_UNR"
