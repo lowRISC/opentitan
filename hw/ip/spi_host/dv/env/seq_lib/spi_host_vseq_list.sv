@@ -12,6 +12,7 @@
 `include "spi_host_sw_reset_vseq.sv"
 `include "spi_host_overflow_underflow_vseq.sv"
 `include "spi_host_error_cmd_vseq.sv"
+`include "spi_host_error_halt_vseq.sv"
 `include "spi_host_status_stall_vseq.sv"
 `include "spi_host_idlecsbactive_vseq.sv"
 `include "spi_host_stress_all_vseq.sv"

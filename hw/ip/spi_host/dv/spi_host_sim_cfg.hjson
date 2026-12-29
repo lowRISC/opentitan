@@ -86,6 +86,11 @@
       run_opts: ["+en_scb=0"]
     }
     {
+      name: spi_host_error_halt
+      uvm_test_seq: spi_host_error_halt_vseq
+      run_opts: ["+en_scb=0"]
+    }
+    {
       name: spi_host_event
       uvm_test_seq: spi_host_event_vseq
       run_opts: ["+en_scb=0", "+test_timeout_ns=1_000_000_000"]
