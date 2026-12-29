@@ -24,7 +24,7 @@ The other TLUL modules as follows are verified in the blocks that instantiate th
 * tlul_adapter_*
 * tlul_*intg* / tlul_*integ*
 * tlul_err*
-* tlul_sram_byte, sram2tlul
+* tlul_sram_byte
 
 ## Testbench architecture
 XBAR testbench has been constructed based on the `hw/dv/sv/dv_lib`

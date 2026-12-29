@@ -21,7 +21,6 @@ declare -a blocks=(
   "tlul_adapter_sram"
   "tlul_socket_1n"
   "tlul_socket_m1"
-  "sram2tlul"
   "top_earlgrey"
 )
 
