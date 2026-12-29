@@ -268,13 +268,13 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   li   a0, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
   lw   t0, OTP_CTRL_PARAM_CREATOR_SW_CFG_RMA_SPIN_EN_OFFSET(a0)
-  li   t6, HARDENED_BOOL_TRUE
-  bne  t0, t6, .L_rma_spin_skip
+  li   t3, HARDENED_BOOL_TRUE
+  bne  t0, t3, .L_rma_spin_skip
 
   li   a1, (TOP_OTP_CTRL_CORE_BASE_ADDR + \
             OTP_CTRL_SW_CFG_WINDOW_REG_OFFSET)
   lw   t1, OTP_CTRL_PARAM_CREATOR_SW_CFG_RMA_SPIN_EN_OFFSET(a1)
-  beq  t1, t6, .L_rma_spin_check_straps
+  beq  t1, t3, .L_rma_spin_check_straps
   unimp
   unimp
   unimp
@@ -323,15 +323,15 @@ LABEL_FOR_TEST(kRomStartWatchdogEnabled)
   and  t0, t0, t5
   li   t4, (HARDENED_BOOL_TRUE ^ SW_STRAP_RMA_ENTRY)
   xor  t0, t0, t4
-  bne  t0, t6, .L_rma_spin_skip
+  bne  t0, t3, .L_rma_spin_skip
 
   // Double-check the GPIO strap value.
-  li   t6, HARDENED_BOOL_TRUE
+  li   t3, HARDENED_BOOL_TRUE
   li   a1, TOP_GPIO1_BASE_ADDR
   lw   t1, GPIO_DATA_IN_REG_OFFSET(a1)
   and  t1, t1, t5
   xor  t1, t1, t4
-  beq  t1, t6, .L_rma_spin_init
+  beq  t1, t3, .L_rma_spin_init
   unimp
   unimp
   unimp
