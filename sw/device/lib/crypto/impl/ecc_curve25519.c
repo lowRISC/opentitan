@@ -448,6 +448,14 @@ static status_t curve25519_csrng_keyblob_generate(
 }
 
 #ifdef FIPS_MODE
+static status_t ed25519_pct_lock(void) {
+  crypto_state_t *state = NULL;
+  if (status_ok(read_state_pointer(&state)) && state != NULL) {
+    state->locked_state = kHardenedByteBoolTrue;
+  }
+  return OTCRYPTO_FATAL_ERR;
+}
+
 /**
  * Perform FIPS Pairwise Consistency Test (PCT) for Ed25519 via sign & verify.
  *
@@ -469,26 +477,31 @@ static status_t ed25519_pct_verify(const otcrypto_blinded_key_t *private_key,
   otcrypto_word32_buf_t sig =
       otcrypto_make_word32_buf(sig_data, kEd25519SigWords);
 
-  HARDENED_TRY(otcrypto_ed25519_sign(private_key, &dummy_msg,
-                                     kOtcryptoEddsaSignModeEddsa, &sig));
+  status_t sign_status = otcrypto_ed25519_sign(
+      private_key, &dummy_msg, kOtcryptoEddsaSignModeEddsa, &sig);
+  if (launder32((uint32_t)sign_status.value) != kHardenedBoolTrue) {
+    // COVERAGE (FI CM) Pairwise consistency check only fails under fault
+    // injection.
+    return ed25519_pct_lock();
+  }
+  HARDENED_CHECK_EQ(sign_status.value, kHardenedBoolTrue);
 
   otcrypto_const_word32_buf_t sig_const =
       otcrypto_make_const_word32_buf(sig_data, kEd25519SigWords);
-  hardened_bool_t result;
-  HARDENED_TRY(otcrypto_ed25519_verify(public_key, &dummy_msg,
-                                       kOtcryptoEddsaSignModeEddsa, &sig_const,
-                                       &result));
+  hardened_bool_t result = kHardenedBoolFalse;
+  status_t verify_status = otcrypto_ed25519_verify(
+      public_key, &dummy_msg, kOtcryptoEddsaSignModeEddsa, &sig_const, &result);
 
-  if (launder32(result) != kHardenedBoolTrue) {
+  // Lock on any non-OK status (e.g. OTCRYPTO_BAD_ARGS when a faulted A or R
+  // fails point decoding, or S >= L), not only a false verification result.
+  if (launder32((uint32_t)verify_status.value) != kHardenedBoolTrue ||
+      launder32(result) != kHardenedBoolTrue) {
     // COVERAGE (FI CM) Pairwise consistency check only fails under fault
     // injection.
-    crypto_state_t *state = NULL;
-    if (status_ok(read_state_pointer(&state)) && state != NULL) {
-      state->locked_state = kHardenedByteBoolTrue;
-    }
-    return OTCRYPTO_FATAL_ERR;
+    return ed25519_pct_lock();
   }
 
+  HARDENED_CHECK_EQ(verify_status.value, kHardenedBoolTrue);
   HARDENED_CHECK_EQ(result, kHardenedBoolTrue);
   return OTCRYPTO_OK;
 }
