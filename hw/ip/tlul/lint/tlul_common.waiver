@@ -4,13 +4,13 @@
 #
 # waiver file for common TLUL elements
 
-# TLUL Error
-waive -rules {HIER_NET_NOT_READ HIER_BRANCH_NOT_READ INPUT_NOT_READ NOT_READ PARAM_NOT_USED} -location {tlul_err.sv} \
-      -comment "All error checkings are comb logic and only portion of signals are used"
-waive -rules {ASSIGN_SIGN} -location {tlul_err.sv} -regexp {Unsigned target 'mask'} \
-      -comment "Waive for readability"
-waive -rules {HIER_NET_NOT_READ} -regexp {Connected net 'tl_i.a_(address|param|user).*in module 'tlul_err'} \
-      -comment "unused signal is back-propagated to the instance"
+# TL-UL error
+waive -rules {HIER_BRANCH_NOT_READ INPUT_NOT_READ} -location {tlul_err.sv} -regexp {'(clk_i|rst_ni)' is not read from in module 'tlul_err'} \
+      -comment "These 2 signals are only used by assertions."
+waive -rules {HIER_BRANCH_NOT_READ HIER_NET_NOT_READ INPUT_NOT_READ} -regexp {'tl_i.a_(address|data|param|source|user).* is not read from in module 'tlul_err'} \
+      -comment "Only a limited set of TL-UL input signals are actually involved in the error checking."
+waive -rules {HIER_BRANCH_NOT_READ INPUT_NOT_READ} -regexp {'tl_i.d_ready' is not read from in module 'tlul_err'} \
+      -comment "The d_ready signal is not involved in the error checking."
 
 # TL-UL fifo
 waive -rules {HIER_BRANCH_NOT_READ} -location {tlul_fifo_sync.sv} -regexp {Connected net '(clk_i|rst_ni)' at prim_fifo_sync.sv:.* is not read from in module 'prim_fifo_sync'} \

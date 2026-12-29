@@ -61,10 +61,6 @@ waive -rules {CLOCK_DRIVER} -location {earlgrey_pd_main.sv} -regexp {'mio_to_per
 waive -rules RESET_USE -location {top_earlgrey.sv earlgrey_pd_main.sv earlgrey_pd_aon.sv} -regexp {'scan_rst_ni?' is connected to .* port 'scan_rst_ni', and used as an asynchronous reset or set 'rst_.*ni' at} \
       -comment "Scan reset is a legal asynchronous reset"
 
-## xbar
-#waive -rules HIER_NET_NOT_READ -location {tlul_xbar.sv} -regexp {a_source.* is not read from} \
-#      -comment "upper bits of a_source are shifted off when going through M:1 sockets"
-
 # Most SAME_NAME_TYPE issues have been fixed. There are however some that overlap due to similar terminology.
 # Since these functions / parameters / signals live in different scopes, this is acceptable, and we can waive them.
 waive -rules SAME_NAME_TYPE -location {aes_sbox_canright_pkg.sv keccak_2share.sv} -regexp {'theta' is used as a (reg|function) here, and as a (function|reg) at} \
