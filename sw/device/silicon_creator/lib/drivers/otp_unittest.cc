@@ -123,11 +123,6 @@ INSTANTIATE_TEST_SUITE_P(
                 OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_REG_OFFSET,
         },
         DigestReadTestCase{
-            .partition = kOtpPartitionRotCreatorAuthState,
-            .digest_offest =
-                OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_REG_OFFSET,
-        },
-        DigestReadTestCase{
             .partition = kOtpPartitionHwCfg0,
             .digest_offest = OTP_CTRL_HW_CFG0_DIGEST_0_REG_OFFSET,
         },

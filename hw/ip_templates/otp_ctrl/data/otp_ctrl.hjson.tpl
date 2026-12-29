@@ -597,7 +597,7 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
       desc: "Secret buffered partitions become unreadable to software once they are locked via the digest."
     }
     { name: "PART.MEM.SW_UNWRITABLE"
-      desc: "All partitions become unwritable by software once they are locked via the digest."
+      desc: "All partitions become unwritable by software once they are locked via the digest or via their write lock CSR."
     }
     { name: "LC_PART.MEM.SW_NOACCESS"
       desc: "The life cycle partition is not directly readable nor writable via software."
@@ -694,7 +694,7 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
     }
     {
       name: "OTP_CTRL.PARTITIONS_FEATURE.WRITE_LOCK"
-      desc: "All partitions except LIFE_CYCLE can be write lockable by writing digest."
+      desc: "All partitions except LIFE_CYCLE can be write lockable, either by writing digest or by CSR."
     }
     {
       name: "OTP_CTRL.ERROR_HANDLING.RECOVERABLE"
@@ -1213,6 +1213,32 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
             Write 0 to clear this bit.
             '''
             resval: 1,
+          },
+        ]
+      },
+    % endif
+  % endfor
+  % for part in otp_mmap["partitions"]:
+    % if part["write_lock"].lower() == "csr":
+      { name: "${part["name"]}_WRITE_LOCK",
+        desc: '''
+              Runtime write lock for the ${part["name"]} partition.
+              ''',
+        swaccess: "rw0c",
+        hwaccess: "hro",
+        regwen:   "DIRECT_ACCESS_REGWEN",
+        tags:     [ // The value of this register can affect the write access of this
+                    // partition through the DAI. Excluding this register from writing can ensure
+                    // the partition remains writable.
+                    "excl:CsrNonInitTests:CsrExclWrite"],
+        fields: [
+          { bits:   "3:0",
+            mubi:   true,
+            desc: '''
+            Write access to the ${part["name"]} partition is only unlocked while this field is kMultiBitBool4True.
+            Any other value locks it, e.g. write kMultiBitBool4False.
+            '''
+            resval: true,
           },
         ]
       },

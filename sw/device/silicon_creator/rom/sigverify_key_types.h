@@ -63,8 +63,9 @@ typedef enum sigverify_key_type {
  *
  * No other state transitions are supported. An attacker who attempts to change
  * the state of the key from `kSigVerifyKeyAuthStateRevoked` to
- * `kSigVerifyKeyAuthStateProvisioned` will trigger an ECC error in the OTP
- * macro
+ * `kSigVerifyKeyAuthStateProvisioned` has to clear bits that are already set,
+ * which the OTP macro rejects with a write blank error. The partition has no
+ * integrity protection, so no ECC error is raised.
  */
 typedef enum sigverify_key_auth_state {
   /**

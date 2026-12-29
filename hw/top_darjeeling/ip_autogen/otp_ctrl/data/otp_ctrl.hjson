@@ -2178,7 +2178,7 @@
       desc: "Secret buffered partitions become unreadable to software once they are locked via the digest."
     }
     { name: "PART.MEM.SW_UNWRITABLE"
-      desc: "All partitions become unwritable by software once they are locked via the digest."
+      desc: "All partitions become unwritable by software once they are locked via the digest or via their write lock CSR."
     }
     { name: "LC_PART.MEM.SW_NOACCESS"
       desc: "The life cycle partition is not directly readable nor writable via software."
@@ -2275,7 +2275,7 @@
     }
     {
       name: "OTP_CTRL.PARTITIONS_FEATURE.WRITE_LOCK"
-      desc: "All partitions except LIFE_CYCLE can be write lockable by writing digest."
+      desc: "All partitions except LIFE_CYCLE can be write lockable, either by writing digest or by CSR."
     }
     {
       name: "OTP_CTRL.ERROR_HANDLING.RECOVERABLE"

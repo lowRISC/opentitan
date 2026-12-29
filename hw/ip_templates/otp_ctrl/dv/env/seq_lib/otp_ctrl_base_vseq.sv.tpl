@@ -13,6 +13,8 @@ read_locked_csr_parts = [part for part in otp_mmap["partitions"] if
                          part["read_lock"] == "CSR"]
 write_locked_digest_parts = [part for part in otp_mmap["partitions"] if
                              part["write_lock"] == "Digest"]
+write_locked_csr_parts = [part for part in otp_mmap["partitions"] if
+                          part["write_lock"] == "CSR"]
 secret_parts = [part for part in otp_mmap["partitions"] if part["secret"]]
 %>\
 class otp_ctrl_base_vseq extends cip_base_vseq #(
@@ -293,6 +295,17 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
 % endfor
   endtask
 
+  virtual task write_sw_wr_locks(bit [NumPartUnbuf-1:0] do_wr_lock = $urandom());
+% for part in write_locked_csr_parts:
+<%
+  part_name_camel = Name.to_camel_case(part["name"])
+%>\
+    if (do_wr_lock[${part_name_camel}Idx]) begin
+      csr_wr(ral.${part["name"].lower()}_write_lock, prim_mubi_pkg::MuBi4False);
+    end
+% endfor
+  endtask
+
   // The digest CSR values are verified in otp_ctrl_scoreboard
   virtual task rd_digests();
     bit [TL_DW-1:0] val;
@@ -316,6 +329,17 @@ class otp_ctrl_base_vseq extends cip_base_vseq #(
 %>\
       if ((`gmv(ral.${part["name"].lower()}_digest[0]) ||
            `gmv(ral.${part["name"].lower()}_digest[1])) &&
+          !$urandom_range(0, 4)) begin
+        forced_mubi_part_access[${part_name_camel}Idx].write_lock = 1;
+      end
+% endfor
+
+      // CSR write locks
+% for part in write_locked_csr_parts:
+<%
+  part_name_camel = Name.to_camel_case(part["name"])
+%>\
+      if ((`gmv(ral.${part["name"].lower()}_write_lock) != prim_mubi_pkg::MuBi4True) &&
           !$urandom_range(0, 4)) begin
         forced_mubi_part_access[${part_name_camel}Idx].write_lock = 1;
       end

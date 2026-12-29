@@ -94,7 +94,7 @@ package otp_ctrl_env_pkg;
     CreatorSwCfgDigestOffset >> 2,
     OwnerSwCfgDigestOffset >> 2,
     RotCreatorAuthCodesignDigestOffset >> 2,
-    RotCreatorAuthStateDigestOffset >> 2,
+    -1, // This partition does not have a digest.
     HwCfg0DigestOffset >> 2,
     HwCfg1DigestOffset >> 2,
     Secret0DigestOffset >> 2,

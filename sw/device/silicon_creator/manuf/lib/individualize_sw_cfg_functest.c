@@ -132,12 +132,6 @@ static status_t check_otp_sw_cfg_digest(dif_otp_ctrl_partition_t partition) {
           OTP_CTRL_PARAM_ROT_CREATOR_AUTH_CODESIGN_SIZE -
               OTP_CTRL_PARAM_ROT_CREATOR_AUTH_CODESIGN_DIGEST_SIZE);
       break;
-    case kDifOtpCtrlPartitionRotCreatorAuthState:
-      hmac_sha256_update(
-          kOtpSwCfgWindowBase + OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_OFFSET,
-          OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE -
-              OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_DIGEST_SIZE);
-      break;
     default:
       return INVALID_ARGUMENT();
   }
@@ -213,7 +207,7 @@ bool test_main(void) {
           manuf_individualize_device_rot_creator_auth_state_check(&otp_ctrl))) {
     CHECK_STATUS_OK(
         manuf_individualize_device_rot_creator_auth_state(&otp_ctrl));
-    LOG_INFO("Provisioned and locked ROT_CREATOR_AUTH_STATE OTP partition.");
+    LOG_INFO("Provisioned ROT_CREATOR_AUTH_STATE OTP partition.");
     perform_reset |= true;
   }
 
@@ -222,7 +216,7 @@ bool test_main(void) {
     sw_reset();
   }
 
-  // Check all SW_CFG and ROT_CREATOR_AUTH partitions have been locked.
+  // Check all SW_CFG and ROT_CREATOR_AUTH partitions have been provisioned.
   if (status_ok(manuf_individualize_device_creator_sw_cfg_check(&otp_ctrl)) &&
       status_ok(manuf_individualize_device_owner_sw_cfg_check(&otp_ctrl)) &&
       status_ok(manuf_individualize_device_rot_creator_auth_codesign_check(
@@ -238,9 +232,6 @@ bool test_main(void) {
     LOG_INFO("Checking RotCreatorAuthCodesign digest ...");
     CHECK_STATUS_OK(
         check_otp_sw_cfg_digest(kDifOtpCtrlPartitionRotCreatorAuthCodesign));
-    LOG_INFO("Checking RotCreatorAuthState digest ...");
-    CHECK_STATUS_OK(
-        check_otp_sw_cfg_digest(kDifOtpCtrlPartitionRotCreatorAuthState));
     return true;
   }
 

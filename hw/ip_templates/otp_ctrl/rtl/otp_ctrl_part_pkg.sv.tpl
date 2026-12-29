@@ -194,13 +194,20 @@ package otp_ctrl_part_pkg;
     unused_sigs = ^reg2hw;
     // Default (this will be overridden by partition-internal settings).
     part_access_pre = {{32'(2*NumPart)}{prim_mubi_pkg::MuBi8False}};
-    // Note: these could be made a MuBi CSRs in the future.
-    // The main thing that is missing right now is proper support for W0C.
+    // Note: the read lock CSRs could be made MuBi CSRs in the future, like the write lock CSRs.
 % for k, part in enumerate(otp_mmap["partitions"]):
   % if part["read_lock"] == "CSR":
     // ${part["name"]}
     if (!reg2hw.${part["name"].lower()}_read_lock) begin
       part_access_pre[${Name.to_camel_case(part["name"])}Idx].read_lock = prim_mubi_pkg::MuBi8True;
+    end
+  % endif
+  % if part["write_lock"].lower() == "csr":
+    // ${part["name"]}
+    // Any value other than MuBi4True locks the partition.
+    if (!prim_mubi_pkg::mubi4_test_true_strict(
+        prim_mubi_pkg::mubi4_t'(reg2hw.${part["name"].lower()}_write_lock.q))) begin
+      part_access_pre[${Name.to_camel_case(part["name"])}Idx].write_lock = prim_mubi_pkg::MuBi8True;
     end
   % endif
 % endfor

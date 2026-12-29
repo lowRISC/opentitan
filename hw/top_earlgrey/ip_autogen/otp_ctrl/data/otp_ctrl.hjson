@@ -318,7 +318,7 @@
     { name: "CreatorSwCfgSize",
       desc: "Size of the CREATOR_SW_CFG partition",
       type: "int",
-      default: "416",
+      default: "432",
       local: "true"
     },
     { name: "CreatorSwCfgAstCfgOffset",
@@ -768,7 +768,7 @@
     { name: "CreatorSwCfgDigestOffset",
       desc: "Offset of CREATOR_SW_CFG_DIGEST",
       type: "int",
-      default: "472",
+      default: "488",
       local: "true"
     },
     { name: "CreatorSwCfgDigestSize",
@@ -780,7 +780,7 @@
     { name: "OwnerSwCfgOffset",
       desc: "Offset of the OWNER_SW_CFG partition",
       type: "int",
-      default: "480",
+      default: "496",
       local: "true"
     },
     { name: "OwnerSwCfgSize",
@@ -792,7 +792,7 @@
     { name: "OwnerSwCfgRomErrorReportingOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ERROR_REPORTING",
       type: "int",
-      default: "480",
+      default: "496",
       local: "true"
     },
     { name: "OwnerSwCfgRomErrorReportingSize",
@@ -804,7 +804,7 @@
     { name: "OwnerSwCfgRomBootstrapDisOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_BOOTSTRAP_DIS",
       type: "int",
-      default: "484",
+      default: "500",
       local: "true"
     },
     { name: "OwnerSwCfgRomBootstrapDisSize",
@@ -816,7 +816,7 @@
     { name: "OwnerSwCfgRomAlertClassEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_CLASS_EN",
       type: "int",
-      default: "488",
+      default: "504",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertClassEnSize",
@@ -828,7 +828,7 @@
     { name: "OwnerSwCfgRomAlertEscalationOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_ESCALATION",
       type: "int",
-      default: "492",
+      default: "508",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertEscalationSize",
@@ -840,7 +840,7 @@
     { name: "OwnerSwCfgRomAlertClassificationOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_CLASSIFICATION",
       type: "int",
-      default: "496",
+      default: "512",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertClassificationSize",
@@ -852,7 +852,7 @@
     { name: "OwnerSwCfgRomLocalAlertClassificationOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_LOCAL_ALERT_CLASSIFICATION",
       type: "int",
-      default: "816",
+      default: "832",
       local: "true"
     },
     { name: "OwnerSwCfgRomLocalAlertClassificationSize",
@@ -864,7 +864,7 @@
     { name: "OwnerSwCfgRomAlertAccumThreshOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_ACCUM_THRESH",
       type: "int",
-      default: "880",
+      default: "896",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertAccumThreshSize",
@@ -876,7 +876,7 @@
     { name: "OwnerSwCfgRomAlertTimeoutCyclesOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_TIMEOUT_CYCLES",
       type: "int",
-      default: "896",
+      default: "912",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertTimeoutCyclesSize",
@@ -888,7 +888,7 @@
     { name: "OwnerSwCfgRomAlertPhaseCyclesOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_PHASE_CYCLES",
       type: "int",
-      default: "912",
+      default: "928",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertPhaseCyclesSize",
@@ -900,7 +900,7 @@
     { name: "OwnerSwCfgRomAlertDigestProdOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD",
       type: "int",
-      default: "976",
+      default: "992",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertDigestProdSize",
@@ -912,7 +912,7 @@
     { name: "OwnerSwCfgRomAlertDigestProdEndOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_DIGEST_PROD_END",
       type: "int",
-      default: "980",
+      default: "996",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertDigestProdEndSize",
@@ -924,7 +924,7 @@
     { name: "OwnerSwCfgRomAlertDigestDevOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_DIGEST_DEV",
       type: "int",
-      default: "984",
+      default: "1000",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertDigestDevSize",
@@ -936,7 +936,7 @@
     { name: "OwnerSwCfgRomAlertDigestRmaOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_ALERT_DIGEST_RMA",
       type: "int",
-      default: "988",
+      default: "1004",
       local: "true"
     },
     { name: "OwnerSwCfgRomAlertDigestRmaSize",
@@ -948,7 +948,7 @@
     { name: "OwnerSwCfgRomWatchdogBiteThresholdCyclesOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_WATCHDOG_BITE_THRESHOLD_CYCLES",
       type: "int",
-      default: "992",
+      default: "1008",
       local: "true"
     },
     { name: "OwnerSwCfgRomWatchdogBiteThresholdCyclesSize",
@@ -960,7 +960,7 @@
     { name: "OwnerSwCfgRomKeymgrOtpMeasEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_KEYMGR_OTP_MEAS_EN",
       type: "int",
-      default: "996",
+      default: "1012",
       local: "true"
     },
     { name: "OwnerSwCfgRomKeymgrOtpMeasEnSize",
@@ -972,7 +972,7 @@
     { name: "OwnerSwCfgRomKeymgrKdfEngineSelectionOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION",
       type: "int",
-      default: "1000",
+      default: "1016",
       local: "true"
     },
     { name: "OwnerSwCfgRomKeymgrKdfEngineSelectionSize",
@@ -984,7 +984,7 @@
     { name: "OwnerSwCfgRomKeymgrKdfEngineSelectionRegwenOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_KEYMGR_KDF_ENGINE_SELECTION_REGWEN",
       type: "int",
-      default: "1004",
+      default: "1020",
       local: "true"
     },
     { name: "OwnerSwCfgRomKeymgrKdfEngineSelectionRegwenSize",
@@ -996,7 +996,7 @@
     { name: "OwnerSwCfgRomKeymgrLoadRootKeyLockEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_KEYMGR_LOAD_ROOT_KEY_LOCK_EN",
       type: "int",
-      default: "1008",
+      default: "1024",
       local: "true"
     },
     { name: "OwnerSwCfgRomKeymgrLoadRootKeyLockEnSize",
@@ -1008,7 +1008,7 @@
     { name: "OwnerSwCfgManufStateOffset",
       desc: "Offset of OWNER_SW_CFG_MANUF_STATE",
       type: "int",
-      default: "1012",
+      default: "1028",
       local: "true"
     },
     { name: "OwnerSwCfgManufStateSize",
@@ -1020,7 +1020,7 @@
     { name: "OwnerSwCfgRomRstmgrInfoEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_RSTMGR_INFO_EN",
       type: "int",
-      default: "1016",
+      default: "1032",
       local: "true"
     },
     { name: "OwnerSwCfgRomRstmgrInfoEnSize",
@@ -1032,7 +1032,7 @@
     { name: "OwnerSwCfgRomExtBootstrapEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_EXT_BOOTSTRAP_EN",
       type: "int",
-      default: "1020",
+      default: "1036",
       local: "true"
     },
     { name: "OwnerSwCfgRomExtBootstrapEnSize",
@@ -1044,7 +1044,7 @@
     { name: "OwnerSwCfgRomSensorCtrlAlertCfgOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_SENSOR_CTRL_ALERT_CFG",
       type: "int",
-      default: "1024",
+      default: "1040",
       local: "true"
     },
     { name: "OwnerSwCfgRomSensorCtrlAlertCfgSize",
@@ -1056,7 +1056,7 @@
     { name: "OwnerSwCfgRomSramReadbackEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_SRAM_READBACK_EN",
       type: "int",
-      default: "1036",
+      default: "1052",
       local: "true"
     },
     { name: "OwnerSwCfgRomSramReadbackEnSize",
@@ -1068,7 +1068,7 @@
     { name: "OwnerSwCfgRomPreserveResetReasonEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_PRESERVE_RESET_REASON_EN",
       type: "int",
-      default: "1040",
+      default: "1056",
       local: "true"
     },
     { name: "OwnerSwCfgRomPreserveResetReasonEnSize",
@@ -1080,7 +1080,7 @@
     { name: "OwnerSwCfgRomResetReasonCheckValueOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_RESET_REASON_CHECK_VALUE",
       type: "int",
-      default: "1044",
+      default: "1060",
       local: "true"
     },
     { name: "OwnerSwCfgRomResetReasonCheckValueSize",
@@ -1092,7 +1092,7 @@
     { name: "OwnerSwCfgRomBannerEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_BANNER_EN",
       type: "int",
-      default: "1048",
+      default: "1064",
       local: "true"
     },
     { name: "OwnerSwCfgRomBannerEnSize",
@@ -1104,7 +1104,7 @@
     { name: "OwnerSwCfgRomNvmEccExcHandlerEnOffset",
       desc: "Offset of OWNER_SW_CFG_ROM_NVM_ECC_EXC_HANDLER_EN",
       type: "int",
-      default: "1052",
+      default: "1068",
       local: "true"
     },
     { name: "OwnerSwCfgRomNvmEccExcHandlerEnSize",
@@ -1116,7 +1116,7 @@
     { name: "OwnerSwCfgReservedOffset",
       desc: "Offset of OWNER_SW_CFG_RESERVED",
       type: "int",
-      default: "1056",
+      default: "1072",
       local: "true"
     },
     { name: "OwnerSwCfgReservedSize",
@@ -1128,7 +1128,7 @@
     { name: "OwnerSwCfgDigestOffset",
       desc: "Offset of OWNER_SW_CFG_DIGEST",
       type: "int",
-      default: "1144",
+      default: "1160",
       local: "true"
     },
     { name: "OwnerSwCfgDigestSize",
@@ -1140,7 +1140,7 @@
     { name: "RotCreatorAuthCodesignOffset",
       desc: "Offset of the ROT_CREATOR_AUTH_CODESIGN partition",
       type: "int",
-      default: "1152",
+      default: "1168",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSize",
@@ -1152,7 +1152,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKeyType0Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE0",
       type: "int",
-      default: "1152",
+      default: "1168",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKeyType0Size",
@@ -1164,7 +1164,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKey0Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY0",
       type: "int",
-      default: "1156",
+      default: "1172",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKey0Size",
@@ -1176,7 +1176,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKeyType1Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE1",
       type: "int",
-      default: "1220",
+      default: "1236",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKeyType1Size",
@@ -1188,7 +1188,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKey1Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY1",
       type: "int",
-      default: "1224",
+      default: "1240",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKey1Size",
@@ -1200,7 +1200,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKeyType2Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE2",
       type: "int",
-      default: "1288",
+      default: "1304",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKeyType2Size",
@@ -1212,7 +1212,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKey2Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY2",
       type: "int",
-      default: "1292",
+      default: "1308",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKey2Size",
@@ -1224,7 +1224,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKeyType3Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY_TYPE3",
       type: "int",
-      default: "1356",
+      default: "1372",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKeyType3Size",
@@ -1236,7 +1236,7 @@
     { name: "RotCreatorAuthCodesignEcdsaKey3Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_ECDSA_KEY3",
       type: "int",
-      default: "1360",
+      default: "1376",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignEcdsaKey3Size",
@@ -1248,7 +1248,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyType0Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE0",
       type: "int",
-      default: "1424",
+      default: "1440",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyType0Size",
@@ -1260,7 +1260,7 @@
     { name: "RotCreatorAuthCodesignSpxKey0Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY0",
       type: "int",
-      default: "1428",
+      default: "1444",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKey0Size",
@@ -1272,7 +1272,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyConfig0Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG0",
       type: "int",
-      default: "1460",
+      default: "1476",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyConfig0Size",
@@ -1284,7 +1284,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyType1Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE1",
       type: "int",
-      default: "1464",
+      default: "1480",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyType1Size",
@@ -1296,7 +1296,7 @@
     { name: "RotCreatorAuthCodesignSpxKey1Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY1",
       type: "int",
-      default: "1468",
+      default: "1484",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKey1Size",
@@ -1308,7 +1308,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyConfig1Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG1",
       type: "int",
-      default: "1500",
+      default: "1516",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyConfig1Size",
@@ -1320,7 +1320,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyType2Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE2",
       type: "int",
-      default: "1504",
+      default: "1520",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyType2Size",
@@ -1332,7 +1332,7 @@
     { name: "RotCreatorAuthCodesignSpxKey2Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY2",
       type: "int",
-      default: "1508",
+      default: "1524",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKey2Size",
@@ -1344,7 +1344,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyConfig2Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG2",
       type: "int",
-      default: "1540",
+      default: "1556",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyConfig2Size",
@@ -1356,7 +1356,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyType3Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_TYPE3",
       type: "int",
-      default: "1544",
+      default: "1560",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyType3Size",
@@ -1368,7 +1368,7 @@
     { name: "RotCreatorAuthCodesignSpxKey3Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY3",
       type: "int",
-      default: "1548",
+      default: "1564",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKey3Size",
@@ -1380,7 +1380,7 @@
     { name: "RotCreatorAuthCodesignSpxKeyConfig3Offset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_SPX_KEY_CONFIG3",
       type: "int",
-      default: "1580",
+      default: "1596",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignSpxKeyConfig3Size",
@@ -1392,7 +1392,7 @@
     { name: "RotCreatorAuthCodesignBlockSha2_256HashOffset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_BLOCK_SHA2_256_HASH",
       type: "int",
-      default: "1584",
+      default: "1600",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignBlockSha2_256HashSize",
@@ -1404,7 +1404,7 @@
     { name: "RotCreatorAuthCodesignDigestOffset",
       desc: "Offset of ROT_CREATOR_AUTH_CODESIGN_DIGEST",
       type: "int",
-      default: "1616",
+      default: "1632",
       local: "true"
     },
     { name: "RotCreatorAuthCodesignDigestSize",
@@ -1416,19 +1416,19 @@
     { name: "RotCreatorAuthStateOffset",
       desc: "Offset of the ROT_CREATOR_AUTH_STATE partition",
       type: "int",
-      default: "1632",
+      default: "1648",
       local: "true"
     },
     { name: "RotCreatorAuthStateSize",
       desc: "Size of the ROT_CREATOR_AUTH_STATE partition",
       type: "int",
-      default: "40",
+      default: "32",
       local: "true"
     },
     { name: "RotCreatorAuthStateEcdsaKey0Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_ECDSA_KEY0",
       type: "int",
-      default: "1632",
+      default: "1648",
       local: "true"
     },
     { name: "RotCreatorAuthStateEcdsaKey0Size",
@@ -1440,7 +1440,7 @@
     { name: "RotCreatorAuthStateEcdsaKey1Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_ECDSA_KEY1",
       type: "int",
-      default: "1636",
+      default: "1652",
       local: "true"
     },
     { name: "RotCreatorAuthStateEcdsaKey1Size",
@@ -1452,7 +1452,7 @@
     { name: "RotCreatorAuthStateEcdsaKey2Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_ECDSA_KEY2",
       type: "int",
-      default: "1640",
+      default: "1656",
       local: "true"
     },
     { name: "RotCreatorAuthStateEcdsaKey2Size",
@@ -1464,7 +1464,7 @@
     { name: "RotCreatorAuthStateEcdsaKey3Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_ECDSA_KEY3",
       type: "int",
-      default: "1644",
+      default: "1660",
       local: "true"
     },
     { name: "RotCreatorAuthStateEcdsaKey3Size",
@@ -1476,7 +1476,7 @@
     { name: "RotCreatorAuthStateSpxKey0Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_SPX_KEY0",
       type: "int",
-      default: "1648",
+      default: "1664",
       local: "true"
     },
     { name: "RotCreatorAuthStateSpxKey0Size",
@@ -1488,7 +1488,7 @@
     { name: "RotCreatorAuthStateSpxKey1Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_SPX_KEY1",
       type: "int",
-      default: "1652",
+      default: "1668",
       local: "true"
     },
     { name: "RotCreatorAuthStateSpxKey1Size",
@@ -1500,7 +1500,7 @@
     { name: "RotCreatorAuthStateSpxKey2Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_SPX_KEY2",
       type: "int",
-      default: "1656",
+      default: "1672",
       local: "true"
     },
     { name: "RotCreatorAuthStateSpxKey2Size",
@@ -1512,25 +1512,13 @@
     { name: "RotCreatorAuthStateSpxKey3Offset",
       desc: "Offset of ROT_CREATOR_AUTH_STATE_SPX_KEY3",
       type: "int",
-      default: "1660",
+      default: "1676",
       local: "true"
     },
     { name: "RotCreatorAuthStateSpxKey3Size",
       desc: "Size of ROT_CREATOR_AUTH_STATE_SPX_KEY3",
       type: "int",
       default: "4",
-      local: "true"
-    },
-    { name: "RotCreatorAuthStateDigestOffset",
-      desc: "Offset of ROT_CREATOR_AUTH_STATE_DIGEST",
-      type: "int",
-      default: "1664",
-      local: "true"
-    },
-    { name: "RotCreatorAuthStateDigestSize",
-      desc: "Size of ROT_CREATOR_AUTH_STATE_DIGEST",
-      type: "int",
-      default: "8",
       local: "true"
     },
     { name: "HwCfg0Offset",
@@ -2253,7 +2241,7 @@
       desc: "Secret buffered partitions become unreadable to software once they are locked via the digest."
     }
     { name: "PART.MEM.SW_UNWRITABLE"
-      desc: "All partitions become unwritable by software once they are locked via the digest."
+      desc: "All partitions become unwritable by software once they are locked via the digest or via their write lock CSR."
     }
     { name: "LC_PART.MEM.SW_NOACCESS"
       desc: "The life cycle partition is not directly readable nor writable via software."
@@ -2350,7 +2338,7 @@
     }
     {
       name: "OTP_CTRL.PARTITIONS_FEATURE.WRITE_LOCK"
-      desc: "All partitions except LIFE_CYCLE can be write lockable by writing digest."
+      desc: "All partitions except LIFE_CYCLE can be write lockable, either by writing digest or by CSR."
     }
     {
       name: "OTP_CTRL.ERROR_HANDLING.RECOVERABLE"
@@ -3027,6 +3015,28 @@
           },
         ]
       },
+      { name: "ROT_CREATOR_AUTH_STATE_WRITE_LOCK",
+        desc: '''
+              Runtime write lock for the ROT_CREATOR_AUTH_STATE partition.
+              ''',
+        swaccess: "rw0c",
+        hwaccess: "hro",
+        regwen:   "DIRECT_ACCESS_REGWEN",
+        tags:     [ // The value of this register can affect the write access of this
+                    // partition through the DAI. Excluding this register from writing can ensure
+                    // the partition remains writable.
+                    "excl:CsrNonInitTests:CsrExclWrite"],
+        fields: [
+          { bits:   "3:0",
+            mubi:   true,
+            desc: '''
+            Write access to the ROT_CREATOR_AUTH_STATE partition is only unlocked while this field is kMultiBitBool4True.
+            Any other value locks it, e.g. write kMultiBitBool4False.
+            '''
+            resval: true,
+          },
+        ]
+      },
 
       ///////////////////////
       // Integrity Digests //
@@ -3107,29 +3117,6 @@
                     The integrity digest is 0 by default. Software must write a non-zero
                     digest value via the direct access interface in order to lock the partition.
                     After a reset, write access to the ROT_CREATOR_AUTH_CODESIGN partition is locked and
-                    the digest becomes visible in this CSR.
-                    ''',
-          count:     "NumDigestWords",
-          swaccess:  "ro",
-          hwaccess:  "hwo",
-          hwext:     "true",
-          cname:     "WORD",
-          resval:    0,
-          tags: [ // OTP internal HW will update status so can not auto-predict its value.
-                  "excl:CsrAllTests:CsrExclCheck"],
-          fields: [
-            { bits: "31:0"
-            }
-          ]
-        }
-      },
-      { multireg: {
-          name:     "ROT_CREATOR_AUTH_STATE_DIGEST",
-          desc:     '''
-                    Integrity digest for the ROT_CREATOR_AUTH_STATE partition.
-                    The integrity digest is 0 by default. Software must write a non-zero
-                    digest value via the direct access interface in order to lock the partition.
-                    After a reset, write access to the ROT_CREATOR_AUTH_STATE partition is locked and
                     the digest becomes visible in this CSR.
                     ''',
           count:     "NumDigestWords",

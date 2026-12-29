@@ -7,6 +7,7 @@
 
 #include "sw/device/lib/base/bitfield.h"
 #include "sw/device/lib/base/macros.h"
+#include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/dif/dif_base.h"
 
 #include "hw/top/otp_ctrl_regs.h"  // Generated.
@@ -330,6 +331,60 @@ dif_result_t dif_otp_ctrl_reading_is_locked(const dif_otp_ctrl_t *otp,
   return kDifOk;
 }
 
+static bool sw_write_lock_reg_offset(dif_otp_ctrl_partition_t partition,
+                                     ptrdiff_t *reg_offset,
+                                     bitfield_field32_t *field) {
+  switch (partition) {
+#if defined(OPENTITAN_IS_EARLGREY)
+    case kDifOtpCtrlPartitionRotCreatorAuthState:
+      *reg_offset = OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_REG_OFFSET;
+      *field =
+          OTP_CTRL_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_ROT_CREATOR_AUTH_STATE_WRITE_LOCK_FIELD;
+      break;
+#endif
+    default:
+      return false;
+  }
+  return true;
+}
+
+dif_result_t dif_otp_ctrl_lock_writing(const dif_otp_ctrl_t *otp,
+                                       dif_otp_ctrl_partition_t partition) {
+  if (otp == NULL) {
+    return kDifBadArg;
+  }
+
+  ptrdiff_t offset;
+  bitfield_field32_t field;
+  if (!sw_write_lock_reg_offset(partition, &offset, &field)) {
+    return kDifBadArg;
+  }
+
+  uint32_t reg = bitfield_field32_write(0, field, kMultiBitBool4False);
+  mmio_region_write32(otp->base_addr, offset, reg);
+
+  return kDifOk;
+}
+
+dif_result_t dif_otp_ctrl_writing_is_locked(const dif_otp_ctrl_t *otp,
+                                            dif_otp_ctrl_partition_t partition,
+                                            bool *is_locked) {
+  if (otp == NULL || is_locked == NULL) {
+    return kDifBadArg;
+  }
+
+  ptrdiff_t offset;
+  bitfield_field32_t field;
+  if (!sw_write_lock_reg_offset(partition, &offset, &field)) {
+    return kDifBadArg;
+  }
+
+  // The hardware treats any value other than kMultiBitBool4True as locked.
+  uint32_t reg = mmio_region_read32(otp->base_addr, offset);
+  *is_locked = bitfield_field32_read(reg, field) != kMultiBitBool4True;
+  return kDifOk;
+}
+
 dif_result_t dif_otp_ctrl_get_status(const dif_otp_ctrl_t *otp,
                                      dif_otp_ctrl_status_t *status) {
   if (otp == NULL || status == NULL) {
@@ -517,7 +572,7 @@ static const partition_info_t kPartitions[] = {
         .len = OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE,
         .align_mask = 0x3,
         .is_software = true,
-        .has_digest = true,
+        .has_digest = false,
         .is_lifecycle = false,
         .is_zeroizable = false},
 #elif defined(OPENTITAN_IS_DARJEELING)
@@ -904,10 +959,6 @@ static bool get_digest_regs(dif_otp_ctrl_partition_t partition, ptrdiff_t *reg0,
     case kDifOtpCtrlPartitionRotCreatorAuthCodesign:
       *reg0 = OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_0_REG_OFFSET;
       *reg1 = OTP_CTRL_ROT_CREATOR_AUTH_CODESIGN_DIGEST_1_REG_OFFSET;
-      break;
-    case kDifOtpCtrlPartitionRotCreatorAuthState:
-      *reg0 = OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_0_REG_OFFSET;
-      *reg1 = OTP_CTRL_ROT_CREATOR_AUTH_STATE_DIGEST_1_REG_OFFSET;
       break;
 #elif defined(OPENTITAN_IS_DARJEELING)
     case kDifOtpCtrlPartitionRotCreatorAuth:

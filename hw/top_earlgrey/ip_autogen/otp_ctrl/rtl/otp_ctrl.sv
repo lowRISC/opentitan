@@ -1221,10 +1221,7 @@ end
   logic [$bits(RndCnstPartInvDefault)/8-1:0][7:0] part_buf_data;
 
   // Unallocated space in front of the ROT_CREATOR_AUTH_STATE partition.
-  assign part_buf_data[1631:1624] = '0;
-
-  // Unallocated space in front of the HW_CFG0 partition.
-  assign part_buf_data[1679:1672] = '0;
+  assign part_buf_data[1647:1640] = '0;
 
   // Unallocated space in front of the HW_CFG1 partition.
   assign part_buf_data[1759:1752] = '0;

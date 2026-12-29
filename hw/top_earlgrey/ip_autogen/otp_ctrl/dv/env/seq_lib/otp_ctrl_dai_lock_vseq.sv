@@ -76,7 +76,6 @@ class otp_ctrl_dai_lock_vseq extends otp_ctrl_smoke_vseq;
         CreatorSwCfgDigestOffset,
         OwnerSwCfgDigestOffset,
         RotCreatorAuthCodesignDigestOffset,
-        RotCreatorAuthStateDigestOffset,
         HwCfg0DigestOffset,
         HwCfg1DigestOffset,
         Secret0DigestOffset,

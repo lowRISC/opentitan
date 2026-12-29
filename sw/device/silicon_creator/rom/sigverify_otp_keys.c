@@ -30,10 +30,8 @@ enum {
   kAuthcodesignPartitionMsgSizeInWords =
       kAuthcodesignPartitionMsgSize / sizeof(uint32_t),
 
-  // The size of the `ROT_CREATOR_AUTH_STATE` partition ignoring the size of the
-  // partition digest.
-  kAuthStatePartitionSize = OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE -
-                            OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_DIGEST_SIZE,
+  // The size of the `ROT_CREATOR_AUTH_STATE` partition.
+  kAuthStatePartitionSize = OTP_CTRL_PARAM_ROT_CREATOR_AUTH_STATE_SIZE,
 
   kAuthStatePartitionSizeInWords = kAuthStatePartitionSize / sizeof(uint32_t),
 };

@@ -64,50 +64,50 @@ Referring to the [Comportable guideline for peripheral device functionality](htt
 
 ## Security Countermeasures
 
-| Countermeasure ID                    | Description                                                                                              |
-|:-------------------------------------|:---------------------------------------------------------------------------------------------------------|
-| OTP_CTRL.BUS.INTEGRITY               | End-to-end bus integrity scheme.                                                                         |
-| OTP_CTRL.SECRET.MEM.SCRAMBLE         | Secret partitions are scrambled with a full-round PRESENT cipher.                                        |
-| OTP_CTRL.PART.MEM.DIGEST             | Integrity of buffered partitions is ensured via a 64bit digest.                                          |
-| OTP_CTRL.DAI.FSM.SPARSE              | The direct access interface FSM is sparsely encoded.                                                     |
-| OTP_CTRL.KDI.FSM.SPARSE              | The key derivation interface FSM is sparsely encoded.                                                    |
-| OTP_CTRL.LCI.FSM.SPARSE              | The life cycle interface FSM is sparsely encoded.                                                        |
-| OTP_CTRL.PART.FSM.SPARSE             | The partition FSMs are sparsely encoded.                                                                 |
-| OTP_CTRL.SCRMBL.FSM.SPARSE           | The scramble datapath FSM is sparsely encoded.                                                           |
-| OTP_CTRL.TIMER.FSM.SPARSE            | The background check timer FSM is sparsely encoded.                                                      |
-| OTP_CTRL.DAI.CTR.REDUN               | The direct access interface address counter employs a cross-counter implementation.                      |
-| OTP_CTRL.KDI_SEED.CTR.REDUN          | The key derivation interface counter employs a cross-counter implementation.                             |
-| OTP_CTRL.KDI_ENTROPY.CTR.REDUN       | The key derivation entropy counter employs a cross-counter implementation.                               |
-| OTP_CTRL.LCI.CTR.REDUN               | The life cycle interface address counter employs a cross-counter implementation.                         |
-| OTP_CTRL.PART.CTR.REDUN              | The address counter of buffered partitions employs a cross-counter implementation.                       |
-| OTP_CTRL.SCRMBL.CTR.REDUN            | The scrambling datapath counter employs a cross-counter implementation.                                  |
-| OTP_CTRL.TIMER_INTEG.CTR.REDUN       | The background integrity check timer employs a duplicated counter implementation.                        |
-| OTP_CTRL.TIMER_CNSTY.CTR.REDUN       | The background consistency check timer employs a duplicated counter implementation.                      |
-| OTP_CTRL.TIMER.LFSR.REDUN            | The background check LFSR is duplicated.                                                                 |
-| OTP_CTRL.DAI.FSM.LOCAL_ESC           | The direct access interface FSM is moved into an invalid state upon local escalation.                    |
-| OTP_CTRL.LCI.FSM.LOCAL_ESC           | The life cycle interface FSM is moved into an invalid state upon local escalation.                       |
-| OTP_CTRL.KDI.FSM.LOCAL_ESC           | The key derivation interface FSM is moved into an invalid state upon local escalation.                   |
-| OTP_CTRL.PART.FSM.LOCAL_ESC          | The partition FSMs are moved into an invalid state upon local escalation.                                |
-| OTP_CTRL.SCRMBL.FSM.LOCAL_ESC        | The scramble datapath FSM is moved into an invalid state upon local escalation.                          |
-| OTP_CTRL.TIMER.FSM.LOCAL_ESC         | The background check timer FSM is moved into an invalid state upon local escalation.                     |
-| OTP_CTRL.DAI.FSM.GLOBAL_ESC          | The direct access interface FSM is moved into an invalid state upon global escalation via life cycle.    |
-| OTP_CTRL.LCI.FSM.GLOBAL_ESC          | The life cycle interface FSM is moved into an invalid state upon global escalation via life cycle.       |
-| OTP_CTRL.KDI.FSM.GLOBAL_ESC          | The key derivation interface FSM is moved into an invalid state upon global escalation via life cycle.   |
-| OTP_CTRL.PART.FSM.GLOBAL_ESC         | The partition FSMs are moved into an invalid state upon global escalation via life cycle.                |
-| OTP_CTRL.SCRMBL.FSM.GLOBAL_ESC       | The scramble datapath FSM is moved into an invalid state upon global escalation via life cycle.          |
-| OTP_CTRL.TIMER.FSM.GLOBAL_ESC        | The background check timer FSM is moved into an invalid state upon global escalation via life cycle.     |
-| OTP_CTRL.PART.DATA_REG.INTEGRITY     | All partition buffer registers are protected with ECC on 64bit blocks.                                   |
-| OTP_CTRL.PART.DATA_REG.BKGN_CHK      | The digest of buffered partitions is recomputed and checked at pseudorandom intervals in the background. |
-| OTP_CTRL.PART.MEM.REGREN             | Unbuffered ('software') partitions can be read-locked via a CSR until the next system reset.             |
-| OTP_CTRL.PART.MEM.SW_UNREADABLE      | Secret buffered partitions become unreadable to software once they are locked via the digest.            |
-| OTP_CTRL.PART.MEM.SW_UNWRITABLE      | All partitions become unwritable by software once they are locked via the digest.                        |
-| OTP_CTRL.LC_PART.MEM.SW_NOACCESS     | The life cycle partition is not directly readable nor writable via software.                             |
-| OTP_CTRL.ACCESS.CTRL.MUBI            | The access control signals going from the partitions to the DAI are MUBI encoded.                        |
-| OTP_CTRL.TOKEN_VALID.CTRL.MUBI       | The token valid signals going to the life cycle controller are MUBI encoded.                             |
-| OTP_CTRL.LC_CTRL.INTERSIG.MUBI       | The life cycle control signals are multibit encoded.                                                     |
-| OTP_CTRL.DIRECT_ACCESS.CONFIG.REGWEN | The direct access CSRs are REGWEN protected.                                                             |
-| OTP_CTRL.CHECK_TRIGGER.CONFIG.REGWEN | The check trigger CSR is REGWEN protected.                                                               |
-| OTP_CTRL.CHECK.CONFIG.REGWEN         | The check CSR is REGWEN protected.                                                                       |
+| Countermeasure ID                    | Description                                                                                                   |
+|:-------------------------------------|:--------------------------------------------------------------------------------------------------------------|
+| OTP_CTRL.BUS.INTEGRITY               | End-to-end bus integrity scheme.                                                                              |
+| OTP_CTRL.SECRET.MEM.SCRAMBLE         | Secret partitions are scrambled with a full-round PRESENT cipher.                                             |
+| OTP_CTRL.PART.MEM.DIGEST             | Integrity of buffered partitions is ensured via a 64bit digest.                                               |
+| OTP_CTRL.DAI.FSM.SPARSE              | The direct access interface FSM is sparsely encoded.                                                          |
+| OTP_CTRL.KDI.FSM.SPARSE              | The key derivation interface FSM is sparsely encoded.                                                         |
+| OTP_CTRL.LCI.FSM.SPARSE              | The life cycle interface FSM is sparsely encoded.                                                             |
+| OTP_CTRL.PART.FSM.SPARSE             | The partition FSMs are sparsely encoded.                                                                      |
+| OTP_CTRL.SCRMBL.FSM.SPARSE           | The scramble datapath FSM is sparsely encoded.                                                                |
+| OTP_CTRL.TIMER.FSM.SPARSE            | The background check timer FSM is sparsely encoded.                                                           |
+| OTP_CTRL.DAI.CTR.REDUN               | The direct access interface address counter employs a cross-counter implementation.                           |
+| OTP_CTRL.KDI_SEED.CTR.REDUN          | The key derivation interface counter employs a cross-counter implementation.                                  |
+| OTP_CTRL.KDI_ENTROPY.CTR.REDUN       | The key derivation entropy counter employs a cross-counter implementation.                                    |
+| OTP_CTRL.LCI.CTR.REDUN               | The life cycle interface address counter employs a cross-counter implementation.                              |
+| OTP_CTRL.PART.CTR.REDUN              | The address counter of buffered partitions employs a cross-counter implementation.                            |
+| OTP_CTRL.SCRMBL.CTR.REDUN            | The scrambling datapath counter employs a cross-counter implementation.                                       |
+| OTP_CTRL.TIMER_INTEG.CTR.REDUN       | The background integrity check timer employs a duplicated counter implementation.                             |
+| OTP_CTRL.TIMER_CNSTY.CTR.REDUN       | The background consistency check timer employs a duplicated counter implementation.                           |
+| OTP_CTRL.TIMER.LFSR.REDUN            | The background check LFSR is duplicated.                                                                      |
+| OTP_CTRL.DAI.FSM.LOCAL_ESC           | The direct access interface FSM is moved into an invalid state upon local escalation.                         |
+| OTP_CTRL.LCI.FSM.LOCAL_ESC           | The life cycle interface FSM is moved into an invalid state upon local escalation.                            |
+| OTP_CTRL.KDI.FSM.LOCAL_ESC           | The key derivation interface FSM is moved into an invalid state upon local escalation.                        |
+| OTP_CTRL.PART.FSM.LOCAL_ESC          | The partition FSMs are moved into an invalid state upon local escalation.                                     |
+| OTP_CTRL.SCRMBL.FSM.LOCAL_ESC        | The scramble datapath FSM is moved into an invalid state upon local escalation.                               |
+| OTP_CTRL.TIMER.FSM.LOCAL_ESC         | The background check timer FSM is moved into an invalid state upon local escalation.                          |
+| OTP_CTRL.DAI.FSM.GLOBAL_ESC          | The direct access interface FSM is moved into an invalid state upon global escalation via life cycle.         |
+| OTP_CTRL.LCI.FSM.GLOBAL_ESC          | The life cycle interface FSM is moved into an invalid state upon global escalation via life cycle.            |
+| OTP_CTRL.KDI.FSM.GLOBAL_ESC          | The key derivation interface FSM is moved into an invalid state upon global escalation via life cycle.        |
+| OTP_CTRL.PART.FSM.GLOBAL_ESC         | The partition FSMs are moved into an invalid state upon global escalation via life cycle.                     |
+| OTP_CTRL.SCRMBL.FSM.GLOBAL_ESC       | The scramble datapath FSM is moved into an invalid state upon global escalation via life cycle.               |
+| OTP_CTRL.TIMER.FSM.GLOBAL_ESC        | The background check timer FSM is moved into an invalid state upon global escalation via life cycle.          |
+| OTP_CTRL.PART.DATA_REG.INTEGRITY     | All partition buffer registers are protected with ECC on 64bit blocks.                                        |
+| OTP_CTRL.PART.DATA_REG.BKGN_CHK      | The digest of buffered partitions is recomputed and checked at pseudorandom intervals in the background.      |
+| OTP_CTRL.PART.MEM.REGREN             | Unbuffered ('software') partitions can be read-locked via a CSR until the next system reset.                  |
+| OTP_CTRL.PART.MEM.SW_UNREADABLE      | Secret buffered partitions become unreadable to software once they are locked via the digest.                 |
+| OTP_CTRL.PART.MEM.SW_UNWRITABLE      | All partitions become unwritable by software once they are locked via the digest or via their write lock CSR. |
+| OTP_CTRL.LC_PART.MEM.SW_NOACCESS     | The life cycle partition is not directly readable nor writable via software.                                  |
+| OTP_CTRL.ACCESS.CTRL.MUBI            | The access control signals going from the partitions to the DAI are MUBI encoded.                             |
+| OTP_CTRL.TOKEN_VALID.CTRL.MUBI       | The token valid signals going to the life cycle controller are MUBI encoded.                                  |
+| OTP_CTRL.LC_CTRL.INTERSIG.MUBI       | The life cycle control signals are multibit encoded.                                                          |
+| OTP_CTRL.DIRECT_ACCESS.CONFIG.REGWEN | The direct access CSRs are REGWEN protected.                                                                  |
+| OTP_CTRL.CHECK_TRIGGER.CONFIG.REGWEN | The check trigger CSR is REGWEN protected.                                                                    |
+| OTP_CTRL.CHECK.CONFIG.REGWEN         | The check CSR is REGWEN protected.                                                                            |
 
 
 <!-- END CMDGEN -->
