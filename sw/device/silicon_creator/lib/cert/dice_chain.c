@@ -13,6 +13,7 @@
 #include "sw/device/silicon_creator/lib/base/static_dice_cdi_0.h"
 #include "sw/device/silicon_creator/lib/base/util.h"
 #include "sw/device/silicon_creator/lib/cert/dice.h"
+#include "sw/device/silicon_creator/lib/cert/dice_keys.h"
 #include "sw/device/silicon_creator/lib/dbg_print.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/drivers/kmac.h"
@@ -111,10 +112,6 @@ enum {
    * Keymgr DPE default slot for sealing context
    */
   kKeymgrDPESealSlot = 0,
-  /**
-   * Keymgr DPE default slot for attestation context
-   */
-  kKeymgrDPEAttestSlot = 1,
 };
 // Default policy for newly derived DPE context
 static const sc_keymgr_dpe_policies_t kKeymgrDPEDefaultPolicy = {
@@ -340,8 +337,8 @@ rom_error_t dice_chain_attestation_creator(
   // into the attestation slot. Therefore, the source register
   // points to an empty HW slot.
   const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
-      .sel_src_slot = kKeymgrDPEAttestSlot,
-      .sel_dst_slot = kKeymgrDPEAttestSlot,
+      .sel_src_slot = kDiceUdsAttestSlot,
+      .sel_dst_slot = kDiceUdsAttestSlot,
       .policy = kKeymgrDPEDefaultPolicy,
       .binding_value = rom_measurement,
       .version = rom_manifest->max_key_version,
@@ -355,14 +352,15 @@ rom_error_t dice_chain_attestation_creator(
 }
 
 rom_error_t dice_chain_attestation_creator_keygen(void) {
-  // Generate an ECC P256 keypair
-  HARDENED_RETURN_IF_ERROR(otbn_boot_cert_ecc_p256_keygen(
-      kDiceKeyUds, &static_dice_cdi_0.uds_pubkey_id,
-      &static_dice_cdi_0.uds_pubkey));
+  // Load `boot.s` and save the UDS private key first so the subsequent keygen
+  // reuses the loaded app without wiping and reloading IMEM/DMEM twice.
+  HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
+      kDiceKeyUds.keygen_seed_idx, *kDiceKeyUds.keymgr_dpe_diversifier));
 
-  // Save UDS key for signing next stage cert.
-  return otbn_boot_attestation_key_save(kDiceKeyUds.keygen_seed_idx,
-                                        *kDiceKeyUds.keymgr_dpe_diversifier);
+  // Generate an ECC P256 keypair.
+  return otbn_boot_cert_ecc_p256_keygen(kDiceKeyUds,
+                                        &static_dice_cdi_0.uds_pubkey_id,
+                                        &static_dice_cdi_0.uds_pubkey);
 }
 
 // TODO(#31823): Verify these static sw binding values for the CreatorIntKey.
@@ -386,9 +384,11 @@ rom_error_t dice_chain_attestation_creator_int(
   };
 
   // Prepare the data to derive the attestation CreatorIntKey.
+  // UDS retains its parent slot, so advance into the CreatorInt slot with
+  // EraseParent while keeping UDS alive until CDI_0 is signed.
   const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
-      .sel_src_slot = kKeymgrDPEAttestSlot,
-      .sel_dst_slot = kKeymgrDPEAttestSlot,
+      .sel_src_slot = kDiceUdsAttestSlot,
+      .sel_dst_slot = kDiceCreatorIntAttestSlot,
       .policy = kKeymgrDPEDefaultPolicy,
       .binding_value = &kDiceChainCreatorIntAttestBindingValue,
       .version = rom_ext_manifest->max_key_version,
@@ -398,8 +398,8 @@ rom_error_t dice_chain_attestation_creator_int(
   SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
                                 kScKeymgrDPESecMmioMaxVerSet +
                                 kScKeymgrDPESecMmioSlotPolicy));
-  // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold keys
-  // with boot stage set to BootStageOwnerInt (2).
+  // The driver verifies Slot 0 and Slot 2 hold keys with boot stage set to
+  // BootStageOwnerInt (2).
   HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_advance_creator_int(
       adv_sealing_data, adv_attestation_data));
 
@@ -425,11 +425,15 @@ rom_error_t dice_chain_attestation_owner_int(
       .version = rom_ext_manifest->max_key_version,
   };
 
-  // Prepare the data to derive the attestation OwnerIntKey.
+  // Prepare the data to derive the attestation OwnerIntKey (CDI_0) in-place in
+  // Slot 2 with RetainParent=1 so mutable ROM_EXT can advance CDI_0 -> CDI_1
+  // into Slot 1 while retaining CDI_0 until CDI_1 is endorsed.
+  sc_keymgr_dpe_policies_t cdi0_policy = kKeymgrDPEDefaultPolicy;
+  cdi0_policy.parent = kScKeymgrDPESlotPolRetainParent;
   const sc_keymgr_dpe_advance_data_t adv_attestation_data = {
-      .sel_src_slot = kKeymgrDPEAttestSlot,
-      .sel_dst_slot = kKeymgrDPEAttestSlot,
-      .policy = kKeymgrDPEDefaultPolicy,
+      .sel_src_slot = kDiceCreatorIntAttestSlot,
+      .sel_dst_slot = kDiceCdi0AttestSlot,
+      .policy = cdi0_policy,
       .binding_value = rom_ext_measurement,
       .version = rom_ext_manifest->max_key_version,
   };
@@ -438,8 +442,8 @@ rom_error_t dice_chain_attestation_owner_int(
   SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
                                 kScKeymgrDPESecMmioMaxVerSet +
                                 kScKeymgrDPESecMmioSlotPolicy));
-  // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold keys
-  // with boot stage set to BootStageOwner (3).
+  // The driver verifies Slot 0 and Slot 2 hold keys with boot stage set to
+  // BootStageOwner (3).
   HARDENED_RETURN_IF_ERROR(
       sc_keymgr_dpe_advance_owner_int(adv_sealing_data, adv_attestation_data));
 
@@ -469,7 +473,8 @@ rom_error_t dice_chain_attestation_owner_int(
         kDiceKeyCdi0.keygen_seed_idx, *kDiceKeyCdi0.keymgr_dpe_diversifier));
   }
 
-  return kErrorOk;
+  // Erase the retained UDS parent context before exiting IMM_ROM_EXT.
+  return sc_keymgr_dpe_erase_slot(kDiceUdsAttestSlot);
 }
 
 // Compare the UDS identity in the static critical section to the UDS cert
@@ -604,21 +609,30 @@ rom_error_t dice_chain_attestation_owner(
       .version = owner_manifest->max_key_version,
   };
 
-  // Prepare the data to derive the attestation OwnerKey.
+  // Prepare the data to derive the attestation OwnerKey (CDI_1).
   sc_keymgr_dpe_advance_data_t adv_attestation_data;
-  adv_attestation_data.sel_src_slot = kKeymgrDPEAttestSlot;
-  adv_attestation_data.sel_dst_slot = kKeymgrDPEAttestSlot;
+  adv_attestation_data.sel_src_slot = kDiceCdi0AttestSlot;
+  adv_attestation_data.sel_dst_slot = kDiceCdi1AttestSlot;
   adv_attestation_data.policy = kKeymgrDPEDefaultPolicy;
   adv_attestation_data.binding_value =
       (keymgr_dpe_binding_value_t *)&attest_measurement;
   adv_attestation_data.version = owner_manifest->max_key_version;
 
+  // Reload `boot.s` and re-save CDI_0 in OTBN DMEM before advancing keymgr_dpe
+  // to CDI_1, since earlier verification (e.g., stateless sigverify) wipes
+  // DMEM.
+  sc_keymgr_dpe_diversification_t cdi0_div =
+      *kDiceKeyCdi0.keymgr_dpe_diversifier;
+  cdi0_div.sel_src_slot = adv_attestation_data.sel_src_slot;
+  HARDENED_RETURN_IF_ERROR(
+      otbn_boot_attestation_key_save(kDiceKeyCdi0.keygen_seed_idx, cdi0_div));
+
   // Derive the OwnerKeys from the OwnerIntKeys
   SEC_MMIO_WRITE_INCREMENT(2 * (kScKeymgrDPESecMmioSwBindingSet +
                                 kScKeymgrDPESecMmioMaxVerSet +
                                 kScKeymgrDPESecMmioSlotPolicy));
-  // The driver verifies the kKeymgrDPESealSlot / kKeymgrDPEAttestSlot hold keys
-  // with boot stage set to BootStageRuntime (4).
+  // The driver verifies Slot 0 and `kDiceCdi1AttestSlot` hold keys with boot
+  // stage set to BootStageRuntime (4).
   HARDENED_RETURN_IF_ERROR(
       sc_keymgr_dpe_advance_owner(adv_sealing_data, adv_attestation_data));
 
@@ -630,6 +644,10 @@ rom_error_t dice_chain_attestation_owner(
   RETURN_IF_ERROR(dice_chain_load_cert_obj("CDI_1", /*name_size=*/6));
   if (dice_chain.cert_valid == kHardenedBoolFalse) {
     dbg_puts("warning: CDI_1 certificate not valid; updating\r\n");
+    // Re-save the retained CDI_0 signing key into OTBN DMEM before endorsing
+    // CDI_1 (assumes boot.s IMEM and .data remain loaded).
+    HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
+        kDiceKeyCdi0.keygen_seed_idx, *kDiceKeyCdi0.keymgr_dpe_diversifier));
     // Update the cert page buffer.
     size_t updated_cert_size = kDicePageDataSize;
     // TODO(#19596): add owner configuration block measurement to CDI_1 cert.
@@ -648,6 +666,9 @@ rom_error_t dice_chain_attestation_owner(
     HARDENED_RETURN_IF_ERROR(otbn_boot_attestation_key_save(
         kDiceKeyCdi1.keygen_seed_idx, *kDiceKeyCdi1.keymgr_dpe_diversifier));
   }
+
+  // Erase the retained CDI_0 parent slot before handing control to BL0.
+  HARDENED_RETURN_IF_ERROR(sc_keymgr_dpe_erase_slot(kDiceCdi0AttestSlot));
   dice_chain.endorsement_pubkey_id = dice_chain.subject_pubkey_id;
 
   return kErrorOk;

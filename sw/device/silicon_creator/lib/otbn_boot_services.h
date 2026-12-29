@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "sw/device/silicon_creator/lib/attestation.h"
+#include "sw/device/silicon_creator/lib/attestation_seed.h"
 #include "sw/device/silicon_creator/lib/drivers/hmac.h"
 #include "sw/device/silicon_creator/lib/drivers/keymgr_dpe.h"
 #include "sw/device/silicon_creator/lib/sigverify/ecdsa_p256_key.h"
@@ -74,7 +75,9 @@ rom_error_t otbn_boot_attestation_keygen(
  * public key (in big endian order for inserting into a cert) and a key ID
  * (which is a SHA256 digest of the public key).
  *
- * Preconditions: keymgr has been initialized and cranked to the desired stage.
+ * Preconditions: keymgr has been initialized and cranked to the desired stage,
+ * and `otbn_boot_app_load()` (or a self-loading helper such as
+ * `otbn_boot_attestation_key_save()`) has loaded `boot.s`.
  *
  * @param key The description of the desired key to generate.
  * @param[out] pubkey_id The public key ID (for embedding into certificates).
@@ -93,8 +96,8 @@ rom_error_t otbn_boot_cert_ecc_p256_keygen(sc_keymgr_dpe_ecc_key_t key,
  * instead of computing the public key, it computes only the private key and
  * saves it to OTBN's scratchpad memory.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM before saving the new private key.
  *
  * @param additional_seed The attestation key generation seed to load.
  * @param diversification Salt, Slot and version information for key manager
@@ -155,8 +158,8 @@ rom_error_t otbn_boot_attestation_endorse(const hmac_digest_t *digest,
  * value matches the `r` component of the signature, but the caller is
  * responsible for the final comparison.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM (including any previously saved attestation key).
  *
  * @param key An ECDSA-P256 public key.
  * @param sig An ECDSA-P256 signature.
@@ -171,34 +174,10 @@ rom_error_t otbn_boot_sigverify(const ecdsa_p256_public_key_t *key,
                                 uint32_t *recovered_r);
 
 /**
- * Retrieve an additional attestation key generation seed.
- *
- * This function retrieves an optional, secondary key seed to be loaded it into
- * the OTBN data memory (DMEM). This seed complements the primary seed
- * side-loaded from the `keymgr` used by OTBN for generating the attestation
- * key.
- *
- * This implementation is **top-specific** because the seed's origin, storage
- * location and availability vary across OpenTitan hardware configurations.
- *
- * Tops that do not require or provide a secondary seed must indicate this by
- * setting the `seed` parameter to zero and returning 'kErrorOk'.
- *
- * @param seed_idx The index of the seed, if multiple are stored.
- * @param seed The retrieved 32-bit seed. Set to zero if not provided.
- * @return An `error.h` defined error if retrieval fails. Returns `kErrorOk`
- * if the seed is successfully retrieved, or if no seed is required/available
- * by the hardware top (in which case `seed` must be zeroed).
- */
-OT_WARN_UNUSED_RESULT
-rom_error_t otbn_boot_attestation_keygen_seed(uint32_t seed_idx,
-                                              uint32_t *seed);
-
-/**
  * Start an ECDSA-P256 signature verify on OTBN.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM (including any previously saved attestation key).
  *
  * @param key An ECDSA-P256 public key.
  * @param sig An ECDSA-P256 signature.

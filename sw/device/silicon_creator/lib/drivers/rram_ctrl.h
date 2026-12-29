@@ -23,7 +23,8 @@ extern "C" {
  * A logical RRAM info page.
  *
  * Unlike flash, RRAM has only `RRAM_CTRL_PARAM_NUM_INFO_PAGES` (8) physical
- * info pages, too few for the 20 logical pages named in `nvm_info_page_t`.
+ * info pages, too few for the logical pages named in `nvm_info_page_t` (20
+ * wire-format pages plus 5 RRAM-only Region A DICE entries).
  * The remaining pages are emulated on the data partition of the RRAM.
  * The permissions are currently per emulated page region and not per page.
  * This needs to be adjusted: https://github.com/lowRISC/opentitan/issues/30914.
@@ -81,6 +82,23 @@ enum {
    * protected in hardware.
    */
   kRramCtrlOtpPageCount = RRAM_CTRL_PARAM_NUM_OTP_PAGES,
+
+  /**
+   * Region A emulated info page offsets and counts (within
+   * `[kRramCtrlEmulPageBaseA, kRramCtrlEmulPageEndA)`, 64 pages = 32 KiB).
+   * Pages 6..7 and 40..47 are reserved.
+   */
+  kRramCtrlRegionACreatorReserved0Offset = 0,
+  kRramCtrlRegionACreatorReserved0Pages = 4,
+  kRramCtrlRegionADiceMetaCdi0Offset = 4,
+  kRramCtrlRegionADiceMetaCdi0Pages = 1,
+  kRramCtrlRegionADiceMetaCdi1Offset = 5,
+  kRramCtrlRegionADiceMetaCdi1Pages = 1,
+  kRramCtrlRegionADiceMldsaCdi0Offset = 8,
+  kRramCtrlRegionADiceMldsaCdi0Pages = 16,
+  kRramCtrlRegionADiceMldsaCdi1Offset = 24,
+  kRramCtrlRegionADiceMldsaCdi1Pages = 16,
+  kRramCtrlRegionADiceMldsaUdsPages = 16,
 };
 
 /**
@@ -110,9 +128,10 @@ enum {
   /**
    * Emulated info pages, relocated onto the data partition.
    *
-   * All emulated pages are uniformly 4 pages (2048 bytes) each, even though
-   * several don't strictly need it. Pages that DO need the full 2048
-   * bytes:
+   * All Region B emulated pages are uniformly 4 pages (2048 bytes) each,
+   * even though several don't strictly need it. Region A (defined below) adds
+   * 1- and 16-page DICE entries. Pages in Region B that DO need the full
+   * 2048 bytes:
    *  - `OwnerSlot0`/`OwnerSlot1`: back `owner_block_t`, which is 2048 bytes
    *    (`OT_ASSERT_SIZE(owner_block_t, 2048)`).
    *  - `DiceCerts`/`FactoryCerts`: share one `dice_page_t` buffer type and
@@ -144,8 +163,23 @@ enum {
   /**
    * In its own dedicated region (`kRramCtrlEmulRegionA`), not
    * `kRramCtrlEmulRegionB` above; see the comment there.
+   *
+   * Region A layout (64 pages = 32 KiB, locked via EMUL_INFO_REGION_0):
+   *  - Pages  0..3  ( 2 KiB): CreatorReserved0   (Subregion 0: NoAccess)
+   *  - Page   4     (512 B) : DiceMetaCdi0       (Subregion 1: Locked RO)
+   *  - Page   5     (512 B) : DiceMetaCdi1       (Subregion 1: Locked RO)
+   *  - Pages  6..7  ( 1 KiB): Reserved           (Subregion 1: Locked RO)
+   *  - Pages  8..23 ( 8 KiB): DiceMldsaCdi0      (Subregion 1: Locked RO)
+   *  - Pages 24..39 ( 8 KiB): DiceMldsaCdi1      (Subregion 1: Locked RO)
+   *  - Pages 40..47 ( 4 KiB): Reserved           (Subregion 1: Locked RO)
+   *  - Pages 48..63 ( 8 KiB): DiceMldsaUds       (top-anchored at EndA)
    */ \
-  X(kRramCtrlInfoPageCreatorReserved0, kRramCtrlEmulPageBaseA + 0, true, 4) \
+  X(kRramCtrlInfoPageCreatorReserved0, kRramCtrlEmulPageBaseA + kRramCtrlRegionACreatorReserved0Offset, true, kRramCtrlRegionACreatorReserved0Pages) \
+  X(kRramCtrlInfoPageDiceMetaCdi0,     kRramCtrlEmulPageBaseA + kRramCtrlRegionADiceMetaCdi0Offset,     true, kRramCtrlRegionADiceMetaCdi0Pages) \
+  X(kRramCtrlInfoPageDiceMetaCdi1,     kRramCtrlEmulPageBaseA + kRramCtrlRegionADiceMetaCdi1Offset,     true, kRramCtrlRegionADiceMetaCdi1Pages) \
+  X(kRramCtrlInfoPageDiceMldsaCdi0,    kRramCtrlEmulPageBaseA + kRramCtrlRegionADiceMldsaCdi0Offset,    true, kRramCtrlRegionADiceMldsaCdi0Pages) \
+  X(kRramCtrlInfoPageDiceMldsaCdi1,    kRramCtrlEmulPageBaseA + kRramCtrlRegionADiceMldsaCdi1Offset,    true, kRramCtrlRegionADiceMldsaCdi1Pages) \
+  X(kRramCtrlInfoPageDiceMldsaUds,     kRramCtrlEmulPageEndA - kRramCtrlRegionADiceMldsaUdsPages,       true, kRramCtrlRegionADiceMldsaUdsPages) \
 // clang-format on
 
 /**
@@ -177,6 +211,33 @@ static_assert((uint32_t)kRramCtrlInfoPagesRegionATotal <=
                   (uint32_t)kRramCtrlReservedPageCount,
               "RRAM_CTRL_INFO_PAGES_DEFINE's Region A entries overflow "
               "kRramCtrlEmulRegionA's window");
+#define INFO_PAGE_CHECK_REGION_A_BOUNDS_(name_, page_id_, emulated_,     \
+                                         num_pages_)                     \
+  static_assert(!((emulated_) && (page_id_) >= kRramCtrlEmulPageBaseA && \
+                  (page_id_) < kRramCtrlEmulPageEndA) ||                 \
+                    ((uint32_t)(page_id_) + (uint32_t)(num_pages_) <=    \
+                     (uint32_t)kRramCtrlEmulPageEndA),                   \
+                #name_ " overflows kRramCtrlEmulRegionA's window");
+RRAM_CTRL_INFO_PAGES_DEFINE(INFO_PAGE_CHECK_REGION_A_BOUNDS_)
+#undef INFO_PAGE_CHECK_REGION_A_BOUNDS_
+static_assert(kRramCtrlRegionACreatorReserved0Offset +
+                          kRramCtrlRegionACreatorReserved0Pages <=
+                      kRramCtrlRegionADiceMetaCdi0Offset &&
+                  kRramCtrlRegionADiceMetaCdi0Offset +
+                          kRramCtrlRegionADiceMetaCdi0Pages <=
+                      kRramCtrlRegionADiceMetaCdi1Offset &&
+                  kRramCtrlRegionADiceMetaCdi1Offset +
+                          kRramCtrlRegionADiceMetaCdi1Pages <=
+                      kRramCtrlRegionADiceMldsaCdi0Offset &&
+                  kRramCtrlRegionADiceMldsaCdi0Offset +
+                          kRramCtrlRegionADiceMldsaCdi0Pages <=
+                      kRramCtrlRegionADiceMldsaCdi1Offset &&
+                  (uint32_t)(kRramCtrlEmulPageBaseA +
+                             kRramCtrlRegionADiceMldsaCdi1Offset +
+                             kRramCtrlRegionADiceMldsaCdi1Pages) <=
+                      (uint32_t)(kRramCtrlEmulPageEndA -
+                                 kRramCtrlRegionADiceMldsaUdsPages),
+              "Region A emulated info page entries overlap");
 static_assert((uint32_t)kRramCtrlInfoPagesRegionBTotal <=
                   (uint32_t)(kRramCtrlReservedPageCount -
                              kRramCtrlOtpPageCount),
@@ -264,6 +325,11 @@ enum {
   kRramCtrlSecMmioDataRegionProtect = 2,
   kRramCtrlSecMmioDataRegionProtectLock = 1,
   kRramCtrlSecMmioInit = 1,
+  // 4 (subregions 0..1 placement+cfg) + 2 (window 0 + regwen) +
+  // 2 (window 1 + regwen) + 2 * RRAM_CTRL_PARAM_NUM_EMUL_INFO_SUBREGIONS
+  // (placement + cfg regwens) + 1 (`DIS.DIS_ALL_REWRITE`).
+  kRramCtrlSecMmioEmulRegionALockdown =
+      9 + 2 * RRAM_CTRL_PARAM_NUM_EMUL_INFO_SUBREGIONS,
 };
 
 /**
@@ -347,6 +413,11 @@ typedef struct rram_ctrl_error_code {
 void rram_ctrl_error_code_get(rram_ctrl_error_code_t *error_code);
 
 /**
+ * Clears all sticky bits in the RRAM controller `ERR_CODE` register (W1C).
+ */
+void rram_ctrl_error_code_clear(void);
+
+/**
  * Reads data from the data partition.
  *
  * @param addr Address to read from.
@@ -356,6 +427,21 @@ void rram_ctrl_error_code_get(rram_ctrl_error_code_t *error_code);
  */
 OT_WARN_UNUSED_RESULT
 rom_error_t rram_ctrl_data_read(uint32_t addr, uint32_t word_count, void *data);
+
+/**
+ * Reads data from the data partition, clearing `ERR_CODE` and
+ * `FAULT_STATUS.PHY_RELBL_ERR` and returning all zeros when the transaction
+ * fails strictly with an ECC reliability read error.
+ *
+ * @param addr Address to read from.
+ * @param word_count Number of bus words to read.
+ * @param[out] data Buffer to store the read data. Must be word aligned.
+ * @return Result of the operation.
+ */
+OT_WARN_UNUSED_RESULT
+rom_error_t rram_ctrl_data_read_zeros_on_read_error(uint32_t addr,
+                                                    uint32_t word_count,
+                                                    void *data);
 
 /**
  * Reads data from an information page.
@@ -584,6 +670,29 @@ void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page);
  * @param info_page A real information page (`emulated` = false).
  */
 void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page);
+
+/**
+ * Locks down `kRramCtrlEmulRegionA` fail-closed via `EMUL_INFO_REGION_0` and
+ * disables/locks `EMUL_INFO_REGION_1` until next reset.
+ *
+ * Configures Subregion 0 (`CreatorReserved0`, pages 0..3) as NoAccess,
+ * Subregion 1 (pages 4..63, ML-DSA DICE metadata & certs) as Locked Read-Only
+ * with the default data-region scrambling/ECC config, locks all 24 subregion
+ * placement and config REGWENs, locks Window 1 disabled so BL0 cannot
+ * override lower-priority `MP_REGION` entries, and sets `DIS.DIS_ALL_REWRITE`
+ * chip-wide until reset so `RramOpRewrite` (`HwLoopBack`) cannot bypass
+ * `EMUL_INFO_REGION_0`.
+ *
+ * Because `rram_ctrl` applies `window_deny_cfg` to all `host_tl` accesses
+ * across `EMUL_INFO_REGION_0`, post-lockdown reads of Subregion 1 must use the
+ * controller FIFO interface (`core_tl`, e.g. `rram_ctrl_data_read()` or
+ * `nvm_ctrl_info_read*()`), not direct memory-mapped CPU loads.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioEmulRegionALockdown)` when
+ * sec_mmio is being used to check expectations.
+ */
+void rram_ctrl_emul_region_a_lockdown(void);
 
 /**
  * Enable execution from RRAM.

@@ -19,9 +19,20 @@ void rram_ctrl_error_code_get(rram_ctrl_error_code_t *error_code) {
   MockRramCtrl::Instance().ErrorCodeGet(error_code);
 }
 
+void rram_ctrl_error_code_clear(void) {
+  MockRramCtrl::Instance().ErrorCodeClear();
+}
+
 rom_error_t rram_ctrl_data_read(uint32_t addr, uint32_t word_count,
                                 void *data) {
   return MockRramCtrl::Instance().DataRead(addr, word_count, data);
+}
+
+rom_error_t rram_ctrl_data_read_zeros_on_read_error(uint32_t addr,
+                                                    uint32_t word_count,
+                                                    void *data) {
+  return MockRramCtrl::Instance().DataReadZerosOnReadError(addr, word_count,
+                                                           data);
 }
 
 rom_error_t rram_ctrl_info_read(const rram_ctrl_info_page_t *info_page,
@@ -93,6 +104,10 @@ void rram_ctrl_exec_set(uint32_t exec_val) {
 
 void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page) {
   MockRramCtrl::Instance().InfoPageLockdown(info_page);
+}
+
+void rram_ctrl_emul_region_a_lockdown(void) {
+  MockRramCtrl::Instance().EmulRegionALockdown();
 }
 
 }  // extern "C"

@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::template::{
     BasicConstraints, Certificate, CertificateExtension, Conversion, DiceTcbInfoExtension,
     DiceTcbInfoFlags, EcPublicKey, EcPublicKeyInfo, EcdsaSignature, FirmwareId, KeyUsage,
-    Signature, SizeRange, SubjectPublicKeyInfo, Template, Value, Variable, VariableType,
+    MldsaPublicKeyInfo, Signature, SizeRange, SubjectPublicKeyInfo, Template, Value, Variable,
+    VariableType,
 };
 
 /// Substitution value: this is the raw value loaded from a hjson/json file
@@ -24,6 +25,8 @@ use crate::template::{
 #[serde(untagged)]
 pub enum SubstValue {
     ByteArray(Vec<u8>),
+    #[serde(skip)]
+    TweakedByteArray(Vec<u8>),
     Uint32(u32),
     String(String),
     Boolean(bool),
@@ -66,17 +69,24 @@ impl SubstValue {
     // type. If the type specified size is zero then any size is accepted, otherwise
     // the size constraint will be enforced.
     pub fn parse(&self, var_type: &VariableType) -> Result<SubstValue> {
-        match *var_type {
+        let parsed = match *var_type {
             VariableType::ByteArray { .. } => self.parse_as_byte_array(var_type.size()),
             VariableType::Integer { .. } => self.parse_as_integer(var_type.size()),
             VariableType::String { .. } => self.parse_as_string(var_type.size()),
             VariableType::Boolean => self.parse_as_boolean(),
+        }?;
+
+        if var_type.use_msb_tweak()
+            && let SubstValue::ByteArray(bytes) = parsed
+        {
+            return Ok(SubstValue::TweakedByteArray(bytes));
         }
+        Ok(parsed)
     }
 
     fn parse_as_byte_array(&self, size: usize) -> Result<SubstValue> {
         match self {
-            SubstValue::ByteArray(bytes) => {
+            SubstValue::ByteArray(bytes) | SubstValue::TweakedByteArray(bytes) => {
                 ensure!(
                     size == 0 || bytes.len() == size,
                     "expected a byte array of size {size} but got {} bytes",
@@ -102,7 +112,7 @@ impl SubstValue {
 
     fn parse_as_integer(&self, size: usize) -> Result<SubstValue> {
         match self {
-            SubstValue::ByteArray(bytes) => {
+            SubstValue::ByteArray(bytes) | SubstValue::TweakedByteArray(bytes) => {
                 // Integer are represented as byte arrays.
                 ensure!(
                     size == 0 || bytes.len() <= size,
@@ -230,14 +240,15 @@ impl ConvertValue<Vec<u8>> for SubstValue {
             tweak_msb: None,
         })?;
         // The only supported conversion to byte array is from a byte array.
-        let SubstValue::ByteArray(bytes) = val else {
-            bail!("cannot substitute a byte-array field with value {:?}", self);
+        let bytes = match val {
+            SubstValue::ByteArray(bytes) | SubstValue::TweakedByteArray(bytes) => bytes,
+            _ => bail!("cannot substitute a byte-array field with value {:?}", self),
         };
         ensure!(
             convert.is_none(),
             "substitution of a byte-array field with a byte-array value cannot specify a conversion"
         );
-        Ok(bytes.clone())
+        Ok(bytes)
     }
 
     fn unconvert(val: &Vec<u8>) -> Result<SubstValue> {
@@ -254,6 +265,18 @@ impl ConvertValue<BigUint> for SubstValue {
         match val {
             SubstValue::ByteArray(bytes) => {
                 // No conversion means big-endian.
+                match convert {
+                    None | Some(Conversion::BigEndian) => Ok(BigUint::from_bytes_be(&bytes)),
+                    _ => bail!(
+                        "substitution of an integer field with a byte-array cannot specify conversion {:?}",
+                        convert
+                    ),
+                }
+            }
+            SubstValue::TweakedByteArray(mut bytes) => {
+                if !bytes.is_empty() {
+                    bytes[0] |= 0x80;
+                }
                 match convert {
                     None | Some(Conversion::BigEndian) => Ok(BigUint::from_bytes_be(&bytes)),
                     _ => bail!(
@@ -283,7 +306,7 @@ impl ConvertValue<String> for SubstValue {
                 );
                 Ok(x.clone())
             }
-            SubstValue::ByteArray(bytes) => match convert {
+            SubstValue::ByteArray(bytes) | SubstValue::TweakedByteArray(bytes) => match convert {
                 Some(Conversion::LowercaseHex) => Ok(bytes.encode_hex::<String>()),
                 _ => bail!(
                     "substitution of a string field with a byte-array cannot specify conversion {:?}",
@@ -505,7 +528,24 @@ impl Subst for SubjectPublicKeyInfo {
             SubjectPublicKeyInfo::EcPublicKey(ec) => {
                 Ok(SubjectPublicKeyInfo::EcPublicKey(ec.subst(data)?))
             }
+            SubjectPublicKeyInfo::Mldsa44(mldsa) => {
+                Ok(SubjectPublicKeyInfo::Mldsa44(mldsa.subst(data)?))
+            }
+            SubjectPublicKeyInfo::Mldsa65(mldsa) => {
+                Ok(SubjectPublicKeyInfo::Mldsa65(mldsa.subst(data)?))
+            }
+            SubjectPublicKeyInfo::Mldsa87(mldsa) => {
+                Ok(SubjectPublicKeyInfo::Mldsa87(mldsa.subst(data)?))
+            }
         }
+    }
+}
+
+impl Subst for MldsaPublicKeyInfo {
+    fn subst(&self, data: &SubstData) -> Result<MldsaPublicKeyInfo> {
+        Ok(MldsaPublicKeyInfo {
+            public_key: self.public_key.subst(data)?,
+        })
     }
 }
 
@@ -531,6 +571,15 @@ impl Subst for Signature {
     fn subst(&self, data: &SubstData) -> Result<Signature> {
         match self {
             Signature::EcdsaWithSha256 { value } => Ok(Signature::EcdsaWithSha256 {
+                value: value.subst(data)?,
+            }),
+            Signature::Mldsa44 { value } => Ok(Signature::Mldsa44 {
+                value: value.subst(data)?,
+            }),
+            Signature::Mldsa65 { value } => Ok(Signature::Mldsa65 {
+                value: value.subst(data)?,
+            }),
+            Signature::Mldsa87 { value } => Ok(Signature::Mldsa87 {
                 value: value.subst(data)?,
             }),
         }
@@ -837,5 +886,38 @@ mod tests {
         assert_eq!(conv_none.unwrap(), b);
         assert!(conv_lowercase.is_err());
         assert!(conv_bigendian.is_err());
+    }
+
+    /// Test `tweak-msb: true` parsing and conversions (`TweakedByteArray`).
+    #[test]
+    fn tweak_msb_conversions() {
+        let raw = vec![0x01, 0x23, 0x45, 0x67];
+        let parsed = SubstValue::ByteArray(raw.clone())
+            .parse(&VariableType::ByteArray {
+                size: SizeRange::ExactSize(4),
+                tweak_msb: Some(true),
+            })
+            .unwrap();
+        assert_eq!(parsed, SubstValue::TweakedByteArray(raw.clone()));
+
+        // Byte-array and lowercase-hex string conversions preserve the untweaked MSB.
+        let as_bytes: Vec<u8> = parsed.convert(&None).unwrap();
+        assert_eq!(as_bytes, raw);
+        let as_hex: String = parsed.convert(&Some(Conversion::LowercaseHex)).unwrap();
+        assert_eq!(as_hex, "01234567");
+
+        // Integer conversions set bit 0x80 on the leading byte and reject LowercaseHex.
+        let expected_tweaked = BigUint::from_bytes_be(&[0x81, 0x23, 0x45, 0x67]);
+        let as_int_none: BigUint = parsed.convert(&None).unwrap();
+        let as_int_be: BigUint = parsed.convert(&Some(Conversion::BigEndian)).unwrap();
+        let as_int_hex: Result<BigUint> = parsed.convert(&Some(Conversion::LowercaseHex));
+        assert_eq!(as_int_none, expected_tweaked);
+        assert_eq!(as_int_be, expected_tweaked);
+        assert!(as_int_hex.is_err());
+
+        // Empty TweakedByteArray converts to zero without panicking.
+        let empty_tweaked = SubstValue::TweakedByteArray(vec![]);
+        let empty_int: BigUint = empty_tweaked.convert(&None).unwrap();
+        assert_eq!(empty_int, BigUint::from(0u32));
     }
 }

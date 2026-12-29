@@ -1,0 +1,104 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+    name: "cdi_1_mldsa87",
+
+    variables: {
+        // Owner ML-DSA-87 public key (FIPS 204 / RFC 9881, 2,592 bytes).
+        owner_pub_key_mldsa87: {
+            type: "byte-array",
+            exact-size: 2592,
+        },
+        // Owner public key ID: 20-byte big-endian SHA-384 prefix derived from
+        // the raw ML-DSA-87 public key.
+        owner_pub_key_id: {
+            type: "byte-array",
+            exact-size: 20,
+            tweak-msb: true,
+        },
+        // Identifier of the owner intermediate (CDI_0) public key used to sign
+        // this certificate.
+        owner_intermediate_pub_key_id: {
+            type: "byte-array",
+            exact-size: 20,
+            tweak-msb: true,
+        },
+        // Hash of the owner stage firmware (SHA-256).
+        owner_hash: {
+            type: "byte-array",
+            exact-size: 32,
+        },
+        // Hash of the owner manifest (SHA-256).
+        owner_manifest_hash: {
+            type: "byte-array",
+            exact-size: 32,
+        },
+        // Hash chain of all previous owners (SHA-256).
+        owner_history_hash: {
+            type: "byte-array",
+            exact-size: 32,
+        },
+        // Owner security version, used to prevent rollback.
+        owner_security_version: {
+            type: "byte-array",
+            exact-size: 4,
+            tweak-msb: true,
+        },
+        // Debug (whether owner FW is signed with PROD or DEV/TEST keys).
+        debug_flag: {
+            type: "boolean",
+        },
+        // Raw Pure ML-DSA-87 certificate signature (FIPS 204 / RFC 9881, 4,627 bytes).
+        cert_signature: {
+            type: "byte-array",
+            exact-size: 4627,
+        },
+    },
+
+    certificate: {
+        serial_number: { var: "owner_pub_key_id", convert: "big-endian" },
+        issuer: [
+            { serial_number: { var: "owner_intermediate_pub_key_id", convert: "lowercase-hex" } },
+        ],
+        subject: [
+            { serial_number: { var: "owner_pub_key_id", convert: "lowercase-hex" } },
+        ],
+        // From the Open Profile for DICE specification:
+        // https://pigweed.googlesource.com/open-dice/+/refs/heads/main/docs/specification.md#x_509-cdi-certificates
+        not_before: "20180322235959Z",
+        not_after: "99991231235959Z",
+        subject_public_key_info: {
+            algorithm: "mldsa-87",
+            public_key: { var: "owner_pub_key_mldsa87" },
+        },
+        authority_key_identifier: { var: "owner_intermediate_pub_key_id" },
+        subject_key_identifier: { var: "owner_pub_key_id" },
+        basic_constraints: { ca: true },
+        key_usage: { cert_sign: true },
+        private_extensions: [
+            {
+                type: "dice_tcb_info",
+                vendor: "OpenTitan",
+                model: "Owner",
+                svn: { var: "owner_security_version", convert: "big-endian" },
+                layer: 2,
+                fw_ids: [
+                    { hash_algorithm: "sha256", digest: { var: "owner_hash" } },
+                    { hash_algorithm: "sha256", digest: { var: "owner_manifest_hash" } },
+                    { hash_algorithm: "sha256", digest: { var: "owner_history_hash" } },
+                ],
+                flags: {
+                    not_configured: false,
+                    not_secure: false,
+                    recovery: false,
+                    debug: { var: "debug_flag" },
+                },
+            },
+        ],
+        signature: {
+            algorithm: "mldsa-87",
+            value: { var: "cert_signature" },
+        },
+    },
+}
