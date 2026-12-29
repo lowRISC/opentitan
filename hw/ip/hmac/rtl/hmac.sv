@@ -407,7 +407,8 @@ module hmac
   assign hash_continue          = reg_hash_continue & prim_mubi_pkg::mubi4_test_true_strict(sha_en)
                                                      & ~cfg_block & ~invalid_config &
                                                      ~sideload_protect;
-  assign hash_stop              = reg_hash_stop     & ~sideload_protect;
+  assign hash_stop              = reg_hash_stop     & prim_mubi_pkg::mubi4_test_true_strict(sha_en)
+                                                     & cfg_block & ~sideload_protect;
   assign hash_process           = reg_hash_process  & prim_mubi_pkg::mubi4_test_true_strict(sha_en)
                                                      & cfg_block &  ~invalid_config;
   assign hash_start_or_continue = hash_start | hash_continue;
@@ -417,7 +418,7 @@ module hmac
       cfg_block <= '0;
     end else if (hash_start_or_continue) begin
       cfg_block <= 1'b 1;
-    end else if (reg_hash_done || hash_stop || sideload_key_invalid) begin
+    end else if (hash_done_event || sideload_key_invalid) begin
       cfg_block <= 1'b 0;
     end
   end
