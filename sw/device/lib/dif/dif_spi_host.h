@@ -338,8 +338,8 @@ typedef struct dif_spi_host_status {
    */
   bool least_significant_first;
   /**
-   * If true, the number of 32-bits in the `RX FIFO` now exceeds the
-   * `CONTROL.RX_WATERMARK`entries (32b each).
+   * If true, the number of 32-bits in the `RX FIFO` is greater than or equal
+   * to the `CONTROL.RX_WATERMARK` entries (32b each).
    */
   bool rx_water_mark;
   /**
@@ -349,12 +349,12 @@ typedef struct dif_spi_host_status {
   uint32_t cmd_queue_depth;
   /**
    * Indicates how many unread 32-bit words are currently in the `RX FIFO`.
-   * When active, this result may an underestimate due to synchronization
-   * delays.
    */
   uint32_t rx_queue_depth;
   /**
-   * Indicates how many unsent 32-bit words are currently in the`TX FIFO`.
+   * Indicates how many unsent 32-bit words are currently in the `TX FIFO`.
+   * This includes the word held in the byte select, so it can be one more
+   * than the `TX FIFO` depth.
    */
   uint32_t tx_queue_depth;
 } dif_spi_host_status_t;

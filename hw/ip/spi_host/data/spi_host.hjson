@@ -317,8 +317,8 @@
         }
         { bits: "20",
           name: "RXWM",
-          desc: '''If high, the number of 32-bits in the RX FIFO now exceeds the
-                   !!CONTROL.RX_WATERMARK entries (32b each).'''
+          desc: '''If high, the number of 32-bits in the RX FIFO is greater than or equal to
+                   the !!CONTROL.RX_WATERMARK entries (32b each).'''
           resval: "0x0"
         },
         { bits: "19:16",
@@ -330,15 +330,14 @@
         { bits: "15:8",
           name: "RXQD",
           desc: '''Receive queue depth. Indicates how many unread 32-bit words are
-                   currently in the RX FIFO.  When active, this result may an
-                   underestimate due to synchronization delays.''',
+                   currently in the RX FIFO.''',
           resval: "0x0"
         },
         { bits: "7:0",
           name: "TXQD",
           desc: '''Transmit queue depth.
                    Indicates how many unsent 32-bit words are currently in the TX FIFO.
-                   When active, this result may be an overestimate due to synchronization delays.
+                   This includes the word held in the byte select, so it can be one more than the TX FIFO depth.
                 ''',
           resval: "0x0"
         }
@@ -660,7 +659,7 @@
         { bits: "2",
           name: "RXWM",
           desc: '''Assert to send a spi_event interrupt whenever the number of 32-bit words in
-                   the RX FIFO is greater than !!CONTROL.RX_WATERMARK. To prevent the
+                   the RX FIFO is greater than or equal to !!CONTROL.RX_WATERMARK. To prevent the
                    reassertion of this interrupt, read more data from the RX FIFO, or
                    increase !!CONTROL.RX_WATERMARK.''',
           resval: "0x0"
