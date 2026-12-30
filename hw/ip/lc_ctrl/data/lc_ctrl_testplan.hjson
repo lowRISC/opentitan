@@ -112,7 +112,10 @@
       desc: '''
             This test randomly executes the error scenarios:
             - otp_ctrl input lc_trans_cnt reaches 24
-            - lc_ctrl state transition request is invalid
+            - lc_ctrl state transition request is invalid:
+              - The target state can't be reached from the current state.
+              - TRANSITION_TARGET doesn't hold a life cycle state.
+              - The replicas in TRANSITION_TARGET differ.
             - input LC token does not match the output from otp_ctrl
             - nvm rma responses to lc_ctrl request with error
             - lc_ctrl clock bypass responses with error

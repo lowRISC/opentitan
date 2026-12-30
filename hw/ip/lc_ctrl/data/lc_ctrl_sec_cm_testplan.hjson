@@ -90,10 +90,18 @@
       desc: '''
       STATE.CONFIG.SPARSE:
 
-      Verify this countermeasure with a standardized test.
+      Verify the replicated encoding in the CSRs as follows:
+
+      * LC_STATE: Verify that all replicas hold the decoded life cycle state.
+
+      * TRANSITION_TARGET: Verify that a life cycle transition leads to a
+        TRANSITION_ERROR if the replicas differ or don't encode a life cycle
+        state. The main life cycle FSM should not progress through the
+        `TransProgSt` if this error occurs.
       '''
       stage: V2S
-      tests: ["lc_ctrl_sec_cm", "lc_ctrl_state_failure"]
+      tests: ["lc_ctrl_sec_cm", "lc_ctrl_state_failure", "lc_ctrl_errors",
+              "lc_ctrl_jtag_errors"]
     }
     {
       name: sec_cm_main_fsm_sparse
