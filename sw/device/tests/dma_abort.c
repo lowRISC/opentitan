@@ -6,6 +6,7 @@
 #include "hw/top/dt/pinmux.h"
 #include "hw/top/dt/spi_host.h"
 #include "sw/device/lib/arch/device.h"
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/dif/dif_base.h"
 #include "sw/device/lib/dif/dif_dma.h"
@@ -33,11 +34,11 @@ enum {
 // This location will be update from SV
 static volatile const uint8_t kSoftwareBarrier = 0;
 
-// Expected digest value gets backdoor'ed from the hardware
-// Although not used, we need to keep it here as the shared vseq
-// wants to write it.
-static volatile uint32_t kShaDigestExpData[16];
-static volatile uint8_t kShaMode;
+// Expected digest value gets backdoor'ed from the hardware. These must be const
+// to be placed in the CTN RAM: the testbench cannot backdoor-write the main RAM
+// correctly (#23926).
+static volatile const uint32_t kShaDigestExpData[16];
+static volatile const uint8_t kShaMode;
 
 uint32_t digest[16];
 uint8_t received_data[TX_SIZE] __attribute__((aligned(4)));
@@ -65,9 +66,6 @@ bool test_main(void) {
   // DV sync message
   LOG_INFO("spi host configuration complete");
 
-  // Dummy assignment to avoid any unused variable warnings
-  kShaDigestExpData[0] = 0;
-
   setup_spi_dma_transaction(&spi_host, &dma, &received_data[0], CHUNK_SIZE,
                             TX_SIZE);
 
@@ -82,6 +80,7 @@ bool test_main(void) {
   CHECK_DIF_OK(dif_dma_status_get(&dma, &status));
 
   CHECK(status & kDifDmaStatusAborted, "Abort bit not set");
+  CHECK(!(status & kDifDmaStatusDone), "Transfer finished before the abort");
 
   // Reset and re-init the SPI
   init_spi_host(&spi_host, (uint32_t)kClockFreqHiSpeedPeripheralHz,
@@ -96,9 +95,15 @@ bool test_main(void) {
 
   CHECK_DIF_OK(dif_dma_sha2_digest_get(&dma, kShaMode, digest));
 
+  // The digest length is in 32-bit words. Read the expected digest with
+  // volatile accesses so that the compiler keeps the backdoor-written object.
   uint32_t digest_len;
   CHECK_DIF_OK(dif_dma_get_digest_length(kShaMode, &digest_len));
-  CHECK_ARRAYS_EQ((uint8_t *)digest, (uint8_t *)kShaDigestExpData, digest_len);
+  uint32_t exp_digest[ARRAYSIZE(kShaDigestExpData)];
+  for (size_t i = 0; i < ARRAYSIZE(exp_digest); ++i) {
+    exp_digest[i] = kShaDigestExpData[i];
+  }
+  CHECK_ARRAYS_EQ(digest, exp_digest, digest_len);
 
   return true;
 }

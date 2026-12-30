@@ -238,8 +238,14 @@ bool test_main(void) {
   }
 
   // We only check the digest. If that's valid, we assume the correct data to be
-  // transferred
-  CHECK_ARRAYS_EQ((uint8_t *)digest, (uint8_t *)kShaDigestExpData, digest_len);
+  // transferred. The digest length is in 32-bit words. Read the expected digest
+  // with volatile accesses so that the compiler keeps the backdoor-written
+  // object.
+  uint32_t exp_digest[ARRAYSIZE(kShaDigestExpData)];
+  for (size_t i = 0; i < ARRAYSIZE(exp_digest); ++i) {
+    exp_digest[i] = kShaDigestExpData[i];
+  }
+  CHECK_ARRAYS_EQ(digest, exp_digest, digest_len);
 
   dif_dma_transaction_t transaction = {
       .source = {.address = (uint32_t)&received_data[0],
