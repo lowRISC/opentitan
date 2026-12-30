@@ -73,6 +73,8 @@ class lc_ctrl_env_cov extends cip_base_env_cov #(
     count_illegal_err_cp: coverpoint cfg.err_inj.count_illegal_err;
     count_backdoor_err_cp: coverpoint cfg.err_inj.count_backdoor_err;
     transition_err_cp: coverpoint cfg.err_inj.transition_err;
+    target_invalid_err_cp: coverpoint cfg.err_inj.target_invalid_err;
+    target_redun_err_cp: coverpoint cfg.err_inj.target_redun_err;
     transition_count_err_cp: coverpoint cfg.err_inj.transition_count_err;
     post_trans_err_cp: coverpoint cfg.err_inj.post_trans_err;
     security_escalation_err_cp: coverpoint cfg.err_inj.security_escalation_err;
@@ -109,6 +111,8 @@ class lc_ctrl_env_cov extends cip_base_env_cov #(
     `LC_CTRL_JTAG_ERROR_CROSS(count_err)
     `LC_CTRL_JTAG_ERROR_CROSS(count_backdoor_err)
     `LC_CTRL_JTAG_ERROR_CROSS(transition_err)
+    `LC_CTRL_JTAG_ERROR_CROSS(target_invalid_err)
+    `LC_CTRL_JTAG_ERROR_CROSS(target_redun_err)
     `LC_CTRL_JTAG_ERROR_CROSS(transition_count_err)
     `LC_CTRL_JTAG_ERROR_CROSS(post_trans_err)
      //verilog_format: on

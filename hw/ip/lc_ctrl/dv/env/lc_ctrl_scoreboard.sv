@@ -547,11 +547,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     // Incremented LcCntIn - next() works because of encoding method
     const lc_cnt_e LcCntInInc = LcCntIn.next();
     // ICEBOX(#18078) - unclear what this TODO refers to (needs expanding for JTAG registers)
-    const
-    lc_state_e
-    LcTargetState = encode_lc_state(
-        dec_lc_state_e'(cfg.ral.transition_target.state.get_mirrored_value())
-    );
+    const uvm_reg_data_t Target = cfg.ral.transition_target.state.get_mirrored_value();
     lc_state_e lc_state_exp;
     lc_cnt_e lc_cnt_exp;
 
@@ -564,11 +560,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
       // Second program transaction programs both the incremented count and
       // the transition target state in (TRANSITION_TARGET register)
       lc_cnt_exp   = LcCntInInc;
-      lc_state_exp = LcTargetState;
+      lc_state_exp = encode_lc_state(dec_lc_state_e'(Target));
     end
 
     // Transition to SCRAP state always programs LcCnt24
-    if (LcTargetState == LcStScrap) begin
+    if (Target == {DecLcStateNumRep{DecLcStScrap}}) begin
       lc_cnt_exp = LcCnt24;
       lc_state_exp = LcStScrap;
     end
