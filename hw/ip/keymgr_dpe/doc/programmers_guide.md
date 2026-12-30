@@ -85,7 +85,7 @@ At the end of a successful operation, the slot selected by `SLOT_DST_SEL` is loa
 
 The slot `SLOT_SRC_SEL` remains unmodified (unless `SLOT_SRC_SEL = SLOT_DST_SEL` required by `retain_parent = false`).
 
-A non-successful operation does not update any of the slots.
+A non-successful operation does not update any of the slots, unless it ends with a fault (see [Errors and Faults](theory_of_operation.md#errors-and-faults)).
 
 The software is able to read the current state of key manager, however it never has access to the associated internal key.
 

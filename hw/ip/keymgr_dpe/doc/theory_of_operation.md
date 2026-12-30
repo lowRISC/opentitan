@@ -119,7 +119,7 @@ This allows the software to keep the last valid keys while preventing keymgr_DPE
 
 ### Invalid
 `Invalid` state is entered whenever key manager is deactivated through the [life cycle connection](#life-cycle-connection) or when a [fault](#errors-and-faults) is detected, independent of whether an operation is ongoing.
-Upon `Invalid` entry, the internal key, the sideload key slots and the software key are all wiped.
+Upon `Invalid` entry, any key held in the internal key slots, the sideload key slots or the software key registers is wiped.
 
 ### Invalid and Disabled State
 
@@ -162,6 +162,7 @@ In particular, the destination slot for the UDS is chosen by SW, and there is no
 Moreover, since the destination slot for this first advance call has no parent, its `boot_stage` value is not incremented but initialized to `0`.
 This initial latching can be repeated with the [_Load Root Key_](#load-root-key-and-load-secondary-root-key) operation unless locked with the `LOAD_ROOT_KEY_LOCK` register.
 If the OTP creator root key is not valid during the latching cycle, keymgr_dpe moves to `Invalid` state.
+See [Errors and Faults](#errors-and-faults) for a fault during this call.
 
 Further advance calls use the key stored in the specified `CONTROL_SHADOWED.SLOT_SRC_SEL` slot (equally referred to as _parent_ or _source_ slot) , and the result of the derivation updates the slot specified by `CONTROL_SHADOWED.SLOT_DST_SEL`  (referred to as _destination_ or _child_ slot).
 Assuming that `key_policy`, `boot_stage` or `valid` bits of the parent context permit, the child secret is derived from the parent secret through a key derivation function during advance operation.
@@ -360,7 +361,18 @@ Disable operation simply moves the keymgr_DPE's FSM into `Disabled` state. This 
 keymgr_dpe distinguishes between errors and faults.
 Errors may be caused by software, for example by an invalid command, and are reported in `ERR_CODE`.
 Faults cannot be caused by software and are reported in `FAULT_STATUS`.
-In `Reset` and `Available` state, a fault moves keymgr_dpe to [`Invalid`](#invalid) state, see [Security Alerts](interfaces.md#security-alerts) for the respective alerts.
+In `Reset`, `Available` and `Disabled` state, a fault moves keymgr_dpe to [`Invalid`](#invalid) state, see [Security Alerts](interfaces.md#security-alerts) for the respective alerts.
+
+Synchronous faults are reported in the cycle in which the operation that saw them completes.
+Asynchronous faults can happen at any time, and they stay active until reset.
+Once fault handling completes, no key remains in any slot.
+
+When the first advance is about to load the OTP creator root key, keymgr_dpe checks for a reported fault.
+If one is present, the call fails and the root key is not latched.
+
+The one exception to entering `Invalid` is a synchronous fault reported in the cycle in which a disable operation completes.
+The keys are still wiped in that case, but the state stays `Disabled`.
+This differs from a fault reported in the cycle in which software issues the disable command, which leads to `Invalid`.
 
 ## Peripheral Connections
 
