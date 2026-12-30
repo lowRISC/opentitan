@@ -74,7 +74,9 @@ rom_error_t otbn_boot_attestation_keygen(
  * public key (in big endian order for inserting into a cert) and a key ID
  * (which is a SHA256 digest of the public key).
  *
- * Preconditions: keymgr has been initialized and cranked to the desired stage.
+ * Preconditions: keymgr has been initialized and cranked to the desired stage,
+ * and `otbn_boot_app_load()` (or a self-loading helper such as
+ * `otbn_boot_attestation_key_save()`) has loaded `boot.s`.
  *
  * @param key The description of the desired key to generate.
  * @param[out] pubkey_id The public key ID (for embedding into certificates).
@@ -93,8 +95,8 @@ rom_error_t otbn_boot_cert_ecc_p256_keygen(sc_keymgr_dpe_ecc_key_t key,
  * instead of computing the public key, it computes only the private key and
  * saves it to OTBN's scratchpad memory.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM before saving the new private key.
  *
  * @param additional_seed The attestation key generation seed to load.
  * @param diversification Salt, Slot and version information for key manager
@@ -155,8 +157,8 @@ rom_error_t otbn_boot_attestation_endorse(const hmac_digest_t *digest,
  * value matches the `r` component of the signature, but the caller is
  * responsible for the final comparison.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM (including any previously saved attestation key).
  *
  * @param key An ECDSA-P256 public key.
  * @param sig An ECDSA-P256 signature.
@@ -197,8 +199,8 @@ rom_error_t otbn_boot_attestation_keygen_seed(uint32_t seed_idx,
 /**
  * Start an ECDSA-P256 signature verify on OTBN.
  *
- * Expects the OTBN boot-services program to already be loaded; see
- * `otbn_boot_app_load`.
+ * Loads the OTBN boot-services program before executing, wiping OTBN's IMEM
+ * and DMEM (including any previously saved attestation key).
  *
  * @param key An ECDSA-P256 public key.
  * @param sig An ECDSA-P256 signature.
