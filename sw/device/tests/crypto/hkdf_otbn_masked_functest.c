@@ -251,6 +251,86 @@ static status_t rfc_test3(void) {
   return run_test(&test);
 }
 
+/**
+ * Tests an input key that is too long for the OTBN HKDF app, so that all HKDF
+ * calls use the OTBN SHA-2 implementations instead. The salt is longer than a
+ * hash block, so that HMAC hashes it first.
+ *
+ * The expected values were computed with the Python `hmac` module.
+ */
+static status_t long_ikm_test(otcrypto_key_mode_t hmac_key_mode, uint32_t *prk,
+                              size_t prk_wordlen, uint32_t *okm,
+                              size_t okm_bytelen) {
+  uint32_t ikm_data[29];
+  for (size_t i = 0; i < ARRAYSIZE(ikm_data); i++) {
+    ikm_data[i] = i;
+  }
+  uint8_t salt_data[132];
+  for (size_t i = 0; i < sizeof(salt_data); i++) {
+    salt_data[i] = (uint8_t)i;
+  }
+  uint8_t info_data[] = {
+      0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9,
+  };
+  hkdf_test_vector_t test = {
+      .hmac_key_mode = hmac_key_mode,
+      .ikm = ikm_data,
+      .ikm_bytelen = sizeof(ikm_data),
+      .salt = salt_data,
+      .salt_bytelen = sizeof(salt_data),
+      .info = info_data,
+      .info_bytelen = sizeof(info_data),
+      .prk = prk,
+      .prk_wordlen = prk_wordlen,
+      .okm = okm,
+      .okm_bytelen = okm_bytelen,
+  };
+  return run_test(&test);
+}
+
+static status_t long_ikm_sha256_test(void) {
+  uint32_t prk_data[] = {
+      0xad6131da, 0xf11e8a3d, 0xe4be7165, 0xeddf3d7e,
+      0x38395844, 0xdaf3e3f4, 0x75d492ac, 0x2caccf36,
+  };
+  uint32_t okm_data[] = {
+      0x0a9a2698, 0xf88870f7, 0xb8d80bd8, 0x653ec23a, 0xf86613c2, 0xf14c6486,
+      0x6ad66183, 0x325631c3, 0x1488a25b, 0x99a7fae8, 0x0000ff47,
+  };
+  return long_ikm_test(kOtcryptoKeyModeHmacSha256, prk_data,
+                       ARRAYSIZE(prk_data), okm_data, 42);
+}
+
+static status_t long_ikm_sha384_test(void) {
+  uint32_t prk_data[] = {
+      0xd09eec8e, 0xa48437dd, 0x9dbd23fb, 0xda7f2915, 0x7bca49b2, 0x51d7d7e7,
+      0xcfd97efc, 0x74704b68, 0x1f09c342, 0xedb26cad, 0x2b78f10d, 0x7b317bc0,
+  };
+  uint32_t okm_data[] = {
+      0x5fe247dd, 0x51f8764d, 0xe9ed706f, 0x80820123, 0x740f1dfa,
+      0x2ae4d22a, 0x20f84dcd, 0x6ef07e3b, 0x41ed2711, 0x1ac2f54d,
+      0x6d8a69ec, 0xa1a44213, 0x57885553, 0xed26b45c, 0x4d4ce5de,
+  };
+  return long_ikm_test(kOtcryptoKeyModeHmacSha384, prk_data,
+                       ARRAYSIZE(prk_data), okm_data, 60);
+}
+
+static status_t long_ikm_sha512_test(void) {
+  uint32_t prk_data[] = {
+      0x1058e6c2, 0x8c36d566, 0xe16d9f1b, 0xbff2ecee, 0x424080da, 0x7bdb5d38,
+      0xf403cc3c, 0xe42d2935, 0x32a3ba30, 0xabd3ad8b, 0xd903f955, 0x56218548,
+      0x6db95ef5, 0xa64bbdf7, 0xadb8cd21, 0x20c93d75,
+  };
+  uint32_t okm_data[] = {
+      0x6ca8ea0b, 0x7615f800, 0x88c784ee, 0xa0d868d8, 0x1397679b, 0x31ee10ab,
+      0xc1df215c, 0x542b7720, 0x34e30e11, 0xccae36ca, 0xd62a6920, 0xa10dd14e,
+      0xbb5e2b63, 0x3a29438d, 0x417edbb6, 0xb3dc768f, 0x47d31d96, 0xa19ee2ef,
+      0x0a5d0656, 0x60bc6844, 0x00004e40,
+  };
+  return long_ikm_test(kOtcryptoKeyModeHmacSha512, prk_data,
+                       ARRAYSIZE(prk_data), okm_data, 82);
+}
+
 static status_t run_negative_tests(void) {
   LOG_INFO("Running OTBN HKDF BAD_ARGS negative tests.");
 
@@ -334,6 +414,9 @@ bool test_main(void) {
   EXECUTE_TEST(test_result, rfc_test1);
   EXECUTE_TEST(test_result, rfc_test2);
   EXECUTE_TEST(test_result, rfc_test3);
+  EXECUTE_TEST(test_result, long_ikm_sha256_test);
+  EXECUTE_TEST(test_result, long_ikm_sha384_test);
+  EXECUTE_TEST(test_result, long_ikm_sha512_test);
   EXECUTE_TEST(test_result, run_negative_tests);
   return status_ok(test_result);
 }

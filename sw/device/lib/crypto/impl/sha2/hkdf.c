@@ -10,6 +10,7 @@
 #include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/crypto/drivers/otbn.h"
 #include "sw/device/lib/crypto/drivers/rv_core_ibex.h"
+#include "sw/device/lib/crypto/impl/config_internal.h"
 #include "sw/device/lib/crypto/impl/keyblob.h"
 #include "sw/device/lib/crypto/impl/sha2/sha256.h"
 #include "sw/device/lib/crypto/impl/sha2/sha384.h"
@@ -26,8 +27,15 @@
 enum {
   kHkdfMaxDigestWords = 16,
   kHkdfMaxBlockBytes = 128,
+  kHkdfMaxBlockWords = kHkdfMaxBlockBytes / sizeof(uint32_t),
   kHkdfMaxIkmWords = 128,
+  // HMAC key pad, followed by the inner digest.
+  kHkdfHmacBufWords = kHkdfMaxBlockWords + kHkdfMaxDigestWords,
 };
+
+// HMAC pad bytes (FIPS 198-1), repeated to a word.
+static const uint32_t kHmacIpad = 0x36363636;
+static const uint32_t kHmacOpad = 0x5c5c5c5c;
 
 OTBN_DECLARE_APP_SYMBOLS(run_hkdf_sha256);
 OTBN_DECLARE_SYMBOL_ADDR(run_hkdf_sha256, salt);
@@ -87,6 +95,34 @@ typedef struct hkdf_otbn_app_cfg {
   size_t max_info_bytes;
   size_t max_okm_blocks;
 } hkdf_otbn_app_cfg_t;
+
+typedef union sha2_state {
+  sha256_state_t sha256;
+  sha384_state_t sha384;
+  sha512_state_t sha512;
+} sha2_state_t;
+
+// Cleanup guards that wipe key material on every return. The functions that use
+// them are not inlined, so that their caller checks the status after the wipes.
+OT_USED static void digest_words_shred(uint32_t (*buf)[kHkdfMaxDigestWords]) {
+  hardened_memshred(*buf, kHkdfMaxDigestWords);
+}
+
+OT_USED static void block_words_shred(uint32_t (*buf)[kHkdfMaxBlockWords]) {
+  hardened_memshred(*buf, kHkdfMaxBlockWords);
+}
+
+OT_USED static void ikm_words_shred(uint32_t (*buf)[kHkdfMaxIkmWords]) {
+  hardened_memshred(*buf, kHkdfMaxIkmWords);
+}
+
+OT_USED static void hmac_buf_shred(uint32_t (*buf)[kHkdfHmacBufWords]) {
+  hardened_memshred(*buf, kHkdfHmacBufWords);
+}
+
+OT_USED static void sha2_state_shred(sha2_state_t *state) {
+  hardened_memshred((uint32_t *)state, sizeof(*state) / sizeof(uint32_t));
+}
 
 static status_t get_otbn_app_cfg(otcrypto_key_mode_t key_mode,
                                  hkdf_otbn_app_cfg_t *cfg) {
@@ -162,141 +198,135 @@ static status_t get_otbn_app_cfg(otcrypto_key_mode_t key_mode,
   }
 }
 
+static void xor_words(uint32_t *words, size_t len, uint32_t value) {
+  for (size_t i = 0; i < len; i++) {
+    words[i] ^= value;
+  }
+}
+
 /**
  * Compute HMAC-SHA{256,384,512} over `msg1 || msg2 || msg3` using the
  * OTBN masked SHA-2 implementations (`sha256`, `sha384`, `sha512`).
+ *
+ * `tag_out` may be the same buffer as one of the messages.
  */
-static status_t otbn_hmac_sha2(otcrypto_key_mode_t key_mode, const uint8_t *key,
-                               size_t key_len, const uint8_t *msg1,
-                               size_t msg1_len, const uint8_t *msg2,
-                               size_t msg2_len, const uint8_t *msg3,
-                               size_t msg3_len, uint32_t *tag_out) {
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t otbn_hmac_sha2(
+    otcrypto_key_mode_t key_mode, const uint8_t *key, size_t key_len,
+    const uint8_t *msg1, size_t msg1_len, const uint8_t *msg2, size_t msg2_len,
+    const uint8_t *msg3, size_t msg3_len, uint32_t *tag_out) {
   size_t block_bytes = (key_mode == kOtcryptoKeyModeHmacSha256) ? 64 : 128;
+  size_t block_words = block_bytes / sizeof(uint32_t);
   size_t digest_bytes =
       (key_mode == kOtcryptoKeyModeHmacSha256)
           ? 32
           : ((key_mode == kOtcryptoKeyModeHmacSha384) ? 48 : 64);
 
-  uint8_t k_pad[kHkdfMaxBlockBytes];
-  memset(k_pad, 0, sizeof(k_pad));
+  // The inner digest follows the key pad, so the outer hash needs one update.
+  uint32_t buf[kHkdfHmacBufWords] __attribute__((cleanup(hmac_buf_shred)));
+  memset(buf, 0, sizeof(buf));
   if (key_len > 0) {
     if (key_len <= block_bytes) {
-      memcpy(k_pad, key, key_len);
+      memcpy(buf, key, key_len);
     } else {
-      uint32_t hashed_key[kHkdfMaxDigestWords];
       switch (key_mode) {
         case kOtcryptoKeyModeHmacSha256:
-          HARDENED_TRY(sha256(key, key_len, hashed_key));
+          HARDENED_TRY(sha256(key, key_len, buf));
           break;
         case kOtcryptoKeyModeHmacSha384:
-          HARDENED_TRY(sha384(key, key_len, hashed_key));
+          HARDENED_TRY(sha384(key, key_len, buf));
           break;
         case kOtcryptoKeyModeHmacSha512:
-          HARDENED_TRY(sha512(key, key_len, hashed_key));
+          HARDENED_TRY(sha512(key, key_len, buf));
           break;
         default:
           return OTCRYPTO_BAD_ARGS;
       }
-      memcpy(k_pad, hashed_key, digest_bytes);
-      hardened_memshred(hashed_key, kHkdfMaxDigestWords);
     }
   }
+  xor_words(buf, block_words, kHmacIpad);
 
-  uint8_t k_ipad[kHkdfMaxBlockBytes];
-  uint8_t k_opad[kHkdfMaxBlockBytes];
-  for (size_t i = 0; i < block_bytes; i++) {
-    k_ipad[i] = k_pad[i] ^ 0x36;
-    k_opad[i] = k_pad[i] ^ 0x5c;
-  }
-
-  uint32_t inner_digest[kHkdfMaxDigestWords];
+  sha2_state_t state __attribute__((cleanup(sha2_state_shred)));
   switch (key_mode) {
     case kOtcryptoKeyModeHmacSha256: {
-      sha256_state_t st;
-      HARDENED_TRY(sha256_init(&st));
-      HARDENED_TRY(sha256_update(&st, k_ipad, block_bytes));
+      sha256_state_t *st = &state.sha256;
+      HARDENED_TRY(sha256_init(st));
+      HARDENED_TRY(sha256_update(st, (const uint8_t *)buf, block_bytes));
       if (msg1_len > 0) {
-        HARDENED_TRY(sha256_update(&st, msg1, msg1_len));
+        HARDENED_TRY(sha256_update(st, msg1, msg1_len));
       }
       if (msg2_len > 0) {
-        HARDENED_TRY(sha256_update(&st, msg2, msg2_len));
+        HARDENED_TRY(sha256_update(st, msg2, msg2_len));
       }
       if (msg3_len > 0) {
-        HARDENED_TRY(sha256_update(&st, msg3, msg3_len));
+        HARDENED_TRY(sha256_update(st, msg3, msg3_len));
       }
-      HARDENED_TRY(sha256_final(&st, inner_digest));
+      HARDENED_TRY(sha256_final(st, buf + block_words));
 
-      HARDENED_TRY(sha256_init(&st));
-      HARDENED_TRY(sha256_update(&st, k_opad, block_bytes));
+      xor_words(buf, block_words, kHmacIpad ^ kHmacOpad);
+      HARDENED_TRY(sha256_init(st));
       HARDENED_TRY(
-          sha256_update(&st, (const uint8_t *)inner_digest, digest_bytes));
-      HARDENED_TRY(sha256_final(&st, tag_out));
+          sha256_update(st, (const uint8_t *)buf, block_bytes + digest_bytes));
+      HARDENED_TRY(sha256_final(st, tag_out));
       break;
     }
     case kOtcryptoKeyModeHmacSha384: {
-      sha384_state_t st;
-      HARDENED_TRY(sha384_init(&st));
-      HARDENED_TRY(sha384_update(&st, k_ipad, block_bytes));
+      sha384_state_t *st = &state.sha384;
+      HARDENED_TRY(sha384_init(st));
+      HARDENED_TRY(sha384_update(st, (const uint8_t *)buf, block_bytes));
       if (msg1_len > 0) {
-        HARDENED_TRY(sha384_update(&st, msg1, msg1_len));
+        HARDENED_TRY(sha384_update(st, msg1, msg1_len));
       }
       if (msg2_len > 0) {
-        HARDENED_TRY(sha384_update(&st, msg2, msg2_len));
+        HARDENED_TRY(sha384_update(st, msg2, msg2_len));
       }
       if (msg3_len > 0) {
-        HARDENED_TRY(sha384_update(&st, msg3, msg3_len));
+        HARDENED_TRY(sha384_update(st, msg3, msg3_len));
       }
-      HARDENED_TRY(sha384_final(&st, inner_digest));
+      HARDENED_TRY(sha384_final(st, buf + block_words));
 
-      HARDENED_TRY(sha384_init(&st));
-      HARDENED_TRY(sha384_update(&st, k_opad, block_bytes));
+      xor_words(buf, block_words, kHmacIpad ^ kHmacOpad);
+      HARDENED_TRY(sha384_init(st));
       HARDENED_TRY(
-          sha384_update(&st, (const uint8_t *)inner_digest, digest_bytes));
-      HARDENED_TRY(sha384_final(&st, tag_out));
+          sha384_update(st, (const uint8_t *)buf, block_bytes + digest_bytes));
+      HARDENED_TRY(sha384_final(st, tag_out));
       break;
     }
     case kOtcryptoKeyModeHmacSha512: {
-      sha512_state_t st;
-      HARDENED_TRY(sha512_init(&st));
-      HARDENED_TRY(sha512_update(&st, k_ipad, block_bytes));
+      sha512_state_t *st = &state.sha512;
+      HARDENED_TRY(sha512_init(st));
+      HARDENED_TRY(sha512_update(st, (const uint8_t *)buf, block_bytes));
       if (msg1_len > 0) {
-        HARDENED_TRY(sha512_update(&st, msg1, msg1_len));
+        HARDENED_TRY(sha512_update(st, msg1, msg1_len));
       }
       if (msg2_len > 0) {
-        HARDENED_TRY(sha512_update(&st, msg2, msg2_len));
+        HARDENED_TRY(sha512_update(st, msg2, msg2_len));
       }
       if (msg3_len > 0) {
-        HARDENED_TRY(sha512_update(&st, msg3, msg3_len));
+        HARDENED_TRY(sha512_update(st, msg3, msg3_len));
       }
-      HARDENED_TRY(sha512_final(&st, inner_digest));
+      HARDENED_TRY(sha512_final(st, buf + block_words));
 
-      HARDENED_TRY(sha512_init(&st));
-      HARDENED_TRY(sha512_update(&st, k_opad, block_bytes));
+      xor_words(buf, block_words, kHmacIpad ^ kHmacOpad);
+      HARDENED_TRY(sha512_init(st));
       HARDENED_TRY(
-          sha512_update(&st, (const uint8_t *)inner_digest, digest_bytes));
-      HARDENED_TRY(sha512_final(&st, tag_out));
+          sha512_update(st, (const uint8_t *)buf, block_bytes + digest_bytes));
+      HARDENED_TRY(sha512_final(st, tag_out));
       break;
     }
     default:
       return OTCRYPTO_BAD_ARGS;
   }
 
-  hardened_memshred(inner_digest, kHkdfMaxDigestWords);
   return OTCRYPTO_OK;
 }
 
 /**
- * Run the masked OTBN HKDF app (`run_hkdf_sha{256,384,512}`).
- *
- * Keeps `ikm`, `prk`, and `okm` boolean-shared throughout on OTBN.
+ * Load the masked OTBN HKDF app and its inputs, and start it.
  */
-static status_t hkdf_otbn_run(const hkdf_otbn_app_cfg_t *cfg,
-                              const otcrypto_blinded_key_t *ikm,
-                              const otcrypto_const_byte_buf_t *salt,
-                              const otcrypto_const_byte_buf_t *info,
-                              size_t num_okm_blocks,
-                              otcrypto_blinded_key_t *prk_out,
-                              otcrypto_blinded_key_t *okm_out) {
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_otbn_start(
+    const hkdf_otbn_app_cfg_t *cfg, const otcrypto_blinded_key_t *ikm,
+    const otcrypto_const_byte_buf_t *salt,
+    const otcrypto_const_byte_buf_t *info, size_t num_okm_blocks) {
   uint32_t salt_buf[32];
   memset(salt_buf, 0, sizeof(salt_buf));
   size_t block_bytes = cfg->block_words * sizeof(uint32_t);
@@ -345,8 +375,10 @@ static status_t hkdf_otbn_run(const hkdf_otbn_app_cfg_t *cfg,
   uint32_t *ikm_share1;
   HARDENED_TRY(keyblob_to_shares(ikm, &ikm_share0, &ikm_share1));
   size_t ikm_share_words = keyblob_share_num_words(ikm->config);
-  uint32_t ikm_s0_buf[32];
-  uint32_t ikm_s1_buf[32];
+  uint32_t ikm_s0_buf[kHkdfMaxBlockWords]
+      __attribute__((cleanup(block_words_shred)));
+  uint32_t ikm_s1_buf[kHkdfMaxBlockWords]
+      __attribute__((cleanup(block_words_shred)));
   for (size_t i = 0; i < cfg->ikm_words; i++) {
     uint32_t r = ibex_rnd32_read();
     if (i < ikm_share_words) {
@@ -377,6 +409,20 @@ static status_t hkdf_otbn_run(const hkdf_otbn_app_cfg_t *cfg,
   HARDENED_TRY(otbn_dmem_write(1, &num_blocks_u32, cfg->addr_num_okm_blocks));
 
   HARDENED_TRY(otbn_execute());
+  return OTCRYPTO_OK;
+}
+
+/**
+ * Run the masked OTBN HKDF app (`run_hkdf_sha{256,384,512}`).
+ *
+ * Keeps `ikm`, `prk`, and `okm` boolean-shared throughout on OTBN.
+ */
+OT_WARN_UNUSED_RESULT static status_t hkdf_otbn_run(
+    const hkdf_otbn_app_cfg_t *cfg, const otcrypto_blinded_key_t *ikm,
+    const otcrypto_const_byte_buf_t *salt,
+    const otcrypto_const_byte_buf_t *info, size_t num_okm_blocks,
+    otcrypto_blinded_key_t *prk_out, otcrypto_blinded_key_t *okm_out) {
+  HARDENED_TRY(hkdf_otbn_start(cfg, ikm, salt, info, num_okm_blocks));
   HARDENED_TRY_WIPE_DMEM(otbn_busy_wait_for_done());
 
   if (prk_out != NULL) {
@@ -427,6 +473,35 @@ static status_t hkdf_check_prk(size_t digest_words,
   return keyblob_ensure_xor_masked(prk->config);
 }
 
+/**
+ * HKDF-Extract for an input key that does not fit the OTBN HKDF app.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_extract_long_ikm(
+    const otcrypto_blinded_key_t *ikm, const otcrypto_const_byte_buf_t *salt,
+    size_t digest_words, otcrypto_blinded_key_t *prk) {
+  size_t unmasked_ikm_wordlen = keyblob_share_num_words(ikm->config);
+  if (unmasked_ikm_wordlen > kHkdfMaxIkmWords) {
+    return OTCRYPTO_BAD_ARGS;
+  }
+  uint32_t tag_data[kHkdfMaxDigestWords]
+      __attribute__((cleanup(digest_words_shred)));
+  uint32_t prk_mask[kHkdfMaxDigestWords]
+      __attribute__((cleanup(digest_words_shred)));
+  uint32_t unmasked_ikm[kHkdfMaxIkmWords]
+      __attribute__((cleanup(ikm_words_shred)));
+  HARDENED_TRY(keyblob_key_unmask(ikm, unmasked_ikm_wordlen, unmasked_ikm));
+
+  HARDENED_TRY(otbn_hmac_sha2(ikm->config.key_mode, salt->data, salt->len,
+                              (const uint8_t *)unmasked_ikm,
+                              ikm->config.key_length, NULL, 0, NULL, 0,
+                              tag_data));
+
+  hardened_memshred(prk_mask, digest_words);
+  HARDENED_TRY(
+      keyblob_from_key_and_mask(tag_data, prk_mask, prk->config, prk->keyblob));
+  return OTCRYPTO_OK;
+}
+
 otcrypto_status_t otbn_hkdf_extract(const otcrypto_blinded_key_t *ikm,
                                     const otcrypto_const_byte_buf_t *salt,
                                     otcrypto_blinded_key_t *prk) {
@@ -459,31 +534,55 @@ otcrypto_status_t otbn_hkdf_extract(const otcrypto_blinded_key_t *ikm,
     return otcrypto_eval_exit(OTCRYPTO_OK);
   }
 
-  // Fallback for oversized IKM (> 64B for SHA-256 or > 111B for SHA-384/512):
+  // Fallback for oversized IKM (> 96B for SHA-256 or > 111B for SHA-384/512):
   // compute HMAC using OTBN masked SHA-2 (`run_sha{256,384,512}`).
-  size_t unmasked_ikm_wordlen = keyblob_share_num_words(ikm->config);
-  if (unmasked_ikm_wordlen > kHkdfMaxIkmWords) {
-    return OTCRYPTO_BAD_ARGS;
-  }
-  uint32_t unmasked_ikm[kHkdfMaxIkmWords];
-  HARDENED_TRY(keyblob_key_unmask(ikm, unmasked_ikm_wordlen, unmasked_ikm));
-
-  uint32_t tag_data[kHkdfMaxDigestWords];
-  HARDENED_TRY(otbn_hmac_sha2(ikm->config.key_mode, salt->data, salt->len,
-                              (const uint8_t *)unmasked_ikm,
-                              ikm->config.key_length, NULL, 0, NULL, 0,
-                              tag_data));
-
-  uint32_t prk_mask[kHkdfMaxDigestWords];
-  hardened_memshred(prk_mask, cfg.digest_words);
-  HARDENED_TRY(
-      keyblob_from_key_and_mask(tag_data, prk_mask, prk->config, prk->keyblob));
-
-  hardened_memshred(unmasked_ikm, unmasked_ikm_wordlen);
-  hardened_memshred(tag_data, cfg.digest_words);
+  HARDENED_TRY(hkdf_extract_long_ikm(ikm, salt, cfg.digest_words, prk));
 
   prk->checksum = otcrypto_integrity_blinded_checksum(prk);
   return otcrypto_eval_exit(OTCRYPTO_OK);
+}
+
+/**
+ * Compute the output key blocks and write them, masked, to the `okm` key blob.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_expand_blocks(
+    const otcrypto_blinded_key_t *prk, const otcrypto_const_byte_buf_t *info,
+    size_t digest_words, size_t num_iterations, size_t okm_wordlen,
+    otcrypto_blinded_key_t *okm) {
+  uint32_t block[kHkdfMaxDigestWords]
+      __attribute__((cleanup(digest_words_shred)));
+  uint32_t unmasked_prk[kHkdfMaxDigestWords]
+      __attribute__((cleanup(digest_words_shred)));
+  HARDENED_TRY(keyblob_key_unmask(prk, digest_words, unmasked_prk));
+  size_t digest_bytes = digest_words * sizeof(uint32_t);
+
+  uint32_t *share0_ptr = okm->keyblob;
+  uint32_t *share1_ptr = okm->keyblob + keyblob_share_num_words(okm->config);
+  size_t words_written = 0;
+
+  for (uint8_t i = 0; i < num_iterations; i++) {
+    uint8_t counter_val = i + 1;
+    // The previous block is an input of the next one.
+    HARDENED_TRY(otbn_hmac_sha2(
+        prk->config.key_mode, (const uint8_t *)unmasked_prk, digest_bytes,
+        (const uint8_t *)block, (i == 0) ? 0 : digest_bytes, info->data,
+        info->len, &counter_val, 1, block));
+
+    size_t words_to_copy = digest_words;
+    if (words_written + digest_words > okm_wordlen) {
+      words_to_copy = okm_wordlen - words_written;
+    }
+
+    // Mask the block straight into the output key, with no stack copy.
+    uint32_t *share0 = share0_ptr + words_written;
+    uint32_t *share1 = share1_ptr + words_written;
+    hardened_memshred(share1, words_to_copy);
+    HARDENED_TRY(hardened_xor(block, share1, words_to_copy, share0));
+
+    words_written += words_to_copy;
+  }
+  HARDENED_CHECK_EQ(words_written, okm_wordlen);
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otbn_hkdf_expand(const otcrypto_blinded_key_t *prk,
@@ -523,49 +622,40 @@ otcrypto_status_t otbn_hkdf_expand(const otcrypto_blinded_key_t *prk,
   }
   HARDENED_CHECK_LE(num_iterations, 255);
 
-  uint32_t unmasked_prk[kHkdfMaxDigestWords];
-  HARDENED_TRY(keyblob_key_unmask(prk, cfg.digest_words, unmasked_prk));
-  size_t digest_bytes = cfg.digest_words * sizeof(uint32_t);
-
-  uint32_t *share0_ptr = okm->keyblob;
-  uint32_t *share1_ptr = okm->keyblob + keyblob_share_num_words(okm->config);
-  size_t words_written = 0;
-  uint32_t prev_t[kHkdfMaxDigestWords];
-
-  for (uint8_t i = 0; i < num_iterations; i++) {
-    uint8_t counter_val = i + 1;
-    uint32_t tag_data[kHkdfMaxDigestWords];
-    HARDENED_TRY(otbn_hmac_sha2(
-        prk->config.key_mode, (const uint8_t *)unmasked_prk, digest_bytes,
-        (i == 0) ? NULL : (const uint8_t *)prev_t, (i == 0) ? 0 : digest_bytes,
-        info->data, info->len, &counter_val, 1, tag_data));
-
-    memcpy(prev_t, tag_data, digest_bytes);
-
-    size_t words_to_copy = cfg.digest_words;
-    if (words_written + cfg.digest_words > okm_wordlen) {
-      words_to_copy = okm_wordlen - words_written;
-    }
-
-    uint32_t mask_data[kHkdfMaxDigestWords];
-    hardened_memshred(mask_data, words_to_copy);
-
-    uint32_t share0_data[kHkdfMaxDigestWords];
-    HARDENED_TRY(hardened_xor(tag_data, mask_data, words_to_copy, share0_data));
-
-    HARDENED_TRY(hardened_memcpy(share0_ptr + words_written, share0_data,
-                                 words_to_copy));
-    HARDENED_TRY(
-        hardened_memcpy(share1_ptr + words_written, mask_data, words_to_copy));
-
-    words_written += words_to_copy;
-  }
-
-  hardened_memshred(unmasked_prk, cfg.digest_words);
-  hardened_memshred(prev_t, cfg.digest_words);
+  HARDENED_TRY(hkdf_expand_blocks(prk, info, cfg.digest_words, num_iterations,
+                                  okm_wordlen, okm));
 
   okm->checksum = otcrypto_integrity_blinded_checksum(okm);
   return otcrypto_eval_exit(OTCRYPTO_OK);
+}
+
+/**
+ * HKDF-Extract, then HKDF-Expand, with the PRK key blob on the stack.
+ */
+OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t hkdf_extract_expand(
+    const otcrypto_blinded_key_t *ikm, const otcrypto_const_byte_buf_t *salt,
+    const otcrypto_const_byte_buf_t *info, size_t digest_words,
+    otcrypto_blinded_key_t *okm) {
+  otcrypto_key_config_t prk_config = {
+      .version = otcrypto_lib_version(),
+      .key_mode = ikm->config.key_mode,
+      .key_length = digest_words * sizeof(uint32_t),
+      .hw_backed = kHardenedBoolFalse,
+      .exportable = kHardenedBoolFalse,
+      .security_level = kOtcryptoKeySecurityLevelLow,
+  };
+  size_t keyblob_wordlen = keyblob_num_words(prk_config);
+  uint32_t keyblob[kHkdfMaxDigestWords * 2]
+      __attribute__((cleanup(block_words_shred)));
+  otcrypto_blinded_key_t prk = {
+      .config = prk_config,
+      .keyblob = keyblob,
+      .keyblob_length = keyblob_wordlen * sizeof(uint32_t),
+  };
+
+  HARDENED_TRY(otbn_hkdf_extract(ikm, salt, &prk));
+  HARDENED_TRY(otbn_hkdf_expand(&prk, info, okm));
+  return OTCRYPTO_OK;
 }
 
 otcrypto_status_t otbn_hkdf(const otcrypto_blinded_key_t *ikm,
@@ -617,23 +707,7 @@ otcrypto_status_t otbn_hkdf(const otcrypto_blinded_key_t *ikm,
     return otcrypto_eval_exit(OTCRYPTO_OK);
   }
 
-  size_t digest_bytelen = cfg.digest_words * sizeof(uint32_t);
-  otcrypto_key_config_t prk_config = {
-      .version = otcrypto_lib_version(),
-      .key_mode = ikm->config.key_mode,
-      .key_length = digest_bytelen,
-      .hw_backed = kHardenedBoolFalse,
-      .exportable = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-  size_t keyblob_wordlen = keyblob_num_words(prk_config);
-  uint32_t keyblob[kHkdfMaxDigestWords * 2];
-  otcrypto_blinded_key_t prk = {
-      .config = prk_config,
-      .keyblob = keyblob,
-      .keyblob_length = keyblob_wordlen * sizeof(uint32_t),
-  };
-
-  HARDENED_TRY(otbn_hkdf_extract(ikm, salt, &prk));
-  return otbn_hkdf_expand(&prk, info, okm);
+  HARDENED_TRY(hkdf_extract_expand(ikm, salt, info, cfg.digest_words, okm));
+  // The PRK was wiped after Extract and Expand evaluated their own exit.
+  return eval_exit_non_service(OTCRYPTO_OK);
 }
