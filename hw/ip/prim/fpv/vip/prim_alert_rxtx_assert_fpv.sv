@@ -33,9 +33,6 @@ module prim_alert_rxtx_assert_fpv
 
   import prim_mubi_pkg::mubi4_test_true_strict;
 
-  default clocking @(posedge clk_i); endclocking
-  default disable iff !rst_ni;
-
   logic error_present;
   assign error_present = ping_err_pi  | ping_err_ni |
                          ack_err_pi   | ack_err_ni  |
