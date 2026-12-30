@@ -677,6 +677,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       csr_wr(ral.transition_token[i], token_val[TL_DW-1:0]);
       token_val = token_val >> TL_DW;
     end
+    // Request the external clock for some of the errors on its ack
+    if (err_inj.clk_byp_rsp_mubi_err && $urandom_range(0, 1)) csr_wr(ral.transition_ctrl, 1);
 
     // Write OTP vendor test reg
     csr_wr(ral.otp_vendor_test_ctrl, cfg.otp_vendor_test_ctrl);
@@ -692,6 +694,10 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     csr_wr(ral.transition_cmd, 'h01);
     // Wait for status done or terminal errors
     `DV_SPINWAIT(wait_status(trigger_alert, cfg.escalate_injected);)
+    // TODO(#32940): If OTP acks the count in the cycle of a clock bypass error, the FSM goes on.
+    if (err_inj.clk_byp_rsp_mubi_err) begin
+      `DV_WAIT(cfg.lc_ctrl_vif.lc_ctrl_fsm_state inside {PostTransSt, EscalateSt, InvalidSt})
+    end
     // always on alert, set time delay to make sure alert triggered
     // for at least for one  handshake cycle
     if (trigger_alert) cfg.clk_rst_vif.wait_clks($urandom_range(50, 20));
@@ -927,7 +933,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     // Values to be driven for On and Off
     lc_ctrl_pkg::lc_tx_t on_val = err_inj.clk_byp_rsp_mubi_err ?
         // Get a random value for on
-        cip_base_pkg::get_rand_lc_tx_val(.t_weight(0), .f_weight(0), .other_weight(1)) :
+        cip_base_pkg::get_rand_lc_tx_val(.t_weight(0), .f_weight(1), .other_weight(1)) :
         // Standard On value
         lc_ctrl_pkg::On;
     // Get a random value for off which is anything but On
@@ -946,9 +952,15 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         cfg.clk_rst_vif.wait_clks(1);
       end else begin
         // Normal behaviour
-        rsp = on_val;
+        rsp = lc_ctrl_pkg::On;
         cfg.clk_rst_vif.wait_clks($urandom_range(0, 20));
         cfg.lc_ctrl_vif.set_clk_byp_ack(rsp);
+        // The FSM can't leave ClkMuxSt until the ack is On, so inject the error value after that
+        if (err_inj.clk_byp_rsp_mubi_err) begin
+          wait (cfg.lc_ctrl_vif.lc_ctrl_fsm_state == CntIncrSt);
+          rsp = on_val;
+          cfg.lc_ctrl_vif.set_clk_byp_ack(rsp);
+        end
       end
       wait (cfg.lc_ctrl_vif.clk_byp_req_o != lc_ctrl_pkg::On || err_inj.clk_byp_error_rsp);
       if (err_inj.clk_byp_error_rsp) begin
