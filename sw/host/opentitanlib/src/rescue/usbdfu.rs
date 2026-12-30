@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use std::cell::{Cell, Ref, RefCell};
 use std::time::Duration;
 
@@ -63,6 +63,7 @@ impl Rescue for UsbDfu {
         self.params.set_trigger(transport, false)?;
         let device = device?;
 
+        let mut found = false;
         let config = device.active_configuration()?;
         for intf in config.interface_alt_settings() {
             let desc = intf.descriptor()?;
@@ -72,9 +73,11 @@ impl Rescue for UsbDfu {
             {
                 device.claim_interface(desc.intf_num)?;
                 self.interface.set(desc.intf_num);
+                found = true;
                 break;
             }
         }
+        ensure!(found, RescueError::NotFound("no DFU interface".into()));
         self.usb.replace(Some(device));
         Ok(())
     }
@@ -137,6 +140,7 @@ impl Rescue for UsbDfu {
         let _ = self.download(&[])?;
         let status = self.get_status()?;
         log::warn!("State after DFU download: {}", status.state());
+        status.status()?;
         Ok(())
     }
 
@@ -156,9 +160,11 @@ impl Rescue for UsbDfu {
             offset += length;
         }
         */
-        self.upload(&mut data)?;
+        let length = self.upload(&mut data)?;
+        data.truncate(length);
         let status = self.get_status()?;
         log::warn!("State after DFU upload: {}", status.state());
+        status.status()?;
         Ok(data)
     }
 }
@@ -190,5 +196,231 @@ impl DfuOperations for UsbDfu {
 
     fn get_interface(&self) -> u8 {
         self.interface.get()
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use crate::app::TransportWrapperBuilder;
+    use crate::io::usb::{UsbContext, desc};
+    use crate::rescue::{RescueProtocol, RescueTrigger};
+    use crate::transport::{Capabilities, Capability, Transport};
+    use std::rc::Rc;
+
+    // A USB device that accepts every OUT request and answers IN requests with
+    // the given bytes. The status after a block of a download is always OK.
+    #[derive(Default)]
+    struct FakeDevice {
+        upload: Vec<u8>,
+        status: Vec<u8>,
+        state: Cell<DfuState>,
+        config: Vec<u8>,
+    }
+
+    impl UsbDevice for FakeDevice {
+        fn get_vendor_id(&self) -> u16 {
+            unimplemented!()
+        }
+        fn get_product_id(&self) -> u16 {
+            unimplemented!()
+        }
+        fn get_serial_number(&self) -> Option<&str> {
+            unimplemented!()
+        }
+        fn get_parent(&self) -> Result<Box<dyn UsbDevice>> {
+            unimplemented!()
+        }
+        fn set_active_configuration(&self, _config: u8) -> Result<()> {
+            unimplemented!()
+        }
+        fn claim_interface(&self, _iface: u8) -> Result<()> {
+            Ok(())
+        }
+        fn release_interface(&self, _iface: u8) -> Result<()> {
+            unimplemented!()
+        }
+        fn set_alternate_setting(&self, _iface: u8, _setting: u8) -> Result<()> {
+            Ok(())
+        }
+        fn kernel_driver_active(&self, _iface: u8) -> Result<bool> {
+            unimplemented!()
+        }
+        fn detach_kernel_driver(&self, _iface: u8) -> Result<()> {
+            unimplemented!()
+        }
+        fn attach_kernel_driver(&self, _iface: u8) -> Result<()> {
+            unimplemented!()
+        }
+        fn device_descriptor(&self) -> desc::Device<'_> {
+            unimplemented!()
+        }
+        fn active_configuration(&self) -> Result<desc::Configuration<'_>> {
+            Ok(desc::Configuration::new(&self.config))
+        }
+        fn bus_number(&self) -> u8 {
+            unimplemented!()
+        }
+        fn address(&self) -> u8 {
+            unimplemented!()
+        }
+        fn port_numbers(&self) -> Result<Vec<u8>> {
+            unimplemented!()
+        }
+        fn read_string_descriptor_ascii(&self, _idx: u8) -> Result<String> {
+            unimplemented!()
+        }
+        fn reset(&self) -> Result<()> {
+            unimplemented!()
+        }
+        fn get_timeout(&self) -> Duration {
+            Duration::ZERO
+        }
+        fn write_control_timeout(
+            &self,
+            _request_type: u8,
+            _request: u8,
+            _value: u16,
+            _index: u16,
+            buf: &[u8],
+            _timeout: Duration,
+        ) -> Result<usize> {
+            self.state.set(if buf.is_empty() {
+                DfuState::Idle
+            } else {
+                DfuState::DnLoadIdle
+            });
+            Ok(buf.len())
+        }
+        fn read_control_timeout(
+            &self,
+            _request_type: u8,
+            request: u8,
+            _value: u16,
+            _index: u16,
+            buf: &mut [u8],
+            _timeout: Duration,
+        ) -> Result<usize> {
+            let answer = match DfuRequest(request) {
+                DfuRequest::UpLoad => self.upload.as_slice(),
+                _ if self.state.get() == DfuState::DnLoadIdle => &STATUS_BLOCK,
+                _ => self.status.as_slice(),
+            };
+            buf[..answer.len()].copy_from_slice(answer);
+            Ok(answer.len())
+        }
+        fn read_bulk_timeout(&self, _ep: u8, _data: &mut [u8], _t: Duration) -> Result<usize> {
+            unimplemented!()
+        }
+        fn write_bulk_timeout(&self, _ep: u8, _data: &[u8], _t: Duration) -> Result<usize> {
+            unimplemented!()
+        }
+    }
+
+    // A transport with one USB device that has the given configuration.
+    #[derive(Clone)]
+    struct FakeTransport(Vec<u8>);
+
+    impl Transport for FakeTransport {
+        fn capabilities(&self) -> Result<Capabilities> {
+            Ok(Capabilities::new(Capability::USB))
+        }
+        fn usb(&self) -> Result<Rc<dyn UsbContext>> {
+            Ok(Rc::new(self.clone()))
+        }
+    }
+
+    impl UsbContext for FakeTransport {
+        fn scan(
+            &self,
+            _vid: Option<u16>,
+            _pid: Option<u16>,
+            _protocol: Option<(u8, u8, u8)>,
+            _serial: Option<&str>,
+        ) -> Result<Vec<Box<dyn UsbDevice>>> {
+            Ok(vec![Box::new(FakeDevice {
+                config: self.0.clone(),
+                ..Default::default()
+            })])
+        }
+    }
+
+    fn rescue(upload: &[u8], status: &[u8]) -> UsbDfu {
+        let rescue = UsbDfu::new(RescueParams {
+            protocol: RescueProtocol::UsbDfu,
+            trigger: RescueTrigger::Gpio,
+            value: "NULL".into(),
+            spi: Default::default(),
+            uart: Default::default(),
+            usb_serial: None,
+            enter_delay: Duration::ZERO,
+        });
+        rescue.usb.replace(Some(Box::new(FakeDevice {
+            upload: upload.into(),
+            status: status.into(),
+            ..Default::default()
+        })));
+        rescue
+    }
+
+    // Answers to DFU_GETSTATUS: status, poll timeout (3 bytes), state, string.
+    const STATUS_OK: [u8; 6] = [DfuError::Ok.0, 0, 0, 0, DfuState::Idle.0, 0];
+    const STATUS_BLOCK: [u8; 6] = [DfuError::Ok.0, 0, 0, 0, DfuState::DnLoadIdle.0, 0];
+    const STATUS_ERROR: [u8; 6] = [DfuError::Vendor.0, 0, 0, 0, DfuState::Error.0, 0];
+
+    #[test]
+    fn test_send_final_status() {
+        let data = [0xA5; 2048];
+        assert!(rescue(&[], &STATUS_OK).send(&data).is_ok());
+        let error = rescue(&[], &STATUS_ERROR).send(&data).unwrap_err();
+        assert_eq!(error.downcast::<DfuError>().unwrap(), DfuError::Vendor);
+    }
+
+    #[test]
+    fn test_recv_final_status() {
+        let data = [0xA5; 2048];
+        assert_eq!(rescue(&data, &STATUS_OK).recv().unwrap(), data);
+        assert!(rescue(&data, &STATUS_ERROR).recv().is_err());
+    }
+
+    #[test]
+    fn test_recv_short() {
+        let data = rescue(&[0xA5; 128], &STATUS_OK).recv().unwrap();
+        assert_eq!(data.len(), 128);
+    }
+
+    #[test]
+    fn test_device_id_empty() {
+        assert!(rescue(&[], &STATUS_OK).get_device_id().is_err());
+    }
+
+    #[test]
+    fn test_short_status() {
+        assert!(rescue(&[], &STATUS_OK).get_status().is_ok());
+        assert!(rescue(&[], &STATUS_OK[..5]).get_status().is_err());
+    }
+
+    #[test]
+    fn test_short_state() {
+        let state = rescue(&[], &[DfuState::Error.0]).get_state().unwrap();
+        assert_eq!(state, DfuState::Error);
+        assert!(rescue(&[], &[]).get_state().is_err());
+    }
+
+    // Enter rescue on a device with a single interface, number 3.
+    fn enter(class: u8) -> Result<u8> {
+        let config = [9, 2, 18, 0, 1, 1, 0, 0x80, 50];
+        let interface = [9, 4, 3, 0, 0, class, UsbDfu::SUBCLASS, UsbDfu::PROTOCOL, 0];
+        let transport = TransportWrapperBuilder::new("fake".into(), false)
+            .build(Box::new(FakeTransport([config, interface].concat())))?;
+        let rescue = rescue(&[], &[]);
+        rescue.enter(&transport, EntryMode::None)?;
+        Ok(rescue.get_interface())
+    }
+
+    #[test]
+    fn test_enter() {
+        assert_eq!(enter(UsbDfu::CLASS).unwrap(), 3);
+        assert!(enter(3).is_err());
     }
 }

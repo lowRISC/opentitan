@@ -74,7 +74,7 @@ dfu_state_transition_t dfu_state_table[kDfuReqTotalLength][kDfuStateTotalLength]
         {
             [kDfuStateAppIdle] = {kDfuActionStall, {kDfuStateError}},
             [kDfuStateAppDetach] = {kDfuActionStall, {kDfuStateError}},
-            [kDfuStateIdle] = {kDfuActionStall, {kDfuStateIdle}},
+            [kDfuStateIdle] = {kDfuActionStall, {kDfuStateError}},
             [kDfuStateDnLoadSync] = {kDfuActionStall, {kDfuStateError}},
             [kDfuStateDnLoadBusy] = {kDfuActionStall, {kDfuStateError}},
             [kDfuStateDnLoadIdle] = {kDfuActionStall, {kDfuStateError}},
@@ -88,7 +88,7 @@ dfu_state_transition_t dfu_state_table[kDfuReqTotalLength][kDfuStateTotalLength]
         {
             [kDfuStateAppIdle] = {kDfuActionStateResponse, {kDfuStateAppIdle}},
             [kDfuStateAppDetach] = {kDfuActionStateResponse, {kDfuStateAppDetach}},
-            [kDfuStateIdle] = {kDfuActionStateResponse, {kDfuStateUpLoadIdle}},
+            [kDfuStateIdle] = {kDfuActionStateResponse, {kDfuStateIdle}},
             [kDfuStateDnLoadSync] = {kDfuActionStateResponse, {kDfuStateDnLoadIdle}},
             [kDfuStateDnLoadBusy] = {kDfuActionStall, {kDfuStateError}},
             [kDfuStateDnLoadIdle] = {kDfuActionStateResponse, {kDfuStateDnLoadIdle}},

@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use serde_annotate::Annotate;
 use sha2::{Digest, Sha256};
@@ -212,7 +212,11 @@ impl TryFrom<&[u8]> for BootSvc {
     fn try_from(buf: &[u8]) -> std::result::Result<Self, Self::Error> {
         let header = Header::try_from(buf)?;
         let len = header.length as usize;
-        if buf.len() - Header::SIZE < len {
+        let valid_len = len.clamp(Header::SIZE, Header::MAX_SIZE);
+        if len != valid_len {
+            return Err(ChipDataError::BadSize(valid_len, len));
+        }
+        if len > buf.len() {
             return Err(ChipDataError::BadSize(len, buf.len()));
         }
         let mut digest = Sha256::digest(&buf[Header::HASH_LEN..Header::SIZE]);
@@ -220,7 +224,7 @@ impl TryFrom<&[u8]> for BootSvc {
         if digest[..] == buf[..Header::HASH_LEN] {
             return Err(ChipDataError::InvalidDigest);
         }
-        let buf = &buf[Header::SIZE..];
+        let buf = &buf[Header::SIZE..len];
         let message = match header.kind {
             BootSvcKind::EmptyRequest => Message::Empty(TryFrom::try_from(buf)?),
             BootSvcKind::EmptyResponse => Message::Empty(TryFrom::try_from(buf)?),
@@ -355,6 +359,7 @@ impl TryFrom<&[u8]> for Header {
 }
 impl Header {
     pub const SIZE: usize = 44;
+    pub const MAX_SIZE: usize = 256;
     pub const IDENTIFIER: u32 = 0x43565342;
     const HASH_LEN: usize = 32;
 
@@ -374,15 +379,17 @@ impl TryFrom<&[u8]> for Empty {
     fn try_from(buf: &[u8]) -> std::result::Result<Self, Self::Error> {
         let mut reader = std::io::Cursor::new(buf);
         let mut val = Empty::default();
-        val.payload.resize(64, 0);
+        val.payload.resize(Empty::WORD_COUNT, 0);
         reader.read_u32_into::<LittleEndian>(&mut val.payload)?;
         Ok(val)
     }
 }
 impl Empty {
-    pub const SIZE: usize = 256;
+    pub const SIZE: usize = Header::MAX_SIZE - Header::SIZE;
+    const WORD_COUNT: usize = Self::SIZE / std::mem::size_of::<u32>();
     pub fn write(&self, dest: &mut impl Write) -> Result<()> {
-        for i in 0..64 {
+        ensure!(self.payload.len() <= Self::WORD_COUNT, "payload too long");
+        for i in 0..Self::WORD_COUNT {
             let p = self.payload.get(i).unwrap_or(&0);
             dest.write_u32::<LittleEndian>(*p)?;
         }
@@ -631,5 +638,42 @@ impl OwnershipActivateResponse {
     pub fn write(&self, dest: &mut impl Write) -> Result<()> {
         dest.write_u32::<LittleEndian>(u32::from(self.status))?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    // The device sends all 256 bytes of its message buffer.
+    #[test]
+    fn test_message_without_padding() {
+        for message in [
+            BootSvc::empty(&[1, 2, 3]),
+            BootSvc::ownership_unlock(OwnershipUnlockRequest::default()),
+        ] {
+            let data = message.to_bytes().unwrap();
+            assert_eq!(data.len(), 256);
+            let parsed = BootSvc::try_from(data.as_slice()).unwrap();
+            assert_eq!(parsed.to_bytes().unwrap(), data);
+            assert!(BootSvc::try_from(&data[..255]).is_err());
+        }
+        assert!(BootSvc::empty(&[0; 53]).to_bytes().is_ok());
+        assert!(BootSvc::empty(&[0; 54]).to_bytes().is_err());
+    }
+
+    // The USB and SPI clients can return more bytes than the message has.
+    #[test]
+    fn test_message_length() {
+        let message = BootSvc::min_bl0_sec_ver(5).to_bytes().unwrap();
+        let mut data = message.clone();
+        data.resize(2048, 0xA5);
+        let parsed = BootSvc::try_from(data.as_slice()).unwrap();
+        assert_eq!(parsed.to_bytes().unwrap(), message);
+        // Shorter than the header, cut payload, longer than any message.
+        for length in [0u32, 43, 47, 257] {
+            data[40..44].copy_from_slice(&length.to_le_bytes());
+            assert!(BootSvc::try_from(data.as_slice()).is_err());
+        }
     }
 }

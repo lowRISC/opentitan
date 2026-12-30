@@ -2,8 +2,9 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+use crate::rescue::RescueError;
 use crate::with_unknown;
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
 with_unknown! {
@@ -152,26 +153,34 @@ pub trait DfuOperations {
     /// Get the current DFU state.
     fn get_state(&self) -> Result<DfuState> {
         let mut buffer = [0u8];
-        self.read_control(
+        let length = self.read_control(
             DfuRequestType::In.into(),
             DfuRequest::GetState.into(),
             /*wValue=*/ 0,
             /*wIndex=*/ self.get_interface() as u16,
             &mut buffer,
         )?;
+        ensure!(
+            length == buffer.len(),
+            RescueError::BadProtocol(format!("DFU state has {length} bytes"))
+        );
         Ok(DfuState(buffer[0]))
     }
 
     /// Get the DFU status.
     fn get_status(&self) -> Result<DfuStatus> {
         let mut status = DfuStatus::default();
-        self.read_control(
+        let length = self.read_control(
             DfuRequestType::In.into(),
             DfuRequest::GetStatus.into(),
             /*wValue=*/ 0,
             /*wIndex=*/ self.get_interface() as u16,
             status.as_mut_bytes(),
         )?;
+        ensure!(
+            length == size_of::<DfuStatus>(),
+            RescueError::BadProtocol(format!("DFU status has {length} bytes"))
+        );
         Ok(status)
     }
 
