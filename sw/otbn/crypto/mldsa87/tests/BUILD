@@ -2,8 +2,8 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-load("//rules:otbn.bzl", "otbn_sim_test", "otbn_sim_testgen")
 load("@rules_python//python:defs.bzl", "py_binary")
+load("//rules:otbn.bzl", "otbn_sim_test", "otbn_sim_test_suite", "otbn_sim_testgen")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -189,6 +189,36 @@ VERIFY_NIST_TESTS = [
     )
     for test in VERIFY_NIST_TESTS
 ]
+
+###############################
+# Sideload and dispatch tests #
+###############################
+
+KEYGEN_SIDELOAD_TESTS = [
+    "mldsa87_keygen_sideload_zero_seed_test",
+    "mldsa87_keygen_sideload_acvp_test",
+    "mldsa87_keygen_sideload_bad_mode_test",
+]
+
+[
+    otbn_sim_test(
+        name = test,
+        srcs = ["mldsa87_keygen_test.s"],
+        includes = ["//sw/otbn/crypto/mldsa87:mldsa87.inc"],
+        testcase = test + ".hjson",
+        deps = ["//sw/otbn/crypto/mldsa87"],
+    )
+    for test in KEYGEN_SIDELOAD_TESTS
+]
+
+otbn_sim_test_suite(
+    name = "run_mldsa87_keygen_test",
+    binary = "//sw/otbn/crypto/mldsa87:run_mldsa87",
+    tests = [
+        "mldsa87_run_keygen_rnd_test.hjson",
+        "mldsa87_run_keygen_sideload_test.hjson",
+    ],
+)
 
 ####################
 # Randomized tests #
