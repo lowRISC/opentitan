@@ -25,8 +25,10 @@ interface spi_if
   logic [7:0] device_byte;
   int         device_bit;
   int         sck_pulses;
+  // Settings of the active CSB line, updated by spi_monitor when CSB falls
   bit         sck_polarity;
   bit         sck_phase;
+  bit         full_cyc;
 
   bit         en_chk = 1;
   string      msg_id = "spi_if";

@@ -52,6 +52,7 @@ class spi_monitor extends dv_reactive_monitor #(
 
     cfg.vif.sck_polarity = cfg.sck_polarity[active_csb];
     cfg.vif.sck_phase = cfg.sck_phase[active_csb];
+    cfg.vif.full_cyc = cfg.full_cyc[active_csb];
     host_item   = spi_item::type_id::create("host_item", this);
     device_item = spi_item::type_id::create("device_item", this);
     plain_item           = spi_item::type_id::create("plain_item", this);
