@@ -206,6 +206,12 @@ def run_test_and_get_dmem(
         if trace_f:
             trace_f.close()
 
+    if (
+        sim.state.ext_regs.read("ERR_BITS", False) != 0
+        or sim.state.get_fsm_state() != FsmState.IDLE
+    ):
+        return {"status": "ERROR"}
+
     if exp_end_addr is not None and sim.state.pc != exp_end_addr:
         return {"status": "ERROR"}
 
