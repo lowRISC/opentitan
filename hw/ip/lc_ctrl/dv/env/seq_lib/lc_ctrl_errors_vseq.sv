@@ -508,6 +508,11 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
             // target state is SCRAP, though, since a transition into SCRAP is always allowed.
             next_lc_state != DecLcStScrap;
           }
+          // The FSM only waits for the NVM RMA ack in a transition to RMA, so pick RMA if possible.
+          if (err_inj.nvm_rma_rsp_mubi_err &&
+              DecLcStRma inside {VALID_NEXT_STATES[curr_lc_state]}) {
+            next_lc_state == DecLcStRma;
+          }
         } else if (!err_inj.state_err) {
           // Invalid transition
           !(next_lc_state inside {VALID_NEXT_STATES[curr_lc_state]});
@@ -1022,11 +1027,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         wait(cfg.lc_ctrl_vif.lc_ctrl_fsm_state inside {NvmRmaSt});
         // Allow time to get through the synchronisation FFs
         cfg.clk_rst_vif.wait_clks(NVM_RMA_ACK_SYNC_FFS);
-        // Now inject the bad value. When verifying MuBi errors in the NVM RMA response, our
-        // sequence seems to expect the invalid MuBi signal to arrive within at most 1 clock
-        // cycle.
-        rsp = on_val;
-        set_nvm_rma_ack(rsp, .max_delay_cycles(1));
+        // Now inject the bad value on one of the channels, and leave the others On
+        cfg.lc_ctrl_vif.nvm_rma_ack_i[$urandom_range(NUM_RMA_ACK_SIGS - 1)] = on_val;
       end
       wait (cfg.lc_ctrl_vif.nvm_rma_req_o != lc_ctrl_pkg::On);
       // Normal behaviour
