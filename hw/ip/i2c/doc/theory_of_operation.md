@@ -192,11 +192,11 @@ There are 3 cases in which this design stretches the clock:
 
 ##### Stretching after address read
 When a target device receives a start, the address and R/W bit are written into the ACQ FIFO.
-If there is no space in the ACQ FIFO to receive such a write, the target stretches the clock after the ACK bit and waits for software to make space.
+If the ACQ FIFO has two or fewer free entries, the target stretches the clock after the ACK bit and waits for software to make space.
 The `acq_stretch` interrupt is generated to alert software to such a situation.
 
 ##### Stretching during write
-If the controller tries to write a data byte into the ACQ FIFO when there is no available space, the clock is stretched before the rising edge of SCL on the ACK bit.
+If the controller tries to write a data byte into the ACQ FIFO when it has two or fewer free entries, the clock is stretched before the rising edge of SCL on the ACK bit.
 In addition, the Target Module may stretch if Target ACK Control Mode is enabled and the Auto ACK Counter has reached 0.
 See the [`Target ACK Control Mode`](#target-ack-control-mode) section for more about it.
 
@@ -517,8 +517,8 @@ stateDiagram-v2
     AddrAck          --> StretchAddr  : stretch_addr
     AddrAck          --> rnw_fork     : !stretch_addr
     StretchAddr      --> rnw_fork     : !stretch_addr
-    rnw_fork         --> Tx           : !R/W
-    rnw_fork         --> Rx           : R/W
+    rnw_fork         --> Tx           : R/W
+    rnw_fork         --> Rx           : !R/W
 
     state Tx {
         state tx_fork <<fork>>
