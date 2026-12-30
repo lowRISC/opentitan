@@ -10,14 +10,14 @@ interface keymgr_dpe_ctrl_if (input clk_i, input rst_ni);
   // Function to access the key of one slot via backdoor.
   // Required to load the UDS after XORing with generated randomness.
   function automatic keymgr_dpe_env_pkg::internal_key_shares_t get_key_of_slot(int unsigned slot);
-    import keymgr_dpe_env_pkg::DvNumInstHwSlot;
+    import keymgr_dpe_env_pkg::NUM_HW_SLOTS;
 
-    // Check that the slot index is in range. The key_slots_q array has length DvNumInstHwSlot,
+    // Check that the slot index is in range. The key_slots_q array has length NUM_HW_SLOTS,
     // which is a global parameter.
-    if (slot >= DvNumInstHwSlot) begin
+    if (slot >= NUM_HW_SLOTS) begin
       `uvm_error($sformatf("%m"),
-                 $sformatf("Slot index out of range: index is %0d but DvNumInstHwSlot is %0d",
-                           slot, DvNumInstHwSlot))
+                 $sformatf("Slot index out of range: index is %0d but NUM_HW_SLOTS is %0d",
+                           slot, NUM_HW_SLOTS))
       return '0;
     end
 
