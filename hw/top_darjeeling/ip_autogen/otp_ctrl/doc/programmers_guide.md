@@ -176,6 +176,10 @@ The table also lists which error codes are supported by which agent.
 Errors that are not "recoverable" are severe errors that move the corresponding partition or DAI/LCI FSM into a terminal error state, where no more commands can be accepted (a system reset is required to restore functionality in that case).
 Errors that are "recoverable" are less severe and do not cause the FSM to jump into a terminal error state.
 
+An error that raises a `fatal_macro_error` or `fatal_check_error` alert also escalates locally.
+All FSMs of the OTP controller then move into their terminal error states, including the key derivation interface, the scrambling datapath and the LFSR timer.
+The FSM error bits of these three blocks in the [`STATUS`](registers.md#status) register are therefore set as well, wherever the error originated.
+
 Note that error codes that originate in the physical OTP macro are prefixed with `Macro*`.
 
 Error Code | Enum Name              | Recoverable | DAI | LCI | Unbuf | Buf   | Description

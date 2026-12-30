@@ -15,7 +15,9 @@
 // This sequence will check the following items if OTP init failed with fatal error:
 // - Otp_initialization failure triggers fatal alert
 // - Status register reflect the correct error
-// - Otp_ctrl's power init output stays 0
+// - OTBN and SRAM key requests are not acknowledged
+// - Interrupt register reflects the error
+// - Otp_ctrl's power init output changes to 1 even though the init failed
 // This sequence will check the following items if OTP init failed with correctable error:
 // - Otp_initialization passed with power init output changes to 1
 // - Otp status and interrupt reflect the correct error message
@@ -184,6 +186,8 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
         wait(cfg.otp_ctrl_vif.pwr_otp_idle_o == 1);
         csr_rd_check(.ptr(ral.status), .compare_value(exp_status));
         if (is_correctable) csr_rd_check(.ptr(ral.intr_state.otp_error), .compare_value(1));
+        // Clear the interrupt, so that the fatal error below has to raise it again.
+        csr_wr(.ptr(ral.intr_state), .value(1 << OtpErr));
 
         // Clear backdoor injected errors.
         cfg.mem_bkdr_util_h.clear_mem();
@@ -235,6 +239,11 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
 
     cfg.otp_ctrl_vif.drive_pwr_otp_init(0);
 
+    // The local escalation also covers the key derivation interface, so these requests must not be
+    // acknowledged. The FatalErrOtbnAck_A and FatalErrSramAcks_A assertions check this.
+    req_otbn_key(.blocking(0));
+    req_all_sram_keys(.blocking(0));
+
     // Wait until all partitions finish initialization
     cfg.clk_rst_vif.wait_clks($urandom_range(2000, 4000));
 
@@ -274,7 +283,9 @@ class otp_ctrl_init_fail_vseq extends otp_ctrl_smoke_vseq;
     // More than one fatal alert causes could be triggered at the same time
     `DV_CHECK_GT(error_cnt, 0)
     fatal_exp_status_mask = {FATAL_EXP_STATUS[LciIdx:DaiIdx], |FATAL_EXP_STATUS[DaiIdx-1:0]};
+    fatal_exp_status_mask[OtpDerivKeyFsmErrIdx:OtpLfsrFsmErrIdx] = '1;
     csr_rd_check(.ptr(ral.status), .compare_value(exp_status | fatal_exp_status_mask));
+    csr_rd_check(.ptr(ral.intr_state.otp_error), .compare_value(1));
 
     `DV_CHECK_EQ(cfg.otp_ctrl_vif.pwr_otp_done_o, 1)
     `DV_CHECK_EQ(cfg.otp_ctrl_vif.pwr_otp_idle_o, 1)

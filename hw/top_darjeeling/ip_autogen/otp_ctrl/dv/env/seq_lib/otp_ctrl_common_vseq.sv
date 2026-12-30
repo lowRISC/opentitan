@@ -161,15 +161,10 @@ class otp_ctrl_common_vseq extends otp_ctrl_base_vseq;
     end else begin
       super.check_sec_cm_fi_resp(if_proxy);
 
-      // Set expected status error val.
+      // Set expected status error val. The local escalation moves all FSMs to their error states,
+      // wherever the fault is injected.
       for (int i = 0; i <= OtpLciErrIdx; i++) exp_status_val[i] = 1;
-      if (!uvm_re_match("*.u_otp_ctrl_lfsr_timer*", if_proxy.path)) begin
-        exp_status_val[OtpLfsrFsmErrIdx] = 1;
-      end else if (!uvm_re_match("*u_otp_ctrl_kdi*", if_proxy.path)) begin
-        exp_status_val[OtpDerivKeyFsmErrIdx] = 1;
-      end else if (!uvm_re_match("*u_otp_ctrl_scrmbl*", if_proxy.path)) begin
-        exp_status_val[OtpScramblingFsmErrIdx] = 1;
-      end
+      exp_status_val[OtpDerivKeyFsmErrIdx:OtpLfsrFsmErrIdx] = '1;
 
       csr_rd_check(.ptr(ral.status), .compare_value(exp_status_val), .err_msg(
                   $sformatf("cm_fi status failed at injection %0s", if_proxy.sec_cm_type.name)));

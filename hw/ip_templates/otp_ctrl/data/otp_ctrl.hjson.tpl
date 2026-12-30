@@ -769,21 +769,24 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
           { bits: "4"
             name: "LFSR_FSM_ERROR"
             desc: '''
-                  Set to 1 if the LFSR timer FSM has reached an invalid state.
+                  Set to 1 if the LFSR timer FSM has reached an invalid state, or if a local or
+                  global escalation has moved it into its error state.
                   This raises an fatal_check_error alert and is an unrecoverable error condition.
                   '''
           }
           { bits: "5"
             name: "SCRAMBLING_FSM_ERROR"
             desc: '''
-                  Set to 1 if the scrambling datapath FSM has reached an invalid state.
+                  Set to 1 if the scrambling datapath FSM has reached an invalid state, or if a
+                  local or global escalation has moved it into its error state.
                   This raises an fatal_check_error alert and is an unrecoverable error condition.
                   '''
           }
           { bits: "6"
             name: "KEY_DERIV_FSM_ERROR"
             desc: '''
-                  Set to 1 if the key derivation FSM has reached an invalid state.
+                  Set to 1 if the key derivation FSM has reached an invalid state, or if a local or
+                  global escalation has moved it into its error state.
                   This raises an fatal_check_error alert and is an unrecoverable error condition.
                   '''
           }
@@ -912,7 +915,8 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
                   name: "FSM_STATE_ERROR",
                   desc: '''
                   The FSM of the corresponding controller has reached an invalid state, or the FSM has
-                  been moved into a terminal error state due to an escalation action via lc_escalate_en_i.
+                  been moved into a terminal error state due to an escalation action, either via
+                  lc_escalate_en_i or locally after a fatal_macro_error or fatal_check_error.
                   This error should never occur during normal operation and is not recoverable.
                   If this error is present, this is a sign that the device has fallen victim to
                   an invasive attack. This error triggers an fatal_check_error alert.
