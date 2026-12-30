@@ -43,6 +43,24 @@ class lc_ctrl_env_cov extends cip_base_env_cov #(
     }
   endgroup : volatile_raw_unlock_cg
 
+  // The values of lc_hw_debug_en_o and lc_hw_debug_clr_o, and the changes between them. A change
+  // through reset is covered as the step into reset, since both outputs are Off there.
+  //
+  // This must be sampled on every change, including in reset, for the transition bins to work.
+  covergroup lc_hw_debug_cg with function sample(logic rst_n, lc_tx_t en, lc_tx_t clr);
+    en_clr_cp: coverpoint {rst_n, en, clr} {
+      bins both_off     = {{1'b1, Off, Off}};
+      bins en_on        = {{1'b1, On,  Off}};
+      bins clr_on       = {{1'b1, Off, On}};
+
+      bins off_to_en    = ({1'b1, Off, Off} => {1'b1, On,  Off});
+      bins off_to_clr   = ({1'b1, Off, Off} => {1'b1, Off, On});
+      bins en_to_clr    = ({1'b1, On,  Off} => {1'b1, Off, On});
+      bins en_to_reset  = ({1'b1, On,  Off} => {1'b0, Off, Off});
+      bins clr_to_reset = ({1'b1, Off, On}  => {1'b0, Off, Off});
+    }
+  endgroup : lc_hw_debug_cg
+
   // Error injections
   covergroup err_inj_cg;
 
@@ -119,7 +137,28 @@ class lc_ctrl_env_cov extends cip_base_env_cov #(
     super.new(name, parent);
     err_inj_cg = new();
     volatile_raw_unlock_cg = new();
+    lc_hw_debug_cg = new();
   endfunction : new
+
+  virtual task run_phase(uvm_phase phase);
+    super.run_phase(phase);
+    sample_hw_debug_cov();
+  endtask
+
+  // Sample lc_hw_debug_cg when the reset or one of the two outputs changes.
+  local task sample_hw_debug_cov();
+    logic   last_rst_n;
+    lc_tx_t last_en, last_clr;
+    forever begin
+      @(posedge cfg.clk_rst_vif.clk iff (cfg.clk_rst_vif.rst_n !== last_rst_n ||
+                                         cfg.lc_ctrl_vif.lc_hw_debug_en_o !== last_en ||
+                                         cfg.lc_ctrl_vif.lc_hw_debug_clr_o !== last_clr));
+      last_rst_n = cfg.clk_rst_vif.rst_n;
+      last_en    = cfg.lc_ctrl_vif.lc_hw_debug_en_o;
+      last_clr   = cfg.lc_ctrl_vif.lc_hw_debug_clr_o;
+      lc_hw_debug_cg.sample(last_rst_n, last_en, last_clr);
+    end
+  endtask
 
   virtual function void sample_cov();
     err_inj_cg.sample();
