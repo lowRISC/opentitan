@@ -15,5 +15,6 @@ Long term, this is a module that can be absorbed directly into the `analog senso
 - Alert hand-shake with `analog sensor top`
 - Alert forwarding to `alert handler`
 - Status readback for `analog sensor top`
+- Interrupt for temperature warnings from `analog sensor top`
 - Pad debug hook up for `analog sensor top`
 - Wakeup based on alert events

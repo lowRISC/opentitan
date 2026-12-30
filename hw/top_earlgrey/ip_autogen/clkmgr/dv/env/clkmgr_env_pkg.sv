@@ -96,6 +96,13 @@ package clkmgr_env_pkg;
     ClkMesrSize
   } clk_mesr_e;
 
+  // Faults in one of the two copies of the main clock divider
+  typedef enum int {
+    MainClkDivSkipCycle,
+    MainClkDivExtraCycle,
+    MainClkDivFlipValue
+  } main_clk_div_fault_e;
+
   // Mubi test mode
   typedef enum int {
     ClkmgrMubiNone   = 0,

@@ -10,7 +10,7 @@ load("//hw/top:defs.bzl", "opentitan_require_ip", "opentitan_require_top", "open
 load("//rules:cross_platform.bzl", "dual_cc_device_library_of", "dual_cc_library", "dual_inputs")
 load("//rules:linker.bzl", "ld_library")
 load("//rules:manifest.bzl", "manifest")
-load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary")
+load("//rules/opentitan:defs.bzl", "OPENTITAN_CPU", "opentitan_binary", "opentitan_test")
 load(
     "//sw/device/silicon_creator/rom_ext:defs.bzl",
     "ROM_EXT_VARIATIONS",
@@ -57,6 +57,94 @@ string_flag(
 config_setting(
     name = "secver_write_true",
     flag_values = {":secver_write": "true"},
+)
+
+# Mode of the main clock that ROM_EXT selects and locks.
+string_flag(
+    name = "main_clk_mode",
+    build_setting_default = "fast",
+    values = [
+        "fast",
+        "slow",
+    ],
+)
+
+config_setting(
+    name = "main_clk_mode_slow",
+    flag_values = {":main_clk_mode": "slow"},
+)
+
+cc_library(
+    name = "rom_ext_clk",
+    srcs = ["rom_ext_clk.c"],
+    hdrs = ["rom_ext_clk.h"],
+    defines = select({
+        ":main_clk_mode_slow": ["ROM_EXT_MAIN_CLK_SLOW"],
+        "//conditions:default": [],
+    }),
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        "//hw/top:clkmgr_c_regs",
+        "//hw/top:top_lib",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+    ],
+)
+
+cc_test(
+    name = "rom_ext_clk_unittest",
+    srcs = ["rom_ext_clk_unittest.cc"],
+    target_compatible_with = opentitan_require_top("earlgrey"),
+    deps = [
+        ":rom_ext_clk",
+        "//hw/top:clkmgr_c_regs",
+        "//hw/top:top_lib",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
+)
+
+opentitan_test(
+    name = "rom_ext_clk_functest",
+    srcs = ["rom_ext_clk_functest.c"],
+    exec_env = {
+        "//hw/top_earlgrey:sim_dv": None,
+    },
+    deps = [
+        ":rom_ext_clk",
+        "//hw/top:clkmgr_c_regs",
+        "//hw/top:top_lib",
+        "//hw/top/dt",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/base:bitfield",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:mmio",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/lib/dif:aon_timer",
+        "//sw/device/lib/dif:clkmgr",
+        "//sw/device/lib/dif:pwrmgr",
+        "//sw/device/lib/dif:rram_ctrl",
+        "//sw/device/lib/dif:rstmgr",
+        "//sw/device/lib/dif:rv_plic",
+        "//sw/device/lib/dif:sensor_ctrl",
+        "//sw/device/lib/runtime:hart",
+        "//sw/device/lib/runtime:ibex",
+        "//sw/device/lib/runtime:irq",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing:aon_timer_testutils",
+        "//sw/device/lib/testing:pwrmgr_testutils",
+        "//sw/device/lib/testing:rram_ctrl_testutils",
+        "//sw/device/lib/testing:rstmgr_testutils",
+        "//sw/device/lib/testing:rv_plic_testutils",
+        "//sw/device/lib/testing:sensor_ctrl_testutils",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+    ],
 )
 
 cc_library(
@@ -278,6 +366,7 @@ cc_library(
             ":rom_ext_boot_policy",
             ":rom_ext_boot_policy_ptrs",
             ":rom_ext_boot_services",
+            ":rom_ext_clk",
             ":rom_ext_isrs",
             ":rom_ext_manifest",
             ":rom_ext_start",

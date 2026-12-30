@@ -170,6 +170,18 @@ dif_result_t dif_sensor_ctrl_get_io_power_status(
     const dif_sensor_ctrl_t *sensor_ctrl,
     dif_sensor_ctrl_io_power_status_t *io_status);
 
+/**
+ * Gets the present level of the two temperature warnings.
+ *
+ * @param sensor_ctrl A sensor_ctrl handle.
+ * @param[out] heat Whether the high temperature warning is active.
+ * @param[out] cool Whether the low temperature warning is active.
+ * @return 'kDifBadArg' if `sensor_ctrl`, `heat` or `cool` is null.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_sensor_ctrl_get_temp_warn_status(
+    const dif_sensor_ctrl_t *sensor_ctrl, bool *heat, bool *cool);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

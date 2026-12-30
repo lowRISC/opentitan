@@ -1262,8 +1262,8 @@ pub enum PlicIrqId {
     AonTimerWdogTimerBark = 191,
     /// sensor_ctrl_io_status_change
     SensorCtrlIoStatusChange = 192,
-    /// sensor_ctrl_init_status_change
-    SensorCtrlInitStatusChange = 193,
+    /// sensor_ctrl_ast_status_change
+    SensorCtrlAstStatusChange = 193,
     /// rram_ctrl_wr_empty
     RramCtrlWrEmpty = 194,
     /// rram_ctrl_wr_lvl
@@ -1519,7 +1519,7 @@ impl TryFrom<u32> for PlicIrqId {
             190 => Ok(Self::AonTimerWkupTimerExpired),
             191 => Ok(Self::AonTimerWdogTimerBark),
             192 => Ok(Self::SensorCtrlIoStatusChange),
-            193 => Ok(Self::SensorCtrlInitStatusChange),
+            193 => Ok(Self::SensorCtrlAstStatusChange),
             194 => Ok(Self::RramCtrlWrEmpty),
             195 => Ok(Self::RramCtrlWrLvl),
             196 => Ok(Self::RramCtrlRdFull),
@@ -1955,7 +1955,7 @@ pub const PLIC_INTERRUPT_FOR_PERIPHERAL: [PlicPeripheral; 222] = [
     PlicPeripheral::AonTimer,
     // SensorCtrlIoStatusChange -> PlicPeripheral::SensorCtrl
     PlicPeripheral::SensorCtrl,
-    // SensorCtrlInitStatusChange -> PlicPeripheral::SensorCtrl
+    // SensorCtrlAstStatusChange -> PlicPeripheral::SensorCtrl
     PlicPeripheral::SensorCtrl,
     // RramCtrlWrEmpty -> PlicPeripheral::RramCtrl
     PlicPeripheral::RramCtrl,

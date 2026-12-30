@@ -32,7 +32,7 @@ package sensor_ctrl_reg_pkg;
   typedef struct packed {
     struct packed {
       logic        q;
-    } init_status_change;
+    } ast_status_change;
     struct packed {
       logic        q;
     } io_status_change;
@@ -41,7 +41,7 @@ package sensor_ctrl_reg_pkg;
   typedef struct packed {
     struct packed {
       logic        q;
-    } init_status_change;
+    } ast_status_change;
     struct packed {
       logic        q;
     } io_status_change;
@@ -51,7 +51,7 @@ package sensor_ctrl_reg_pkg;
     struct packed {
       logic        q;
       logic        qe;
-    } init_status_change;
+    } ast_status_change;
     struct packed {
       logic        q;
       logic        qe;
@@ -108,7 +108,7 @@ package sensor_ctrl_reg_pkg;
     struct packed {
       logic        d;
       logic        de;
-    } init_status_change;
+    } ast_status_change;
     struct packed {
       logic        d;
       logic        de;
@@ -126,6 +126,14 @@ package sensor_ctrl_reg_pkg;
   } sensor_ctrl_hw2reg_fatal_alert_mreg_t;
 
   typedef struct packed {
+    struct packed {
+      logic        d;
+      logic        de;
+    } temp_cool_warn;
+    struct packed {
+      logic        d;
+      logic        de;
+    } temp_heat_warn;
     struct packed {
       logic [1:0]  d;
       logic        de;
@@ -164,10 +172,10 @@ package sensor_ctrl_reg_pkg;
 
   // HW -> register type
   typedef struct packed {
-    sensor_ctrl_hw2reg_intr_state_reg_t intr_state; // [66:63]
-    sensor_ctrl_hw2reg_recov_alert_mreg_t [10:0] recov_alert; // [62:41]
-    sensor_ctrl_hw2reg_fatal_alert_mreg_t [11:0] fatal_alert; // [40:17]
-    sensor_ctrl_hw2reg_status_reg_t status; // [16:12]
+    sensor_ctrl_hw2reg_intr_state_reg_t intr_state; // [70:67]
+    sensor_ctrl_hw2reg_recov_alert_mreg_t [10:0] recov_alert; // [66:45]
+    sensor_ctrl_hw2reg_fatal_alert_mreg_t [11:0] fatal_alert; // [44:21]
+    sensor_ctrl_hw2reg_status_reg_t status; // [20:12]
     sensor_ctrl_hw2reg_manual_pad_attr_mreg_t [3:0] manual_pad_attr; // [11:0]
   } sensor_ctrl_hw2reg_t;
 
@@ -205,7 +213,7 @@ package sensor_ctrl_reg_pkg;
   // Reset values for hwext registers and their fields
   parameter logic [1:0] SENSOR_CTRL_INTR_TEST_RESVAL = 2'h 0;
   parameter logic [0:0] SENSOR_CTRL_INTR_TEST_IO_STATUS_CHANGE_RESVAL = 1'h 0;
-  parameter logic [0:0] SENSOR_CTRL_INTR_TEST_INIT_STATUS_CHANGE_RESVAL = 1'h 0;
+  parameter logic [0:0] SENSOR_CTRL_INTR_TEST_AST_STATUS_CHANGE_RESVAL = 1'h 0;
   parameter logic [31:0] SENSOR_CTRL_ALERT_TEST_RESVAL = 32'h 80000000;
   parameter logic [0:0] SENSOR_CTRL_ALERT_TEST_RECOV_ALERT_RESVAL = 1'h 0;
   parameter logic [0:0] SENSOR_CTRL_ALERT_TEST_FATAL_ALERT_RESVAL = 1'h 0;

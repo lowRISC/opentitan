@@ -150,11 +150,18 @@ class clkmgr_env_cov extends cip_base_env_cov #(
 
   // This collects coverage for fatal errors.
   covergroup fatal_err_cg with function sample (
+    % if main_clk_div:
+      bit main_clk_div_value, bit main_clk_div_cycle,
+    % endif
       bit shadow_storage, bit idle_cnt, bit reg_integ
   );
     reg_integ_cp: coverpoint reg_integ;
     idle_cnt_cp: coverpoint idle_cnt;
     shadow_storage_cp: coverpoint shadow_storage;
+  % if main_clk_div:
+    main_clk_div_cycle_cp: coverpoint main_clk_div_cycle;
+    main_clk_div_value_cp: coverpoint main_clk_div_value;
+  % endif
   endgroup
 
   function new(string name, uvm_component parent);

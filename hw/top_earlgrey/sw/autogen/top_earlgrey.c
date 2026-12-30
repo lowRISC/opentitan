@@ -290,7 +290,7 @@ const top_earlgrey_plic_peripheral_t
   [kTopEarlgreyPlicIrqIdAonTimerWkupTimerExpired] = kTopEarlgreyPlicPeripheralAonTimer,
   [kTopEarlgreyPlicIrqIdAonTimerWdogTimerBark] = kTopEarlgreyPlicPeripheralAonTimer,
   [kTopEarlgreyPlicIrqIdSensorCtrlIoStatusChange] = kTopEarlgreyPlicPeripheralSensorCtrl,
-  [kTopEarlgreyPlicIrqIdSensorCtrlInitStatusChange] = kTopEarlgreyPlicPeripheralSensorCtrl,
+  [kTopEarlgreyPlicIrqIdSensorCtrlAstStatusChange] = kTopEarlgreyPlicPeripheralSensorCtrl,
   [kTopEarlgreyPlicIrqIdRramCtrlWrEmpty] = kTopEarlgreyPlicPeripheralRramCtrl,
   [kTopEarlgreyPlicIrqIdRramCtrlWrLvl] = kTopEarlgreyPlicPeripheralRramCtrl,
   [kTopEarlgreyPlicIrqIdRramCtrlRdFull] = kTopEarlgreyPlicPeripheralRramCtrl,

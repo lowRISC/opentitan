@@ -484,6 +484,17 @@ aon = aon_src['name']
     { name: "CLK_CTRL.CONFIG.REGWEN",
       desc: "Software controlled clock requests are proteced with regwen."
     }
+% if main_clk_div:
+    { name: "MAIN_CLK_DIV.CONFIG.REGWEN",
+      desc: "The divider value of the main clock is protected with regwen."
+    }
+    { name: "MAIN_CLK_DIV.CONFIG.MUBI",
+      desc: "The divider value of the main clock is multibit encoded."
+    }
+    { name: "MAIN_CLK_DIV.CTR.REDUN",
+      desc: "The divider of the main clock is duplicated, and the cycle counts of both copies are compared."
+    }
+% endif
 
   ]
 
@@ -854,7 +865,76 @@ aon = aon_src['name']
             One of the shadow registers encountered a storage error.
           '''
         },
+% if main_clk_div:
+        { bits: "3",
+          name: "MAIN_CLK_DIV_CYCLE_ERR",
+          resval: 0
+          desc: '''
+            The two copies of the main clock divider did not generate the same number of cycles.
+          '''
+        },
+        { bits: "4",
+          name: "MAIN_CLK_DIV_VALUE_ERR",
+          resval: 0
+          desc: '''
+            The value of !!MAIN_CLK_DIV was neither kMultiBitBool4True nor kMultiBitBool4False.
+          '''
+        },
+% endif
       ]
     },
+% if main_clk_div:
+
+    // These registers are at the end so that the offsets of all other registers do not change.
+    { name: "MAIN_CLK_DIV_REGWEN",
+      desc: "Main clock divider write enable",
+      swaccess: "rw0c",
+      hwaccess: "none",
+      fields: [
+        { bits: "0",
+          name: "EN",
+          resval: "1"
+          desc: '''
+            When 1, the value of !!MAIN_CLK_DIV can be changed.  When 0, writes have no
+            effect.
+          '''
+        },
+      ]
+    },
+
+    { name: "MAIN_CLK_DIV",
+      desc: '''
+        Divider value of the main clock.
+
+        A change takes effect after a few cycles of the undivided main clock.
+        Software must not change this register while the measurement of the main clock is enabled in
+        !!MAIN_MEAS_CTRL_EN.
+        It must not clear !!MEASURE_CTRL_REGWEN before it divides the clock, because the measurement
+        needs new thresholds afterwards.
+        Changing the value back to kMultiBitBool4False is not supported.
+        Only a reset returns the main clock to its full frequency.
+        See the theory of operation for the full sequence.
+      ''',
+      regwen: "MAIN_CLK_DIV_REGWEN",
+      swaccess: "rw",
+      hwaccess: "hro",
+      fields: [
+        { bits: "3:0",
+          name: "VAL",
+          mubi: true,
+          resval: "false"
+          desc: '''
+            kMultiBitBool4False - The main clock is not divided.
+
+            kMultiBitBool4True - The main clock is divided by 2. It then has a duty cycle of 25%.
+
+            Any other value does not change the clock and causes a fatal error.
+          '''
+        },
+      ]
+      // Most random values cause a fatal error.
+      tags: ["excl:CsrAllTests:CsrExclWrite"]
+    },
+% endif
   ]
 }

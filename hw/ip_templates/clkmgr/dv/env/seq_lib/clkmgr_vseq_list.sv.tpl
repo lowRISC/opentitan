@@ -10,6 +10,10 @@
 % if ext_clk_bypass:
 `include "clkmgr_extclk_vseq.sv"
 % endif
+% if main_clk_div:
+`include "clkmgr_main_clk_div_vseq.sv"
+`include "clkmgr_main_clk_div_fault_vseq.sv"
+% endif
 `include "clkmgr_peri_vseq.sv"
 `include "clkmgr_regwen_vseq.sv"
 `include "clkmgr_smoke_vseq.sv"

@@ -890,7 +890,7 @@ package top_earlgrey_pkg;
     TopEarlgreyPlicIrqIdAonTimerWkupTimerExpired = 190,
     TopEarlgreyPlicIrqIdAonTimerWdogTimerBark = 191,
     TopEarlgreyPlicIrqIdSensorCtrlIoStatusChange = 192,
-    TopEarlgreyPlicIrqIdSensorCtrlInitStatusChange = 193,
+    TopEarlgreyPlicIrqIdSensorCtrlAstStatusChange = 193,
     TopEarlgreyPlicIrqIdRramCtrlWrEmpty = 194,
     TopEarlgreyPlicIrqIdRramCtrlWrLvl = 195,
     TopEarlgreyPlicIrqIdRramCtrlRdFull = 196,

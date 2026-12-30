@@ -247,6 +247,7 @@
     primary_clk: io
     topname: darjeeling
     uniquified_modules: {}
+    main_clk_div: false
     module_instance_name: clkmgr
   }
 }

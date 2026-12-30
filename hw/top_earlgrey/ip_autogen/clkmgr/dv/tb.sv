@@ -93,6 +93,8 @@ module tb;
         u_reg.u_recov_err_code_shadow_update_err.qs
     }),
     .fatal_err_csr({
+        u_reg.u_fatal_err_code_main_clk_div_value_err.qs,
+        u_reg.u_fatal_err_code_main_clk_div_cycle_err.qs,
         u_reg.u_fatal_err_code_shadow_storage_err.qs,
         u_reg.u_fatal_err_code_idle_cnt.qs,
         u_reg.u_fatal_err_code_reg_intg.qs

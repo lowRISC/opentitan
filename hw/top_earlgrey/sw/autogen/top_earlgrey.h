@@ -1228,7 +1228,7 @@ typedef enum top_earlgrey_plic_irq_id {
   kTopEarlgreyPlicIrqIdAonTimerWkupTimerExpired = 190, /**< aon_timer_wkup_timer_expired */
   kTopEarlgreyPlicIrqIdAonTimerWdogTimerBark = 191, /**< aon_timer_wdog_timer_bark */
   kTopEarlgreyPlicIrqIdSensorCtrlIoStatusChange = 192, /**< sensor_ctrl_io_status_change */
-  kTopEarlgreyPlicIrqIdSensorCtrlInitStatusChange = 193, /**< sensor_ctrl_init_status_change */
+  kTopEarlgreyPlicIrqIdSensorCtrlAstStatusChange = 193, /**< sensor_ctrl_ast_status_change */
   kTopEarlgreyPlicIrqIdRramCtrlWrEmpty = 194, /**< rram_ctrl_wr_empty */
   kTopEarlgreyPlicIrqIdRramCtrlWrLvl = 195, /**< rram_ctrl_wr_lvl */
   kTopEarlgreyPlicIrqIdRramCtrlRdFull = 196, /**< rram_ctrl_rd_full */

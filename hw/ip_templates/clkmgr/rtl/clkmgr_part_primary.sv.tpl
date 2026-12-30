@@ -152,11 +152,18 @@ from_secondary = clkmgr_routed_clks(typed_clocks, src_clks, 'primary')
 % for src in primary_srcs:
 <% clk_name = src['name'] %>\
   logic clk_${clk_name};
+  % if main_clk_div and clk_name == 'main':
+  logic clk_main_undiv;
+  % endif
   prim_clock_buf #(
     .NoFpgaBuf(1'b1)
   ) u_clk_${clk_name}_buf (
     .clk_i(clk_${clk_name}_i),
+  % if main_clk_div and clk_name == 'main':
+    .clk_o(clk_main_undiv)
+  % else:
     .clk_o(clk_${clk_name})
+  % endif
   );
 % endfor
   // The secondary partition buffers the root clocks of its sources once, and sends them here
@@ -265,6 +272,43 @@ from_secondary = clkmgr_routed_clks(typed_clocks, src_clks, 'primary')
   assign hw2reg.recov_err_code.shadow_update_err.d = 1'b1;
   assign hw2reg.fatal_err_code.shadow_storage_err.d = 1'b1;
 
+% if main_clk_div:
+  ////////////////////////////////////////////////////
+  // Software controlled division of the main clock
+  // Everything that uses the main clock comes after the divider, including the clock measurement.
+  // The measurement thresholds must therefore match the divider value.
+  // Software must set the divider value before it enables the measurement.
+  ////////////////////////////////////////////////////
+
+  // SEC_CM: MAIN_CLK_DIV.CONFIG.REGWEN
+  // SEC_CM: MAIN_CLK_DIV.CONFIG.MUBI
+  // SEC_CM: MAIN_CLK_DIV.CTR.REDUN
+  logic main_clk_div_cycle_err;
+  logic main_clk_div_value_err;
+  clkmgr_sw_div u_main_sw_div (
+    .clk_i(clk_main_undiv),
+    .rst_ni(rst_root_main_ni),
+    .rst_chk_ni(rst_main_ni),
+    .scanmode_i(intraip_s2p_i.scanmode),
+    .div_i(mubi4_t'(reg2hw.main_clk_div.q)),
+    .clk_o(clk_main),
+    .cycle_err_o(main_clk_div_cycle_err),
+    .value_err_o(main_clk_div_value_err)
+  );
+
+  prim_flop_2sync #(
+    .Width(2)
+  ) u_main_clk_div_err_sync (
+    .clk_i,
+    .rst_ni,
+    .d_i({main_clk_div_cycle_err, main_clk_div_value_err}),
+    .q_o({hw2reg.fatal_err_code.main_clk_div_cycle_err.de,
+          hw2reg.fatal_err_code.main_clk_div_value_err.de})
+  );
+  assign hw2reg.fatal_err_code.main_clk_div_cycle_err.d = 1'b1;
+  assign hw2reg.fatal_err_code.main_clk_div_value_err.d = 1'b1;
+
+% endif
   ////////////////////////////////////////////////////
   // Alerts
   ////////////////////////////////////////////////////

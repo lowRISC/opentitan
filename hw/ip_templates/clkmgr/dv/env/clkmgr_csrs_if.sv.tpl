@@ -13,7 +13,7 @@ rg_srcs = get_rg_srcs(typed_clocks)
 ## 1 for shadow_update
 ## 2 for each clock measurements
 num_recov_errors = 1 + 2 * len(rg_srcs)
-num_fatal_errors = 3
+num_fatal_errors = 5 if main_clk_div else 3
 %>\
 interface clkmgr_csrs_if (
   input logic clk,

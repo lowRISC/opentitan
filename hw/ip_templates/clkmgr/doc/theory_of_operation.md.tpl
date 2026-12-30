@@ -20,6 +20,7 @@ The rest of this document describes the clock manager as configured in top_${top
 | Divided clocks             | Clocks each made by dividing a source by an even number. With the external clock bypass, the divisor can be halved, doubling the divided clock's frequency, to keep it at its nominal frequency while the source runs at half speed. | `clocks.derived_srcs`             |
 | Clock groups               | The number and names of the groups, the clocks of each, and how software can gate them.                                             | `clocks.groups`                   |
 | Partitions                 | The power domain of the primary and of the secondary partition, set on the clock manager's entry in the top's modules.              | `domain`, `domain_secondary`      |
+| Main clock divider         | A divider that software can use to halve the frequency of the main clock, set as a parameter of the clock manager. | `main_clk_div`                    |
 | External clock bypass      | The external clock bypass, with the halving of the dividers and the calibration-ready input, set as a parameter of the clock manager. | `ext_clk_bypass`                  |
 
 The supported tops have two power domains: Aon, which is always on, and Main, which powers down in a deep sleep, see the [power manager](../../pwrmgr/README.md).
@@ -311,6 +312,72 @@ See also [external clock switch support](#external-clock-switch-support).
 The divided clock is not assumed to be synchronous with its source and is thus treated like another asynchronous branch.
 Further, the clock dividers are hardwired and have no software control, this is to further ensure there are no simple paths for faulty or malicious software to tamper.
 % endif
+% if main_clk_div:
+
+<%text>### Software Controlled Division of the Main Clock</%text>
+
+Software can divide the main clock by 2 through [`MAIN_CLK_DIV`](registers.md#main_clk_div).
+The divider is a clock gate directly after the root buffer of the main clock.
+A 1-bit counter opens the gate when it matches the divider value.
+The gate removes every second pulse, so the divided clock has a duty cycle of 25%.
+A change of the divider value does not cause glitches.
+
+Everything that uses the main clock runs on the divided clock, including the clock measurement.
+The measurement thresholds must therefore match the divider value.
+
+The divider uses the undivided clock and the root reset.
+In scan mode the gate is always open.
+The divider value changes a few cycles of the undivided clock after a write to the register.
+The response to this write takes longer, so software does not have to wait before its next access.
+A reset of the registers turns the divider off.
+This includes every deep sleep, so software must divide the clock again after the wake-up.
+
+<%text>#### Supported Sequence to Halve the Main Clock</%text>
+
+This is the only supported way to halve the main clock.
+Software must perform the steps in this order:
+
+1. Disable the measurement of the main clock in [`MAIN_MEAS_CTRL_EN`](registers.md#main_meas_ctrl_en).
+   The measurement is already disabled after a reset.
+1. Divide the main clock by setting [`MAIN_CLK_DIV`](registers.md#main_clk_div) to `kMultiBitBool4True`.
+1. Reconfigure the measurement.
+   Write the thresholds for the new frequency to [`MAIN_MEAS_CTRL_SHADOWED`](registers.md#main_meas_ctrl_shadowed), then enable the measurement again in [`MAIN_MEAS_CTRL_EN`](registers.md#main_meas_ctrl_en).
+   If the measurement was enabled before step 1, it must stay disabled for at least 3 cycles of the always-on clock.
+1. Adjust the divider of every block that divides the main clock further.
+   On Earl Grey, this is `CLK_CFG` of the RRAM macro.
+1. Lock the divider values.
+   This is [`MAIN_CLK_DIV_REGWEN`](registers.md#main_clk_div_regwen) for the main clock and `CLK_CFG_REGWEN` for the RRAM macro.
+1. Lock the measurement with [`MEASURE_CTRL_REGWEN`](registers.md#measure_ctrl_regwen).
+
+The following rules apply:
+
+- **The measurement must not be locked before the main clock is divided.**
+  [`MEASURE_CTRL_REGWEN`](registers.md#measure_ctrl_regwen) locks the thresholds and the enable until the next reset.
+  A measurement that is locked while enabled keeps the thresholds for the full frequency and reports errors as soon as the clock is divided.
+  A measurement that is locked while disabled cannot be used until the next reset.
+  Hardware does not enforce this rule.
+- **The other dividers must be adjusted after the main clock is divided.**
+  In the other order, the clock of the RRAM controller exceeds its maximum frequency until the main clock slows down.
+  No RRAM program or erase operation may be in progress from step 2 to step 4.
+- **Returning to the full frequency is not supported.**
+  Software must not set [`MAIN_CLK_DIV`](registers.md#main_clk_div) back to `kMultiBitBool4False`.
+  Only a reset of the registers returns the main clock to its full frequency.
+  This reset also releases all locks and disables the measurement.
+- The lock in step 6 covers the measurements of all clocks.
+  Software must therefore configure the measurements of the other clocks before this step.
+
+The following checks protect the divider against faults:
+
+- The divider exists twice, and only the first copy drives the main clock.
+  Each copy has a counter on its gated clock, and the two counters must always match.
+  A skipped or an additional cycle in one of the copies sets `MAIN_CLK_DIV_CYCLE_ERR` in [`FATAL_ERR_CODE`](registers.md#fatal_err_code).
+- Both copies follow the same divider value, so the counters do not detect a fault there.
+  The value is therefore multibit encoded, and the divider ignores invalid values.
+  An invalid value that lasts for more than a few cycles sets `MAIN_CLK_DIV_VALUE_ERR` in [`FATAL_ERR_CODE`](registers.md#fatal_err_code).
+- If all bits of the divider value flip, the clock measurement reports an error.
+
+Both fatal errors cause a fatal alert, and a reset of the registers clears them.
+% endif
 % if ext_clk_bypass:
 
 <%text>### External Clock Switch Support</%text>
@@ -460,6 +527,12 @@ The minimal error that can be detected is one count, so it depends on the expect
 The table below gives these values for top_${topname}.
 
 ${table(meas_head, meas_rows)}
+% if main_clk_div:
+
+The values for `main` apply to the undivided clock.
+While software divides the main clock by 2, its expected count is half as large and its minimal detectable error is twice as large.
+See [software controlled division of the main clock](#software-controlled-division-of-the-main-clock).
+% endif
 
 For example, `${ex_src}`, at ${fmt_freq(ex_freq)}, is measured over ${ex_cfg.reference_cycles} ${'cycle' if ex_cfg.reference_cycles == 1 else 'cycles'} of the always-on source, at ${fmt_freq(aon_freq)}, so its expected count is ${ex_cfg.expected_count} and the minimal error detection is 1 / ${ex_cfg.expected_count}, or approximately ${f'{100 / ex_cfg.expected_count:.2f}'}%.
 This means if the clock's actual value is between ${fmt_freq(ex_freq * (1 - 1 / ex_cfg.expected_count))} and ${fmt_freq(ex_freq * (1 + 1 / ex_cfg.expected_count))}, this deviation will not be detected.

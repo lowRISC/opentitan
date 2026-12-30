@@ -30,6 +30,8 @@ module sensor_ctrl
   input ast_pkg::ast_status_t ast_status_i,
   input [ast_pkg::Ast2PadOutWidth-1:0] ast2pinmux_i,
   input prim_mubi_pkg::mubi4_t ast_init_done_i,
+  input logic temp_heat_warn_i,
+  input logic temp_cool_warn_i,
 
   // Interface to pinmux
   output logic [ast_pkg::Ast2PadOutWidth-1:0] cio_ast_debug_out_o,
@@ -37,7 +39,7 @@ module sensor_ctrl
 
   // Interrutps
   output logic intr_io_status_change_o,
-  output logic intr_init_status_change_o,
+  output logic intr_ast_status_change_o,
 
   // Alerts
   input  prim_alert_pkg::alert_rx_t [NumAlerts-1:0] alert_rx_i,
@@ -161,20 +163,40 @@ module sensor_ctrl
     .q_negedge_pulse_o(init_fall)
   );
 
-  prim_intr_hw #(.Width(1)) u_init_intr (
+  assign hw2reg.status.ast_init_done.de = 1'b1;
+
+  // temperature warnings
+  logic [1:0] temp_rise;
+  logic [1:0] temp_fall;
+  prim_edge_detector #(
+    .Width(2),
+    .EnSync(1)
+  ) u_temp_warn_chg (
     .clk_i,
     .rst_ni,
-    .event_intr_i           (|{init_rise, init_fall}),
-    .reg2hw_intr_enable_q_i (reg2hw.intr_enable.init_status_change.q),
-    .reg2hw_intr_test_q_i   (reg2hw.intr_test.init_status_change.q),
-    .reg2hw_intr_test_qe_i  (reg2hw.intr_test.init_status_change.qe),
-    .reg2hw_intr_state_q_i  (reg2hw.intr_state.init_status_change.q),
-    .hw2reg_intr_state_de_o (hw2reg.intr_state.init_status_change.de),
-    .hw2reg_intr_state_d_o  (hw2reg.intr_state.init_status_change.d),
-    .intr_o                 (intr_init_status_change_o)
+    .d_i({temp_cool_warn_i, temp_heat_warn_i}),
+    .q_sync_o({hw2reg.status.temp_cool_warn.d, hw2reg.status.temp_heat_warn.d}),
+    .q_posedge_pulse_o(temp_rise),
+    .q_negedge_pulse_o(temp_fall)
   );
 
-  assign hw2reg.status.ast_init_done.de = 1'b1;
+  assign hw2reg.status.temp_heat_warn.de = 1'b1;
+  assign hw2reg.status.temp_cool_warn.de = 1'b1;
+
+  // Every change of the init status or of a temperature warning raises the same interrupt.
+  // The edge detectors reset to 0, so a status that is already set after reset does so as well.
+  prim_intr_hw #(.Width(1)) u_ast_intr (
+    .clk_i,
+    .rst_ni,
+    .event_intr_i           (|{init_rise, init_fall, temp_rise, temp_fall}),
+    .reg2hw_intr_enable_q_i (reg2hw.intr_enable.ast_status_change.q),
+    .reg2hw_intr_test_q_i   (reg2hw.intr_test.ast_status_change.q),
+    .reg2hw_intr_test_qe_i  (reg2hw.intr_test.ast_status_change.qe),
+    .reg2hw_intr_state_q_i  (reg2hw.intr_state.ast_status_change.q),
+    .hw2reg_intr_state_de_o (hw2reg.intr_state.ast_status_change.de),
+    .hw2reg_intr_state_d_o  (hw2reg.intr_state.ast_status_change.d),
+    .intr_o                 (intr_ast_status_change_o)
+  );
 
   ///////////////////////////
   // Alert Event Handling

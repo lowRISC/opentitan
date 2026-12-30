@@ -222,6 +222,10 @@ interface clkmgr_if (
   always_comb usb_timeout_err = `CLKMGR_HIER.u_usb_meas.timeout_err_o;
 
 
+  // The measurement of the main clock is counting.
+  logic main_meas_running;
+  always_comb main_meas_running = `CLKMGR_HIER.u_main_meas.u_meas.cnt_en;
+
   function automatic void update_idle(mubi_hintables_t value);
     idle_i = value;
   endfunction
@@ -279,6 +283,73 @@ interface clkmgr_if (
       ClkMesrUsb: `CLKMGR_HIER.u_usb_meas.u_meas.cnt = '1;
       default: ;
     endcase
+  endfunction
+
+  // Inject a fault into one of the two copies of the main clock divider.
+  // The clock gate is transparent while the clock is low, so this starts with a falling edge.
+  task automatic inject_main_clk_div_copy0_fault(main_clk_div_fault_e fault);
+    if (fault == MainClkDivFlipValue) begin
+      @(negedge `CLKMGR_HIER.clk_main_undiv);
+      `CLKMGR_HIER.u_main_sw_div.gen_copies[0].div_q =
+          ~`CLKMGR_HIER.u_main_sw_div.gen_copies[0].div_q;
+    end else begin
+      // Wait for a cycle where the fault makes a difference.
+      do @(negedge `CLKMGR_HIER.clk_main_undiv);
+      while (`CLKMGR_HIER.u_main_sw_div.gen_copies[0].clk_en !=
+             (fault == MainClkDivSkipCycle));
+      if (fault == MainClkDivSkipCycle) begin
+        force `CLKMGR_HIER.u_main_sw_div.gen_copies[0].clk_en = 1'b0;
+      end else begin
+        force `CLKMGR_HIER.u_main_sw_div.gen_copies[0].clk_en = 1'b1;
+      end
+      @(negedge `CLKMGR_HIER.clk_main_undiv);
+      release `CLKMGR_HIER.u_main_sw_div.gen_copies[0].clk_en;
+    end
+  endtask
+
+  task automatic inject_main_clk_div_copy1_fault(main_clk_div_fault_e fault);
+    if (fault == MainClkDivFlipValue) begin
+      @(negedge `CLKMGR_HIER.clk_main_undiv);
+      `CLKMGR_HIER.u_main_sw_div.gen_copies[1].div_q =
+          ~`CLKMGR_HIER.u_main_sw_div.gen_copies[1].div_q;
+    end else begin
+      // Wait for a cycle where the fault makes a difference.
+      do @(negedge `CLKMGR_HIER.clk_main_undiv);
+      while (`CLKMGR_HIER.u_main_sw_div.gen_copies[1].clk_en !=
+             (fault == MainClkDivSkipCycle));
+      if (fault == MainClkDivSkipCycle) begin
+        force `CLKMGR_HIER.u_main_sw_div.gen_copies[1].clk_en = 1'b0;
+      end else begin
+        force `CLKMGR_HIER.u_main_sw_div.gen_copies[1].clk_en = 1'b1;
+      end
+      @(negedge `CLKMGR_HIER.clk_main_undiv);
+      release `CLKMGR_HIER.u_main_sw_div.gen_copies[1].clk_en;
+    end
+  endtask
+
+  task automatic inject_main_clk_div_copy_fault(int copy, main_clk_div_fault_e fault);
+    if (copy == 0) inject_main_clk_div_copy0_fault(fault);
+    else inject_main_clk_div_copy1_fault(fault);
+  endtask
+
+  // Flip bits of the divider value that both copies of the main clock divider receive.
+  logic [3:0] main_clk_div_forced;
+  task automatic force_main_clk_div_value(logic [3:0] mask);
+    main_clk_div_forced = `CLKMGR_HIER.u_main_sw_div.div_i ^ mask;
+    force `CLKMGR_HIER.u_main_sw_div.div_i = prim_mubi_pkg::mubi4_t'(main_clk_div_forced);
+  endtask
+
+  task automatic release_main_clk_div_value();
+    release `CLKMGR_HIER.u_main_sw_div.div_i;
+  endtask
+
+  // Turn the assertions for the pulses of the divided main clock on or off.
+  function automatic void control_main_clk_div_assert(bit enable);
+    if (enable) begin
+      $asserton(0, `CLKMGR_HIER.u_main_sw_div.clkmgr_sw_div_sva_if);
+    end else begin
+      $assertoff(0, `CLKMGR_HIER.u_main_sw_div.clkmgr_sw_div_sva_if);
+    end
   endfunction
 
   task automatic init(mubi_hintables_t idle, prim_mubi_pkg::mubi4_t scanmode,

@@ -44,14 +44,14 @@ Interrupt State Register
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "io_status_change", "bits": 1, "attr": ["rw1c"], "rotate": -90}, {"name": "init_status_change", "bits": 1, "attr": ["rw1c"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 200}}
+{"reg": [{"name": "io_status_change", "bits": 1, "attr": ["rw1c"], "rotate": -90}, {"name": "ast_status_change", "bits": 1, "attr": ["rw1c"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 190}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name               | Description                 |
-|:------:|:------:|:-------:|:-------------------|:----------------------------|
-|  31:2  |        |         |                    | Reserved                    |
-|   1    |  rw1c  |   0x0   | init_status_change | ast init status has changed |
-|   0    |  rw1c  |   0x0   | io_status_change   | io power status has changed |
+|  Bits  |  Type  |  Reset  | Name              | Description                                          |
+|:------:|:------:|:-------:|:------------------|:-----------------------------------------------------|
+|  31:2  |        |         |                   | Reserved                                             |
+|   1    |  rw1c  |   0x0   | ast_status_change | ast init status or a temperature warning has changed |
+|   0    |  rw1c  |   0x0   | io_status_change  | io power status has changed                          |
 
 ## INTR_ENABLE
 Interrupt Enable Register
@@ -62,14 +62,14 @@ Interrupt Enable Register
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "io_status_change", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "init_status_change", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 200}}
+{"reg": [{"name": "io_status_change", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "ast_status_change", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 190}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name               | Description                                                                  |
-|:------:|:------:|:-------:|:-------------------|:-----------------------------------------------------------------------------|
-|  31:2  |        |         |                    | Reserved                                                                     |
-|   1    |   rw   |   0x0   | init_status_change | Enable interrupt when [`INTR_STATE.init_status_change`](#intr_state) is set. |
-|   0    |   rw   |   0x0   | io_status_change   | Enable interrupt when [`INTR_STATE.io_status_change`](#intr_state) is set.   |
+|  Bits  |  Type  |  Reset  | Name              | Description                                                                 |
+|:------:|:------:|:-------:|:------------------|:----------------------------------------------------------------------------|
+|  31:2  |        |         |                   | Reserved                                                                    |
+|   1    |   rw   |   0x0   | ast_status_change | Enable interrupt when [`INTR_STATE.ast_status_change`](#intr_state) is set. |
+|   0    |   rw   |   0x0   | io_status_change  | Enable interrupt when [`INTR_STATE.io_status_change`](#intr_state) is set.  |
 
 ## INTR_TEST
 Interrupt Test Register
@@ -80,14 +80,14 @@ Interrupt Test Register
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "io_status_change", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "init_status_change", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 200}}
+{"reg": [{"name": "io_status_change", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "ast_status_change", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 190}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name               | Description                                                           |
-|:------:|:------:|:-------:|:-------------------|:----------------------------------------------------------------------|
-|  31:2  |        |         |                    | Reserved                                                              |
-|   1    |   wo   |   0x0   | init_status_change | Write 1 to force [`INTR_STATE.init_status_change`](#intr_state) to 1. |
-|   0    |   wo   |   0x0   | io_status_change   | Write 1 to force [`INTR_STATE.io_status_change`](#intr_state) to 1.   |
+|  Bits  |  Type  |  Reset  | Name              | Description                                                          |
+|:------:|:------:|:-------:|:------------------|:---------------------------------------------------------------------|
+|  31:2  |        |         |                   | Reserved                                                             |
+|   1    |   wo   |   0x0   | ast_status_change | Write 1 to force [`INTR_STATE.ast_status_change`](#intr_state) to 1. |
+|   0    |   wo   |   0x0   | io_status_change  | Write 1 to force [`INTR_STATE.io_status_change`](#intr_state) to 1.  |
 
 ## ALERT_TEST
 Alert Test Register
@@ -376,19 +376,21 @@ The upper bits are used for local events.
 Status readback for ast
 - Offset: `0x50`
 - Reset default: `0x0`
-- Reset mask: `0x7`
+- Reset mask: `0x1f`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "ast_init_done", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "io_pok", "bits": 2, "attr": ["ro"], "rotate": -90}, {"bits": 29}], "config": {"lanes": 1, "fontsize": 10, "vspace": 150}}
+{"reg": [{"name": "ast_init_done", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "io_pok", "bits": 2, "attr": ["ro"], "rotate": -90}, {"name": "temp_heat_warn", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "temp_cool_warn", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 27}], "config": {"lanes": 1, "fontsize": 10, "vspace": 160}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name          | Description                   |
-|:------:|:------:|:-------:|:--------------|:------------------------------|
-|  31:3  |        |         |               | Reserved                      |
-|  2:1   |   ro   |   0x0   | io_pok        | IO power is ready             |
-|   0    |   ro   |   0x0   | ast_init_done | AST has finished initializing |
+|  Bits  |  Type  |  Reset  | Name           | Description                                                |
+|:------:|:------:|:-------:|:---------------|:-----------------------------------------------------------|
+|  31:5  |        |         |                | Reserved                                                   |
+|   4    |   ro   |   0x0   | temp_cool_warn | The temperature is below the low warning threshold of AST  |
+|   3    |   ro   |   0x0   | temp_heat_warn | The temperature is above the high warning threshold of AST |
+|  2:1   |   ro   |   0x0   | io_pok         | IO power is ready                                          |
+|   0    |   ro   |   0x0   | ast_init_done  | AST has finished initializing                              |
 
 ## MANUAL_PAD_ATTR_REGWEN
 Register write enable for attributes of manual pads

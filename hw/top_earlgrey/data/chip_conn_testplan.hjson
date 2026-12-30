@@ -140,6 +140,16 @@
       tags: ["conn"]
     }
     {
+      name: ast_temp_warn
+      desc: '''Verify the connectivity of the temperature warnings from AST to sensor_ctrl.
+            '''
+      stage: V2
+      tests: ["ast_temp_heat_warn",
+              "ast_temp_cool_warn"]
+      si_stage: NA
+      tags: ["conn"]
+    }
+    {
       name: ast_other_pok
       desc: '''Verify the connectivity of power-related signals between AST and other blocks in
                the system, excluding power manager.
