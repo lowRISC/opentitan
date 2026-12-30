@@ -12,6 +12,8 @@
 #include "sw/device/lib/crypto/impl/status.h"
 #include "sw/device/lib/crypto/include/integrity.h"
 
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
+
 // Module ID for status codes.
 #define MODULE_ID MAKE_MODULE_ID('k', 'b', 'b')
 
@@ -206,6 +208,11 @@ status_t keyblob_buffer_to_keymgr_dpe_diversification(
     otcrypto_key_mode_t mode, keymgr_dpe_diversification_t *diversification) {
   static_assert(kKeyblobHwBackedWords == kKeymgrDPESaltNumWords + 1,
                 "HW-backed keyblob must hold version + 8-word salt");
+
+  if (launder32(keymgr_dpe_src_slot) >= KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT) {
+    return OTCRYPTO_BAD_ARGS;
+  }
+  HARDENED_CHECK_LT(keymgr_dpe_src_slot, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT);
 
   // Set the version to the first word of the keyblob.
   diversification->version = launder32(keyblob[0]);

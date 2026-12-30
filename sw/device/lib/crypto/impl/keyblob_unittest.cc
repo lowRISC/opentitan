@@ -15,6 +15,8 @@
 #include "sw/device/lib/crypto/include/datatypes.h"
 #include "sw/device/lib/crypto/include/integrity.h"
 
+#include "hw/top/keymgr_dpe_regs.h"  // Generated.
+
 namespace keyblob_unittest {
 namespace {
 using ::testing::ElementsAreArray;
@@ -528,6 +530,23 @@ TEST(Keyblob, ToKeymgrDpeDiversificationNegative) {
       .checksum = 0,
   };
   EXPECT_NOT_OK(keyblob_to_keymgr_dpe_diversification(&key_bad_length, &div));
+
+  // Source slot index out of range
+  otcrypto_blinded_key_t key_slot = {
+      .config = kConfigCtrSideloaded,
+      .keyblob_length = kKeyblobHwBackedBytes,
+      .keyblob = keyblob,
+      .checksum = 0,
+  };
+  key_slot.config.keymgr_dpe_slot_idx = KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT;
+  EXPECT_EQ(status_err(keyblob_to_keymgr_dpe_diversification(&key_slot, &div)),
+            kInvalidArgument);
+
+  // The last slot index is still accepted
+  key_slot.config.keymgr_dpe_slot_idx = KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT - 1;
+  ASSERT_EQ(keyblob_to_keymgr_dpe_diversification(&key_slot, &div).value,
+            OTCRYPTO_OK.value);
+  EXPECT_EQ(div.slot_src_sel, KEYMGR_DPE_PARAM_NUM_MAX_HW_SLOT - 1);
 }
 
 TEST(Keyblob, EnsureXorMaskedNegative) {
