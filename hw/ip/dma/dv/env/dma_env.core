@@ -34,6 +34,7 @@ filesets:
       - seq_lib/dma_memory_region_lock_vseq.sv: {is_include_file: true}
       - seq_lib/dma_abort_vseq.sv: {is_include_file: true}
       - seq_lib/dma_abort_inflight_read_vseq.sv: {is_include_file: true}
+      - seq_lib/dma_error_clear_vseq.sv: {is_include_file: true}
       - seq_lib/dma_short_transfer_vseq.sv: {is_include_file: true}
       - seq_lib/dma_longer_transfer_vseq.sv: {is_include_file: true}
       - seq_lib/dma_oversize_transfer_vseq.sv: {is_include_file: true}

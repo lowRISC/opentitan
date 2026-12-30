@@ -85,7 +85,7 @@ module dma
   logic dma_state_error;
   // SEC_CM: FSM.SPARSE
   dma_ctrl_state_e ctrl_state_q, ctrl_state_d;
-  logic set_error_code, clear_go, clear_status, clear_sha_status, chunk_done;
+  logic set_error_code, set_error_code_q, clear_go, clear_status, clear_sha_status, chunk_done;
 
   logic [INTR_CLEAR_SOURCES_WIDTH-1:0] clear_index_d, clear_index_q;
   logic                                clear_index_en, intr_clear_tlul_rsp_valid;
@@ -419,6 +419,15 @@ module dma
     .en_i  ( clear_index_en ),
     .d_i   ( clear_index_d  ),
     .q_o   ( clear_index_q  )
+  );
+
+  prim_flop #(
+    .Width(1)
+  ) u_set_error_code (
+    .clk_i ( gated_clk        ),
+    .rst_ni( rst_ni           ),
+    .d_i   ( set_error_code   ),
+    .q_o   ( set_error_code_q )
   );
 
   logic use_inline_hashing;
@@ -1091,9 +1100,10 @@ module dma
           end
         end
 
-        // Wait here until the error is cleared
+        // Wait here until the error is cleared. Do not leave in the first cycle: if software
+        // cleared the flag just as the error was reported, it is still 0 and is being set now.
         DmaError: begin
-          if (!reg2hw.status.error.q) begin
+          if (!reg2hw.status.error.q && !set_error_code_q) begin
             ctrl_state_d = DmaIdle;
             clear_go     = 1'b1;
           end
@@ -1387,8 +1397,8 @@ module dma
       end
     end
 
-    // Clear the error code if the error flag is cleared (RW1C)
-    if (reg2hw.status.error.qe & reg2hw.status.error.q) begin
+    // Clear the error code while STATUS.error is clear, unless that flag is being set
+    if (!reg2hw.status.error.q && (ctrl_state_d != DmaError)) begin
       // Clear all errors
       hw2reg.error_code.src_addr_error.de = 1'b1;
       hw2reg.error_code.dst_addr_error.de = 1'b1;

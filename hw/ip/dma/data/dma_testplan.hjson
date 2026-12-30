@@ -286,6 +286,25 @@
         tests: ["dma_abort_inflight_read"]
       }
       {
+        name: dma_error_clear
+        desc: '''
+              Test that clearing STATUS.error does not lose an error that is reported in the same cycle
+
+              Stimulus:
+              - Configure DMA to perform a single-chunk 'memory-to-memory' copy from the OT internal or the SoC control interface
+              - Respond to its first read with an error after a fixed delay
+              - Write 1 to STATUS.error during the transfer, one clock cycle earlier in each iteration, so that the write arrives after, with and before the error
+
+              Checking:
+              - Check that STATUS.error and ERROR_CODE.bus_error are set if the write arrived before or with the error
+              - Check that STATUS.error is clear if the write arrived after the error
+              - Check that the DMA is idle and ERROR_CODE is clear once the error has been cleared
+              - Check that at least one write arrived in the same cycle as the error
+              '''
+        stage: V2
+        tests: ["dma_error_clear"]
+      }
+      {
         name: dma_stress_all
         desc: '''
               Run the other tests in random order while injecting TL errors and running automated CSR tests in parallel.

@@ -81,6 +81,11 @@
       reseed: 5
     }
     {
+      name: dma_error_clear
+      uvm_test_seq: dma_error_clear_vseq
+      reseed: 5
+    }
+    {
       name: dma_short_transfer
       uvm_test_seq: dma_short_transfer_vseq
       reseed: 25
