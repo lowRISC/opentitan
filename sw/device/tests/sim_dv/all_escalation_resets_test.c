@@ -19,6 +19,11 @@
 // access check to make sure that local escalation blocks any SRAM accesses
 // correctly.
 //
+// The interrupt counters are in this SRAM, so they cannot be used in this case.
+// Instead, the NMI handler enables the capture of the alert info once it has
+// checked the interrupt and the blocked access. If the capture is missing after
+// the reset, the check of the alert cause fails.
+//
 // As a backup the aon timer is programmed to bark and bite, but these are
 // expected not to happen since the escalation takes precedence.
 
@@ -630,6 +635,18 @@ static void sram_ctrl_ret_fault_checker(bool enable, const char *ip_inst,
 }
 
 /**
+ * Returns whether the fault is injected in the retention SRAM.
+ *
+ * The faulted retention SRAM blocks all accesses until the escalation reset, so
+ * the interrupt handlers cannot use the counters it holds.
+ */
+static bool is_ret_sram_fault(void) {
+  return kExpectedAlertNumber ==
+         dt_sram_ctrl_alert_to_alert_id(kSramCtrlRetDt,
+                                        kDtSramCtrlAlertFatalError);
+}
+
+/**
  * External ISR.
  *
  * Handles all peripheral interrupts on Ibex. PLIC asserts an external interrupt
@@ -642,16 +659,20 @@ void ottf_external_isr(ottf_trapframe_t *exc_info) {
   // There may be multiple interrupts due to the alert firing, so this keeps an
   // interrupt counter and errors-out if there are too many interrupts.
 
-  // Increment the interrupt count and detect overflows.
-  uint32_t interrupt_count = 0;
-  CHECK_STATUS_OK(
-      ret_sram_testutils_counter_get(kCounterInterrupt, &interrupt_count));
-  if (interrupt_count > kMaxInterrupts) {
-    restore_fault_checker(&fault_checker);
-    CHECK(false, "For %s, reset count %d got too many interrupts (%d)",
-          fault_checker.ip_inst, reset_count, interrupt_count);
+  if (is_ret_sram_fault()) {
+    CHECK(!alert_irq_seen, "Expected exactly one regular interrupt");
+  } else {
+    // Increment the interrupt count and detect overflows.
+    uint32_t interrupt_count = 0;
+    CHECK_STATUS_OK(
+        ret_sram_testutils_counter_get(kCounterInterrupt, &interrupt_count));
+    if (interrupt_count > kMaxInterrupts) {
+      restore_fault_checker(&fault_checker);
+      CHECK(false, "For %s, reset count %d got too many interrupts (%d)",
+            fault_checker.ip_inst, reset_count, interrupt_count);
+    }
+    CHECK_STATUS_OK(ret_sram_testutils_counter_increment(kCounterInterrupt));
   }
-  CHECK_STATUS_OK(ret_sram_testutils_counter_increment(kCounterInterrupt));
 
   CHECK_DIF_OK(dif_rv_plic_irq_claim(&plic, kPlicTarget, &irq_id));
 
@@ -699,11 +720,13 @@ void ottf_external_isr(ottf_trapframe_t *exc_info) {
  */
 void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   dif_rv_core_ibex_nmi_state_t nmi_state = (dif_rv_core_ibex_nmi_state_t){0};
-  // Increment the nmi interrupt count.
-  uint32_t nmi_count = 0;
-  CHECK_STATUS_OK(ret_sram_testutils_counter_get(kCounterNmi, &nmi_count));
-  if (nmi_count <= kMaxInterrupts) {
-    CHECK_STATUS_OK(ret_sram_testutils_counter_increment(kCounterNmi));
+  if (!is_ret_sram_fault()) {
+    // Increment the nmi interrupt count.
+    uint32_t nmi_count = 0;
+    CHECK_STATUS_OK(ret_sram_testutils_counter_get(kCounterNmi, &nmi_count));
+    if (nmi_count <= kMaxInterrupts) {
+      CHECK_STATUS_OK(ret_sram_testutils_counter_increment(kCounterNmi));
+    }
   }
 
   // Check that this NMI was due to an alert handler escalation, and not due
@@ -734,6 +757,15 @@ void ottf_external_nmi_handler(ottf_trapframe_t *exc_info) {
   // Acknowledge the cause, which doesn't affect escalation.
   CHECK_DIF_OK(dif_alert_handler_alert_acknowledge(&alert_handler,
                                                    kExpectedAlertNumber));
+
+  if (is_ret_sram_fault()) {
+    CHECK(alert_irq_seen, "Expected a regular interrupt before the NMI");
+    CHECK(load_access_exception_seen,
+          "Expected a blocked retention SRAM access before the NMI");
+    // Enable the capture only now, so that the captured alert info shows after
+    // the reset that these events happened.
+    CHECK_DIF_OK(dif_rstmgr_alert_info_set_enabled(&rstmgr, kDifToggleEnabled));
+  }
 }
 
 /**
@@ -1124,8 +1156,7 @@ static void execute_test(const dif_aon_timer_t *aon_timer) {
   IBEX_SPIN_FOR(alert_irq_seen, kTestTimeout);
   LOG_INFO("Alert IRQ seen");
 
-  if (kExpectedAlertNumber == dt_sram_ctrl_alert_to_alert_id(
-                                  kSramCtrlRetDt, kDtSramCtrlAlertFatalError)) {
+  if (is_ret_sram_fault()) {
     LOG_INFO("Check that the retention SRAM blocks accesses");
     uint32_t data = *((uint32_t *)kSramRetStart);
     LOG_INFO("Read from address 0x%0x with expected error gets 0x%x",
@@ -1207,8 +1238,10 @@ bool test_main(void) {
 
   if (rst_info == kDifRstmgrResetInfoPor) {
     LOG_INFO("Booting for the first time, starting test");
-    // Enable rstmgr alert info capture.
-    CHECK_DIF_OK(dif_rstmgr_alert_info_set_enabled(&rstmgr, kDifToggleEnabled));
+    // Enable rstmgr alert info capture. If the fault is in the retention SRAM,
+    // keep it disabled here, because the NMI handler enables it.
+    CHECK_DIF_OK(dif_rstmgr_alert_info_set_enabled(
+        &rstmgr, dif_bool_to_toggle(!is_ret_sram_fault())));
     CHECK_STATUS_OK(ret_sram_testutils_counter_clear(kCounterReset));
     CHECK_STATUS_OK(ret_sram_testutils_counter_clear(kCounterInterrupt));
     CHECK_STATUS_OK(ret_sram_testutils_counter_clear(kCounterNmi));
@@ -1237,6 +1270,8 @@ bool test_main(void) {
     uint32_t nmi_count = 0;
     CHECK_STATUS_OK(ret_sram_testutils_counter_get(kCounterNmi, &nmi_count));
 
+    // After a retention SRAM fault these counts are zero and not checked below.
+    // In that case, check_alert_dump shows that the handlers ran.
     LOG_INFO("Interrupt count %d", interrupt_count);
     LOG_INFO("NMI count %d", nmi_count);
 
@@ -1269,7 +1304,7 @@ bool test_main(void) {
       CHECK(nmi_count == 0,
             "Expected nmi should not run for rram_ctrl, lc_ctrl fatal state, "
             "or sram_ctrl_main faults");
-    } else {
+    } else if (!is_ret_sram_fault()) {
       CHECK(interrupt_count == 1, "Expected exactly one regular interrupt");
       CHECK(nmi_count > 0, "Expected at least one nmi");
     }
@@ -1294,7 +1329,7 @@ bool test_main(void) {
       CHECK(nmi_count == 0,
             "Expected nmi should not run for lc_ctrl fatal state, or "
             "sram_ctrl_main faults");
-    } else {
+    } else if (!is_ret_sram_fault()) {
       CHECK(interrupt_count == 1, "Expected exactly one regular interrupt");
       CHECK(nmi_count > 0, "Expected at least one nmi");
     }
