@@ -719,6 +719,7 @@ otcrypto_status_t otcrypto_rsa_private_key_from_exponents(
   // Verify the input buffers
   HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(modulus));
   HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(d_share0));
+  HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(d_share1));
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 
@@ -1012,6 +1013,7 @@ otcrypto_status_t otcrypto_rsa_keypair_from_cofactor_async_start(
   // Verify the input buffers
   HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(modulus));
   HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(cofactor_share0));
+  HARDENED_CHECK_EQ(kHardenedBoolTrue, OTCRYPTO_CHECK_BUF(cofactor_share1));
 
   // Ensure that the length of the cofactor shares is half the length
   // of the modulus->
