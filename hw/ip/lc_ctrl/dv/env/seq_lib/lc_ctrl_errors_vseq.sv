@@ -585,11 +585,11 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     ) : lc_ctrl_pkg::Off;
     lc_ctrl_pkg::lc_tx_t otp_test_tokens_valid = err_inj.otp_test_tokens_valid_mubi_err ?
         cip_base_pkg::get_rand_lc_tx_val(
-        .t_weight(0), .f_weight(0), .other_weight(1)
+        .t_weight(0), .f_weight(1), .other_weight(1)
     ) : lc_ctrl_pkg::On;
     lc_ctrl_pkg::lc_tx_t otp_rma_token_valid = err_inj.otp_rma_token_valid_mubi_err ?
         cip_base_pkg::get_rand_lc_tx_val(
-        .t_weight(0), .f_weight(0), .other_weight(1)
+        .t_weight(0), .f_weight(1), .other_weight(1)
     ) : lc_ctrl_pkg::On;
 
     cfg.otp_secrets_valid = otp_secrets_valid;
