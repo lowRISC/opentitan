@@ -8,6 +8,8 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "crypto_fips_all.txt",
+    "crypto_fips_dev.txt",
+    "crypto_fips_lightweight.txt",
     "otcrypto_blob.ld",
     "otcrypto_partial.ld",
 ])
@@ -41,6 +43,20 @@ config_setting(
 )
 
 config_setting(
+    name = "crypto_fips_dev",
+    flag_values = {
+        ":cryptolib_config_flag": "crypto_fips_dev",
+    },
+)
+
+config_setting(
+    name = "crypto_fips_lightweight",
+    flag_values = {
+        ":cryptolib_config_flag": "crypto_fips_lightweight",
+    },
+)
+
+config_setting(
     name = "crypto_status_debug",
     flag_values = {
         ":crypto_status_debug_flag": "True",
@@ -65,6 +81,27 @@ config_setting(
     name = "disable_hardening",
     flag_values = {
         ":disable_hardening_flag": "True",
+    },
+)
+
+config_setting(
+    name = "disable_sha1",
+    flag_values = {
+        ":disable_sha1_flag": "True",
+    },
+)
+
+config_setting(
+    name = "disable_aes_gcm",
+    flag_values = {
+        ":disable_aes_gcm_flag": "True",
+    },
+)
+
+config_setting(
+    name = "disable_rsa_sign",
+    flag_values = {
+        ":disable_rsa_sign_flag": "True",
     },
 )
 
@@ -97,6 +134,8 @@ string_flag(
     values = [
         "crypto_dev",
         "crypto_fips_all",
+        "crypto_fips_dev",
+        "crypto_fips_lightweight",
     ],
 )
 
@@ -121,5 +160,26 @@ bool_flag(
 # Replace fault-hardened double-branch sequences in cryptolib with single checks.
 bool_flag(
     name = "disable_hardening_flag",
+    build_setting_default = False,
+)
+
+# Disable SHA-1 support in generic hash dispatch and hash metadata to save code size.
+bool_flag(
+    name = "disable_sha1_flag",
+    build_setting_default = False,
+)
+
+# Use AES-KWP KATs instead of AES-GCM KATs on AES/KWP entry points for SKUs
+# that omit AES-GCM and CMAC (per FIPS 140-3 IG 10.3.A Resolution 1.d).
+bool_flag(
+    name = "disable_aes_gcm_flag",
+    build_setting_default = False,
+)
+
+# Use RSA-2048 verify KAT for all RSA verify sizes in verify-only SKUs (without
+# RSA signing, where IG 10.3.A Note 13 exponent-correspondence with RSA-4096
+# sign does not apply and Note 14 allows any single approved modulus size).
+bool_flag(
+    name = "disable_rsa_sign_flag",
     build_setting_default = False,
 )

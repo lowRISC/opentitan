@@ -3,22 +3,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use anyhow::Result;
-use arrayvec::ArrayVec;
 use hex::FromHex;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-use cryptotest_commands::commands::CryptotestCommand;
-use cryptotest_commands::kmac_commands::{
-    CryptotestKmacCustomizationString, CryptotestKmacKey, CryptotestKmacMessage,
-    CryptotestKmacMode, CryptotestKmacRequiredTagLength, CryptotestKmacTag,
-};
-
 use opentitanlib::console::spi::SpiConsoleDevice;
-use opentitanlib::test_utils::rpc::{ConsoleRecv, ConsoleSend};
 use rand::RngCore;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
+
+use crate::stream;
 
 // NIST ACVP JSON schema definitions
 // Test vectors: https://pages.nist.gov/ACVP/draft-celi-acvp-kmac.html#name-test-vectors
@@ -34,7 +28,11 @@ struct KmacTestCase {
     msg_len: usize,
     mac_len: usize,
     #[serde(default)]
+    mac: Option<String>,
+    #[serde(default)]
     customization: String,
+    #[serde(default)]
+    customization_hex: String,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -43,6 +41,8 @@ struct KmacTestGroup {
     tg_id: usize,
     test_type: String,
     xof: bool,
+    #[serde(default)]
+    hex_customization: bool,
     tests: Vec<KmacTestCase>,
 }
 
@@ -61,7 +61,10 @@ pub struct KmacTestVectorSet {
 #[serde(rename_all = "camelCase")]
 pub struct KmacResultCase {
     pub tc_id: usize,
-    pub mac: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mac: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_passed: Option<bool>,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -85,59 +88,62 @@ pub struct KmacResultVectorSet {
 fn run_kmac_case(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
-    mode: &CryptotestKmacMode,
+    is_kmac256: bool,
+    tg: &KmacTestGroup,
     tc: &KmacTestCase,
 ) -> Result<KmacResultCase> {
     log::info!("tc_id: {}", tc.tc_id);
 
+    if !tc.mac_len.is_multiple_of(8) {
+        anyhow::bail!(
+            "tc_id {}: macLen {} is not byte-aligned",
+            tc.tc_id,
+            tc.mac_len
+        );
+    }
     let key = Vec::<u8>::from_hex(tc.key.as_bytes())?;
     let msg = Vec::<u8>::from_hex(tc.msg.as_bytes())?;
-    let cust_str = tc.customization.as_bytes().to_vec();
+    let cust_str = if tg.hex_customization {
+        Vec::<u8>::from_hex(tc.customization_hex.as_bytes())?
+    } else {
+        tc.customization.as_bytes().to_vec()
+    };
+    let mac_bytes = tc.mac_len / 8;
 
-    let mac_bytes = tc.mac_len.div_ceil(8);
-    // Firmware divides required_tag_length by sizeof(uint32_t) to size the tag
-    // buffer, so it must be word-aligned.
-    let mac_bytes_aligned = (mac_bytes + 3) & !3;
+    let computed = stream::kmac(
+        timeout,
+        spi_console,
+        is_kmac256,
+        &key,
+        &msg,
+        &cust_str,
+        mac_bytes,
+    )?;
 
-    CryptotestCommand::Kmac.send(spi_console)?;
-    mode.send(spi_console)?;
-
-    CryptotestKmacRequiredTagLength {
-        required_tag_length: mac_bytes_aligned,
+    if tg.test_type == "MVT" {
+        let expected_hex = tc
+            .mac
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("tc_id {}: MVT case missing 'mac'", tc.tc_id))?;
+        let expected = Vec::<u8>::from_hex(expected_hex.as_bytes())?;
+        Ok(KmacResultCase {
+            tc_id: tc.tc_id,
+            mac: None,
+            test_passed: Some(computed == expected),
+        })
+    } else {
+        Ok(KmacResultCase {
+            tc_id: tc.tc_id,
+            mac: Some(hex::encode(&computed)),
+            test_passed: None,
+        })
     }
-    .send(spi_console)?;
-
-    CryptotestKmacKey {
-        key: ArrayVec::try_from(key.as_slice()).unwrap(),
-        key_len: key.len(),
-    }
-    .send(spi_console)?;
-
-    CryptotestKmacMessage {
-        message: ArrayVec::try_from(msg.as_slice()).unwrap(),
-        message_len: msg.len(),
-    }
-    .send(spi_console)?;
-
-    CryptotestKmacCustomizationString {
-        customization_string: ArrayVec::try_from(cust_str.as_slice()).unwrap(),
-        customization_string_len: cust_str.len(),
-    }
-    .send(spi_console)?;
-
-    let kmac_output = CryptotestKmacTag::recv(spi_console, timeout, false, false)?;
-    let mac_hex = hex::encode(&kmac_output.tag[..mac_bytes]);
-
-    Ok(KmacResultCase {
-        tc_id: tc.tc_id,
-        mac: mac_hex,
-    })
 }
 
 fn run_kmac_group(
     timeout: Duration,
     spi_console: &SpiConsoleDevice,
-    mode: &CryptotestKmacMode,
+    is_kmac256: bool,
     tg: &KmacTestGroup,
     skip_stride: usize,
     start_offset: usize,
@@ -162,7 +168,7 @@ fn run_kmac_group(
         if stride > 0 && (tc.tc_id % stride) != offset {
             continue;
         }
-        result_cases.push(run_kmac_case(timeout, spi_console, mode, tc)?);
+        result_cases.push(run_kmac_case(timeout, spi_console, is_kmac256, tg, tc)?);
     }
 
     Ok(KmacResultGroup {
@@ -190,9 +196,9 @@ pub fn run_kmac_vector_set(
         None => (1usize, 0usize),
     };
 
-    let mode = match vs.algorithm.as_str() {
-        "KMAC-128" => CryptotestKmacMode::Kmac128,
-        "KMAC-256" => CryptotestKmacMode::Kmac256,
+    let is_kmac256 = match vs.algorithm.as_str() {
+        "KMAC-128" => false,
+        "KMAC-256" => true,
         _ => return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into()),
     };
 
@@ -201,7 +207,7 @@ pub fn run_kmac_vector_set(
         result_groups.push(run_kmac_group(
             timeout,
             spi_console,
-            &mode,
+            is_kmac256,
             tg,
             skip_stride,
             start_offset,

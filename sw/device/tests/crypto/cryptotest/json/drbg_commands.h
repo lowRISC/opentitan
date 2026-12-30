@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 
+#define MODULE_ID MAKE_MODULE_ID('j', 'd', 'b')
+
 #define DRBG_CMD_MAX_ENTROPY_BYTES 48
 #define DRBG_CMD_MAX_PERSONALIZATION_STRING_BYTES 48
 #define DRBG_CMD_MAX_ADDITIONAL_INPUT_BYTES 48
@@ -37,6 +39,8 @@ UJSON_SERDE_STRUCT(CryptotestDrbgInput, cryptotest_drbg_input_t, DRBG_INPUT);
     field(output, uint8_t, DRBG_CMD_MAX_OUTPUT_BYTES) \
     field(output_len, size_t)
 UJSON_SERDE_STRUCT(CryptotestDrbgOutput, cryptotest_drbg_output_t, DRBG_OUTPUT);
+
+#undef MODULE_ID
 
 // clang-format on
 

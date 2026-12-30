@@ -6,8 +6,6 @@
 
 #include "sw/device/lib/base/math.h"
 #include "sw/device/lib/base/memory.h"
-#include "sw/device/lib/crypto/impl/rsa/rsa_datatypes.h"
-#include "sw/device/lib/crypto/impl/rsa/run_rsa.h"
 #include "sw/device/lib/crypto/include/cryptolib_build_info.h"
 #include "sw/device/lib/crypto/include/datatypes.h"
 #include "sw/device/lib/crypto/include/integrity.h"
@@ -49,6 +47,7 @@ enum {
   kCryptotestRsaSha3_256 = 3,
   kCryptotestRsaSha3_384 = 4,
   kCryptotestRsaSha3_512 = 5,
+  kCryptotestRsaSha3_224 = 6,
 };
 
 // Use a constant Boolean mask to share the RSA private exponent.
@@ -75,6 +74,23 @@ static const uint32_t key_mask[kCryptotestRsa4096NumWords] = {
     0x75b54d85, 0xcc6d84f4, 0xe547b299, 0xa0e7dd85, 0xe3cad5b6, 0x632fad4d,
     0xe6cae515, 0x063cb76b, 0xff9428aa, 0x5c69fc6a, 0xbb15f685, 0xeb951a27,
     0xcadc73ec, 0xd3770767};
+
+// Cache of the most recently generated RSA key pair from `otcrypto_rsa_keygen`
+// so `handle_rsa_hash_sign_verify` can sign with it directly without calling
+// the non-approved `otcrypto_rsa_private_key_from_exponents` or
+// `otcrypto_rsa_public_key_construct` APIs.
+typedef struct cached_rsa_keypair {
+  bool valid;
+  size_t security_level;
+  otcrypto_key_mode_t key_mode;
+  uint32_t public_key_data[kCryptotestRsa4096NumWords];
+  otcrypto_unblinded_key_t public_key;
+  uint32_t
+      private_keyblob[kOtcryptoRsa4096PrivateKeyblobBytes / sizeof(uint32_t)];
+  otcrypto_blinded_key_t private_key;
+} cached_rsa_keypair_t;
+
+static cached_rsa_keypair_t kCachedRsaKeypair = {.valid = false};
 
 static status_t rsa_size_params(size_t security_level,
                                 otcrypto_rsa_size_t *rsa_size,
@@ -153,6 +169,11 @@ static status_t rsa_hash_mode(size_t hashing, otcrypto_hash_mode_t *hash_mode,
       if (hash_digest_words)
         *hash_digest_words = 512 / 32;
       break;
+    case kCryptotestRsaSha3_224:
+      *hash_mode = kOtcryptoHashModeSha3_224;
+      if (hash_digest_words)
+        *hash_digest_words = 224 / 32;
+      break;
     default:
       LOG_ERROR("Unsupported RSA hash mode: %d", (uint32_t)hashing);
       return INVALID_ARGUMENT();
@@ -194,6 +215,8 @@ static status_t hash_message(otcrypto_const_byte_buf_t *msg_buf,
       return otcrypto_sha3_384(msg_buf, msg_digest);
     case kOtcryptoHashModeSha3_512:
       return otcrypto_sha3_512(msg_buf, msg_digest);
+    case kOtcryptoHashModeSha3_224:
+      return otcrypto_sha3_224(msg_buf, msg_digest);
     default:
       LOG_ERROR("Unsupported RSA hash mode: %d", hash_mode);
       return INVALID_ARGUMENT();
@@ -395,7 +418,7 @@ status_t handle_rsa_decrypt(ujson_t *uj) {
   return OK_STATUS();
 }
 
-status_t handle_rsa_sign(ujson_t *uj) {
+static status_t rsa_sign_common(ujson_t *uj, bool use_hash_sign_verify) {
   cryptotest_rsa_sign_t uj_input;
   TRY(ujson_deserialize_cryptotest_rsa_sign_t(uj, &uj_input));
 
@@ -423,61 +446,9 @@ status_t handle_rsa_sign(ujson_t *uj) {
   memset(n_buf, 0, sizeof(n_buf));
   memcpy(n_buf, uj_input.n, n_bytes);
 
-  otcrypto_const_word32_buf_t modulus =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, n_buf, rsa_num_words);
-
-  // Create two shares for the private exponent using key_mask.
-  uint32_t d_buf[rsa_num_words];
-  memset(d_buf, 0, sizeof(d_buf));
-  memcpy(d_buf, uj_input.d, n_bytes);
-  for (size_t i = 0; i < rsa_num_words; i++) {
-    d_buf[i] ^= key_mask[i];
-  }
-  otcrypto_const_word32_buf_t d_share0 =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, d_buf, rsa_num_words);
-
-  uint32_t share1[rsa_num_words];
-  for (size_t i = 0; i < rsa_num_words; i++) {
-    share1[i] = key_mask[i];
-  }
-  otcrypto_const_word32_buf_t d_share1 =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, share1, rsa_num_words);
-
-  // Construct the private key.
-  otcrypto_key_config_t private_key_config = {
-      .version = otcrypto_lib_version(),
-      .key_mode = key_mode,
-      .key_length = private_key_bytes,
-      .hw_backed = kHardenedBoolFalse,
-      .security_level = kOtcryptoKeySecurityLevelLow,
-  };
-
-  size_t keyblob_words = ceil_div(private_key_blob_bytes, sizeof(uint32_t));
-  uint32_t keyblob[keyblob_words];
-  otcrypto_blinded_key_t private_key = {
-      .config = private_key_config,
-      .keyblob = keyblob,
-      .keyblob_length = private_key_blob_bytes,
-  };
-
-  TRY(otcrypto_rsa_private_key_from_exponents(rsa_size, &modulus, &d_share0,
-                                              &d_share1, &private_key));
-
-  // Copy the message into the buffer.
-  uint8_t msg[uj_input.msg_len];
-  memcpy(msg, uj_input.msg, uj_input.msg_len);
   otcrypto_const_byte_buf_t msg_buf =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, msg, uj_input.msg_len);
-
-  // Buffer to store the digest.
-  uint32_t msg_digest_data[hash_digest_words];
-  otcrypto_hash_digest_t msg_digest = {
-      .data = msg_digest_data,
-      .len = ARRAYSIZE(msg_digest_data),
-      .mode = hash_mode,
-  };
-
-  TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
+      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t,
+                        (const uint8_t *)uj_input.msg, uj_input.msg_len);
 
   uint32_t sig_buf[rsa_num_words];
   otcrypto_word32_buf_t sig =
@@ -485,9 +456,79 @@ status_t handle_rsa_sign(ujson_t *uj) {
 
   cryptotest_rsa_sign_resp_t uj_output = {0};
   otcrypto_status_t status;
-  CRYPTOTEST_MEASURE_CYCLES(
-      uj_output.cycles,
-      status = otcrypto_rsa_sign(&private_key, msg_digest, padding_mode, &sig));
+  if (use_hash_sign_verify) {
+    if (!kCachedRsaKeypair.valid ||
+        kCachedRsaKeypair.security_level != uj_input.security_level ||
+        kCachedRsaKeypair.key_mode != key_mode ||
+        memcmp(kCachedRsaKeypair.public_key_data, n_buf, n_bytes) != 0) {
+      LOG_ERROR(
+          "RsaHashSignVerify requires a cached key pair generated by "
+          "RsaKeygen");
+      return INVALID_ARGUMENT();
+    }
+
+    otcrypto_hash_context_t ctx;
+    TRY(otcrypto_hash_init(&ctx, hash_mode));
+    TRY(otcrypto_hash_update(&ctx, &msg_buf));
+    CRYPTOTEST_MEASURE_CYCLES(
+        uj_output.cycles,
+        status = otcrypto_rsa_hash_sign_verify_final(
+            &kCachedRsaKeypair.private_key, &kCachedRsaKeypair.public_key, &ctx,
+            padding_mode, &sig));
+  } else {
+    otcrypto_const_word32_buf_t modulus =
+        OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, n_buf, rsa_num_words);
+
+    // Create two shares for the private exponent using key_mask.
+    uint32_t d_buf[rsa_num_words];
+    memset(d_buf, 0, sizeof(d_buf));
+    memcpy(d_buf, uj_input.d, n_bytes);
+    for (size_t i = 0; i < rsa_num_words; i++) {
+      d_buf[i] ^= key_mask[i];
+    }
+    otcrypto_const_word32_buf_t d_share0 =
+        OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, d_buf, rsa_num_words);
+
+    uint32_t share1[rsa_num_words];
+    for (size_t i = 0; i < rsa_num_words; i++) {
+      share1[i] = key_mask[i];
+    }
+    otcrypto_const_word32_buf_t d_share1 =
+        OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, share1, rsa_num_words);
+
+    // Construct the private key.
+    otcrypto_key_config_t private_key_config = {
+        .version = otcrypto_lib_version(),
+        .key_mode = key_mode,
+        .key_length = private_key_bytes,
+        .hw_backed = kHardenedBoolFalse,
+        .security_level = kOtcryptoKeySecurityLevelLow,
+    };
+
+    size_t keyblob_words = ceil_div(private_key_blob_bytes, sizeof(uint32_t));
+    uint32_t keyblob[keyblob_words];
+    otcrypto_blinded_key_t private_key = {
+        .config = private_key_config,
+        .keyblob = keyblob,
+        .keyblob_length = private_key_blob_bytes,
+    };
+
+    TRY(otcrypto_rsa_private_key_from_exponents(rsa_size, &modulus, &d_share0,
+                                                &d_share1, &private_key));
+
+    // Buffer to store the digest.
+    uint32_t msg_digest_data[hash_digest_words];
+    otcrypto_hash_digest_t msg_digest = {
+        .data = msg_digest_data,
+        .len = ARRAYSIZE(msg_digest_data),
+        .mode = hash_mode,
+    };
+
+    TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
+    CRYPTOTEST_MEASURE_CYCLES(
+        uj_output.cycles, status = otcrypto_rsa_sign(&private_key, msg_digest,
+                                                     padding_mode, &sig));
+  }
   TRY(status);
 
   // Return signature back to the host.
@@ -498,7 +539,7 @@ status_t handle_rsa_sign(ujson_t *uj) {
   return OK_STATUS();
 }
 
-status_t handle_rsa_verify(ujson_t *uj) {
+static status_t rsa_verify_common(ujson_t *uj, bool use_hash_verify) {
   cryptotest_rsa_verify_t uj_input;
   TRY(ujson_deserialize_cryptotest_rsa_verify_t(uj, &uj_input));
 
@@ -536,7 +577,15 @@ status_t handle_rsa_verify(ujson_t *uj) {
       .key_length = n_bytes,
       .key = public_key_data,
   };
-  TRY(otcrypto_rsa_public_key_construct(rsa_size, &modulus, &public_key));
+  if (use_hash_verify) {
+    // Populate the unblinded key struct directly without calling non-approved
+    // `otcrypto_rsa_public_key_construct`; `otcrypto_rsa_hash_verify_final`
+    // validates the modulus itself under FIPS_MODE.
+    memcpy(public_key_data, n_buf, n_bytes);
+    public_key.checksum = otcrypto_integrity_unblinded_checksum(&public_key);
+  } else {
+    TRY(otcrypto_rsa_public_key_construct(rsa_size, &modulus, &public_key));
+  }
 
   // Create the signature buffer.
   size_t sig_num_words = ceil_div(uj_input.sig_len, sizeof(uint32_t));
@@ -547,29 +596,40 @@ status_t handle_rsa_verify(ujson_t *uj) {
   otcrypto_const_word32_buf_t sig =
       OTCRYPTO_MAKE_BUF(otcrypto_const_word32_buf_t, sig_buf, sig_num_words);
 
-  // Copy the message into the buffer.
-  uint8_t msg[uj_input.msg_len];
-  memcpy(msg, uj_input.msg, uj_input.msg_len);
   otcrypto_const_byte_buf_t msg_buf =
-      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t, msg, uj_input.msg_len);
-
-  // Buffer to store the digest.
-  uint32_t msg_digest_data[hash_digest_words];
-  otcrypto_hash_digest_t msg_digest = {
-      .data = msg_digest_data,
-      .len = ARRAYSIZE(msg_digest_data),
-      .mode = hash_mode,
-  };
-
-  TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
+      OTCRYPTO_MAKE_BUF(otcrypto_const_byte_buf_t,
+                        (const uint8_t *)uj_input.msg, uj_input.msg_len);
 
   cryptotest_rsa_verify_resp_t uj_output = {0};
-  hardened_bool_t verification_result;
+  hardened_bool_t verification_result = kHardenedBoolFalse;
   otcrypto_status_t status;
-  CRYPTOTEST_MEASURE_CYCLES(
-      uj_output.cycles,
-      status = otcrypto_rsa_verify(&public_key, msg_digest, padding_mode, &sig,
-                                   &verification_result));
+  if (use_hash_verify) {
+    otcrypto_hash_context_t ctx;
+    status = otcrypto_hash_init(&ctx, hash_mode);
+    if (status.value == kOtcryptoStatusValueOk) {
+      status = otcrypto_hash_update(&ctx, &msg_buf);
+    }
+    if (status.value == kOtcryptoStatusValueOk) {
+      CRYPTOTEST_MEASURE_CYCLES(
+          uj_output.cycles,
+          status = otcrypto_rsa_hash_verify_final(
+              &public_key, &ctx, padding_mode, &sig, &verification_result));
+    }
+  } else {
+    // Buffer to store the digest.
+    uint32_t msg_digest_data[hash_digest_words];
+    otcrypto_hash_digest_t msg_digest = {
+        .data = msg_digest_data,
+        .len = ARRAYSIZE(msg_digest_data),
+        .mode = hash_mode,
+    };
+
+    TRY(hash_message(&msg_buf, hash_mode, &msg_digest));
+    CRYPTOTEST_MEASURE_CYCLES(
+        uj_output.cycles,
+        status = otcrypto_rsa_verify(&public_key, msg_digest, padding_mode,
+                                     &sig, &verification_result));
+  }
 
   // Return verification result back to host.
   uj_output.result = true;
@@ -581,6 +641,18 @@ status_t handle_rsa_verify(ujson_t *uj) {
 
   RESP_OK(ujson_serialize_cryptotest_rsa_verify_resp_t, uj, &uj_output);
   return OK_STATUS();
+}
+
+status_t handle_rsa_sign(ujson_t *uj) { return rsa_sign_common(uj, false); }
+
+status_t handle_rsa_verify(ujson_t *uj) { return rsa_verify_common(uj, false); }
+
+status_t handle_rsa_hash_sign_verify(ujson_t *uj) {
+  return rsa_sign_common(uj, true);
+}
+
+status_t handle_rsa_hash_verify(ujson_t *uj) {
+  return rsa_verify_common(uj, true);
 }
 
 status_t handle_rsa_keygen_check(ujson_t *uj) {
@@ -724,18 +796,22 @@ status_t handle_rsa_keygen(ujson_t *uj) {
   otcrypto_rsa_padding_t padding_mode;
   TRY(rsa_sign_padding(uj_input.padding, &key_mode, &padding_mode));
 
-  // Allocate and configure the public key.
-  uint32_t public_key_data[ceil_div(public_key_bytes, sizeof(uint32_t))];
-  otcrypto_unblinded_key_t public_key = {
+  // Generate directly into the static cache so subsequent
+  // `handle_rsa_hash_sign_verify` calls can reuse the approved key pair
+  // without reconstructing it via non-approved APIs.
+  kCachedRsaKeypair.valid = false;
+  memset(kCachedRsaKeypair.public_key_data, 0,
+         sizeof(kCachedRsaKeypair.public_key_data));
+  memset(kCachedRsaKeypair.private_keyblob, 0,
+         sizeof(kCachedRsaKeypair.private_keyblob));
+
+  kCachedRsaKeypair.public_key = (otcrypto_unblinded_key_t){
       .key_mode = key_mode,
       .key_length = public_key_bytes,
-      .key = public_key_data,
+      .key = kCachedRsaKeypair.public_key_data,
   };
 
-  // Allocate and configure the private key.
-  size_t keyblob_words = ceil_div(private_key_blob_bytes, sizeof(uint32_t));
-  uint32_t keyblob[keyblob_words];
-  otcrypto_blinded_key_t private_key = {
+  kCachedRsaKeypair.private_key = (otcrypto_blinded_key_t){
       .config =
           {
               .version = otcrypto_lib_version(),
@@ -744,7 +820,7 @@ status_t handle_rsa_keygen(ujson_t *uj) {
               .hw_backed = kHardenedBoolFalse,
               .security_level = kOtcryptoKeySecurityLevelLow,
           },
-      .keyblob = keyblob,
+      .keyblob = kCachedRsaKeypair.private_keyblob,
       .keyblob_length = private_key_blob_bytes,
   };
 
@@ -752,18 +828,23 @@ status_t handle_rsa_keygen(ujson_t *uj) {
   otcrypto_status_t status;
   CRYPTOTEST_MEASURE_CYCLES(
       uj_output.cycles,
-      status = otcrypto_rsa_keygen(rsa_size, &public_key, &private_key));
+      status = otcrypto_rsa_keygen(rsa_size, &kCachedRsaKeypair.public_key,
+                                   &kCachedRsaKeypair.private_key));
   TRY(status);
+  kCachedRsaKeypair.security_level = uj_input.security_level;
+  kCachedRsaKeypair.key_mode = key_mode;
+  kCachedRsaKeypair.valid = true;
 
   // Extract the raw private exponent d from the two-share keyblob:
   // keyblob = [share0 | share1], where share0 = d ^ share1.
   uint32_t d_buf[rsa_num_words];
   for (size_t i = 0; i < rsa_num_words; i++) {
-    d_buf[i] = keyblob[i] ^ keyblob[rsa_num_words + i];
+    d_buf[i] = kCachedRsaKeypair.private_keyblob[i] ^
+               kCachedRsaKeypair.private_keyblob[rsa_num_words + i];
   }
 
   // Return n, d, and e to the host.
-  memcpy(uj_output.n, public_key_data, n_bytes);
+  memcpy(uj_output.n, kCachedRsaKeypair.public_key_data, n_bytes);
   uj_output.n_len = n_bytes;
   memcpy(uj_output.d, d_buf, n_bytes);
   uj_output.d_len = n_bytes;
@@ -774,61 +855,10 @@ status_t handle_rsa_keygen(ujson_t *uj) {
 }
 
 status_t handle_rsa_keygen_acvp(ujson_t *uj) {
-  cryptotest_rsa_keygen_acvp_t uj_input;
-  TRY(ujson_deserialize_cryptotest_rsa_keygen_acvp_t(uj, &uj_input));
-
-  otcrypto_rsa_size_t otcrypto_size;
-  size_t rsa_num_words;
-  size_t n_bytes = uj_input.security_level / 8;
-  TRY(rsa_size_params(uj_input.security_level, &otcrypto_size, &rsa_num_words,
-                      NULL, NULL, NULL));
-
-  rsa_size_t rsa_size;
-  switch (otcrypto_size) {
-    case kOtcryptoRsaSize2048:
-      rsa_size = kRsaSize2048;
-      break;
-    case kOtcryptoRsaSize3072:
-      rsa_size = kRsaSize3072;
-      break;
-    case kOtcryptoRsaSize4096:
-      rsa_size = kRsaSize4096;
-      break;
-    default:
-      LOG_ERROR("Unsupported RSA size: %d", (uint32_t)uj_input.security_level);
-      return INVALID_ARGUMENT();
-  }
-
-  uint32_t n_buf[rsa_num_words];
-  uint32_t d0_buf[rsa_num_words];
-  uint32_t d1_buf[rsa_num_words];
-  size_t prime_words = rsa_num_words / 2;
-  size_t prime_bytes = n_bytes / 2;
-  uint32_t p_buf[prime_words];
-  uint32_t q_buf[prime_words];
-
-  TRY(rsa_keygen_start(rsa_size));
-  TRY(rsa_keygen_finalize_size(rsa_size, n_buf, d0_buf, d1_buf, p_buf, q_buf));
-
-  uint32_t d_buf[rsa_num_words];
-  for (size_t i = 0; i < rsa_num_words; i++) {
-    d_buf[i] = d0_buf[i] ^ d1_buf[i];
-  }
-
-  cryptotest_rsa_keygen_acvp_resp_t uj_output;
-  memset(&uj_output, 0, sizeof(uj_output));
-  memcpy(uj_output.n, n_buf, n_bytes);
-  uj_output.n_len = n_bytes;
-  memcpy(uj_output.d, d_buf, n_bytes);
-  uj_output.d_len = n_bytes;
-  memcpy(uj_output.p, p_buf, prime_bytes);
-  uj_output.p_len = prime_bytes;
-  memcpy(uj_output.q, q_buf, prime_bytes);
-  uj_output.q_len = prime_bytes;
-  uj_output.e = kCryptotestRsaSupportedE;
-
-  RESP_OK(ujson_serialize_cryptotest_rsa_keygen_acvp_resp_t, uj, &uj_output);
-  return OK_STATUS();
+  (void)uj;
+  // ACVP RSA keyGen now uses the approved `handle_rsa_keygen`
+  // (`otcrypto_rsa_keygen`) API and recovers (p, q) from (n, e, d) on the host.
+  return UNIMPLEMENTED();
 }
 
 status_t handle_rsa(ujson_t *uj) {
@@ -843,6 +873,10 @@ status_t handle_rsa(ujson_t *uj) {
       return handle_rsa_sign(uj);
     case kRsaSubcommandRsaVerify:
       return handle_rsa_verify(uj);
+    case kRsaSubcommandRsaHashSignVerify:
+      return handle_rsa_hash_sign_verify(uj);
+    case kRsaSubcommandRsaHashVerify:
+      return handle_rsa_hash_verify(uj);
     case kRsaSubcommandRsaKeygenCheck:
       return handle_rsa_keygen_check(uj);
     case kRsaSubcommandRsaKeygen:

@@ -104,6 +104,22 @@ cc_library(
 )
 
 cc_library(
+    name = "ecc_acvp",
+    srcs = ["ecc_acvp.c"],
+    hdrs = ["ecc_acvp.h"],
+    deps = [
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:ecc_acvp_commands",
+    ],
+)
+
+cc_library(
     name = "x25519",
     srcs = ["x25519.c"],
     hdrs = ["x25519.h"],
@@ -211,8 +227,6 @@ cc_library(
         "//sw/device/lib/base:memory",
         "//sw/device/lib/base:status",
         "//sw/device/lib/crypto",
-        "//sw/device/lib/crypto/impl/rsa:rsa_datatypes",
-        "//sw/device/lib/crypto/impl/rsa:run_rsa",
         "//sw/device/lib/runtime:log",
         "//sw/device/lib/testing:rand_testutils",
         "//sw/device/lib/testing/test_framework:ujson_ottf",
@@ -352,24 +366,82 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "cmac",
+    srcs = ["cmac.c"],
+    hdrs = ["cmac.h"],
+    deps = [
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing:rand_testutils",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:cmac_commands",
+    ],
+)
+
+cc_library(
+    name = "gmac",
+    srcs = ["gmac.c"],
+    hdrs = ["gmac.h"],
+    deps = [
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing:rand_testutils",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:gmac_commands",
+    ],
+)
+
+# NOTE: AES-KWP uses the internal SP 800-38F implementation because the public
+# otcrypto_key_wrap/unwrap API cannot wrap arbitrary payloads (see aes_kwp.c).
+cc_library(
+    name = "aes_kwp",
+    srcs = ["aes_kwp.c"],
+    hdrs = ["aes_kwp.h"],
+    deps = [
+        "//sw/device/lib/base:math",
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/crypto/drivers:aes",
+        "//sw/device/lib/crypto/impl/aes_kwp",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:aes_kwp_commands",
+    ],
+)
+
 FIRMWARE_DEPS = [
     ":aes",
     ":aes_gcm",
+    ":aes_kwp",
+    ":cmac",
     ":drbg",
     ":ecdh",
     ":ecdsa",
+    ":ecc_acvp",
     ":ed25519",
+    ":gmac",
     ":hash",
     ":hkdf",
     ":hmac",
     ":hmac_drbg",
     ":kdf",
     ":kmac",
+    ":mct",
     ":mldsa",
     ":mlkem",
     ":rsa",
     ":sha",
     ":sphincsplus",
+    ":stream",
     ":x25519",
     "//sw/device/lib/base:csr",
     "//sw/device/lib/crypto",
@@ -394,4 +466,37 @@ opentitan_binary(
     ],
     target_compatible_with = opentitan_require_top("earlgrey"),
     deps = FIRMWARE_DEPS,
+)
+
+cc_library(
+    name = "mct",
+    srcs = ["mct.c"],
+    hdrs = ["mct.h"],
+    deps = [
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:mct_commands",
+        "//sw/device/tests/crypto/lib:crypto_test_lib",
+    ],
+)
+
+cc_library(
+    name = "stream",
+    srcs = ["stream.c"],
+    hdrs = ["stream.h"],
+    deps = [
+        "//sw/device/lib/base:math",
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:status",
+        "//sw/device/lib/crypto",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+        "//sw/device/lib/ujson",
+        "//sw/device/tests/crypto/cryptotest/json:stream_commands",
+        "//sw/device/tests/crypto/lib:crypto_test_lib",
+    ],
 )

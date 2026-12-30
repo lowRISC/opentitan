@@ -60,6 +60,8 @@ opentitan_binary_blob(
     collect_code_coverage = 0,
     config = select({
         "//sw/device/lib/crypto/configs:crypto_fips_all": "//sw/device/lib/crypto/configs:crypto_fips_all.txt",
+        "//sw/device/lib/crypto/configs:crypto_fips_dev": "//sw/device/lib/crypto/configs:crypto_fips_dev.txt",
+        "//sw/device/lib/crypto/configs:crypto_fips_lightweight": "//sw/device/lib/crypto/configs:crypto_fips_lightweight.txt",
         "//conditions:default": None,
     }),
     deps_blob = [
@@ -70,6 +72,8 @@ opentitan_binary_blob(
     ],
     target_compatible_with = select({
         "//sw/device/lib/crypto/configs:crypto_fips_all": [],
+        "//sw/device/lib/crypto/configs:crypto_fips_dev": [],
+        "//sw/device/lib/crypto/configs:crypto_fips_lightweight": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }) + opentitan_require_top("earlgrey"),
     # We add the compiler option -fno-jump-tables to prevent the compiler making the code position dependent.

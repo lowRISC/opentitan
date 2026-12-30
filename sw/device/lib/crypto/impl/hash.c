@@ -20,10 +20,12 @@
  *
  * See Note 1 in RFC 8017.
  */
+#ifndef OTCRYPTO_DISABLE_SHA1
 static const uint8_t kSha1DigestIdentifier[] = {
     0x14, 0x04, 0x00, 0x05, 0x1a, 0x02, 0x03, 0x0e,
     0x2b, 0x05, 0x06, 0x09, 0x30, 0x21, 0x30,
 };
+#endif
 static const uint8_t kSha256DigestIdentifier[] = {
     0x20, 0x04, 0x00, 0x05, 0x01, 0x02, 0x04, 0x03, 0x65, 0x01,
     0x48, 0x86, 0x60, 0x09, 0x06, 0x0d, 0x30, 0x31, 0x30,
@@ -64,10 +66,11 @@ status_t hash_info_get(otcrypto_hash_mode_t hash_mode, hash_info_t *info) {
       *info = (hash_info_t){
           .mode = kOtcryptoHashModeNull,
           .digest_wordlen = 0,
-          .der_oid = kSha1DigestIdentifier,
+          .der_oid = kSha256DigestIdentifier,
           .der_oid_len = 0,
       };
       return OTCRYPTO_OK;
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1:
       *info = (hash_info_t){
           .mode = kOtcryptoHashModeSha1,
@@ -76,6 +79,7 @@ status_t hash_info_get(otcrypto_hash_mode_t hash_mode, hash_info_t *info) {
           .der_oid_len = sizeof(kSha1DigestIdentifier),
       };
       return OTCRYPTO_OK;
+#endif
     case kOtcryptoHashModeSha256:
       *info = (hash_info_t){
           .mode = kOtcryptoHashModeSha256,
@@ -164,9 +168,8 @@ status_t hash_info_get(otcrypto_hash_mode_t hash_mode, hash_info_t *info) {
 status_t sha2_message(otcrypto_hash_mode_t hash_mode,
                       const otcrypto_const_byte_buf_t *message,
                       uint32_t *digest) {
-  OTCRYPTO_HEALTH_CHECK(hash_mode == kOtcryptoHashModeSha256
-                            ? kTestHashSha256Bit
-                            : kTestHashSha512Bit);
+  OTCRYPTO_HEALTH_CHECK_COND(hash_mode == kOtcryptoHashModeSha256,
+                             kTestHashSha256Bit, kTestHashSha512Bit);
 #ifndef OTCRYPTO_DISABLE_NULL_CHECKS
   if (message == NULL || digest == NULL ||
       (message->data == NULL && message->len != 0)) {
@@ -232,9 +235,11 @@ status_t hash_context_final(otcrypto_hash_context_t *ctx, uint32_t *digest_data,
 
   otcrypto_hash_mode_t hash_mode = (otcrypto_hash_mode_t)ctx->data[0];
   switch (launder32(hash_mode)) {
+#ifndef OTCRYPTO_DISABLE_SHA1
     case kOtcryptoHashModeSha1:
       digest->len = 160 / 32;
       break;
+#endif
     case kOtcryptoHashModeSha256:
       digest->len = 256 / 32;
       break;

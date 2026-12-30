@@ -10,6 +10,7 @@
 
 #include "sw/device/lib/base/hardened.h"
 #include "sw/device/lib/crypto/drivers/otbn.h"
+#include "sw/device/lib/crypto/impl/ecc/nist_curve.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -430,6 +431,11 @@ status_t p384_base_point_mult(p384_masked_scalar_t *private_key,
  */
 status_t p384_arith_share_private_key(p384_masked_scalar_t *boolean_private_key,
                                       p384_masked_scalar_t *arith_private_key);
+
+/**
+ * Returns the runtime OTBN curve descriptor for P-384.
+ */
+nist_curve_desc_t p384_get_curve_desc(void);
 
 #ifdef __cplusplus
 }  // extern "C"

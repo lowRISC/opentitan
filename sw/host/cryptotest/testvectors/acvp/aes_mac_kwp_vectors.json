@@ -1,0 +1,118 @@
+[
+  {
+    "url": "/acvp/v1/testSessions/0/vectorSets/0",
+    "vectorSetUrls": ["/acvp/v1/testSessions/0/vectorSets/0"],
+    "time": "2026-11-17T00:00:00Z"
+  },
+  {
+    "vsId": 1,
+    "algorithm": "CMAC-AES",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "testType": "AFT",
+        "direction": "gen",
+        "keyLen": 128,
+        "msgLen": 128,
+        "macLen": 128,
+        "tests": [
+          {"tcId": 1, "key": "2B7E151628AED2A6ABF7158809CF4F3C", "message": "6BC1BEE22E409F96E93D7E117393172A"}
+        ]
+      },
+      {
+        "tgId": 2,
+        "testType": "AFT",
+        "direction": "gen",
+        "keyLen": 128,
+        "msgLen": 320,
+        "macLen": 128,
+        "tests": [
+          {"tcId": 2, "key": "2B7E151628AED2A6ABF7158809CF4F3C", "message": "6BC1BEE22E409F96E93D7E117393172AAE2D8A571E03AC9C9EB76FAC45AF8E5130C81C46A35CE411"}
+        ]
+      },
+      {
+        "tgId": 3,
+        "testType": "AFT",
+        "direction": "ver",
+        "keyLen": 128,
+        "msgLen": 512,
+        "macLen": 128,
+        "tests": [
+          {"tcId": 3, "key": "2B7E151628AED2A6ABF7158809CF4F3C", "message": "6BC1BEE22E409F96E93D7E117393172AAE2D8A571E03AC9C9EB76FAC45AF8E5130C81C46A35CE411E5FBC1191A0A52EFF69F2445DF4F9B17AD2B417BE66C3710", "mac": "51F0BEBF7E3B9D92FC49741779363CFE"},
+          {"tcId": 4, "key": "2B7E151628AED2A6ABF7158809CF4F3C", "message": "6BC1BEE22E409F96E93D7E117393172AAE2D8A571E03AC9C9EB76FAC45AF8E5130C81C46A35CE411E5FBC1191A0A52EFF69F2445DF4F9B17AD2B417BE66C3710", "mac": "51F0BEBF7E3B9D92FC49741779363CFF"}
+        ]
+      }
+    ]
+  },
+  {
+    "vsId": 2,
+    "algorithm": "ACVP-AES-GMAC",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "testType": "AFT",
+        "direction": "decrypt",
+        "keyLen": 128,
+        "ivLen": 128,
+        "ivGen": "external",
+        "payloadLen": 0,
+        "aadLen": 0,
+        "tagLen": 96,
+        "tests": [
+          {"tcId": 1, "key": "917819070A846499609CEF21AC8F66EC", "aad": "", "iv": "AF9ED9FBCF12936B64C1E84E902E29B3", "tag": "DA401AA2633F5370F879505F"},
+          {"tcId": 2, "key": "819DA6D799165D608373A3E9866E4DF0", "aad": "", "iv": "15B1307E250564C6931BF2AEC2D62AAE", "tag": "868B125618C04BFD6E00BC43"}
+        ]
+      },
+      {
+        "tgId": 2,
+        "testType": "AFT",
+        "direction": "decrypt",
+        "keyLen": 192,
+        "ivLen": 96,
+        "ivGen": "external",
+        "payloadLen": 0,
+        "aadLen": 0,
+        "tagLen": 128,
+        "tests": [
+          {"tcId": 3, "key": "7AD3F916588B7475C8A00953677E5153B78B685CEE547BEA", "aad": "", "iv": "2725ECC2CA106A05E1C6903C", "tag": "E4A78584F6DAC9DED72A483F070476BD"},
+          {"tcId": 4, "key": "60BA343305ED88A551D5DE8DE6B37D1080E868EB018670FC", "aad": "", "iv": "35397B5912F0B79020A5E8DD", "tag": "77D8939F5C00FEFD250488480320A667"}
+        ]
+      }
+    ]
+  },
+  {
+    "vsId": 3,
+    "algorithm": "ACVP-AES-KWP",
+    "revision": "1.0",
+    "isSample": true,
+    "testGroups": [
+      {
+        "tgId": 1,
+        "testType": "AFT",
+        "direction": "encrypt",
+        "keyLen": 192,
+        "kwCipher": "cipher",
+        "payloadLen": 160,
+        "tests": [
+          {"tcId": 1, "key": "5840DF6E29B02AF1AB493B705BF16EA1AE8338F4DCC176A8", "pt": "C37B7E6492584340BED12207808941155068F738"}
+        ]
+      },
+      {
+        "tgId": 2,
+        "testType": "AFT",
+        "direction": "decrypt",
+        "keyLen": 192,
+        "kwCipher": "cipher",
+        "payloadLen": 160,
+        "tests": [
+          {"tcId": 2, "key": "5840DF6E29B02AF1AB493B705BF16EA1AE8338F4DCC176A8", "ct": "138BDEAA9B8FA7FC61F97742E72248EE5AE6AE5360D1AE6A5F54F373FA543B6A"},
+          {"tcId": 3, "key": "5840DF6E29B02AF1AB493B705BF16EA1AE8338F4DCC176A8", "ct": "138BDEAA9B8FA7FC61F97742E72248EE5AE6AE5360D1AE6A5F54F373FA543B6B"}
+        ]
+      }
+    ]
+  }
+]
