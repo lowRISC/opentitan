@@ -82,6 +82,7 @@ rust_library(
         "src/crypto/mod.rs",
         "src/crypto/rsa.rs",
         "src/crypto/sha256.rs",
+        "src/crypto/sha384.rs",
         "src/crypto/spx.rs",
         "src/debug/dmi.rs",
         "src/debug/elf_debugger.rs",

@@ -42,6 +42,7 @@ pub enum SpxDomain {
     #[default]
     Pure,
     PreHashedSha256,
+    PreHashedSha384,
 }
 
 impl SpxDomain {
@@ -52,6 +53,13 @@ impl SpxDomain {
         // Sha256 OID: 2.16.840.1.101.3.4.2.1.
         0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
     ];
+    #[rustfmt::skip]
+    const SHA384_DOMAIN: [u8; 13] = [
+        // Domain separator.
+        1u8, 0u8,
+        // Sha384 OID: 2.16.840.1.101.3.4.2.2.
+        0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02,
+    ];
     pub fn prepare<'a>(&self, message: &'a [u8]) -> Cow<'a, [u8]> {
         match self {
             Self::None => message.into(),
@@ -59,6 +67,10 @@ impl SpxDomain {
             Self::PreHashedSha256 => {
                 assert_eq!(message.len(), 32);
                 [&Self::SHA256_DOMAIN, message].concat().into()
+            }
+            Self::PreHashedSha384 => {
+                assert_eq!(message.len(), 48);
+                [&Self::SHA384_DOMAIN, message].concat().into()
             }
         }
     }
@@ -363,6 +375,32 @@ mod test {
             0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
         ];
         let msg = [domain_sep.as_slice(), &sha256_oid, &digest].concat();
+        assert!(pk.verify(SpxDomain::None, &sig, &msg).is_ok());
+        Ok(())
+    }
+
+    #[test]
+    fn sign_verify_prehash_sha384() -> Result<(), SpxError> {
+        // SHA-384("abc") from NIST FIPS 180-4.
+        let digest = [
+            0xcb, 0x00, 0x75, 0x3f, 0x45, 0xa3, 0x5e, 0x8b, 0xb5, 0xa0, 0x3d, 0x69, 0x9a, 0xc6,
+            0x50, 0x07, 0x27, 0x2c, 0x32, 0xab, 0x0e, 0xde, 0xd1, 0x63, 0x1a, 0x8b, 0x60, 0x5a,
+            0x43, 0xff, 0x5b, 0xed, 0x80, 0x86, 0x07, 0x2b, 0xa1, 0xe7, 0xcc, 0x23, 0x58, 0xba,
+            0xec, 0xa1, 0x34, 0xc8, 0x25, 0xa7,
+        ];
+
+        let (sk, pk) = SpxSecretKey::new_keypair(SphincsPlus::Sha2128sSimple)?;
+
+        let sig = sk.sign(SpxDomain::PreHashedSha384, &digest)?;
+        assert!(pk.verify(SpxDomain::PreHashedSha384, &sig, &digest).is_ok());
+
+        // Independently construct the prehash message with the domain separator
+        // and SHA-384 OID (2.16.840.1.101.3.4.2.2).
+        let domain_sep = [1u8, 0u8];
+        let sha384_oid = [
+            0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02,
+        ];
+        let msg = [domain_sep.as_slice(), &sha384_oid, &digest].concat();
         assert!(pk.verify(SpxDomain::None, &sig, &msg).is_ok());
         Ok(())
     }

@@ -9,6 +9,7 @@ pub mod ecdsa;
 pub mod mldsa;
 pub mod rsa;
 pub mod sha256;
+pub mod sha384;
 pub mod spx;
 
 #[derive(Debug, Error)]

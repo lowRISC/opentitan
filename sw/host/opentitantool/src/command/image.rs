@@ -21,6 +21,7 @@ use opentitanlib::crypto::ecdsa::{
 };
 use opentitanlib::crypto::mldsa::{load_mldsa_key, mldsa_sign};
 use opentitanlib::crypto::sha256::Sha256Digest;
+use opentitanlib::crypto::sha384::Sha384Digest;
 use opentitanlib::image::image::{self, ImageAssembler};
 use opentitanlib::image::manifest::{
     MLDSA87_IMAGE_CONTEXT, ManifestExtMldsa87Signature, ManifestExtSpxSignature, ManifestKind,
@@ -152,7 +153,7 @@ pub struct ManifestUpdateCommand {
     /// Passing a private key indicates the key will be used for signing.
     #[arg(long)]
     mldsa_key: Option<PathBuf>,
-    /// The signature domain (None, Pure, PreHashedSha256)
+    /// The signature domain (None, Pure, PreHashedSha256, PreHashedSha384)
     #[arg(long, default_value_t = SpxDomain::default())]
     domain: SpxDomain,
     /// The signature algorithm (Shake128sSimple, Sha2128sSimple)
@@ -336,6 +337,14 @@ impl CommandDispatch for ManifestUpdateCommand {
                         };
                         key.sign(self.domain, &digest)?
                     }
+                    SpxDomain::PreHashedSha384 => {
+                        ensure!(
+                            !self.spx_hash_reversal_bug,
+                            "SPX hash reversal bug is not supported for PreHashedSha384"
+                        );
+                        let digest = image.compute_sha384_digest()?;
+                        key.sign(self.domain, digest.as_ref())?
+                    }
                 };
                 image.add_manifest_extension(ManifestExtEntry::new_spx_signature_entry(
                     &sig_bytes,
@@ -389,7 +398,7 @@ pub struct ManifestVerifyCommand {
     /// Run verification for SPHINCS+.
     #[arg(short, long)]
     spx: bool,
-    /// The SPX signature domain (None, Pure, PreHashedSha256)
+    /// The SPX signature domain (None, Pure, PreHashedSha256, PreHashedSha384)
     #[arg(long, default_value_t = SpxDomain::default())]
     domain: SpxDomain,
     /// The SPX signature was created with a reversed hash.
@@ -455,6 +464,9 @@ pub struct DigestCommand {
     /// Filename for an output bin file.
     #[arg(short, long)]
     bin: Option<PathBuf>,
+    /// Compute a SHA-384 digest instead of SHA-256.
+    #[arg(long)]
+    sha384: bool,
 }
 
 /// Response format for the digest command.
@@ -464,6 +476,13 @@ pub struct DigestResponse {
     pub digest: Sha256Digest,
 }
 
+/// Response format for the SHA-384 digest command.
+#[derive(Annotate)]
+pub struct Sha384DigestResponse {
+    #[annotate(comment = "SHA384 Digest excluding the image signature bytes", format = hexstr)]
+    pub digest: Sha384Digest,
+}
+
 impl CommandDispatch for DigestCommand {
     fn run(
         &self,
@@ -471,6 +490,14 @@ impl CommandDispatch for DigestCommand {
         _transport: &TransportWrapper,
     ) -> Result<Option<Box<dyn erased_serde::Serialize>>> {
         let image = image::Image::read_from_file(&self.image)?;
+        if self.sha384 {
+            let digest = image.compute_sha384_digest()?;
+            if let Some(bin) = &self.bin {
+                let mut file = File::create(bin)?;
+                file.write_all(digest.as_ref())?;
+            }
+            return Ok(Some(Box::new(Sha384DigestResponse { digest })));
+        }
         let digest = image.compute_digest()?;
         if let Some(bin) = &self.bin {
             let mut file = File::create(bin)?;
