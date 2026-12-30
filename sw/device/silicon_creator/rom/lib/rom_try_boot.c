@@ -55,6 +55,9 @@
 OT_WARN_UNUSED_RESULT
 static rom_error_t rom_verify(rom_ctx_t *ctx, const manifest_t *manifest,
                               uint32_t *nvm_exec) {
+  HARDENED_RETURN_IF_ERROR(
+      boot_policy_manifest_check(manifest, &ctx->boot_data));
+
   // Check security version and manifest constraints.
   //
   // The poisoning work (`anti_rollback`) invalidates signatures if the
@@ -69,8 +72,6 @@ static rom_error_t rom_verify(rom_ctx_t *ctx, const manifest_t *manifest,
     anti_rollback_len = sizeof(extra_word);
   }
   *nvm_exec = 0;
-  HARDENED_RETURN_IF_ERROR(
-      boot_policy_manifest_check(manifest, &ctx->boot_data));
 
   // Load OTBN boot services app.
   //
