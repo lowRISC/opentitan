@@ -76,7 +76,7 @@ The RRAM controller sits between the software interface, other hardware IPs, and
   - Burst writes must be a multiple of 4 bus words (16 bytes) and address-aligned to 16 bytes.
   - Maximum of 1024 bus words per transaction.
 - Separate data and information partitions.
-  - 10 configurable memory protection (MP) regions for the data partition.
+  - 8 configurable memory protection (MP) regions for the data partition.
   - A default region configuration applies when no region rule matches.
   - Per-page protection for the information partition.
   - Two emulated info page windows on the data partition, each with up to 12 independently

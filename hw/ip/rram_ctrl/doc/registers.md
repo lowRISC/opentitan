@@ -23,163 +23,157 @@
 | rram_ctrl.[`REGION_CFG_REGWEN_5`](#region_cfg_regwen)                            | 0x3c     |        4 | Memory region registers configuration enable.                                                                                                                  |
 | rram_ctrl.[`REGION_CFG_REGWEN_6`](#region_cfg_regwen)                            | 0x40     |        4 | Memory region registers configuration enable.                                                                                                                  |
 | rram_ctrl.[`REGION_CFG_REGWEN_7`](#region_cfg_regwen)                            | 0x44     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`REGION_CFG_REGWEN_8`](#region_cfg_regwen)                            | 0x48     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`REGION_CFG_REGWEN_9`](#region_cfg_regwen)                            | 0x4c     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`MP_REGION_CFG_0`](#mp_region_cfg)                                    | 0x50     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_1`](#mp_region_cfg)                                    | 0x54     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_2`](#mp_region_cfg)                                    | 0x58     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_3`](#mp_region_cfg)                                    | 0x5c     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_4`](#mp_region_cfg)                                    | 0x60     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_5`](#mp_region_cfg)                                    | 0x64     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_6`](#mp_region_cfg)                                    | 0x68     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_7`](#mp_region_cfg)                                    | 0x6c     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_8`](#mp_region_cfg)                                    | 0x70     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_CFG_9`](#mp_region_cfg)                                    | 0x74     |        4 | Memory property configuration for data partition.                                                                                                              |
-| rram_ctrl.[`MP_REGION_0`](#mp_region)                                            | 0x78     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_1`](#mp_region)                                            | 0x7c     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_2`](#mp_region)                                            | 0x80     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_3`](#mp_region)                                            | 0x84     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_4`](#mp_region)                                            | 0x88     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_5`](#mp_region)                                            | 0x8c     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_6`](#mp_region)                                            | 0x90     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_7`](#mp_region)                                            | 0x94     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_8`](#mp_region)                                            | 0x98     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`MP_REGION_9`](#mp_region)                                            | 0x9c     |        4 | Memory base and size configuration for data partition                                                                                                          |
-| rram_ctrl.[`DEFAULT_REGION`](#default_region)                                    | 0xa0     |        4 | Default region properties.                                                                                                                                     |
-| rram_ctrl.[`INFO_REGWEN_0`](#info_regwen)                                        | 0xa4     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_REGWEN_1`](#info_regwen)                                        | 0xa8     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_REGWEN_2`](#info_regwen)                                        | 0xac     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_REGWEN_3`](#info_regwen)                                        | 0xb0     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_REGWEN_4`](#info_regwen)                                        | 0xb4     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_REGWEN_5`](#info_regwen)                                        | 0xb8     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_REGWEN_6`](#info_regwen)                                        | 0xbc     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_REGWEN_7`](#info_regwen)                                        | 0xc0     |        4 | Memory region registers configuration enable.                                                                                                                  |
-| rram_ctrl.[`INFO_PAGE_CFG_0`](#info_page_cfg)                                    | 0xc4     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`INFO_PAGE_CFG_1`](#info_page_cfg)                                    | 0xc8     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`INFO_PAGE_CFG_2`](#info_page_cfg)                                    | 0xcc     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`INFO_PAGE_CFG_3`](#info_page_cfg)                                    | 0xd0     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`INFO_PAGE_CFG_4`](#info_page_cfg)                                    | 0xd4     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`INFO_PAGE_CFG_5`](#info_page_cfg)                                    | 0xd8     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`INFO_PAGE_CFG_6`](#info_page_cfg)                                    | 0xdc     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`INFO_PAGE_CFG_7`](#info_page_cfg)                                    | 0xe0     |        4 | Memory property configuration for info partition.                                                                                                              |
-| rram_ctrl.[`EMUL_INFO_REGWEN_0`](#emul_info_regwen)                              | 0xe4     |        4 | Emulated info region registers configuration enable.                                                                                                           |
-| rram_ctrl.[`EMUL_INFO_REGWEN_1`](#emul_info_regwen)                              | 0xe8     |        4 | Emulated info region registers configuration enable.                                                                                                           |
-| rram_ctrl.[`EMUL_INFO_REGION_0`](#emul_info_region)                              | 0xec     |        4 | Base and size configuration for an emulated info page region (window).                                                                                         |
-| rram_ctrl.[`EMUL_INFO_REGION_1`](#emul_info_region)                              | 0xf0     |        4 | Base and size configuration for an emulated info page region (window).                                                                                         |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_0`](#emul_info_subregion_regwen)          | 0xf4     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_1`](#emul_info_subregion_regwen)          | 0xf8     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_2`](#emul_info_subregion_regwen)          | 0xfc     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_3`](#emul_info_subregion_regwen)          | 0x100    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_4`](#emul_info_subregion_regwen)          | 0x104    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_5`](#emul_info_subregion_regwen)          | 0x108    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_6`](#emul_info_subregion_regwen)          | 0x10c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_7`](#emul_info_subregion_regwen)          | 0x110    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_8`](#emul_info_subregion_regwen)          | 0x114    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_9`](#emul_info_subregion_regwen)          | 0x118    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_10`](#emul_info_subregion_regwen)         | 0x11c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_11`](#emul_info_subregion_regwen)         | 0x120    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_12`](#emul_info_subregion_regwen)         | 0x124    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_13`](#emul_info_subregion_regwen)         | 0x128    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_14`](#emul_info_subregion_regwen)         | 0x12c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_15`](#emul_info_subregion_regwen)         | 0x130    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_16`](#emul_info_subregion_regwen)         | 0x134    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_17`](#emul_info_subregion_regwen)         | 0x138    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_18`](#emul_info_subregion_regwen)         | 0x13c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_19`](#emul_info_subregion_regwen)         | 0x140    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_20`](#emul_info_subregion_regwen)         | 0x144    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_21`](#emul_info_subregion_regwen)         | 0x148    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_22`](#emul_info_subregion_regwen)         | 0x14c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_23`](#emul_info_subregion_regwen)         | 0x150    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_0`](#emul_info_subregion)                        | 0x154    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_1`](#emul_info_subregion)                        | 0x158    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_2`](#emul_info_subregion)                        | 0x15c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_3`](#emul_info_subregion)                        | 0x160    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_4`](#emul_info_subregion)                        | 0x164    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_5`](#emul_info_subregion)                        | 0x168    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_6`](#emul_info_subregion)                        | 0x16c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_7`](#emul_info_subregion)                        | 0x170    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_8`](#emul_info_subregion)                        | 0x174    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_9`](#emul_info_subregion)                        | 0x178    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_10`](#emul_info_subregion)                       | 0x17c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_11`](#emul_info_subregion)                       | 0x180    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_12`](#emul_info_subregion)                       | 0x184    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_13`](#emul_info_subregion)                       | 0x188    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_14`](#emul_info_subregion)                       | 0x18c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_15`](#emul_info_subregion)                       | 0x190    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_16`](#emul_info_subregion)                       | 0x194    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_17`](#emul_info_subregion)                       | 0x198    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_18`](#emul_info_subregion)                       | 0x19c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_19`](#emul_info_subregion)                       | 0x1a0    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_20`](#emul_info_subregion)                       | 0x1a4    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_21`](#emul_info_subregion)                       | 0x1a8    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_22`](#emul_info_subregion)                       | 0x1ac    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_23`](#emul_info_subregion)                       | 0x1b0    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_0`](#emul_info_subregion_cfg_regwen)  | 0x1b4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_1`](#emul_info_subregion_cfg_regwen)  | 0x1b8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_2`](#emul_info_subregion_cfg_regwen)  | 0x1bc    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_3`](#emul_info_subregion_cfg_regwen)  | 0x1c0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_4`](#emul_info_subregion_cfg_regwen)  | 0x1c4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_5`](#emul_info_subregion_cfg_regwen)  | 0x1c8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_6`](#emul_info_subregion_cfg_regwen)  | 0x1cc    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_7`](#emul_info_subregion_cfg_regwen)  | 0x1d0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_8`](#emul_info_subregion_cfg_regwen)  | 0x1d4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_9`](#emul_info_subregion_cfg_regwen)  | 0x1d8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_10`](#emul_info_subregion_cfg_regwen) | 0x1dc    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_11`](#emul_info_subregion_cfg_regwen) | 0x1e0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_12`](#emul_info_subregion_cfg_regwen) | 0x1e4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_13`](#emul_info_subregion_cfg_regwen) | 0x1e8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_14`](#emul_info_subregion_cfg_regwen) | 0x1ec    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_15`](#emul_info_subregion_cfg_regwen) | 0x1f0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_16`](#emul_info_subregion_cfg_regwen) | 0x1f4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_17`](#emul_info_subregion_cfg_regwen) | 0x1f8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_18`](#emul_info_subregion_cfg_regwen) | 0x1fc    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_19`](#emul_info_subregion_cfg_regwen) | 0x200    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_20`](#emul_info_subregion_cfg_regwen) | 0x204    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_21`](#emul_info_subregion_cfg_regwen) | 0x208    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_22`](#emul_info_subregion_cfg_regwen) | 0x20c    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_23`](#emul_info_subregion_cfg_regwen) | 0x210    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_0`](#emul_info_subregion_cfg)                | 0x214    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_1`](#emul_info_subregion_cfg)                | 0x218    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_2`](#emul_info_subregion_cfg)                | 0x21c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_3`](#emul_info_subregion_cfg)                | 0x220    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_4`](#emul_info_subregion_cfg)                | 0x224    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_5`](#emul_info_subregion_cfg)                | 0x228    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_6`](#emul_info_subregion_cfg)                | 0x22c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_7`](#emul_info_subregion_cfg)                | 0x230    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_8`](#emul_info_subregion_cfg)                | 0x234    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_9`](#emul_info_subregion_cfg)                | 0x238    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_10`](#emul_info_subregion_cfg)               | 0x23c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_11`](#emul_info_subregion_cfg)               | 0x240    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_12`](#emul_info_subregion_cfg)               | 0x244    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_13`](#emul_info_subregion_cfg)               | 0x248    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_14`](#emul_info_subregion_cfg)               | 0x24c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_15`](#emul_info_subregion_cfg)               | 0x250    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_16`](#emul_info_subregion_cfg)               | 0x254    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_17`](#emul_info_subregion_cfg)               | 0x258    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_18`](#emul_info_subregion_cfg)               | 0x25c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_19`](#emul_info_subregion_cfg)               | 0x260    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_20`](#emul_info_subregion_cfg)               | 0x264    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_21`](#emul_info_subregion_cfg)               | 0x268    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_22`](#emul_info_subregion_cfg)               | 0x26c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_23`](#emul_info_subregion_cfg)               | 0x270    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
-| rram_ctrl.[`HW_INFO_CFG_OVERRIDE`](#hw_info_cfg_override)                        | 0x274    |        4 | HW interface info configuration rule overrides.                                                                                                                |
-| rram_ctrl.[`OP_STATUS`](#op_status)                                              | 0x278    |        4 | RRAM Operation Status                                                                                                                                          |
-| rram_ctrl.[`STATUS`](#status)                                                    | 0x27c    |        4 | RRAM Controller Status                                                                                                                                         |
-| rram_ctrl.[`ERR_CODE`](#err_code)                                                | 0x280    |        4 | RRAM error code register.                                                                                                                                      |
-| rram_ctrl.[`STD_FAULT_STATUS`](#std_fault_status)                                | 0x284    |        4 | This register tabulates standard fault status of the RRAM.                                                                                                     |
-| rram_ctrl.[`FAULT_STATUS`](#fault_status)                                        | 0x288    |        4 | This register tabulates customized fault status of the RRAM.                                                                                                   |
-| rram_ctrl.[`ERR_ADDR`](#err_addr)                                                | 0x28c    |        4 | This register is set whenever a software operation ends with [`ERR_CODE.MP_ERR`](#err_code), [`ERR_CODE.RD_ERR`](#err_code) or [`ERR_CODE.WR_ERR.`](#err_code) |
-| rram_ctrl.[`CORR1_ERR_CNT`](#corr1_err_cnt)                                      | 0x290    |        4 | Count of correctable single-bit ECC errors                                                                                                                     |
-| rram_ctrl.[`CORR2_ERR_CNT`](#corr2_err_cnt)                                      | 0x294    |        4 | Count of correctable double-bit ECC errors                                                                                                                     |
-| rram_ctrl.[`CORR1_ERR_LOC`](#corr1_err_loc)                                      | 0x298    |        4 | Last address that was corrected by the ECC decoder with a single-bit error                                                                                     |
-| rram_ctrl.[`CORR2_ERR_LOC`](#corr2_err_loc)                                      | 0x29c    |        4 | Last address that was corrected by the ECC decoder with a double-bit error                                                                                     |
-| rram_ctrl.[`PHY_STATUS`](#phy_status)                                            | 0x2a0    |        4 | RRAM Phy Status                                                                                                                                                |
-| rram_ctrl.[`SCRATCH`](#scratch)                                                  | 0x2a4    |        4 | RRAM controller scratch register.                                                                                                                              |
-| rram_ctrl.[`FIFO_LVL`](#fifo_lvl)                                                | 0x2a8    |        4 | Programmable depth where FIFOs should generate interrupts                                                                                                      |
-| rram_ctrl.[`FIFO_CLR`](#fifo_clr)                                                | 0x2ac    |        4 | Clears RRAM controller FIFOs                                                                                                                                   |
-| rram_ctrl.[`CURR_FIFO_LVL`](#curr_fifo_lvl)                                      | 0x2b0    |        4 | Current write and read fifo level                                                                                                                              |
-| rram_ctrl.[`wr_fifo`](#wr_fifo)                                                  | 0x2b4    |        4 | RRAM write FIFO.                                                                                                                                               |
-| rram_ctrl.[`rd_fifo`](#rd_fifo)                                                  | 0x2b8    |        4 | RRAM read FIFO.                                                                                                                                                |
+| rram_ctrl.[`MP_REGION_CFG_0`](#mp_region_cfg)                                    | 0x48     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_CFG_1`](#mp_region_cfg)                                    | 0x4c     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_CFG_2`](#mp_region_cfg)                                    | 0x50     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_CFG_3`](#mp_region_cfg)                                    | 0x54     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_CFG_4`](#mp_region_cfg)                                    | 0x58     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_CFG_5`](#mp_region_cfg)                                    | 0x5c     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_CFG_6`](#mp_region_cfg)                                    | 0x60     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_CFG_7`](#mp_region_cfg)                                    | 0x64     |        4 | Memory property configuration for data partition.                                                                                                              |
+| rram_ctrl.[`MP_REGION_0`](#mp_region)                                            | 0x68     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`MP_REGION_1`](#mp_region)                                            | 0x6c     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`MP_REGION_2`](#mp_region)                                            | 0x70     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`MP_REGION_3`](#mp_region)                                            | 0x74     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`MP_REGION_4`](#mp_region)                                            | 0x78     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`MP_REGION_5`](#mp_region)                                            | 0x7c     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`MP_REGION_6`](#mp_region)                                            | 0x80     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`MP_REGION_7`](#mp_region)                                            | 0x84     |        4 | Memory base and size configuration for data partition                                                                                                          |
+| rram_ctrl.[`DEFAULT_REGION`](#default_region)                                    | 0x88     |        4 | Default region properties.                                                                                                                                     |
+| rram_ctrl.[`INFO_REGWEN_0`](#info_regwen)                                        | 0x8c     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_REGWEN_1`](#info_regwen)                                        | 0x90     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_REGWEN_2`](#info_regwen)                                        | 0x94     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_REGWEN_3`](#info_regwen)                                        | 0x98     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_REGWEN_4`](#info_regwen)                                        | 0x9c     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_REGWEN_5`](#info_regwen)                                        | 0xa0     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_REGWEN_6`](#info_regwen)                                        | 0xa4     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_REGWEN_7`](#info_regwen)                                        | 0xa8     |        4 | Memory region registers configuration enable.                                                                                                                  |
+| rram_ctrl.[`INFO_PAGE_CFG_0`](#info_page_cfg)                                    | 0xac     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`INFO_PAGE_CFG_1`](#info_page_cfg)                                    | 0xb0     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`INFO_PAGE_CFG_2`](#info_page_cfg)                                    | 0xb4     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`INFO_PAGE_CFG_3`](#info_page_cfg)                                    | 0xb8     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`INFO_PAGE_CFG_4`](#info_page_cfg)                                    | 0xbc     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`INFO_PAGE_CFG_5`](#info_page_cfg)                                    | 0xc0     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`INFO_PAGE_CFG_6`](#info_page_cfg)                                    | 0xc4     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`INFO_PAGE_CFG_7`](#info_page_cfg)                                    | 0xc8     |        4 | Memory property configuration for info partition.                                                                                                              |
+| rram_ctrl.[`EMUL_INFO_REGWEN_0`](#emul_info_regwen)                              | 0xcc     |        4 | Emulated info region registers configuration enable.                                                                                                           |
+| rram_ctrl.[`EMUL_INFO_REGWEN_1`](#emul_info_regwen)                              | 0xd0     |        4 | Emulated info region registers configuration enable.                                                                                                           |
+| rram_ctrl.[`EMUL_INFO_REGION_0`](#emul_info_region)                              | 0xd4     |        4 | Base and size configuration for an emulated info page region (window).                                                                                         |
+| rram_ctrl.[`EMUL_INFO_REGION_1`](#emul_info_region)                              | 0xd8     |        4 | Base and size configuration for an emulated info page region (window).                                                                                         |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_0`](#emul_info_subregion_regwen)          | 0xdc     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_1`](#emul_info_subregion_regwen)          | 0xe0     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_2`](#emul_info_subregion_regwen)          | 0xe4     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_3`](#emul_info_subregion_regwen)          | 0xe8     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_4`](#emul_info_subregion_regwen)          | 0xec     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_5`](#emul_info_subregion_regwen)          | 0xf0     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_6`](#emul_info_subregion_regwen)          | 0xf4     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_7`](#emul_info_subregion_regwen)          | 0xf8     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_8`](#emul_info_subregion_regwen)          | 0xfc     |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_9`](#emul_info_subregion_regwen)          | 0x100    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_10`](#emul_info_subregion_regwen)         | 0x104    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_11`](#emul_info_subregion_regwen)         | 0x108    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_12`](#emul_info_subregion_regwen)         | 0x10c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_13`](#emul_info_subregion_regwen)         | 0x110    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_14`](#emul_info_subregion_regwen)         | 0x114    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_15`](#emul_info_subregion_regwen)         | 0x118    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_16`](#emul_info_subregion_regwen)         | 0x11c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_17`](#emul_info_subregion_regwen)         | 0x120    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_18`](#emul_info_subregion_regwen)         | 0x124    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_19`](#emul_info_subregion_regwen)         | 0x128    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_20`](#emul_info_subregion_regwen)         | 0x12c    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_21`](#emul_info_subregion_regwen)         | 0x130    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_22`](#emul_info_subregion_regwen)         | 0x134    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_REGWEN_23`](#emul_info_subregion_regwen)         | 0x138    |        4 | Emulated info subregion size registers configuration enable.                                                                                                   |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_0`](#emul_info_subregion)                        | 0x13c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_1`](#emul_info_subregion)                        | 0x140    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_2`](#emul_info_subregion)                        | 0x144    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_3`](#emul_info_subregion)                        | 0x148    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_4`](#emul_info_subregion)                        | 0x14c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_5`](#emul_info_subregion)                        | 0x150    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_6`](#emul_info_subregion)                        | 0x154    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_7`](#emul_info_subregion)                        | 0x158    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_8`](#emul_info_subregion)                        | 0x15c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_9`](#emul_info_subregion)                        | 0x160    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_10`](#emul_info_subregion)                       | 0x164    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_11`](#emul_info_subregion)                       | 0x168    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_12`](#emul_info_subregion)                       | 0x16c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_13`](#emul_info_subregion)                       | 0x170    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_14`](#emul_info_subregion)                       | 0x174    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_15`](#emul_info_subregion)                       | 0x178    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_16`](#emul_info_subregion)                       | 0x17c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_17`](#emul_info_subregion)                       | 0x180    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_18`](#emul_info_subregion)                       | 0x184    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_19`](#emul_info_subregion)                       | 0x188    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_20`](#emul_info_subregion)                       | 0x18c    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_21`](#emul_info_subregion)                       | 0x190    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_22`](#emul_info_subregion)                       | 0x194    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_23`](#emul_info_subregion)                       | 0x198    |        4 | Subregions are configured with TOR (top of range) addressing, but relative to the window's base.                                                               |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_0`](#emul_info_subregion_cfg_regwen)  | 0x19c    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_1`](#emul_info_subregion_cfg_regwen)  | 0x1a0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_2`](#emul_info_subregion_cfg_regwen)  | 0x1a4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_3`](#emul_info_subregion_cfg_regwen)  | 0x1a8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_4`](#emul_info_subregion_cfg_regwen)  | 0x1ac    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_5`](#emul_info_subregion_cfg_regwen)  | 0x1b0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_6`](#emul_info_subregion_cfg_regwen)  | 0x1b4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_7`](#emul_info_subregion_cfg_regwen)  | 0x1b8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_8`](#emul_info_subregion_cfg_regwen)  | 0x1bc    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_9`](#emul_info_subregion_cfg_regwen)  | 0x1c0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_10`](#emul_info_subregion_cfg_regwen) | 0x1c4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_11`](#emul_info_subregion_cfg_regwen) | 0x1c8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_12`](#emul_info_subregion_cfg_regwen) | 0x1cc    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_13`](#emul_info_subregion_cfg_regwen) | 0x1d0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_14`](#emul_info_subregion_cfg_regwen) | 0x1d4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_15`](#emul_info_subregion_cfg_regwen) | 0x1d8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_16`](#emul_info_subregion_cfg_regwen) | 0x1dc    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_17`](#emul_info_subregion_cfg_regwen) | 0x1e0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_18`](#emul_info_subregion_cfg_regwen) | 0x1e4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_19`](#emul_info_subregion_cfg_regwen) | 0x1e8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_20`](#emul_info_subregion_cfg_regwen) | 0x1ec    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_21`](#emul_info_subregion_cfg_regwen) | 0x1f0    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_22`](#emul_info_subregion_cfg_regwen) | 0x1f4    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_REGWEN_23`](#emul_info_subregion_cfg_regwen) | 0x1f8    |        4 | Emulated info subregion permission registers configuration enable.                                                                                             |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_0`](#emul_info_subregion_cfg)                | 0x1fc    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_1`](#emul_info_subregion_cfg)                | 0x200    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_2`](#emul_info_subregion_cfg)                | 0x204    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_3`](#emul_info_subregion_cfg)                | 0x208    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_4`](#emul_info_subregion_cfg)                | 0x20c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_5`](#emul_info_subregion_cfg)                | 0x210    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_6`](#emul_info_subregion_cfg)                | 0x214    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_7`](#emul_info_subregion_cfg)                | 0x218    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_8`](#emul_info_subregion_cfg)                | 0x21c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_9`](#emul_info_subregion_cfg)                | 0x220    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_10`](#emul_info_subregion_cfg)               | 0x224    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_11`](#emul_info_subregion_cfg)               | 0x228    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_12`](#emul_info_subregion_cfg)               | 0x22c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_13`](#emul_info_subregion_cfg)               | 0x230    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_14`](#emul_info_subregion_cfg)               | 0x234    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_15`](#emul_info_subregion_cfg)               | 0x238    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_16`](#emul_info_subregion_cfg)               | 0x23c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_17`](#emul_info_subregion_cfg)               | 0x240    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_18`](#emul_info_subregion_cfg)               | 0x244    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_19`](#emul_info_subregion_cfg)               | 0x248    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_20`](#emul_info_subregion_cfg)               | 0x24c    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_21`](#emul_info_subregion_cfg)               | 0x250    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_22`](#emul_info_subregion_cfg)               | 0x254    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`EMUL_INFO_SUBREGION_CFG_23`](#emul_info_subregion_cfg)               | 0x258    |        4 | Memory property configuration for an emulated info subregion.                                                                                                  |
+| rram_ctrl.[`HW_INFO_CFG_OVERRIDE`](#hw_info_cfg_override)                        | 0x25c    |        4 | HW interface info configuration rule overrides.                                                                                                                |
+| rram_ctrl.[`OP_STATUS`](#op_status)                                              | 0x260    |        4 | RRAM Operation Status                                                                                                                                          |
+| rram_ctrl.[`STATUS`](#status)                                                    | 0x264    |        4 | RRAM Controller Status                                                                                                                                         |
+| rram_ctrl.[`ERR_CODE`](#err_code)                                                | 0x268    |        4 | RRAM error code register.                                                                                                                                      |
+| rram_ctrl.[`STD_FAULT_STATUS`](#std_fault_status)                                | 0x26c    |        4 | This register tabulates standard fault status of the RRAM.                                                                                                     |
+| rram_ctrl.[`FAULT_STATUS`](#fault_status)                                        | 0x270    |        4 | This register tabulates customized fault status of the RRAM.                                                                                                   |
+| rram_ctrl.[`ERR_ADDR`](#err_addr)                                                | 0x274    |        4 | This register is set whenever a software operation ends with [`ERR_CODE.MP_ERR`](#err_code), [`ERR_CODE.RD_ERR`](#err_code) or [`ERR_CODE.WR_ERR.`](#err_code) |
+| rram_ctrl.[`CORR1_ERR_CNT`](#corr1_err_cnt)                                      | 0x278    |        4 | Count of correctable single-bit ECC errors                                                                                                                     |
+| rram_ctrl.[`CORR2_ERR_CNT`](#corr2_err_cnt)                                      | 0x27c    |        4 | Count of correctable double-bit ECC errors                                                                                                                     |
+| rram_ctrl.[`CORR1_ERR_LOC`](#corr1_err_loc)                                      | 0x280    |        4 | Last address that was corrected by the ECC decoder with a single-bit error                                                                                     |
+| rram_ctrl.[`CORR2_ERR_LOC`](#corr2_err_loc)                                      | 0x284    |        4 | Last address that was corrected by the ECC decoder with a double-bit error                                                                                     |
+| rram_ctrl.[`PHY_STATUS`](#phy_status)                                            | 0x288    |        4 | RRAM Phy Status                                                                                                                                                |
+| rram_ctrl.[`SCRATCH`](#scratch)                                                  | 0x28c    |        4 | RRAM controller scratch register.                                                                                                                              |
+| rram_ctrl.[`FIFO_LVL`](#fifo_lvl)                                                | 0x290    |        4 | Programmable depth where FIFOs should generate interrupts                                                                                                      |
+| rram_ctrl.[`FIFO_CLR`](#fifo_clr)                                                | 0x294    |        4 | Clears RRAM controller FIFOs                                                                                                                                   |
+| rram_ctrl.[`CURR_FIFO_LVL`](#curr_fifo_lvl)                                      | 0x298    |        4 | Current write and read fifo level                                                                                                                              |
+| rram_ctrl.[`wr_fifo`](#wr_fifo)                                                  | 0x29c    |        4 | RRAM write FIFO.                                                                                                                                               |
+| rram_ctrl.[`rd_fifo`](#rd_fifo)                                                  | 0x2a0    |        4 | RRAM read FIFO.                                                                                                                                                |
 
 ## INTR_STATE
 Interrupt State Register
@@ -481,8 +475,6 @@ Memory region registers configuration enable.
 | REGION_CFG_REGWEN_5 | 0x3c     |
 | REGION_CFG_REGWEN_6 | 0x40     |
 | REGION_CFG_REGWEN_7 | 0x44     |
-| REGION_CFG_REGWEN_8 | 0x48     |
-| REGION_CFG_REGWEN_9 | 0x4c     |
 
 
 ### Fields
@@ -518,16 +510,14 @@ All fields are MuBi4 values.
 
 | Name            | Offset   |
 |:----------------|:---------|
-| MP_REGION_CFG_0 | 0x50     |
-| MP_REGION_CFG_1 | 0x54     |
-| MP_REGION_CFG_2 | 0x58     |
-| MP_REGION_CFG_3 | 0x5c     |
-| MP_REGION_CFG_4 | 0x60     |
-| MP_REGION_CFG_5 | 0x64     |
-| MP_REGION_CFG_6 | 0x68     |
-| MP_REGION_CFG_7 | 0x6c     |
-| MP_REGION_CFG_8 | 0x70     |
-| MP_REGION_CFG_9 | 0x74     |
+| MP_REGION_CFG_0 | 0x48     |
+| MP_REGION_CFG_1 | 0x4c     |
+| MP_REGION_CFG_2 | 0x50     |
+| MP_REGION_CFG_3 | 0x54     |
+| MP_REGION_CFG_4 | 0x58     |
+| MP_REGION_CFG_5 | 0x5c     |
+| MP_REGION_CFG_6 | 0x60     |
+| MP_REGION_CFG_7 | 0x64     |
 
 
 ### Fields
@@ -573,16 +563,14 @@ Memory base and size configuration for data partition
 
 | Name        | Offset   |
 |:------------|:---------|
-| MP_REGION_0 | 0x78     |
-| MP_REGION_1 | 0x7c     |
-| MP_REGION_2 | 0x80     |
-| MP_REGION_3 | 0x84     |
-| MP_REGION_4 | 0x88     |
-| MP_REGION_5 | 0x8c     |
-| MP_REGION_6 | 0x90     |
-| MP_REGION_7 | 0x94     |
-| MP_REGION_8 | 0x98     |
-| MP_REGION_9 | 0x9c     |
+| MP_REGION_0 | 0x68     |
+| MP_REGION_1 | 0x6c     |
+| MP_REGION_2 | 0x70     |
+| MP_REGION_3 | 0x74     |
+| MP_REGION_4 | 0x78     |
+| MP_REGION_5 | 0x7c     |
+| MP_REGION_6 | 0x80     |
+| MP_REGION_7 | 0x84     |
 
 
 ### Fields
@@ -600,7 +588,7 @@ Memory base and size configuration for data partition
 ## DEFAULT_REGION
 Default region properties.
 All fields are MuBi4 values.
-- Offset: `0xa0`
+- Offset: `0x88`
 - Reset default: `0x9999`
 - Reset mask: `0xffff`
 
@@ -627,14 +615,14 @@ Memory region registers configuration enable.
 
 | Name          | Offset   |
 |:--------------|:---------|
-| INFO_REGWEN_0 | 0xa4     |
-| INFO_REGWEN_1 | 0xa8     |
-| INFO_REGWEN_2 | 0xac     |
-| INFO_REGWEN_3 | 0xb0     |
-| INFO_REGWEN_4 | 0xb4     |
-| INFO_REGWEN_5 | 0xb8     |
-| INFO_REGWEN_6 | 0xbc     |
-| INFO_REGWEN_7 | 0xc0     |
+| INFO_REGWEN_0 | 0x8c     |
+| INFO_REGWEN_1 | 0x90     |
+| INFO_REGWEN_2 | 0x94     |
+| INFO_REGWEN_3 | 0x98     |
+| INFO_REGWEN_4 | 0x9c     |
+| INFO_REGWEN_5 | 0xa0     |
+| INFO_REGWEN_6 | 0xa4     |
+| INFO_REGWEN_7 | 0xa8     |
 
 
 ### Fields
@@ -671,14 +659,14 @@ All fields are MuBi4 values.
 
 | Name            | Offset   |
 |:----------------|:---------|
-| INFO_PAGE_CFG_0 | 0xc4     |
-| INFO_PAGE_CFG_1 | 0xc8     |
-| INFO_PAGE_CFG_2 | 0xcc     |
-| INFO_PAGE_CFG_3 | 0xd0     |
-| INFO_PAGE_CFG_4 | 0xd4     |
-| INFO_PAGE_CFG_5 | 0xd8     |
-| INFO_PAGE_CFG_6 | 0xdc     |
-| INFO_PAGE_CFG_7 | 0xe0     |
+| INFO_PAGE_CFG_0 | 0xac     |
+| INFO_PAGE_CFG_1 | 0xb0     |
+| INFO_PAGE_CFG_2 | 0xb4     |
+| INFO_PAGE_CFG_3 | 0xb8     |
+| INFO_PAGE_CFG_4 | 0xbc     |
+| INFO_PAGE_CFG_5 | 0xc0     |
+| INFO_PAGE_CFG_6 | 0xc4     |
+| INFO_PAGE_CFG_7 | 0xc8     |
 
 
 ### Fields
@@ -706,8 +694,8 @@ Subregions within a window are only considered once this is locked, see [`EMUL_I
 
 | Name               | Offset   |
 |:-------------------|:---------|
-| EMUL_INFO_REGWEN_0 | 0xe4     |
-| EMUL_INFO_REGWEN_1 | 0xe8     |
+| EMUL_INFO_REGWEN_0 | 0xcc     |
+| EMUL_INFO_REGWEN_1 | 0xd0     |
 
 
 ### Fields
@@ -746,8 +734,8 @@ Enabling this and locking it via [`EMUL_INFO_REGWEN`](#emul_info_regwen) is a pr
 
 | Name               | Offset   |
 |:-------------------|:---------|
-| EMUL_INFO_REGION_0 | 0xec     |
-| EMUL_INFO_REGION_1 | 0xf0     |
+| EMUL_INFO_REGION_0 | 0xd4     |
+| EMUL_INFO_REGION_1 | 0xd8     |
 
 
 ### Fields
@@ -787,30 +775,30 @@ A subregion is only considered once its placement is locked.
 
 | Name                          | Offset   |
 |:------------------------------|:---------|
-| EMUL_INFO_SUBREGION_REGWEN_0  | 0xf4     |
-| EMUL_INFO_SUBREGION_REGWEN_1  | 0xf8     |
-| EMUL_INFO_SUBREGION_REGWEN_2  | 0xfc     |
-| EMUL_INFO_SUBREGION_REGWEN_3  | 0x100    |
-| EMUL_INFO_SUBREGION_REGWEN_4  | 0x104    |
-| EMUL_INFO_SUBREGION_REGWEN_5  | 0x108    |
-| EMUL_INFO_SUBREGION_REGWEN_6  | 0x10c    |
-| EMUL_INFO_SUBREGION_REGWEN_7  | 0x110    |
-| EMUL_INFO_SUBREGION_REGWEN_8  | 0x114    |
-| EMUL_INFO_SUBREGION_REGWEN_9  | 0x118    |
-| EMUL_INFO_SUBREGION_REGWEN_10 | 0x11c    |
-| EMUL_INFO_SUBREGION_REGWEN_11 | 0x120    |
-| EMUL_INFO_SUBREGION_REGWEN_12 | 0x124    |
-| EMUL_INFO_SUBREGION_REGWEN_13 | 0x128    |
-| EMUL_INFO_SUBREGION_REGWEN_14 | 0x12c    |
-| EMUL_INFO_SUBREGION_REGWEN_15 | 0x130    |
-| EMUL_INFO_SUBREGION_REGWEN_16 | 0x134    |
-| EMUL_INFO_SUBREGION_REGWEN_17 | 0x138    |
-| EMUL_INFO_SUBREGION_REGWEN_18 | 0x13c    |
-| EMUL_INFO_SUBREGION_REGWEN_19 | 0x140    |
-| EMUL_INFO_SUBREGION_REGWEN_20 | 0x144    |
-| EMUL_INFO_SUBREGION_REGWEN_21 | 0x148    |
-| EMUL_INFO_SUBREGION_REGWEN_22 | 0x14c    |
-| EMUL_INFO_SUBREGION_REGWEN_23 | 0x150    |
+| EMUL_INFO_SUBREGION_REGWEN_0  | 0xdc     |
+| EMUL_INFO_SUBREGION_REGWEN_1  | 0xe0     |
+| EMUL_INFO_SUBREGION_REGWEN_2  | 0xe4     |
+| EMUL_INFO_SUBREGION_REGWEN_3  | 0xe8     |
+| EMUL_INFO_SUBREGION_REGWEN_4  | 0xec     |
+| EMUL_INFO_SUBREGION_REGWEN_5  | 0xf0     |
+| EMUL_INFO_SUBREGION_REGWEN_6  | 0xf4     |
+| EMUL_INFO_SUBREGION_REGWEN_7  | 0xf8     |
+| EMUL_INFO_SUBREGION_REGWEN_8  | 0xfc     |
+| EMUL_INFO_SUBREGION_REGWEN_9  | 0x100    |
+| EMUL_INFO_SUBREGION_REGWEN_10 | 0x104    |
+| EMUL_INFO_SUBREGION_REGWEN_11 | 0x108    |
+| EMUL_INFO_SUBREGION_REGWEN_12 | 0x10c    |
+| EMUL_INFO_SUBREGION_REGWEN_13 | 0x110    |
+| EMUL_INFO_SUBREGION_REGWEN_14 | 0x114    |
+| EMUL_INFO_SUBREGION_REGWEN_15 | 0x118    |
+| EMUL_INFO_SUBREGION_REGWEN_16 | 0x11c    |
+| EMUL_INFO_SUBREGION_REGWEN_17 | 0x120    |
+| EMUL_INFO_SUBREGION_REGWEN_18 | 0x124    |
+| EMUL_INFO_SUBREGION_REGWEN_19 | 0x128    |
+| EMUL_INFO_SUBREGION_REGWEN_20 | 0x12c    |
+| EMUL_INFO_SUBREGION_REGWEN_21 | 0x130    |
+| EMUL_INFO_SUBREGION_REGWEN_22 | 0x134    |
+| EMUL_INFO_SUBREGION_REGWEN_23 | 0x138    |
 
 
 ### Fields
@@ -850,30 +838,30 @@ Its window does not overlap any other enabled window.
 
 | Name                   | Offset   |
 |:-----------------------|:---------|
-| EMUL_INFO_SUBREGION_0  | 0x154    |
-| EMUL_INFO_SUBREGION_1  | 0x158    |
-| EMUL_INFO_SUBREGION_2  | 0x15c    |
-| EMUL_INFO_SUBREGION_3  | 0x160    |
-| EMUL_INFO_SUBREGION_4  | 0x164    |
-| EMUL_INFO_SUBREGION_5  | 0x168    |
-| EMUL_INFO_SUBREGION_6  | 0x16c    |
-| EMUL_INFO_SUBREGION_7  | 0x170    |
-| EMUL_INFO_SUBREGION_8  | 0x174    |
-| EMUL_INFO_SUBREGION_9  | 0x178    |
-| EMUL_INFO_SUBREGION_10 | 0x17c    |
-| EMUL_INFO_SUBREGION_11 | 0x180    |
-| EMUL_INFO_SUBREGION_12 | 0x184    |
-| EMUL_INFO_SUBREGION_13 | 0x188    |
-| EMUL_INFO_SUBREGION_14 | 0x18c    |
-| EMUL_INFO_SUBREGION_15 | 0x190    |
-| EMUL_INFO_SUBREGION_16 | 0x194    |
-| EMUL_INFO_SUBREGION_17 | 0x198    |
-| EMUL_INFO_SUBREGION_18 | 0x19c    |
-| EMUL_INFO_SUBREGION_19 | 0x1a0    |
-| EMUL_INFO_SUBREGION_20 | 0x1a4    |
-| EMUL_INFO_SUBREGION_21 | 0x1a8    |
-| EMUL_INFO_SUBREGION_22 | 0x1ac    |
-| EMUL_INFO_SUBREGION_23 | 0x1b0    |
+| EMUL_INFO_SUBREGION_0  | 0x13c    |
+| EMUL_INFO_SUBREGION_1  | 0x140    |
+| EMUL_INFO_SUBREGION_2  | 0x144    |
+| EMUL_INFO_SUBREGION_3  | 0x148    |
+| EMUL_INFO_SUBREGION_4  | 0x14c    |
+| EMUL_INFO_SUBREGION_5  | 0x150    |
+| EMUL_INFO_SUBREGION_6  | 0x154    |
+| EMUL_INFO_SUBREGION_7  | 0x158    |
+| EMUL_INFO_SUBREGION_8  | 0x15c    |
+| EMUL_INFO_SUBREGION_9  | 0x160    |
+| EMUL_INFO_SUBREGION_10 | 0x164    |
+| EMUL_INFO_SUBREGION_11 | 0x168    |
+| EMUL_INFO_SUBREGION_12 | 0x16c    |
+| EMUL_INFO_SUBREGION_13 | 0x170    |
+| EMUL_INFO_SUBREGION_14 | 0x174    |
+| EMUL_INFO_SUBREGION_15 | 0x178    |
+| EMUL_INFO_SUBREGION_16 | 0x17c    |
+| EMUL_INFO_SUBREGION_17 | 0x180    |
+| EMUL_INFO_SUBREGION_18 | 0x184    |
+| EMUL_INFO_SUBREGION_19 | 0x188    |
+| EMUL_INFO_SUBREGION_20 | 0x18c    |
+| EMUL_INFO_SUBREGION_21 | 0x190    |
+| EMUL_INFO_SUBREGION_22 | 0x194    |
+| EMUL_INFO_SUBREGION_23 | 0x198    |
 
 
 ### Fields
@@ -898,30 +886,30 @@ A subregion's permissions and its placement can be locked separately.
 
 | Name                              | Offset   |
 |:----------------------------------|:---------|
-| EMUL_INFO_SUBREGION_CFG_REGWEN_0  | 0x1b4    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_1  | 0x1b8    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_2  | 0x1bc    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_3  | 0x1c0    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_4  | 0x1c4    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_5  | 0x1c8    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_6  | 0x1cc    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_7  | 0x1d0    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_8  | 0x1d4    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_9  | 0x1d8    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_10 | 0x1dc    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_11 | 0x1e0    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_12 | 0x1e4    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_13 | 0x1e8    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_14 | 0x1ec    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_15 | 0x1f0    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_16 | 0x1f4    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_17 | 0x1f8    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_18 | 0x1fc    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_19 | 0x200    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_20 | 0x204    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_21 | 0x208    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_22 | 0x20c    |
-| EMUL_INFO_SUBREGION_CFG_REGWEN_23 | 0x210    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_0  | 0x19c    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_1  | 0x1a0    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_2  | 0x1a4    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_3  | 0x1a8    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_4  | 0x1ac    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_5  | 0x1b0    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_6  | 0x1b4    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_7  | 0x1b8    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_8  | 0x1bc    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_9  | 0x1c0    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_10 | 0x1c4    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_11 | 0x1c8    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_12 | 0x1cc    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_13 | 0x1d0    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_14 | 0x1d4    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_15 | 0x1d8    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_16 | 0x1dc    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_17 | 0x1e0    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_18 | 0x1e4    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_19 | 0x1e8    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_20 | 0x1ec    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_21 | 0x1f0    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_22 | 0x1f4    |
+| EMUL_INFO_SUBREGION_CFG_REGWEN_23 | 0x1f8    |
 
 
 ### Fields
@@ -958,30 +946,30 @@ All fields are MuBi4 values.
 
 | Name                       | Offset   |
 |:---------------------------|:---------|
-| EMUL_INFO_SUBREGION_CFG_0  | 0x214    |
-| EMUL_INFO_SUBREGION_CFG_1  | 0x218    |
-| EMUL_INFO_SUBREGION_CFG_2  | 0x21c    |
-| EMUL_INFO_SUBREGION_CFG_3  | 0x220    |
-| EMUL_INFO_SUBREGION_CFG_4  | 0x224    |
-| EMUL_INFO_SUBREGION_CFG_5  | 0x228    |
-| EMUL_INFO_SUBREGION_CFG_6  | 0x22c    |
-| EMUL_INFO_SUBREGION_CFG_7  | 0x230    |
-| EMUL_INFO_SUBREGION_CFG_8  | 0x234    |
-| EMUL_INFO_SUBREGION_CFG_9  | 0x238    |
-| EMUL_INFO_SUBREGION_CFG_10 | 0x23c    |
-| EMUL_INFO_SUBREGION_CFG_11 | 0x240    |
-| EMUL_INFO_SUBREGION_CFG_12 | 0x244    |
-| EMUL_INFO_SUBREGION_CFG_13 | 0x248    |
-| EMUL_INFO_SUBREGION_CFG_14 | 0x24c    |
-| EMUL_INFO_SUBREGION_CFG_15 | 0x250    |
-| EMUL_INFO_SUBREGION_CFG_16 | 0x254    |
-| EMUL_INFO_SUBREGION_CFG_17 | 0x258    |
-| EMUL_INFO_SUBREGION_CFG_18 | 0x25c    |
-| EMUL_INFO_SUBREGION_CFG_19 | 0x260    |
-| EMUL_INFO_SUBREGION_CFG_20 | 0x264    |
-| EMUL_INFO_SUBREGION_CFG_21 | 0x268    |
-| EMUL_INFO_SUBREGION_CFG_22 | 0x26c    |
-| EMUL_INFO_SUBREGION_CFG_23 | 0x270    |
+| EMUL_INFO_SUBREGION_CFG_0  | 0x1fc    |
+| EMUL_INFO_SUBREGION_CFG_1  | 0x200    |
+| EMUL_INFO_SUBREGION_CFG_2  | 0x204    |
+| EMUL_INFO_SUBREGION_CFG_3  | 0x208    |
+| EMUL_INFO_SUBREGION_CFG_4  | 0x20c    |
+| EMUL_INFO_SUBREGION_CFG_5  | 0x210    |
+| EMUL_INFO_SUBREGION_CFG_6  | 0x214    |
+| EMUL_INFO_SUBREGION_CFG_7  | 0x218    |
+| EMUL_INFO_SUBREGION_CFG_8  | 0x21c    |
+| EMUL_INFO_SUBREGION_CFG_9  | 0x220    |
+| EMUL_INFO_SUBREGION_CFG_10 | 0x224    |
+| EMUL_INFO_SUBREGION_CFG_11 | 0x228    |
+| EMUL_INFO_SUBREGION_CFG_12 | 0x22c    |
+| EMUL_INFO_SUBREGION_CFG_13 | 0x230    |
+| EMUL_INFO_SUBREGION_CFG_14 | 0x234    |
+| EMUL_INFO_SUBREGION_CFG_15 | 0x238    |
+| EMUL_INFO_SUBREGION_CFG_16 | 0x23c    |
+| EMUL_INFO_SUBREGION_CFG_17 | 0x240    |
+| EMUL_INFO_SUBREGION_CFG_18 | 0x244    |
+| EMUL_INFO_SUBREGION_CFG_19 | 0x248    |
+| EMUL_INFO_SUBREGION_CFG_20 | 0x24c    |
+| EMUL_INFO_SUBREGION_CFG_21 | 0x250    |
+| EMUL_INFO_SUBREGION_CFG_22 | 0x254    |
+| EMUL_INFO_SUBREGION_CFG_23 | 0x258    |
 
 
 ### Fields
@@ -1003,7 +991,7 @@ All fields are MuBi4 values.
 HW interface info configuration rule overrides.
 The hardwired rules apply to the info page accesses of the life cycle manager: the creator and owner seed reads during initialization and the RMA wipe of the creator, owner and isolated pages.
 All fields are MuBi4 values.
-- Offset: `0x274`
+- Offset: `0x25c`
 - Reset default: `0x99`
 - Reset mask: `0xff`
 
@@ -1039,7 +1027,7 @@ By default this field is MuBi4False.
 
 ## OP_STATUS
 RRAM Operation Status
-- Offset: `0x278`
+- Offset: `0x260`
 - Reset default: `0x0`
 - Reset mask: `0x3`
 
@@ -1057,7 +1045,7 @@ RRAM Operation Status
 
 ## STATUS
 RRAM Controller Status
-- Offset: `0x27c`
+- Offset: `0x264`
 - Reset default: `0xa`
 - Reset mask: `0x3f`
 
@@ -1083,7 +1071,7 @@ This register tabulates detailed error status of the RRAM.
 This is separate from [`OP_STATUS`](#op_status), which is used to indicate the current state of the software initiated RRAM operation.
 
 Note, all errors in this register are considered recoverable errors, i.e., errors that could have been generated by software.
-- Offset: `0x280`
+- Offset: `0x268`
 - Reset default: `0x0`
 - Reset mask: `0xf`
 
@@ -1131,7 +1119,7 @@ This register tabulates standard fault status of the RRAM.
 
 These represent errors that occur in the standard structures of the design.
 For example fsm integrity, counter integrity and tlul integrity.
-- Offset: `0x284`
+- Offset: `0x26c`
 - Reset default: `0x0`
 - Reset mask: `0x1fff`
 
@@ -1165,7 +1153,7 @@ These are errors that are impossible to have been caused by software or unrecove
 
 All errors except for multi-bit ECC errors ([`FAULT_STATUS.PHY_RELBL_ERR`](#fault_status)).
 Once set, they remain set until reset.
-- Offset: `0x288`
+- Offset: `0x270`
 - Reset default: `0x0`
 - Reset mask: `0x3fff`
 
@@ -1255,7 +1243,7 @@ See [`CONTROL.OP`](#control) for list of valid operations.
 ## ERR_ADDR
 This register is set whenever a software operation ends with [`ERR_CODE.MP_ERR`](#err_code), [`ERR_CODE.RD_ERR`](#err_code) or [`ERR_CODE.WR_ERR.`](#err_code)
 It contains the address of the first word to cause an error for the operation.
-- Offset: `0x28c`
+- Offset: `0x274`
 - Reset default: `0x0`
 - Reset mask: `0x1fffff`
 
@@ -1272,7 +1260,7 @@ It contains the address of the first word to cause an error for the operation.
 
 ## CORR1_ERR_CNT
 Count of correctable single-bit ECC errors
-- Offset: `0x290`
+- Offset: `0x278`
 - Reset default: `0x0`
 - Reset mask: `0xff`
 
@@ -1289,7 +1277,7 @@ Count of correctable single-bit ECC errors
 
 ## CORR2_ERR_CNT
 Count of correctable double-bit ECC errors
-- Offset: `0x294`
+- Offset: `0x27c`
 - Reset default: `0x0`
 - Reset mask: `0xff`
 
@@ -1306,7 +1294,7 @@ Count of correctable double-bit ECC errors
 
 ## CORR1_ERR_LOC
 Last address that was corrected by the ECC decoder with a single-bit error
-- Offset: `0x298`
+- Offset: `0x280`
 - Reset default: `0x0`
 - Reset mask: `0x11fffff`
 
@@ -1325,7 +1313,7 @@ Last address that was corrected by the ECC decoder with a single-bit error
 
 ## CORR2_ERR_LOC
 Last address that was corrected by the ECC decoder with a double-bit error
-- Offset: `0x29c`
+- Offset: `0x284`
 - Reset default: `0x0`
 - Reset mask: `0x11fffff`
 
@@ -1344,7 +1332,7 @@ Last address that was corrected by the ECC decoder with a double-bit error
 
 ## PHY_STATUS
 RRAM Phy Status
-- Offset: `0x2a0`
+- Offset: `0x288`
 - Reset default: `0x0`
 - Reset mask: `0x3`
 
@@ -1363,7 +1351,7 @@ RRAM Phy Status
 ## SCRATCH
 RRAM controller scratch register.
 It has no hardware function and can be used by software, e.g. for a basic register access check.
-- Offset: `0x2a4`
+- Offset: `0x28c`
 - Reset default: `0x0`
 - Reset mask: `0xffffffff`
 
@@ -1379,7 +1367,7 @@ It has no hardware function and can be used by software, e.g. for a basic regist
 
 ## FIFO_LVL
 Programmable depth where FIFOs should generate interrupts
-- Offset: `0x2a8`
+- Offset: `0x290`
 - Reset default: `0xf0f`
 - Reset mask: `0x1f1f`
 
@@ -1408,7 +1396,7 @@ The interrupt only reaches the processor if it is enabled in [`INTR_ENABLE.`](#i
 
 ## FIFO_CLR
 Clears RRAM controller FIFOs
-- Offset: `0x2ac`
+- Offset: `0x294`
 - Reset default: `0x0`
 - Reset mask: `0x3`
 
@@ -1426,7 +1414,7 @@ Clears RRAM controller FIFOs
 
 ## CURR_FIFO_LVL
 Current write and read fifo level
-- Offset: `0x2b0`
+- Offset: `0x298`
 - Reset default: `0x0`
 - Reset mask: `0x1f1f`
 
@@ -1450,7 +1438,7 @@ The FIFO is 4 entries of 4B words. This FIFO can only be programmed by software 
 Writes while no software operation is in progress complete without an error response and the data is discarded.
 This ensures accidental programming of the write FIFO cannot lock up the system.
 
-- Word Aligned Offset Range: `0x2b4`to`0x2b4`
+- Word Aligned Offset Range: `0x29c`to`0x29c`
 - Size (words): `1`
 - Access: `wo`
 - Byte writes are *not* supported.
@@ -1460,7 +1448,7 @@ RRAM read FIFO.
 
 The FIFO is 16 entries of 4B words.
 
-- Word Aligned Offset Range: `0x2b8`to`0x2b8`
+- Word Aligned Offset Range: `0x2a0`to`0x2a0`
 - Size (words): `1`
 - Access: `ro`
 - Byte writes are *not* supported.

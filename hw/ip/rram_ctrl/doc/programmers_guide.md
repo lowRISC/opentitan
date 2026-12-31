@@ -188,7 +188,7 @@ A fatal FSM, count or a transmission-integrity error on the same interface is re
 
 ### Data Partition
 
-Configure up to 10 named protection regions via the [`MP_REGION_CFG_*`](registers.md#mp_region_cfg) and [`MP_REGION_*`](registers.md#mp_region) register pairs.
+Configure up to 8 named protection regions via the [`MP_REGION_CFG_*`](registers.md#mp_region_cfg) and [`MP_REGION_*`](registers.md#mp_region) register pairs.
 Each region specifies a base page, a size, and access attributes (`rd_en`, `wr_en`, `scramble_en`, `ecc_en`).
 The size is one less than the number of pages in the region, i.e. `SIZE = pages - 1`, since the region covers `[BASE, BASE + SIZE]` inclusive.
 Enable a region by setting `en = MuBi4True`.
