@@ -417,11 +417,9 @@ module lc_ctrl_fsm
         if (lc_clk_byp_req_o != lc_clk_byp_ack[1]) begin
             fsm_state_d = PostTransSt;
             otp_prog_error_o = 1'b1;
-        end
-
         // Check return value and abort if there
         // was an error.
-        if (otp_prog_ack_i) begin
+        end else if (otp_prog_ack_i) begin
           if (otp_prog_err_i) begin
             fsm_state_d = PostTransSt;
             otp_prog_error_o = 1'b1;
