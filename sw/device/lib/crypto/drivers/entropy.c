@@ -1021,7 +1021,8 @@ OT_USED static status_t entropy_src_check(const entropy_src_config_t *config) {
   //   1. CONF.FIPS_ENABLE = true
   //   2. CONF.RNG_BIT_ENABLE = false
   //   3. CONTROL.ES_TYPE = false
-  //   3. CONTROL.ES_ROUTE = false
+  //   4. CONTROL.ES_ROUTE = false
+  //   5. FW_OV_CONTROL.FW_OV_MODE = false
   reg = abs_mmio_read32(kBaseEntropySrc + ENTROPY_SRC_CONF_REG_OFFSET);
   uint32_t conf_fips_enable =
       bitfield_field32_read(reg, ENTROPY_SRC_CONF_FIPS_ENABLE_FIELD);
@@ -1043,6 +1044,12 @@ OT_USED static status_t entropy_src_check(const entropy_src_config_t *config) {
       control_es_route != kMultiBitBool4False) {
     // COVERAGE (SW ERR) We only support configurations which set ES TYPE and
     // ROUTE to true.
+    return OTCRYPTO_RECOV_ERR;
+  }
+  reg = abs_mmio_read32(kBaseEntropySrc + ENTROPY_SRC_FW_OV_CONTROL_REG_OFFSET);
+  uint32_t fw_ov_mode =
+      bitfield_field32_read(reg, ENTROPY_SRC_FW_OV_CONTROL_FW_OV_MODE_FIELD);
+  if (fw_ov_mode != kMultiBitBool4False) {
     return OTCRYPTO_RECOV_ERR;
   }
 
