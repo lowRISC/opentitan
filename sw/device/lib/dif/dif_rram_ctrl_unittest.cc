@@ -233,6 +233,250 @@ TEST_F(RramCtrlTest, ControllerInit) {
   EXPECT_EQ(dif_rram_ctrl_start_controller_init(&dif_rram_ctrl_), kDifError);
 }
 
+class TransactionTest : public RramCtrlTest {
+ protected:
+  void ExpectFifoStatus(bool rd_empty, bool wr_empty) {
+    EXPECT_READ32(RRAM_CTRL_STATUS_REG_OFFSET,
+                  {
+                      {RRAM_CTRL_STATUS_RD_EMPTY_BIT, rd_empty},
+                      {RRAM_CTRL_STATUS_WR_EMPTY_BIT, wr_empty},
+                  });
+  }
+
+  void ExpectRegwen(bool enabled) {
+    EXPECT_READ32(RRAM_CTRL_CTRL_REGWEN_REG_OFFSET,
+                  {{RRAM_CTRL_CTRL_REGWEN_EN_BIT, enabled}});
+  }
+
+  static uint32_t Control(uint32_t op, bool is_info, uint32_t num) {
+    return (op << RRAM_CTRL_CONTROL_OP_OFFSET) |
+           (static_cast<uint32_t>(is_info) << RRAM_CTRL_CONTROL_PARTITION_BIT) |
+           (num << RRAM_CTRL_CONTROL_NUM_OFFSET);
+  }
+
+  void ExpectStart(uint32_t control, uint32_t addr) {
+    EXPECT_WRITE32(RRAM_CTRL_CONTROL_REG_OFFSET, control);
+    EXPECT_WRITE32(RRAM_CTRL_ADDR_REG_OFFSET, addr);
+    EXPECT_WRITE32(RRAM_CTRL_CONTROL_REG_OFFSET,
+                   control | (1u << RRAM_CTRL_CONTROL_START_BIT));
+  }
+
+  void ExpectOpStatus(bool done, bool error) {
+    EXPECT_READ32(RRAM_CTRL_OP_STATUS_REG_OFFSET,
+                  {
+                      {RRAM_CTRL_OP_STATUS_DONE_BIT, done},
+                      {RRAM_CTRL_OP_STATUS_ERR_BIT, error},
+                  });
+  }
+};
+
+TEST_F(TransactionTest, Read) {
+  const dif_rram_ctrl_transaction_t transaction = {
+      .op = kDifRramCtrlOpRead,
+      .partition_type = kDifRramCtrlPartitionTypeInfo,
+      .byte_address = 0x84,
+      .word_count = 0x21,
+  };
+  const uint32_t control =
+      Control(RRAM_CTRL_CONTROL_OP_VALUE_READ, /*is_info=*/true, 0x20);
+
+  // Read FIFO not empty
+  ExpectFifoStatus(/*rd_empty=*/false, /*wr_empty=*/true);
+  EXPECT_EQ(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction), kDifIpFifoFull);
+
+  // Control register not writable
+  ExpectFifoStatus(/*rd_empty=*/true, /*wr_empty=*/true);
+  ExpectRegwen(false);
+  EXPECT_EQ(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction), kDifUnavailable);
+  EXPECT_FALSE(dif_rram_ctrl_.transaction_pending);
+
+  // Read transaction setup is successful
+  ExpectFifoStatus(/*rd_empty=*/true, /*wr_empty=*/true);
+  ExpectRegwen(true);
+  ExpectStart(control, 0x84);
+  EXPECT_DIF_OK(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+  EXPECT_TRUE(dif_rram_ctrl_.transaction_pending);
+
+  // No other transaction can be started in the meantime
+  EXPECT_EQ(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction), kDifUnavailable);
+
+  // Writing data or reading too much data is rejected
+  uint32_t data[0x22] = {0};
+  EXPECT_READ32(RRAM_CTRL_CONTROL_REG_OFFSET, control);
+  EXPECT_EQ(dif_rram_ctrl_wr_fifo_push(&dif_rram_ctrl_, 1, data), kDifError);
+  EXPECT_DIF_BADARG(dif_rram_ctrl_read_fifo_pop(&dif_rram_ctrl_, 0x22, data));
+
+  // Read the data in two steps
+  EXPECT_READ32(RRAM_CTRL_CONTROL_REG_OFFSET, control);
+  for (uint32_t i = 0; i < 0x20; ++i) {
+    EXPECT_READ32(RRAM_CTRL_RD_FIFO_REG_OFFSET, i + 1);
+  }
+  EXPECT_DIF_OK(dif_rram_ctrl_read_fifo_pop(&dif_rram_ctrl_, 0x20, data));
+
+  // The transaction cannot be completed before all data is read
+  dif_rram_ctrl_output_t output;
+  ExpectOpStatus(/*done=*/true, /*error=*/false);
+  EXPECT_EQ(dif_rram_ctrl_end(&dif_rram_ctrl_, &output), kDifIpFifoFull);
+
+  EXPECT_READ32(RRAM_CTRL_CONTROL_REG_OFFSET, control);
+  EXPECT_READ32(RRAM_CTRL_RD_FIFO_REG_OFFSET, 0x21);
+  EXPECT_DIF_OK(dif_rram_ctrl_read_fifo_pop(&dif_rram_ctrl_, 1, &data[0x20]));
+  for (uint32_t i = 0; i < 0x21; ++i) {
+    EXPECT_EQ(data[i], i + 1);
+  }
+
+  // Complete the transaction with an error
+  ExpectOpStatus(/*done=*/false, /*error=*/false);
+  EXPECT_EQ(dif_rram_ctrl_end(&dif_rram_ctrl_, &output), kDifUnavailable);
+  EXPECT_TRUE(dif_rram_ctrl_.transaction_pending);
+
+  ExpectOpStatus(/*done=*/true, /*error=*/true);
+  EXPECT_READ32(RRAM_CTRL_ERR_CODE_REG_OFFSET,
+                {{RRAM_CTRL_ERR_CODE_RD_ERR_BIT, 1}});
+  EXPECT_READ32(RRAM_CTRL_ERR_ADDR_REG_OFFSET, 0x90);
+  EXPECT_WRITE32(RRAM_CTRL_OP_STATUS_REG_OFFSET, 0);
+  EXPECT_DIF_OK(dif_rram_ctrl_end(&dif_rram_ctrl_, &output));
+  EXPECT_FALSE(dif_rram_ctrl_.transaction_pending);
+  EXPECT_TRUE(output.operation_done);
+  EXPECT_TRUE(output.operation_error);
+  EXPECT_EQ(output.error_code.address, 0x90);
+  EXPECT_FALSE(output.error_code.codes.operation_error);
+  EXPECT_FALSE(output.error_code.codes.memory_protection_error);
+  EXPECT_TRUE(output.error_code.codes.read_error);
+  EXPECT_FALSE(output.error_code.codes.write_error);
+}
+
+TEST_F(TransactionTest, Write) {
+  const dif_rram_ctrl_transaction_t transaction = {
+      .op = kDifRramCtrlOpWrite,
+      .partition_type = kDifRramCtrlPartitionTypeData,
+      .byte_address = 0x1810,
+      .word_count = 0x14,
+  };
+  const uint32_t control =
+      Control(RRAM_CTRL_CONTROL_OP_VALUE_WRITE, /*is_info=*/false, 0x13);
+
+  // Write FIFO not empty
+  ExpectFifoStatus(/*rd_empty=*/true, /*wr_empty=*/false);
+  EXPECT_EQ(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction), kDifIpFifoFull);
+
+  // Write transaction setup is successful
+  ExpectFifoStatus(/*rd_empty=*/true, /*wr_empty=*/true);
+  ExpectRegwen(true);
+  ExpectStart(control, 0x1810);
+  EXPECT_DIF_OK(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+
+  // Reading data or writing too much data is rejected
+  uint32_t data[0x15] = {0};
+  EXPECT_READ32(RRAM_CTRL_CONTROL_REG_OFFSET, control);
+  EXPECT_EQ(dif_rram_ctrl_read_fifo_pop(&dif_rram_ctrl_, 1, data), kDifError);
+  EXPECT_DIF_BADARG(dif_rram_ctrl_wr_fifo_push(&dif_rram_ctrl_, 0x15, data));
+
+  // Write out the data
+  EXPECT_READ32(RRAM_CTRL_CONTROL_REG_OFFSET, control);
+  for (uint32_t i = 0; i < 0x14; ++i) {
+    data[i] = i + 1;
+    EXPECT_WRITE32(RRAM_CTRL_WR_FIFO_REG_OFFSET, i + 1);
+  }
+  EXPECT_DIF_OK(dif_rram_ctrl_wr_fifo_push(&dif_rram_ctrl_, 0x14, data));
+
+  // Complete the transaction
+  dif_rram_ctrl_output_t output;
+  ExpectOpStatus(/*done=*/true, /*error=*/false);
+  EXPECT_READ32(RRAM_CTRL_ERR_CODE_REG_OFFSET, 0);
+  EXPECT_READ32(RRAM_CTRL_ERR_ADDR_REG_OFFSET, 0);
+  EXPECT_WRITE32(RRAM_CTRL_OP_STATUS_REG_OFFSET, 0);
+  EXPECT_DIF_OK(dif_rram_ctrl_end(&dif_rram_ctrl_, &output));
+  EXPECT_FALSE(dif_rram_ctrl_.transaction_pending);
+  EXPECT_TRUE(output.operation_done);
+  EXPECT_FALSE(output.operation_error);
+}
+
+TEST_F(TransactionTest, Rewrite) {
+  const dif_rram_ctrl_transaction_t transaction = {
+      .op = kDifRramCtrlOpRewrite,
+      .partition_type = kDifRramCtrlPartitionTypeData,
+      .byte_address = 0x40,
+      .word_count = 1,
+  };
+  ExpectFifoStatus(/*rd_empty=*/true, /*wr_empty=*/true);
+  ExpectRegwen(true);
+  ExpectStart(Control(RRAM_CTRL_CONTROL_OP_VALUE_REWRITE, /*is_info=*/false, 0),
+              0x40);
+  EXPECT_DIF_OK(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+
+  // A rewrite does not use the FIFOs, so it can be completed right away
+  dif_rram_ctrl_output_t output;
+  ExpectOpStatus(/*done=*/true, /*error=*/false);
+  EXPECT_READ32(RRAM_CTRL_ERR_CODE_REG_OFFSET, 0);
+  EXPECT_READ32(RRAM_CTRL_ERR_ADDR_REG_OFFSET, 0);
+  EXPECT_WRITE32(RRAM_CTRL_OP_STATUS_REG_OFFSET, 0);
+  EXPECT_DIF_OK(dif_rram_ctrl_end(&dif_rram_ctrl_, &output));
+  EXPECT_FALSE(dif_rram_ctrl_.transaction_pending);
+}
+
+TEST_F(TransactionTest, WordCountLimits) {
+  constexpr uint32_t kMaxWords = RRAM_CTRL_CONTROL_NUM_MASK + 1;
+  dif_rram_ctrl_transaction_t transaction = {
+      .op = kDifRramCtrlOpRead,
+      .partition_type = kDifRramCtrlPartitionTypeData,
+      .byte_address = 0,
+      .word_count = 0,
+  };
+  EXPECT_DIF_BADARG(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+  transaction.word_count = kMaxWords + 1;
+  EXPECT_DIF_BADARG(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+
+  transaction.word_count = kMaxWords;
+  ExpectFifoStatus(/*rd_empty=*/true, /*wr_empty=*/true);
+  ExpectRegwen(true);
+  ExpectStart(Control(RRAM_CTRL_CONTROL_OP_VALUE_READ, /*is_info=*/false,
+                      RRAM_CTRL_CONTROL_NUM_MASK),
+              0);
+  EXPECT_DIF_OK(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+}
+
+TEST_F(TransactionTest, WriteAlignment) {
+  // Writes must start at a 16-byte boundary and cover full 16-byte words.
+  dif_rram_ctrl_transaction_t transaction = {
+      .op = kDifRramCtrlOpWrite,
+      .partition_type = kDifRramCtrlPartitionTypeData,
+      .byte_address = 0x10,
+      .word_count = 3,
+  };
+  EXPECT_DIF_BADARG(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+  transaction.word_count = 4;
+  for (uint32_t offset : {4, 8, 12}) {
+    transaction.byte_address = 0x10 + offset;
+    EXPECT_DIF_BADARG(dif_rram_ctrl_start(&dif_rram_ctrl_, transaction));
+  }
+}
+
+TEST_F(TransactionTest, NotPending) {
+  uint32_t data = 0;
+  dif_rram_ctrl_output_t output;
+  EXPECT_EQ(dif_rram_ctrl_wr_fifo_push(&dif_rram_ctrl_, 1, &data), kDifError);
+  EXPECT_EQ(dif_rram_ctrl_read_fifo_pop(&dif_rram_ctrl_, 1, &data), kDifError);
+  EXPECT_EQ(dif_rram_ctrl_end(&dif_rram_ctrl_, &output), kDifError);
+}
+
+TEST_F(RramCtrlTest, ClearErrorCodes) {
+  EXPECT_WRITE32(RRAM_CTRL_ERR_CODE_REG_OFFSET,
+                 {
+                     {RRAM_CTRL_ERR_CODE_OP_ERR_BIT, 1},
+                     {RRAM_CTRL_ERR_CODE_WR_ERR_BIT, 1},
+                 });
+  EXPECT_DIF_OK(dif_rram_ctrl_clear_error_codes(
+      &dif_rram_ctrl_, {.operation_error = true, .write_error = true}));
+  EXPECT_WRITE32(RRAM_CTRL_ERR_CODE_REG_OFFSET,
+                 {
+                     {RRAM_CTRL_ERR_CODE_MP_ERR_BIT, 1},
+                     {RRAM_CTRL_ERR_CODE_RD_ERR_BIT, 1},
+                 });
+  EXPECT_DIF_OK(dif_rram_ctrl_clear_error_codes(
+      &dif_rram_ctrl_, {.memory_protection_error = true, .read_error = true}));
+}
+
 TEST_F(RramCtrlTest, Scratch) {
   uint32_t scratch;
   EXPECT_WRITE32(RRAM_CTRL_SCRATCH_REG_OFFSET, 0x89abcdefu);
