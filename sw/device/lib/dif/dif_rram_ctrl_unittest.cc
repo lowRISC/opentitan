@@ -477,6 +477,231 @@ TEST_F(RramCtrlTest, ClearErrorCodes) {
       &dif_rram_ctrl_, {.memory_protection_error = true, .read_error = true}));
 }
 
+TEST_F(RramCtrlTest, DefaultRegion) {
+  dif_rram_ctrl_region_properties_t mp = {
+      .rd_en = kMultiBitBool4True,
+      .wr_en = kMultiBitBool4False,
+      .scramble_en = kMultiBitBool4False,
+      .ecc_en = kMultiBitBool4True,
+  };
+  EXPECT_WRITE32(RRAM_CTRL_DEFAULT_REGION_REG_OFFSET, 0x6996);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_set_default_region_properties(&dif_rram_ctrl_, mp));
+
+  EXPECT_READ32(RRAM_CTRL_DEFAULT_REGION_REG_OFFSET, 0x9669);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_get_default_region_properties(&dif_rram_ctrl_, &mp));
+  EXPECT_EQ(mp.rd_en, kMultiBitBool4False);
+  EXPECT_EQ(mp.wr_en, kMultiBitBool4True);
+  EXPECT_EQ(mp.scramble_en, kMultiBitBool4True);
+  EXPECT_EQ(mp.ecc_en, kMultiBitBool4False);
+}
+
+TEST_F(RramCtrlTest, ConfigureDataRegion) {
+  // Uses a few different regions throughout to test the addressing
+  dif_rram_ctrl_data_region_properties_t data_mp = {
+      .base = 0x48,
+      .size = 0x9a,
+      .properties =
+          {
+              .rd_en = kMultiBitBool4False,
+              .wr_en = kMultiBitBool4True,
+              .scramble_en = kMultiBitBool4False,
+              .ecc_en = kMultiBitBool4True,
+          },
+  };
+
+  // The enable field must keep its value.
+  // The hardware includes the page at `BASE + SIZE` in the region.
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_2_REG_OFFSET, 1);
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_CFG_2_REG_OFFSET, 0x99996);
+  EXPECT_WRITE32(RRAM_CTRL_MP_REGION_CFG_2_REG_OFFSET, 0x69696);
+  EXPECT_WRITE32(RRAM_CTRL_MP_REGION_2_REG_OFFSET,
+                 {
+                     {RRAM_CTRL_MP_REGION_2_BASE_2_OFFSET, 0x48},
+                     {RRAM_CTRL_MP_REGION_2_SIZE_2_OFFSET, 0x99},
+                 });
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_set_data_region_properties(&dif_rram_ctrl_, 2, data_mp));
+
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_CFG_7_REG_OFFSET, 0x96966);
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_7_REG_OFFSET,
+                {
+                    {RRAM_CTRL_MP_REGION_7_BASE_7_OFFSET, 0x123},
+                    {RRAM_CTRL_MP_REGION_7_SIZE_7_OFFSET, 0},
+                });
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_get_data_region_properties(&dif_rram_ctrl_, 7, &data_mp));
+  EXPECT_EQ(data_mp.base, 0x123);
+  EXPECT_EQ(data_mp.size, 1);
+  EXPECT_EQ(data_mp.properties.rd_en, kMultiBitBool4True);
+  EXPECT_EQ(data_mp.properties.wr_en, kMultiBitBool4False);
+  EXPECT_EQ(data_mp.properties.scramble_en, kMultiBitBool4True);
+  EXPECT_EQ(data_mp.properties.ecc_en, kMultiBitBool4False);
+
+  // Enable and disable the region
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET, 1);
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_CFG_3_REG_OFFSET, 0x69699);
+  EXPECT_WRITE32(RRAM_CTRL_MP_REGION_CFG_3_REG_OFFSET, 0x69696);
+  EXPECT_DIF_OK(dif_rram_ctrl_set_data_region_enablement(&dif_rram_ctrl_, 3,
+                                                         kDifToggleEnabled));
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET, 1);
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_CFG_3_REG_OFFSET, 0x69696);
+  EXPECT_WRITE32(RRAM_CTRL_MP_REGION_CFG_3_REG_OFFSET, 0x69699);
+  EXPECT_DIF_OK(dif_rram_ctrl_set_data_region_enablement(&dif_rram_ctrl_, 3,
+                                                         kDifToggleDisabled));
+
+  dif_toggle_t toggle;
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_CFG_4_REG_OFFSET, 0x99996);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_get_data_region_enablement(&dif_rram_ctrl_, 4, &toggle));
+  EXPECT_EQ(toggle, kDifToggleEnabled);
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_CFG_4_REG_OFFSET, 0x66669);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_get_data_region_enablement(&dif_rram_ctrl_, 4, &toggle));
+  EXPECT_EQ(toggle, kDifToggleDisabled);
+}
+
+TEST_F(RramCtrlTest, DataRegionBounds) {
+  // The OTP pages at the end of the data partition cannot be part of a region.
+  constexpr uint32_t kUsablePages =
+      RRAM_CTRL_PARAM_NUM_DATA_PAGES - RRAM_CTRL_PARAM_NUM_OTP_PAGES;
+  dif_rram_ctrl_data_region_properties_t data_mp = {
+      .base = 0,
+      .size = 0,
+      .properties =
+          {
+              .rd_en = kMultiBitBool4True,
+              .wr_en = kMultiBitBool4True,
+              .scramble_en = kMultiBitBool4True,
+              .ecc_en = kMultiBitBool4True,
+          },
+  };
+  EXPECT_DIF_BADARG(
+      dif_rram_ctrl_set_data_region_properties(&dif_rram_ctrl_, 0, data_mp));
+  data_mp.size = kUsablePages + 1;
+  EXPECT_DIF_BADARG(
+      dif_rram_ctrl_set_data_region_properties(&dif_rram_ctrl_, 0, data_mp));
+  data_mp.base = kUsablePages;
+  data_mp.size = 1;
+  EXPECT_DIF_BADARG(
+      dif_rram_ctrl_set_data_region_properties(&dif_rram_ctrl_, 0, data_mp));
+
+  data_mp.base = 0;
+  data_mp.size = kUsablePages;
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_0_REG_OFFSET, 1);
+  EXPECT_READ32(RRAM_CTRL_MP_REGION_CFG_0_REG_OFFSET, 0x99999);
+  EXPECT_WRITE32(RRAM_CTRL_MP_REGION_CFG_0_REG_OFFSET, 0x66669);
+  EXPECT_WRITE32(RRAM_CTRL_MP_REGION_0_REG_OFFSET,
+                 {{RRAM_CTRL_MP_REGION_0_SIZE_0_OFFSET, kUsablePages - 1}});
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_set_data_region_properties(&dif_rram_ctrl_, 0, data_mp));
+}
+
+TEST_F(RramCtrlTest, LockDataRegion) {
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET, 1);
+  EXPECT_WRITE32(RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET, 0);
+  EXPECT_DIF_OK(dif_rram_ctrl_lock_data_region_properties(&dif_rram_ctrl_, 3));
+
+  bool locked;
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_7_REG_OFFSET, 1);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_data_region_is_locked(&dif_rram_ctrl_, 7, &locked));
+  EXPECT_FALSE(locked);
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_7_REG_OFFSET, 0);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_data_region_is_locked(&dif_rram_ctrl_, 7, &locked));
+  EXPECT_TRUE(locked);
+
+  // A locked region cannot be changed
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET, 0);
+  EXPECT_EQ(dif_rram_ctrl_set_data_region_properties(&dif_rram_ctrl_, 3,
+                                                     {.base = 0, .size = 1}),
+            kDifLocked);
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET, 0);
+  EXPECT_EQ(dif_rram_ctrl_set_data_region_enablement(&dif_rram_ctrl_, 3,
+                                                     kDifToggleEnabled),
+            kDifLocked);
+  EXPECT_READ32(RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET, 0);
+  EXPECT_EQ(dif_rram_ctrl_lock_data_region_properties(&dif_rram_ctrl_, 3),
+            kDifLocked);
+}
+
+TEST_F(RramCtrlTest, ConfigureInfoRegion) {
+  // Uses a few different pages throughout to test the addressing
+  dif_rram_ctrl_region_properties_t mp = {
+      .rd_en = kMultiBitBool4True,
+      .wr_en = kMultiBitBool4False,
+      .scramble_en = kMultiBitBool4True,
+      .ecc_en = kMultiBitBool4False,
+  };
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_2_REG_OFFSET, 1);
+  EXPECT_READ32(RRAM_CTRL_INFO_PAGE_CFG_2_REG_OFFSET, 0x99996);
+  EXPECT_WRITE32(RRAM_CTRL_INFO_PAGE_CFG_2_REG_OFFSET, 0x96966);
+  EXPECT_DIF_OK(dif_rram_ctrl_set_info_region_properties(&dif_rram_ctrl_,
+                                                         {.page = 2}, mp));
+
+  EXPECT_READ32(RRAM_CTRL_INFO_PAGE_CFG_7_REG_OFFSET, 0x69699);
+  EXPECT_DIF_OK(dif_rram_ctrl_get_info_region_properties(&dif_rram_ctrl_,
+                                                         {.page = 7}, &mp));
+  EXPECT_EQ(mp.rd_en, kMultiBitBool4False);
+  EXPECT_EQ(mp.wr_en, kMultiBitBool4True);
+  EXPECT_EQ(mp.scramble_en, kMultiBitBool4False);
+  EXPECT_EQ(mp.ecc_en, kMultiBitBool4True);
+
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_3_REG_OFFSET, 1);
+  EXPECT_READ32(RRAM_CTRL_INFO_PAGE_CFG_3_REG_OFFSET, 0x96969);
+  EXPECT_WRITE32(RRAM_CTRL_INFO_PAGE_CFG_3_REG_OFFSET, 0x96966);
+  EXPECT_DIF_OK(dif_rram_ctrl_set_info_region_enablement(
+      &dif_rram_ctrl_, {.page = 3}, kDifToggleEnabled));
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_3_REG_OFFSET, 1);
+  EXPECT_READ32(RRAM_CTRL_INFO_PAGE_CFG_3_REG_OFFSET, 0x96966);
+  EXPECT_WRITE32(RRAM_CTRL_INFO_PAGE_CFG_3_REG_OFFSET, 0x96969);
+  EXPECT_DIF_OK(dif_rram_ctrl_set_info_region_enablement(
+      &dif_rram_ctrl_, {.page = 3}, kDifToggleDisabled));
+
+  dif_toggle_t toggle;
+  EXPECT_READ32(RRAM_CTRL_INFO_PAGE_CFG_4_REG_OFFSET, 0x99996);
+  EXPECT_DIF_OK(dif_rram_ctrl_get_info_region_enablement(&dif_rram_ctrl_,
+                                                         {.page = 4}, &toggle));
+  EXPECT_EQ(toggle, kDifToggleEnabled);
+  EXPECT_READ32(RRAM_CTRL_INFO_PAGE_CFG_4_REG_OFFSET, 0x66669);
+  EXPECT_DIF_OK(dif_rram_ctrl_get_info_region_enablement(&dif_rram_ctrl_,
+                                                         {.page = 4}, &toggle));
+  EXPECT_EQ(toggle, kDifToggleDisabled);
+}
+
+TEST_F(RramCtrlTest, LockInfoRegion) {
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_5_REG_OFFSET, 1);
+  EXPECT_WRITE32(RRAM_CTRL_INFO_REGWEN_5_REG_OFFSET, 0);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_lock_info_region_properties(&dif_rram_ctrl_, {.page = 5}));
+
+  bool locked;
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_7_REG_OFFSET, 1);
+  EXPECT_DIF_OK(dif_rram_ctrl_info_region_is_locked(&dif_rram_ctrl_,
+                                                    {.page = 7}, &locked));
+  EXPECT_FALSE(locked);
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_7_REG_OFFSET, 0);
+  EXPECT_DIF_OK(dif_rram_ctrl_info_region_is_locked(&dif_rram_ctrl_,
+                                                    {.page = 7}, &locked));
+  EXPECT_TRUE(locked);
+
+  // A locked page cannot be changed
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_5_REG_OFFSET, 0);
+  EXPECT_EQ(dif_rram_ctrl_set_info_region_properties(&dif_rram_ctrl_,
+                                                     {.page = 5}, {}),
+            kDifLocked);
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_5_REG_OFFSET, 0);
+  EXPECT_EQ(dif_rram_ctrl_set_info_region_enablement(
+                &dif_rram_ctrl_, {.page = 5}, kDifToggleEnabled),
+            kDifLocked);
+  EXPECT_READ32(RRAM_CTRL_INFO_REGWEN_5_REG_OFFSET, 0);
+  EXPECT_EQ(
+      dif_rram_ctrl_lock_info_region_properties(&dif_rram_ctrl_, {.page = 5}),
+      kDifLocked);
+}
+
 TEST_F(RramCtrlTest, Scratch) {
   uint32_t scratch;
   EXPECT_WRITE32(RRAM_CTRL_SCRATCH_REG_OFFSET, 0x89abcdefu);
