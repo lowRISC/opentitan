@@ -78,6 +78,24 @@ uint32_t InfoCfgOffset(const rram_ctrl_info_page_t *page) {
   return kOffsets.at(page->page_id);
 }
 
+/**
+ * Returns the offset of the write-enable register of a physical info page.
+ */
+uint32_t InfoRegwenOffset(const rram_ctrl_info_page_t *page) {
+  static constexpr std::array<uint32_t, RRAM_CTRL_PARAM_NUM_INFO_PAGES>
+      kOffsets = {
+          RRAM_CTRL_INFO_REGWEN_0_REG_OFFSET,
+          RRAM_CTRL_INFO_REGWEN_1_REG_OFFSET,
+          RRAM_CTRL_INFO_REGWEN_2_REG_OFFSET,
+          RRAM_CTRL_INFO_REGWEN_3_REG_OFFSET,
+          RRAM_CTRL_INFO_REGWEN_4_REG_OFFSET,
+          RRAM_CTRL_INFO_REGWEN_5_REG_OFFSET,
+          RRAM_CTRL_INFO_REGWEN_6_REG_OFFSET,
+          RRAM_CTRL_INFO_REGWEN_7_REG_OFFSET,
+      };
+  return kOffsets.at(page->page_id);
+}
+
 class RramCtrlTest : public rom_test::RomTest {
  protected:
   void SetUp() override {
@@ -710,6 +728,75 @@ INSTANTIATE_TEST_SUITE_P(AllCases, CfgSetTest,
                                  .data_read_val = 0x9999,
                                  .data_write_val = 0x6699,
                              }));
+
+TEST_F(RramCtrlTest, InfoCfgLock) {
+  for (const auto *page : RealInfoPages()) {
+    SCOPED_TRACE(InfoPages().at(page));
+    EXPECT_SEC_WRITE32(base_ + InfoRegwenOffset(page), 0);
+    rram_ctrl_info_cfg_lock(page);
+  }
+}
+
+TEST_F(RramCtrlTest, InfoPageLockdown) {
+  for (const auto *page : RealInfoPages()) {
+    SCOPED_TRACE(InfoPages().at(page));
+    // The config must be cleared before it is locked.
+    EXPECT_SEC_WRITE32(base_ + InfoCfgOffset(page), 0);
+    EXPECT_SEC_WRITE32(base_ + InfoRegwenOffset(page), 0);
+    rram_ctrl_info_page_lockdown(page);
+  }
+}
+
+TEST_F(RramCtrlTest, CreatorInfoLockdown) {
+  // `BootData0`, `BootData1` and `CreatorReserved0` are emulated and have no
+  // info page registers to lock.
+  for (const auto *page :
+       {&kRramCtrlInfoPageFactoryId, &kRramCtrlInfoPageCreatorSecret,
+        &kRramCtrlInfoPageOwnerSecret, &kRramCtrlInfoPageWaferAuthSecret}) {
+    EXPECT_SEC_WRITE32(base_ + InfoCfgOffset(page), 0);
+    EXPECT_SEC_WRITE32(base_ + InfoRegwenOffset(page), 0);
+  }
+  nvm_ctrl_creator_info_pages_lockdown();
+}
+
+TEST_F(RramCtrlTest, CertInfoCreatorCfg) {
+  const uint32_t cfg_addr =
+      base_ + InfoCfgOffset(&kRramCtrlInfoPageAttestationKeySeeds);
+  EXPECT_SEC_READ32(cfg_addr, RRAM_CTRL_INFO_PAGE_CFG_0_REG_RESVAL);
+  EXPECT_SEC_WRITE32(cfg_addr, 0x66996);
+  EXPECT_SEC_READ32(cfg_addr, 0x66996);
+  EXPECT_SEC_WRITE32(cfg_addr, 0x66666);
+  nvm_ctrl_cert_info_page_creator_cfg(kNvmInfoPageAttestationKeySeeds);
+
+  // `DiceCerts` is emulated, so no register access is expected.
+  nvm_ctrl_cert_info_page_creator_cfg(kNvmInfoPageDiceCerts);
+}
+
+TEST_F(RramCtrlTest, CertInfoOwnerRestrict) {
+  const auto *page = &kRramCtrlInfoPageAttestationKeySeeds;
+  EXPECT_SEC_READ32(base_ + InfoCfgOffset(page), 0x66666);
+  EXPECT_SEC_WRITE32(base_ + InfoCfgOffset(page), 0x66966);
+  EXPECT_SEC_WRITE32(base_ + InfoRegwenOffset(page), 0);
+  nvm_ctrl_cert_info_page_owner_restrict(kNvmInfoPageAttestationKeySeeds);
+
+  // `DiceCerts` is emulated, so no register access is expected.
+  nvm_ctrl_cert_info_page_owner_restrict(kNvmInfoPageDiceCerts);
+}
+
+class RramCtrlDeathTest : public RramCtrlTest {};
+
+TEST_F(RramCtrlDeathTest, EmulatedInfoPage) {
+  // Emulated pages live in the data partition.
+  // Using their page index on the info partition would hit an unrelated page.
+  const rram_ctrl_info_page_t *page = &kRramCtrlInfoPageBootData0;
+  uint32_t word = 0;
+  EXPECT_DEATH(OT_DISCARD(rram_ctrl_info_read(page, 0, 1, &word)), "emulated");
+  EXPECT_DEATH(OT_DISCARD(rram_ctrl_info_write(page, 0, 1, &word)), "emulated");
+  EXPECT_DEATH(rram_ctrl_info_perms_set(page, {}), "emulated");
+  EXPECT_DEATH(rram_ctrl_info_cfg_set(page, {}), "emulated");
+  EXPECT_DEATH(rram_ctrl_info_cfg_lock(page), "emulated");
+  EXPECT_DEATH(rram_ctrl_info_page_lockdown(page), "emulated");
+}
 
 TEST(RramCtrl, PermissionBits) {
   const rram_ctrl_perms_t perms = {.read = 1, .write = 2};
