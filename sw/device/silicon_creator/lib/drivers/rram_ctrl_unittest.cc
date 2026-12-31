@@ -798,6 +798,110 @@ TEST_F(RramCtrlDeathTest, EmulatedInfoPage) {
   EXPECT_DEATH(rram_ctrl_info_page_lockdown(page), "emulated");
 }
 
+TEST_F(RramCtrlDeathTest, DataRegionProtectBadArgs) {
+  EXPECT_DEATH(rram_ctrl_data_region_protect(RRAM_CTRL_PARAM_NUM_REGIONS, 0, 1,
+                                             {}, {}, kHardenedBoolFalse),
+               "\\(region\\)");
+  // The hardware cannot express an empty region.
+  EXPECT_DEATH(
+      rram_ctrl_data_region_protect(0, 0, 0, {}, {}, kHardenedBoolFalse),
+      "\\(num_pages\\)");
+}
+
+// Regions 8 and 9 are going to be removed, so they are not tested.
+constexpr uint32_t kTestedRegions = 8;
+
+class DataRegionProtectTest
+    : public RramCtrlTest,
+      public testing::WithParamInterface<
+          std::tuple<uint32_t, uint32_t, uint32_t, bool, bool, bool>> {
+ public:
+  /// Return a human-readable suffix for an instance of this parameterized test.
+  static std::string HumanReadableTestNameSuffix(
+      const testing::TestParamInfo<ParamType> info) {
+    return absl::StrCat("RegionIndex", std::get<0>(info.param),  //
+                        "_PageOffset", std::get<1>(info.param),  //
+                        "_NumPages", std::get<2>(info.param),    //
+                        "_Read", std::get<3>(info.param),        //
+                        "_Write", std::get<4>(info.param),       //
+                        "_Lock", std::get<5>(info.param));
+  }
+
+ protected:
+  static constexpr std::array<uint32_t, kTestedRegions> kRegionOffsets = {
+      RRAM_CTRL_MP_REGION_0_REG_OFFSET, RRAM_CTRL_MP_REGION_1_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_2_REG_OFFSET, RRAM_CTRL_MP_REGION_3_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_4_REG_OFFSET, RRAM_CTRL_MP_REGION_5_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_6_REG_OFFSET, RRAM_CTRL_MP_REGION_7_REG_OFFSET,
+  };
+  static constexpr std::array<uint32_t, kTestedRegions> kRegionCfgOffsets = {
+      RRAM_CTRL_MP_REGION_CFG_0_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_CFG_1_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_CFG_2_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_CFG_3_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_CFG_4_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_CFG_5_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_CFG_6_REG_OFFSET,
+      RRAM_CTRL_MP_REGION_CFG_7_REG_OFFSET,
+  };
+  static constexpr std::array<uint32_t, kTestedRegions> kRegionRegwenOffsets = {
+      RRAM_CTRL_REGION_CFG_REGWEN_0_REG_OFFSET,
+      RRAM_CTRL_REGION_CFG_REGWEN_1_REG_OFFSET,
+      RRAM_CTRL_REGION_CFG_REGWEN_2_REG_OFFSET,
+      RRAM_CTRL_REGION_CFG_REGWEN_3_REG_OFFSET,
+      RRAM_CTRL_REGION_CFG_REGWEN_4_REG_OFFSET,
+      RRAM_CTRL_REGION_CFG_REGWEN_5_REG_OFFSET,
+      RRAM_CTRL_REGION_CFG_REGWEN_6_REG_OFFSET,
+      RRAM_CTRL_REGION_CFG_REGWEN_7_REG_OFFSET,
+  };
+};
+
+TEST_P(DataRegionProtectTest, ProtectRegion) {
+  const auto [region, page_offset, num_pages, read, write, lock] = GetParam();
+  const multi_bit_bool_t read_en =
+      read ? kMultiBitBool4True : kMultiBitBool4False;
+  const multi_bit_bool_t write_en =
+      write ? kMultiBitBool4True : kMultiBitBool4False;
+
+  // The region is disabled while its bounds are updated.
+  EXPECT_ABS_WRITE32(base_ + kRegionCfgOffsets[region],
+                     RRAM_CTRL_MP_REGION_CFG_0_REG_RESVAL);
+  // The hardware includes the page at `BASE + SIZE` in the region.
+  EXPECT_SEC_WRITE32(base_ + kRegionOffsets[region],
+                     ((num_pages - 1) << 12) | page_offset);
+  // Use different values for scrambling and ECC to detect swapped fields.
+  EXPECT_SEC_WRITE32(
+      base_ + kRegionCfgOffsets[region],
+      {
+          {RRAM_CTRL_MP_REGION_CFG_0_EN_0_OFFSET, kMultiBitBool4True},
+          {RRAM_CTRL_MP_REGION_CFG_0_RD_EN_0_OFFSET, read_en},
+          {RRAM_CTRL_MP_REGION_CFG_0_WR_EN_0_OFFSET, write_en},
+          {RRAM_CTRL_MP_REGION_CFG_0_SCRAMBLE_EN_0_OFFSET, kMultiBitBool4True},
+          {RRAM_CTRL_MP_REGION_CFG_0_ECC_EN_0_OFFSET, kMultiBitBool4False},
+      });
+  if (lock) {
+    EXPECT_SEC_WRITE32(base_ + kRegionRegwenOffsets[region], 0);
+  }
+
+  rram_ctrl_data_region_protect(
+      region, page_offset, num_pages,
+      rram_ctrl_perms_t{.read = read_en, .write = write_en},
+      rram_ctrl_cfg_t{.scrambling = kMultiBitBool4True,
+                      .ecc = kMultiBitBool4False},
+      lock ? kHardenedBoolTrue : kHardenedBoolFalse);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AllCases, DataRegionProtectTest,
+    testing::Combine(testing::Range<uint32_t>(0, kTestedRegions),
+                     testing::Values(0, 1, 42, 2048),  // Page offset
+                     testing::Values(1, 2, 64, 2048),  // Number of pages
+                     testing::Bool(),                  // Read
+                     testing::Bool(),                  // Write
+                     testing::Bool()                   // Lock
+                     ),
+    DataRegionProtectTest::HumanReadableTestNameSuffix);
+
 TEST(RramCtrl, PermissionBits) {
   const rram_ctrl_perms_t perms = {.read = 1, .write = 2};
   uint32_t raw;
