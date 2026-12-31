@@ -47,7 +47,7 @@ class csrng_err_vseq extends csrng_base_vseq;
                                               ($sformatf("m_edn_push_seq[%0d]", i));
     end
 
-    // Turn off fatal alert check
+    // Skip the check that no fatal alert fired
     expect_fatal_alerts = 1'b1;
 
     `define CMD_STAGE_0 tb.dut.u_csrng_core.gen_cmd_stage[0].u_csrng_cmd_stage
@@ -250,6 +250,9 @@ class csrng_err_vseq extends csrng_base_vseq;
         `uvm_fatal(`gfn, "Invalid case! (bug in environment)")
       end
     endcase // case (cfg.which_err_code)
+
+    // The alert sender latches a fatal alert request, so the alert repeats until the next reset.
+    repeat (3) wait_alert_trigger("fatal_alert", .wait_complete(1));
 
     cfg.clk_rst_vif.wait_clks(50);
     // Clear intr_enable
