@@ -60,6 +60,24 @@ std::vector<const rram_ctrl_info_page_t *> RealInfoPages() {
   return pages;
 }
 
+/**
+ * Returns the offset of the config register of a physical info page.
+ */
+uint32_t InfoCfgOffset(const rram_ctrl_info_page_t *page) {
+  static constexpr std::array<uint32_t, RRAM_CTRL_PARAM_NUM_INFO_PAGES>
+      kOffsets = {
+          RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET,
+          RRAM_CTRL_INFO_PAGE_CFG_1_REG_OFFSET,
+          RRAM_CTRL_INFO_PAGE_CFG_2_REG_OFFSET,
+          RRAM_CTRL_INFO_PAGE_CFG_3_REG_OFFSET,
+          RRAM_CTRL_INFO_PAGE_CFG_4_REG_OFFSET,
+          RRAM_CTRL_INFO_PAGE_CFG_5_REG_OFFSET,
+          RRAM_CTRL_INFO_PAGE_CFG_6_REG_OFFSET,
+          RRAM_CTRL_INFO_PAGE_CFG_7_REG_OFFSET,
+      };
+  return kOffsets.at(page->page_id);
+}
+
 class RramCtrlTest : public rom_test::RomTest {
  protected:
   void SetUp() override {
@@ -508,6 +526,212 @@ TEST_F(TransferTest, WriteUnalignedReadError) {
 TEST_F(RramCtrlTest, ExecSet) {
   EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_EXEC_REG_OFFSET, UINT32_MAX);
   rram_ctrl_exec_set(UINT32_MAX);
+}
+
+struct PermsSetCase {
+  /**
+   * Access permissions to set.
+   */
+  rram_ctrl_perms_t perms;
+  /**
+   * Expected value to be read from the info config register.
+   */
+  uint32_t info_read_val;
+  /**
+   * Expected value to be written to the info config register.
+   */
+  uint32_t info_write_val;
+  /**
+   * Expected value to be read from the default region register.
+   */
+  uint32_t data_read_val;
+  /**
+   * Expected value to be written to the default region register.
+   */
+  uint32_t data_write_val;
+};
+
+class PermsSetTest : public RramCtrlTest,
+                     public testing::WithParamInterface<PermsSetCase> {};
+
+TEST_P(PermsSetTest, InfoPermsSet) {
+  for (const auto *page : RealInfoPages()) {
+    SCOPED_TRACE(InfoPages().at(page));
+    EXPECT_SEC_READ32(base_ + InfoCfgOffset(page), GetParam().info_read_val);
+    EXPECT_SEC_WRITE32(base_ + InfoCfgOffset(page), GetParam().info_write_val);
+    rram_ctrl_info_perms_set(page, GetParam().perms);
+  }
+}
+
+TEST_P(PermsSetTest, DataDefaultPermsSet) {
+  EXPECT_SEC_READ32(base_ + RRAM_CTRL_DEFAULT_REGION_REG_OFFSET,
+                    GetParam().data_read_val);
+  EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_DEFAULT_REGION_REG_OFFSET,
+                     GetParam().data_write_val);
+  rram_ctrl_data_default_perms_set(GetParam().perms);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AllCases, PermsSetTest,
+    testing::Values(
+        // Read.
+        PermsSetCase{
+            .perms = {.read = kMultiBitBool4True, .write = kMultiBitBool4False},
+            .info_read_val = 0x99999,
+            .info_write_val = 0x99966,
+            .data_read_val = 0x9999,
+            .data_write_val = 0x9996,
+        },
+        PermsSetCase{
+            .perms = {.read = kMultiBitBool4True, .write = kMultiBitBool4False},
+            .info_read_val = 0x66666,
+            .info_write_val = 0x66966,
+            .data_read_val = 0x6666,
+            .data_write_val = 0x6696,
+        },
+        // Write.
+        PermsSetCase{
+            .perms = {.read = kMultiBitBool4False, .write = kMultiBitBool4True},
+            .info_read_val = 0x99999,
+            .info_write_val = 0x99696,
+            .data_read_val = 0x9999,
+            .data_write_val = 0x9969,
+        },
+        PermsSetCase{
+            .perms = {.read = kMultiBitBool4False, .write = kMultiBitBool4True},
+            .info_read_val = 0x66666,
+            .info_write_val = 0x66696,
+            .data_read_val = 0x6666,
+            .data_write_val = 0x6669,
+        }));
+
+struct CfgSetCase {
+  /**
+   * Configuration settings to set.
+   */
+  rram_ctrl_cfg_t cfg;
+  /**
+   * Expected value to be read from the info config register.
+   */
+  uint32_t info_read_val;
+  /**
+   * Expected value to be written to the info config register.
+   */
+  uint32_t info_write_val;
+  /**
+   * Expected value to be read from the default region register.
+   */
+  uint32_t data_read_val;
+  /**
+   * Expected value to be written to the default region register.
+   */
+  uint32_t data_write_val;
+};
+
+class CfgSetTest : public RramCtrlTest,
+                   public testing::WithParamInterface<CfgSetCase> {};
+
+TEST_P(CfgSetTest, InfoCfgSet) {
+  for (const auto *page : RealInfoPages()) {
+    SCOPED_TRACE(InfoPages().at(page));
+    EXPECT_SEC_READ32(base_ + InfoCfgOffset(page), GetParam().info_read_val);
+    EXPECT_SEC_WRITE32(base_ + InfoCfgOffset(page), GetParam().info_write_val);
+    rram_ctrl_info_cfg_set(page, GetParam().cfg);
+  }
+}
+
+TEST_P(CfgSetTest, DataDefaultCfgSet) {
+  EXPECT_SEC_READ32(base_ + RRAM_CTRL_DEFAULT_REGION_REG_OFFSET,
+                    GetParam().data_read_val);
+  EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_DEFAULT_REGION_REG_OFFSET,
+                     GetParam().data_write_val);
+  rram_ctrl_data_default_cfg_set(GetParam().cfg);
+}
+
+TEST_P(CfgSetTest, DataDefaultCfgGet) {
+  EXPECT_SEC_READ32(base_ + RRAM_CTRL_DEFAULT_REGION_REG_OFFSET,
+                    GetParam().data_write_val);
+  const rram_ctrl_cfg_t cfg = rram_ctrl_data_default_cfg_get();
+  EXPECT_EQ(cfg.scrambling, GetParam().cfg.scrambling);
+  EXPECT_EQ(cfg.ecc, GetParam().cfg.ecc);
+}
+
+TEST_P(CfgSetTest, BootDataCfgGet) {
+  EXPECT_CALL(
+      otp_, read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_NVM_INFO_BOOT_DATA_CFG_OFFSET))
+      .WillOnce(Return(CfgToOtp(GetParam().cfg)));
+  const rram_ctrl_cfg_t cfg = rram_ctrl_boot_data_cfg_get();
+  EXPECT_EQ(cfg.scrambling, GetParam().cfg.scrambling);
+  EXPECT_EQ(cfg.ecc, GetParam().cfg.ecc);
+}
+
+INSTANTIATE_TEST_SUITE_P(AllCases, CfgSetTest,
+                         testing::Values(
+                             // Scrambling.
+                             CfgSetCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4False},
+                                 .info_read_val = 0x99999,
+                                 .info_write_val = 0x96996,
+                                 .data_read_val = 0x9999,
+                                 .data_write_val = 0x9699,
+                             },
+                             CfgSetCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4False},
+                                 .info_read_val = 0x66666,
+                                 .info_write_val = 0x96666,
+                                 .data_read_val = 0x6666,
+                                 .data_write_val = 0x9666,
+                             },
+                             // ECC.
+                             CfgSetCase{
+                                 .cfg = {.scrambling = kMultiBitBool4False,
+                                         .ecc = kMultiBitBool4True},
+                                 .info_read_val = 0x99999,
+                                 .info_write_val = 0x69996,
+                                 .data_read_val = 0x9999,
+                                 .data_write_val = 0x6999,
+                             },
+                             CfgSetCase{
+                                 .cfg = {.scrambling = kMultiBitBool4False,
+                                         .ecc = kMultiBitBool4True},
+                                 .info_read_val = 0x66666,
+                                 .info_write_val = 0x69666,
+                                 .data_read_val = 0x6666,
+                                 .data_write_val = 0x6966,
+                             },
+                             // Scrambling and ECC.
+                             CfgSetCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4True},
+                                 .info_read_val = 0x99999,
+                                 .info_write_val = 0x66996,
+                                 .data_read_val = 0x9999,
+                                 .data_write_val = 0x6699,
+                             }));
+
+TEST(RramCtrl, PermissionBits) {
+  const rram_ctrl_perms_t perms = {.read = 1, .write = 2};
+  uint32_t raw;
+  static_assert(sizeof(raw) == sizeof(perms), "Unexpected size");
+  std::memcpy(&raw, &perms, sizeof(raw));
+  EXPECT_EQ(bitfield_field32_read(raw, RRAM_CTRL_MP_REGION_CFG_0_RD_EN_0_FIELD),
+            1);
+  EXPECT_EQ(bitfield_field32_read(raw, RRAM_CTRL_MP_REGION_CFG_0_WR_EN_0_FIELD),
+            2);
+}
+
+TEST(RramCtrl, ConfigurationBits) {
+  const rram_ctrl_cfg_t cfg = {.scrambling = 1, .ecc = 2};
+  uint32_t raw;
+  static_assert(sizeof(raw) == sizeof(cfg), "Unexpected size");
+  std::memcpy(&raw, &cfg, sizeof(raw));
+  EXPECT_EQ(
+      bitfield_field32_read(raw, RRAM_CTRL_MP_REGION_CFG_0_SCRAMBLE_EN_0_FIELD),
+      1);
+  EXPECT_EQ(
+      bitfield_field32_read(raw, RRAM_CTRL_MP_REGION_CFG_0_ECC_EN_0_FIELD), 2);
 }
 
 }  // namespace
