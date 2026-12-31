@@ -27,16 +27,29 @@
 // Module ID for status codes.
 #define MODULE_ID MAKE_MODULE_ID('r', 's', 'a')
 
+#ifdef FIPS_MODE
+static otcrypto_status_t rsa_verify_health_check_status(bool is_2048) {
 #ifdef OTCRYPTO_DISABLE_RSA_SIGN
-#define RSA_VERIFY_HEALTH_CHECK(is_2048)          \
-  do {                                            \
-    (void)(is_2048);                              \
-    OTCRYPTO_HEALTH_CHECK(kTestRsa2048VerifyBit); \
+  (void)is_2048;
+  return stateful_health_check(kTestRsa2048VerifyBit,
+                               OTCRYPTO_KAT_FN(kTestRsa2048VerifyBit));
+#else
+  return stateful_health_check(
+      is_2048 ? kTestRsa2048VerifyBit : kTestRsa4096VerifyBit,
+      is_2048 ? OTCRYPTO_KAT_FN(kTestRsa2048VerifyBit)
+              : OTCRYPTO_KAT_FN(kTestRsa4096VerifyBit));
+#endif
+}
+
+#define RSA_VERIFY_HEALTH_CHECK(is_2048)                     \
+  do {                                                       \
+    status_t res_ = rsa_verify_health_check_status(is_2048); \
+    if (res_.value < 0) {                                    \
+      return res_;                                           \
+    }                                                        \
   } while (0)
 #else
-#define RSA_VERIFY_HEALTH_CHECK(is_2048)                       \
-  OTCRYPTO_HEALTH_CHECK_COND((is_2048), kTestRsa2048VerifyBit, \
-                             kTestRsa4096VerifyBit)
+#define RSA_VERIFY_HEALTH_CHECK(is_2048) ((void)(is_2048))
 #endif
 
 static_assert(kOtcryptoRsa2048PublicKeyBytes == sizeof(rsa_2048_public_key_t),
@@ -1255,12 +1268,17 @@ otcrypto_status_t otcrypto_rsa_verify_async_finalize(
   // Call the unified `finalize` operation, which will determine the RSA size
   // based on the mode stored in OTBN.
   size_t num_words = 0;
-  hardened_bool_t result = kHardenedBoolFalse;
   HARDENED_TRY_WIPE_DMEM(rsa_signature_verify_finalize(
       message_digest, (rsa_signature_padding_t)padding_mode, &num_words,
-      &result));
-  RSA_VERIFY_HEALTH_CHECK(num_words == kRsa2048NumWords);
-  *verification_result = result;
+      verification_result));
+#ifdef FIPS_MODE
+  status_t hc_res =
+      rsa_verify_health_check_status(num_words == kRsa2048NumWords);
+  if (hc_res.value < 0) {
+    *verification_result = kHardenedBoolFalse;
+    return hc_res;
+  }
+#endif
   return otcrypto_eval_exit(OTCRYPTO_OK);
 }
 

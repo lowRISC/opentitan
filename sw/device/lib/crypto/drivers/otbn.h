@@ -256,6 +256,16 @@ typedef struct otbn_app {
   })
 
 /**
+ * Static constant initializer for an `otbn_addr_t` in `.rodata`.
+ *
+ * OTBN symbol addresses are link-time absolute offsets (`SHN_ABS`), so they
+ * resolve to position-independent constants in `.rodata` without dynamic
+ * relocations.
+ */
+#define OTBN_ADDR_T_STATIC_INIT(app_name, symbol_name) \
+  ((otbn_addr_t)(uintptr_t)OTBN_SYMBOL_ADDR(app_name, symbol_name))
+
+/**
  * Write to OTBN's data memory (DMEM)
  *
  * To mitigate SCA, write in random order to the DMEM.

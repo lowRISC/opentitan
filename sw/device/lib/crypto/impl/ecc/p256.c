@@ -64,51 +64,51 @@ static const nist_curve_params_t kP256CurveParams = {
     .ins_cnt_point_on_curve = 245,
     .ins_cnt_base_point_mult = 573756,
     .ins_cnt_arith_share = 147,
+    .syms =
+        {
+            .mode = OTBN_ADDR_T_STATIC_INIT(run_p256, mode),
+            .msg = OTBN_ADDR_T_STATIC_INIT(run_p256, msg),
+            .r = OTBN_ADDR_T_STATIC_INIT(run_p256, r),
+            .s = OTBN_ADDR_T_STATIC_INIT(run_p256, s),
+            .x = OTBN_ADDR_T_STATIC_INIT(run_p256, x),
+            .y = OTBN_ADDR_T_STATIC_INIT(run_p256, y),
+            .d0_io = OTBN_ADDR_T_STATIC_INIT(run_p256, d0_io),
+            .d1_io = OTBN_ADDR_T_STATIC_INIT(run_p256, d1_io),
+            .k0_io = OTBN_ADDR_T_STATIC_INIT(run_p256, k0_io),
+            .k1_io = OTBN_ADDR_T_STATIC_INIT(run_p256, k1_io),
+            .x_r = OTBN_ADDR_T_STATIC_INIT(run_p256, x_r),
+            .ok = OTBN_ADDR_T_STATIC_INIT(run_p256, ok),
+            .ecdh_x0 = OTBN_ADDR_T_STATIC_INIT(run_p256, ecdh_x0),
+            .ecdh_x1 = OTBN_ADDR_T_STATIC_INIT(run_p256, ecdh_x1),
+            .ecdh_y0 = OTBN_ADDR_T_STATIC_INIT(run_p256, ecdh_y0),
+            .ecdh_y1 = OTBN_ADDR_T_STATIC_INIT(run_p256, ecdh_y1),
+            .attestation_additional_seed =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, attestation_additional_seed),
+            .mode_keygen = OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_KEYGEN),
+            .mode_sign = OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_SIGN),
+            .mode_sign_config_k =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_SIGN_CONFIG_K),
+            .mode_verify = OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_VERIFY),
+            .mode_ecdh = OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_ECDH),
+            .mode_sideload_keygen =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_SIDELOAD_KEYGEN),
+            .mode_sideload_sign =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_SIDELOAD_SIGN),
+            .mode_sideload_ecdh =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_SIDELOAD_ECDH),
+            .mode_pointoncrv_check =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_POINTONCRV_CHECK),
+            .mode_base_point_mult =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_BASE_POINT_MULT),
+            .mode_arith_share_secret_key =
+                OTBN_ADDR_T_STATIC_INIT(run_p256, MODE_ARITH_SHARE_SECRET_KEY),
+        },
 };
 
 nist_curve_desc_t p256_get_curve_desc(void) {
   return (nist_curve_desc_t){
       .app = OTBN_APP_T_INIT(run_p256),
       .params = &kP256CurveParams,
-      .syms =
-          {
-              .mode = OTBN_ADDR_T_INIT(run_p256, mode),
-              .msg = OTBN_ADDR_T_INIT(run_p256, msg),
-              .r = OTBN_ADDR_T_INIT(run_p256, r),
-              .s = OTBN_ADDR_T_INIT(run_p256, s),
-              .x = OTBN_ADDR_T_INIT(run_p256, x),
-              .y = OTBN_ADDR_T_INIT(run_p256, y),
-              .d0_io = OTBN_ADDR_T_INIT(run_p256, d0_io),
-              .d1_io = OTBN_ADDR_T_INIT(run_p256, d1_io),
-              .k0_io = OTBN_ADDR_T_INIT(run_p256, k0_io),
-              .k1_io = OTBN_ADDR_T_INIT(run_p256, k1_io),
-              .x_r = OTBN_ADDR_T_INIT(run_p256, x_r),
-              .ok = OTBN_ADDR_T_INIT(run_p256, ok),
-              .ecdh_x0 = OTBN_ADDR_T_INIT(run_p256, ecdh_x0),
-              .ecdh_x1 = OTBN_ADDR_T_INIT(run_p256, ecdh_x1),
-              .ecdh_y0 = OTBN_ADDR_T_INIT(run_p256, ecdh_y0),
-              .ecdh_y1 = OTBN_ADDR_T_INIT(run_p256, ecdh_y1),
-              .attestation_additional_seed =
-                  OTBN_ADDR_T_INIT(run_p256, attestation_additional_seed),
-              .mode_keygen = OTBN_ADDR_T_INIT(run_p256, MODE_KEYGEN),
-              .mode_sign = OTBN_ADDR_T_INIT(run_p256, MODE_SIGN),
-              .mode_sign_config_k =
-                  OTBN_ADDR_T_INIT(run_p256, MODE_SIGN_CONFIG_K),
-              .mode_verify = OTBN_ADDR_T_INIT(run_p256, MODE_VERIFY),
-              .mode_ecdh = OTBN_ADDR_T_INIT(run_p256, MODE_ECDH),
-              .mode_sideload_keygen =
-                  OTBN_ADDR_T_INIT(run_p256, MODE_SIDELOAD_KEYGEN),
-              .mode_sideload_sign =
-                  OTBN_ADDR_T_INIT(run_p256, MODE_SIDELOAD_SIGN),
-              .mode_sideload_ecdh =
-                  OTBN_ADDR_T_INIT(run_p256, MODE_SIDELOAD_ECDH),
-              .mode_pointoncrv_check =
-                  OTBN_ADDR_T_INIT(run_p256, MODE_POINTONCRV_CHECK),
-              .mode_base_point_mult =
-                  OTBN_ADDR_T_INIT(run_p256, MODE_BASE_POINT_MULT),
-              .mode_arith_share_secret_key =
-                  OTBN_ADDR_T_INIT(run_p256, MODE_ARITH_SHARE_SECRET_KEY),
-          },
   };
 }
 

@@ -39,34 +39,6 @@ enum {
 };
 
 /**
- * Pure-integer curve parameters safe to store in `.rodata` under PIC.
- */
-typedef struct nist_curve_params {
-  uint8_t scalar_words;
-  uint8_t coord_words;
-  uint8_t masked_scalar_share_words;
-  uint8_t scalar_padding_words;
-  uint8_t coord_padding_words;
-  uint8_t masked_scalar_padding_words;
-  uint8_t has_attestation_seed;
-  uint8_t check_invalid_point_cnts;
-  uint32_t ins_cnt_keygen;
-  uint32_t ins_cnt_keygen_sideload;
-  uint32_t ins_cnt_ecdh;
-  uint32_t ins_cnt_ecdh_sideload;
-  uint32_t ins_cnt_ecdsa_sign_config_k;
-  uint32_t ins_cnt_ecdsa_sign;
-  uint32_t ins_cnt_ecdsa_sign_sideload;
-  uint32_t ins_cnt_point_on_curve;
-  uint32_t ins_cnt_point_on_curve_invld1;
-  uint32_t ins_cnt_point_on_curve_invld2;
-  uint32_t ins_cnt_point_on_curve_invld_x;
-  uint32_t ins_cnt_point_on_curve_invld_y;
-  uint32_t ins_cnt_base_point_mult;
-  uint32_t ins_cnt_arith_share;
-} nist_curve_params_t;
-
-/**
  * OTBN DMEM addresses and mode constants for a NIST curve OTBN application.
  */
 typedef struct nist_curve_otbn_syms {
@@ -101,13 +73,42 @@ typedef struct nist_curve_otbn_syms {
 } nist_curve_otbn_syms_t;
 
 /**
- * Stack-allocated descriptor combining an OTBN app, symbol table, and
- * curve parameters (populated at runtime to remain position-independent).
+ * Pure-integer curve parameters and OTBN symbol offsets safe to store in
+ * `.rodata` under PIC.
+ */
+typedef struct nist_curve_params {
+  uint8_t scalar_words;
+  uint8_t coord_words;
+  uint8_t masked_scalar_share_words;
+  uint8_t scalar_padding_words;
+  uint8_t coord_padding_words;
+  uint8_t masked_scalar_padding_words;
+  uint8_t has_attestation_seed;
+  uint8_t check_invalid_point_cnts;
+  uint32_t ins_cnt_keygen;
+  uint32_t ins_cnt_keygen_sideload;
+  uint32_t ins_cnt_ecdh;
+  uint32_t ins_cnt_ecdh_sideload;
+  uint32_t ins_cnt_ecdsa_sign_config_k;
+  uint32_t ins_cnt_ecdsa_sign;
+  uint32_t ins_cnt_ecdsa_sign_sideload;
+  uint32_t ins_cnt_point_on_curve;
+  uint32_t ins_cnt_point_on_curve_invld1;
+  uint32_t ins_cnt_point_on_curve_invld2;
+  uint32_t ins_cnt_point_on_curve_invld_x;
+  uint32_t ins_cnt_point_on_curve_invld_y;
+  uint32_t ins_cnt_base_point_mult;
+  uint32_t ins_cnt_arith_share;
+  nist_curve_otbn_syms_t syms;
+} nist_curve_params_t;
+
+/**
+ * Stack-allocated descriptor combining an OTBN app and a pointer to its
+ * curve parameters.
  */
 typedef struct nist_curve_desc {
   otbn_app_t app;
   const nist_curve_params_t *params;
-  nist_curve_otbn_syms_t syms;
 } nist_curve_desc_t;
 
 /**
