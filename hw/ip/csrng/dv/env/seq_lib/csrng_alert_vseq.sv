@@ -149,6 +149,98 @@ class csrng_alert_vseq extends csrng_base_vseq;
 
   endtask
 
+  // Write an invalid mubi value to fld, without changing the other fields of its register. Check
+  // that recov_alert is sent and that only sts_fld is set in RECOV_ALERT_STS.
+  virtual task write_invalid_mubi(uvm_reg_field fld, uvm_reg_field sts_fld);
+
+    uvm_reg csr = fld.get_parent();
+    mubi4_t invalid_val = get_rand_mubi4_val(.t_weight(0), .f_weight(0), .other_weight(1));
+    // Use the desired value: the mirrored value isn't updated when the scoreboard is disabled.
+    uvm_reg_data_t wdata = get_csr_val_with_updated_field(fld, csr.get(), invalid_val);
+
+    `uvm_info(`gfn, $sformatf("Writing 0x%0h to %s", invalid_val, fld.get_full_name()), UVM_MEDIUM)
+
+    // Start waiting before the write: the alert can complete before the write is responded to.
+    fork
+      // TODO(#32583): Check the alert for FIPS_FORCE_ENABLE as well.
+      if (fld != ral.ctrl.fips_force_enable) begin
+        wait_alert_trigger("recov_alert", .max_wait_cycle(100), .wait_complete(1));
+      end
+      csr_wr(.ptr(csr), .value(wdata));
+    join
+
+    exp_recov_alert_sts = 32'b0;
+    exp_recov_alert_sts[sts_fld.get_lsb_pos()] = 1;
+    csr_rd_check(.ptr(ral.recov_alert_sts), .compare_value(exp_recov_alert_sts));
+    cov_vif.cg_recov_alert_sample(.recov_alert(exp_recov_alert_sts));
+
+  endtask
+
+  // Here we write an invalid mubi value to WRITE_INT_STATE and check that a write to INT_STATE_VAL
+  // is dropped, even if the instance is halted.
+  virtual task test_write_int_state_field_alert();
+
+    write_invalid_mubi(ral.ctrl.write_int_state, ral.recov_alert_sts.write_int_state_field_alert);
+    csr_wr(.ptr(ral.int_state_num), .value(cfg.which_app_err_alert));
+    csr_wr(.ptr(ral.int_state_halt), .value(MuBi4True));
+    csr_spinwait(.ptr(ral.int_state_sts.halted), .exp_data(1'b1));
+    // The first word of the internal state is the reseed counter.
+    csr_wr(.ptr(ral.int_state_val), .value('1));
+    csr_rd_check(.ptr(ral.reseed_counter[cfg.which_app_err_alert]), .compare_value(0));
+    csr_wr(.ptr(ral.int_state_halt), .value(MuBi4False));
+    // Clear the interrupt raised by halting the instance.
+    csr_wr(.ptr(ral.intr_state), .value('1));
+    ral.ctrl.write_int_state.set(MuBi4False);
+    reset_csrng_alert();
+
+  endtask
+
+  // Here we write an invalid mubi value to FIPS_FORCE_ENABLE and check that genbits are not marked
+  // as FIPS compliant if flag0 is true.
+  virtual task test_fips_force_enable_field_alert();
+
+    write_invalid_mubi(ral.ctrl.fips_force_enable,
+                       ral.recov_alert_sts.fips_force_enable_field_alert);
+    csr_wr(.ptr(ral.fips_force), .value('1));
+    cs_item.acmd  = csrng_pkg::INS;
+    cs_item.clen  = 'h0;
+    cs_item.flags = MuBi4True;
+    cs_item.glen  = 'h0;
+    send_cmd_req(cfg.m_sw_app_idx, cs_item);
+    cs_item.acmd  = csrng_pkg::GEN;
+    cs_item.glen  = 'h1;
+    send_cmd_req(cfg.m_sw_app_idx, cs_item);
+    csr_rd_check(.ptr(ral.genbits_vld.genbits_fips), .compare_value(1'b0));
+    // Restore the values from csrng_init.
+    csr_wr(.ptr(ral.fips_force), .value(cfg.fips_force));
+    ral.ctrl.fips_force_enable.set(cfg.fips_force_enable);
+    reset_csrng_alert();
+
+  endtask
+
+  // Here we write an invalid mubi value to INT_STATE_HALT and check that the instance doesn't halt.
+  virtual task test_int_state_halt_field_alert();
+
+    write_invalid_mubi(ral.int_state_halt.int_state_halt,
+                       ral.recov_alert_sts.int_state_halt_field_alert);
+    csr_rd_check(.ptr(ral.int_state_sts.halted), .compare_value(1'b0));
+    csr_wr(.ptr(ral.int_state_halt), .value(MuBi4False));
+    reset_csrng_alert();
+
+  endtask
+
+  // Here we write an invalid mubi value to GEN_ABORT of each instance. If the value were treated as
+  // true, GEN_ABORT_INVALID_ALERT would be set as well because no Generate command is in progress.
+  virtual task test_gen_abort_field_alert();
+
+    // The field clears itself.
+    foreach (ral.gen_abort[i]) begin
+      write_invalid_mubi(ral.gen_abort[i].gen_abort, ral.recov_alert_sts.gen_abort_field_alert);
+      reset_csrng_alert();
+    end
+
+  endtask
+
   // Here we force CSRNG to generate two identical outputs to trigger a cs_bus_cmp_alert.
   // Write CSRNG Cmd_Req - Instantiate Command.
   virtual task test_bus_cmp_alert();
@@ -462,6 +554,10 @@ class csrng_alert_vseq extends csrng_base_vseq;
     end
 
     test_field_alerts();
+    test_write_int_state_field_alert();
+    test_fips_force_enable_field_alert();
+    test_int_state_halt_field_alert();
+    test_gen_abort_field_alert();
     test_bus_cmp_alert();
     test_invalid_acmd_alert();
     test_invalid_gen_cmd_alert();
