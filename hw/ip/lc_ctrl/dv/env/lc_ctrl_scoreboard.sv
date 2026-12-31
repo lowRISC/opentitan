@@ -590,6 +590,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     if ((LcStateIn inside {LC_CTRL_OTP_TEST_REG_ENABLED_STATES}) &&
         (LcCntIn inside {LC_CTRL_OTP_TEST_REG_ENABLED_COUNTS}) &&
         (cfg.test_phase < LcCtrlPostTransition) &&
+        !cfg.err_inj.count_err &&
         !cfg.err_inj.otp_secrets_valid_mubi_err &&
         !cfg.escalate_injected
         ) begin

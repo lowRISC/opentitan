@@ -80,7 +80,12 @@
       desc: '''
       TRANSITION.CTR.BKGN_CHK:
 
-      Verify this countermeasure with a standardized test.
+      Verify that the main FSM goes into the `InvalidSt` and that a
+      `fatal_state_error` alert is triggered if, after initialization,
+
+      * the transition counter has an invalid encoding,
+
+      * the transition counter is zero in any life cycle state other than RAW.
       '''
       stage: V2S
       tests: ["lc_ctrl_sec_cm", "lc_ctrl_state_failure"]
