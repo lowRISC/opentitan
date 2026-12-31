@@ -269,6 +269,242 @@ TEST_F(RramCtrlTest, ErrorCodeGet) {
   }
 }
 
+class TransferTest : public RramCtrlTest {
+ protected:
+  const std::vector<uint32_t> words_ = {0x12345678, 0x90ABCDEF, 0x0F1E2D3C,
+                                        0x4B5A6978};
+  // Previous content of an RRAM granule in read-modify-write tests.
+  const std::vector<uint32_t> old_ = {0xA0A0A0A0, 0xA1A1A1A1, 0xA2A2A2A2,
+                                      0xA3A3A3A3};
+
+  void ExpectWaitForDone(bool done, bool error) {
+    EXPECT_ABS_READ32(base_ + RRAM_CTRL_OP_STATUS_REG_OFFSET,
+                      {{RRAM_CTRL_OP_STATUS_DONE_BIT, done},
+                       {RRAM_CTRL_OP_STATUS_ERR_BIT, error}});
+    if (done) {
+      EXPECT_ABS_WRITE32(base_ + RRAM_CTRL_OP_STATUS_REG_OFFSET, 0u);
+    }
+  }
+
+  void ExpectTransferStart(bool is_info, uint32_t op, uint32_t addr,
+                           uint32_t word_count) {
+    EXPECT_ABS_WRITE32(base_ + RRAM_CTRL_ADDR_REG_OFFSET, addr);
+    EXPECT_ABS_WRITE32(base_ + RRAM_CTRL_CONTROL_REG_OFFSET,
+                       {
+                           {RRAM_CTRL_CONTROL_START_BIT, 1},
+                           {RRAM_CTRL_CONTROL_OP_OFFSET, op},
+                           {RRAM_CTRL_CONTROL_PARTITION_BIT, is_info},
+                           {RRAM_CTRL_CONTROL_NUM_OFFSET, word_count - 1},
+                       });
+  }
+
+  void ExpectRead(bool is_info, uint32_t addr,
+                  const std::vector<uint32_t> &data, bool error = false) {
+    ExpectTransferStart(is_info, RRAM_CTRL_CONTROL_OP_VALUE_READ, addr,
+                        data.size());
+    // Use a single expectation for all words, see `ExpectWrite()`.
+    auto index = std::make_shared<size_t>(0);
+    EXPECT_CALL(mmio_, Read32(base_ + RRAM_CTRL_RD_FIFO_REG_OFFSET))
+        .Times(data.size())
+        .WillRepeatedly(
+            [data, index](uint32_t) { return data.at((*index)++); });
+    ExpectWaitForDone(true, error);
+  }
+
+  void ExpectWrite(bool is_info, uint32_t addr,
+                   const std::vector<uint32_t> &data, bool error = false) {
+    ExpectTransferStart(is_info, RRAM_CTRL_CONTROL_OP_VALUE_WRITE, addr,
+                        data.size());
+    // Use a single expectation for all words.
+    // One expectation per word makes the failure output of long transfers
+    // unusable, because gMock lists every expectation for each mismatch.
+    auto index = std::make_shared<size_t>(0);
+    EXPECT_CALL(mmio_, Write32(base_ + RRAM_CTRL_WR_FIFO_REG_OFFSET, _))
+        .Times(data.size())
+        .WillRepeatedly([data, index](uint32_t, uint32_t val) {
+          EXPECT_EQ(val, data.at(*index)) << "at word " << *index;
+          ++*index;
+        });
+    ExpectWaitForDone(true, error);
+  }
+
+  static std::vector<uint32_t> CountingWords(size_t count) {
+    std::vector<uint32_t> words(count);
+    std::iota(words.begin(), words.end(), 0x100);
+    return words;
+  }
+};
+
+TEST_F(TransferTest, ReadDataOk) {
+  ExpectRead(/*is_info=*/false, 0x01234560, words_);
+  std::vector<uint32_t> words_out(words_.size());
+  EXPECT_EQ(rram_ctrl_data_read(0x01234560, words_.size(), words_out.data()),
+            kErrorOk);
+  EXPECT_EQ(words_out, words_);
+}
+
+TEST_F(TransferTest, ReadDataPollsUntilDone) {
+  ExpectTransferStart(/*is_info=*/false, RRAM_CTRL_CONTROL_OP_VALUE_READ, 0x40,
+                      1);
+  EXPECT_ABS_READ32(base_ + RRAM_CTRL_RD_FIFO_REG_OFFSET, words_[0]);
+  ExpectWaitForDone(false, false);
+  ExpectWaitForDone(false, false);
+  ExpectWaitForDone(true, false);
+  uint32_t word_out = 0;
+  EXPECT_EQ(rram_ctrl_data_read(0x40, 1, &word_out), kErrorOk);
+  EXPECT_EQ(word_out, words_[0]);
+}
+
+TEST_F(TransferTest, ReadInfoOk) {
+  for (const auto *page : RealInfoPages()) {
+    SCOPED_TRACE(InfoPages().at(page));
+    ExpectRead(/*is_info=*/true,
+               page->page_id * RRAM_CTRL_PARAM_BYTES_PER_PAGE + 0x20, words_);
+    std::vector<uint32_t> words_out(words_.size());
+    EXPECT_EQ(rram_ctrl_info_read(page, 0x20, words_.size(), words_out.data()),
+              kErrorOk);
+    EXPECT_EQ(words_out, words_);
+  }
+}
+
+TEST_F(TransferTest, ReadErrors) {
+  std::vector<uint32_t> words_out(words_.size());
+  ExpectRead(/*is_info=*/false, 0x40, words_, /*error=*/true);
+  EXPECT_EQ(rram_ctrl_data_read(0x40, words_.size(), words_out.data()),
+            kErrorRramCtrlDataRead);
+
+  ExpectRead(/*is_info=*/true, 0, words_, /*error=*/true);
+  EXPECT_EQ(rram_ctrl_info_read(&kRramCtrlInfoPageFactoryId, 0, words_.size(),
+                                words_out.data()),
+            kErrorRramCtrlInfoRead);
+}
+
+TEST_F(TransferTest, ReadInfoZerosOnReadErrorNoError) {
+  // The error code register must not be read if there is no error.
+  ExpectRead(/*is_info=*/true, 0, words_);
+  std::vector<uint32_t> words_out(words_.size());
+  EXPECT_EQ(
+      rram_ctrl_info_read_zeros_on_read_error(&kRramCtrlInfoPageFactoryId, 0,
+                                              words_.size(), words_out.data()),
+      kErrorOk);
+  EXPECT_EQ(words_out, words_);
+}
+
+TEST_F(TransferTest, ReadInfoZerosOnReadErrorReadError) {
+  ExpectRead(/*is_info=*/true, 0, words_, /*error=*/true);
+  EXPECT_ABS_READ32(base_ + RRAM_CTRL_ERR_CODE_REG_OFFSET,
+                    {{RRAM_CTRL_ERR_CODE_RD_ERR_BIT, true}});
+  std::vector<uint32_t> words_out(words_.size(), UINT32_MAX);
+  EXPECT_EQ(
+      rram_ctrl_info_read_zeros_on_read_error(&kRramCtrlInfoPageFactoryId, 0,
+                                              words_.size(), words_out.data()),
+      kErrorOk);
+  EXPECT_THAT(words_out, Each(0));
+}
+
+TEST_F(TransferTest, ReadInfoZerosOnReadErrorOtherError) {
+  ExpectRead(/*is_info=*/true, 0, words_, /*error=*/true);
+  EXPECT_ABS_READ32(base_ + RRAM_CTRL_ERR_CODE_REG_OFFSET,
+                    {{RRAM_CTRL_ERR_CODE_MP_ERR_BIT, true}});
+  std::vector<uint32_t> words_out(words_.size());
+  EXPECT_EQ(
+      rram_ctrl_info_read_zeros_on_read_error(&kRramCtrlInfoPageFactoryId, 0,
+                                              words_.size(), words_out.data()),
+      kErrorRramCtrlInfoRead);
+}
+
+TEST_F(TransferTest, WriteDataAligned) {
+  ExpectWrite(/*is_info=*/false, 0x01234560, words_);
+  EXPECT_EQ(rram_ctrl_data_write(0x01234560, words_.size(), words_.data()),
+            kErrorOk);
+}
+
+TEST_F(TransferTest, WriteInfoAligned) {
+  for (const auto *page : RealInfoPages()) {
+    SCOPED_TRACE(InfoPages().at(page));
+    ExpectWrite(/*is_info=*/true,
+                page->page_id * RRAM_CTRL_PARAM_BYTES_PER_PAGE + 0x20, words_);
+    EXPECT_EQ(rram_ctrl_info_write(page, 0x20, words_.size(), words_.data()),
+              kErrorOk);
+  }
+}
+
+TEST_F(TransferTest, WriteNothing) {
+  // No register access is expected.
+  EXPECT_EQ(rram_ctrl_data_write(0x40, 0, words_.data()), kErrorOk);
+}
+
+TEST_F(TransferTest, WriteSplitsLongTransfers) {
+  constexpr size_t kMaxWords = RRAM_CTRL_CONTROL_NUM_MASK + 1;
+  const std::vector<uint32_t> data = CountingWords(kMaxWords + 4);
+  const auto split = data.begin() + kMaxWords;
+  ExpectWrite(/*is_info=*/false, 0x200, {data.begin(), split});
+  ExpectWrite(/*is_info=*/false, 0x200 + kMaxWords * sizeof(uint32_t),
+              {split, data.end()});
+  EXPECT_EQ(rram_ctrl_data_write(0x200, data.size(), data.data()), kErrorOk);
+}
+
+TEST_F(TransferTest, WriteWithinOneGranule) {
+  ExpectRead(/*is_info=*/false, 0x100, old_);
+  ExpectWrite(/*is_info=*/false, 0x100,
+              {old_[0], words_[0], words_[1], old_[3]});
+  EXPECT_EQ(rram_ctrl_data_write(0x104, 2, words_.data()), kErrorOk);
+}
+
+TEST_F(TransferTest, WriteUnalignedStartAndEnd) {
+  // Covers the upper half of the granule at 0x100, the two granules at 0x110
+  // and 0x120, and the first word of the granule at 0x130.
+  const std::vector<uint32_t> data = CountingWords(11);
+  ExpectRead(/*is_info=*/false, 0x100, old_);
+  ExpectWrite(/*is_info=*/false, 0x100, {old_[0], old_[1], data[0], data[1]});
+  ExpectWrite(/*is_info=*/false, 0x110, {data.begin() + 2, data.begin() + 10});
+  ExpectRead(/*is_info=*/false, 0x130, old_);
+  ExpectWrite(/*is_info=*/false, 0x130, {data[10], old_[1], old_[2], old_[3]});
+  EXPECT_EQ(rram_ctrl_data_write(0x108, data.size(), data.data()), kErrorOk);
+}
+
+TEST_F(TransferTest, WriteInfoUnaligned) {
+  const uint32_t addr =
+      kRramCtrlInfoPageOwnerSecret.page_id * RRAM_CTRL_PARAM_BYTES_PER_PAGE;
+  ExpectRead(/*is_info=*/true, addr, old_);
+  ExpectWrite(/*is_info=*/true, addr, {old_[0], old_[1], old_[2], words_[0]});
+  EXPECT_EQ(rram_ctrl_info_write(&kRramCtrlInfoPageOwnerSecret, 0xc, 1,
+                                 words_.data()),
+            kErrorOk);
+}
+
+TEST_F(TransferTest, WriteErrors) {
+  ExpectWrite(/*is_info=*/false, 0x40, words_, /*error=*/true);
+  EXPECT_EQ(rram_ctrl_data_write(0x40, words_.size(), words_.data()),
+            kErrorRramCtrlDataWrite);
+
+  ExpectWrite(/*is_info=*/true, 0, words_, /*error=*/true);
+  EXPECT_EQ(rram_ctrl_info_write(&kRramCtrlInfoPageFactoryId, 0, words_.size(),
+                                 words_.data()),
+            kErrorRramCtrlInfoWrite);
+}
+
+TEST_F(TransferTest, WriteStopsAtFirstError) {
+  constexpr size_t kMaxWords = RRAM_CTRL_CONTROL_NUM_MASK + 1;
+  const std::vector<uint32_t> data = CountingWords(kMaxWords + 4);
+  ExpectWrite(/*is_info=*/false, 0, {data.begin(), data.begin() + kMaxWords},
+              /*error=*/true);
+  EXPECT_EQ(rram_ctrl_data_write(0, data.size(), data.data()),
+            kErrorRramCtrlDataWrite);
+}
+
+TEST_F(TransferTest, WriteUnalignedReadError) {
+  // The granule must not be written back if it could not be read.
+  ExpectRead(/*is_info=*/false, 0x100, old_, /*error=*/true);
+  EXPECT_EQ(rram_ctrl_data_write(0x104, 2, words_.data()),
+            kErrorRramCtrlDataRead);
+
+  ExpectRead(/*is_info=*/true, 0, old_, /*error=*/true);
+  EXPECT_EQ(
+      rram_ctrl_info_write(&kRramCtrlInfoPageFactoryId, 4, 2, words_.data()),
+      kErrorRramCtrlInfoRead);
+}
+
 TEST_F(RramCtrlTest, ExecSet) {
   EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_EXEC_REG_OFFSET, UINT32_MAX);
   rram_ctrl_exec_set(UINT32_MAX);
