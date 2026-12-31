@@ -403,6 +403,34 @@ TEST_F(TransferTest, ReadInfoOk) {
   }
 }
 
+TEST_F(TransferTest, ReadNothing) {
+  // No register access is expected.
+  uint32_t word_out = 0;
+  EXPECT_EQ(rram_ctrl_data_read(0x40, 0, &word_out), kErrorOk);
+}
+
+TEST_F(TransferTest, ReadSplitsLongTransfers) {
+  constexpr size_t kMaxWords = RRAM_CTRL_CONTROL_NUM_MASK + 1;
+  const std::vector<uint32_t> data = CountingWords(kMaxWords + 3);
+  const auto split = data.begin() + kMaxWords;
+  ExpectRead(/*is_info=*/false, 0x204, {data.begin(), split});
+  ExpectRead(/*is_info=*/false, 0x204 + kMaxWords * sizeof(uint32_t),
+             {split, data.end()});
+  std::vector<uint32_t> words_out(data.size());
+  EXPECT_EQ(rram_ctrl_data_read(0x204, words_out.size(), words_out.data()),
+            kErrorOk);
+  EXPECT_EQ(words_out, data);
+}
+
+TEST_F(TransferTest, ReadStopsAtFirstError) {
+  constexpr size_t kMaxWords = RRAM_CTRL_CONTROL_NUM_MASK + 1;
+  const std::vector<uint32_t> data = CountingWords(kMaxWords);
+  ExpectRead(/*is_info=*/false, 0, data, /*error=*/true);
+  std::vector<uint32_t> words_out(kMaxWords + 3);
+  EXPECT_EQ(rram_ctrl_data_read(0, words_out.size(), words_out.data()),
+            kErrorRramCtrlDataRead);
+}
+
 TEST_F(TransferTest, ReadErrors) {
   std::vector<uint32_t> words_out(words_.size());
   ExpectRead(/*is_info=*/false, 0x40, words_, /*error=*/true);

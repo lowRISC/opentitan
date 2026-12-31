@@ -143,7 +143,16 @@ static_assert((kRramWriteGranuleBytes & (kRramWriteGranuleBytes - 1)) == 0,
               "RRAM write granule must be a power of two.");
 
 /**
+ * Maximum number of words in a single RRAM transaction.
+ */
+enum {
+  kRramMaxTransactionWords = RRAM_CTRL_CONTROL_NUM_MASK + 1,
+};
+
+/**
  * Reads data from the given partition.
+ *
+ * Reads are chunked to the maximum transaction word count.
  *
  * @param addr Full byte address to read from.
  * @param is_info Whether to read from the info partition (true) or the data
@@ -156,14 +165,27 @@ static_assert((kRramWriteGranuleBytes & (kRramWriteGranuleBytes - 1)) == 0,
 OT_WARN_UNUSED_RESULT
 static rom_error_t read(uint32_t addr, bool is_info, uint32_t word_count,
                         void *data, rom_error_t error) {
-  transaction_start((transaction_params_t){
-      .addr = addr,
-      .op_type = RRAM_CTRL_CONTROL_OP_VALUE_READ,
-      .is_info = is_info,
-      .word_count = word_count,
-  });
-  fifo_read(word_count, data);
-  return wait_for_done(error);
+  while (word_count > 0) {
+    uint32_t chunk_word_count = word_count < kRramMaxTransactionWords
+                                    ? word_count
+                                    : kRramMaxTransactionWords;
+
+    transaction_start((transaction_params_t){
+        .addr = addr,
+        .op_type = RRAM_CTRL_CONTROL_OP_VALUE_READ,
+        .is_info = is_info,
+        .word_count = chunk_word_count,
+    });
+
+    fifo_read(chunk_word_count, data);
+    RETURN_IF_ERROR(wait_for_done(error));
+
+    addr += chunk_word_count * sizeof(uint32_t);
+    data = (char *)data + chunk_word_count * sizeof(uint32_t);
+    word_count -= chunk_word_count;
+  }
+
+  return kErrorOk;
 }
 
 /**
@@ -187,16 +209,14 @@ OT_WARN_UNUSED_RESULT
 static rom_error_t write_aligned(uint32_t addr, bool is_info,
                                  uint32_t word_count, const void *data,
                                  rom_error_t error) {
-  enum {
-    kMaxWordCount = RRAM_CTRL_CONTROL_NUM_MASK + 1,
-  };
   if (word_count % kRramWriteGranuleWords != 0) {
     return error;
   }
 
   while (word_count > 0) {
-    uint32_t chunk_word_count =
-        word_count < kMaxWordCount ? word_count : kMaxWordCount;
+    uint32_t chunk_word_count = word_count < kRramMaxTransactionWords
+                                    ? word_count
+                                    : kRramMaxTransactionWords;
 
     transaction_start((transaction_params_t){
         .addr = addr,
