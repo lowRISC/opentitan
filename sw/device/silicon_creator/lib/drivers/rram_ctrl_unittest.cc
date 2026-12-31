@@ -527,6 +527,30 @@ TEST_F(TransferTest, WriteUnalignedStartAndEnd) {
   EXPECT_EQ(rram_ctrl_data_write(0x108, data.size(), data.data()), kErrorOk);
 }
 
+TEST_F(TransferTest, WriteAlignedStartUnalignedEnd) {
+  // The granule at 0x100 is fully overwritten and must not be read.
+  const std::vector<uint32_t> data = CountingWords(5);
+  ExpectWrite(/*is_info=*/false, 0x100, {data.begin(), data.begin() + 4});
+  ExpectRead(/*is_info=*/false, 0x110, old_);
+  ExpectWrite(/*is_info=*/false, 0x110, {data[4], old_[1], old_[2], old_[3]});
+  EXPECT_EQ(rram_ctrl_data_write(0x100, data.size(), data.data()), kErrorOk);
+}
+
+TEST_F(TransferTest, WriteAlignedStartWithinOneGranule) {
+  ExpectRead(/*is_info=*/false, 0x100, old_);
+  ExpectWrite(/*is_info=*/false, 0x100,
+              {words_[0], words_[1], old_[2], old_[3]});
+  EXPECT_EQ(rram_ctrl_data_write(0x100, 2, words_.data()), kErrorOk);
+}
+
+TEST_F(TransferTest, WriteUnalignedStartAlignedEnd) {
+  const std::vector<uint32_t> data = CountingWords(5);
+  ExpectRead(/*is_info=*/false, 0x100, old_);
+  ExpectWrite(/*is_info=*/false, 0x100, {old_[0], old_[1], old_[2], data[0]});
+  ExpectWrite(/*is_info=*/false, 0x110, {data.begin() + 1, data.end()});
+  EXPECT_EQ(rram_ctrl_data_write(0x10c, data.size(), data.data()), kErrorOk);
+}
+
 TEST_F(TransferTest, WriteInfoUnaligned) {
   const uint32_t addr =
       kRramCtrlInfoPageOwnerSecret.page_id * RRAM_CTRL_PARAM_BYTES_PER_PAGE;

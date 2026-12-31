@@ -281,29 +281,22 @@ OT_WARN_UNUSED_RESULT
 static rom_error_t write(uint32_t addr, bool is_info, uint32_t word_count,
                          const void *data, rom_error_t write_error,
                          rom_error_t read_error) {
-  if (word_count == 0) {
-    return kErrorOk;
-  }
-
   size_t byte_count = (size_t)word_count * sizeof(uint32_t);
   uint32_t aligned_addr = addr & ~(uint32_t)(kRramWriteGranuleBytes - 1);
   size_t lead = addr - aligned_addr;
 
-  if (lead == 0 && byte_count % kRramWriteGranuleBytes == 0) {
-    // Already granule-aligned on both ends: no RMW needed.
-    return write_aligned(addr, is_info, word_count, data, write_error);
+  // Leading partial granule.
+  if (lead > 0 && byte_count > 0) {
+    size_t first_chunk_len = kRramWriteGranuleBytes - lead;
+    if (first_chunk_len > byte_count) {
+      first_chunk_len = byte_count;
+    }
+    RETURN_IF_ERROR(granule_rmw(aligned_addr, is_info, lead, data,
+                                first_chunk_len, write_error, read_error));
+    data = (const char *)data + first_chunk_len;
+    byte_count -= first_chunk_len;
+    aligned_addr += kRramWriteGranuleBytes;
   }
-
-  // Leading (possibly partial) granule.
-  size_t first_chunk_len = kRramWriteGranuleBytes - lead;
-  if (first_chunk_len > byte_count) {
-    first_chunk_len = byte_count;
-  }
-  RETURN_IF_ERROR(granule_rmw(aligned_addr, is_info, lead, data,
-                              first_chunk_len, write_error, read_error));
-  data = (const char *)data + first_chunk_len;
-  byte_count -= first_chunk_len;
-  aligned_addr += kRramWriteGranuleBytes;
 
   // Aligned middle portion, written directly with no read.
   size_t middle_words =
