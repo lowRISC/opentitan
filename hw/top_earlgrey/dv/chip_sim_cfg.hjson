@@ -976,6 +976,13 @@
       en_run_modes: ["sw_test_mode_test_rom"]
     }
     {
+      name: chip_sw_rram_ctrl_functest
+      uvm_test_seq: chip_sw_base_vseq
+      sw_images: ["//sw/device/silicon_creator/lib/drivers:rram_ctrl_functest:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+sw_test_timeout_ns=40_000_000"]
+    }
+    {
       name: chip_sw_lc_walkthrough_dev
       uvm_test_seq: chip_sw_lc_walkthrough_vseq
       sw_images: ["//sw/device/tests/sim_dv:lc_walkthrough_test:1:new_rules"]
@@ -2281,6 +2288,7 @@
               "chip_sw_kmac_mode_kmac_jitter_en",
               "chip_sw_sleep_pin_mio_dio_val",
               "chip_sw_power_virus",
+              "chip_sw_rram_ctrl_functest",
               // TODO: uncomment when these run with Xcelium.
               // "chip_sw_lc_walkthrough_dev",
               // "chip_sw_lc_walkthrough_prod",
@@ -2320,6 +2328,7 @@
       name: xcelium_nightly
       tests: [
               "chip_padctrl_attributes",
+              "chip_sw_rram_ctrl_functest",
              ]
     }
   ]
