@@ -940,62 +940,41 @@ otcrypto_status_t ecc_nist_ecdh_async_finalize(
                     keyblob_num_words(shared_secret->config));
 
   size_t coord_words = spec->coord_words;
-  uint32_t x_share0[kNistCurveMaxCoordWords];
-  uint32_t x_share1[kNistCurveMaxCoordWords];
-  uint32_t y_share0[kNistCurveMaxCoordWords];
-  uint32_t y_share1[kNistCurveMaxCoordWords];
+  size_t shared_secret_words = spec->shared_secret_words;
+  uint32_t share0[kNistCurveMaxSharedSecretWords];
+  uint32_t share1[kNistCurveMaxSharedSecretWords];
   uint32_t ss_checksum = 0;
-  hardened_memshred(x_share0, coord_words);
-  hardened_memshred(x_share1, coord_words);
-  hardened_memshred(y_share0, coord_words);
-  hardened_memshred(y_share1, coord_words);
+  hardened_memshred(share0, shared_secret_words);
+  hardened_memshred(share1, shared_secret_words);
 
-  // Finalize OTBN execution, read back the two shares of (x, y), update the
+  // Finalize OTBN execution, read back the two shares of (x || y), update the
   // CMVP indicator if a sideloaded key was used, and verify share0's checksum.
   nist_curve_desc_t desc = get_curve_desc(curve);
   hardened_bool_t is_sideloaded = kHardenedBoolTrue;
-  HARDENED_TRY_WIPE_DMEM(
-      nist_curve_ecdh_finalize(&desc, x_share0, x_share1, y_share0, y_share1,
-                               &ss_checksum, &is_sideloaded));
+  HARDENED_TRY_WIPE_DMEM(nist_curve_ecdh_finalize(
+      &desc, share0, share1, share0 + coord_words, share1 + coord_words,
+      &ss_checksum, &is_sideloaded));
   should_wipe = kHardenedBoolFalse;
   if (launder32(is_sideloaded) != kHardenedBoolFalse) {
     OTCRYPTO_CMVP_OVERRIDE_NOT_APPROVED();
   }
-  HARDENED_CHECK_EQ(nist_curve_ecdh_shared_key_checksum_check(
-                        x_share0, y_share0, ss_checksum, spec->coord_bytes),
-                    kHardenedBoolTrue);
-
-  // Assemble share0 as (x_share0 || y_share0), verify the copy, and shred
-  // temporary coordinate buffers.
-  uint32_t share0[kNistCurveMaxSharedSecretWords];
-  uint32_t share1[kNistCurveMaxSharedSecretWords];
-  HARDENED_TRY(hardened_memcpy(share0, x_share0, coord_words));
-  HARDENED_TRY(hardened_memcpy(share0 + coord_words, y_share0, coord_words));
   HARDENED_CHECK_EQ(
-      hardened_memeq(share0, (const uint32_t *)launderw((uintptr_t)x_share0),
-                     coord_words),
+      nist_curve_ecdh_shared_key_checksum_check(share0, share0 + coord_words,
+                                                ss_checksum, spec->coord_bytes),
       kHardenedBoolTrue);
-  hardened_memshred(x_share0, coord_words);
-  hardened_memshred(y_share0, coord_words);
 
-  // Assemble share1 as (x_share1 || y_share1), verify the copy, and shred
-  // temporary coordinate buffers.
-  HARDENED_TRY(hardened_memcpy(share1, x_share1, coord_words));
-  HARDENED_TRY(hardened_memcpy(share1 + coord_words, y_share1, coord_words));
-  HARDENED_CHECK_EQ(
-      hardened_memeq(share1, (const uint32_t *)launderw((uintptr_t)x_share1),
-                     coord_words),
-      kHardenedBoolTrue);
-  hardened_memshred(x_share1, coord_words);
-  hardened_memshred(y_share1, coord_words);
-
-  // Pack the shares into the output blinded keyblob, shred temporary share0,
-  // and compute the blinded key integrity checksum.
-  HARDENED_CHECK_LE(keyblob_share_num_words(shared_secret->config),
-                    spec->shared_secret_words);
+  // Pack the shares into the output blinded keyblob, verify the copy, shred
+  // temporary share0, and compute the blinded key integrity checksum.
+  size_t share_words = keyblob_share_num_words(shared_secret->config);
+  HARDENED_CHECK_LE(share_words, shared_secret_words);
   HARDENED_TRY(keyblob_from_shares(share0, share1, shared_secret->config,
                                    shared_secret->keyblob));
-  hardened_memshred(share0, spec->shared_secret_words);
+  HARDENED_CHECK_EQ(hardened_memeq(share0, shared_secret->keyblob, share_words),
+                    kHardenedBoolTrue);
+  HARDENED_CHECK_EQ(
+      hardened_memeq(share1, shared_secret->keyblob + share_words, share_words),
+      kHardenedBoolTrue);
+  hardened_memshred(share0, shared_secret_words);
 
   shared_secret->checksum = otcrypto_integrity_blinded_checksum(shared_secret);
   return otcrypto_eval_exit(OTCRYPTO_OK);

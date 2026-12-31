@@ -32,19 +32,20 @@ enum {
 OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t nist_curve_init_otbn(
     const nist_curve_desc_t *desc, uint32_t mode) {
   HARDENED_TRY(otbn_load_app(desc->app));
-  return otbn_dmem_write(kNistCurveModeWords, &mode, desc->syms.mode);
+  return otbn_dmem_write(kNistCurveModeWords, &mode, desc->params->syms.mode);
 }
 
 OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t nist_curve_write_point(
     const nist_curve_desc_t *desc, const uint32_t *pt_x, const uint32_t *pt_y) {
   const nist_curve_params_t *p = desc->params;
-  HARDENED_TRY(otbn_dmem_write(p->coord_words, pt_x, desc->syms.x));
-  HARDENED_TRY(otbn_dmem_write(p->coord_words, pt_y, desc->syms.y));
+  HARDENED_TRY(otbn_dmem_write(p->coord_words, pt_x, desc->params->syms.x));
+  HARDENED_TRY(otbn_dmem_write(p->coord_words, pt_y, desc->params->syms.y));
   if (p->coord_padding_words > 0) {
     size_t coord_bytes = p->coord_words * sizeof(uint32_t);
-    HARDENED_TRY(
-        otbn_dmem_set(p->coord_padding_words, 0, desc->syms.x + coord_bytes));
-    return otbn_dmem_set(p->coord_padding_words, 0, desc->syms.y + coord_bytes);
+    HARDENED_TRY(otbn_dmem_set(p->coord_padding_words, 0,
+                               desc->params->syms.x + coord_bytes));
+    return otbn_dmem_set(p->coord_padding_words, 0,
+                         desc->params->syms.y + coord_bytes);
   }
   return OTCRYPTO_OK;
 }
@@ -52,15 +53,15 @@ OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t nist_curve_write_point(
 OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t nist_curve_read_point(
     const nist_curve_desc_t *desc, uint32_t *pt_x, uint32_t *pt_y) {
   const nist_curve_params_t *p = desc->params;
-  HARDENED_TRY(otbn_dmem_read(p->coord_words, desc->syms.x, pt_x));
-  return otbn_dmem_read(p->coord_words, desc->syms.y, pt_y);
+  HARDENED_TRY(otbn_dmem_read(p->coord_words, desc->params->syms.x, pt_x));
+  return otbn_dmem_read(p->coord_words, desc->params->syms.y, pt_y);
 }
 
 OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t
 nist_curve_write_attestation_seed(
     const nist_curve_desc_t *desc,
     const otcrypto_const_word32_buf_t *attestation_seed) {
-  otbn_addr_t seed_addr = desc->syms.attestation_additional_seed;
+  otbn_addr_t seed_addr = desc->params->syms.attestation_additional_seed;
   if (attestation_seed == NULL) {
     return otbn_dmem_set(kOtbnAttestationSeedBufferWords, 0, seed_addr);
   }
@@ -80,7 +81,7 @@ nist_curve_write_attestation_seed(
 OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t nist_curve_check_otbn_status(
     const nist_curve_desc_t *desc) {
   uint32_t ok;
-  HARDENED_TRY(otbn_dmem_read(1, desc->syms.ok, &ok));
+  HARDENED_TRY(otbn_dmem_read(1, desc->params->syms.ok, &ok));
   if (launder32(ok) != kHardenedBoolTrue) {
     HARDENED_TRY(otbn_dmem_sec_wipe());
     return OTCRYPTO_BAD_ARGS;
@@ -135,7 +136,8 @@ OT_NOINLINE OT_WARN_UNUSED_RESULT static status_t nist_curve_set_message_digest(
     digest_little_endian[i] = __builtin_bswap32(digest[scalar_words - 1 - i]);
   }
   HARDENED_CHECK_EQ(i, scalar_words);
-  return nist_curve_scalar_write(desc, digest_little_endian, desc->syms.msg);
+  return nist_curve_scalar_write(desc, digest_little_endian,
+                                 desc->params->syms.msg);
 }
 
 uint32_t nist_curve_masked_scalar_checksum(const uint32_t *share0,
@@ -185,14 +187,15 @@ hardened_bool_t nist_curve_ecdh_shared_key_checksum_check(
 }
 
 status_t nist_curve_keygen_start(const nist_curve_desc_t *desc) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_keygen));
+  HARDENED_TRY(nist_curve_init_otbn(desc, desc->params->syms.mode_keygen));
   return otbn_execute();
 }
 
 status_t nist_curve_sideload_keygen_start(
     const nist_curve_desc_t *desc,
     const otcrypto_const_word32_buf_t *attestation_seed) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_sideload_keygen));
+  HARDENED_TRY(
+      nist_curve_init_otbn(desc, desc->params->syms.mode_sideload_keygen));
   if (desc->params->has_attestation_seed) {
     HARDENED_TRY(nist_curve_write_attestation_seed(desc, attestation_seed));
   }
@@ -208,8 +211,8 @@ status_t nist_curve_keygen_finalize(const nist_curve_desc_t *desc,
   HARDENED_CHECK_EQ(otbn_instruction_count_get(), p->ins_cnt_keygen);
 
   size_t share_words = p->masked_scalar_share_words;
-  HARDENED_TRY(otbn_dmem_read(share_words, desc->syms.d0_io, share0));
-  HARDENED_TRY(otbn_dmem_read(share_words, desc->syms.d1_io, share1));
+  HARDENED_TRY(otbn_dmem_read(share_words, desc->params->syms.d0_io, share0));
+  HARDENED_TRY(otbn_dmem_read(share_words, desc->params->syms.d1_io, share1));
   *checksum =
       nist_curve_masked_scalar_checksum(share0, share_words * sizeof(uint32_t));
 
@@ -233,11 +236,11 @@ status_t nist_curve_ecdsa_sign_start(const nist_curve_desc_t *desc,
                                      const uint32_t *priv_share0,
                                      const uint32_t *priv_share1,
                                      uint32_t priv_checksum) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_sign));
+  HARDENED_TRY(nist_curve_init_otbn(desc, desc->params->syms.mode_sign));
   HARDENED_TRY(nist_curve_set_message_digest(desc, digest));
-  HARDENED_TRY(nist_curve_masked_scalar_write(desc, priv_share0, priv_share1,
-                                              priv_checksum, desc->syms.d0_io,
-                                              desc->syms.d1_io));
+  HARDENED_TRY(nist_curve_masked_scalar_write(
+      desc, priv_share0, priv_share1, priv_checksum, desc->params->syms.d0_io,
+      desc->params->syms.d1_io));
   return otbn_execute();
 }
 
@@ -246,21 +249,23 @@ status_t nist_curve_ecdsa_sign_config_k_start(
     const uint32_t *priv_share0, const uint32_t *priv_share1,
     uint32_t priv_checksum, const uint32_t *k_share0, const uint32_t *k_share1,
     uint32_t k_checksum) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_sign_config_k));
+  HARDENED_TRY(
+      nist_curve_init_otbn(desc, desc->params->syms.mode_sign_config_k));
   HARDENED_TRY(nist_curve_set_message_digest(desc, digest));
-  HARDENED_TRY(nist_curve_masked_scalar_write(desc, priv_share0, priv_share1,
-                                              priv_checksum, desc->syms.d0_io,
-                                              desc->syms.d1_io));
-  HARDENED_TRY(nist_curve_masked_scalar_write(desc, k_share0, k_share1,
-                                              k_checksum, desc->syms.k0_io,
-                                              desc->syms.k1_io));
+  HARDENED_TRY(nist_curve_masked_scalar_write(
+      desc, priv_share0, priv_share1, priv_checksum, desc->params->syms.d0_io,
+      desc->params->syms.d1_io));
+  HARDENED_TRY(nist_curve_masked_scalar_write(
+      desc, k_share0, k_share1, k_checksum, desc->params->syms.k0_io,
+      desc->params->syms.k1_io));
   return otbn_execute();
 }
 
 status_t nist_curve_ecdsa_sideload_sign_start(
     const nist_curve_desc_t *desc, const uint32_t *digest,
     const otcrypto_const_word32_buf_t *attestation_seed) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_sideload_sign));
+  HARDENED_TRY(
+      nist_curve_init_otbn(desc, desc->params->syms.mode_sideload_sign));
   if (desc->params->has_attestation_seed) {
     HARDENED_TRY(nist_curve_write_attestation_seed(desc, attestation_seed));
   }
@@ -282,18 +287,18 @@ status_t nist_curve_ecdsa_sign_finalize(const nist_curve_desc_t *desc,
     HARDENED_CHECK_EQ(ins_cnt, p->ins_cnt_ecdsa_sign);
   }
 
-  HARDENED_TRY(otbn_dmem_read(p->scalar_words, desc->syms.r, sig_r));
-  HARDENED_TRY(otbn_dmem_read(p->scalar_words, desc->syms.s, sig_s));
+  HARDENED_TRY(otbn_dmem_read(p->scalar_words, desc->params->syms.r, sig_r));
+  HARDENED_TRY(otbn_dmem_read(p->scalar_words, desc->params->syms.s, sig_s));
   return otbn_dmem_sec_wipe();
 }
 
 status_t nist_curve_ecdsa_verify_start(
     const nist_curve_desc_t *desc, const uint32_t *sig_r, const uint32_t *sig_s,
     const uint32_t *digest, const uint32_t *pub_x, const uint32_t *pub_y) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_verify));
+  HARDENED_TRY(nist_curve_init_otbn(desc, desc->params->syms.mode_verify));
   HARDENED_TRY(nist_curve_set_message_digest(desc, digest));
-  HARDENED_TRY(nist_curve_scalar_write(desc, sig_r, desc->syms.r));
-  HARDENED_TRY(nist_curve_scalar_write(desc, sig_s, desc->syms.s));
+  HARDENED_TRY(nist_curve_scalar_write(desc, sig_r, desc->params->syms.r));
+  HARDENED_TRY(nist_curve_scalar_write(desc, sig_s, desc->params->syms.s));
   HARDENED_TRY(nist_curve_write_point(desc, pub_x, pub_y));
   return otbn_execute();
 }
@@ -307,7 +312,7 @@ status_t nist_curve_ecdsa_verify_finalize(const nist_curve_desc_t *desc,
 
   size_t scalar_words = desc->params->scalar_words;
   uint32_t x_r[kNistCurveMaxScalarWords];
-  HARDENED_TRY(otbn_dmem_read(scalar_words, desc->syms.x_r, x_r));
+  HARDENED_TRY(otbn_dmem_read(scalar_words, desc->params->syms.x_r, x_r));
 
   *result = (hardened_bool_t)0;
   *result |= hardened_memeq(x_r, sig_r, scalar_words);
@@ -319,10 +324,10 @@ status_t nist_curve_ecdh_start(const nist_curve_desc_t *desc,
                                const uint32_t *priv_share1,
                                uint32_t priv_checksum, const uint32_t *pub_x,
                                const uint32_t *pub_y) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_ecdh));
-  HARDENED_TRY(nist_curve_masked_scalar_write(desc, priv_share0, priv_share1,
-                                              priv_checksum, desc->syms.d0_io,
-                                              desc->syms.d1_io));
+  HARDENED_TRY(nist_curve_init_otbn(desc, desc->params->syms.mode_ecdh));
+  HARDENED_TRY(nist_curve_masked_scalar_write(
+      desc, priv_share0, priv_share1, priv_checksum, desc->params->syms.d0_io,
+      desc->params->syms.d1_io));
   HARDENED_TRY(nist_curve_write_point(desc, pub_x, pub_y));
   return otbn_execute();
 }
@@ -351,10 +356,14 @@ status_t nist_curve_ecdh_finalize(const nist_curve_desc_t *desc,
   }
 
   size_t coord_words = p->coord_words;
-  HARDENED_TRY(otbn_dmem_read(coord_words, desc->syms.ecdh_x0, x_share0));
-  HARDENED_TRY(otbn_dmem_read(coord_words, desc->syms.ecdh_x1, x_share1));
-  HARDENED_TRY(otbn_dmem_read(coord_words, desc->syms.ecdh_y0, y_share0));
-  HARDENED_TRY(otbn_dmem_read(coord_words, desc->syms.ecdh_y1, y_share1));
+  HARDENED_TRY(
+      otbn_dmem_read(coord_words, desc->params->syms.ecdh_x0, x_share0));
+  HARDENED_TRY(
+      otbn_dmem_read(coord_words, desc->params->syms.ecdh_x1, x_share1));
+  HARDENED_TRY(
+      otbn_dmem_read(coord_words, desc->params->syms.ecdh_y0, y_share0));
+  HARDENED_TRY(
+      otbn_dmem_read(coord_words, desc->params->syms.ecdh_y1, y_share1));
 
   *checksum = nist_curve_ecdh_shared_key_checksum(
       x_share0, y_share0, coord_words * sizeof(uint32_t));
@@ -364,7 +373,8 @@ status_t nist_curve_ecdh_finalize(const nist_curve_desc_t *desc,
 status_t nist_curve_sideload_ecdh_start(const nist_curve_desc_t *desc,
                                         const uint32_t *pub_x,
                                         const uint32_t *pub_y) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_sideload_ecdh));
+  HARDENED_TRY(
+      nist_curve_init_otbn(desc, desc->params->syms.mode_sideload_ecdh));
   HARDENED_TRY(nist_curve_write_point(desc, pub_x, pub_y));
   if (desc->params->has_attestation_seed) {
     HARDENED_TRY(nist_curve_write_attestation_seed(desc, NULL));
@@ -377,7 +387,8 @@ status_t nist_curve_point_on_curve_check(const nist_curve_desc_t *desc,
                                          const uint32_t *pt_y,
                                          hardened_bool_t *result) {
   const nist_curve_params_t *p = desc->params;
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_pointoncrv_check));
+  HARDENED_TRY(
+      nist_curve_init_otbn(desc, desc->params->syms.mode_pointoncrv_check));
   HARDENED_TRY(nist_curve_write_point(desc, pt_x, pt_y));
   HARDENED_TRY(otbn_execute_sync());
 
@@ -397,7 +408,7 @@ status_t nist_curve_point_on_curve_check(const nist_curve_desc_t *desc,
     HARDENED_CHECK_EQ(ins_cnt, p->ins_cnt_point_on_curve_invld2);
   }
 
-  HARDENED_TRY(otbn_dmem_read(1, desc->syms.ok, result));
+  HARDENED_TRY(otbn_dmem_read(1, desc->params->syms.ok, result));
   return otbn_dmem_sec_wipe();
 }
 
@@ -406,10 +417,11 @@ status_t nist_curve_base_point_mult(const nist_curve_desc_t *desc,
                                     const uint32_t *priv_share1,
                                     uint32_t priv_checksum, uint32_t *pub_x,
                                     uint32_t *pub_y) {
-  HARDENED_TRY(nist_curve_init_otbn(desc, desc->syms.mode_base_point_mult));
-  HARDENED_TRY(nist_curve_masked_scalar_write(desc, priv_share0, priv_share1,
-                                              priv_checksum, desc->syms.d0_io,
-                                              desc->syms.d1_io));
+  HARDENED_TRY(
+      nist_curve_init_otbn(desc, desc->params->syms.mode_base_point_mult));
+  HARDENED_TRY(nist_curve_masked_scalar_write(
+      desc, priv_share0, priv_share1, priv_checksum, desc->params->syms.d0_io,
+      desc->params->syms.d1_io));
   HARDENED_TRY(otbn_execute_sync());
   HARDENED_CHECK_EQ(otbn_instruction_count_get(),
                     desc->params->ins_cnt_base_point_mult);
@@ -425,16 +437,18 @@ status_t nist_curve_arith_share_private_key(const nist_curve_desc_t *desc,
                                             uint32_t *arith_share0,
                                             uint32_t *arith_share1) {
   const nist_curve_params_t *p = desc->params;
-  HARDENED_TRY(
-      nist_curve_init_otbn(desc, desc->syms.mode_arith_share_secret_key));
-  HARDENED_TRY(nist_curve_masked_scalar_write(desc, bool_share0, bool_share1,
-                                              bool_checksum, desc->syms.d0_io,
-                                              desc->syms.d1_io));
+  HARDENED_TRY(nist_curve_init_otbn(
+      desc, desc->params->syms.mode_arith_share_secret_key));
+  HARDENED_TRY(nist_curve_masked_scalar_write(
+      desc, bool_share0, bool_share1, bool_checksum, desc->params->syms.d0_io,
+      desc->params->syms.d1_io));
   HARDENED_TRY(otbn_execute_sync());
   HARDENED_CHECK_EQ(otbn_instruction_count_get(), p->ins_cnt_arith_share);
 
   size_t share_words = p->masked_scalar_share_words;
-  HARDENED_TRY(otbn_dmem_read(share_words, desc->syms.d0_io, arith_share0));
-  HARDENED_TRY(otbn_dmem_read(share_words, desc->syms.d1_io, arith_share1));
+  HARDENED_TRY(
+      otbn_dmem_read(share_words, desc->params->syms.d0_io, arith_share0));
+  HARDENED_TRY(
+      otbn_dmem_read(share_words, desc->params->syms.d1_io, arith_share1));
   return otbn_dmem_sec_wipe();
 }
