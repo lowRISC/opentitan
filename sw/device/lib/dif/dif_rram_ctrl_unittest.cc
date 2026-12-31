@@ -702,6 +702,122 @@ TEST_F(RramCtrlTest, LockInfoRegion) {
       kDifLocked);
 }
 
+TEST_F(RramCtrlTest, Fifos) {
+  EXPECT_READ32(RRAM_CTRL_FIFO_LVL_REG_OFFSET, 0x0f0f);
+  EXPECT_WRITE32(RRAM_CTRL_FIFO_LVL_REG_OFFSET, 0x0f1f);
+  EXPECT_DIF_OK(dif_rram_ctrl_set_wr_fifo_watermark(&dif_rram_ctrl_, 0x1f));
+  EXPECT_READ32(RRAM_CTRL_FIFO_LVL_REG_OFFSET, 0x0f0f);
+  EXPECT_WRITE32(RRAM_CTRL_FIFO_LVL_REG_OFFSET, 0x1f0f);
+  EXPECT_DIF_OK(dif_rram_ctrl_set_read_fifo_watermark(&dif_rram_ctrl_, 0x1f));
+  EXPECT_DIF_BADARG(dif_rram_ctrl_set_wr_fifo_watermark(&dif_rram_ctrl_, 0x20));
+  EXPECT_DIF_BADARG(
+      dif_rram_ctrl_set_read_fifo_watermark(&dif_rram_ctrl_, 0x20));
+
+  uint32_t write_level, read_level;
+  EXPECT_READ32(RRAM_CTRL_FIFO_LVL_REG_OFFSET,
+                {
+                    {RRAM_CTRL_FIFO_LVL_WR_OFFSET, 9},
+                    {RRAM_CTRL_FIFO_LVL_RD_OFFSET, 13},
+                });
+  EXPECT_DIF_OK(dif_rram_ctrl_get_fifo_watermarks(&dif_rram_ctrl_, &write_level,
+                                                  &read_level));
+  EXPECT_EQ(write_level, 9);
+  EXPECT_EQ(read_level, 13);
+  // Both outputs are optional
+  EXPECT_READ32(RRAM_CTRL_FIFO_LVL_REG_OFFSET, 0);
+  EXPECT_DIF_OK(
+      dif_rram_ctrl_get_fifo_watermarks(&dif_rram_ctrl_, nullptr, nullptr));
+
+  EXPECT_WRITE32(RRAM_CTRL_FIFO_CLR_REG_OFFSET,
+                 {{RRAM_CTRL_FIFO_CLR_WR_BIT, 1}});
+  EXPECT_DIF_OK(dif_rram_ctrl_clear_wr_fifo(&dif_rram_ctrl_));
+  EXPECT_WRITE32(RRAM_CTRL_FIFO_CLR_REG_OFFSET,
+                 {{RRAM_CTRL_FIFO_CLR_RD_BIT, 1}});
+  EXPECT_DIF_OK(dif_rram_ctrl_clear_rd_fifo(&dif_rram_ctrl_));
+}
+
+TEST_F(RramCtrlTest, StatusBits) {
+  // Set one bit at a time to check that each bit maps to the right field.
+  for (uint32_t bit = 0; bit < 32; ++bit) {
+    SCOPED_TRACE(bit);
+    const uint32_t reg = 1u << bit;
+
+    dif_rram_ctrl_status_t status;
+    EXPECT_READ32(RRAM_CTRL_STATUS_REG_OFFSET, reg);
+    EXPECT_DIF_OK(dif_rram_ctrl_get_status(&dif_rram_ctrl_, &status));
+    EXPECT_EQ(status.read_fifo_full, bit == RRAM_CTRL_STATUS_RD_FULL_BIT);
+    EXPECT_EQ(status.read_fifo_empty, bit == RRAM_CTRL_STATUS_RD_EMPTY_BIT);
+    EXPECT_EQ(status.write_fifo_full, bit == RRAM_CTRL_STATUS_WR_FULL_BIT);
+    EXPECT_EQ(status.write_fifo_empty, bit == RRAM_CTRL_STATUS_WR_EMPTY_BIT);
+    EXPECT_EQ(status.controller_init_done,
+              bit == RRAM_CTRL_STATUS_INIT_DONE_BIT);
+    EXPECT_EQ(status.controller_keys_valid,
+              bit == RRAM_CTRL_STATUS_KEYS_VALID_BIT);
+
+    dif_rram_ctrl_error_t error;
+    EXPECT_READ32(RRAM_CTRL_ERR_CODE_REG_OFFSET, reg);
+    EXPECT_READ32(RRAM_CTRL_ERR_ADDR_REG_OFFSET, 0x1effe0);
+    EXPECT_DIF_OK(dif_rram_ctrl_get_error_codes(&dif_rram_ctrl_, &error));
+    EXPECT_EQ(error.address, 0x1effe0);
+    EXPECT_EQ(error.codes.operation_error,
+              bit == RRAM_CTRL_ERR_CODE_OP_ERR_BIT);
+    EXPECT_EQ(error.codes.memory_protection_error,
+              bit == RRAM_CTRL_ERR_CODE_MP_ERR_BIT);
+    EXPECT_EQ(error.codes.read_error, bit == RRAM_CTRL_ERR_CODE_RD_ERR_BIT);
+    EXPECT_EQ(error.codes.write_error, bit == RRAM_CTRL_ERR_CODE_WR_ERR_BIT);
+
+    dif_rram_ctrl_faults_t faults;
+    EXPECT_READ32(RRAM_CTRL_FAULT_STATUS_REG_OFFSET, reg);
+    EXPECT_DIF_OK(dif_rram_ctrl_get_faults(&dif_rram_ctrl_, &faults));
+    EXPECT_EQ(faults.lcmgr_operation_error,
+              bit == RRAM_CTRL_FAULT_STATUS_LCMGR_OP_ERR_BIT);
+    EXPECT_EQ(faults.lcmgr_memory_protection_error,
+              bit == RRAM_CTRL_FAULT_STATUS_LCMGR_MP_ERR_BIT);
+    EXPECT_EQ(faults.lcmgr_read_error,
+              bit == RRAM_CTRL_FAULT_STATUS_LCMGR_RD_ERR_BIT);
+    EXPECT_EQ(faults.lcmgr_write_error,
+              bit == RRAM_CTRL_FAULT_STATUS_LCMGR_WR_ERR_BIT);
+    EXPECT_EQ(faults.otp_operation_error,
+              bit == RRAM_CTRL_FAULT_STATUS_OTP_OP_ERR_BIT);
+    EXPECT_EQ(faults.otp_memory_protection_error,
+              bit == RRAM_CTRL_FAULT_STATUS_OTP_MP_ERR_BIT);
+    EXPECT_EQ(faults.otp_read_error,
+              bit == RRAM_CTRL_FAULT_STATUS_OTP_RD_ERR_BIT);
+    EXPECT_EQ(faults.otp_write_error,
+              bit == RRAM_CTRL_FAULT_STATUS_OTP_WR_ERR_BIT);
+
+    dif_rram_ctrl_phy_status_t phy_status;
+    EXPECT_READ32(RRAM_CTRL_PHY_STATUS_REG_OFFSET, reg);
+    EXPECT_DIF_OK(dif_rram_ctrl_get_phy_status(&dif_rram_ctrl_, &phy_status));
+    EXPECT_EQ(phy_status.phy_init_done,
+              bit == RRAM_CTRL_PHY_STATUS_INIT_DONE_BIT);
+    EXPECT_EQ(phy_status.phy_wr_busy, bit == RRAM_CTRL_PHY_STATUS_WR_BUSY_BIT);
+  }
+}
+
+TEST_F(RramCtrlTest, EccErrors) {
+  dif_rram_ctrl_ecc_errors_t errors;
+  EXPECT_READ32(RRAM_CTRL_CORR1_ERR_CNT_REG_OFFSET, 7);
+  EXPECT_READ32(RRAM_CTRL_CORR1_ERR_LOC_REG_OFFSET,
+                {
+                    {RRAM_CTRL_CORR1_ERR_LOC_ADDR_OFFSET, 0x123450},
+                    {RRAM_CTRL_CORR1_ERR_LOC_PART_BIT, 1},
+                });
+  EXPECT_READ32(RRAM_CTRL_CORR2_ERR_CNT_REG_OFFSET, 11);
+  EXPECT_READ32(RRAM_CTRL_CORR2_ERR_LOC_REG_OFFSET,
+                {
+                    {RRAM_CTRL_CORR2_ERR_LOC_ADDR_OFFSET, 0x1fedc0},
+                    {RRAM_CTRL_CORR2_ERR_LOC_PART_BIT, 0},
+                });
+  EXPECT_DIF_OK(dif_rram_ctrl_get_ecc_errors(&dif_rram_ctrl_, &errors));
+  EXPECT_EQ(errors.corr1_error_count, 7);
+  EXPECT_EQ(errors.last_corr1_error_address, 0x123450);
+  EXPECT_EQ(errors.last_corr1_error_partition, kDifRramCtrlPartitionTypeInfo);
+  EXPECT_EQ(errors.corr2_error_count, 11);
+  EXPECT_EQ(errors.last_corr2_error_address, 0x1fedc0);
+  EXPECT_EQ(errors.last_corr2_error_partition, kDifRramCtrlPartitionTypeData);
+}
+
 TEST_F(RramCtrlTest, Scratch) {
   uint32_t scratch;
   EXPECT_WRITE32(RRAM_CTRL_SCRATCH_REG_OFFSET, 0x89abcdefu);
@@ -710,8 +826,6 @@ TEST_F(RramCtrlTest, Scratch) {
   EXPECT_DIF_OK(dif_rram_ctrl_get_scratch(&dif_rram_ctrl_, &scratch));
   EXPECT_EQ(scratch, 0x89abcdefu);
 }
-
-// TODO(#30908): add more tests
 
 }  // namespace
 }  // namespace dif_rram_ctrl_unittest
