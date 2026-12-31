@@ -117,6 +117,123 @@ TEST_F(InfoPagesTest, EmulatedPagesAreDistinctAndInReservedWindows) {
   }
 }
 
+struct InitCase {
+  /**
+   * Configuration settings to be read from OTP.
+   */
+  rram_ctrl_cfg_t cfg;
+  /**
+   * Configuration override settings to be read from OTP.
+   */
+  uint32_t override_val;
+  /**
+   * Expected value to be written to the cfg override register.
+   * Zero if no write is expected.
+   */
+  uint32_t override_write_val;
+  /**
+   * Expected value to be written to the default region register.
+   */
+  uint32_t data_write_val;
+};
+
+class InitTest : public RramCtrlTest,
+                 public testing::WithParamInterface<InitCase> {};
+
+uint32_t CfgToOtp(rram_ctrl_cfg_t cfg) {
+  uint32_t val =
+      bitfield_field32_write(0, RRAM_CTRL_OTP_FIELD_SCRAMBLING, cfg.scrambling);
+  return bitfield_field32_write(val, RRAM_CTRL_OTP_FIELD_ECC, cfg.ecc);
+}
+
+TEST_P(InitTest, Initialize) {
+  EXPECT_CALL(
+      otp_,
+      read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_NVM_HW_INFO_CFG_OVERRIDE_OFFSET))
+      .WillOnce(Return(GetParam().override_val));
+  if (GetParam().override_write_val != 0) {
+    EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_HW_INFO_CFG_OVERRIDE_REG_OFFSET,
+                       GetParam().override_write_val);
+  }
+
+  EXPECT_ABS_WRITE32(base_ + RRAM_CTRL_INIT_REG_OFFSET,
+                     {{RRAM_CTRL_INIT_VAL_BIT, true}});
+  // The driver must poll until the controller is initialized.
+  EXPECT_ABS_READ32(base_ + RRAM_CTRL_STATUS_REG_OFFSET,
+                    {{RRAM_CTRL_STATUS_INIT_DONE_BIT, false}});
+  EXPECT_ABS_READ32(base_ + RRAM_CTRL_STATUS_REG_OFFSET,
+                    {{RRAM_CTRL_STATUS_INIT_DONE_BIT, true}});
+
+  EXPECT_CALL(otp_,
+              read32(OTP_CTRL_PARAM_CREATOR_SW_CFG_NVM_DATA_DEFAULT_CFG_OFFSET))
+      .WillOnce(Return(CfgToOtp(GetParam().cfg)));
+  EXPECT_SEC_READ32(base_ + RRAM_CTRL_DEFAULT_REGION_REG_OFFSET,
+                    RRAM_CTRL_DEFAULT_REGION_REG_RESVAL);
+  EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_DEFAULT_REGION_REG_OFFSET,
+                     GetParam().data_write_val);
+
+  rram_ctrl_init();
+}
+
+INSTANTIATE_TEST_SUITE_P(AllCases, InitTest,
+                         testing::Values(
+                             // Scrambling.
+                             InitCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4False},
+                                 .override_val = 0,
+                                 .override_write_val = 0,
+                                 .data_write_val = 0x9699,
+                             },
+                             // ECC.
+                             InitCase{
+                                 .cfg = {.scrambling = kMultiBitBool4False,
+                                         .ecc = kMultiBitBool4True},
+                                 .override_val = 0,
+                                 .override_write_val = 0,
+                                 .data_write_val = 0x6999,
+                             },
+                             // Scrambling and ECC.
+                             InitCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4True},
+                                 .override_val = 0,
+                                 .override_write_val = 0,
+                                 .data_write_val = 0x6699,
+                             },
+                             // Override explicitly set to false.
+                             InitCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4True},
+                                 .override_val = 0x0909,
+                                 .override_write_val = 0,
+                                 .data_write_val = 0x6699,
+                             },
+                             // Override scrambling disable.
+                             InitCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4False},
+                                 .override_val = 0x0006,
+                                 .override_write_val = 0x96,
+                                 .data_write_val = 0x9699,
+                             },
+                             // Override ECC disable.
+                             InitCase{
+                                 .cfg = {.scrambling = kMultiBitBool4False,
+                                         .ecc = kMultiBitBool4True},
+                                 .override_val = 0x0600,
+                                 .override_write_val = 0x69,
+                                 .data_write_val = 0x6999,
+                             },
+                             // Override scrambling and ECC disable.
+                             InitCase{
+                                 .cfg = {.scrambling = kMultiBitBool4True,
+                                         .ecc = kMultiBitBool4True},
+                                 .override_val = 0x0606,
+                                 .override_write_val = 0x66,
+                                 .data_write_val = 0x6699,
+                             }));
+
 TEST_F(RramCtrlTest, Disable) {
   // Only `SW_DIS` may be set to true.
   EXPECT_ABS_WRITE32(base_ + RRAM_CTRL_DIS_REG_OFFSET, 0x99996);
