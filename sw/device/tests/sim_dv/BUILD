@@ -135,6 +135,7 @@ opentitan_test(
     },
     deps = [
         "//sw/device/lib/arch:device",
+        "//sw/device/lib/base:macros",
         "//sw/device/lib/base:mmio",
         "//sw/device/lib/dif:gpio",
         "//sw/device/lib/dif:rv_plic",
