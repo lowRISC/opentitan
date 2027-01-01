@@ -1493,6 +1493,17 @@ task cip_base_vseq::run_mem_partial_access_vseq_sub(int num_times, string ral_na
 
   cfg.ral_models[ral_name].get_mem_ranges(loc_mem_range);
 
+  // Honour the same per-memory exclusion as uvm_mem_walk_seq. A window can be
+  // mapped as RW without storing the data written to it (for example, a FIFO).
+  for (int i = loc_mem_range.size() - 1; i >= 0; i--) begin
+    uvm_mem mem = get_mem_by_addr(local_ral, loc_mem_range[i].start_addr);
+    if (uvm_resource_db#(bit)::get_by_name({"REG::", mem.get_full_name()},
+                                           "NO_MEM_TESTS", 0) != null) begin
+      loc_mem_range.delete(i);
+    end
+  end
+  if (loc_mem_range.size() == 0) return;
+
   void'($value$plusargs("max_accesses_for_partial_mem_access_vseq=%0d", max_accesses));
 
   // Calculate how many accesses to run based on mem size, from 100 up to 100k.
