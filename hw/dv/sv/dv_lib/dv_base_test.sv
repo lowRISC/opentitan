@@ -129,7 +129,7 @@ class dv_base_test #(type CFG_T = dv_base_env_cfg,
 
     super.run_phase(phase);
     void'($value$plusargs("drain_time_ns=%0d", drain_time_ns));
-    phase.phase_done.set_drain_time(this, (drain_time_ns * 1ns));
+    phase.get_objection().set_drain_time(this, (drain_time_ns * 1ns));
     void'($value$plusargs("poll_for_stop=%0b", poll_for_stop));
     void'($value$plusargs("poll_for_stop_interval_ns=%0d", poll_for_stop_interval_ns));
     if (poll_for_stop) dv_utils_pkg::poll_for_stop(.interval_ns(poll_for_stop_interval_ns));
@@ -152,6 +152,20 @@ class dv_base_test #(type CFG_T = dv_base_env_cfg,
 
   // Add message demotes here - hook to use by extended tests
   virtual function void add_message_demotes(dv_report_catcher catcher);
+`ifdef UVM_VERSION_POST_2017
+    // Warnings that only newer UVM versions give for these benches.
+    catcher.add_change_sev("RegModel",
+                           "Field *is not the only field within the entire bus width*",
+                           UVM_INFO, .warning_only(1));
+    catcher.add_change_sev("NO_VISIT_CHECK", "Because UVM_REGEX_NO_DPI is defined*",
+                           UVM_INFO, .warning_only(1));
+    catcher.add_change_sev("SEQPRTZMB",
+                           "The parent process that called start* was terminated without killing*",
+                           UVM_INFO, .warning_only(1));
+    catcher.add_change_sev("UVM/FLD/GET_MIRRORED_VAL/VOL",
+                           "Mirrored value returned for volatile field*",
+                           UVM_INFO, .warning_only(1));
+`endif
   endfunction
 
   virtual task run_seq(string test_seq_s, uvm_phase phase);

@@ -19,7 +19,8 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
   // EDN fifo
   uvm_tlm_analysis_fifo #(push_pull_item#(.DeviceDataWidth(EDN_DATA_WIDTH))) edn_fifos[];
 
-  mem_model#() exp_mem[string];
+  typedef mem_model#(bus_params_pkg::BUS_AW, bus_params_pkg::BUS_DW) mem_model_t;
+  mem_model_t exp_mem[string];
 
   // Holds the information related to expected alerts.
   typedef struct packed {
@@ -119,7 +120,7 @@ class cip_base_scoreboard #(type RAL_T = dv_base_reg_block,
       edn_fifos[i] = new($sformatf("edn_fifos[%0d]", i), this);
     end
     foreach (cfg.m_tl_agent_cfgs[i]) begin
-      exp_mem[i] = mem_model#()::type_id::create({"exp_mem_", i}, this);
+      exp_mem[i] = mem_model_t::type_id::create({"exp_mem_", i}, this);
     end
 
     foreach (cfg.ral_models[ral_name]) begin

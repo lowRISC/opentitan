@@ -187,7 +187,7 @@ class tl_seq_item extends uvm_sequence_item;
 
   // Return the data that is being written by this transaction on the A channel. This is the
   // contents of a_data, but masked by zeroing the bytes where a_mask is false.
-  extern function automatic logic [DataWidth-1:0] get_written_data();
+  extern function logic [DataWidth-1:0] get_written_data();
 
   // Return true if the A channel for this item is a PutFullData message and the a_mask field is not
   // high for all the active byte lanes.
@@ -344,7 +344,7 @@ function bit tl_seq_item::get_error_a_opcode_invalid();
   return !`A_OPCODE_IS_VALID(a_opcode);
 endfunction
 
-function automatic logic [DataWidth-1:0] tl_seq_item::get_written_data();
+function logic [DataWidth-1:0] tl_seq_item::get_written_data();
   logic [DataWidth-1:0] masked_data = 'x;
   `DV_CHECK(is_write(), "get_written_data() may only be called on a write")
   for (int i = 0; i < MaskWidth; i++) begin
