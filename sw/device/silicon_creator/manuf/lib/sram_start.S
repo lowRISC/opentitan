@@ -209,9 +209,13 @@ sram_start:
   // Jump into the C program entry point.
   call test_main
 
-  // Notify the host that we are done by loading a magic value in sp.
+  // Notify the host that we are done by loading a magic value in sp. Keep a0
+  // and a1, the host may read them.
   lw   t3, 0(sp)
   addi sp, sp, OTTF_WORD_SIZE
+  bnez a0, .L_notify_host
+  li   t3, SRAM_MAGIC_SP_EXECUTION_FAILED
+.L_notify_host:
   mv   sp, t3
   ebreak
 

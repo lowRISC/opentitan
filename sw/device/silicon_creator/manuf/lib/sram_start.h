@@ -7,9 +7,11 @@
 
 /* Values used by the start run to inform to the host about the execution.
  * The code will load SP will this value and return to the debugger using
- * ebreak.
+ * ebreak. `SRAM_MAGIC_SP_EXECUTION_FAILED` means that `test_main()` returned
+ * false.
  */
 #define SRAM_MAGIC_SP_EXECUTION_DONE 0xcafebabe
+#define SRAM_MAGIC_SP_EXECUTION_FAILED 0xdeadcafe
 #define SRAM_MAGIC_SP_CRC_ERROR 0xbaddcafe
 #define SRAM_MAGIC_SP_CRC_SKIPPED 0xbeefcafe
 

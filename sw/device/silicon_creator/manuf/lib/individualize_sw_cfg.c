@@ -191,9 +191,20 @@ static status_t manuf_individualize_device_ast_cfg(
                                    /*byte_offset=*/0, nvm_info_page_buf,
                                    NVM_BYTES_PER_PAGE / sizeof(uint32_t)));
 
-  // Write AST configuration data to OTP.
   size_t ast_cfg_offset =
       kNvmInfoFieldAstCalibrationData.byte_offset / sizeof(uint32_t);
+
+  // If all words are ones, an earlier run has already copied and erased the
+  // data, or it was never written.
+  bool erased = true;
+  for (size_t i = 0; i < kNvmInfoAstCalibrationDataSizeIn32BitWords; ++i) {
+    erased &= nvm_info_page_buf[ast_cfg_offset + i] == UINT32_MAX;
+  }
+  if (erased) {
+    return OK_STATUS();
+  }
+
+  // Write AST configuration data to OTP.
   for (size_t i = 0; i < kNvmInfoAstCalibrationDataSizeIn32BitWords; ++i) {
     uint32_t addr =
         OTP_CTRL_PARAM_CREATOR_SW_CFG_AST_CFG_OFFSET + i * sizeof(uint32_t);

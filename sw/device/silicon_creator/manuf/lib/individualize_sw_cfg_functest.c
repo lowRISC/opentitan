@@ -42,6 +42,14 @@ static status_t peripheral_handles_init(void) {
 }
 
 /**
+ * Returns the test value of an AST configuration word. The first word is all
+ * ones, to check that a single such word is not taken for erased data.
+ */
+static uint32_t ast_cfg_test_word(size_t i) {
+  return i == 0 ? UINT32_MAX : i - 1;
+}
+
+/**
  * Initializes flash info page 0 fields required to complete the
  * individualization step, which include:
  *   - making page 0 accessible
@@ -54,7 +62,7 @@ static status_t init_flash_info_page0(bool write_ast_data) {
   // Set dummy AST values for testing.
   uint32_t ast_cfg_data[kNvmInfoAstCalibrationDataSizeIn32BitWords] = {0};
   for (size_t i = 0; i < ARRAYSIZE(ast_cfg_data); ++i) {
-    ast_cfg_data[i] = i;
+    ast_cfg_data[i] = ast_cfg_test_word(i);
   }
   TRY(nvm_testutils_info_page_setup(kNvmInfoFieldAstCalibrationData.page,
                                     kPageReadWrite, kPagePlainCfg));
@@ -81,7 +89,7 @@ static status_t check_otp_ast_cfg(void) {
         &relative_addr));
     TRY(otp_ctrl_testutils_dai_read32(
         &otp_ctrl, kDifOtpCtrlPartitionCreatorSwCfg, relative_addr, &data));
-    TRY_CHECK(data == i);
+    TRY_CHECK(data == ast_cfg_test_word(i));
   }
 
   // Check that the AST configuration data was erased from flash info page 0.
@@ -173,6 +181,8 @@ bool test_main(void) {
   // Provision CREATOR_SW_CFG partition.
   if (!status_ok(manuf_individualize_device_creator_sw_cfg_check(&otp_ctrl))) {
     CHECK_STATUS_OK(init_flash_info_page0(true));
+    CHECK_STATUS_OK(manuf_individualize_device_creator_sw_cfg(&otp_ctrl));
+    // A repeated run finds the AST data erased and must keep the OTP values.
     CHECK_STATUS_OK(manuf_individualize_device_creator_sw_cfg(&otp_ctrl));
     CHECK_STATUS_OK(manuf_individualize_device_field_cfg(
         &otp_ctrl, OTP_CTRL_PARAM_CREATOR_SW_CFG_NVM_DATA_DEFAULT_CFG_OFFSET));

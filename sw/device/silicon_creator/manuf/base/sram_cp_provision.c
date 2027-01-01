@@ -253,8 +253,7 @@ bool test_main(void) {
     CHECK_DIF_OK(dif_gpio_write(&gpio, kGpioPinTestError, true));
   } else {
     CHECK_DIF_OK(dif_gpio_write(&gpio, kGpioPinTestDone, true));
+    base_printf("CP provisioning done.\n");
   }
-
-  base_printf("CP provisioning done.\n");
-  return true;
+  return status_ok(result);
 }

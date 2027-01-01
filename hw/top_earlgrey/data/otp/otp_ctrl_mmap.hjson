@@ -272,10 +272,11 @@
                     desc: '''
                     Whether or not to enable the default boot data in PROD and
                     PROD_END life cycle states. A value of kHardenedBoolTrue
-                    enables, all other values disable. If left disabled,
-                    provisioning flows are required to setup boot data pages
-                    prior to enabling ROM execution. The default personalization
-                    flow in `ft_personalize.c` configures these pages.
+                    enables, all other values disable. The default provisioning
+                    flow requires the default boot data and stops in
+                    `sram_ft_individualize.c` if it is disabled. Any other flow
+                    that leaves it disabled must provide valid boot data before
+                    the first normal boot in PROD or PROD_END.
                     '''
                 }
                 {
