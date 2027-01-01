@@ -250,8 +250,8 @@
           { bits: "1",
             name: "field1",
             desc: "Vendor-specific field.",
-            // May be set right after reset.
-            tags: ["excl:CsrHwResetTest:CsrExclCheck"],
+            // Status bit.
+            tags: ["excl:CsrAllTests:CsrExclCheck"],
           }
         ]
       },
