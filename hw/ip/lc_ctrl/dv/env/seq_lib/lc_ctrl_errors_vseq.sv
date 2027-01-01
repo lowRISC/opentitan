@@ -1185,8 +1185,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
               bad_token,
               token_to_change ? "hashed_token_mux" : "hashed_token_i"
               ), UVM_MEDIUM)
-    // Wait for FSM to reach a terminal state
-    wait(cfg.lc_ctrl_vif.lc_ctrl_fsm_state inside {PostTransSt, InvalidSt, EscalateSt});
+    // Only corrupt one comparison, so that the later ones can't hide a missing check
+    wait(cfg.lc_ctrl_vif.lc_ctrl_fsm_state != inj_state);
 
     // Release RTL
     cfg.lc_ctrl_vif.release_hashed_token(token_to_change);
