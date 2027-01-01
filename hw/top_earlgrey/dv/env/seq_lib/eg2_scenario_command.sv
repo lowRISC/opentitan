@@ -17,6 +17,7 @@ class eg2_scenario_command extends uvm_object;
     Concurrent = 10,
     Interrupt = 11,
     AlertRoute = 12,
+    Sram = 13,
     Sysrst   = 66
   } scenario_e;
 
@@ -70,6 +71,21 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint sram_c {
+    if (id == Sram) {
+      arg[0] dist {0 := 4, 63 := 4, [1:62] :/ 8};
+      arg[1] inside {[1:64]};
+      arg[1] <= 64 - arg[0];
+      arg[3] inside {0, 2};
+      arg[4] inside {[0:2]};
+      if (arg[4] == 0) arg[5] == 0;
+      if (arg[4] == 1) arg[5] inside {0, 2};
+      if (arg[4] == 2) arg[5] < 4;
+      arg[6] == 0;
+      arg[7] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -105,6 +121,7 @@ class eg2_scenario_command extends uvm_object;
       Concurrent: return 11;
       Interrupt: return 22;
       AlertRoute: return 6;
+      Sram: return 128;
       default:  return 0;
     endcase
   endfunction

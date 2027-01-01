@@ -101,6 +101,15 @@ bool scenario_arguments_valid(const scenario_command_t *command) {
       return a[0] < 3 && a[1] == 0 && a[2] == 0 && a[3] == 0 && a[4] == 0 &&
              a[5] == 0 && a[6] == 0 && a[7] == 0;
     }
+    case kScenarioSram: {
+      const uint32_t *a = command->arg;
+      return a[0] < 64 && a[1] > 0 && a[1] <= 64 - a[0] &&
+             (a[3] == 0 || a[3] == 2) &&
+             ((a[4] == 0 && a[5] == 0) ||
+              (a[4] == 1 && (a[5] == 0 || a[5] == 2)) ||
+              (a[4] == 2 && a[5] < 4)) &&
+             a[6] == 0 && a[7] == 0;
+    }
     default:
       return false;
   }

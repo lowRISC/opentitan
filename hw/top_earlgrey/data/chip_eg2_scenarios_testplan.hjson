@@ -213,12 +213,14 @@
     }
     {
       name: chip_sw_eg2_scenario_sram
-      desc: '''Memory boundaries. Exercise accesses across the real memory regions with known data.
+      desc: '''Write a bounded range in main or retention SRAM. Check the addressed
+            lanes and every surrounding word, then clear the scratch area.
             Selected with +eg2_param_scenario=13.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_sram", "chip_sw_eg2_sram_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"

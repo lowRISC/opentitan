@@ -57,6 +57,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                             eg2_scenario_command::Concurrent,
                             eg2_scenario_command::Interrupt,
                             eg2_scenario_command::AlertRoute,
+                            eg2_scenario_command::Sram,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
@@ -66,6 +67,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
       bins fabric[] = {8, 9, 11};
       bins alert_route = {6};
       bins interrupt = {22};
+      bins sram = {128};
       bins handover = {26};
     }
     mode_scenario: cross mode, scenario {
@@ -310,6 +312,22 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     key_change: cross mode, pad, transition_seen;
   endgroup
 
+  covergroup sram_completed_cg with function sample(bit cheriot, int unsigned bank,
+                                                    int unsigned width, int unsigned lane,
+                                                    int unsigned first, int unsigned last);
+    option.per_instance = 1;
+    mode: coverpoint cheriot;
+    memory: coverpoint bank { bins main = {0}; bins retention = {2}; }
+    access: coverpoint width { bins word = {0}; bins half = {1}; bins octet = {2}; }
+    byte_offset: coverpoint lane { bins offsets[] = {[0:3]}; }
+    starts_at_boundary: coverpoint (first == 0);
+    ends_at_boundary: coverpoint (last == 63);
+    lanes: cross mode, memory, access, byte_offset {
+      ignore_bins word_offset = binsof(access.word) && binsof(byte_offset) intersect {[1:3]};
+      ignore_bins odd_half = binsof(access.half) && binsof(byte_offset) intersect {1, 3};
+    }
+  endgroup
+
   // Keep the values, never a handle to an object owned by the producer.
   int unsigned last_sequence;
   cmd_t::scenario_e last_id;
@@ -334,6 +352,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     spi_completed_cg = new();
     i2c_options_cg = new();
     system_validation_cg = new();
+    sram_completed_cg = new();
     completed_cg = new();
     completed_cg.set_inst_name({get_full_name(), ".completed"});
   endfunction
@@ -343,6 +362,10 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
       sample_outcomes(t);
       last_sequence = 0;
       return;
+    end
+    if (t.id == cmd_t::Sram) begin
+      sram_completed_cg.sample(t.cheriot, t.arg[3], t.arg[4], t.arg[5], t.arg[0],
+                               t.arg[0] + t.arg[1] - 1);
     end
     sample_transfers(t);
     if (t.has_observation) begin

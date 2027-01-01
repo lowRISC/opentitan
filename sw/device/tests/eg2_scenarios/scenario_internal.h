@@ -76,4 +76,7 @@ scenario_result_t scenario_interrupt(const scenario_command_t *command);
 /** Check UART alert delivery and clear the expected alert. */
 scenario_result_t scenario_alert_route(const scenario_command_t *command);
 
+/** Check lane writes and surrounding words in SRAM. */
+scenario_result_t scenario_sram(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

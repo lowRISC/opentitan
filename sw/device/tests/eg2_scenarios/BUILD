@@ -53,6 +53,7 @@ cc_library(
             "scenario_boot.c",
             "scenario_debug.c",
             "scenario_interrupt.c",
+            "scenario_memory.c",
             "scenario_memory_system.c",
             "scenario_sysrst.c",
         ] + extra_srcs,

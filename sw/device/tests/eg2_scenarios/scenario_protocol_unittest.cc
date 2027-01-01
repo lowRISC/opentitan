@@ -219,6 +219,30 @@ TEST(ScenarioArguments, InterruptAndAlertSources) {
   }
 }
 
+TEST(ScenarioArguments, SramBoundsAndAlignment) {
+  scenario_command_t command = Command(kScenarioSram);
+  command.arg[0] = 63;
+  command.arg[1] = 1;
+  for (uint32_t width = 0; width <= 3; ++width) {
+    for (uint32_t lane = 0; lane <= 4; ++lane) {
+      command.arg[4] = width;
+      command.arg[5] = lane;
+      EXPECT_EQ(scenario_arguments_valid(&command),
+                width < 3 && lane < 4 && lane % (4u >> width) == 0);
+    }
+  }
+  command.arg[4] = 0;
+  command.arg[5] = 0;
+  for (uint32_t count : {0u, 2u, UINT32_MAX}) {
+    command.arg[1] = count;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+  }
+  command.arg[0] = 0;
+  command.arg[1] = 64;
+  command.arg[3] = 2;
+  EXPECT_TRUE(scenario_arguments_valid(&command));
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);
