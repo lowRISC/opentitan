@@ -19,8 +19,6 @@ class cheriot_mem_sys_scoreboard extends cip_base_scoreboard #(
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    // TODO: remove once alert checking is supported
-    do_alert_check = 0;
   endfunction
 
   function void connect_phase(uvm_phase phase);
@@ -60,7 +58,7 @@ class cheriot_mem_sys_scoreboard extends cip_base_scoreboard #(
     case (csr.get_name())
       // add individual case item for each csr
       "alert_test": begin
-        // do_alert_check is disabled above, so no set_exp_alert() call here yet.
+        // The alert test checks the alerts itself.
       end
       "recov_err_code", "fatal_err_code": begin
         // Only set by shadow register and TL-UL integrity errors, which no sequence checked by
@@ -71,7 +69,7 @@ class cheriot_mem_sys_scoreboard extends cip_base_scoreboard #(
       "intr_enable", "intr_test": begin
         // The interrupt test sequence checks the interrupt pin and INTR_STATE itself.
       end
-      "intr_state", "tbre_regwen", "tbre_status": begin
+      "intr_state", "tbre_regwen", "tbre_status", "tbre_epoch": begin
         // Driven by the revocation engine, which this environment does not model yet.
         do_read_check = 1'b0;
       end
