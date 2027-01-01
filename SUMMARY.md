@@ -343,6 +343,7 @@
   - [CHERIoT Memory Subsystem](./hw/ip/cheriot_mem_sys/README.md)
     - [Theory of Operation](./hw/ip/cheriot_mem_sys/doc/theory_of_operation.md)
     - [Design Verification](./hw/ip/cheriot_mem_sys/dv/README.md)
+      - [FPV plan](./hw/ip/cheriot_mem_sys/doc/fpv/README.md)
     - [Testplan](./hw/ip/cheriot_mem_sys/data/cheriot_mem_sys_testplan.hjson)
     - [Programmer's Guide](./hw/ip/cheriot_mem_sys/doc/programmers_guide.md)
     - [Hardware Interfaces](./hw/ip/cheriot_mem_sys/doc/interfaces.md)
