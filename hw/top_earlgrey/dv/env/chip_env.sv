@@ -22,10 +22,15 @@ class chip_env extends cip_base_env #(
   // A passive environment that monitors the rom_ctrl block
   rom_ctrl_env_pkg::rom_ctrl_env m_rom_ctrl_env;
 
+  eg2_scenario_cov scenario_cov;
+
   `uvm_component_new
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
+    if (cfg.en_cov && cfg.is_active) begin
+      scenario_cov = eg2_scenario_cov::type_id::create("scenario_cov", this);
+    end
     // configure the cpu d tl agent
     // get the vifs from config db
     if (!uvm_config_db#(virtual chip_if)::get(this, "", "chip_vif", cfg.chip_vif)) begin
@@ -148,6 +153,9 @@ class chip_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
+    if (scenario_cov != null) begin
+      virtual_sequencer.scenario_ap.connect(scenario_cov.analysis_export);
+    end
     // Like chip_scoreboard, do not check rom_ctrl's alert for signal integrity errors. When a low
     // power group leaves low power, the alert handler re-initialises its alert channels, and the
     // in-band init looks like one. The alert receivers check signal integrity in hardware.

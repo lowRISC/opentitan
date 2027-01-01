@@ -45,6 +45,7 @@ filesets:
       - chip_env_cfg.sv: {is_include_file: true}
       - chip_env_cov.sv: {is_include_file: true}
       - chip_env.sv: {is_include_file: true}
+      - eg2_scenario_cov.sv: {is_include_file: true}
       - chip_virtual_sequencer.sv: {is_include_file: true}
       - chip_scoreboard.sv: {is_include_file: true}
       - seq_lib/chip_vseq_list.sv: {is_include_file: true}

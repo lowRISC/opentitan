@@ -58,11 +58,11 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       eg2_scenario_command command = eg2_scenario_command::type_id::create("command");
       `DV_CHECK_RANDOMIZE_WITH_FATAL(command, id == local::selected;)
       send_command(i, command);
-      check_reply(i, command);
+      check_reply(i, command, cheriot);
     end
     // STOP: scenario 0, every argument 0.
     send_command(num_commands + 1, stop);
-    check_reply(num_commands + 1, stop);
+    check_reply(num_commands + 1, stop, cheriot);
   endtask
 
   protected task send_command(int unsigned sequence_id, eg2_scenario_command command);
@@ -76,7 +76,9 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
   endtask
 
   // Takes the command's SC_DONE line and checks every field but the digest, which is printed.
-  protected task check_reply(int unsigned sequence_id, eg2_scenario_command command);
+  protected task check_reply(int unsigned sequence_id, eg2_scenario_command command, bit cheriot);
+    uvm_report_server reports = uvm_report_server::get_server();
+    eg2_scenario_result result;
     string line;
     bit [31:0] fields[$];
     time deadline = $time + reply_budget;
@@ -103,5 +105,14 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     `DV_CHECK_EQ(fields[3], command.expected_checks())
     `DV_CHECK_EQ(fields[5], 0)
     `DV_CHECK_EQ(fields[6], 0)
+
+    // Keep diagnostics above even with coverage disabled. An earlier error
+    // (including READY, console or bench checks) invalidates the session.
+    if (!cfg.en_cov || command.id == cmd_t::Stop) return;
+    if (reports.get_severity_count(UVM_ERROR) || reports.get_severity_count(UVM_FATAL)) return;
+    result = eg2_scenario_result::type_id::create("result");
+    if (result.capture(sequence_id, command, cheriot, cfg.use_otp_image, fields)) begin
+      p_sequencer.scenario_ap.write(result);
+    end
   endtask
 endclass
