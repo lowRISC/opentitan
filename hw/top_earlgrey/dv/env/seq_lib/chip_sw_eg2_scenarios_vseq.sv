@@ -1,0 +1,78 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// The Earl Grey 2 scenario session: waits for SC_READY, sends random commands, checks each
+// SC_DONE reply and ends with STOP. The firmware's verdict follows STOP.
+class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
+  `uvm_object_utils(chip_sw_eg2_scenarios_vseq)
+  `uvm_object_new
+
+  // The SC_DONE status of a passing command.
+  localparam bit [31:0] StatusOk = 0;
+
+  // The number of commands before STOP.
+  rand int unsigned num_commands;
+  constraint num_commands_c {num_commands inside {[1 : 4]};}
+
+  // How long the firmware may take to boot, and to answer one command.
+  time ready_budget = 30ms;
+  time reply_budget = 5ms;
+
+  virtual task cpu_init();
+    super.cpu_init();
+    select_dv_console();
+  endtask
+
+  virtual task body();
+    bit cheriot = str_utils_pkg::str_has_substr(cfg.sw_images[SwTypeTestSlotA], "_cheriot");
+    eg2_scenario_command stop = eg2_scenario_command::type_id::create("stop");
+    super.body();
+    fork
+      read_dv_console();
+    join_none
+    wait_for_ready(ready_budget, cheriot);
+    for (int unsigned i = 1; i <= num_commands; i++) begin
+      eg2_scenario_command command = eg2_scenario_command::type_id::create("command");
+      `DV_CHECK_RANDOMIZE_FATAL(command)
+      send_command(i, command);
+      check_reply(i, command);
+    end
+    // STOP: scenario 0, every argument 0.
+    send_command(num_commands + 1, stop);
+    check_reply(num_commands + 1, stop);
+  endtask
+
+  protected task send_command(int unsigned sequence_id, eg2_scenario_command command);
+    bit [31:0] words[13];
+    command.pack(sequence_id, words);
+    `uvm_info(`gfn, $sformatf("Command %0d: scenario %0d, arguments %p", sequence_id, command.id,
+                              command.arg), UVM_LOW)
+    // The reply may come before the transfer task returns.
+    expected_tag = "SC_DONE";
+    tpm_send(words);
+  endtask
+
+  // Takes the command's SC_DONE line and checks every field but the digest, which is printed.
+  protected task check_reply(int unsigned sequence_id, eg2_scenario_command command);
+    string line;
+    bit [31:0] fields[$];
+    time deadline = $time + reply_budget;
+    forever begin
+      if ($time >= deadline) begin
+        `uvm_fatal(`gfn, $sformatf("No SC_DONE for command %0d", sequence_id))
+      end
+      next_line(line, deadline - $time);
+      if (line.substr(0, 6) == "SC_DONE") break;
+    end
+    // SC_DONE sequence id status checks digest failed_check injected_check
+    if (!parse_line(line, "SC_DONE", 7, fields)) `uvm_fatal(`gfn, {"Malformed line: ", line})
+    `uvm_info(`gfn, $sformatf("Command %0d: digest %08h", sequence_id, fields[4]), UVM_LOW)
+    `DV_CHECK_EQ(fields[0], sequence_id)
+    `DV_CHECK_EQ(fields[1], command.id)
+    `DV_CHECK_EQ(fields[2], StatusOk)
+    `DV_CHECK_EQ(fields[3], command.expected_checks())
+    `DV_CHECK_EQ(fields[5], 0)
+    `DV_CHECK_EQ(fields[6], 0)
+  endtask
+endclass

@@ -1,0 +1,17 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+#include "sw/device/tests/eg2_scenarios/scenario_internal.h"
+
+scenario_result_t scenario_run(const scenario_command_t *command) {
+  if (!scenario_arguments_valid(command)) {
+    return (scenario_result_t){.status = kScenarioBadArgument};
+  }
+  switch (command->id) {
+    case kScenarioColdBoot:
+      return scenario_cold_boot(command);
+    default:
+      return (scenario_result_t){.status = kScenarioUnsupported};
+  }
+}
