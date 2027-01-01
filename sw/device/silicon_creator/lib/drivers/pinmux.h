@@ -20,9 +20,24 @@ extern "C" {
  */
 
 /**
- * Initialize the pinmux with the configuration required for the ROM.
+ * Initialize the pinmux for ROM bootstrap strap detection.
+ *
+ * When `OWNER_SW_CFG_ROM_BOOTSTRAP_DIS` is not true, enables internal
+ * pull-downs on the SW strap pads (IOC0-IOC2) and routes them to GPIO1 pins
+ * 2-4.
  */
-void pinmux_init(void);
+void pinmux_init_bootstrap(void);
+
+/**
+ * Initialize the pinmux for UART0 (RX on IOC3 with pull-up, TX on IOC4).
+ */
+void pinmux_init_uart0(void);
+
+/**
+ * Disable internal pull resistors on the SW strap pads (IOC0-IOC2) to restore
+ * them to high-Z when bootstrap is enabled.
+ */
+void pinmux_disable_strap_pulls(void);
 
 /**
  * Initialize the pinmux with output UART0 only.
@@ -62,6 +77,9 @@ void pinmux_enable_pull(uint32_t pad, bool enable, bool up);
  *
  * The values of the 3 strapping pins are concatenated together, yielding a
  * 6-bit strapping value.
+ *
+ * Configures the strap pad input selectors before sampling and restores the
+ * strap pads (IOC0-IOC2) to high-Z (pull disabled) afterward.
  *
  * @return The strapping value 0-63.
  */

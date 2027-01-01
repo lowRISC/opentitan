@@ -156,7 +156,7 @@ static rom_error_t rom_ext_init(boot_data_t *boot_data) {
   lc_state = lifecycle_state_get();
   nvm_ecc_exc_handler_en =
       otp_read32(OTP_CTRL_PARAM_OWNER_SW_CFG_ROM_NVM_ECC_EXC_HANDLER_EN_OFFSET);
-  pinmux_init();
+  pinmux_init_uart0();
   // Configure UART0 as stdout.
   uart_init(kUartNCOValue);
 
