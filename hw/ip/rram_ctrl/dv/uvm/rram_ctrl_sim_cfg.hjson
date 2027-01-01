@@ -54,6 +54,7 @@
 
   // List of test specifications.
   tests: [
+    // Runs software operations, host reads and OTP macro reads and writes in parallel.
     {
       name: rram_ctrl_smoke
       uvm_test_seq: rram_ctrl_smoke_vseq

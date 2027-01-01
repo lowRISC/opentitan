@@ -12,6 +12,9 @@ class rram_ctrl_env_cfg extends cip_base_env_cfg #(.RAL_T(rram_ctrl_core_reg_blo
   // Config for an agent that acts as otp_ctrl and responds to key requests from rram_ctrl
   rand nvm_otp_key_agent_cfg m_key_agent_cfg;
 
+  // Config for an agent that acts as otp_ctrl on the OTP macro interface
+  otp_macro_agent_cfg m_otp_macro_agent_cfg;
+
   //////////////////////////////////////////////////////////////////////////////////////////////////
   // Configuration / helpers from the tb
   //
@@ -29,6 +32,9 @@ class rram_ctrl_env_cfg extends cip_base_env_cfg #(.RAL_T(rram_ctrl_core_reg_blo
 
   // A backdoor utility for the info partition
   rram_ctrl_bkdr_util m_info_bkdr_util;
+
+  // A backdoor utility for the OTP region of the data partition
+  rram_ctrl_otp_bkdr_util m_otp_bkdr_util;
 
   //////////////////////////////////////////////////////////////////////////////////////////////////
   // Static values used by the environment
@@ -57,11 +63,13 @@ function rram_ctrl_env_cfg::new(string name="");
   super.new(name);
 
   m_key_agent_cfg = nvm_otp_key_agent_cfg::type_id::create("m_key_agent_cfg");
+  m_otp_macro_agent_cfg = otp_macro_agent_cfg::type_id::create("m_otp_macro_agent_cfg");
 endfunction : new
 
 function void rram_ctrl_env_cfg::set_is_active(bit active);
   super.set_is_active(active);
   m_key_agent_cfg.if_mode = active ? dv_utils_pkg::Device : dv_utils_pkg::Monitor;
+  m_otp_macro_agent_cfg.if_mode = active ? dv_utils_pkg::Host : dv_utils_pkg::Monitor;
 endfunction
 
 function void rram_ctrl_env_cfg::initialize(bit inherit_ral_models = 1'b0);
