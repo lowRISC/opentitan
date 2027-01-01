@@ -159,9 +159,15 @@ rom_error_t ownership_seal_page(size_t page) {
 rom_error_t ownership_seal_check(size_t page) {
   owner_block_t *data = &owner_page[page];
   uint32_t check[ARRAYSIZE(data->seal)];
-  HARDENED_RETURN_IF_ERROR(seal_generate(data, check));
+  rom_error_t error = seal_generate(data, check);
+  if (error != kErrorOk) {
+    // KMAC can report an error after the whole seal has been read.
+    hardened_memshred(check, ARRAYSIZE(check));
+  }
+  HARDENED_RETURN_IF_ERROR(error);
   hardened_bool_t result =
       hardened_memeq(data->seal, check, ARRAYSIZE(data->seal));
+  hardened_memshred(check, ARRAYSIZE(check));
   if (result == kHardenedBoolTrue) {
     // Translate to kErrorOk.  A cast is sufficient because kHardenedBoolTrue
     // and kErrorOk have the same bit pattern.
@@ -253,6 +259,7 @@ rom_error_t ownership_secret_new(uint32_t prior_key_alg,
                               sizeof(secret) / sizeof(uint32_t), &secret);
 
 exitproc:
+  hardened_memshred((uint32_t *)&secret, sizeof(secret) / sizeof(uint32_t));
   secret_page_enable(/*read=*/kMultiBitBool4False,
                      /*write=*/kMultiBitBool4False);
   return error;

@@ -5,6 +5,7 @@
 load("//hw/top:defs.bzl", "opentitan_require_ip")
 load(
     "//rules:cross_platform.bzl",
+    "dual_cc_device_library_of",
     "dual_cc_library",
     "dual_inputs",
 )
@@ -102,6 +103,29 @@ dual_cc_library(
             "//sw/device/silicon_creator/lib:error",
         ],
     ),
+)
+
+cc_test(
+    name = "ownership_key_unittest",
+    srcs = ["ownership_key_unittest.cc"],
+    # The test wraps `hardened_memshred()` to look at the shredded buffer. This
+    # only works for libraries that are linked statically.
+    linkopts = ["-Wl,--wrap=hardened_memshred"],
+    linkstatic = True,
+    target_compatible_with = opentitan_require_ip("rram_ctrl"),
+    deps = [
+        ":owner_block",
+        dual_cc_device_library_of(":ownership_key"),
+        "//hw/top:kmac_c_regs",
+        "//hw/top/dt",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/base:abs_mmio",
+        "//sw/device/lib/base:hardened_memory",
+        "//sw/device/silicon_creator/lib/drivers:hmac",
+        "//sw/device/silicon_creator/lib/drivers:rram_ctrl",
+        "//sw/device/silicon_creator/testing:rom_test",
+        "@googletest//:gtest_main",
+    ],
 )
 
 cc_library(
