@@ -187,6 +187,13 @@
     }
 
     {
+      name: lc_ctrl_scanmode
+      uvm_test_seq: lc_ctrl_scanmode_vseq
+      run_opts: ["+create_jtag_riscv_map=1"]
+      reseed: 5
+    }
+
+    {
       name: "lc_ctrl_jtag_csr_hw_reset"
       build_mode: "cover_reg_top"
       uvm_test_seq: "lc_ctrl_common_vseq"

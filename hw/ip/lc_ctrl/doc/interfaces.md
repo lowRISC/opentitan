@@ -10,6 +10,7 @@ The life cycle controller has two clock domains, plus the JTAG clock when the JT
 - `clk_kmac_i`/`rst_kmac_ni` clock the KMAC interface and must be the clock and reset of KMAC.
   Earl Grey uses the `main` clock and its life cycle reset (`lc`).
 - `jtag_i.tck` clocks the JTAG TAP if `UseDmiInterface = 1'b0`.
+  In scan mode, the TAP is clocked by `clk_i` instead.
 
 All crossings into `clk_i` use synchronization primitives.
 The KMAC interface is crossed with `prim_sync_reqack_data`.
@@ -109,7 +110,7 @@ Signal                       | Direction | Type                                 
 `jtag_i`                     | `input`   | `jtag_pkg::jtag_req_t`               | JTAG input signals for the life cycle TAP. Only used if `UseDmiInterface = 1'b0`.
 `jtag_o`                     | `output`  | `jtag_pkg::jtag_rsp_t`               | JTAG output signals for the life cycle TAP. Only used if `UseDmiInterface = 1'b0`.
 `scan_rst_ni`                | `input`   | `logic`                              | Scan reset for the life cycle TAP.
-`scanmode_i`                 | `input`   | `prim_mubi_pkg::mubi4_t`             | Scan mode enable for the life cycle TAP.
+`scanmode_i`                 | `input`   | `prim_mubi_pkg::mubi4_t`             | Scan mode enable for the life cycle TAP. When True, the TAP is clocked by `clk_i` and reset by `scan_rst_ni`.
 `esc_scrap_state0_tx_i`      | `input`   | `prim_esc_pkg::esc_tx_t`             | Escalation input from the alert handler. Moves the life cycle state into an invalid state upon assertion.
 `esc_scrap_state0_rx_o`      | `output`  | `prim_esc_pkg::esc_rx_t`             | Escalation feedback to the alert handler.
 `esc_scrap_state1_tx_i`      | `input`   | `prim_esc_pkg::esc_tx_t`             | Escalation input from the alert handler. Moves the life cycle state into an invalid state upon assertion.
