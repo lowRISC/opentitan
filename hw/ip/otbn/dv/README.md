@@ -17,7 +17,7 @@ In addition, it runs basic smoke tests for the KMAC, KEYMGR, masking accelerator
 
 A basic FPV testbench has been created for the KMAC and masking accelerator interfaces, with main functional properties running.
 
-The smoke tests and FPV runs will be linked here as they are added to the [testplan](../data/otbn_testplan.hjson)
+The smoke tests and FPV runs will be linked here as they are added to the [testplan](../data/otbn_testplan.hjson).
 
 ## Design features
 
@@ -143,6 +143,12 @@ To run a basic smoke test, go to the top of the repository and run:
 ```console
 $ dvsim hw/ip/otbn/dv/uvm/otbn_sim_cfg.hjson -i otbn_smoke
 ```
+
+## Design requirements
+
+OTBN design features are extracted into requirements, which are mapped to the testpoints in the [testplan](#testplan) below.
+
+[Design requirements](./doc/design_requirements.md)
 
 ## Testplan
 [Testplan](../data/otbn_testplan.hjson)
