@@ -84,6 +84,11 @@ class chip_stub_cpu_base_vseq extends chip_base_vseq;
     @cfg.chip_vif.aon_clk_por_rst_if.cb;
     `uvm_info(`gfn, "Wait for ROM check to complete", UVM_MEDIUM)
     wait_rom_check_done();
+    // lc_ctrl reports ready a few clock cycles before its CPU enable has passed the synchronizer
+    // in front of the gate on the CPU data bus. Until then the gate answers every request itself,
+    // with data 0 and no error, so an early CSR read sees a wrong value. The power manager only
+    // enables CPU fetch after that point, so wait for it too.
+    `DV_WAIT(cfg.chip_vif.pwrmgr_cpu_fetch_en, "Timed out waiting for CPU fetch enable")
   endtask
 
   // Wait for the pwrmgr to have sampled the TAP straps. The RV_DM TAP is only muxed in after that,
