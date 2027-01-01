@@ -49,7 +49,6 @@ class lc_ctrl_env_cfg extends cip_base_env_cfg #(
   rand otp_device_id_t otp_manuf_state;
   rand logic [lc_ctrl_reg_pkg::CsrOtpTestCtrlWidth-1:0] otp_vendor_test_ctrl;
   rand logic [lc_ctrl_reg_pkg::CsrOtpTestStatusWidth-1:0] otp_vendor_test_status;
-  lc_tx_t otp_secrets_valid;
 
   // Token mux error inject FSM state
   fsm_state_e token_mux_ctrl_redun_err_inj_state;

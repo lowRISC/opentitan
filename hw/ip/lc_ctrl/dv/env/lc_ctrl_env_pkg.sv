@@ -288,6 +288,11 @@ package lc_ctrl_env_pkg;
   } lc_ctrl_csr_intf_e;
 
   // functions
+  // Return the value of the LC_ID_STATE register, which repeats id_state to fill the register
+  function automatic bit [31:0] build_lc_id_state(dec_lc_id_state_e id_state);
+    return {DecLcIdStateNumRep{id_state}};
+  endfunction
+
   function automatic bit valid_state_for_trans(lc_state_e curr_state);
     return (curr_state inside {LcValidStateForTrans});
   endfunction

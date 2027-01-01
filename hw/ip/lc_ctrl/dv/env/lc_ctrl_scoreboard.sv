@@ -14,8 +14,6 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
   `uvm_component_utils(lc_ctrl_scoreboard)
 
   // local variables
-  bit is_personalized;
-
   lc_ctrl_pkg::lc_tx_t exp_clk_byp_req = lc_ctrl_pkg::Off;
 
   // Data to program OTP
@@ -57,6 +55,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     fork
       check_lc_output();
       process_otp_prog_rsp();
+      check_escalation_outputs();
       if (cfg.jtag_riscv_map != null) process_jtag_riscv();
     join_none
   endtask
@@ -64,6 +63,7 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
   virtual task check_lc_output();
     forever begin
       dec_lc_state_e  lc_state;
+      lc_tx_t         secrets_valid;
       lc_outputs_t    exp_lc_o;
       lc_keymgr_div_t exp_div_o;
       string          err_msg;
@@ -71,31 +71,23 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
       @(posedge cfg.pwr_lc_vif.pins[LcPwrDoneRsp] iff cfg.get_en_scb_model());
 
       lc_state = dec_lc_state(lc_state_e'(cfg.lc_ctrl_vif.otp_i.state));
+      secrets_valid = cfg.lc_ctrl_vif.otp_i.secrets_valid;
       exp_lc_o = EXP_LC_OUTPUTS[int'(lc_state)];
       exp_div_o = cfg.parameters_cfg.get_exp_div(lc_state);
       err_msg = $sformatf("LC_St %0s", lc_state.name);
 
       cfg.clk_rst_vif.wait_n_clks(1);
 
-      // lc_creator_seed_sw_rw_en_o is ON only when device has NOT been personalized or RMA state
-      if (is_personalized && lc_state != DecLcStRma) begin
-        exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_ctrl_pkg::Off;
-      end
-      // lc_seed_hw_rd_en_o is ON only when device has been personalized or RMA state
-      if (!is_personalized && lc_state != DecLcStRma) begin
-        exp_lc_o.lc_seed_hw_rd_en_o = lc_ctrl_pkg::Off;
-      end
-
       // lc_rma_state_o is OFF when not in RMA state
       if (lc_state != DecLcStRma) begin
         exp_lc_o.lc_rma_state_o = lc_ctrl_pkg::Off;
       end
 
-      // lc_seed_hw_rd_en copies otp_secrets_valid in certain states
-      if (cfg.err_inj.otp_secrets_valid_mubi_err && lc_state_e'(cfg.lc_ctrl_vif.otp_i.state)
-          inside {LcStProd, LcStProdEnd, LcStDev}) begin
-        exp_lc_o.lc_seed_hw_rd_en_o = cfg.otp_secrets_valid;
-        exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_tx_t'(~cfg.otp_secrets_valid);
+      // In these states, software can only access the creator seed before the device is
+      // personalized, and hardware can only read the seeds afterwards.
+      if (lc_state inside {DecLcStDev, DecLcStProd, DecLcStProdEnd}) begin
+        exp_lc_o.lc_creator_seed_sw_rw_en_o = lc_tx_inv(secrets_valid);
+        exp_lc_o.lc_seed_hw_rd_en_o = secrets_valid;
       end
 
       if (cfg.escalate_injected) begin
@@ -265,6 +257,20 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
     `DV_CHECK_EQ(cfg.lc_ctrl_vif.keymgr_div_o, exp_div_o, msg)
   endfunction
 
+  // Check the outputs after every escalation, whatever lc_ctrl was doing when it arrived
+  local task check_escalation_outputs();
+    forever begin
+      wait(cfg.escalate_injected);
+      // Allow the escalation to be recognised
+      cfg.clk_rst_vif.wait_clks_or_rst(5);
+      if (cfg.get_en_scb_model() && cfg.escalate_injected && cfg.clk_rst_vif.rst_n) begin
+        check_lc_outputs(EXP_LC_OUTPUTS[int'(DecLcStEscalate)],
+                         cfg.parameters_cfg.keymgr_div_invalid, "After an escalation");
+      end
+      wait(!cfg.escalate_injected);
+    end
+  endtask
+
   virtual task process_tl_access(tl_seq_item item, tl_channels_e channel, string ral_name);
     uvm_reg         csr;
     bit             do_read_check = 1'b0;
@@ -326,6 +332,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
                           .value(predict_lc_transition_cnt()), .kind(UVM_PREDICT_READ)))
         end
 
+        "lc_id_state": begin
+          `DV_CHECK_FATAL(ral.lc_id_state.state.predict(
+                          .value(predict_lc_id_state()), .kind(UVM_PREDICT_READ)))
+        end
+
         "device_id_0",  "device_id_1", "device_id_2",
             "device_id_3",  "device_id_4", "device_id_5",
             "device_id_6",  "device_id_7" : begin
@@ -381,14 +392,11 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
 
     // On reads, if do_read_check, is set, then check mirrored_value against item.d_data
     if (data_phase_read) begin
-      if (csr.get_name() inside {"lc_state", "lc_transition_cnt",
-        "device_id_0", "device_id_1", "device_id_2",
-            "device_id_3",  "device_id_4", "device_id_5",
-            "device_id_6",  "device_id_7", "manuf_state_0",  "manuf_state_1", "manuf_state_2",
-            "manuf_state_3",  "manuf_state_4", "manuf_state_5",
-            "manuf_state_6",  "manuf_state_7", "otp_vendor_test_status", "hw_rev"
-          })
+      if (csr inside {ral.lc_state, ral.lc_transition_cnt, ral.lc_id_state, ral.device_id,
+                      ral.manuf_state, ral.otp_vendor_test_status, ral.hw_revision0,
+                      ral.hw_revision1}) begin
         do_read_check = 1;
+      end
 
       if (do_read_check) begin
         `DV_CHECK_EQ(csr.get_mirrored_value(), item.d_data, $sformatf(
@@ -498,6 +506,23 @@ class lc_ctrl_scoreboard extends cip_base_scoreboard #(
               ), UVM_MEDIUM)
 
     return lc_state_exp;
+  endfunction
+
+  // Return the value that we expect to read from the LC_ID_STATE register
+  virtual function bit [31:0] predict_lc_id_state();
+    bit [31:0] lc_state_exp = predict_lc_state();
+
+    // The id state is only valid until lc_ctrl enters a terminal state
+    if (lc_state_exp[DecLcStateWidth-1:0] inside {DecLcStScrap, DecLcStPostTrans, DecLcStEscalate,
+                                                  DecLcStInvalid}) begin
+      return build_lc_id_state(DecLcIdInvalid);
+    end
+
+    case (cfg.lc_ctrl_vif.otp_i.secrets_valid)
+      lc_ctrl_pkg::On:  return build_lc_id_state(DecLcIdPersonalized);
+      lc_ctrl_pkg::Off: return build_lc_id_state(DecLcIdBlank);
+      default:          return build_lc_id_state(DecLcIdInvalid);
+    endcase
   endfunction
 
   // Predict the value of lc_transition_cnt register
