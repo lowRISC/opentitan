@@ -40,6 +40,7 @@ class csrng_base_test extends cip_base_test #(
     cfg.enable_pct                       = 100;
     cfg.sw_app_enable_pct                = 90;
     cfg.read_int_state_pct               = 95;
+    cfg.write_int_state_pct              = 50;
     cfg.fips_force_enable_pct            = 50;
     cfg.check_int_state_pct              = 100;
     cfg.int_state_read_enable_pct        = 95;

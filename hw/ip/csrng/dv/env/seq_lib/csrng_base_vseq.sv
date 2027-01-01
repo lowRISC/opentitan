@@ -53,6 +53,7 @@ class csrng_base_vseq extends cip_base_vseq #(
     ral.ctrl.enable.set(cfg.enable);
     ral.ctrl.sw_app_enable.set(cfg.sw_app_enable);
     ral.ctrl.read_int_state.set(cfg.read_int_state);
+    ral.ctrl.write_int_state.set(cfg.write_int_state);
     ral.ctrl.fips_force_enable.set(cfg.fips_force_enable);
     csr_update(.csr(ral.ctrl));
     csr_wr(.ptr(ral.int_state_read_enable_regwen), .value(cfg.int_state_read_enable_regwen));
