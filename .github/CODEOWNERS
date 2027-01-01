@@ -28,17 +28,18 @@
 /.bazelrc           @cfrantz
 
 # Utils: reggen, topgen, tlgen
-util/*gen/          @msfschaffner
-util/tlgen.py       @msfschaffner
-util/topgen.py      @msfschaffner
+util/*gen/          @glaserf
+util/tlgen.py       @glaserf
+util/topgen.py      @glaserf
 
 # RTL related
-/hw/ip/aes/             @vogelpi
-/hw/ip/alert_handler/   @msfschaffner
-/hw/ip/pinmux/          @msfschaffner
-/hw/ip/rv_dm/           @vogelpi
-/hw/top_*/doc/top_*     @msfschaffner
-/hw/top_*/ip/ast        @msfschaffner
+/hw/ip/aes/                      @vogelpi
+/hw/ip_templates/alert_handler/  @vogelpi
+/hw/ip_templates/pinmux/         @etterli
+/hw/ip/rram_ctrl/                @gautschimi
+/hw/ip/rv_dm/                    @vogelpi
+/hw/top_*/doc/top_*              @vogelpi @gautschimi
+/hw/top_*/ip/ast                 @gautschimi
 
 
 # DV related common files
