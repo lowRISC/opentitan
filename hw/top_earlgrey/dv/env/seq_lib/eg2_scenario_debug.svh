@@ -128,3 +128,22 @@ protected task fabric_access(eg2_scenario_command command);
   `DV_CHECK_EQ_FATAL(words[0], command.arg[3], "SBA sees the CPU write")
   cfg.debugger.set_dmactive(0);
 endtask
+
+// Corrupt a single bit only after confirming the original SRAM word.
+protected task inject_data_error(eg2_scenario_command command, bit [31:0] address);
+  localparam bit [31:0] Base = top_earlgrey_pkg::TOP_EARLGREY_SRAM_CTRL_MAIN_RAM_BASE_ADDR;
+  localparam int unsigned Size = top_earlgrey_pkg::TOP_EARLGREY_SRAM_CTRL_MAIN_RAM_SIZE_BYTES;
+  sba_access_err_e error;
+  logic [31:0] words[$];
+  `DV_CHECK_FATAL(address[1:0] == 0 && address >= Base && address <= Base + Size - 4,
+                  "Control word outside main SRAM or misaligned")
+  cfg.debugger.set_dmactive(1);
+  cfg.debugger.sba_read(address, words, error);
+  `DV_CHECK_EQ_FATAL(error, SbaErrNone)
+  `DV_CHECK_EQ_FATAL(words.size(), 1)
+  `DV_CHECK_EQ_FATAL(words[0], command.arg[1], "before injection")
+  words[0] = command.arg[1] ^ (32'b1 << command.arg[0]);
+  cfg.debugger.sba_write(address, words, error);
+  `DV_CHECK_EQ_FATAL(error, SbaErrNone)
+  cfg.debugger.set_dmactive(0);
+endtask

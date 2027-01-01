@@ -158,6 +158,11 @@ bool scenario_arguments_valid(const scenario_command_t *command) {
       return a[0] < 3 && a[1] == 0 && a[2] == 0 && a[3] == 0 && a[4] == 0 &&
              a[5] == 0 && a[6] == 0 && a[7] == 0;
     }
+    case kScenarioDataControl: {
+      const uint32_t *a = command->arg;
+      return a[0] < 32 && a[2] == 0 && a[3] == 0 && a[4] == 0 && a[5] == 0 &&
+             a[6] == 0 && a[7] == 0;
+    }
     default:
       return false;
   }
@@ -168,6 +173,11 @@ void scenario_finish(scenario_result_t *result) {
     result->status = kScenarioIncomplete;
     result->failed_check = ++result->checks;
   }
+}
+
+bool scenario_control_detected(const scenario_result_t *r) {
+  return r->status == kScenarioDataMismatch && r->checks == 5 &&
+         r->failed_check == 4 && r->injected_check == 4 && r->failures == 1;
 }
 
 bool scenario_stop_valid(uint32_t sequence) { return sequence > 1; }

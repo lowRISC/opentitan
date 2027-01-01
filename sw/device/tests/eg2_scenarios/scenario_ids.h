@@ -31,6 +31,7 @@ enum {
   kScenarioDebugRun = 33,
   kScenarioClock = 41,
   kScenarioHmac = 45,
+  kScenarioDataControl = 61,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_

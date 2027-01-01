@@ -42,7 +42,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
         `uvm_fatal(`gfn, $sformatf("Unsupported scenario %0d", id))
       end
     end
-    if (mixed || selected inside {cmd_t::Jtag, cmd_t::DebugRun, cmd_t::BusError,
+    if (mixed || selected inside {cmd_t::Jtag, cmd_t::DebugRun, cmd_t::DataControl,
+                                 cmd_t::BusError,
                                  cmd_t::Concurrent}) begin
       `DV_CHECK_FATAL(cfg.jtag_dmi_ral != null, "JTAG requires +use_jtag_dmi=1")
       cfg.chip_vif.tap_straps_if.drive(JtagTapRvDm);
@@ -92,6 +93,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     if (selected inside {cmd_t::Handover, cmd_t::HandoverIrq}) num_commands = 1;
     if (selected == cmd_t::RramRepair) num_commands = 1;
     if (selected == cmd_t::OtpLock) num_commands = 1;  // Locked until reset.
+    if (selected == cmd_t::DataControl) num_commands = 1;
     // A mixed boot needs at least one pair. Draw the next scenario only
     // after the previous reply, with the same TAP and OTP image throughout.
     if (mixed && num_commands < 2) num_commands = 2;
@@ -118,7 +120,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
                               command.arg), UVM_LOW)
     // The reply may come before the transfer task returns.
     expected_tag = command.id inside {cmd_t::Jtag, cmd_t::DebugRun, cmd_t::Sysrst, cmd_t::BusError,
-                                      cmd_t::Concurrent, cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
+                                      cmd_t::DataControl, cmd_t::Concurrent,
+                                      cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
     tpm_send(words);
   endtask
 
@@ -140,6 +143,11 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       `DV_CHECK_EQ_FATAL(fields[3], command.arg[0], "GPIO selection")
       `DV_CHECK_EQ_FATAL(fields[4], command.arg[3], "CPU data")
       fabric_access(command);
+      acknowledge_event(fields, "SC_DONE");
+    end else if (command.id == cmd_t::DataControl) begin
+      wait_for_event(sequence_id, command.id, 17, deadline, fields);
+      `DV_CHECK_EQ_FATAL(fields[4], command.arg[1], "SRAM pattern")
+      inject_data_error(command, fields[3]);
       acknowledge_event(fields, "SC_DONE");
     end else if (command.id == cmd_t::RramRepair) begin
       inject_rram_fault(sequence_id, command, deadline);
@@ -167,6 +175,16 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     `uvm_info(`gfn, $sformatf("Command %0d: digest %08h", sequence_id, fields[4]), UVM_LOW)
     `DV_CHECK_EQ(fields[0], sequence_id)
     `DV_CHECK_EQ(fields[1], command.id)
+    if (command.id == cmd_t::DataControl) begin
+      // Only the fourth check may fail. Never count an injected failure
+      // as a successful functional observation.
+      `DV_CHECK_EQ_FATAL(fields[2], 2, "expected data mismatch")
+      `DV_CHECK_EQ_FATAL(fields[3], command.expected_checks())
+      `DV_CHECK_EQ_FATAL(fields[5], 4, "first failure")
+      `DV_CHECK_EQ_FATAL(fields[6], 4, "injection target")
+      `DV_CHECK_FATAL(!observed, "unexpected control observation")
+      return;
+    end
     `DV_CHECK_EQ(fields[2], StatusOk)
     `DV_CHECK_EQ(fields[3], command.expected_checks())
     `DV_CHECK_EQ(fields[5], 0)

@@ -27,6 +27,7 @@ static inline bool scenario_check(scenario_result_t *r, uint32_t actual,
   if (actual == expected) {
     return true;
   }
+  ++r->failures;
   if (r->status == kScenarioOk) {
     r->failed_check = r->checks;
     r->status = failure;
@@ -96,5 +97,8 @@ scenario_result_t scenario_clock(const scenario_command_t *command);
 
 /** Check the HMAC peripheral in unkeyed SHA-256 mode. */
 scenario_result_t scenario_hmac(const scenario_command_t *command);
+
+/** Identify one intentionally corrupted SRAM comparison. */
+scenario_result_t scenario_data_control(const scenario_command_t *command);
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

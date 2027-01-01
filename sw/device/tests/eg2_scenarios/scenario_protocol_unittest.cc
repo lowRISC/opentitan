@@ -341,6 +341,36 @@ TEST(ScenarioArguments, HashVectorBounds) {
   }
 }
 
+TEST(ScenarioArguments, ControlBit) {
+  scenario_command_t command = Command(kScenarioDataControl);
+  for (uint32_t bit : {0u, 31u, 32u, UINT32_MAX}) {
+    command.arg[0] = bit;
+    EXPECT_EQ(scenario_arguments_valid(&command), bit < 32);
+  }
+}
+
+TEST(ScenarioControl, RejectWrongMissingOrMultipleFailures) {
+  scenario_result_t result = {};
+  result.status = kScenarioDataMismatch;
+  result.checks = 5;
+  result.failed_check = result.injected_check = 4;
+  result.failures = 1;
+  EXPECT_TRUE(scenario_control_detected(&result));
+  for (auto field :
+       {&scenario_result_t::checks, &scenario_result_t::failed_check,
+        &scenario_result_t::injected_check, &scenario_result_t::failures}) {
+    auto other = result;
+    other.*field = 0;
+    EXPECT_FALSE(scenario_control_detected(&other));
+    other.*field = 2;
+    EXPECT_FALSE(scenario_control_detected(&other));
+  }
+  for (auto status : {kScenarioOk, kScenarioTimeout, kScenarioCleanupFailure}) {
+    result.status = status;
+    EXPECT_FALSE(scenario_control_detected(&result));
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

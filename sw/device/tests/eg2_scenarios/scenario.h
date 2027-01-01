@@ -48,6 +48,8 @@ typedef struct scenario_result {
   uint32_t digest;
   // The number of the first failed check; 0 if none failed.
   uint32_t failed_check;
+  // Count later failures too, including a failed cleanup.
+  uint32_t failures;
   // The number of the check a must-fail run broke on purpose; 0 if none.
   uint32_t injected_check;
   // Optional value read from the hardware and checked by the handler.
@@ -79,6 +81,9 @@ bool scenario_arguments_valid(const scenario_command_t *command);
  * @param[in,out] result The scenario's result.
  */
 void scenario_finish(scenario_result_t *result);
+
+/** Only the intended data mismatch, followed by successful cleanup. */
+bool scenario_control_detected(const scenario_result_t *result);
 
 /**
  * Whether STOP may end the session: only after at least one other command.

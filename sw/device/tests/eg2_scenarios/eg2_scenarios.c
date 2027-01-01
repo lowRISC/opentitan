@@ -195,7 +195,10 @@ bool eg2_test_main(void) {
     }
     // A command past the limit that is not STOP keeps kScenarioBadFrame.
     reply(sequence, command.id, result);
-    if (result.status != kScenarioOk) {
+    bool passed = command.id == kScenarioDataControl
+                      ? scenario_control_detected(&result)
+                      : result.status == kScenarioOk;
+    if (!passed) {
       // The session goes on, so one run reports every failing scenario.
       eg2_puts("SC_FAIL scenario\r\n");
       any_failed = true;

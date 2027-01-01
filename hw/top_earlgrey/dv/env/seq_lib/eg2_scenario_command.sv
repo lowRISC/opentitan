@@ -30,6 +30,7 @@ class eg2_scenario_command extends uvm_object;
     DebugRun = 33,
     Clock = 41,
     Hmac = 45,
+    DataControl = 61,
     Sysrst   = 66
   } scenario_e;
 
@@ -175,6 +176,13 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint data_control_c {
+    if (id == DataControl) {
+      arg[0] inside {[0:31]};
+      foreach (arg[i]) if (i > 1) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -223,6 +231,7 @@ class eg2_scenario_command extends uvm_object;
       DebugRun: return 3;
       Clock: return 8;
       Hmac: return 15;
+      DataControl: return 5;
       default:  return 0;
     endcase
   endfunction

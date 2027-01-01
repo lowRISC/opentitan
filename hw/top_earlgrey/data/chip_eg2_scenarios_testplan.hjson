@@ -988,13 +988,14 @@
     }
     {
       name: chip_sw_eg2_scenario_data_control
-      desc: '''Data-checker qualification. Deliberately corrupt one response and require the
-            intended data-mismatch failure. A negative control: the run must fail on this check
-            alone. Selected with +eg2_param_scenario=61.'''
+      desc: '''Flip one SRAM data bit over SBA. Require exactly the predicted mismatch and
+            verify cleanup. Exclude this control from functional coverage.
+            Selected with +eg2_param_scenario=61.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: ["chip_sw_eg2_control_61", "chip_sw_eg2_control_61_cheriot"] */
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_data_control", "chip_sw_eg2_data_control_cheriot"]
+      /* Planned: ["chip_sw_eg2_control_61", "chip_sw_eg2_control_61_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
