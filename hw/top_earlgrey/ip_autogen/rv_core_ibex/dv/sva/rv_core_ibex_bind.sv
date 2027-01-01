@@ -40,4 +40,11 @@ module rv_core_ibex_bind;
     .d2h  (cfg_tl_d_o)
   );
 
+  bind rv_core_ibex rv_core_ibex_cfg_csr_assert_fpv rv_core_ibex_cfg_csr_assert (
+    .clk_i,
+    .rst_ni,
+    .h2d  (cfg_tl_d_i),
+    .d2h  (cfg_tl_d_o)
+  );
+
 endmodule

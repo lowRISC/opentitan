@@ -42,4 +42,11 @@ module ${module_instance_name}_bind;
     .d2h  (cfg_tl_d_o)
   );
 
+  bind ${module_instance_name} ${module_instance_name}_cfg_csr_assert_fpv ${module_instance_name}_cfg_csr_assert (
+    .clk_i,
+    .rst_ni,
+    .h2d  (cfg_tl_d_i),
+    .d2h  (cfg_tl_d_o)
+  );
+
 endmodule
