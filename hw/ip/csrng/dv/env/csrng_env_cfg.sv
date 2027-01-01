@@ -44,7 +44,8 @@ class csrng_env_cfg extends cip_base_env_cfg #(.RAL_T(csrng_reg_block));
   // Knobs & Weights
   uint lc_hw_debug_en_pct, regwen_pct,
        int_state_read_enable_pct, int_state_read_enable_regwen_pct,
-       enable_pct, sw_app_enable_pct, read_int_state_pct, fips_force_enable_pct, force_state_pct,
+       enable_pct, sw_app_enable_pct, read_int_state_pct, write_int_state_pct,
+       fips_force_enable_pct, force_state_pct,
        check_int_state_pct, num_cmds_min, num_cmds_max,
        min_num_disable_enable, max_num_disable_enable,
        min_enable_clks, max_enable_clks,
@@ -60,7 +61,7 @@ class csrng_env_cfg extends cip_base_env_cfg #(.RAL_T(csrng_reg_block));
   rand bit [MaxNumHwApps-1:0] hw_app;
   rand bit                    sw_app;
 
-  rand mubi4_t   enable, sw_app_enable, read_int_state, fips_force_enable;
+  rand mubi4_t   enable, sw_app_enable, read_int_state, write_int_state, fips_force_enable;
   rand bit [3:0] lc_hw_debug_en;
 
   rand bit       int_state_read_enable_regwen;
@@ -128,6 +129,10 @@ class csrng_env_cfg extends cip_base_env_cfg #(.RAL_T(csrng_reg_block));
   constraint read_int_state_c { read_int_state dist {
                                 MuBi4True  :/ read_int_state_pct,
                                 MuBi4False :/ (100 - read_int_state_pct) };}
+
+  constraint write_int_state_c { write_int_state dist {
+                                 MuBi4True  :/ write_int_state_pct,
+                                 MuBi4False :/ (100 - write_int_state_pct) };}
 
   constraint check_int_state_c { check_int_state dist {
                                  1 :/ check_int_state_pct,
@@ -384,6 +389,8 @@ class csrng_env_cfg extends cip_base_env_cfg #(.RAL_T(csrng_reg_block));
            sw_app_enable.name())};
     str = {str,  $sformatf("\n\t |***** read_int_state                  : %10s *****| \t",
            read_int_state.name())};
+    str = {str,  $sformatf("\n\t |***** write_int_state                 : %10s *****| \t",
+           write_int_state.name())};
     str = {str,  $sformatf("\n\t |***** regwen                          : %10d *****| \t",
            regwen)};
     str = {str,  $sformatf("\n\t |***** check_int_state                 : %10d *****| \t",
@@ -403,6 +410,8 @@ class csrng_env_cfg extends cip_base_env_cfg #(.RAL_T(csrng_reg_block));
            sw_app_enable_pct)};
     str = {str,  $sformatf("\n\t |***** read_int_state_pct              : %10d *****| \t",
            read_int_state_pct)};
+    str = {str,  $sformatf("\n\t |***** write_int_state_pct             : %10d *****| \t",
+           write_int_state_pct)};
     str = {str,  $sformatf("\n\t |***** regwen_pct                      : %10d *****| \t",
            regwen_pct)};
     str = {str,  $sformatf("\n\t |***** check_int_state_pct             : %10d *****| \t",
