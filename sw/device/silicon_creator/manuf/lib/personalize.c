@@ -4,6 +4,7 @@
 
 #include "sw/device/silicon_creator/manuf/lib/personalize.h"
 
+#include "sw/device/lib/base/hardened_memory.h"
 #include "sw/device/lib/base/multibits.h"
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/crypto/drivers/entropy.h"
@@ -49,34 +50,28 @@ static status_t shares_check(uint64_t *share0, uint64_t *share1, size_t len) {
   return found_error ? INTERNAL() : OK_STATUS();
 }
 
+/**
+ * Writes a seed to a flash info page field and checks it.
+ *
+ * Both buffers hold the seed afterwards, so the caller must shred them.
+ *
+ * @param field Info flash field location information.
+ * @param seed The seed to write.
+ * @param[out] seed_result The seed as read back from the info page.
+ * @param len The number of uint32_t words in `seed` and `seed_result`.
+ * @return OK_STATUS on success.
+ */
 OT_WARN_UNUSED_RESULT
-status_t manuf_personalize_nvm_asymm_key_seed(nvm_info_field_t field,
-                                              size_t len) {
-  TRY(entropy_csrng_instantiate(/*disable_trng_input=*/kHardenedBoolFalse,
-                                /*seed_material=*/NULL));
-
-  uint32_t seed[kAttestationSeedWords];
-  TRY(entropy_csrng_generate(/*seed_material=*/NULL, seed, len,
-                             /*fips_check=*/kHardenedBoolTrue));
-  TRY(entropy_csrng_uninstantiate());
-
-  // Since all seeds are stored consecutively on the same flash info page,
-  // we only need to erase it once (on the first write at byte_offset==0).
+static status_t nvm_seed_write(nvm_info_field_t field, const uint32_t *seed,
+                               uint32_t *seed_result, size_t len) {
   TRY(nvm_testutils_info_page_setup(field.page, kPageReadWrite,
                                     kPageScrambleCfg));
-  if (field.byte_offset == 0) {
-    TRY(nvm_testutils_write_info_page(field.page, /*byte_offset=*/0, seed,
-                                      kAttestationSeedWords,
-                                      /*erase_before_write=*/true,
-                                      /*readback=*/true));
-  } else {
-    TRY(nvm_testutils_write_info_page(field.page, field.byte_offset, seed,
-                                      kAttestationSeedWords,
-                                      /*erase_before_write=*/false,
-                                      /*readback=*/true));
-  }
-
-  uint32_t seed_result[kAttestationSeedWords];
+  // All seeds on a page are stored consecutively, so only the first one (at
+  // byte_offset==0) erases the page. The readback of the write function is off,
+  // because it logs the data on a mismatch.
+  TRY(nvm_testutils_write_info_page(
+      field.page, field.byte_offset, seed, len,
+      /*erase_before_write=*/field.byte_offset == 0, /*readback=*/false));
   TRY(nvm_testutils_read_info_page(field.page, field.byte_offset, seed_result,
                                    len));
   bool found_error = false;
@@ -85,6 +80,28 @@ status_t manuf_personalize_nvm_asymm_key_seed(nvm_info_field_t field,
         seed[i] == 0 || seed[i] == UINT32_MAX || seed[i] != seed_result[i];
   }
   return found_error ? INTERNAL() : OK_STATUS();
+}
+
+OT_WARN_UNUSED_RESULT
+status_t manuf_personalize_nvm_asymm_key_seed(nvm_info_field_t field,
+                                              size_t len) {
+  if (len > kAttestationSeedWords) {
+    return INVALID_ARGUMENT();
+  }
+
+  TRY(entropy_csrng_instantiate(/*disable_trng_input=*/kHardenedBoolFalse,
+                                /*seed_material=*/NULL));
+
+  uint32_t seed[kAttestationSeedWords];
+  TRY(entropy_csrng_generate(/*seed_material=*/NULL, seed, len,
+                             /*fips_check=*/kHardenedBoolTrue));
+  TRY(entropy_csrng_uninstantiate());
+
+  uint32_t seed_result[kAttestationSeedWords];
+  status_t result = nvm_seed_write(field, seed, seed_result, len);
+  hardened_memshred(seed, len);
+  hardened_memshred(seed_result, len);
+  return result;
 }
 
 /**
@@ -110,21 +127,11 @@ static status_t nvm_keymgr_secret_seed_write(nvm_info_field_t field,
                              /*fips_check*/ kHardenedBoolTrue));
   TRY(entropy_csrng_uninstantiate());
 
-  TRY(nvm_testutils_info_page_setup(field.page, kPageReadWrite,
-                                    kPageScrambleCfg));
-  TRY(nvm_testutils_write_info_page(field.page, field.byte_offset, seed, len,
-                                    /*erase_before_write=*/true,
-                                    /*readback=*/true));
-
   uint32_t seed_result[kNvmInfoFieldKeySeedSizeIn32BitWords];
-  TRY(nvm_testutils_read_info_page(field.page, field.byte_offset, seed_result,
-                                   len));
-  bool found_error = false;
-  for (size_t i = 0; i < len; ++i) {
-    found_error |=
-        seed[i] == 0 || seed[i] == UINT32_MAX || seed[i] != seed_result[i];
-  }
-  return found_error ? INTERNAL() : OK_STATUS();
+  status_t result = nvm_seed_write(field, seed, seed_result, len);
+  hardened_memshred(seed, len);
+  hardened_memshred(seed_result, len);
+  return result;
 }
 
 /**
@@ -161,18 +168,27 @@ static status_t otp_partition_secret2_configure(
                              /*fips_check*/ kHardenedBoolTrue));
   TRY(entropy_csrng_uninstantiate());
 
-  TRY(shares_check(share0, share1, kRootKeyShareSizeIn64BitWords));
+  status_t result = shares_check(share0, share1, kRootKeyShareSizeIn64BitWords);
 
   // Provision RMA unlock token and RootKey shares into OTP.
-  TRY(otp_ctrl_testutils_dai_write64(
-      otp_ctrl, kDifOtpCtrlPartitionSecret2, kRmaUnlockTokenOffset,
-      rma_unlock_token_hash->hash, kRmaUnlockTokenSizeIn64BitWords));
-  TRY(otp_ctrl_testutils_dai_write64(otp_ctrl, kDifOtpCtrlPartitionSecret2,
-                                     kRootKeyOffsetShare0, share0,
-                                     kRootKeyShareSizeIn64BitWords));
-  TRY(otp_ctrl_testutils_dai_write64(otp_ctrl, kDifOtpCtrlPartitionSecret2,
-                                     kRootKeyOffsetShare1, share1,
-                                     kRootKeyShareSizeIn64BitWords));
+  if (status_ok(result)) {
+    result = otp_ctrl_testutils_dai_write64(
+        otp_ctrl, kDifOtpCtrlPartitionSecret2, kRmaUnlockTokenOffset,
+        rma_unlock_token_hash->hash, kRmaUnlockTokenSizeIn64BitWords);
+  }
+  if (status_ok(result)) {
+    result = otp_ctrl_testutils_dai_write64(
+        otp_ctrl, kDifOtpCtrlPartitionSecret2, kRootKeyOffsetShare0, share0,
+        kRootKeyShareSizeIn64BitWords);
+  }
+  if (status_ok(result)) {
+    result = otp_ctrl_testutils_dai_write64(
+        otp_ctrl, kDifOtpCtrlPartitionSecret2, kRootKeyOffsetShare1, share1,
+        kRootKeyShareSizeIn64BitWords);
+  }
+  hardened_memshred((uint32_t *)share0, kRootKeyShareSizeIn32BitWords);
+  hardened_memshred((uint32_t *)share1, kRootKeyShareSizeIn32BitWords);
+  TRY(result);
 
   TRY(otp_ctrl_testutils_lock_partition(otp_ctrl, kDifOtpCtrlPartitionSecret2,
                                         /*digest=*/0));
@@ -252,13 +268,12 @@ static status_t otp_secret_write(const dif_otp_ctrl_t *otp_ctrl,
     found_error |= data[i] == 0 || data[i] == UINT64_MAX || data[i] == prev_val;
     prev_val = data[i];
   }
-  if (found_error) {
-    return INTERNAL();
-  }
-
-  TRY(otp_ctrl_testutils_dai_write64(otp_ctrl, kDifOtpCtrlPartitionSecret1,
-                                     offset, data, len));
-  return OK_STATUS();
+  status_t result = found_error ? INTERNAL()
+                                : otp_ctrl_testutils_dai_write64(
+                                      otp_ctrl, kDifOtpCtrlPartitionSecret1,
+                                      offset, data, len);
+  hardened_memshred((uint32_t *)data, len_in_32bit_words);
+  return result;
 }
 
 status_t manuf_personalize_device_secrets_check(

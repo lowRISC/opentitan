@@ -153,7 +153,7 @@ fn main() -> Result<()> {
     let spi_console = SpiConsoleDevice::new(
         &*spi,
         Some(device_console_tx_ready_pin),
-        /*ignore_frame_num=*/ false,
+        /*ignore_frame_num=*/ true,
     )?;
     InitializeTest::print_result(
         "load_bitstream",

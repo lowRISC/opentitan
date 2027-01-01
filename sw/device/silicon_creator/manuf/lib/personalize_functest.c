@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/status.h"
 #include "sw/device/lib/dif/dif_lc_ctrl.h"
 #include "sw/device/lib/dif/dif_otp_ctrl.h"
@@ -62,6 +63,33 @@ static status_t check_array_non_zero(uint32_t *array, size_t num_words) {
   return OK_STATUS();
 }
 
+/**
+ * The words that returned functions left on the stack.
+ */
+static uint32_t old_stack[512];
+
+/**
+ * Copies the stack below the frame of the caller to `old_stack`.
+ */
+OT_NOINLINE static void old_stack_save(void) {
+  const volatile uint32_t *caller_sp = OT_FRAME_ADDR();
+  for (size_t i = 0; i < ARRAYSIZE(old_stack); ++i) {
+    old_stack[i] = *--caller_sp;
+  }
+}
+
+static status_t check_not_in_old_stack(const uint32_t *array,
+                                       size_t num_words) {
+  for (size_t i = 0; i < num_words; ++i) {
+    for (size_t j = 0; j < ARRAYSIZE(old_stack); ++j) {
+      if (array[i] == old_stack[j]) {
+        return INTERNAL();
+      }
+    }
+  }
+  return OK_STATUS();
+}
+
 bool test_main(void) {
   ujson_t uj = ujson_ottf_console();
   CHECK_STATUS_OK(peripheral_handles_init());
@@ -114,8 +142,10 @@ bool test_main(void) {
           kNvmInfoFieldCdi0AttestationKeySeed, kAttestationSeedWords));
       CHECK_STATUS_OK(manuf_personalize_nvm_asymm_key_seed(
           kNvmInfoFieldCdi1AttestationKeySeed, kAttestationSeedWords));
+      old_stack_save();
 
-      // Read the attestation key seed fields to ensure they are non-zero.
+      // Read the attestation key seed fields to ensure they are non-zero and
+      // did not stay on the stack.
       CHECK_STATUS_OK(
           nvm_testutils_info_page_setup(kNvmInfoFieldUdsAttestationKeySeed.page,
                                         kPageReadOnly, kPageScrambleCfg));
@@ -127,16 +157,22 @@ bool test_main(void) {
           kAttestationSeedWords));
       CHECK_STATUS_OK(check_array_non_zero(uds_attestation_key_seed,
                                            kAttestationSeedWords));
+      CHECK_STATUS_OK(check_not_in_old_stack(uds_attestation_key_seed,
+                                             kAttestationSeedWords));
       CHECK_STATUS_OK(manuf_nvm_info_field_read(
           kNvmInfoFieldCdi0AttestationKeySeed, cdi_0_attestation_key_seed,
           kAttestationSeedWords));
       CHECK_STATUS_OK(check_array_non_zero(cdi_0_attestation_key_seed,
                                            kAttestationSeedWords));
+      CHECK_STATUS_OK(check_not_in_old_stack(cdi_0_attestation_key_seed,
+                                             kAttestationSeedWords));
       CHECK_STATUS_OK(manuf_nvm_info_field_read(
           kNvmInfoFieldCdi1AttestationKeySeed, cdi_1_attestation_key_seed,
           kAttestationSeedWords));
       CHECK_STATUS_OK(check_array_non_zero(cdi_1_attestation_key_seed,
                                            kAttestationSeedWords));
+      CHECK_STATUS_OK(check_not_in_old_stack(cdi_1_attestation_key_seed,
+                                             kAttestationSeedWords));
       LOG_INFO(
           "Finished provisioning OTP SECRET2 and keymgr flash info pages ...");
 

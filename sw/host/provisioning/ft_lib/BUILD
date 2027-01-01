@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-load("@rules_rust//rust:defs.bzl", "rust_library")
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
 load("//sw/device/silicon_creator/manuf/base:provisioning_inputs.bzl", "EARLGREY_SKUS")
 
 package(default_visibility = ["//visibility:public"])
@@ -36,3 +36,8 @@ package(default_visibility = ["//visibility:public"])
     )
     for sku, config in EARLGREY_SKUS.items()
 ]
+
+rust_test(
+    name = "ft_lib_test",
+    crate = ":ft_lib_emulation",
+)

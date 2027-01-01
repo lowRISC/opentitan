@@ -72,7 +72,7 @@ ujson_t ujson_ottf_console(void);
   ({                                        \
     TRY(ujson_putbuf(uj_ctx_, " CRC:", 5)); \
     TRY(ujson_putbuf(uj_ctx_, "0\n", 2));   \
-    TRY(ujson_flushbuf(uj));                \
+    TRY(ujson_flushbuf(uj_ctx_));           \
     OK_STATUS();                            \
   })
 
@@ -89,7 +89,7 @@ ujson_t ujson_ottf_console(void);
     TRY(ujson_putbuf(uj_ctx_, " CRC:", 5));       \
     TRY(ujson_serialize_uint32_t(uj_ctx_, &crc)); \
     TRY(ujson_putbuf(uj_ctx_, "\n", 1));          \
-    TRY(ujson_flushbuf(uj));                      \
+    TRY(ujson_flushbuf(uj_ctx_));                 \
     OK_STATUS();                                  \
   })
 
@@ -165,6 +165,7 @@ ujson_t ujson_ottf_console(void);
     status_t sts = expr_;                           \
     if (!status_ok(sts)) {                          \
       TRY(ujson_putbuf(uj_ctx_, "RESP_ERR:", 9));   \
+      ujson_crc32_reset(uj_ctx_);                   \
       TRY(ujson_serialize_status_t(uj_ctx_, &sts)); \
       RESP_CRC(uj_ctx_);                            \
     }                                               \

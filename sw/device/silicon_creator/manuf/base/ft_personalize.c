@@ -675,7 +675,7 @@ static status_t personalize_gen_dice_certificates(ujson_t *uj) {
 
   // After we have cranked the keymgr to the CreatorRootKey (UDS) stage, we now
   // can initialize and seal the ownership block.
-  ownership_seal_init();
+  TRY(ownership_seal_init());
 
   // Mirror the immutable ROM_EXT section: derive the CreatorIntKeys with the
   // same static binding values before deriving the OwnerIntKeys.
@@ -1111,14 +1111,6 @@ static status_t personalize_endorse_certificates(ujson_t *uj) {
   return OK_STATUS();
 }
 
-static status_t send_final_hash(ujson_t *uj, serdes_sha256_hash_t *hash) {
-  TRY(dif_gpio_write(&gpio, kGpioPinSpiConsoleTxReady, true));
-  TRY(RESP_OK_PADDED_NO_CRC(ujson_serialize_with_padding_serdes_sha256_hash_t,
-                            uj, hash, kSerdesSha256HashSerializedMaxSize));
-  TRY(dif_gpio_write(&gpio, kGpioPinSpiConsoleTxReady, false));
-  return OK_STATUS();
-}
-
 /**
  * Compare the OTP measurement used during certificate generation with the OTP
  * measurment calculated from the final OTP values. Ensure that the UDS
@@ -1257,11 +1249,18 @@ static status_t provision(ujson_t *uj) {
   serdes_sha256_hash_t hash;
   hmac_sha256_process();
   hmac_sha256_final((hmac_digest_t *)&hash);
-  TRY(send_final_hash(uj, &hash));
+
+  TRY(RESP_OK_PADDED_NO_CRC(ujson_serialize_with_padding_serdes_sha256_hash_t,
+                            uj, &hash, kSerdesSha256HashSerializedMaxSize));
 
   // Complete any remaining OTP programming.
   TRY(finalize_otp_partitions());
 
+  return OK_STATUS();
+}
+
+static status_t send_error(ujson_t *uj, status_t error) {
+  RESP_ERR(uj, error);
   return OK_STATUS();
 }
 
@@ -1301,13 +1300,13 @@ bool test_main(void) {
   status_t result = provision(&uj);
   if (!status_ok(result)) {
     CHECK_DIF_OK(dif_gpio_write(&gpio, kGpioPinTestError, true));
+    CHECK_STATUS_OK(send_error(&uj, result));
   } else {
     CHECK_DIF_OK(dif_gpio_write(&gpio, kGpioPinTestDone, true));
+    // DO NOT CHANGE THE BELOW STRING without modifying the host code in
+    // sw/host/provisioning/ft_lib/src/lib.rs
+    base_printf("Personalization done.\n");
   }
 
-  // DO NOT CHANGE THE BELOW STRING without modifying the host code in
-  // sw/host/provisioning/ft_lib/src/lib.rs
-  base_printf("Personalization done.\n");
-
-  return true;
+  return status_ok(result);
 }

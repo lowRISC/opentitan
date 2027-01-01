@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "sw/device/lib/base/abs_mmio.h"
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/base/mmio.h"
 #include "sw/device/lib/dif/dif_rram_ctrl.h"
 #include "sw/device/lib/runtime/hart.h"
@@ -170,23 +171,23 @@ status_t rram_ctrl_testutils_write(
 status_t rram_ctrl_testutils_write_word(
     dif_rram_ctrl_state_t *rram_state, uint32_t byte_address,
     const uint32_t *data, dif_rram_ctrl_partition_type_t partition_type) {
-  dif_rram_ctrl_transaction_t transaction = {.byte_address = byte_address,
-                                             .op = kDifRramCtrlOpWrite,
-                                             .partition_type = partition_type,
-                                             .word_count = 0x0};
   uint32_t word_addr_aligned = byte_address & ~(uintptr_t)0xF;
   uint32_t word_idx = (byte_address >> 2) % 4;
 
   uint32_t data_short[4];
-  CHECK_STATUS_OK(rram_ctrl_testutils_read(rram_state, word_addr_aligned,
-                                           data_short, partition_type, 4, 0));
-  data_short[word_idx] = *data;
-
-  transaction.byte_address = word_addr_aligned;
-  transaction.word_count = 4;
-  TRY(dif_rram_ctrl_start(rram_state, transaction));
-  TRY(dif_rram_ctrl_wr_fifo_push(rram_state, 4, data_short));
-  return rram_ctrl_testutils_wait_transaction_end(rram_state);
+  status_t result = rram_ctrl_testutils_read(rram_state, word_addr_aligned,
+                                             data_short, partition_type, 4, 0);
+  if (status_ok(result)) {
+    data_short[word_idx] = *data;
+    result = rram_ctrl_testutils_write(rram_state, word_addr_aligned,
+                                       data_short, partition_type, 4);
+  }
+  // The words can be secret. Clear them with zeros, because
+  // `hardened_memshred()` needs entropy, which not every program enables.
+  for (size_t i = 0; i < ARRAYSIZE(data_short); ++i) {
+    ((volatile uint32_t *)data_short)[i] = 0;
+  }
+  return result;
 }
 
 status_t rram_ctrl_testutils_read(dif_rram_ctrl_state_t *rram_state,

@@ -29,6 +29,8 @@ pub enum RpcError {
         received_crc: u32,
         msg_body: String,
     },
+    #[error("message of {len} bytes is longer than its maximum of {max_size} bytes")]
+    MessageTooLong { len: usize, max_size: usize },
 }
 impl_serializable_error!(RpcError);
 
@@ -68,7 +70,7 @@ where
 
     fn send_with_padding(&self, device: &T, max_size: usize) -> Result<String> {
         let mut s = serde_json::to_string(self)?;
-        let pad_len = max_size - s.len();
+        let pad_len = padding_len(&s, max_size)?;
         let pad_str = ' '.to_string().repeat(pad_len);
         s.insert_str(s.len() - 1, &pad_str);
         device.write(s.as_bytes())?;
@@ -83,7 +85,7 @@ where
     ) -> Result<String> {
         // Craft the UJSON string and pad with whitespace.
         let mut s = serde_json::to_string(self)?;
-        let pad_len = max_size - s.len();
+        let pad_len = padding_len(&s, max_size)?;
         let pad_str = ' '.to_string().repeat(pad_len);
         s.insert_str(s.len() - 1, &pad_str);
         // Craft the CRC and pad with whitespace.
@@ -152,6 +154,13 @@ where
     }
 }
 
+fn padding_len(msg: &str, max_size: usize) -> Result<usize> {
+    let len = msg.len();
+    max_size
+        .checked_sub(len)
+        .ok_or_else(|| RpcError::MessageTooLong { len, max_size }.into())
+}
+
 fn check_crc(json_str: &str, crc_str: &str) -> Result<()> {
     let crc = crc_str.parse::<u32>()?;
     let actual_crc = Crc::<u32>::new(&CRC_32_ISO_HDLC).checksum(json_str.as_bytes());
@@ -164,4 +173,44 @@ fn check_crc(json_str: &str, crc_str: &str) -> Result<()> {
         .into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::task::{Context, Poll};
+
+    /// Records what is sent.
+    #[derive(Default)]
+    struct MockConsole(RefCell<Vec<u8>>);
+
+    impl ConsoleDevice for MockConsole {
+        fn poll_read(&self, _cx: &mut Context<'_>, _buf: &mut [u8]) -> Poll<Result<usize>> {
+            Poll::Pending
+        }
+
+        fn write(&self, buf: &[u8]) -> Result<()> {
+            self.0.borrow_mut().extend_from_slice(buf);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn padding_fills_up_to_max_size() -> Result<()> {
+        let device = MockConsole::default();
+        let msg = OttfCrc { crc: 1 };
+        assert_eq!(msg.send_with_padding(&device, 9)?, r#"{"crc":1}"#);
+        assert_eq!(msg.send_with_padding(&device, 12)?, r#"{"crc":1   }"#);
+        Ok(())
+    }
+
+    #[test]
+    fn padding_rejects_messages_above_max_size() {
+        let device = MockConsole::default();
+        let msg = OttfCrc { crc: 1 };
+        assert!(msg.send_with_padding(&device, 8).is_err());
+        assert!(msg.send_with_padding_and_crc(&device, 8, true).is_err());
+        assert!(device.0.borrow().is_empty());
+    }
 }
