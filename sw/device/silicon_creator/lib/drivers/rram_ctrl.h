@@ -195,7 +195,8 @@ enum {
   X(kRramCtrlInfoPageDiceCerts,           kRramCtrlInfoPageTypeWindowA, 24,  4,  6) \
   /**
    * Unused remainder of window A.
-   * It is locked without any permissions.
+   * The mutable ROM_EXT locks it without any permissions, so that a ROM_EXT
+   * update can split it into more pages.
    */ \
   X(kRramCtrlInfoPageReservedA,           kRramCtrlInfoPageTypeWindowA, 28, 36,  7) \
   /**
@@ -211,7 +212,7 @@ enum {
   X(kRramCtrlInfoPageOwnerReserved7,      kRramCtrlInfoPageTypeWindowB, 28,  4,  7) \
   /**
    * Unused remainder of window B up to the OTP pages.
-   * It is locked without any permissions.
+   * The mutable ROM_EXT locks it in the same way.
    */ \
   X(kRramCtrlInfoPageReservedB,           kRramCtrlInfoPageTypeWindowB, 32, 26,  8) \
 // clang-format on
@@ -370,6 +371,16 @@ enum {
   kRramCtrlSecMmioDataRegionProtect = 2,
   kRramCtrlSecMmioDataRegionProtectLock = 1,
   kRramCtrlSecMmioInit = 1,
+  // 2 writes: EMUL_INFO_REGION_${window} and EMUL_INFO_REGWEN_${window}.
+  kRramCtrlSecMmioEmulInfoWindowInit = 2,
+  // 2 writes: EMUL_INFO_SUBREGION_${i} and EMUL_INFO_SUBREGION_REGWEN_${i}.
+  kRramCtrlSecMmioEmulInfoPagePlace = 2,
+  // All emulated pages are placed, except for the 2 reserved ones.
+  kRramCtrlSecMmioEmulInfoLayoutInit =
+      (kRramCtrlInfoPageCountEmul - 2) * kRramCtrlSecMmioEmulInfoPagePlace,
+  // The 2 reserved pages are placed and locked.
+  kRramCtrlSecMmioEmulInfoReservedLock =
+      2 * (kRramCtrlSecMmioEmulInfoPagePlace + kRramCtrlSecMmioInfoCfgLock),
 };
 
 /**
@@ -557,13 +568,13 @@ OT_ASSERT_SIZE(rram_ctrl_perms_t, 4);
 void rram_ctrl_data_default_perms_set(rram_ctrl_perms_t perms);
 
 /**
- * Sets access permissions for a real (non-emulated) info page.
+ * Sets access permissions for an info page.
  *
  * The caller is responsible for calling
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoPermsSet)` when sec_mmio is
  * being used to check expectations.
  *
- * @param info_page A real information page (not emulated).
+ * @param info_page An information page, real or emulated.
  * @param perms New permissions.
  */
 void rram_ctrl_info_perms_set(const rram_ctrl_info_page_t *info_page,
@@ -653,31 +664,31 @@ void rram_ctrl_data_region_protect(rram_ctrl_region_index_t region,
                                    hardened_bool_t lock);
 
 /**
- * Sets configuration settings for a real (non-emulated) info page.
+ * Sets configuration settings for an info page.
  *
  * The caller is responsible for calling
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoCfgSet)` when sec_mmio is
  * being used to check expectations.
  *
- * @param info_page A real information page (not emulated).
+ * @param info_page An information page, real or emulated.
  * @param cfg New configuration settings.
  */
 void rram_ctrl_info_cfg_set(const rram_ctrl_info_page_t *info_page,
                             rram_ctrl_cfg_t cfg);
 
 /**
- * Write-locks configuration settings for a real (non-emulated) info page.
+ * Write-locks configuration settings for an info page.
  *
  * The caller is responsible for calling
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoCfgLock)` when sec_mmio is
  * being used to check expectations.
  *
- * @param info_page A real information page (not emulated).
+ * @param info_page An information page, real or emulated.
  */
 void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page);
 
 /**
- * Disables all access to a real (non-emulated) info page and locks its
+ * Disables all access to an info page and locks its
  * configuration until reset.
  *
  * Zeroes both the cfg register (clearing all permissions and configuration
@@ -687,9 +698,65 @@ void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page);
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoPageLockdown)` when sec_mmio
  * is being used to check expectations.
  *
- * @param info_page A real information page (not emulated).
+ * @param info_page An information page, real or emulated.
  */
 void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page);
+
+/**
+ * Enables both emulated info windows and locks them until reset.
+ *
+ * From then on, the emulated info pages are not accessible through the host
+ * interface.
+ * Software can only access those that are placed, according to their
+ * permissions.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(2 * kRramCtrlSecMmioEmulInfoWindowInit)` when
+ * sec_mmio is being used to check expectations.
+ */
+void rram_ctrl_emul_info_windows_init(void);
+
+/**
+ * Places an emulated info page in its window and locks the placement until
+ * reset.
+ *
+ * The page only becomes accessible once all pages with a lower subregion in
+ * the same window are placed too.
+ * Placing a page again has no effect.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioEmulInfoPagePlace)` when sec_mmio
+ * is being used to check expectations.
+ *
+ * @param info_page An emulated information page.
+ */
+void rram_ctrl_emul_info_page_place(const rram_ctrl_info_page_t *info_page);
+
+/**
+ * Places all emulated info pages, except for the reserved ones.
+ *
+ * The reserved pages remain inaccessible, because they are not placed.
+ *
+ * `rram_ctrl_emul_info_windows_init()` must have been called before, either by
+ * this or by the previous boot stage.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioEmulInfoLayoutInit)` when sec_mmio
+ * is being used to check expectations.
+ */
+void rram_ctrl_emul_info_layout_init(void);
+
+/**
+ * Places the reserved emulated info pages and locks them without permissions.
+ *
+ * `rram_ctrl_emul_info_layout_init()` must have been called before.
+ * Afterwards, the layout of both windows is fixed until reset.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioEmulInfoReservedLock)` when
+ * sec_mmio is being used to check expectations.
+ */
+void rram_ctrl_emul_info_reserved_lock(void);
 
 /**
  * Enable execution from RRAM.

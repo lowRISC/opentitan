@@ -404,7 +404,6 @@ rom_error_t rram_ctrl_data_read(uint32_t addr, uint32_t word_count,
 
 static uint32_t info_page_addr(const rram_ctrl_info_page_t *info_page,
                                uint32_t offset) {
-  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   return info_page->page_id * RRAM_CTRL_PARAM_BYTES_PER_PAGE + offset;
 }
 
@@ -463,22 +462,77 @@ void rram_ctrl_data_default_perms_set(rram_ctrl_perms_t perms) {
                    reg);
 }
 
+/**
+ * Returns the address of the configuration register of an info page.
+ *
+ * `INFO_PAGE_CFG` and `EMUL_INFO_SUBREGION_CFG` have the same fields, except
+ * that the latter has no `EN` field.
+ */
+static uint32_t info_cfg_addr(const rram_ctrl_info_page_t *info_page) {
+  if (info_page->type != kRramCtrlInfoPageTypeReal) {
+    return rram_ctrl_core_base() +
+           RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_REG_OFFSET +
+           info_page->subregion * sizeof(uint32_t);
+  }
+  return rram_ctrl_core_base() + RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET +
+         info_page->page_id * sizeof(uint32_t);
+}
+
+/**
+ * Returns the address of the register that locks the configuration of an info
+ * page.
+ */
+static uint32_t info_cfg_regwen_addr(const rram_ctrl_info_page_t *info_page) {
+  if (info_page->type != kRramCtrlInfoPageTypeReal) {
+    return rram_ctrl_core_base() +
+           RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_REGWEN_0_REG_OFFSET +
+           info_page->subregion * sizeof(uint32_t);
+  }
+  return rram_ctrl_core_base() + RRAM_CTRL_INFO_REGWEN_0_REG_OFFSET +
+         info_page->page_id * sizeof(uint32_t);
+}
+
+#define ASSERT_SAME_CFG_FIELD_(field_)                                   \
+  static_assert(                                                         \
+      RRAM_CTRL_INFO_PAGE_CFG_0_##field_##_0_OFFSET ==                   \
+              RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_##field_##_0_OFFSET && \
+          RRAM_CTRL_INFO_PAGE_CFG_0_##field_##_0_MASK ==                 \
+              RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_##field_##_0_MASK,     \
+      "Real and emulated info page configuration must match")
+ASSERT_SAME_CFG_FIELD_(RD_EN);
+ASSERT_SAME_CFG_FIELD_(WR_EN);
+ASSERT_SAME_CFG_FIELD_(SCRAMBLE_EN);
+ASSERT_SAME_CFG_FIELD_(ECC_EN);
+#undef ASSERT_SAME_CFG_FIELD_
+
+/**
+ * Sets the `EN` field in the configuration of a real info page.
+ *
+ * The field is reserved for emulated info pages, which are enabled by placing
+ * them.
+ */
+static uint32_t info_cfg_enable(const rram_ctrl_info_page_t *info_page,
+                                uint32_t reg) {
+  if (info_page->type != kRramCtrlInfoPageTypeReal) {
+    return reg;
+  }
+  return bitfield_field32_write(reg, RRAM_CTRL_INFO_PAGE_CFG_0_EN_0_FIELD,
+                                kMultiBitBool4True);
+}
+
 void rram_ctrl_info_perms_set(const rram_ctrl_info_page_t *info_page,
                               rram_ctrl_perms_t perms) {
-  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   SEC_MMIO_ASSERT_WRITE_INCREMENT(kRramCtrlSecMmioInfoPermsSet, 1);
 
-  uint32_t cfg_offset = RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET +
-                        info_page->page_id * sizeof(uint32_t);
+  const uint32_t cfg_addr = info_cfg_addr(info_page);
   // Read first to preserve ECC and scrambling bits.
-  uint32_t reg = sec_mmio_read32(rram_ctrl_core_base() + cfg_offset);
-  reg = bitfield_field32_write(reg, RRAM_CTRL_INFO_PAGE_CFG_0_EN_0_FIELD,
-                               kMultiBitBool4True);
+  uint32_t reg = sec_mmio_read32(cfg_addr);
+  reg = info_cfg_enable(info_page, reg);
   reg = bitfield_field32_write(reg, RRAM_CTRL_INFO_PAGE_CFG_0_RD_EN_0_FIELD,
                                perms.read);
   reg = bitfield_field32_write(reg, RRAM_CTRL_INFO_PAGE_CFG_0_WR_EN_0_FIELD,
                                perms.write);
-  sec_mmio_write32(rram_ctrl_core_base() + cfg_offset, reg);
+  sec_mmio_write32(cfg_addr, reg);
 }
 
 void rram_ctrl_data_default_cfg_set(rram_ctrl_cfg_t cfg) {
@@ -579,35 +633,100 @@ void rram_ctrl_data_region_protect(rram_ctrl_region_index_t region,
 
 void rram_ctrl_info_cfg_set(const rram_ctrl_info_page_t *info_page,
                             rram_ctrl_cfg_t cfg) {
-  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   SEC_MMIO_ASSERT_WRITE_INCREMENT(kRramCtrlSecMmioInfoCfgSet, 1);
 
-  uint32_t cfg_offset = RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET +
-                        info_page->page_id * sizeof(uint32_t);
+  const uint32_t cfg_addr = info_cfg_addr(info_page);
   // Read first to preserve permission bits.
-  uint32_t reg = sec_mmio_read32(rram_ctrl_core_base() + cfg_offset);
-  reg = bitfield_field32_write(reg, RRAM_CTRL_INFO_PAGE_CFG_0_EN_0_FIELD,
-                               kMultiBitBool4True);
+  uint32_t reg = sec_mmio_read32(cfg_addr);
+  reg = info_cfg_enable(info_page, reg);
   reg = bitfield_field32_write(
       reg, RRAM_CTRL_INFO_PAGE_CFG_0_SCRAMBLE_EN_0_FIELD, cfg.scrambling);
   reg = bitfield_field32_write(reg, RRAM_CTRL_INFO_PAGE_CFG_0_ECC_EN_0_FIELD,
                                cfg.ecc);
-  sec_mmio_write32(rram_ctrl_core_base() + cfg_offset, reg);
+  sec_mmio_write32(cfg_addr, reg);
 }
 
 void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page) {
-  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
-  uint32_t regwen_offset = RRAM_CTRL_INFO_REGWEN_0_REG_OFFSET +
-                           info_page->page_id * sizeof(uint32_t);
-  sec_mmio_write32(rram_ctrl_core_base() + regwen_offset, 0);
+  sec_mmio_write32(info_cfg_regwen_addr(info_page), 0);
 }
 
 void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page) {
-  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
-  uint32_t cfg_offset = RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET +
-                        info_page->page_id * sizeof(uint32_t);
-  uint32_t regwen_offset = RRAM_CTRL_INFO_REGWEN_0_REG_OFFSET +
-                           info_page->page_id * sizeof(uint32_t);
-  sec_mmio_write32(rram_ctrl_core_base() + cfg_offset, 0);
-  sec_mmio_write32(rram_ctrl_core_base() + regwen_offset, 0);
+  const uint32_t cfg_addr = info_cfg_addr(info_page);
+  const uint32_t regwen_addr = info_cfg_regwen_addr(info_page);
+  sec_mmio_write32(cfg_addr, 0);
+  sec_mmio_write32(regwen_addr, 0);
+}
+
+static void emul_info_window_init(uint32_t window, uint32_t base,
+                                  uint32_t num_pages) {
+  uint32_t reg = 0;
+  reg = bitfield_field32_write(reg, RRAM_CTRL_EMUL_INFO_REGION_0_BASE_0_FIELD,
+                               base);
+  // `SIZE` is the offset of the last page, see `rram_ctrl_region_cfg.sv`.
+  reg = bitfield_field32_write(reg, RRAM_CTRL_EMUL_INFO_REGION_0_SIZE_0_FIELD,
+                               num_pages - 1);
+  reg = bitfield_field32_write(reg, RRAM_CTRL_EMUL_INFO_REGION_0_EN_0_FIELD,
+                               kMultiBitBool4True);
+  const uint32_t offset = window * sizeof(uint32_t);
+  sec_mmio_write32(
+      rram_ctrl_core_base() + RRAM_CTRL_EMUL_INFO_REGION_0_REG_OFFSET + offset,
+      reg);
+  sec_mmio_write32(
+      rram_ctrl_core_base() + RRAM_CTRL_EMUL_INFO_REGWEN_0_REG_OFFSET + offset,
+      0);
+}
+
+void rram_ctrl_emul_info_windows_init(void) {
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kRramCtrlSecMmioEmulInfoWindowInit, 2);
+  emul_info_window_init(kRramCtrlEmulWindowA, kRramCtrlEmulPageBaseA,
+                        kRramCtrlEmulWindowPagesA);
+  emul_info_window_init(kRramCtrlEmulWindowB, kRramCtrlEmulPageBaseB,
+                        kRramCtrlEmulWindowPagesB);
+}
+
+void rram_ctrl_emul_info_page_place(const rram_ctrl_info_page_t *info_page) {
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kRramCtrlSecMmioEmulInfoPagePlace, 2);
+  HARDENED_CHECK_NE(info_page->type, kRramCtrlInfoPageTypeReal);
+
+  const uint32_t offset = info_page->subregion * sizeof(uint32_t);
+  sec_mmio_write32(
+      rram_ctrl_core_base() + RRAM_CTRL_EMUL_INFO_SUBREGION_0_REG_OFFSET +
+          offset,
+      bitfield_field32_write(0, RRAM_CTRL_EMUL_INFO_SUBREGION_0_TOP_0_FIELD,
+                             info_page->subregion_top));
+  sec_mmio_write32(rram_ctrl_core_base() +
+                       RRAM_CTRL_EMUL_INFO_SUBREGION_REGWEN_0_REG_OFFSET +
+                       offset,
+                   0);
+}
+
+void rram_ctrl_emul_info_layout_init(void) {
+#define INFO_PAGE_PTR_(name_, type_, page_, num_pages_, subregion_) &name_,
+  static const rram_ctrl_info_page_t *const kPages[] = {
+      RRAM_CTRL_INFO_PAGES_DEFINE(INFO_PAGE_PTR_)};
+#undef INFO_PAGE_PTR_
+
+  // The real pages come first in the table.
+  size_t i = kRramCtrlInfoPageCountReal, r = kRramCtrlInfoPageCountEmul - 1;
+  for (; launder32(i) < kRramCtrlInfoPageCount &&
+         launder32(r) < kRramCtrlInfoPageCountEmul;
+       ++i, --r) {
+    // `rram_ctrl_emul_info_reserved_lock()` places the reserved pages.
+    if (kPages[i] == &kRramCtrlInfoPageReservedA ||
+        kPages[i] == &kRramCtrlInfoPageReservedB) {
+      continue;
+    }
+    rram_ctrl_emul_info_page_place(kPages[i]);
+  }
+  HARDENED_CHECK_EQ(i, kRramCtrlInfoPageCount);
+  HARDENED_CHECK_EQ(r, SIZE_MAX);
+}
+
+void rram_ctrl_emul_info_reserved_lock(void) {
+  rram_ctrl_emul_info_page_place(&kRramCtrlInfoPageReservedA);
+  rram_ctrl_emul_info_page_place(&kRramCtrlInfoPageReservedB);
+  // The reserved pages have no permissions out of reset.
+  // Lock them like this, so that later boot stages cannot use them.
+  rram_ctrl_info_cfg_lock(&kRramCtrlInfoPageReservedA);
+  rram_ctrl_info_cfg_lock(&kRramCtrlInfoPageReservedB);
 }

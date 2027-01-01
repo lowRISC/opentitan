@@ -45,6 +45,10 @@ class MockRramCtrl : public global_mock::GlobalMock<MockRramCtrl> {
   MOCK_METHOD(void, InfoCfgLock, (const rram_ctrl_info_page_t *));
   MOCK_METHOD(void, ExecSet, (uint32_t));
   MOCK_METHOD(void, InfoPageLockdown, (const rram_ctrl_info_page_t *));
+  MOCK_METHOD(void, EmulInfoWindowsInit, ());
+  MOCK_METHOD(void, EmulInfoPagePlace, (const rram_ctrl_info_page_t *));
+  MOCK_METHOD(void, EmulInfoLayoutInit, ());
+  MOCK_METHOD(void, EmulInfoReservedLock, ());
 };
 
 }  // namespace internal
