@@ -179,6 +179,13 @@ class chip_sw_spi_passthrough_collision_vseq extends chip_sw_spi_passthrough_vse
               // agent and this sequence do not.
               host_rsp.payload_q = {device_rsp.payload_q};
             end
+            if (device_rsp.read_pipeline_mode > 0 && device_rsp.num_lanes == 4) begin
+              // With the read pipeline enabled, the passthrough reads one item more from the
+              // downstream flash than it returns to the host on quad reads. Drop it, as
+              // chip_sw_spi_passthrough_vseq does.
+              void'(device_rsp.payload_q.pop_back());
+              if (device_rsp.read_size > 0) device_rsp.read_size--;
+            end
             if (!host_rsp.compare(device_rsp)) begin
               `uvm_error(`gfn, $sformatf("Compare mismatch\nhost_rsp:\n%sdevice_rsp:\n%s",
                                          host_rsp.sprint(), device_rsp.sprint()))
