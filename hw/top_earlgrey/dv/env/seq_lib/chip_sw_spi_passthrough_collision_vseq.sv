@@ -115,6 +115,8 @@ class chip_sw_spi_passthrough_collision_vseq extends chip_sw_spi_passthrough_vse
                                          opcode == local::opcode;
                                          address_q.size() == 0;
                                          payload_q.size() <= local::max_payload_size;
+                                         // A Page Program always carries data.
+                                         opcode == SpiFlashPageProgram -> payload_q.size() > 0;
                                          read_size == payload_q.size(););
         end
         `uvm_send(m_spi_host_seq);
@@ -173,12 +175,13 @@ class chip_sw_spi_passthrough_collision_vseq extends chip_sw_spi_passthrough_vse
           while (host_rsp_q.size() > 0) begin
             host_rsp = host_rsp_q.pop_front();
             device_rsp = device_rsp_q.pop_front();
-            if (opcode == SpiFlashReadSts1) begin
+            if (host_rsp.opcode == SpiFlashReadSts1) begin
               // Nullify the comparison of status registers between host and
               // device for reads, as the DUT will track changes, but the device
               // agent and this sequence do not.
               host_rsp.payload_q = {device_rsp.payload_q};
             end
+            drop_pipelined_read_byte(device_rsp);
             if (!host_rsp.compare(device_rsp)) begin
               `uvm_error(`gfn, $sformatf("Compare mismatch\nhost_rsp:\n%sdevice_rsp:\n%s",
                                          host_rsp.sprint(), device_rsp.sprint()))
