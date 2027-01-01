@@ -1,0 +1,16 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// The Earl Grey 2 scenario tests: the firmware in sw/device/tests/eg2_scenarios and the sequence
+// chip_sw_eg2_scenarios_vseq.
+{
+  tests: [
+    {
+      name: chip_sw_eg2_scenarios
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+    }
+  ]
+}
