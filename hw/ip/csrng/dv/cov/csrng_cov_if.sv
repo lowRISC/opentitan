@@ -255,7 +255,8 @@ interface csrng_cov_if (
                                                 bit [3:0]              clen,
                                                 bit [3:0]              flags,
                                                 bit [11:0]             glen,
-                                                bit [1:0]              flags_transition);
+                                                bit [1:0]              flags_transition,
+                                                bit                    adata_zero);
     option.name         = "csrng_cmds_cg";
     option.per_instance = 1;
 
@@ -386,6 +387,12 @@ interface csrng_cov_if (
       ignore_bins ignore_invalid_mubi = !binsof(cp_flags) intersect { MuBi4True, MuBi4False };
     }
     cmd_flag0_transition_app_cross: cross cp_flags_transition, cp_app;
+
+    cp_gen_adata: coverpoint {clen != 0, adata_zero} iff (acmd == GEN) {
+      bins no_adata     = { 2'b00 };
+      bins random_adata = { 2'b10 };
+      bins zero_adata   = { 2'b11 };
+    }
   endgroup : csrng_cmds_cg
 
   // Covergroup to sample SW reads of GENBITS and INT_STATE_VAL
@@ -571,12 +578,15 @@ interface csrng_cov_if (
                                          mubi4_t                flags_previous);
     bit flags_previous_bit = (flags_previous == MuBi4True) ? 1'b1 : 1'b0;
     bit flags_current_bit = (cs_item.flags == MuBi4True) ? 1'b1 : 1'b0;
+    bit adata_zero = (cs_item.clen != 0);
+    foreach (cs_item.cmd_data_q[i]) adata_zero &= (cs_item.cmd_data_q[i] == '0);
     csrng_cmds_cg_inst.sample(hwapp,
                               cs_item.acmd,
                               cs_item.clen,
                               cs_item.flags,
                               cs_item.glen,
-                              {flags_previous_bit, flags_current_bit}
+                              {flags_previous_bit, flags_current_bit},
+                              adata_zero
                              );
     csrng_sts_cg_inst.sample();
   endfunction
