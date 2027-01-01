@@ -235,14 +235,17 @@ During other states, it is not possible to either read or modify the collateral.
 This specifically limits the danger of rogue software images during any TEST_UNLOCKED state.
 However, as these signals only gate functional access and not DFT access, it is still possible for a malicious agent to bypass this protection by abusing scan shift/capture mechanics.
 
-While the OWNER_SEED_SW_RW_EN is statically enabled in the states shown above, the CREATOR_SEED_SW_RW_EN is only enabled if the device has not yet been personalized (i.e., the OTP partition holding the root key has not been locked down yet).
+The OWNER_SEED_SW_RW_EN is statically enabled in the states shown above.
+In DEV, PROD and PROD_END states, the CREATOR_SEED_SW_RW_EN is only enabled if the device has not yet been personalized (i.e., the OTP partition holding the root key has not been locked down yet).
+In RMA state, it is always enabled.
 
 For a list of the collateral in the NVM and OTP and an explanation of how that collateral is affected by these signals, see the [OTP collateral](#otp-collateral) and [NVM collateral](#nvm-collateral) sections.
 
 #### SEED_HW_RD_EN
 
 The SEED_HW_RD_EN signal controls whether the owner and creator root keys can be accessed by hardware.
-This signal is dependent on the personalization state of the device and will only be enabled if the device has been personalized (i.e., when the OTP partition holding the root key has been locked down).
+In DEV, PROD and PROD_END states, this signal is only enabled if the device has been personalized (i.e., when the OTP partition holding the root key has been locked down).
+In RMA state, it is always enabled.
 
 #### RMA_STATE
 
@@ -312,7 +315,8 @@ The table below summarizes the software accessibility of all life cycle collater
 {{#include lc_ctrl_otp_accessibility.md}}
 
 Note that CREATOR_SEED_SW_RW_EN is set to OFF if SECRET2_DIGEST has a nonzero value in PROD, PROD_END and DEV states.
-SEED_HW_RD_EN only becomes active if SECRET2_DIGEST has a nonzero value in DEV, PROD, PROD_END and RMA states.
+In DEV, PROD and PROD_END states, SEED_HW_RD_EN only becomes active if SECRET2_DIGEST has a nonzero value.
+In RMA state, it is always active.
 
 ## NVM Collateral
 
@@ -347,7 +351,8 @@ Just as with OTP, the table below enumerates accessibility of NVM collateral.
 {{#include lc_ctrl_nvm_accessibility.md}}
 
 Note that CREATOR_SEED_SW_RW_EN is set to OFF if SECRET2_DIGEST has a nonzero value in PROD, PROD_END and DEV states.
-SEED_HW_RD_EN only becomes active if SECRET2_DIGEST has a nonzero value in DEV, PROD, PROD_END and RMA states.
+In DEV, PROD and PROD_END states, SEED_HW_RD_EN only becomes active if SECRET2_DIGEST has a nonzero value.
+In RMA state, it is always active.
 OWNER_SEED_SW_RW_EN is always enabled during DEV, PROD, PROD_END and RMA states.
 
 See also [Device Life Cycle Architecture](../../../../doc/security/specs/device_life_cycle/README.md) for more information on creator/owner isolation.
