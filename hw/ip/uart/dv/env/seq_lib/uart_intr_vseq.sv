@@ -306,6 +306,16 @@ class uart_intr_vseq extends uart_base_vseq;
         // no rx timeout if no data in rx fifo
         wait_for_baud_clock_cycles(timeout_val * 2);
         check_one_intr(.uart_intr(uart_intr), .exp(0));
+
+        // nor with a timeout value of 0
+        ral.timeout_ctrl.en.set(1);
+        ral.timeout_ctrl.val.set(0);
+        csr_update(ral.timeout_ctrl);
+        wait_for_baud_clock_cycles(2);
+        check_one_intr(.uart_intr(uart_intr), .exp(0));
+        ral.timeout_ctrl.en.set(en_timeout);
+        ral.timeout_ctrl.val.set(timeout_val);
+        csr_update(ral.timeout_ctrl);
       end
 
       RxParityErr: begin

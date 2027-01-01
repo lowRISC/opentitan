@@ -384,7 +384,9 @@ module uart_core (
               rx_tick_baud                        ? (rx_timeout_count_q + 24'd1) :
               rx_timeout_count_q;
 
-  assign event_rx_timeout = (rx_timeout_count_q == uart_rxto_val) & uart_rxto_en;
+  // An empty FIFO holds the count at 0, which must not match a timeout value of 0.
+  assign event_rx_timeout = uart_rxto_en & (rx_fifo_depth != '0) &
+                            (rx_timeout_count_q == uart_rxto_val);
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
