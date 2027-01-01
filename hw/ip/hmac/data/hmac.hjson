@@ -208,7 +208,7 @@
             '''
     }
     { name: "FSM.SPARSE"
-      desc: "The HMAC core and done-tracking FSMs are sparsely encoded."
+      desc: "The HMAC core FSM is sparsely encoded."
     }
     { name: "FSM.LOCAL_ESC"
       desc: '''
