@@ -80,8 +80,17 @@ rom_error_t ownership_key_validate(size_t page, ownership_key_t key,
     }
     ecdsa = &signature->ecdsa;
   } else {
-    const owner_detached_signature_t *detached = ownership_signature_scan(
-        NVM_DATA_BASE_ADDR, NVM_DATA_SIZE_BYTES, command, nonce);
+    // Only scan the usable part of each slot.
+    // On RRAM, the end of each slot is reserved for the emulated info pages.
+    // The hardware denies all memory-mapped reads of these pages.
+    const owner_detached_signature_t *detached =
+        ownership_signature_scan(NVM_DATA_BASE_ADDR + NVM_SLOT_A_START_BYTES,
+                                 NVM_SLOT_USABLE_SIZE_BYTES, command, nonce);
+    if (detached == NULL) {
+      detached =
+          ownership_signature_scan(NVM_DATA_BASE_ADDR + NVM_SLOT_B_START_BYTES,
+                                   NVM_SLOT_USABLE_SIZE_BYTES, command, nonce);
+    }
     if (detached == NULL) {
       return kErrorOwnershipSignatureNotFound;
     }
