@@ -122,6 +122,25 @@ SECTIONS {
     *(.text)
     *(.text.*)
 
+    /**
+     * Read-only data is in this executable output section, not in a `.rodata`
+     * of its own. Purecap code reaches a read-only global PCC-relative
+     * (AUIPCC) only when the linker finds it in an executable output section;
+     * in any other section the linker resolves the access CGP-relative
+     * (AUICGP), into the globals in RAM, which reads the wrong memory. PCC
+     * covers this section, so the constants are reachable from code as they
+     * are in the CHERIoT RTOS, whose read-only data is part of each
+     * compartment's code.
+     *
+     * Small read-only data comes before regular read-only data for the same
+     * reasons as in the data section.
+     */
+    . = ALIGN(8);
+    *(.srodata)
+    *(.srodata.*)
+    *(.rodata)
+    *(.rodata.*)
+
     /* Ensure section end is word-aligned. */
     . = ALIGN(4);
   } > ottf_nvm
@@ -138,22 +157,6 @@ SECTIONS {
     /* Ensure section end is word-aligned. */
     . = ALIGN(4);
     _text_end = .;
-  } > ottf_nvm
-
-  /**
-   * Read-only data section, containing all large compile-time constants, like
-   * strings.
-   */
-  .rodata : ALIGN(8) {
-    /**
-     * Small read-only data comes before regular read-only data for the same
-     * reasons as in the data section.
-     */
-    *(.srodata)
-    *(.srodata.*)
-    *(.rodata)
-    *(.rodata.*)
-
   } > ottf_nvm
 
   /**
@@ -206,22 +209,16 @@ SECTIONS {
     /* Ensure section end is word-aligned. */
     . = ALIGN(4);
     _data_end = .;
-    _data_init_end = LOADADDR(.data) + SIZEOF(.data);
 
     /**
-     * This puts it in ram_main at runtime (for the VMA), but puts the section
-     * into NVM for load time (for the LMA). This is why `_data_init_*` uses
-     * `LOADADDR`.
-     *
-     * Using `AT>` means we don't have to keep track of the next free part of
-     * NVM, as we do in our other linker scripts.
+     * BSS is in the same output section as the data, not in a `.bss` of its
+     * own. Purecap code reaches every global through CGP, and the linker
+     * resolves a global's CGP offset from the middle of the output section
+     * that holds it (the CHERIoT ABI's biased CGP). One output section for all
+     * globals gives one CGP: a capability to this section, with its address in
+     * the middle. The cost is that the zeroes of BSS are stored in the image;
+     * the CRT's copy of `.data` then clears BSS as well.
      */
-  } > ram_main AT> ottf_nvm :data_segment
-
-  /**
-   * Standard BSS section. This will be zeroed at runtime by the CRT.
-   */
-  .bss : ALIGN(8) {
     _bss_start = .;
 
     /**
@@ -236,7 +233,20 @@ SECTIONS {
     /* Ensure section end is word-aligned. */
     . = ALIGN(4);
     _bss_end = .;
-  } > ram_main
+    _data_init_end = LOADADDR(.data) + SIZEOF(.data);
+
+    /**
+     * This puts it in ram_main at runtime (for the VMA), but puts the section
+     * into NVM for load time (for the LMA). This is why `_data_init_*` uses
+     * `LOADADDR`.
+     *
+     * Using `AT>` means we don't have to keep track of the next free part of
+     * NVM, as we do in our other linker scripts.
+     */
+  } > ram_main AT> ottf_nvm :data_segment
+
+  /* Past 4 KiB a global is beyond CGP's 12-bit reach and its address is mislinked. */
+  ASSERT(_bss_end - _data_start <= 0x1000, "CHERIoT globals exceed 4 KiB (CGP reach)")
 
   /**
    * FreeRTOS heap (for OTTF).
