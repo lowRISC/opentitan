@@ -22,10 +22,15 @@ class chip_env extends cip_base_env #(
   // A passive environment that monitors the rom_ctrl block
   rom_ctrl_env_pkg::rom_ctrl_env m_rom_ctrl_env;
 
+  eg2_scenario_cov scenario_cov;
+
   `uvm_component_new
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
+    if (cfg.en_cov && cfg.is_active) begin
+      scenario_cov = eg2_scenario_cov::type_id::create("scenario_cov", this);
+    end
     // configure the cpu d tl agent
     // get the vifs from config db
     if (!uvm_config_db#(virtual chip_if)::get(this, "", "chip_vif", cfg.chip_vif)) begin
@@ -57,6 +62,11 @@ class chip_env extends cip_base_env #(
     // get the handle to the sw log monitor for available sw_images.
     if (!uvm_config_db#(sw_logger_vif)::get(this, "", "sw_logger_vif", cfg.sw_logger_vif)) begin
       `uvm_fatal(`gfn, "failed to get sw_logger_vif from uvm_config_db")
+    end
+
+    if (!uvm_config_db#(virtual eg2_dv_console_if)::get(this, "", "eg2_console_vif",
+                                                       cfg.eg2_console_vif)) begin
+      `uvm_fatal(`gfn, "failed to get eg2_console_vif from uvm_config_db")
     end
 
     if (!uvm_config_db#(virtual sw_test_status_if)::get(
@@ -141,6 +151,9 @@ class chip_env extends cip_base_env #(
 
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
+    if (scenario_cov != null) begin
+      virtual_sequencer.scenario_ap.connect(scenario_cov.analysis_export);
+    end
     // Like chip_scoreboard, do not check rom_ctrl's alert for signal integrity errors. When a low
     // power group leaves low power, the alert handler re-initialises its alert channels, and the
     // in-band init looks like one. The alert receivers check signal integrity in hardware.
