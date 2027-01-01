@@ -803,6 +803,7 @@ module tb;
           $assertoff(0, dut.top_earlgrey.earlgrey_pd_main.u_i2c1);
           $assertoff(0, dut.top_earlgrey.earlgrey_pd_main.u_i2c2);
           $assertoff(0, dut.top_earlgrey.earlgrey_pd_aon.u_pinmux_part_primary);
+          $assertoff(0, dut.top_earlgrey.earlgrey_pd_main.u_pinmux_part_secondary);
           $assertoff(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_device);
           $assertoff(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_host0);
           $assertoff(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_host1);
@@ -820,6 +821,7 @@ module tb;
           $asserton(0, dut.top_earlgrey.earlgrey_pd_main.u_i2c1);
           $asserton(0, dut.top_earlgrey.earlgrey_pd_main.u_i2c2);
           $asserton(0, dut.top_earlgrey.earlgrey_pd_aon.u_pinmux_part_primary);
+          $asserton(0, dut.top_earlgrey.earlgrey_pd_main.u_pinmux_part_secondary);
           $asserton(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_device);
           $asserton(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_host0);
           $asserton(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_host1);
@@ -835,8 +837,16 @@ module tb;
       forever @dut.chip_if.chip_sw_sleep_pin_mio_dio_val_sva_disable begin
         if (dut.chip_if.chip_sw_sleep_pin_mio_dio_val_sva_disable) begin
           $assertoff(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_device);
+          $assertoff(0,
+              dut.top_earlgrey.earlgrey_pd_main.u_pinmux_part_secondary.S2pPeriphOeKnownO_A);
+          $assertoff(0,
+              dut.top_earlgrey.earlgrey_pd_main.u_pinmux_part_secondary.S2pPadOeKnownO_A);
         end else begin
           $asserton(0, dut.top_earlgrey.earlgrey_pd_main.u_spi_device);
+          $asserton(0,
+              dut.top_earlgrey.earlgrey_pd_main.u_pinmux_part_secondary.S2pPeriphOeKnownO_A);
+          $asserton(0,
+              dut.top_earlgrey.earlgrey_pd_main.u_pinmux_part_secondary.S2pPadOeKnownO_A);
         end
       end
     join
