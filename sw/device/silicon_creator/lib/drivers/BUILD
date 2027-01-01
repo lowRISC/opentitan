@@ -790,6 +790,7 @@ cc_test(
     linkopts = ["-Wl,--defsym=_nvm_slot_reserved_bytes=32768"],
     deps = [
         dual_cc_device_library_of(":rram_ctrl"),
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
         "@googletest//:gtest_main",
     ],
 )

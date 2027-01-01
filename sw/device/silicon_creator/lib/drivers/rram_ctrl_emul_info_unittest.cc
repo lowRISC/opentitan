@@ -10,6 +10,7 @@
 #include "sw/device/silicon_creator/lib/base/mock_sec_mmio.h"
 #include "sw/device/silicon_creator/lib/drivers/mock_otp.h"
 #include "sw/device/silicon_creator/lib/drivers/rram_ctrl.h"
+#include "sw/device/silicon_creator/lib/nvm_ctrl.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
 #include "hw/top/rram_ctrl_regs.h"
@@ -155,6 +156,41 @@ TEST_F(EmulInfoTest, RealPageIsEnabled) {
   rram_ctrl_info_perms_set(
       &kRramCtrlInfoPageFactoryId,
       {.read = kMultiBitBool4True, .write = kMultiBitBool4False});
+}
+
+// RRAM has no erase permission, so an erase needs the write permission.
+TEST_F(EmulInfoTest, EraseNeedsWrite) {
+  const uint32_t addr = base_ + RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET;
+  EXPECT_SEC_READ32(addr, 0x66996);
+  EXPECT_SEC_WRITE32(addr, 0x66696);
+  nvm_ctrl_info_perms_set(kNvmInfoPageFactoryId, kNvmPagePermsErase);
+
+  EXPECT_SEC_READ32(addr, 0x66696);
+  EXPECT_SEC_WRITE32(addr, 0x66996);
+  nvm_ctrl_info_perms_set(kNvmInfoPageFactoryId, kNvmPagePermsNone);
+}
+
+// Pages without owner access must all be locked, including the emulated ones.
+TEST_F(EmulInfoTest, CreatorInfoPagesLockdown) {
+  auto real = [this](uint32_t page) {
+    EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET + 4 * page,
+                       0);
+    EXPECT_SEC_WRITE32(base_ + RRAM_CTRL_INFO_REGWEN_0_REG_OFFSET + 4 * page,
+                       0);
+  };
+  auto emulated = [this](uint32_t subregion) {
+    EXPECT_SEC_WRITE32(CfgAddr(subregion), 0);
+    EXPECT_SEC_WRITE32(CfgRegwenAddr(subregion), 0);
+  };
+  real(0);
+  real(5);
+  real(6);
+  real(7);
+  emulated(0);
+  emulated(1);
+  emulated(2);
+  nvm_ctrl_creator_info_pages_lockdown();
+  EXPECT_EQ(kNvmCtrlSecMmioCreatorInfoPagesLockdown, 14);
 }
 
 }  // namespace
