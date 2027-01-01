@@ -109,8 +109,20 @@ interface pwrmgr_rstreqs_sva_if
           ) |-> `ESC_RST_CYCLES !rstreqs[ResetEscIdx], clk_i, reset_or_disable)
 
   // Software initiated resets do not affect rstreqs since rstmgr generates them.
+  // A request is served at once, unless a sleep entry starts first.
   `ASSERT(SwResetSetCause_A,
-          $rose(sw_rst_req_i) |-> `SW_RST_CYCLES (reset_cause == HwReq), clk_i,
+          $rose(sw_rst_req_i) |-> `SW_RST_CYCLES (reset_cause inside {HwReq, LowPwrEntry}), clk_i,
           reset_or_disable)
+
+  // Set by a request, even if clk_i is stopped, and cleared only by the reset.
+  logic sw_rst_pending;
+  always_ff @(posedge clk_i or posedge sw_rst_req_i or posedge reset_or_disable) begin
+    if (reset_or_disable) sw_rst_pending <= 1'b0;
+    else if (reset_cause == HwReq) sw_rst_pending <= 1'b0;
+    else if (sw_rst_req_i) sw_rst_pending <= 1'b1;
+  end
+  // A request that a sleep entry overtakes wakes the chip and is served after the wakeup.
+  `ASSERT(SwResetServed_A,
+          $rose(sw_rst_pending) |-> `MAIN_RST_CYCLES !sw_rst_pending, clk_slow_i, reset_or_disable)
 
 endinterface
