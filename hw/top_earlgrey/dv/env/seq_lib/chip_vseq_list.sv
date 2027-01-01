@@ -84,6 +84,7 @@
 `include "chip_sw_i2c_tx_rx_vseq.sv"
 `include "chip_sw_i2c_host_tx_rx_vseq.sv"
 `include "chip_sw_i2c_device_tx_rx_vseq.sv"
+`include "chip_sw_cheriot_switch_error_vseq.sv"
 `include "chip_sw_rv_core_ibex_lockstep_glitch_vseq.sv"
 `include "chip_sw_rv_core_ibex_icache_invalidate_vseq.sv"
 `include "chip_sw_exit_test_unlocked_bootstrap_vseq.sv"

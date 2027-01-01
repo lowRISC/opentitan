@@ -181,8 +181,15 @@
     }
     {
       name: sec_cm_cheriot_enable_ctrl_mubi
-      desc: "Verify the countermeasure(s) CHERIOT_ENABLE.CTRL.MUBI."
+      desc: '''
+            Verify the countermeasure(s) CHERIOT_ENABLE.CTRL.MUBI.
+
+            Lock an invalid CHERIOT_ENA and CHERIOT_ENA_BAR pair, so that the mode switch drives
+            invalid enables. Check that Ibex sets ERR_STATUS.FATAL_CORE_ERR and stops fetching.
+            The `fatal_hw_err` alert alone does not show this, as the switch raises it by itself.
+            '''
       stage: V2S
+      // Covered by the chip-level testpoint chip_sw_cheriot_switch_error.
       tests: []
     }
     {
