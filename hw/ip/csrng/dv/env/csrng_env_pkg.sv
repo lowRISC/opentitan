@@ -37,8 +37,14 @@ package csrng_env_pkg;
   parameter uint     BLOCK_LEN                  = 128;
   parameter uint     CTR_LEN                    = 32;
   parameter uint     RSD_CTR_LEN                = 32;
-  parameter uint     LC_HW_DEBUG_EN_ON_DATA     = 123456789;
-  parameter uint     LC_HW_DEBUG_EN_OFF_DATA    = 987654321;
+  parameter cs_keymgr_div_t LC_HW_DEBUG_EN_ON_DATA = {
+    256'hfc827b4156bf4dcdaef8f4d6faf53fd50067750a9bf9a4519342ed0780a45be0,
+    128'h07fb3e51ae9af6a7246865cb385c7b8a
+  };
+  parameter cs_keymgr_div_t LC_HW_DEBUG_EN_OFF_DATA = {
+    256'h6f2027d7f6e841153db471eed732b5f6fc5cbc10b8732bbb9b6c7a44e293627e,
+    128'h6e550307f59bfcb7c69a2ab37815951d
+  };
   parameter uint     CSRNG_CMD_STS_WIDTH        = 3;
 
   // types
