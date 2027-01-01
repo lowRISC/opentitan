@@ -752,6 +752,42 @@ dif_result_t dif_rram_ctrl_info_region_is_locked(
     bool *locked_out);
 
 /**
+ * Enable an emulated info region (window) and lock it until reset.
+ *
+ * Once enabled, the host interface cannot access the region.
+ * Software can only access the parts that are covered by a configured
+ * subregion.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param region The emulated info region to configure.
+ * @param base First data partition page of the region.
+ * @param size Number of pages in the region.
+ * @return `kDifBadArg` if `handle` is null or another argument is out of range,
+ * `kDifLocked` if the region is already locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_configure_emul_info_region(
+    dif_rram_ctrl_state_t *handle, uint32_t region, uint32_t base,
+    uint32_t size);
+
+/**
+ * Set the last page of an emulated info subregion and lock it until reset.
+ *
+ * A subregion starts after the last page of the previous subregion in the same
+ * emulated info region.
+ * It is only active once all previous subregions are configured too.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion to configure.
+ * @param top Last page of the subregion, relative to the base of its region.
+ * @return `kDifBadArg` if `handle` is null or another argument is out of range,
+ * `kDifLocked` if the subregion is already locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_configure_emul_info_subregion(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion, uint32_t top);
+
+/**
  * Set the interrupt watermarks for the write FIFO.
  *
  * The value of `level` defines the level the write FIFO must drain to before

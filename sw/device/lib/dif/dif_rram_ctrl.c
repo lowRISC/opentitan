@@ -48,6 +48,8 @@ enum {
   kBytesPerPage = RRAM_CTRL_PARAM_BYTES_PER_PAGE,
   kExecEn = RRAM_CTRL_PARAM_EXEC_EN,
   kNumRegions = RRAM_CTRL_PARAM_NUM_REGIONS,
+  kNumEmulInfoRegions = RRAM_CTRL_PARAM_NUM_EMUL_INFO_REGIONS,
+  kNumEmulInfoSubregions = RRAM_CTRL_PARAM_NUM_EMUL_INFO_SUBREGIONS,
 };
 
 /**
@@ -786,6 +788,64 @@ dif_result_t dif_rram_ctrl_info_region_is_locked(
   ptrdiff_t lock_reg_offset = get_info_region_lock_reg_offset(region);
   uint32_t reg = mmio_region_read32(handle->dev.base_addr, lock_reg_offset);
   *locked_out = !bitfield_bit32_read(reg, RRAM_CTRL_INFO_REGWEN_0_REGION_0_BIT);
+  return kDifOk;
+}
+
+/**
+ * Checks whether the write enable register at the given offset is cleared.
+ */
+static bool emul_info_is_locked(const dif_rram_ctrl_state_t *handle,
+                                ptrdiff_t regwen_offset) {
+  return !bitfield_bit32_read(
+      mmio_region_read32(handle->dev.base_addr, regwen_offset),
+      RRAM_CTRL_EMUL_INFO_REGWEN_0_REGION_0_BIT);
+}
+
+dif_result_t dif_rram_ctrl_configure_emul_info_region(
+    dif_rram_ctrl_state_t *handle, uint32_t region, uint32_t base,
+    uint32_t size) {
+  if (handle == NULL || region >= kNumEmulInfoRegions || size == 0 ||
+      base >= kNumUsableDataPages || size > kNumUsableDataPages - base) {
+    return kDifBadArg;
+  }
+  const ptrdiff_t offset = (ptrdiff_t)region * (ptrdiff_t)sizeof(uint32_t);
+  const ptrdiff_t regwen_offset =
+      RRAM_CTRL_EMUL_INFO_REGWEN_0_REG_OFFSET + offset;
+  if (emul_info_is_locked(handle, regwen_offset)) {
+    return kDifLocked;
+  }
+  uint32_t reg = 0;
+  reg = bitfield_field32_write(reg, RRAM_CTRL_EMUL_INFO_REGION_0_BASE_0_FIELD,
+                               base);
+  reg = bitfield_field32_write(reg, RRAM_CTRL_EMUL_INFO_REGION_0_SIZE_0_FIELD,
+                               size - 1);
+  reg = bitfield_field32_write(reg, RRAM_CTRL_EMUL_INFO_REGION_0_EN_0_FIELD,
+                               kMultiBitBool4True);
+  mmio_region_write32(handle->dev.base_addr,
+                      RRAM_CTRL_EMUL_INFO_REGION_0_REG_OFFSET + offset, reg);
+  // rw0c: write 0 to lock.
+  mmio_region_write32(handle->dev.base_addr, regwen_offset, 0);
+  return kDifOk;
+}
+
+dif_result_t dif_rram_ctrl_configure_emul_info_subregion(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion, uint32_t top) {
+  if (handle == NULL || subregion >= kNumEmulInfoSubregions ||
+      top > RRAM_CTRL_EMUL_INFO_SUBREGION_0_TOP_0_MASK) {
+    return kDifBadArg;
+  }
+  const ptrdiff_t offset = (ptrdiff_t)subregion * (ptrdiff_t)sizeof(uint32_t);
+  const ptrdiff_t regwen_offset =
+      RRAM_CTRL_EMUL_INFO_SUBREGION_REGWEN_0_REG_OFFSET + offset;
+  if (emul_info_is_locked(handle, regwen_offset)) {
+    return kDifLocked;
+  }
+  mmio_region_write32(handle->dev.base_addr,
+                      RRAM_CTRL_EMUL_INFO_SUBREGION_0_REG_OFFSET + offset,
+                      bitfield_field32_write(
+                          0, RRAM_CTRL_EMUL_INFO_SUBREGION_0_TOP_0_FIELD, top));
+  // rw0c: write 0 to lock.
+  mmio_region_write32(handle->dev.base_addr, regwen_offset, 0);
   return kDifOk;
 }
 
