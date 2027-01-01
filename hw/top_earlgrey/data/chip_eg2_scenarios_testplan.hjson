@@ -1,0 +1,28 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: chip_eg2_scenarios
+  testpoints: [
+    {
+      name: chip_sw_eg2_scenario_cold_boot
+      desc: '''Cold boot, scenario 1 of the Earl Grey 2 scenario session.
+
+            - The bench waits for SC_READY, then sends one to four cold boot commands and STOP,
+              each as one SPI TPM write.
+            - After a power-on reset, the firmware checks the CPU's base instruction set, the
+              CHERIoT mode register, the reset reason the test ROM recorded, and that the main
+              SRAM has no new scrambling key from OTP and no initialisation error.
+            - Each cold boot SC_DONE reply must carry the command's sequence number and scenario,
+              a passing status, five checks and no failed check. No protocol line may arrive that
+              the bench did not ask for.
+            - The STOP reply must carry a passing status and zero checks, and the health check
+              after it must find no alert, error interrupt or error flag.
+            '''
+      stage: V2
+      si_stage: NA
+      tests: ["chip_sw_eg2_scenarios"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios"]
+    }
+  ]
+}
