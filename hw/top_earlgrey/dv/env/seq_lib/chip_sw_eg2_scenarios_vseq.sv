@@ -78,6 +78,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     wait_for_ready(ready_budget, cheriot);
     // Only the first command can observe the state left by the switch.
     if (selected inside {cmd_t::Handover, cmd_t::HandoverIrq}) num_commands = 1;
+    if (selected == cmd_t::RramRepair) num_commands = 1;
     // A mixed boot needs at least one pair. Draw the next scenario only
     // after the previous reply, with the same TAP and OTP image throughout.
     if (mixed && num_commands < 2) num_commands = 2;
@@ -104,7 +105,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
                               command.arg), UVM_LOW)
     // The reply may come before the transfer task returns.
     expected_tag = command.id inside {cmd_t::Jtag, cmd_t::Sysrst, cmd_t::BusError,
-                                      cmd_t::Concurrent} ? "SC_EVENT" : "SC_DONE";
+                                      cmd_t::Concurrent, cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
     tpm_send(words);
   endtask
 
@@ -127,6 +128,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       `DV_CHECK_EQ_FATAL(fields[4], command.arg[3], "CPU data")
       fabric_access(command);
       acknowledge_event(fields, "SC_DONE");
+    end else if (command.id == cmd_t::RramRepair) begin
+      inject_rram_fault(sequence_id, command, deadline);
     end else if (command.id == cmd_t::Sysrst) begin
       sysrst_keys(sequence_id, command, deadline);
     end

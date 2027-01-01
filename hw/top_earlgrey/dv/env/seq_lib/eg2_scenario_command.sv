@@ -24,6 +24,7 @@ class eg2_scenario_command extends uvm_object;
     RevokeTraffic = 19,
     RramOps = 21,
     RramPaths = 22,
+    RramRepair = 24,
     Sysrst   = 66
   } scenario_e;
 
@@ -128,6 +129,18 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint rram_repair_c {
+    if (id == RramRepair) {
+      arg[0] inside {[0:3]};
+      arg[1] inside {[0:31]};
+      arg[2] inside {1, 2};
+      arg[4] inside {[0:63]};
+      arg[5] inside {[0:63]};
+      arg[6] inside {0, 1};
+      arg[7] inside {0, 1};
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -170,6 +183,7 @@ class eg2_scenario_command extends uvm_object;
       RevokeTraffic: return 16 + arg[0] + 1;
       RramOps: return 140;
       RramPaths: return 268;
+      RramRepair: return 189;
       default:  return 0;
     endcase
   endfunction

@@ -399,12 +399,13 @@
     }
     {
       name: chip_sw_eg2_scenario_rram_repair
-      desc: '''Correctable ECC and Rewrite. Inject one fault, verify correction, repair and
-            subsequent clean reads. Selected with +eg2_param_scenario=24.'''
+      desc: '''Inject one correctable fault, verify the page, rewrite the row and check clean reads.
+            Selected with +eg2_param_scenario=24.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_rram_repair", "chip_sw_eg2_rram_repair_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"

@@ -25,6 +25,7 @@ enum {
   kScenarioRevokeTraffic = 19,
   kScenarioRramOps = 21,
   kScenarioRramPaths = 22,
+  kScenarioRramRepair = 24,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_

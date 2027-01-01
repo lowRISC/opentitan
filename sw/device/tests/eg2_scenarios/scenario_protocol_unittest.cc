@@ -287,6 +287,20 @@ TEST(ScenarioArguments, RramOwnedPages) {
   }
 }
 
+TEST(ScenarioArguments, RepairBounds) {
+  scenario_command_t c = Command(kScenarioRramRepair);
+  EXPECT_FALSE(scenario_arguments_valid(&c));
+  c.arg[2] = 2;
+  for (unsigned i : {0, 1, 2, 4, 5, 6, 7}) {
+    const unsigned limit[] = {4, 32, 3, 0, 64, 64, 2, 2};
+    c.arg[i] = limit[i] - 1;
+    EXPECT_TRUE(scenario_arguments_valid(&c));
+    c.arg[i]++;
+    EXPECT_FALSE(scenario_arguments_valid(&c));
+    c.arg[i]--;
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

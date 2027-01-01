@@ -233,10 +233,114 @@ static volatile uint32_t *host_page(uint32_t offset) {
 #endif
 }
 
+// After a corrected read: the interrupt, the count and location of this
+// correction kind, the other kind's unchanged; returns the new count.
+static uint32_t correction(scenario_result_t *r, unsigned count_reg,
+                           unsigned loc_reg, unsigned other_count,
+                           unsigned other_loc, uint32_t prior,
+                           uint32_t other_value, uint32_t other_location,
+                           uint32_t irq, uint32_t offset) {
+  uint32_t count = eg2_rram_reg(count_reg);
+  uint32_t both = (1u << RRAM_CTRL_INTR_STATE_CORR1_ERR_BIT) |
+                  (1u << RRAM_CTRL_INTR_STATE_CORR2_ERR_BIT);
+  scenario_equal(r, eg2_rram_reg(RRAM_CTRL_INTR_STATE_REG_OFFSET) & both, irq);
+  // At least one macro read. Instruction-fetch contention may evict a buffer
+  // entry between host loads; each new macro read must be counted.
+  scenario_equal(r, count > prior, true);
+  scenario_equal(r, eg2_rram_reg(loc_reg), offset);
+  scenario_equal(r, eg2_rram_reg(other_count), other_value);
+  scenario_equal(r, eg2_rram_reg(other_loc), other_location);
+  eg2_rram_reg_wr(RRAM_CTRL_INTR_STATE_REG_OFFSET, both);
+  return count;
+}
+
+static void repair(const scenario_command_t *c, scenario_result_t *r,
+                   uint32_t base, const uint32_t data[128]) {
+  const uint32_t offset = base + kEg2RramWordBytes * c->arg[1];
+  uint32_t actual[128];
+  eg2_rram_result_t op = {0};
+  unsigned count = c->arg[2] == 1 ? RRAM_CTRL_CORR1_ERR_CNT_REG_OFFSET
+                                  : RRAM_CTRL_CORR2_ERR_CNT_REG_OFFSET;
+  unsigned loc = c->arg[2] == 1 ? RRAM_CTRL_CORR1_ERR_LOC_REG_OFFSET
+                                : RRAM_CTRL_CORR2_ERR_LOC_REG_OFFSET;
+  unsigned other_count = c->arg[2] == 1 ? RRAM_CTRL_CORR2_ERR_CNT_REG_OFFSET
+                                        : RRAM_CTRL_CORR1_ERR_CNT_REG_OFFSET;
+  unsigned other_loc = c->arg[2] == 1 ? RRAM_CTRL_CORR2_ERR_LOC_REG_OFFSET
+                                      : RRAM_CTRL_CORR1_ERR_LOC_REG_OFFSET;
+  uint32_t saved_count = eg2_rram_reg(count),
+           saved_other = eg2_rram_reg(other_count);
+  uint32_t saved_other_loc = eg2_rram_reg(other_loc);
+  uint32_t irq = 1u << (c->arg[2] == 1 ? RRAM_CTRL_INTR_STATE_CORR1_ERR_BIT
+                                       : RRAM_CTRL_INTR_STATE_CORR2_ERR_BIT);
+  uint32_t both = (1u << RRAM_CTRL_INTR_STATE_CORR1_ERR_BIT) |
+                  (1u << RRAM_CTRL_INTR_STATE_CORR2_ERR_BIT);
+  eg2_rram_reg_wr(count, 0);
+  eg2_rram_reg_wr(RRAM_CTRL_INTR_STATE_REG_OFFSET, both);
+  scenario_equal(r, eg2_rram_reg(count), 0);
+  scenario_equal(r, eg2_rram_reg(RRAM_CTRL_INTR_STATE_REG_OFFSET) & both, 0);
+  if (r->status != kScenarioOk)
+    goto restore;
+
+  if (!scenario_check(r, scenario_bench_sync(c, 1, offset, c->arg[2]), true,
+                      kScenarioTimeout))
+    goto restore_page;
+  // Verify the whole page against known data before trusting Rewrite.
+  bool done = eg2_rram_read(kEg2RramPartData, base, actual, 128, &op);
+  if (!completed(r, done, &op, 128))
+    goto restore_page;
+  for (unsigned i = 0; i < 128; ++i)
+    scenario_equal(r, actual[i], data[i]);
+  correction(r, count, loc, other_count, other_loc, 0, saved_other,
+             saved_other_loc, irq, offset);
+  if (r->status != kScenarioOk)
+    goto restore_page;
+
+  op.words = 0;
+  eg2_rram_start(kEg2RramOpRewrite, kEg2RramPartData, offset, 4);
+  done = eg2_rram_wait_done(&op, kPolls);
+  if (!completed(r, done, &op, 0))
+    goto restore_page;
+  uint32_t n = eg2_rram_reg(count);
+  eg2_rram_reg_wr(RRAM_CTRL_INTR_STATE_REG_OFFSET, both);
+  // Evict the repaired row from the four-entry buffer before checking it.
+  volatile uint32_t *host = host_page(base);
+  for (unsigned i = 0; i < 20; ++i) {
+    unsigned word = c->arg[1] < 16 ? 108 + i : i;
+    scenario_equal(r, host[word], data[word]);
+  }
+  done = eg2_rram_read(kEg2RramPartData, offset, actual, 4, &op);
+  if (!completed(r, done, &op, 4))
+    goto restore_page;
+  for (unsigned i = 0; i < 4; ++i) {
+    unsigned word = 4 * c->arg[1] + i;
+    scenario_equal(r, actual[i], data[word]);
+    scenario_equal(r, host[word], data[word]);
+  }
+  scenario_equal(r, eg2_rram_reg(count), n);
+  scenario_equal(r, eg2_rram_reg(other_count), saved_other);
+  scenario_equal(r, eg2_rram_reg(RRAM_CTRL_INTR_STATE_REG_OFFSET) & both, 0);
+  if (r->status == kScenarioOk)
+    goto restore;
+restore_page:
+  // On failure remove the fault using the original data, even if a
+  // corrected read or a Rewrite could not be trusted.
+  done = eg2_rram_write(kEg2RramPartData, base, data, 128, &op);
+  scenario_check(r, done && op.err_code == 0 && op.words == 128, true,
+                 kScenarioCleanupFailure);
+restore:
+  eg2_rram_reg_wr(RRAM_CTRL_INTR_STATE_REG_OFFSET, both);
+  eg2_rram_reg_wr(count, saved_count);
+  scenario_check(r, eg2_rram_reg(count), saved_count, kScenarioCleanupFailure);
+  scenario_check(r, eg2_rram_reg(RRAM_CTRL_INTR_STATE_REG_OFFSET) & both, 0,
+                 kScenarioCleanupFailure);
+}
+
 scenario_result_t scenario_rram(const scenario_command_t *c) {
   scenario_result_t r = {.digest = kScenarioHashStart};
   // Pages 3584..3587 are above the image and below the OTP pages.
   uint32_t page = kEg2RramScratchFirstPage + c->arg[0];
+  if (c->id == kScenarioRramRepair)
+    page += 4;  // Separate fault pages.
   uint32_t offset = page * kEg2RramPageBytes;
   uint32_t data[128], actual[128];
   eg2_rram_result_t op = {0};
@@ -262,6 +366,10 @@ scenario_result_t scenario_rram(const scenario_command_t *c) {
   bool done = eg2_rram_write(kEg2RramPartData, offset, data, 128, &op);
   if (!completed(&r, done, &op, 128))
     goto cleanup;
+  if (c->id == kScenarioRramRepair) {
+    repair(c, &r, offset, data);
+    goto cleanup;
+  }
   done = eg2_rram_read(kEg2RramPartData, offset, actual, 128, &op);
   if (!completed(&r, done, &op, 128))
     goto cleanup;
