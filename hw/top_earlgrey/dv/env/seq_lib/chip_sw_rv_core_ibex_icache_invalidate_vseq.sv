@@ -44,24 +44,26 @@ class chip_sw_rv_core_ibex_icache_invalidate_vseq extends chip_sw_base_vseq;
     `uvm_info(`gfn, $sformatf("Running test with %0d expected icache invalidations",
                               exp_num_icache_invals), UVM_LOW)
 
-    fork
-      begin
-        // Count number of completed icache invalidations.  This thread is meant to not stop until
-        // it is killed after the completion of the second thread (which can time out, so this is
-        // never an infinite loop).
-        forever begin
-          await_icache_inval();
-          num_icache_invals++;
+    fork begin : isolation_fork
+      fork
+        begin
+          // Count number of completed icache invalidations.  This thread is meant to not stop until
+          // it is killed after the completion of the second thread (which can time out, so this is
+          // never an infinite loop).
+          forever begin
+            await_icache_inval();
+            num_icache_invals++;
+          end
         end
-      end
-      begin
-        // Wait for the core to signal completion of the icache invalidations by completing the test
-        // program.  If the core does not signal completion, the enclosing fork will not join and
-        // the test will time out.
-        `DV_WAIT(cfg.sw_test_status_vif.sw_test_status == SwTestStatusPassed)
-      end
-    join_any
-    disable fork;
+        begin
+          // Wait for the core to signal completion of the icache invalidations by completing the
+          // test program.  If the core does not signal completion, the enclosing fork will not join
+          // and the test will time out.
+          `DV_WAIT(cfg.sw_test_status_vif.sw_test_status == SwTestStatusPassed)
+        end
+      join_any
+      disable fork;
+    end join
 
     // Check that the number of actual icache invalidations matches the expectation.
     `DV_CHECK_EQ(num_icache_invals, exp_num_icache_invals,
