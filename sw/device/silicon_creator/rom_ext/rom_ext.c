@@ -175,6 +175,14 @@ static rom_error_t rom_ext_init(boot_data_t *boot_data) {
   // boot-loop.
   HARDENED_RETURN_IF_ERROR(retention_sram_check_version());
 
+  // Make the info pages available that the ROM does not use.
+  // The IMM_SECTION has already done this unless it is empty.
+  nvm_ctrl_info_layout_init();
+  SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInfoLayoutInit);
+  // Only the mutable ROM_EXT locks the unused remainder of the info pages.
+  nvm_ctrl_info_reserved_lock();
+  SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInfoReservedLock);
+
   // Get the boot_data record
   HARDENED_RETURN_IF_ERROR(boot_data_read(lc_state, boot_data));
 

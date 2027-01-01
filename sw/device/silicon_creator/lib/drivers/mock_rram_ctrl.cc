@@ -95,5 +95,21 @@ void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page) {
   MockRramCtrl::Instance().InfoPageLockdown(info_page);
 }
 
+void rram_ctrl_emul_info_windows_init(void) {
+  MockRramCtrl::Instance().EmulInfoWindowsInit();
+}
+
+void rram_ctrl_emul_info_page_place(const rram_ctrl_info_page_t *info_page) {
+  MockRramCtrl::Instance().EmulInfoPagePlace(info_page);
+}
+
+void rram_ctrl_emul_info_layout_init(void) {
+  MockRramCtrl::Instance().EmulInfoLayoutInit();
+}
+
+void rram_ctrl_emul_info_reserved_lock(void) {
+  MockRramCtrl::Instance().EmulInfoReservedLock();
+}
+
 }  // extern "C"
 }  // namespace rom_test

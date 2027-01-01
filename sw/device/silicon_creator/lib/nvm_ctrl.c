@@ -104,9 +104,15 @@ const rram_ctrl_info_page_t *nvm_ctrl_rram_page_info(nvm_info_page_t page) {
 }
 
 static rram_ctrl_perms_t perms_to_rram(nvm_page_perms_t p) {
+  // RRAM has no erase permission.
+  // An erase is a write of `kNvmErasedWord`, so it needs the write permission.
+  uint32_t write = (uint32_t)p.write;
+  if (p.erase == kMultiBitBool4True) {
+    write = kMultiBitBool4True;
+  }
   return (rram_ctrl_perms_t){
       .read = (uint32_t)p.read,
-      .write = (uint32_t)p.write,
+      .write = write,
   };
 }
 
@@ -234,44 +240,28 @@ enum {
 
 void nvm_ctrl_init(void) {
   rram_ctrl_init();
-  // `DEFAULT_REGION.RD_EN` resets to false in hardware, and boot data lives
-  // on an emulated info page (mapped onto the data partition), so it must be
-  // persistently enabled here rather than only bracketing individual
-  // operations like `nvm_ctrl_bootstrap_page_program` does.
+  // `DEFAULT_REGION.RD_EN` resets to false in hardware and also gates host
+  // reads, so it must be enabled to execute the next boot stage.
   rram_ctrl_data_default_perms_set((rram_ctrl_perms_t){
       .read = kMultiBitBool4True,
       .write = kMultiBitBool4False,
   });
-  // Emulated info pages (e.g. OwnerSlot0/1, DiceCerts, BootData0/1) don't
-  // get individual permissions like real info pages; they all share Region
-  // B instead. Grant it read/write access so they can be written during
-  // boot. The grant covers Region B's whole reserved window, not just the
-  // pages the table in rram_ctrl.h currently assigns (`kRramCtrlEmulPageCountB`
-  // pages) -- everything up to the OTP tail, which must never be granted
-  // access -- so a page added there later needs no change here.
-  rram_ctrl_data_region_protect(
-      kRramCtrlEmulRegionB, kRramCtrlEmulPageBaseB,
-      kRramCtrlEmulPageEndB - kRramCtrlOtpPageCount - kRramCtrlEmulPageBaseB,
-      (rram_ctrl_perms_t){
-          .read = kMultiBitBool4True,
-          .write = kMultiBitBool4True,
-      },
-      rram_ctrl_data_default_cfg_get(), kHardenedBoolFalse);
-  // `CreatorReserved0` lives in Region A instead (see the comment on
-  // `kRramCtrlEmulRegionA`), so it needs its own, identical grant -- also
-  // covering the whole window, with no OTP tail to exclude here.
-  rram_ctrl_data_region_protect(kRramCtrlEmulRegionA, kRramCtrlEmulPageBaseA,
-                                kRramCtrlEmulPageEndA - kRramCtrlEmulPageBaseA,
-                                (rram_ctrl_perms_t){
-                                    .read = kMultiBitBool4True,
-                                    .write = kMultiBitBool4True,
-                                },
-                                rram_ctrl_data_default_cfg_get(),
-                                kHardenedBoolFalse);
-  // Two calls above, each unlocked, so 2 * `kRramCtrlSecMmioDataRegionProtect`
-  // writes total.
-  SEC_MMIO_WRITE_INCREMENT(2 * kRramCtrlSecMmioDataRegionProtect);
+  // Deny all accesses to the emulated info pages, except to those placed below.
+  rram_ctrl_emul_info_windows_init();
+  // Only place the boot data pages here.
+  // The next boot stage places the other pages with
+  // `nvm_ctrl_info_layout_init()`, so that the ROM does not fix their layout.
+  rram_ctrl_emul_info_page_place(&kRramCtrlInfoPageBootData0);
+  rram_ctrl_emul_info_page_place(&kRramCtrlInfoPageBootData1);
+  // Configure scrambling and ECC for the boot data pages.
+  rram_ctrl_cfg_t boot_data_cfg = rram_ctrl_boot_data_cfg_get();
+  rram_ctrl_info_cfg_set(&kRramCtrlInfoPageBootData0, boot_data_cfg);
+  rram_ctrl_info_cfg_set(&kRramCtrlInfoPageBootData1, boot_data_cfg);
 }
+
+void nvm_ctrl_info_layout_init(void) { rram_ctrl_emul_info_layout_init(); }
+
+void nvm_ctrl_info_reserved_lock(void) { rram_ctrl_emul_info_reserved_lock(); }
 
 void nvm_ctrl_disable(void) { rram_ctrl_disable(); }
 
@@ -319,7 +309,7 @@ rom_error_t nvm_ctrl_chip_erase(void) {
   // image's data in any page the new image doesn't explicitly program.
   //
   // Slot A has its own separate reserved tail (see `NVM_SLOT_A_END_BYTES`),
-  // used for `CreatorReserved0`'s dedicated region; skip it for the same
+  // used for the other emulated info pages; skip it for the same
   // reason.
   rram_ctrl_data_default_perms_set((rram_ctrl_perms_t){
       .read = kMultiBitBool4True,
@@ -435,7 +425,7 @@ rom_error_t nvm_ctrl_bootstrap_sector_erase(uint32_t addr) {
 rom_error_t nvm_ctrl_info_read(nvm_info_page_t page, uint32_t offset,
                                uint32_t word_count, void *data) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     return rram_ctrl_data_read(p->page_id * NVM_BYTES_PER_PAGE + offset,
                                word_count, data);
   }
@@ -447,7 +437,7 @@ rom_error_t nvm_ctrl_info_read_zeros_on_read_error(nvm_info_page_t page,
                                                    uint32_t word_count,
                                                    void *data) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     // Emulated pages are plain data-partition reads; there is no separate
     // "zeros on read error" data-partition primitive to fall back to.
     return rram_ctrl_data_read(p->page_id * NVM_BYTES_PER_PAGE + offset,
@@ -459,7 +449,7 @@ rom_error_t nvm_ctrl_info_read_zeros_on_read_error(nvm_info_page_t page,
 rom_error_t nvm_ctrl_info_write(nvm_info_page_t page, uint32_t offset,
                                 uint32_t word_count, const void *data) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     return rram_ctrl_data_write(p->page_id * NVM_BYTES_PER_PAGE + offset,
                                 word_count, data);
   }
@@ -478,10 +468,8 @@ rom_error_t nvm_ctrl_info_erase(nvm_info_page_t page) {
   enum { kPageWords = NVM_BYTES_PER_PAGE / sizeof(uint32_t) };
   uint32_t erased[kPageWords];
   memset(erased, 0xff, sizeof(erased));
-  if (p->emulated) {
-    // Emulated pages are addressed individually within the shared
-    // data-partition region: each physical page this entry spans is just a
-    // data-partition page.
+  if (p->type != kRramCtrlInfoPageTypeReal) {
+    // Each physical page this entry spans is just a data-partition page.
     for (uint32_t i = 0; i < p->num_pages; ++i) {
       HARDENED_RETURN_IF_ERROR(rram_ctrl_data_write(
           (p->page_id + i) * NVM_BYTES_PER_PAGE, kPageWords, erased));
@@ -501,26 +489,8 @@ void nvm_ctrl_data_default_perms_set(nvm_page_perms_t perms) {
   rram_ctrl_data_default_perms_set(perms_to_rram(perms));
 }
 
-// clang-format off
-// NOTE (RRAM): the functions below are no-ops for emulated info pages, since
-// emulated pages share one memory-protection region with a fixed,
-// always-open policy and cannot be configured individually; see the TODO on
-// `rram_ctrl_info_page_t`. Callers at existing SEC_MMIO_WRITE_INCREMENT()
-// call sites assume a fixed number of actual register writes regardless of
-// which page they target; on an emulated page these no-ops perform fewer
-// (typically zero) writes than that, so `sec_mmio_check_counters()` will see
-// fewer actual writes than expected on any boot path that calls one of these
-// on an emulated page. Auditing/adjusting those call sites (in ownership.c,
-// boot_data.c, owner_block.c, cert/dice_chain.c, manuf/ft_personalize.c,
-// rom_ext.c, etc.) to account for real vs. emulated pages is a known,
-// accepted follow-up, not solved here.
-// clang-format on
 void nvm_ctrl_info_perms_set(nvm_info_page_t page, nvm_page_perms_t perms) {
-  const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
-    return;
-  }
-  rram_ctrl_info_perms_set(p, perms_to_rram(perms));
+  rram_ctrl_info_perms_set(page_ptr(page), perms_to_rram(perms));
 }
 
 void nvm_ctrl_data_default_cfg_set(nvm_page_cfg_t cfg) {
@@ -535,22 +505,12 @@ nvm_page_cfg_t nvm_ctrl_boot_data_cfg_get(void) {
   return cfg_from_rram(rram_ctrl_boot_data_cfg_get());
 }
 
-// See the RRAM emulated-page NOTE above `nvm_ctrl_info_perms_set`.
 void nvm_ctrl_info_cfg_set(nvm_info_page_t page, nvm_page_cfg_t cfg) {
-  const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
-    return;
-  }
-  rram_ctrl_info_cfg_set(p, cfg_to_rram(cfg));
+  rram_ctrl_info_cfg_set(page_ptr(page), cfg_to_rram(cfg));
 }
 
-// See the RRAM emulated-page NOTE above `nvm_ctrl_info_perms_set`.
 void nvm_ctrl_info_cfg_lock(nvm_info_page_t page) {
-  const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
-    return;
-  }
-  rram_ctrl_info_cfg_lock(p);
+  rram_ctrl_info_cfg_lock(page_ptr(page));
 }
 
 void nvm_ctrl_data_region_protect(uint32_t region, uint32_t page_offset,
@@ -568,29 +528,13 @@ void nvm_ctrl_bank_erase_perms_set(hardened_bool_t enable) {
 void nvm_ctrl_exec_set(uint32_t exec_val) { rram_ctrl_exec_set(exec_val); }
 
 void nvm_ctrl_creator_info_pages_lockdown(void) {
-  // Only 4 of the 7 pages below are real (non-emulated) RRAM info pages; see
-  // the loop below and the TODO on `rram_ctrl_info_page_t`.
-  SEC_MMIO_ASSERT_WRITE_INCREMENT(kNvmCtrlSecMmioCreatorInfoPagesLockdown, 8);
+  SEC_MMIO_ASSERT_WRITE_INCREMENT(kNvmCtrlSecMmioCreatorInfoPagesLockdown,
+                                  2 * kNvmPagesNoOwnerAccessCount);
   size_t i = 0, r = kNvmPagesNoOwnerAccessCount - 1;
   for (; launder32(i) < kNvmPagesNoOwnerAccessCount &&
          launder32(r) < kNvmPagesNoOwnerAccessCount;
        ++i, --r) {
-    const rram_ctrl_info_page_t *p = page_ptr(kNvmPagesNoOwnerAccess[i]);
-    // Of the 7 pages above, 3 (BootData0, BootData1, CreatorReserved0) are
-    // emulated, so none get the real-page lockdown below. 2 of those
-    // (BootData0, BootData1) additionally share a memory-protection region
-    // with owner-needed pages (OwnerSlot0/1, DiceCerts, ...), so lockdown
-    // couldn't revoke creator access to them alone even if it tried;
-    // CreatorReserved0 has its own dedicated region (see
-    // `kRramCtrlEmulRegionA`) but isn't revoked either -- nothing here
-    // does region-level lockdown yet, only per-page. Known, accepted gap;
-    // see the TODO on `rram_ctrl_info_page_t`.
-    // `kNvmCtrlSecMmioCreatorInfoPagesLockdown` is tech-conditional in
-    // nvm_ctrl.h and already accounts for only the real pages below being
-    // written.
-    if (!p->emulated) {
-      rram_ctrl_info_page_lockdown(p);
-    }
+    rram_ctrl_info_page_lockdown(page_ptr(kNvmPagesNoOwnerAccess[i]));
   }
   HARDENED_CHECK_EQ(i, kNvmPagesNoOwnerAccessCount);
   HARDENED_CHECK_EQ(r, SIZE_MAX);
@@ -599,6 +543,14 @@ void nvm_ctrl_creator_info_pages_lockdown(void) {
 #else  // !USE_RRAM
 
 void nvm_ctrl_init(void) { flash_ctrl_init(); }
+
+void nvm_ctrl_info_layout_init(void) {
+  // All flash info pages are physical pages.
+}
+
+void nvm_ctrl_info_reserved_lock(void) {
+  // All flash info pages are physical pages.
+}
 
 void nvm_ctrl_disable(void) { flash_ctrl_disable(); }
 

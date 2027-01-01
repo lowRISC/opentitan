@@ -1281,6 +1281,9 @@ bool test_main(void) {
   // This is needed to avoid a watchdog reset if enabled in the ROM.
   watchdog_disable();
 
+  // Make the info pages available that the ROM does not use.
+  nvm_ctrl_info_layout_init();
+
   // Enable peripherals, ATE GPIO indicators, and the SPI console.
   CHECK_STATUS_OK(peripheral_handles_init());
   pinmux_testutils_init(&pinmux);

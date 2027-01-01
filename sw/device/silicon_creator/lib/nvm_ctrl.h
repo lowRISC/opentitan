@@ -307,38 +307,13 @@ enum {
 // Callers keep their SEC_MMIO_WRITE_INCREMENT() call sites; only the constant
 // name changes during migration.
 //
-// RRAM caveat: `kNvmCtrlSecMmioInfoPermsSet`, `kNvmCtrlSecMmioInfoCfgSet`,
-// `kNvmCtrlSecMmioInfoCfgLock`, `kNvmCtrlSecMmioCertInfoPageCreatorCfg`, and
-// `kNvmCtrlSecMmioCertInfoPageOwnerRestrict` are single constants shared by
-// call sites that each target a caller-chosen `nvm_info_page_t`. For RRAM,
-// `nvm_ctrl_info_perms_set`/`_cfg_set`/`_cfg_lock` are no-ops on an emulated
-// info page (see the TODO on `rram_ctrl_info_page_t`), so any call site
-// targeting an emulated page (e.g. OwnerSlot0/1, DiceCerts, OwnerReserved4-7)
-// performs fewer actual register writes than these constants assume. This is
-// a known, accepted gap for call sites whose target page varies at runtime:
-// making those fully correct would require auditing every call site
-// (ownership.c, owner_block.c, cert/dice_chain.c, manuf/ft_personalize.c,
-// rom_ext.c, ...) to conditionally increment based on the specific page
-// targeted. Call sites with a FIXED, statically-known page set don't have
-// this excuse and must account for emulated pages precisely:
-// `kNvmCtrlSecMmioCreatorInfoPagesLockdown` (fixed inside nvm_ctrl.c) does so
-// below, and `boot_data.c`'s three call sites (always BootData0/BootData1,
-// always emulated on RRAM) do so with their own `#if defined(USE_RRAM)` at
-// each `SEC_MMIO_WRITE_INCREMENT` rather than via this shared constant.
+// On RRAM, they are the same for real and emulated info pages.
 enum {
   kNvmCtrlSecMmioCertInfoPageCreatorCfg = 2,
   kNvmCtrlSecMmioCertInfoPageOwnerRestrict = 2,
   kNvmCtrlSecMmioCertInfoPagesOwnerRestrict = 5,
-#if defined(USE_RRAM)
-  // 2 writes for each of the 4 pages (of the 7 in kNvmPagesNoOwnerAccess)
-  // that are real (non-emulated) RRAM info pages: FactoryId, CreatorSecret,
-  // OwnerSecret, WaferAuthSecret. The other 3 (BootData0, BootData1,
-  // CreatorReserved0) are emulated and are skipped (see the TODO on
-  // `rram_ctrl_info_page_t`).
-  kNvmCtrlSecMmioCreatorInfoPagesLockdown = 8,
-#else
+  // 2 writes for each of the 7 pages in `kNvmPagesNoOwnerAccess`.
   kNvmCtrlSecMmioCreatorInfoPagesLockdown = 14,
-#endif
   kNvmCtrlSecMmioDataDefaultCfgSet = 1,
   kNvmCtrlSecMmioDataDefaultPermsSet = 1,
   kNvmCtrlSecMmioExecSet = 1,
@@ -349,10 +324,16 @@ enum {
   kNvmCtrlSecMmioBankErasePermsSet = 1,
 #if defined(USE_RRAM)
   // 1 write from `rram_ctrl_data_default_cfg_set` (via `rram_ctrl_init`) plus
-  // 1 from the `rram_ctrl_data_default_perms_set` call in `nvm_ctrl_init`.
-  kNvmCtrlSecMmioInit = 2,
+  // 1 from the `rram_ctrl_data_default_perms_set` call in `nvm_ctrl_init`, 4
+  // for the emulated info windows, 4 for placing the boot data pages and 2 for
+  // their configuration.
+  kNvmCtrlSecMmioInit = 12,
+  kNvmCtrlSecMmioInfoLayoutInit = kRramCtrlSecMmioEmulInfoLayoutInit,
+  kNvmCtrlSecMmioInfoReservedLock = kRramCtrlSecMmioEmulInfoReservedLock,
 #else
   kNvmCtrlSecMmioInit = 3,
+  kNvmCtrlSecMmioInfoLayoutInit = 0,
+  kNvmCtrlSecMmioInfoReservedLock = 0,
 #endif
   // 2 writes: MP_REGION_${region} and MP_REGION_CFG_${region}.
   kNvmCtrlSecMmioDataRegionProtect = 2,
@@ -370,6 +351,35 @@ enum {
  * `SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInit)` when sec_mmio is used.
  */
 void nvm_ctrl_init(void);
+
+/**
+ * Makes all info pages available.
+ *
+ * On RRAM, `nvm_ctrl_init()` only makes the real info pages and the boot data
+ * pages available.
+ * Any code that runs directly after the ROM must call this function before it
+ * accesses other info pages.
+ * Calling it again has no effect.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInfoLayoutInit)` when sec_mmio is
+ * used.
+ */
+void nvm_ctrl_info_layout_init(void);
+
+/**
+ * Locks the unused remainder of the emulated info pages on RRAM.
+ *
+ * This is separate from `nvm_ctrl_info_layout_init()`, because the immutable
+ * ROM_EXT must not call it.
+ * A ROM_EXT update can then still split the remainder into more pages.
+ * The mutable ROM_EXT must call it before it starts the owner code.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInfoReservedLock)` when sec_mmio is
+ * used.
+ */
+void nvm_ctrl_info_reserved_lock(void);
 
 /**
  * Permanently disables the NVM controller.

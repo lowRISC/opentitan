@@ -752,6 +752,95 @@ dif_result_t dif_rram_ctrl_info_region_is_locked(
     bool *locked_out);
 
 /**
+ * Enable an emulated info region (window) and lock it until reset.
+ *
+ * Once enabled, the host interface cannot access the region.
+ * Software can only access the parts that are covered by a configured
+ * subregion.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param region The emulated info region to configure.
+ * @param base First data partition page of the region.
+ * @param size Number of pages in the region.
+ * @return `kDifBadArg` if `handle` is null or another argument is out of range,
+ * `kDifLocked` if the region is already locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_configure_emul_info_region(
+    dif_rram_ctrl_state_t *handle, uint32_t region, uint32_t base,
+    uint32_t size);
+
+/**
+ * Set the last page of an emulated info subregion and lock it until reset.
+ *
+ * A subregion starts after the last page of the previous subregion in the same
+ * emulated info region.
+ * It is only active once all previous subregions are configured too.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion to configure.
+ * @param top Last page of the subregion, relative to the base of its region.
+ * @return `kDifBadArg` if `handle` is null or another argument is out of range,
+ * `kDifLocked` if the subregion is already locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_configure_emul_info_subregion(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion, uint32_t top);
+
+/**
+ * Set memory properties for an emulated info subregion.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion to operate on.
+ * @param properties The memory properties for this `subregion`.
+ * @return `kDifBadArg` if `handle` is null or `subregion` is invalid,
+ * `kDifLocked` if the properties have been locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_set_emul_info_subregion_properties(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion,
+    dif_rram_ctrl_region_properties_t properties);
+
+/**
+ * Get the memory properties for an emulated info subregion.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion in question.
+ * @param[out] properties_out Out-parameter, the memory properties.
+ * @return `kDifBadArg` if `handle` or `properties_out` is null or if
+ * `subregion` is invalid, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_get_emul_info_subregion_properties(
+    const dif_rram_ctrl_state_t *handle, uint32_t subregion,
+    dif_rram_ctrl_region_properties_t *properties_out);
+
+/**
+ * Lock the memory properties of an emulated info subregion until reset.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion to lock.
+ * @return `kDifBadArg` if `handle` is null or `subregion` is invalid,
+ * `kDifLocked` if the properties are already locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_lock_emul_info_subregion_properties(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion);
+
+/**
+ * Check whether the memory properties of an emulated info subregion are locked.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion in question.
+ * @param[out] locked_out Out-parameter, the current lock state.
+ * @return `kDifBadArg` if `handle` or `locked_out` is null or if `subregion` is
+ * invalid, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_emul_info_subregion_properties_is_locked(
+    const dif_rram_ctrl_state_t *handle, uint32_t subregion, bool *locked_out);
+
+/**
  * Set the interrupt watermarks for the write FIFO.
  *
  * The value of `level` defines the level the write FIFO must drain to before

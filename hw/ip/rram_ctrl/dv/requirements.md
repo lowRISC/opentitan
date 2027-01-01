@@ -395,7 +395,7 @@ In each case, they map to more specific requirements in the later sections.
 
 ## 4. Memory protection
 
-- **4.1**: There are 10 data-partition MP regions.
+- **4.1**: There are 8 data-partition MP regions.
 
   The layout of a region is defined by its `MP_REGION_n` register (which gives the base page and region size).
   `SIZE` is one less than the number of pages: the region covers pages `[BASE, BASE + SIZE]` inclusive.

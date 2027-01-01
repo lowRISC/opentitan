@@ -33,6 +33,9 @@ static status_t clear_digest_page(nvm_info_page_t info_page) {
 }
 
 static status_t modify_digest_test(void) {
+  // This binary runs directly after the ROM, without a ROM_EXT.
+  // The ROM does not make the certificate pages available.
+  nvm_ctrl_info_layout_init();
   nvm_ctrl_cert_info_page_creator_cfg(kNvmInfoPageFactoryCerts);
   nvm_ctrl_cert_info_page_creator_cfg(kNvmInfoPageDiceCerts);
   TRY(clear_digest_page(kNvmInfoPageFactoryCerts));

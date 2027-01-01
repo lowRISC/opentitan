@@ -74,10 +74,8 @@ opentitan_test(
         "//hw/top_earlgrey:fpga_cw340_rom_ext": None,
     },
     fpga = fpga_params(
-        # Check that the ISFB info page is configured for RD/WR, but not
-        # locked (RRAM's emulated pages are never locked; see
-        # nvm_testutils_info_page_lock()).
-        exit_success = "info region page=4032 RD-WR-uu-uu UN",
+        # Check that the ISFB info page is configured for RD/WR and locked.
+        exit_success = "info region page=4032 RD-WR-uu-uu LK",
         rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_isfb",
     ),
     linker_script = "//sw/device/lib/testing/test_framework:ottf_ld_silicon_owner_slot_virtual",
@@ -106,8 +104,8 @@ opentitan_test(
         # can no longer observe a difference between "erase denied" and
         # "erase allowed" (see isfb_page_test) -- both produce the same page
         # properties. This exit_success only confirms the page is RD/WR and
-        # unlocked, not that erase was actually withheld.
-        exit_success = "info region page=4032 RD-WR-uu-uu UN",
+        # locked, not that erase was actually withheld.
+        exit_success = "info region page=4032 RD-WR-uu-uu LK",
         rom_ext = "//sw/device/silicon_creator/rom_ext:rom_ext_isfb",
     ),
     linker_script = "//sw/device/lib/testing/test_framework:ottf_ld_silicon_owner_slot_virtual",

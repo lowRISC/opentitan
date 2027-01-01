@@ -45,6 +45,10 @@ class MockRramCtrl : public global_mock::GlobalMock<MockRramCtrl> {
   MOCK_METHOD(void, InfoCfgLock, (const rram_ctrl_info_page_t *));
   MOCK_METHOD(void, ExecSet, (uint32_t));
   MOCK_METHOD(void, InfoPageLockdown, (const rram_ctrl_info_page_t *));
+  MOCK_METHOD(void, EmulInfoWindowsInit, ());
+  MOCK_METHOD(void, EmulInfoPagePlace, (const rram_ctrl_info_page_t *));
+  MOCK_METHOD(void, EmulInfoLayoutInit, ());
+  MOCK_METHOD(void, EmulInfoReservedLock, ());
 };
 
 }  // namespace internal
@@ -71,7 +75,7 @@ MATCHER_P(RramInfoPage, page, "") {
       arg,
       ::testing::AllOf(
           ::testing::Field(&rram_ctrl_info_page_t::page_id, page.page_id),
-          ::testing::Field(&rram_ctrl_info_page_t::emulated, page.emulated),
+          ::testing::Field(&rram_ctrl_info_page_t::type, page.type),
           ::testing::Field(&rram_ctrl_info_page_t::num_pages, page.num_pages)));
 }
 
@@ -94,7 +98,7 @@ inline void ExpectRramInfoErase(MockRramCtrl &mock,
                                 const rram_ctrl_info_page_t &page) {
   enum { kPageWords = RRAM_CTRL_PARAM_BYTES_PER_PAGE / sizeof(uint32_t) };
   for (uint32_t i = 0; i < page.num_pages; ++i) {
-    if (page.emulated) {
+    if (page.type != kRramCtrlInfoPageTypeReal) {
       EXPECT_CALL(mock,
                   DataWrite((page.page_id + i) * RRAM_CTRL_PARAM_BYTES_PER_PAGE,
                             kPageWords, ::testing::_))

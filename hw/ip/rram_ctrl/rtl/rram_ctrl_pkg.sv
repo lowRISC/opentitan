@@ -26,7 +26,7 @@ package rram_ctrl_pkg;
   parameter int unsigned BusIntgWidth    = tlul_pkg::DataIntgWidth;
   parameter int unsigned BusFullWidth    = BusWidth + BusIntgWidth;
 
-  parameter int unsigned MpRegions                   = 10; // controller protection regions
+  parameter int unsigned MpRegions                   = 8;  // controller protection regions
   parameter int unsigned EmulInfoRegions             = 2;  // emulated info page windows
   parameter int unsigned EmulInfoSubregions          = 24; // total number of subregions
   parameter int unsigned EmulInfoSubregionsPerRegion = EmulInfoSubregions / EmulInfoRegions;

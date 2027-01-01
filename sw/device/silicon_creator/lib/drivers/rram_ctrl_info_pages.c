@@ -4,11 +4,24 @@
 
 #include "sw/device/silicon_creator/lib/drivers/rram_ctrl.h"
 
-#define INFO_PAGE_STRUCT_DEF_(name_, page_id_, emulated_, num_pages_) \
-  const rram_ctrl_info_page_t name_ = {                               \
-      .page_id = (page_id_),                                          \
-      .emulated = (emulated_),                                        \
-      .num_pages = (num_pages_),                                      \
+// Resolve the window-relative indices of the table to absolute indices.
+#define INFO_PAGE_BASE_(type_)                                        \
+  ((type_) == kRramCtrlInfoPageTypeWindowA   ? kRramCtrlEmulPageBaseA \
+   : (type_) == kRramCtrlInfoPageTypeWindowB ? kRramCtrlEmulPageBaseB \
+                                             : 0)
+#define INFO_PAGE_SUBREGION_BASE_(type_)                                      \
+  ((type_) == kRramCtrlInfoPageTypeWindowB ? kRramCtrlEmulSubregionsPerWindow \
+                                           : 0)
+
+#define INFO_PAGE_STRUCT_DEF_(name_, type_, page_, num_pages_, subregion_) \
+  const rram_ctrl_info_page_t name_ = {                                    \
+      .type = (type_),                                                     \
+      .page_id = INFO_PAGE_BASE_(type_) + (page_),                         \
+      .num_pages = (num_pages_),                                           \
+      .subregion = INFO_PAGE_SUBREGION_BASE_(type_) + (subregion_),        \
+      .subregion_top = (page_) + (num_pages_) - 1,                         \
   };
 RRAM_CTRL_INFO_PAGES_DEFINE(INFO_PAGE_STRUCT_DEF_);
 #undef INFO_PAGE_STRUCT_DEF_
+#undef INFO_PAGE_SUBREGION_BASE_
+#undef INFO_PAGE_BASE_
