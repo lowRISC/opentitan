@@ -26,22 +26,24 @@ package keymgr_dpe_env_pkg;
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
 
-  // Define default values for all blocklevel dv parameter
-  `ifndef DEF_DV_BOOT_STAGES
-   `define DEF_DV_BOOT_STAGES 4
+  // The number of boot stages, ROM digests and HW slots are different for both Earlgrey and
+  // Darjeeling tops. They are supplied by their respective keymge_dpe_*_sim_cfg.hjson. If not, used
+  // the default ones define below.
+  `ifndef NUM_BOOT_STAGES
+   `define NUM_BOOT_STAGES 4
   `endif
-  `ifndef DEF_DV_DPE_NUM_SLOT
-   `define DEF_DV_DPE_NUM_SLOT 4
+  `ifndef NUM_HW_SLOTS
+   `define NUM_HW_SLOTS 4
   `endif
-  `ifndef DEF_DV_NUM_ROM_DIGEST
-   `define DEF_DV_NUM_ROM_DIGEST 1
+  `ifndef NUM_ROM_DIGESTS
+   `define NUM_ROM_DIGESTS 1
   `endif
 
   // Avoid using defines throughout the DV code by introducing the following
   // parameters.
-  parameter int DvBootStages = `DEF_DV_BOOT_STAGES;
-  parameter int DvNumInstHwSlot = `DEF_DV_DPE_NUM_SLOT;
-  parameter int DvNumRomDigestInputs = `DEF_DV_NUM_ROM_DIGEST;
+  parameter int NUM_BOOT_STAGES = `NUM_BOOT_STAGES;
+  parameter int NUM_HW_SLOTS = `NUM_HW_SLOTS;
+  parameter int NUM_ROM_DIGESTS = `NUM_ROM_DIGESTS;
 
   // Advance width calculation
   // When deriving from the UDS the following data are consumed (Not ordered):
@@ -50,13 +52,13 @@ package keymgr_dpe_env_pkg;
   //   - OTP device ID
   //   - LC keymgr diversification value
   //   - ROM digests
-  //   - Creator seed (only if DvBootStages == 2)
+  //   - Creator seed (only if NUM_BOOT_STAGES == 2)
   parameter int DvDpeAdvDataWidth = keymgr_dpe_pkg::SwBindingWidth +
-      keymgr_dpe_pkg::SeedWidth + keymgr_dpe_pkg::SeedWidth * (DvBootStages == 2) +
+      keymgr_dpe_pkg::SeedWidth + keymgr_dpe_pkg::SeedWidth * (NUM_BOOT_STAGES == 2) +
       lc_ctrl_pkg::LcKeymgrDivWidth + keymgr_dpe_pkg::DeviceIdWidth +
-      keymgr_dpe_pkg::SeedWidth * DvNumRomDigestInputs;
+      keymgr_dpe_pkg::SeedWidth * NUM_ROM_DIGESTS;
 
-  localparam int DvNumInstHwSlotWidth = prim_util_pkg::vbits(DvNumInstHwSlot);
+  localparam int DvNumInstHwSlotWidth = prim_util_pkg::vbits(NUM_HW_SLOTS);
   typedef logic [DvNumInstHwSlotWidth-1:0] dv_keymgr_dpe_slot_idx_e;
 
   // parameters and types

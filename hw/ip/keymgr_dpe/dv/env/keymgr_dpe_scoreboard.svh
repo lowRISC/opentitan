@@ -25,7 +25,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
     // HEALTH_ST_MEASUREMENT
     bit [lc_ctrl_pkg::LcKeymgrDivWidth-1:0]       HealthMeasurement;
     // ROM_DESCRIPTORS
-    bit [DvNumRomDigestInputs-1:0][SeedWidth-1:0] RomDigests;
+    bit [NUM_ROM_DIGESTS-1:0][SeedWidth-1:0] RomDigests;
     // CREATOR_SEED
     bit [SeedWidth-1:0]                           CreatorRootSecret;
   } adv_creator_data_with_creator_seed_t;
@@ -39,7 +39,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
     // HEALTH_ST_MEASUREMENT
     bit [lc_ctrl_pkg::LcKeymgrDivWidth-1:0]       HealthMeasurement;
     // ROM_DESCRIPTORS
-    bit [DvNumRomDigestInputs-1:0][SeedWidth-1:0] RomDigests;
+    bit [NUM_ROM_DIGESTS-1:0][SeedWidth-1:0] RomDigests;
     // HW_REVISION_SEED
     bit [SeedWidth-1:0]                           HardwareRevisionSecret;
   } adv_creator_data_without_creator_seed_t;
@@ -111,7 +111,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
 
   // HW internal key, used for OP in current state
   keymgr_dpe_env_pkg::keymgr_dpe_key_slot_t current_key_slot;
-  keymgr_dpe_pkg::keymgr_dpe_slot_t current_internal_key[keymgr_dpe_env_pkg::DvNumInstHwSlot];
+  keymgr_dpe_pkg::keymgr_dpe_slot_t current_internal_key[keymgr_dpe_env_pkg::NUM_HW_SLOTS];
   internal_key_shares_t old_key;
   // bit used to flag a comparison of key slot is required
   // it's set by the process_kmac_data_rsp() function, during an
@@ -136,7 +136,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
   // local queues to hold incoming packets pending comparison
   // store meaningful data, in non-working state, should not match to these data
   bit [DvDpeAdvDataWidth-1:0] adv_data_a_array[
-    keymgr_dpe_env_pkg::DvNumInstHwSlot][
+    keymgr_dpe_env_pkg::NUM_HW_SLOTS][
     keymgr_dpe_pkg::keymgr_dpe_exposed_working_state_e];
   bit [keymgr_dpe_pkg::IdDataWidth-1:0]  id_data_a_array[
     keymgr_dpe_pkg::keymgr_dpe_exposed_working_state_e];
@@ -348,7 +348,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
         // If we are in the runtime stage, we do not increment the boot stage.
         case(current_internal_key[current_key_slot.src_slot].boot_stage)
           keymgr_dpe_pkg::BootStageCreator: begin
-            if (DvBootStages == 2) begin
+            if (NUM_BOOT_STAGES == 2) begin
               current_internal_key[current_key_slot.dst_slot].boot_stage =
                 keymgr_dpe_pkg::BootStageOwner;
             end else begin
@@ -1391,7 +1391,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
         `uvm_info(`gfn, "HW invalid input on otp_device_id", UVM_LOW)
       end
 
-      for (int i = 0; i < DvNumRomDigestInputs; ++i) begin
+      for (int i = 0; i < NUM_ROM_DIGESTS; ++i) begin
         if (cfg.keymgr_dpe_vif.rom_digests[i].data inside {0, '1}) begin
           invalid_hw_input_type = RomDigestInvalid;
           void'(ral.debug.invalid_digest.predict(1));
@@ -1451,7 +1451,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
       `DV_CHECK_EQ(byte_data_q.size, DvDpeAdvDataWidth / 8)
     end
 
-    if (DvBootStages == 2) begin
+    if (NUM_BOOT_STAGES == 2) begin
       adv_creator_data_with_creator_seed_t exp, act;
 
       `uvm_info(`gfn,
@@ -1464,7 +1464,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
       act = {<<8{byte_data_q}};
 
       exp.CreatorRootSecret = cfg.keymgr_dpe_vif.creator_seed.seed;
-      for (int i = 0; i < DvNumRomDigestInputs; ++i) begin
+      for (int i = 0; i < NUM_ROM_DIGESTS; ++i) begin
         exp.RomDigests[i] = cfg.keymgr_dpe_vif.rom_digests[i].data;
       end
       exp.HealthMeasurement  = cfg.keymgr_dpe_vif.keymgr_dpe_div;
@@ -1475,7 +1475,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
 
       // The order of the string creation must match the design
       `CREATE_CMP_STR(CreatorRootSecret)
-      for (int i = 0; i < DvNumRomDigestInputs; ++i) begin
+      for (int i = 0; i < NUM_ROM_DIGESTS; ++i) begin
         `CREATE_CMP_STR(RomDigests[i])
       end
       `CREATE_CMP_STR(HealthMeasurement)
@@ -1504,7 +1504,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
 
       act = {<<8{byte_data_q}};
 
-      for (int i = 0; i < DvNumRomDigestInputs; ++i) begin
+      for (int i = 0; i < NUM_ROM_DIGESTS; ++i) begin
         exp.RomDigests[i] = cfg.keymgr_dpe_vif.rom_digests[i].data;
       end
       exp.HealthMeasurement  = cfg.keymgr_dpe_vif.keymgr_dpe_div;
@@ -1854,7 +1854,7 @@ class keymgr_dpe_scoreboard extends cip_base_scoreboard #(
   function void check_phase(uvm_phase phase);
     super.check_phase(phase);
     // post test checks - ensure that all local fifos and queues are empty
-    for (int slot = 0; slot < keymgr_dpe_env_pkg::DvNumInstHwSlot; slot++) begin
+    for (int slot = 0; slot < keymgr_dpe_env_pkg::NUM_HW_SLOTS; slot++) begin
       `DV_CHECK_EQ(cfg.keymgr_dpe_vif.internal_key_slots[slot].valid,
                    current_internal_key[slot].valid)
       if (current_internal_key[slot].valid) begin

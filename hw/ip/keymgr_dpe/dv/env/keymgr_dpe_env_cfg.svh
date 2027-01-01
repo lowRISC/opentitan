@@ -22,6 +22,10 @@ endclass
 
 function keymgr_dpe_env_cfg::new(string name = "");
   super.new(name);
+
+  // Create the config objects
+  m_kmac_agent_cfg = new("m_kmac_agent_cfg");
+  m_otbn_agent_cfg = new("m_otbn_agent_cfg");
 endfunction
 
 function void keymgr_dpe_env_cfg::initialize(bit inherit_ral_models = 1'b0);
