@@ -38,8 +38,8 @@ _imm_section_start_boot:
   /**
    * Save registers.
    */
-  addi sp, sp, -8
-  sw ra, 4(sp)
+  addi sp, sp, -16
+  sw ra, 12(sp)
 
   // NOTE: Coverage transport isn't re-initialized to reuse ROM's settings.
   COVERAGE_ASM_INIT()
@@ -90,8 +90,8 @@ _imm_section_start_boot:
    * Restore registers.
    */
   COVERAGE_ASM_AUTOGEN_MARK(t6,2)
-  lw ra, 4(sp)
-  addi sp, sp, 8
+  lw ra, 12(sp)
+  addi sp, sp, 16
 
   /**
    * Jump to IMM_SECTION.
