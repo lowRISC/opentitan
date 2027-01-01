@@ -15,6 +15,8 @@ class eg2_scenario_command extends uvm_object;
     Connectivity = 7,
     BusError = 8,
     Concurrent = 10,
+    Interrupt = 11,
+    AlertRoute = 12,
     Sysrst   = 66
   } scenario_e;
 
@@ -53,6 +55,21 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint irq_c {
+    if (id == Interrupt) {
+      arg[0] inside {[1:3]};
+      arg[1] inside {[1:3]};
+      foreach (arg[i]) if (i > 1) arg[i] == 0;
+    }
+  }
+
+  constraint alert_route_c {
+    if (id == AlertRoute) {
+      arg[0] inside {[0:2]};
+      foreach (arg[i]) if (i != 0) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -63,6 +80,14 @@ class eg2_scenario_command extends uvm_object;
       ColdBoot: return present && value == 1;  // RESET_INFO.POR
       Handover: return present && value == 0;
       HandoverIrq: return present && value == 128;
+      Interrupt: begin
+        case (arg[0])
+          1: return present && value == top_earlgrey_pkg::TopEarlgreyPlicIrqIdUart1RxOverflow;
+          2: return present && value == top_earlgrey_pkg::TopEarlgreyPlicIrqIdUart2RxOverflow;
+          3: return present && value == top_earlgrey_pkg::TopEarlgreyPlicIrqIdUart3RxOverflow;
+          default: return 0;
+        endcase
+      end
       Sysrst:   return present && value == (arg[1] ? 1 : 2);
       default:  return !present;
     endcase
@@ -78,6 +103,8 @@ class eg2_scenario_command extends uvm_object;
       Connectivity: return 8;
       BusError: return 9;
       Concurrent: return 11;
+      Interrupt: return 22;
+      AlertRoute: return 6;
       default:  return 0;
     endcase
   endfunction

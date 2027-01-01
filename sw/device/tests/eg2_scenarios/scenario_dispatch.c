@@ -22,6 +22,10 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
     case kScenarioConcurrent:
     case kScenarioConnectivity:
       return scenario_fabric(command);
+    case kScenarioInterrupt:
+      return scenario_interrupt(command);
+    case kScenarioAlertRoute:
+      return scenario_alert_route(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

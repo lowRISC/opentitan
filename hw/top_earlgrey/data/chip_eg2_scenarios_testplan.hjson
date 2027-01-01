@@ -174,12 +174,14 @@
     }
     {
       name: chip_sw_eg2_scenario_irq
-      desc: '''Interrupt delivery. Vary sources, masks, priorities and ordering; check claim,
-            service and completion. Selected with +eg2_param_scenario=11.'''
+      desc: '''Check a UART overflow through the PLIC. Check masking at the threshold,
+            claim the selected source, then complete and rearm it.
+            Selected with +eg2_param_scenario=11.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_irq", "chip_sw_eg2_irq_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
@@ -192,12 +194,13 @@
     }
     {
       name: chip_sw_eg2_scenario_alert_route
-      desc: '''Alert-to-system response. Select alert sources; check the documented interrupt, NMI
-            or reset destination. Selected with +eg2_param_scenario=12.'''
+      desc: '''Raise a UART alert and check the sender, class D and cleanup.
+            Selected with +eg2_param_scenario=12.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_alert_route", "chip_sw_eg2_alert_route_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"

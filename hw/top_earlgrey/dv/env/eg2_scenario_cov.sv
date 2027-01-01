@@ -55,6 +55,8 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                             eg2_scenario_command::Connectivity,
                             eg2_scenario_command::BusError,
                             eg2_scenario_command::Concurrent,
+                            eg2_scenario_command::Interrupt,
+                            eg2_scenario_command::AlertRoute,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
@@ -62,6 +64,8 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
       bins cold_boot = {5};
       bins sysrst = {7};
       bins fabric[] = {8, 9, 11};
+      bins alert_route = {6};
+      bins interrupt = {22};
       bins handover = {26};
     }
     mode_scenario: cross mode, scenario {
@@ -286,6 +290,12 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
       bins clear = {0};
       bins timer = {128};
     }
+    claimed_source: coverpoint value iff (id == cmd_t::Interrupt) {
+      bins uart[] = {top_earlgrey_pkg::TopEarlgreyPlicIrqIdUart1RxOverflow,
+                     top_earlgrey_pkg::TopEarlgreyPlicIrqIdUart2RxOverflow,
+                     top_earlgrey_pkg::TopEarlgreyPlicIrqIdUart3RxOverflow};
+    }
+    delivery: cross mode, claimed_source;
     reset_reason: coverpoint value iff (id == cmd_t::ColdBoot) {
       bins power_on = {1};
     }

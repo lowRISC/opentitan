@@ -204,6 +204,21 @@ TEST(ScenarioArguments, FabricNeedsDistinctPatterns) {
   }
 }
 
+TEST(ScenarioArguments, InterruptAndAlertSources) {
+  scenario_command_t irq = Command(kScenarioInterrupt);
+  scenario_command_t alert = Command(kScenarioAlertRoute);
+  for (uint32_t i = 0; i < 5; ++i) {
+    irq.arg[0] = i;
+    alert.arg[0] = i;
+    EXPECT_EQ(scenario_arguments_valid(&alert), i < 3);
+    for (uint32_t priority = 0; priority < 5; ++priority) {
+      irq.arg[1] = priority;
+      EXPECT_EQ(scenario_arguments_valid(&irq),
+                i > 0 && i < 4 && priority > 0 && priority < 4);
+    }
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

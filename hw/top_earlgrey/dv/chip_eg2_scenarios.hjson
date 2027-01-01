@@ -148,5 +148,33 @@
       en_run_modes: ["sw_test_mode_test_rom"]
       run_opts: ["+eg2_param_scenario=10", "+use_jtag_dmi=1"]
     }
+    {
+      name: chip_sw_eg2_irq
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=11"]
+    }
+    {
+      name: chip_sw_eg2_irq_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=11"]
+    }
+    {
+      name: chip_sw_eg2_alert_route
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=12"]
+    }
+    {
+      name: chip_sw_eg2_alert_route_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=12"]
+    }
   ]
 }

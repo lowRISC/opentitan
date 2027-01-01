@@ -70,4 +70,10 @@ bool scenario_read_ack(const scenario_command_t *command, uint32_t event,
 /** Check address decoding and CPU and debug system bus traffic. */
 scenario_result_t scenario_fabric(const scenario_command_t *command);
 
+/** Check two successive UART interrupts and restore the PLIC. */
+scenario_result_t scenario_interrupt(const scenario_command_t *command);
+
+/** Check UART alert delivery and clear the expected alert. */
+scenario_result_t scenario_alert_route(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_
