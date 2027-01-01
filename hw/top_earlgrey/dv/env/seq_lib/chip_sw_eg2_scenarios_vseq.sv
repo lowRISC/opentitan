@@ -1,0 +1,118 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// The Earl Grey 2 scenario session: waits for SC_READY, sends random commands, checks each
+// SC_DONE reply and ends with STOP. The firmware's verdict follows STOP.
+class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
+  `uvm_object_utils(chip_sw_eg2_scenarios_vseq)
+  `uvm_object_new
+
+  // The SC_DONE status of a passing command.
+  localparam bit [31:0] StatusOk = 0;
+
+  // The number of commands before STOP.
+  rand int unsigned num_commands;
+  constraint num_commands_c {num_commands inside {[1 : 4]};}
+
+  // How long the firmware may take to boot, and to answer one command.
+  time ready_budget = 30ms;
+  time reply_budget = 5ms;
+
+  `include "eg2_scenario_debug.svh"
+
+  `include "eg2_scenario_sysrst.svh"
+  `include "eg2_scenario_rram.svh"
+
+  typedef eg2_scenario_command cmd_t;
+  cmd_t::scenario_e selected = cmd_t::ColdBoot;
+
+  virtual task pre_start();
+    int unsigned id;
+    if ($value$plusargs("eg2_param_scenario=%d", id)) begin
+      if (!$cast(selected, id) || selected == cmd_t::Stop) begin
+        `uvm_fatal(`gfn, $sformatf("Unsupported scenario %0d", id))
+      end
+    end
+    if (selected == cmd_t::Jtag) begin
+      `DV_CHECK_FATAL(cfg.jtag_dmi_ral != null, "JTAG requires +use_jtag_dmi=1")
+      cfg.chip_vif.tap_straps_if.drive(JtagTapRvDm);
+    end
+    super.pre_start();
+  endtask
+
+  virtual task cpu_init();
+    super.cpu_init();
+    select_dv_console();
+  endtask
+
+  virtual task body();
+    bit cheriot = str_utils_pkg::str_has_substr(cfg.sw_images[SwTypeTestSlotA], "_cheriot");
+    eg2_scenario_command stop = eg2_scenario_command::type_id::create("stop");
+    super.body();
+    fork
+      read_dv_console();
+    join_none
+    wait_for_ready(ready_budget, cheriot);
+    for (int unsigned i = 1; i <= num_commands; i++) begin
+      eg2_scenario_command command = eg2_scenario_command::type_id::create("command");
+      `DV_CHECK_RANDOMIZE_WITH_FATAL(command, id == local::selected;)
+      send_command(i, command);
+      check_reply(i, command, cheriot);
+    end
+    // STOP: scenario 0, every argument 0.
+    send_command(num_commands + 1, stop);
+    check_reply(num_commands + 1, stop, cheriot);
+  endtask
+
+  protected task send_command(int unsigned sequence_id, eg2_scenario_command command);
+    bit [31:0] words[13];
+    command.pack(sequence_id, words);
+    `uvm_info(`gfn, $sformatf("Command %0d: scenario %0d, arguments %p", sequence_id, command.id,
+                              command.arg), UVM_LOW)
+    // The reply may come before the transfer task returns.
+    expected_tag = command.id inside {cmd_t::Jtag, cmd_t::Sysrst} ? "SC_EVENT" : "SC_DONE";
+    tpm_send(words);
+  endtask
+
+  // Takes the command's SC_DONE line and checks every field but the digest, which is printed.
+  protected task check_reply(int unsigned sequence_id, eg2_scenario_command command, bit cheriot);
+    uvm_report_server reports = uvm_report_server::get_server();
+    eg2_scenario_result result;
+    string line;
+    bit [31:0] fields[$];
+    time deadline = $time + reply_budget;
+    if (command.id == cmd_t::Jtag) begin
+      wait_for_event(sequence_id, command.id, 5, deadline, fields);
+      `DV_CHECK_EQ_FATAL(fields[4], command.arg[0], "JTAG round count")
+      debug_registers(command, fields[3]);
+    end else if (command.id == cmd_t::Sysrst) begin
+      sysrst_keys(sequence_id, command, deadline);
+    end
+    forever begin
+      if ($time >= deadline) begin
+        `uvm_fatal(`gfn, $sformatf("No SC_DONE for command %0d", sequence_id))
+      end
+      next_line(line, deadline - $time);
+      if (line.substr(0, 6) == "SC_DONE") break;
+    end
+    // SC_DONE sequence id status checks digest failed_check injected_check
+    if (!parse_line(line, "SC_DONE", 7, fields)) `uvm_fatal(`gfn, {"Malformed line: ", line})
+    `uvm_info(`gfn, $sformatf("Command %0d: digest %08h", sequence_id, fields[4]), UVM_LOW)
+    `DV_CHECK_EQ(fields[0], sequence_id)
+    `DV_CHECK_EQ(fields[1], command.id)
+    `DV_CHECK_EQ(fields[2], StatusOk)
+    `DV_CHECK_EQ(fields[3], command.expected_checks())
+    `DV_CHECK_EQ(fields[5], 0)
+    `DV_CHECK_EQ(fields[6], 0)
+
+    // Keep diagnostics above even with coverage disabled. An earlier error
+    // (including READY, console or bench checks) invalidates the session.
+    if (!cfg.en_cov || command.id == cmd_t::Stop) return;
+    if (reports.get_severity_count(UVM_ERROR) || reports.get_severity_count(UVM_FATAL)) return;
+    result = eg2_scenario_result::type_id::create("result");
+    if (result.capture(sequence_id, command, cheriot, cfg.use_otp_image, fields)) begin
+      p_sequencer.scenario_ap.write(result);
+    end
+  endtask
+endclass
