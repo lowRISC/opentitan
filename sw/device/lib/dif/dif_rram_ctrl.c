@@ -610,7 +610,7 @@ dif_result_t dif_rram_ctrl_set_data_region_properties(
     dif_rram_ctrl_data_region_properties_t config) {
   const uint32_t page_limit = kNumUsableDataPages;
   if (handle == NULL || region >= kNumRegions || config.size == 0 ||
-      config.base + config.size > page_limit) {
+      config.base >= page_limit || config.size > page_limit - config.base) {
     return kDifBadArg;
   }
 
