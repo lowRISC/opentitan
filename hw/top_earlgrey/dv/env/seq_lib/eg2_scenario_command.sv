@@ -27,6 +27,7 @@ class eg2_scenario_command extends uvm_object;
     RramRepair = 24,
     OtpWindow = 28,
     OtpLock = 29,
+    DebugRun = 33,
     Sysrst   = 66
   } scenario_e;
 
@@ -150,6 +151,13 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint debug_run_c {
+    if (id == DebugRun) {
+      arg[0] inside {[1:4]};
+      foreach (arg[i]) if (i != 0) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -195,6 +203,7 @@ class eg2_scenario_command extends uvm_object;
       RramRepair: return 189;
       OtpWindow: return 6;
       OtpLock: return 12;
+      DebugRun: return 3;
       default:  return 0;
     endcase
   endfunction

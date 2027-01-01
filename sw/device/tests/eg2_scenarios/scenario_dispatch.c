@@ -14,6 +14,7 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
     case kScenarioHandover:
     case kScenarioHandoverInterrupt:
       return scenario_handover(command);
+    case kScenarioDebugRun:
     case kScenarioJtag:
       return scenario_jtag(command);
     case kScenarioSysrst:

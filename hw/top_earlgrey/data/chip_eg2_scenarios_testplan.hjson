@@ -543,12 +543,14 @@
     }
     {
       name: chip_sw_eg2_scenario_debug_run
-      desc: '''Halt, step and resume. Exercise these while peripherals remain active; check
-            software progress and data. Selected with +eg2_param_scenario=33.'''
+      desc: '''Halt the CPU in its mailbox loop, step one to four instructions and resume.
+            Check the halt causes, program counter and completion token.
+            Selected with +eg2_param_scenario=33.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_debug_run", "chip_sw_eg2_debug_run_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_debug_mixed"
         "chip_sw_eg2_debug_mixed_cheriot"
         "chip_sw_eg2_debug"

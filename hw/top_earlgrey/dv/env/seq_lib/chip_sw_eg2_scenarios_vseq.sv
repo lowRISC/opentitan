@@ -42,7 +42,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
         `uvm_fatal(`gfn, $sformatf("Unsupported scenario %0d", id))
       end
     end
-    if (mixed || selected inside {cmd_t::Jtag, cmd_t::BusError, cmd_t::Concurrent}) begin
+    if (mixed || selected inside {cmd_t::Jtag, cmd_t::DebugRun, cmd_t::BusError,
+                                 cmd_t::Concurrent}) begin
       `DV_CHECK_FATAL(cfg.jtag_dmi_ral != null, "JTAG requires +use_jtag_dmi=1")
       cfg.chip_vif.tap_straps_if.drive(JtagTapRvDm);
     end
@@ -116,7 +117,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     `uvm_info(`gfn, $sformatf("Command %0d: scenario %0d, arguments %p", sequence_id, command.id,
                               command.arg), UVM_LOW)
     // The reply may come before the transfer task returns.
-    expected_tag = command.id inside {cmd_t::Jtag, cmd_t::Sysrst, cmd_t::BusError,
+    expected_tag = command.id inside {cmd_t::Jtag, cmd_t::DebugRun, cmd_t::Sysrst, cmd_t::BusError,
                                       cmd_t::Concurrent, cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
     tpm_send(words);
   endtask
@@ -130,7 +131,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     string line;
     bit [31:0] fields[$];
     time deadline = $time + reply_budget;
-    if (command.id == cmd_t::Jtag) begin
+    if (command.id inside {cmd_t::Jtag, cmd_t::DebugRun}) begin
       wait_for_event(sequence_id, command.id, 5, deadline, fields);
       `DV_CHECK_EQ_FATAL(fields[4], command.arg[0], "JTAG round count")
       debug_registers(command, fields[3]);

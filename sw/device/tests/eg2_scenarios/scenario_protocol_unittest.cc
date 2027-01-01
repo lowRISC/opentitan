@@ -314,6 +314,14 @@ TEST(ScenarioArguments, OtpScratchBounds) {
   }
 }
 
+TEST(ScenarioArguments, DebugStepCount) {
+  scenario_command_t command = Command(kScenarioDebugRun);
+  for (uint32_t count : {0u, 1u, 4u, 5u, UINT32_MAX}) {
+    command.arg[0] = count;
+    EXPECT_EQ(scenario_arguments_valid(&command), count >= 1 && count <= 4);
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);
