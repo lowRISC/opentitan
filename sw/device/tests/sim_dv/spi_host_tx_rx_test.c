@@ -2,45 +2,42 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-#include "sw/device/lib/arch/device.h"
-#include "sw/device/lib/base/mmio.h"
-#include "sw/device/lib/dif/dif_base.h"
+#include "hw/top/dt/api.h"
+#include "hw/top/dt/pinmux.h"
+#include "hw/top/dt/spi_host.h"
+#include "sw/device/lib/base/macros.h"
 #include "sw/device/lib/dif/dif_pinmux.h"
 #include "sw/device/lib/dif/dif_spi_host.h"
-#include "sw/device/lib/runtime/hart.h"
 #include "sw/device/lib/runtime/log.h"
 #include "sw/device/lib/testing/pinmux_testutils.h"
 #include "sw/device/lib/testing/rand_testutils.h"
 #include "sw/device/lib/testing/spi_host_testutils.h"
 #include "sw/device/lib/testing/test_framework/check.h"
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
-#include "sw/device/lib/testing/test_framework/status.h"
 
+#if defined(OPENTITAN_IS_EARLGREY)
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
+#endif
 
 OTTF_DEFINE_TEST_CONFIG();
 
-/**
- * Indicates the spi_host instance under test.
- *
- * This constant is backdoor_overwritten by the vseq.
- * (See comment in uart_tx_rx_test.c for details on 'static volatile const'
- * qualifiers)
- */
-static volatile const uint8_t kSPIHostIdx = 0x0;
+/** SPI host instance selected by the virtual sequence before boot. */
+static volatile const uint8_t kSPIHostIdx = 0;
 
-/**
- * Indicates the chip select line under test.
- *
- * This constant is backdoor_overwritten by the vseq.
+/** First chip select, overwritten by the virtual sequence for a directed run.
  */
-static volatile const uint8_t kSPIHostCsid = 0x0;
+static volatile const uint8_t kSPIHostFirstCsid = 0;
+
+/** The virtual sequence requests all selects by default, or one for a directed
+ * run. */
+static volatile const uint8_t kSPIHostNumCsids = 1;
 
 #define DATA_SET_SIZE 16
 
 static dif_spi_host_t spi_host;
 static dif_pinmux_t pinmux;
 
+#if defined(OPENTITAN_IS_EARLGREY)
 // pinmap defined in chip_if.sv (spi_device1_if)
 static const top_earlgrey_muxed_pads_t spi_host1_muxed_pads[8] = {
     kTopEarlgreyMuxedPadsIob3,  // sck
@@ -147,23 +144,6 @@ static const pinmux_select_t pinmux_in_config[] = {
 };
 
 /**
- * Initialize the provided SPI host.
- */
-void init_spi_host(dif_spi_host_t *spi_host,
-                   uint32_t peripheral_clock_freq_hz) {
-  dif_spi_host_config_t config = {
-      .spi_clock = peripheral_clock_freq_hz / 2,
-      .peripheral_clock_freq_hz = peripheral_clock_freq_hz,
-      .chip_select = {.idle = 2, .trail = 2, .lead = 2},
-      .full_cycle = true,
-      .cpha = true,
-      .cpol = true,
-  };
-  CHECK_DIF_OK(dif_spi_host_configure(spi_host, config));
-  CHECK_DIF_OK(dif_spi_host_output_set_enabled(spi_host, /*enabled=*/true));
-}
-
-/**
  * Setup pads and pinmux for spi_host1, and pinmux for the muxed chip select
  * lines of spi_host0.
  *
@@ -218,50 +198,46 @@ void setup_pinmux_pads_spi_host1(void) {
         dif_pinmux_output_select(&pinmux, setting.pad, setting.peripheral));
   }
 }
+#endif
+
+/**
+ * Initialize the provided SPI host.
+ */
+void init_spi_host(dif_spi_host_t *spi_host,
+                   uint32_t peripheral_clock_freq_hz) {
+  dif_spi_host_config_t config = {
+      .spi_clock = peripheral_clock_freq_hz / 2,
+      .peripheral_clock_freq_hz = peripheral_clock_freq_hz,
+      .chip_select = {.idle = 2, .trail = 2, .lead = 2},
+      .full_cycle = true,
+      .cpha = true,
+      .cpol = true,
+  };
+  CHECK_DIF_OK(dif_spi_host_configure(spi_host, config));
+  CHECK_DIF_OK(dif_spi_host_output_set_enabled(spi_host, /*enabled=*/true));
+}
 
 bool test_main(void) {
-  // Initialize the pinmux.
-  CHECK_DIF_OK(dif_pinmux_init(
-      mmio_region_from_addr(TOP_EARLGREY_PINMUX_BASE_ADDR), &pinmux));
+  CHECK_DIF_OK(dif_pinmux_init_from_dt(kDtPinmux, &pinmux));
   pinmux_testutils_init(&pinmux);
+  CHECK_STATUS_OK(spi_host_testutils_configure_host0_pad_attrs(&pinmux));
+#if defined(OPENTITAN_IS_EARLGREY)
+  // Only Earl Grey needs the muxed SPI pads.
+  setup_pinmux_pads_spi_host1();
+#endif
 
-  // Setup pinmux if required, enable weak pull-up on relevant pads, set slew
-  // rate and drive strength.
-  CHECK_STATUS_OK(
-      spi_host_testutils_configure_host0_pad_attrs(&pinmux));  // direct
-  setup_pinmux_pads_spi_host1();                               // muxed
-
-  // Setup spi host configuration
-  LOG_INFO("Testing spi_host%0d, csid %0d", kSPIHostIdx, kSPIHostCsid);
-  uintptr_t base_addr;
-  uint64_t clkHz;
-  switch (kSPIHostIdx) {
-    case 0: {
-      base_addr = TOP_EARLGREY_SPI_HOST0_BASE_ADDR;
-      clkHz = kClockFreqHiSpeedPeripheralHz;
-      break;
-    }
-    case 1: {
-      base_addr = TOP_EARLGREY_SPI_HOST1_BASE_ADDR;
-      clkHz = kClockFreqHiSpeedPeripheralHz;
-      break;
-    }
-    default:
-      LOG_FATAL("Invalid kSPIHostIdx: %d", kSPIHostIdx);
-      return false;
-  }
-  CHECK_DIF_OK(dif_spi_host_init(mmio_region_from_addr(base_addr), &spi_host));
-  init_spi_host(&spi_host, (uint32_t)clkHz);
+  CHECK(kSPIHostIdx < kDtSpiHostCount);
+  dt_spi_host_t host = (dt_spi_host_t)kSPIHostIdx;
+  CHECK_DIF_OK(dif_spi_host_init_from_dt(host, &spi_host));
+  uint32_t clock_hz =
+      dt_clock_frequency(dt_spi_host_clock(host, kDtSpiHostClockClk));
+  init_spi_host(&spi_host, clock_hz);
 
   // DV sync message
   LOG_INFO("spi host configuration complete");
 
   uint32_t expected_data[DATA_SET_SIZE];
   uint32_t received_data[DATA_SET_SIZE];
-  for (uint32_t i = 0; i < ARRAYSIZE(expected_data); ++i) {
-    expected_data[i] = rand_testutils_gen32();
-  }
-
   // Define the segments:
   // 1st segment, TX only, host sends out the first word.
   // 2nd segment, Bidirectional.  The external device begins sending back data
@@ -280,16 +256,22 @@ bool test_main(void) {
                  .length = (DATA_SET_SIZE - 1) * sizeof(uint32_t)}},
 
       {.type = kDifSpiHostSegmentTypeRx,
-       .tx = {.width = kDifSpiHostWidthStandard,
+       .rx = {.width = kDifSpiHostWidthStandard,
               .buf = &received_data[DATA_SET_SIZE - 1],
               .length = 4}},
   };
 
-  // Issue the transaction
-  CHECK_DIF_OK(dif_spi_host_transaction(
-      &spi_host, kSPIHostCsid, host_operations, ARRAYSIZE(host_operations)));
+  for (uint32_t i = 0; i < kSPIHostNumCsids; ++i) {
+    uint32_t csid = kSPIHostFirstCsid + i;
+    LOG_INFO("Testing spi_host%0d, csid %0d", kSPIHostIdx, csid);
+    for (size_t j = 0; j < ARRAYSIZE(expected_data); ++j) {
+      expected_data[j] = rand_testutils_gen32();
+    }
 
-  CHECK_ARRAYS_EQ(received_data, expected_data, ARRAYSIZE(expected_data));
+    CHECK_DIF_OK(dif_spi_host_transaction(&spi_host, csid, host_operations,
+                                          ARRAYSIZE(host_operations)));
+    CHECK_ARRAYS_EQ(received_data, expected_data, ARRAYSIZE(expected_data));
+  }
 
   return true;
 }

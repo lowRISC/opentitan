@@ -24,6 +24,7 @@ filesets:
       - lowrisc:dv:mem_bkdr_util
       - lowrisc:darjeeling_dv:otp_ctrl_mem_bkdr_util
       - lowrisc:dv:spi_agent
+      - lowrisc:dv:chip_sw_spi_host_tx_rx
       - lowrisc:dv:str_utils
       - lowrisc:dv:sw_test_status
       - lowrisc:dv:sw_logger_if
@@ -91,7 +92,6 @@ filesets:
       - seq_lib/chip_sw_lc_ctrl_program_error_vseq.sv: {is_include_file: true}
       - seq_lib/chip_sw_otp_ctrl_vendor_test_csr_access_vseq.sv: {is_include_file: true}
       - seq_lib/chip_sw_otp_ctrl_escalation_vseq.sv: {is_include_file: true}
-      - seq_lib/chip_sw_spi_host_tx_rx_vseq.sv: {is_include_file: true}
       - seq_lib/chip_sw_spi_passthrough_collision_vseq.sv: {is_include_file: true}
       - seq_lib/chip_sw_spi_passthrough_vseq.sv: {is_include_file: true}
       - seq_lib/chip_sw_rom_ctrl_integrity_check_vseq.sv: {is_include_file: true}
