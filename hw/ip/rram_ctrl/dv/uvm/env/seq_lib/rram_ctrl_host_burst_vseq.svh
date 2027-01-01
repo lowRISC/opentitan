@@ -14,6 +14,9 @@ class rram_ctrl_host_burst_vseq extends uvm_sequence;
   // Should fetches be allowed in the sequences that run? Configure before starting this sequence.
   bit          m_allow_fetches;
 
+  // The percentage of the sequences that are run that should generate errors
+  int unsigned m_error_pct = 10;
+
   // The maximum number of operations to try to run in parallel. Setting this to NumOutstandingRdReq
   // gives the maximum possible parallelism.
   int unsigned m_max_num_running = NumOutstandingRdReq;
@@ -63,6 +66,7 @@ function void rram_ctrl_host_burst_vseq::do_print(uvm_printer printer);
 
   printer.print_field_int("m_num_ops", m_num_ops, 32);
   printer.print_field_int("m_allow_fetches", m_allow_fetches, 1);
+  printer.print_field_int("m_error_pct", m_error_pct, 32);
   printer.print_field_int("m_max_num_running", m_max_num_running, 32);
   printer.print_field_int("m_abort", m_abort, 1);
   printer.print_field_int("m_host_base_addr", m_host_base_addr, $bits(m_host_base_addr));
@@ -73,6 +77,7 @@ task rram_ctrl_host_burst_vseq::pre_start();
   if (m_host_sequencer == null) `uvm_fatal("no_sqr", "Sequence started without m_host_sequencer.")
   if (m_num_ops == 0) `uvm_fatal("no_ops", "m_num_ops is not positive: nothing to do!")
   if (m_max_num_running == 0) `uvm_fatal("zero_max", "m_max_num_running=0: cannot do anything.")
+  if (m_error_pct > 100) `uvm_fatal("bad_cfg", $sformatf("m_error_pct = %0d > 100", m_error_pct))
 
   super.pre_start();
 
@@ -102,7 +107,10 @@ task rram_ctrl_host_burst_vseq::body();
       host_vseq.set_host_base_addr(m_host_base_addr);
       host_vseq.set_host_sequencer(m_host_sequencer);
 
-      if (!host_vseq.randomize() with { !local::m_allow_fetches -> !m_fetch; }) begin
+      if (!host_vseq.randomize() with {
+            !local::m_allow_fetches -> !m_fetch;
+            m_error dist { 1'b1 := local::m_error_pct, 1'b0 := 100 - local::m_error_pct };
+          }) begin
         `uvm_fatal("rand_failed", "Failed to randomize host_vseq.")
       end
 
