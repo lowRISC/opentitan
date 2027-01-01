@@ -104,6 +104,7 @@ $(ips_reg): %_reg:
 	$(if $(wildcard $(blk-gen-script)),$(blk-gen-script))
 	${PRJ_DIR}/util/regtool.py ${toolflags} -r $(blk-hjson)
 	${PRJ_DIR}/util/regtool.py --sec-cm-testplan $(blk-hjson)
+	${PRJ_DIR}/util/regtool.py --lint-top $(blk-hjson)
 
 top_hjson = $(PRJ_DIR)/hw/$*/$(dir_hjson)/$*.hjson
 top_seed_hjson = $(PRJ_DIR)/hw/$*/$(dir_hjson)/$*_seed.$(SEED_MODE).hjson

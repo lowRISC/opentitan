@@ -269,6 +269,18 @@ py_library(
 )
 
 py_library(
+    name = "gen_lint_top",
+    srcs = ["gen_lint_top.py"],
+    deps = [
+        ":inter_signal",
+        ":ip_block",
+        ":lib",
+        ":params",
+        requirement("mako"),
+    ],
+)
+
+py_library(
     name = "gen_rtl",
     srcs = ["gen_rtl.py"],
     deps = [

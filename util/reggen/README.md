@@ -1208,7 +1208,7 @@ param_list: [
 A split IP can define connections between the two partitions like any other IP can define inter-module connections.
 Connections between the two partitions are called intra-IP connections.
 To connect two partitions, `uni` or `req_rsp` connections can be used.
-Connections with the same name for both partitions are then automatically connected by the tooling.
+The tooling automatically connects a signal with `act: req` to the signal of the same name with `act: rcv` or `act: rsp` in the other partition.
 
 An example for an unidirectional connection is given below.
 Like regular inter-module signals, this requires that a struct `<ip>_intra_p2s` is defined in the IP's package.
@@ -1261,6 +1261,16 @@ This requires only two entries but is maybe a little bit less ambiguous in which
   '''
 },
 ```
+
+### Lint-only top
+
+A lint tool elaborates a single top module, so for each split IP, reggen also generates a wrapper module `<ip>_lint_top` instantiating and connecting both partitions.
+`regtool.py --lint-top` writes it to `<ip>_lint_top.sv` in the `lint` directory of the IP, `-t` selects another directory.
+topgen and ipgen write it to the `lint` directory next to the generated `rtl` directory.
+The IP core can then use this module as `toplevel` of its `lint` target.
+reggen derives the ports of each partition from the IP description with the rules that topgen uses to connect the partitions: clocks and resets, scan, interrupts, alerts, CIOs and inter-module signals.
+It does not support the RACL range ports yet.
+Lint waivers that only apply to the lint-only top go into a separate `lint/<ip>_lint_top.waiver`, which only the lint target of the IP core lists, because a top-level lint does not analyze the lint-only top.
 
 ## Generating documentation
 

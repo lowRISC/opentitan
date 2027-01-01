@@ -1920,13 +1920,13 @@
             state of the life cycle and system roots of each power domain.
             '''
           struct: pwr_rst
+          package: pwrmgr_pkg
           type: req_rsp
           act: rsp
           width: 1
           partition: secondary
           inst_name: rstmgr
           default: ""
-          package: pwrmgr_pkg
           domain: Aon
           top_signame: pwrmgr_pwr_rst
           index: -1
@@ -2594,13 +2594,13 @@
             that is not always-on, and to it, the status of each of their root gates.
             '''
           struct: pwr_clk
+          package: pwrmgr_pkg
           type: req_rsp
           act: rsp
           width: 1
           partition: secondary
           inst_name: clkmgr
           default: ""
-          package: pwrmgr_pkg
           domain: Aon
           top_signame: pwrmgr_pwr_clk
           index: -1
@@ -11725,13 +11725,13 @@
           state of the life cycle and system roots of each power domain.
           '''
         struct: pwr_rst
+        package: pwrmgr_pkg
         type: req_rsp
         act: rsp
         width: 1
         partition: secondary
         inst_name: rstmgr
         default: ""
-        package: pwrmgr_pkg
         domain: Aon
         top_signame: pwrmgr_pwr_rst
         index: -1
@@ -12269,13 +12269,13 @@
           that is not always-on, and to it, the status of each of their root gates.
           '''
         struct: pwr_clk
+        package: pwrmgr_pkg
         type: req_rsp
         act: rsp
         width: 1
         partition: secondary
         inst_name: clkmgr
         default: ""
-        package: pwrmgr_pkg
         domain: Aon
         top_signame: pwrmgr_pwr_clk
         index: -1

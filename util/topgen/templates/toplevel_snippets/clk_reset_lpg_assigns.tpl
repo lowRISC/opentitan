@@ -93,7 +93,7 @@ for m in lib.get_all_modules(top, domain=domain):
     reset_connections = m.get(lib.partition_key("reset_connections", partition)) or {}
     for port, reset in reset_connections.items():
       unused_resets.discard(lib.get_reset_path(top, {'name': reset['name'], 'domain': reset['domain']}, domain))
-      if lib.is_shadowed_port(name_to_block[m['type']], port):
+      if name_to_block[m['type']].shadowed_reset_port(port):
         unused_resets.discard(lib.get_reset_path(top, {'name': reset['name'], 'domain': reset['domain']}, domain, True))
 %>\
 % if domain_has_alert_handler:
