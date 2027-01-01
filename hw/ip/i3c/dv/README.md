@@ -55,6 +55,12 @@ The memory windows are handled as follows:
   An interface in the testbench observes the writes to the message buffer memory, and the scoreboard does not check message buffer words that the hardware has written since the last software write.
 
 ## Building and running tests
+
+For optional directed controller and target tests, see the
+[standalone cocotb and Verilator tests](cocotb/README.md).
+This flow runs separately from DVSim and does not contribute to SV/UVM sign-off.
+
+### SV/UVM tests
 The [dvsim](https://github.com/lowRISC/dvsim) tool is used for building and running our tests and regressions.
 
 To run the CSR test smoke regression, use:
