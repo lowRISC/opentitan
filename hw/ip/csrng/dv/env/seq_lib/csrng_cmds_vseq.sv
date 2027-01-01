@@ -46,6 +46,10 @@ class csrng_cmds_vseq extends csrng_base_vseq;
       if ((cs_item.acmd == csrng_pkg::RES) && (cs_item.flags != MuBi4True)) begin
         gen_seed(app);
       end
+      // Send all-zero additional data with some Generate commands.
+      if ((cs_item.acmd == csrng_pkg::GEN) && ($urandom_range(0, 7) == 0)) begin
+        foreach (cs_item.cmd_data_q[j]) cs_item.cmd_data_q[j] = '0;
+      end
       cs_item_q[app].push_back(cs_item);
     end
 
