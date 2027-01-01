@@ -60,11 +60,33 @@ status_t otp_ctrl_testutils_wait_for_dai(const dif_otp_ctrl_t *otp_ctrl) {
   return OK_STATUS();
 }
 
+/**
+ * Checks whether the last DAI operation reported an error.
+ *
+ * A corrected ECC error is ignored because the read data is valid.
+ *
+ * @param otp otp_ctrl instance
+ * @return OK_STATUS if there were no errors detected.
+ */
+OT_WARN_UNUSED_RESULT
+static status_t otp_ctrl_dai_error_check(const dif_otp_ctrl_t *otp) {
+  dif_otp_ctrl_status_t status;
+  TRY(dif_otp_ctrl_get_status(otp, &status));
+  dif_otp_ctrl_error_t error = status.causes[kDifOtpCtrlPartitionDaiError];
+  if (bitfield_bit32_read(status.codes, kDifOtpCtrlStatusCodeDaiError) &&
+      error != kDifOtpCtrlErrorMacroRecoverableRead) {
+    return INTERNAL((int32_t)error);
+  }
+  return OK_STATUS();
+}
+
 status_t otp_ctrl_testutils_lock_partition(const dif_otp_ctrl_t *otp,
                                            dif_otp_ctrl_partition_t partition,
                                            uint64_t digest) {
+  TRY(otp_ctrl_testutils_wait_for_dai(otp));
   TRY(dif_otp_ctrl_dai_digest(otp, partition, digest));
-  return otp_ctrl_testutils_wait_for_dai(otp);
+  TRY(otp_ctrl_testutils_wait_for_dai(otp));
+  return otp_ctrl_dai_error_check(otp);
 }
 
 status_t otp_ctrl_testutils_dai_read32(const dif_otp_ctrl_t *otp,
@@ -74,15 +96,24 @@ status_t otp_ctrl_testutils_dai_read32(const dif_otp_ctrl_t *otp,
   TRY(otp_ctrl_testutils_dai_read_pre_hook(otp));
   TRY(dif_otp_ctrl_dai_read_start(otp, partition, address));
   TRY(otp_ctrl_testutils_wait_for_dai(otp));
+  status_t error = otp_ctrl_dai_error_check(otp);
   TRY(dif_otp_ctrl_dai_read32_end(otp, result));
   TRY(otp_ctrl_testutils_dai_read_post_hook(otp));
-  return OK_STATUS();
+  return error;
 }
 
-status_t otp_ctrl_testutils_dai_read32_array(const dif_otp_ctrl_t *otp,
-                                             dif_otp_ctrl_partition_t partition,
-                                             uint32_t start_address,
-                                             uint32_t *buffer, size_t len) {
+/**
+ * Reads `len` 32-bit words of a partition, starting at `start_address`.
+ *
+ * If `check` is set, a DAI error other than a corrected ECC error stops the
+ * loop once the failing read has completed.
+ *
+ * @return OK_STATUS if there were no errors detected.
+ */
+static status_t dai_read32_array(const dif_otp_ctrl_t *otp,
+                                 dif_otp_ctrl_partition_t partition,
+                                 uint32_t start_address, uint32_t *buffer,
+                                 size_t len, bool check) {
   uint32_t stop_address = start_address + (len * sizeof(uint32_t));
   for (uint32_t addr = start_address, i = 0; addr < stop_address;
        addr += sizeof(uint32_t), ++i) {
@@ -90,10 +121,27 @@ status_t otp_ctrl_testutils_dai_read32_array(const dif_otp_ctrl_t *otp,
     TRY(otp_ctrl_testutils_dai_read_pre_hook(otp));
     TRY(dif_otp_ctrl_dai_read_start(otp, partition, addr));
     TRY(otp_ctrl_testutils_wait_for_dai(otp));
+    status_t error = check ? otp_ctrl_dai_error_check(otp) : OK_STATUS();
     TRY(dif_otp_ctrl_dai_read32_end(otp, &buffer[i]));
     TRY(otp_ctrl_testutils_dai_read_post_hook(otp));
+    TRY(error);
   }
   return OK_STATUS();
+}
+
+status_t otp_ctrl_testutils_dai_read32_array(const dif_otp_ctrl_t *otp,
+                                             dif_otp_ctrl_partition_t partition,
+                                             uint32_t start_address,
+                                             uint32_t *buffer, size_t len) {
+  return dai_read32_array(otp, partition, start_address, buffer, len,
+                          /*check=*/true);
+}
+
+status_t otp_ctrl_testutils_dai_read32_array_unchecked(
+    const dif_otp_ctrl_t *otp, dif_otp_ctrl_partition_t partition,
+    uint32_t start_address, uint32_t *buffer, size_t len) {
+  return dai_read32_array(otp, partition, start_address, buffer, len,
+                          /*check=*/false);
 }
 
 status_t otp_ctrl_testutils_dai_read64(const dif_otp_ctrl_t *otp,
@@ -103,9 +151,10 @@ status_t otp_ctrl_testutils_dai_read64(const dif_otp_ctrl_t *otp,
   TRY(otp_ctrl_testutils_dai_read_pre_hook(otp));
   TRY(dif_otp_ctrl_dai_read_start(otp, partition, address));
   TRY(otp_ctrl_testutils_wait_for_dai(otp));
+  status_t error = otp_ctrl_dai_error_check(otp);
   TRY(dif_otp_ctrl_dai_read64_end(otp, result));
   TRY(otp_ctrl_testutils_dai_read_post_hook(otp));
-  return OK_STATUS();
+  return error;
 }
 
 status_t otp_ctrl_testutils_dai_read64_array(const dif_otp_ctrl_t *otp,
@@ -119,8 +168,10 @@ status_t otp_ctrl_testutils_dai_read64_array(const dif_otp_ctrl_t *otp,
     TRY(otp_ctrl_testutils_dai_read_pre_hook(otp));
     TRY(dif_otp_ctrl_dai_read_start(otp, partition, addr));
     TRY(otp_ctrl_testutils_wait_for_dai(otp));
+    status_t error = otp_ctrl_dai_error_check(otp);
     TRY(dif_otp_ctrl_dai_read64_end(otp, &buffer[i]));
     TRY(otp_ctrl_testutils_dai_read_post_hook(otp));
+    TRY(error);
   }
   return OK_STATUS();
 }
