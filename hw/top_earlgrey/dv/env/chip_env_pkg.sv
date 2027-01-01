@@ -196,6 +196,8 @@ package chip_env_pkg;
   // package sources
   `include "chip_env_cfg.sv"
   `include "chip_env_cov.sv"
+  `include "eg2_scenario_command.sv"
+  `include "eg2_scenario_cov.sv"
   `include "chip_virtual_sequencer.sv"
   `include "chip_scoreboard.sv"
   `include "chip_env.sv"
