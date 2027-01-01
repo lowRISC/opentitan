@@ -11,6 +11,7 @@
 #include "sw/device/lib/testing/pwrmgr_testutils.h"
 #include "sw/device/lib/testing/sensor_ctrl_testutils.h"
 #include "sw/device/lib/testing/test_framework/check.h"
+#include "sw/device/lib/testing/test_framework/ottf_alerts.h"
 #include "sw/device/lib/testing/test_framework/ottf_main.h"
 
 #include "hw/top_earlgrey/sw/autogen/top_earlgrey.h"
@@ -75,7 +76,12 @@ static void test_clock_frequencies_with_jitter_enabled(uint32_t delay_micros) {
     busy_spin_micros(delay_micros);
     dif_clkmgr_recov_err_codes_t err_codes;
     CHECK_DIF_OK(dif_clkmgr_recov_err_code_get_codes(&clkmgr, &err_codes));
-    CHECK(err_codes != 0);
+    // Only measurement errors are expected.
+    const dif_clkmgr_recov_err_codes_t kMeasErrors =
+        kDifClkmgrRecovErrTypeIoMeas | kDifClkmgrRecovErrTypeIoDiv4Meas |
+        kDifClkmgrRecovErrTypeMainMeas | kDifClkmgrRecovErrTypeUsbMeas;
+    CHECK((err_codes & kMeasErrors) != 0);
+    CHECK((err_codes & ~kMeasErrors) == 0, "Unexpected errors 0x%x", err_codes);
     // Clear errors.
     CHECK_STATUS_OK(clkmgr_testutils_disable_clock_counts(&clkmgr));
     CHECK_DIF_OK(dif_clkmgr_recov_err_code_clear_codes(&clkmgr, err_codes));
@@ -114,6 +120,10 @@ bool test_main(void) {
   CHECK_DIF_OK(dif_sensor_ctrl_init(
       mmio_region_from_addr(TOP_EARLGREY_SENSOR_CTRL_BASE_ADDR), &sensor_ctrl));
   CHECK_DIF_OK(dif_pwrmgr_init_from_dt(kPwrmgrDt, &pwrmgr));
+
+  // The test causes clkmgr measurement errors on purpose and checks them.
+  CHECK_STATUS_OK(ottf_alerts_ignore_alert(
+      dt_clkmgr_alert_to_alert_id(kClkmgrDt, kDtClkmgrAlertRecovFault)));
 
   LOG_INFO("TEST: wait for ast init");
   IBEX_SPIN_FOR(sensor_ctrl_ast_init_done(&sensor_ctrl), 1000);
