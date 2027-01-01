@@ -107,6 +107,10 @@ package lc_ctrl_env_pkg;
     bit post_trans_err;
     // Invalid transition for current state
     bit transition_err;
+    // Transition target that isn't a life cycle state
+    bit target_invalid_err;
+    // Transition target whose replicas aren't all equal
+    bit target_redun_err;
     // Invalid transition because count already at maximum
     bit transition_count_err;
     // Randomly assert one or more escalate inputs

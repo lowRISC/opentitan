@@ -71,6 +71,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
 
   constraint lc_errors_c {
     err_inj.transition_err == 0;
+    err_inj.target_invalid_err == 0;
+    err_inj.target_redun_err == 0;
     err_inj.transition_count_err == 0;
     err_inj.clk_byp_error_rsp == 0;
     err_inj.nvm_rma_error_rsp == 0;
@@ -371,6 +373,11 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
           disable token_mux_digest_err_inject;
         end
 
+        if (cfg.err_inj.target_redun_err) begin
+          // TRANSITION_ERROR can be set before the transition starts, so wait for the FSM to finish
+          wait(cfg.lc_ctrl_vif.lc_ctrl_fsm_state inside {PostTransSt, InvalidSt, EscalateSt});
+        end
+
         // Allow volatile registers to settle
         cfg.clk_rst_vif.wait_clks($urandom_range(15, 10));
 
@@ -493,7 +500,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
   virtual function void randomize_next_lc_state(dec_lc_state_e curr_lc_state);
     `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(next_lc_state,
         // Only lifecycle states
-        next_lc_state inside {[DecLcStTestUnlocked0 : DecLcStScrap]};
+        next_lc_state inside {[DecLcStRaw : DecLcStScrap]};
 
         if (!err_inj.transition_err && !err_inj.state_err) {
           // Valid transition
@@ -672,7 +679,7 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       csr_rd(ral.claim_transition_if, status_val);
     end
 
-    csr_wr(ral.transition_target, {DecLcStateNumRep{next_lc_state[DecLcStateWidth-1:0]}});
+    csr_wr(ral.transition_target, get_transition_target(next_lc_state[DecLcStateWidth-1:0]));
     foreach (ral.transition_token[i]) begin
       csr_wr(ral.transition_token[i], token_val[TL_DW-1:0]);
       token_val = token_val >> TL_DW;
@@ -697,6 +704,24 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
     if (trigger_alert) cfg.clk_rst_vif.wait_clks($urandom_range(50, 20));
 
   endtask
+
+  // Get the value to write to TRANSITION_TARGET to request a transition to target, with an injected
+  // error if err_inj asks for one.
+  protected virtual function bit [TL_DW-1:0] get_transition_target(
+      bit [DecLcStateWidth-1:0] target);
+    bit [DecLcStateNumRep-1:0][DecLcStateWidth-1:0] replicas = {DecLcStateNumRep{target}};
+
+    if (err_inj.target_invalid_err) begin
+      // Return replicas of the invalid next state
+      replicas = {DecLcStateNumRep{invalid_next_state}};
+    end else if (err_inj.target_redun_err) begin
+      bit [DecLcStateWidth-1:0] bad_replica;
+      `DV_CHECK_STD_RANDOMIZE_WITH_FATAL(bad_replica, bad_replica != target;)
+      // Place a bad replica somewhere within the good replicas
+      replicas[$urandom_range(DecLcStateNumRep - 1)] = bad_replica;
+    end
+    return replicas;
+  endfunction
 
   // Wait for status done or terminal errors
   virtual task wait_status(ref bit expect_alert, ref bit terminate);
@@ -753,7 +778,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
         cfg.err_inj.clk_byp_rsp_mubi_err;
     transition_count_error_exp = cfg.err_inj.transition_count_err;
     otp_partition_error_exp = cfg.err_inj.otp_partition_err;
-    transition_error_exp = cfg.err_inj.transition_err || cfg.err_inj.token_mux_ctrl_redun_err;
+    transition_error_exp = cfg.err_inj.transition_err || cfg.err_inj.target_invalid_err ||
+        cfg.err_inj.target_redun_err || cfg.err_inj.token_mux_ctrl_redun_err;
 
     // Actual bits
     state_error_act = get_field_val(ral.status.state_error, status_val);
