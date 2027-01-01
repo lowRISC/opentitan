@@ -307,38 +307,13 @@ enum {
 // Callers keep their SEC_MMIO_WRITE_INCREMENT() call sites; only the constant
 // name changes during migration.
 //
-// RRAM caveat: `kNvmCtrlSecMmioInfoPermsSet`, `kNvmCtrlSecMmioInfoCfgSet`,
-// `kNvmCtrlSecMmioInfoCfgLock`, `kNvmCtrlSecMmioCertInfoPageCreatorCfg`, and
-// `kNvmCtrlSecMmioCertInfoPageOwnerRestrict` are single constants shared by
-// call sites that each target a caller-chosen `nvm_info_page_t`. For RRAM,
-// `nvm_ctrl_info_perms_set`/`_cfg_set`/`_cfg_lock` are no-ops on an emulated
-// info page (see the TODO on `rram_ctrl_info_page_t`), so any call site
-// targeting an emulated page (e.g. OwnerSlot0/1, DiceCerts, OwnerReserved4-7)
-// performs fewer actual register writes than these constants assume. This is
-// a known, accepted gap for call sites whose target page varies at runtime:
-// making those fully correct would require auditing every call site
-// (ownership.c, owner_block.c, cert/dice_chain.c, manuf/ft_personalize.c,
-// rom_ext.c, ...) to conditionally increment based on the specific page
-// targeted. Call sites with a FIXED, statically-known page set don't have
-// this excuse and must account for emulated pages precisely:
-// `kNvmCtrlSecMmioCreatorInfoPagesLockdown` (fixed inside nvm_ctrl.c) does so
-// below, and `boot_data.c`'s three call sites (always BootData0/BootData1,
-// always emulated on RRAM) do so with their own `#if defined(USE_RRAM)` at
-// each `SEC_MMIO_WRITE_INCREMENT` rather than via this shared constant.
+// On RRAM, they are the same for real and emulated info pages.
 enum {
   kNvmCtrlSecMmioCertInfoPageCreatorCfg = 2,
   kNvmCtrlSecMmioCertInfoPageOwnerRestrict = 2,
   kNvmCtrlSecMmioCertInfoPagesOwnerRestrict = 5,
-#if defined(USE_RRAM)
-  // 2 writes for each of the 4 pages (of the 7 in kNvmPagesNoOwnerAccess)
-  // that are real (non-emulated) RRAM info pages: FactoryId, CreatorSecret,
-  // OwnerSecret, WaferAuthSecret. The other 3 (BootData0, BootData1,
-  // CreatorReserved0) are emulated and are skipped (see the TODO on
-  // `rram_ctrl_info_page_t`).
-  kNvmCtrlSecMmioCreatorInfoPagesLockdown = 8,
-#else
+  // 2 writes for each of the 7 pages in `kNvmPagesNoOwnerAccess`.
   kNvmCtrlSecMmioCreatorInfoPagesLockdown = 14,
-#endif
   kNvmCtrlSecMmioDataDefaultCfgSet = 1,
   kNvmCtrlSecMmioDataDefaultPermsSet = 1,
   kNvmCtrlSecMmioExecSet = 1,
@@ -349,8 +324,10 @@ enum {
   kNvmCtrlSecMmioBankErasePermsSet = 1,
 #if defined(USE_RRAM)
   // 1 write from `rram_ctrl_data_default_cfg_set` (via `rram_ctrl_init`) plus
-  // 1 from the `rram_ctrl_data_default_perms_set` call in `nvm_ctrl_init`.
-  kNvmCtrlSecMmioInit = 2,
+  // 1 from the `rram_ctrl_data_default_perms_set` call in `nvm_ctrl_init`, 4
+  // for the emulated info windows, 4 for placing the boot data pages and 2 for
+  // their configuration.
+  kNvmCtrlSecMmioInit = 12,
   kNvmCtrlSecMmioInfoLayoutInit = kRramCtrlSecMmioEmulInfoLayoutInit,
   kNvmCtrlSecMmioInfoReservedLock = kRramCtrlSecMmioEmulInfoReservedLock,
 #else

@@ -45,8 +45,8 @@ typedef enum rram_ctrl_info_page_type {
  * Unlike flash, RRAM has only `RRAM_CTRL_PARAM_NUM_INFO_PAGES` (8) physical
  * info pages, too few for the 20 logical pages named in `nvm_info_page_t`.
  * The remaining pages are emulated on the data partition of the RRAM.
- * The permissions are currently per emulated page region and not per page.
- * This needs to be adjusted: https://github.com/lowRISC/opentitan/issues/30914.
+ * Each emulated page has its own subregion in one of the two emulated info
+ * windows, and therefore its own permissions, configuration and lock.
  */
 typedef struct rram_ctrl_info_page {
   /**
@@ -112,13 +112,11 @@ enum {
 
   kRramCtrlEmulPageEndA = RRAM_CTRL_PARAM_NUM_DATA_PAGES / 2,
   kRramCtrlEmulPageBaseA = kRramCtrlEmulPageEndA - kRramCtrlReservedPageCount,
-  kRramCtrlEmulRegionA = 8,
   kRramCtrlEmulWindowA = 0,
   kRramCtrlEmulWindowPagesA = kRramCtrlReservedPageCount,
 
   kRramCtrlEmulPageEndB = RRAM_CTRL_PARAM_NUM_DATA_PAGES,
   kRramCtrlEmulPageBaseB = kRramCtrlEmulPageEndB - kRramCtrlReservedPageCount,
-  kRramCtrlEmulRegionB = 9,
   kRramCtrlEmulWindowB = 1,
   kRramCtrlEmulWindowPagesB =
       kRramCtrlReservedPageCount - kRramCtrlOtpPageCount,

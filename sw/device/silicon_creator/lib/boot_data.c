@@ -254,11 +254,7 @@ static rom_error_t boot_data_entry_write(nvm_info_page_t page, size_t index,
             });
   rom_error_t error = boot_data_entry_write_impl(page, index, boot_data, erase);
   nvm_ctrl_info_perms_set(page, kNvmPagePermsNone);
-  // `page` is always BootData0/BootData1, which are always emulated on RRAM,
-  // so `nvm_ctrl_info_perms_set` is a no-op above: no actual writes happen.
-#if !defined(USE_RRAM)
   SEC_MMIO_WRITE_INCREMENT(2 * kNvmCtrlSecMmioInfoPermsSet);
-#endif
   return error;
 }
 
@@ -305,11 +301,7 @@ static rom_error_t boot_data_entry_invalidate(nvm_info_page_t page,
                                              .erase = kMultiBitBool4False});
   rom_error_t error = nvm_ctrl_info_write(page, offset, ARRAYSIZE(val), val);
   nvm_ctrl_info_perms_set(page, kNvmPagePermsNone);
-  // `page` is always BootData0/BootData1, which are always emulated on RRAM,
-  // so `nvm_ctrl_info_perms_set` is a no-op above: no actual writes happen.
-#if !defined(USE_RRAM)
   SEC_MMIO_WRITE_INCREMENT(2 * kNvmCtrlSecMmioInfoPermsSet);
-#endif
   return error;
 }
 
@@ -474,11 +466,7 @@ static rom_error_t boot_data_page_info_update(nvm_info_page_t page,
   rom_error_t error =
       boot_data_page_info_update_impl(page, page_info, boot_data);
   nvm_ctrl_info_perms_set(page, kNvmPagePermsNone);
-  // `page` is always BootData0/BootData1, which are always emulated on RRAM,
-  // so `nvm_ctrl_info_perms_set` is a no-op above: no actual writes happen.
-#if !defined(USE_RRAM)
   SEC_MMIO_WRITE_INCREMENT(2 * kNvmCtrlSecMmioInfoPermsSet);
-#endif
   return error;
 }
 
