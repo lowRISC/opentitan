@@ -73,11 +73,14 @@ def _otbn_binary(ctx, additional_srcs = []):
     binary = getattr(ctx.attr, "binary", None)
     if binary != None:
         # Found prebuilt binary target
-        return [
+        providers = [
             binary[DefaultInfo],
             binary[OutputGroupInfo],
             binary[CcInfo],
         ]
+        if OtbnAppInfo in binary:
+            providers.append(binary[OtbnAppInfo])
+        return providers
 
     cc_toolchain = find_cc_toolchain(ctx)
 
@@ -91,12 +94,26 @@ def _otbn_binary(ctx, additional_srcs = []):
 
     deps = [f for dep in ctx.attr.deps for f in dep.files.to_list()]
 
+    build_args = [
+        "--app-name={}".format(ctx.attr.name),
+        "--archive",
+        "--no-assembler",
+        "--out-dir={}".format(elf.dirname),
+    ]
+    extra_inputs = []
+    if hasattr(ctx.attr, "_lz4_dict") and ctx.attr._lz4_dict and OtbnLz4DictInfo in ctx.attr._lz4_dict:
+        dict_info = ctx.attr._lz4_dict[OtbnLz4DictInfo]
+        build_args.append("--lz4-dict={}".format(dict_info.dict.path))
+        build_args.append("--lz4-level={}".format(dict_info.compression_level))
+        extra_inputs.append(dict_info.dict)
+
     # Run the otbn_build.py script to link object files from the sources and
     # dependencies.
     ctx.actions.run(
         outputs = [elf, rv32embed, archive],
         inputs = ([obj] +
                   deps +
+                  extra_inputs +
                   cc_toolchain.all_files.to_list() +
                   ctx.files._otbn_data +
                   [ctx.executable._wrapper]),
@@ -106,12 +123,7 @@ def _otbn_binary(ctx, additional_srcs = []):
             "RV32_TOOL_LD": ctx.executable._riscv32_ld.path,
             "RV32_TOOL_OBJCOPY": ctx.executable._riscv32_objcopy.path,
         },
-        arguments = [
-            "--app-name={}".format(ctx.attr.name),
-            "--archive",
-            "--no-assembler",
-            "--out-dir={}".format(elf.dirname),
-        ] + [o.path for o in ([obj] + deps)],
+        arguments = build_args + [o.path for o in ([obj] + deps)],
         executable = ctx.executable._wrapper,
     )
 
@@ -145,6 +157,10 @@ def _otbn_binary(ctx, additional_srcs = []):
                     )]),
                 )]),
             ),
+        ),
+        OtbnAppInfo(
+            name = ctx.attr.name,
+            elf = elf,
         ),
     ]
 
@@ -416,6 +432,9 @@ otbn_binary = rv_rule(
         "_otbn_data": attr.label(
             default = "//hw/ip/otbn/data:all_files",
             allow_files = True,
+        ),
+        "_lz4_dict": attr.label(
+            default = Label("//rules:otbn_lz4_dict"),
         ),
         "_wrapper": attr.label(
             default = "//util:otbn_build",
@@ -729,4 +748,211 @@ otbn_tvla_sim_test = rule(
         "_tvla_campaign": attr.label(default = "//hw/ip/otbn/util:otbn_tvla_campaign", executable = True, cfg = "exec"),
         "_simulator": attr.label(default = "//hw/ip/otbn/dv/otbnsim:standalone", executable = True, cfg = "exec"),
     },
+)
+
+OtbnAppInfo = provider(
+    doc = "Metadata exported by otbn_binary targets for shared dictionary discovery.",
+    fields = {
+        "name": "OTBN application name.",
+        "elf": "Linked OTBN .elf File.",
+    },
+)
+
+OtbnLz4DictInfo = provider(
+    doc = "Shared uncompressed LZ4 dictionary produced by otbn_lz4_dict.",
+    fields = {
+        "dict": "Raw uncompressed LZ4 dictionary File.",
+        "report": "Dictionary build report JSON File.",
+        "compression_level": "LZ4 HC compression level used when training the dictionary.",
+    },
+)
+
+_CollectedOtbnAppsInfo = provider(
+    doc = "Transitively collected OTBN application ELFs.",
+    fields = {
+        "apps": "depset of (name, elf) tuples from transitive otbn_binary targets.",
+    },
+)
+
+def _collect_otbn_apps_aspect_impl(target, ctx):
+    direct = []
+    if OtbnAppInfo in target:
+        info = target[OtbnAppInfo]
+        direct.append((info.name, info.elf))
+    transitive = []
+    for attr_name in ("deps", "implementation_deps", "deps_blob"):
+        if hasattr(ctx.rule.attr, attr_name):
+            attr_val = getattr(ctx.rule.attr, attr_name)
+            if type(attr_val) == "list":
+                for dep in attr_val:
+                    if _CollectedOtbnAppsInfo in dep:
+                        transitive.append(dep[_CollectedOtbnAppsInfo].apps)
+            elif attr_val != None and _CollectedOtbnAppsInfo in attr_val:
+                transitive.append(attr_val[_CollectedOtbnAppsInfo].apps)
+    return [_CollectedOtbnAppsInfo(apps = depset(direct = direct, transitive = transitive))]
+
+_collect_otbn_apps_aspect = aspect(
+    implementation = _collect_otbn_apps_aspect_impl,
+    attr_aspects = ["deps", "implementation_deps", "deps_blob"],
+)
+
+def _no_dict_transition_impl(settings, attr):
+    return {
+        "//rules:otbn_lz4_dict": "//rules:no_otbn_lz4_dict",
+    }
+
+_no_dict_transition = transition(
+    implementation = _no_dict_transition_impl,
+    inputs = [],
+    outputs = ["//rules:otbn_lz4_dict"],
+)
+
+def _otbn_lz4_dict_impl(ctx):
+    """Builds and packages a shared uncompressed LZ4 dictionary for OTBN apps."""
+    cc_toolchain = find_cc_toolchain(ctx)
+
+    collected = []
+    for dep in ctx.attr.deps:
+        if _CollectedOtbnAppsInfo in dep:
+            collected.extend(dep[_CollectedOtbnAppsInfo].apps.to_list())
+
+    for app in ctx.attr.apps:
+        if OtbnAppInfo in app:
+            info = app[OtbnAppInfo]
+            collected.append((info.name, info.elf))
+        else:
+            app_elfs = app[OutputGroupInfo].elf.to_list()
+            if len(app_elfs) != 1:
+                fail("Expected exactly one .elf file for {}, got: {}".format(app.label, app_elfs))
+            collected.append((app.label.name, app_elfs[0]))
+
+    # Sort deterministically and deduplicate by ELF path.
+    seen = {}
+    elfs = []
+    for _, elf in sorted(collected, key = lambda item: (item[0], item[1].path)):
+        if elf.path not in seen:
+            seen[elf.path] = True
+            elfs.append(elf)
+
+    if not elfs:
+        fail("otbn_lz4_dict {} found no otbn_binary targets in deps or apps".format(ctx.label))
+
+    dict_file = ctx.actions.declare_file(ctx.attr.name + ".dict")
+    report_file = ctx.actions.declare_file(ctx.attr.name + ".report.json")
+    dict_obj = ctx.actions.declare_file(ctx.attr.name + ".dict.o")
+    dict_archive = ctx.actions.declare_file("lib" + ctx.attr.name + ".dict.a")
+
+    args = [
+        "--output-dict={}".format(dict_file.path),
+        "--output-report={}".format(report_file.path),
+        "--output-obj={}".format(dict_obj.path),
+        "--output-archive={}".format(dict_archive.path),
+        "--chunk-size={}".format(ctx.attr.chunk_size),
+        "--compression-level={}".format(ctx.attr.compression_level),
+    ]
+    if ctx.attr.dict_name:
+        args.append("--dict-name={}".format(ctx.attr.dict_name))
+    args.extend([elf.path for elf in elfs])
+
+    ctx.actions.run(
+        outputs = [dict_file, report_file, dict_obj, dict_archive],
+        inputs = (elfs +
+                  cc_toolchain.all_files.to_list() +
+                  [ctx.executable._dict_builder]),
+        env = {
+            "RV32_TOOL_AR": ctx.executable._riscv32_ar.path,
+            "RV32_TOOL_AS": ctx.executable._riscv32_as.path,
+            "RV32_TOOL_OBJCOPY": ctx.executable._riscv32_objcopy.path,
+        },
+        arguments = args,
+        executable = ctx.executable._dict_builder,
+        mnemonic = "OtbnBuildLz4Dict",
+        progress_message = "Building shared LZ4 dictionary %s" % ctx.label,
+    )
+
+    feature_configuration = cc_common.configure_features(
+        ctx = ctx,
+        cc_toolchain = cc_toolchain,
+        requested_features = ctx.features,
+        unsupported_features = ctx.disabled_features,
+    )
+
+    outputs = [dict_file, report_file, dict_obj, dict_archive]
+    return [
+        DefaultInfo(
+            files = depset(outputs),
+            data_runfiles = ctx.runfiles(files = outputs),
+        ),
+        OutputGroupInfo(
+            dict = depset([dict_file]),
+            report = depset([report_file]),
+            obj = depset([dict_obj]),
+            archive = depset([dict_archive]),
+        ),
+        CcInfo(
+            linking_context = cc_common.create_linking_context(
+                linker_inputs = depset([cc_common.create_linker_input(
+                    owner = ctx.label,
+                    libraries = depset([cc_common.create_library_to_link(
+                        actions = ctx.actions,
+                        feature_configuration = feature_configuration,
+                        cc_toolchain = cc_toolchain,
+                        static_library = dict_archive,
+                    )]),
+                )]),
+            ),
+        ),
+        OtbnLz4DictInfo(
+            dict = dict_file,
+            report = report_file,
+            compression_level = ctx.attr.compression_level,
+        ),
+    ]
+
+otbn_lz4_dict = rv_rule(
+    implementation = _otbn_lz4_dict_impl,
+    attrs = {
+        "deps": attr.label_list(
+            aspects = [_collect_otbn_apps_aspect],
+            cfg = _no_dict_transition,
+            doc = "Targets whose transitive otbn_binary dependencies are collected to construct the shared LZ4 dictionary.",
+        ),
+        "apps": attr.label_list(
+            providers = [OutputGroupInfo],
+            cfg = _no_dict_transition,
+            doc = "Explicit otbn_binary targets used to construct the shared LZ4 dictionary.",
+        ),
+        "dict_name": attr.string(
+            default = "",
+            doc = "Optional symbol name stem; leave empty for canonical _otbn_lz4_dict_{start,end} symbols.",
+        ),
+        "chunk_size": attr.int(default = 1024),
+        "compression_level": attr.int(default = 9),
+        "_riscv32_ar": attr.label(
+            default = Label("@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-ar"),
+            allow_single_file = True,
+            executable = True,
+            cfg = "exec",
+        ),
+        "_riscv32_as": attr.label(
+            default = Label("@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-as"),
+            allow_single_file = True,
+            executable = True,
+            cfg = "exec",
+        ),
+        "_riscv32_objcopy": attr.label(
+            default = Label("@lowrisc_rv32imcb_toolchain//:bin/riscv32-unknown-elf-objcopy"),
+            allow_single_file = True,
+            executable = True,
+            cfg = "exec",
+        ),
+        "_dict_builder": attr.label(
+            default = "//util:otbn_build_lz4_dict",
+            executable = True,
+            cfg = "exec",
+        ),
+    },
+    fragments = ["cpp"],
+    toolchains = ["@rules_cc//cc:toolchain_type"],
+    incompatible_use_toolchain_transition = True,
 )

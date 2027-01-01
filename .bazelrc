@@ -105,6 +105,7 @@ build --flag_alias=crypto_status_debug=//sw/device/lib/crypto/configs:crypto_sta
 build --flag_alias=disable_null_checks=//sw/device/lib/crypto/configs:disable_null_checks_flag
 build --flag_alias=disable_buf_integrity_checks=//sw/device/lib/crypto/configs:disable_buf_integrity_checks_flag
 build --flag_alias=disable_hardening=//sw/device/lib/crypto/configs:disable_hardening_flag
+build --flag_alias=otbn_lz4_dict=//rules:otbn_lz4_dict
 
 # AddressSanitizer (ASan) catches runtime out-of-bounds accesses to globals, the
 # stack, and (less importantly for OpenTitan) the heap. ASan instruments
