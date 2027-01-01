@@ -70,6 +70,15 @@ dependencies = [
   "peakrdl-systemrdl >= 1.0",
 ]
 
+[project.optional-dependencies]
+# The cocotb I3C bench (hw/ip/i3c/dv/cocotb). Installed by the Nix `eda-i3c-cocotb`
+# devshell or `uv sync --extra cocotb`; not part of python-requirements.txt.
+cocotb = [
+  "cocotb==1.9.2",
+  # I3C bus model; not on PyPI. Its metadata is replaced below.
+  "cocotbext-i3c @ https://github.com/antmicro/cocotbext-i3c/archive/fcb59cf73580ee170b19e0bc34dff16883567a89.tar.gz ; python_version >= '3.11'",
+]
+
 [tool.setuptools]
 # This is actually not a python project, we just use pyproject.toml to manage dependencies.
 py-modules = []
@@ -87,3 +96,6 @@ extend-select = ["E", "E303", "W391"]
 
 [tool.uv.workspace]
 members = ["util/testplantool", "util/testplantool/testplanlib"]
+
+[tool.uv]
+exclude-dependencies = ["pyproject-flake8"]
