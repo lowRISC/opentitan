@@ -620,6 +620,8 @@ class lc_ctrl_errors_vseq extends lc_ctrl_smoke_vseq;
       end else begin
         // Force invalid count on input optionally with illegal coding
         lc_cnt = lc_cnt_e'(bin_to_lc_count(invalid_lc_count_bin, err_inj.count_illegal_err));
+        // A zero count is also invalid, unless the state is RAW
+        if (err_inj.count_err && lc_state != LcStRaw && $urandom_range(0, 1)) lc_cnt = LcCnt0;
         `uvm_info(`gfn, $sformatf(
                   "drive_otp_i: invalid count to otp_i invalid_lc_count_bin='b%b lc_cnt=%h",
                   invalid_lc_count_bin,
