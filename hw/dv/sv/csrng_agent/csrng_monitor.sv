@@ -72,17 +72,16 @@ class csrng_monitor extends dv_reactive_monitor #(
               cs_item.cmd_data_q.push_back(item.h_data);
             end
           end
-          // Fork to make sure this task is not blocked in case of an error status response.
-          fork
-            if (cs_item.acmd == csrng_pkg::GEN) begin
-              for (int i = 0; i < cs_item.glen; i++) begin
-                @(posedge cfg.vif.mon_cb.cmd_rsp.genbits_valid);
-                cs_item.genbits_q.push_back(cfg.vif.mon_cb.cmd_rsp.genbits_bus);
-                cs_item.fips_q.push_back(cfg.vif.mon_cb.cmd_rsp.genbits_fips);
-              end
+          // An abort may discard an offered block. Only count accepted data and
+          // wait for the acknowledgement even after the last block transfers.
+          do begin
+            @(cfg.vif.mon_cb);
+            if (cs_item.acmd == csrng_pkg::GEN && cfg.vif.mon_cb.cmd_rsp.genbits_valid &&
+                cfg.vif.mon_cb.cmd_req.genbits_ready) begin
+              cs_item.genbits_q.push_back(cfg.vif.mon_cb.cmd_rsp.genbits_bus);
+              cs_item.fips_q.push_back(cfg.vif.mon_cb.cmd_rsp.genbits_fips);
             end
-            cfg.vif.wait_cmd_ack_or_rst_n();
-          join_any
+          end while (!cfg.vif.mon_cb.cmd_rsp.csrng_rsp_ack);
 
           cs_item.status = cfg.vif.mon_cb.cmd_rsp.csrng_rsp_sts;
 

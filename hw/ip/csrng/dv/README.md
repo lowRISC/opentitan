@@ -68,7 +68,9 @@ To ensure high quality constrained random stimulus, it is necessary to develop a
 The following covergroups have been developed to prove that the test intent has been adequately met:
 * common covergroup for interrupts `hw/dv/sv/cip_lib/cip_base_env_cov.sv`: Cover interrupt value, interrupt enable, intr_test, interrupt pin
 
-The CSRNG covergroups are implemented in `hw/ip/csrng/dv/cov/csrng_cov_if.sv` and listed in the [testplan](#testplan).
+The CSRNG covergroups are listed in the [testplan](#testplan).
+Most are implemented in `hw/ip/csrng/dv/cov/csrng_cov_if.sv`.
+The Generate abort cross in `dv/env/csrng_env_cov.sv` uses the configured number of applications.
 
 ### Self-checking strategy
 #### Scoreboard
@@ -78,6 +80,21 @@ It creates the following analysis ports to retrieve the data monitored by corres
 * entropy_src_fifo: provides the seeds returned to CSRNG on the entropy source interface
 * csrng_cmd_fifo[]: one per application (the HW instances and the SW app), provides the commands sent by that application and the genbits CSRNG returned to it.
 
+The Generate abort sequence controls backpressure and the number of words read by software.
+The scoreboard compares every transferred hardware block and every software word against the reference model.
+A software read can stop partway through a block, including while an abort is pending on a halted instance.
+The scoreboard checks the consumed prefix before discarding unread output.
+It observes command acknowledgement independently of software polling and checks the sticky abort status at the time of the read request.
+
+The abort cross counts complete blocks consumed strictly before the acceptance edge.
+The sequence tests both sides of the final hardware transfer with and without software polling the reseed counter.
+It also drains all output while the final state update is still in progress.
+The simultaneous transfer and the distinction between acknowledgement and software consumption reflect the current implementation.
+See [#31972](https://github.com/lowRISC/opentitan/issues/31972) for the open timing questions.
+
+The restore cases use an unchanged saved state with zero blocks left to generate.
+They check cancellation on the final word using both 26 writes and a read followed by 25 writes.
+The scoreboard tracks the shared word pointer across permitted reads and writes.
 
 #### Assertions
 * TLUL assertions: The `sva/csrng_bind.sv` binds the `tlul_assert` [assertions](../../tlul/doc/TlulProtocolChecker.md) to the IP to ensure TileLink interface protocol compliance.

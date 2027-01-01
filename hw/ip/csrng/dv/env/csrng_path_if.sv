@@ -2,15 +2,25 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// This interface deals with the force paths in CSRNG interrupt and error tests
+// Passive command observations and force paths for CSRNG tests.
 
 interface csrng_path_if
 (
+  input clk_i,
+  input [csrng_reg_pkg::NumApps-1:0][31:0] reseed_counter_i,
+  input [csrng_reg_pkg::NumApps-1:0] halted_i,
+  input sw_ack_i,
+  input csrng_pkg::csrng_cmd_sts_e sw_status_i,
   input seed_consumed_i,
   input seed_cleared_i
 );
 
   import uvm_pkg::*;
+
+  // Sample progress on the same edge as the agent's valid/ready handshakes.
+  clocking mon_cb @(posedge clk_i);
+    input reseed_counter_i, halted_i, sw_ack_i, sw_status_i;
+  endclocking
 
   string core_path = "tb.dut.u_csrng_core";
 

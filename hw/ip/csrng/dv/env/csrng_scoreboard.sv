@@ -36,6 +36,16 @@ class csrng_scoreboard extends cip_base_scoreboard #(
   mubi4_t                    cmd_flag0_previous[];
   csrng_pkg::csrng_cmd_sts_e cmd_sts[];
 
+  // A nonzero length denotes an outstanding Generate. Keep the accepted prefix
+  // separate from the requested length so that a short normal response fails.
+  uint gen_len[MaxNumApps], delivered[MaxNumApps];
+  bit abort_pending[MaxNumApps], restored[MaxNumApps];
+  uint state_word;
+  bit abort_req[MaxNumApps];
+  bit sw_gen_acked;
+  bit abort_status[MaxNumApps];
+  bit abort_status_at_read;
+
   bit [3:0]            int_state_num;
   bit [MaxNumApps-1:0] int_state_read_enable;
 
@@ -88,6 +98,7 @@ class csrng_scoreboard extends cip_base_scoreboard #(
     fork
       collect_seeds();
       assign_seeds();
+      if (cfg.get_en_scb_model()) observe_sw_completion();
       forever begin
         wait(cfg.under_reset);
         `uvm_info(`gfn, "Reset detected, clearing scoreboard state.", UVM_MEDIUM)
@@ -101,6 +112,9 @@ class csrng_scoreboard extends cip_base_scoreboard #(
       fork
         begin
           process_csrng_cmd_fifo(j);
+        end
+        if (j != cfg.m_sw_app_idx && cfg.get_en_scb_model()) begin
+          observe_hw_requests(j);
         end
       join_none;
     end
@@ -126,7 +140,10 @@ class csrng_scoreboard extends cip_base_scoreboard #(
     latest_es_item = null;
     hw_genbits_reg_q.delete();
     hw_genbits = '0;
+    sw_gen_acked = 0;
+    foreach (abort_req[i]) abort_req[i] = 0;
     more_cmd_data = 0;
+    state_word = 0;
     for (int i = 0; i < cfg.m_num_apps; i++) begin
       csrng_cmd_fifo[i].flush();
       es_item_q[i].delete();
@@ -136,7 +153,112 @@ class csrng_scoreboard extends cip_base_scoreboard #(
       es_data[i] = '0;
       fips[i] = '0;
       cmd_sts[i] = CMD_STS_SUCCESS;
+      gen_len[i] = 0;
+      delivered[i] = 0;
+      abort_pending[i] = 0;
+      restored[i] = 0;
     end
+  endfunction
+
+  function void expect_recov_alert(uvm_reg_field cause);
+    void'(cause.predict(1));
+    set_exp_alert("recov_alert", .max_delay(16));
+  endfunction
+
+  function void observe_header(uint app, acmd_e acmd, uint glen);
+    cmd_sts[app] = CMD_STS_SUCCESS;
+    if (!cfg.status[app] && acmd inside {GEN, RES, UPD}) begin
+      cmd_sts[app] = CMD_STS_INVALID_CMD_SEQ;
+      expect_recov_alert(ral.recov_alert_sts.cmd_stage_invalid_cmd_seq_alert);
+    end else if (acmd == GEN) begin
+      if (app == cfg.m_sw_app_idx) sw_gen_acked = 0;
+      gen_len[app] = glen;
+      delivered[app] = 0;
+    end
+  endfunction
+
+  // A Generate can finish while the last block is still in the SW packer.
+  // Retire it once, after both ACK and the last expected data read. Neither
+  // event requires software to read SW_CMD_STS.
+  function void try_finish_sw_generate();
+    uint app = cfg.m_sw_app_idx;
+    if (!sw_gen_acked) return;
+    if (!abort_pending[app] && !restored[app] && delivered[app] != gen_len[app]) return;
+    sw_gen_acked = 0;
+    csrng_cmd_fifo[app].write(sw_cmd_in_progress);
+  endfunction
+
+  task observe_sw_completion();
+    uint app = cfg.m_sw_app_idx;
+    virtual csrng_path_if vif = cfg.csrng_path_vif;
+    forever begin
+      @(vif.mon_cb);
+      if (cfg.under_reset || `gmv(ral.ctrl.enable) != MuBi4True) continue;
+      if (vif.mon_cb.sw_ack_i && gen_len[app]) begin
+        `DV_CHECK_EQ_FATAL(vif.mon_cb.halted_i[app], 0)
+        `DV_CHECK_EQ_FATAL(vif.mon_cb.sw_status_i, cmd_sts[app])
+        `DV_CHECK_EQ_FATAL(sw_gen_acked, 0)
+        sw_gen_acked = 1;
+      end
+      if (abort_req[app]) begin
+        predict_abort(app);
+        abort_req[app] = 0;
+      end
+      try_finish_sw_generate();
+    end
+  endtask
+
+  // The agent publishes the completed transaction at ACK. Observe the request
+  // here as well, because GEN_ABORT can arrive before that transaction exists.
+  task observe_hw_requests(uint app);
+    virtual csrng_if vif = cfg.m_edn_agent_cfg[app].vif;
+    uint words_left;
+    forever begin
+      @(vif.mon_cb);
+      if (!vif.rst_n || cfg.under_reset || `gmv(ral.ctrl.enable) != MuBi4True) begin
+        words_left = 0;
+        continue;
+      end
+      if (vif.mon_cb.cmd_req.csrng_req_valid && vif.mon_cb.cmd_rsp.csrng_req_ready) begin
+        bit [31:0] word = vif.mon_cb.cmd_req.csrng_req_bus;
+        if (words_left == 0) begin
+          observe_header(app, acmd_e'(word[3:0]), word[23:12]);
+          words_left = word[7:4];
+        end else words_left--;
+      end
+      // The registered abort request reaches the command stage one clock
+      // after the TL write. A block transferred on that edge is still owed
+      // to the data checker, even if it was the final one.
+      if (abort_req[app]) begin
+        predict_abort(app);
+        abort_req[app] = 0;
+      end
+      if (vif.mon_cb.cmd_rsp.genbits_valid && vif.mon_cb.cmd_req.genbits_ready) begin
+        delivered[app]++;
+        `DV_CHECK_LE(delivered[app], gen_len[app])
+      end
+    end
+  endtask
+
+  function void predict_abort(uint app);
+    virtual csrng_path_if vif = cfg.csrng_path_vif;
+    bit halted = vif.mon_cb.halted_i[app];
+    // A final transfer alone is insufficient while the state update is
+    // outstanding. Sample the counter directly, independently of TL reads.
+    // The consumer may drain a halted instance before it can acknowledge.
+    bit updated = vif.mon_cb.reseed_counter_i[app] == cfg.reseed_counter[app] + 1;
+    bit done = !halted && updated && delivered[app] == gen_len[app];
+    bit active = gen_len[app] != 0 && !done && !(app == cfg.m_sw_app_idx && sw_gen_acked);
+    if (cfg.en_cov) begin
+      // Count only transfers completed strictly before the acceptance edge.
+      cov.gen_abort_cg.sample(app, halted, active ? gen_len[app] : 0, active ? delivered[app] : 0);
+    end
+    if (!active) begin
+      expect_recov_alert(ral.recov_alert_sts.gen_abort_invalid_alert);
+      return;
+    end
+    abort_pending[app] = 1;
+    cmd_sts[app] = CMD_STS_GEN_ABORTED;
   endfunction
 
   // Wait for an item in the entropy source queue or for CSRNG getting disabled, whichever happens
@@ -240,12 +362,14 @@ class csrng_scoreboard extends cip_base_scoreboard #(
             // Command header received; parse it.
             // See hw/ip/csrng/doc/theory_of_operation#command-header for the bit indices and
             // explanation of the various fields.
+            if (cfg.get_en_scb_model()) `DV_CHECK_EQ_FATAL(gen_len[sw_app], 0)
             sw_cmd_in_progress = csrng_item::type_id::create("sw_cmd_in_progress");
             sw_cmd_in_progress.acmd  = acmd_e'(item.a_data[3:0]);
             sw_cmd_in_progress.clen  = item.a_data[7:4];
             sw_cmd_in_progress.flags = mubi4_t'(item.a_data[11:8]);
             sw_cmd_in_progress.glen  = item.a_data[23:12];
             more_cmd_data = sw_cmd_in_progress.clen;
+            observe_header(sw_app, sw_cmd_in_progress.acmd, sw_cmd_in_progress.glen);
           end else begin
             // Additional data belonging to the current command header; just push into the queue.
             more_cmd_data -= 1;
@@ -259,7 +383,10 @@ class csrng_scoreboard extends cip_base_scoreboard #(
                 csrng_cmd_fifo[sw_app].write(sw_cmd_in_progress);
               end
               GEN: begin
-                // handled in the `genbits` CSR, nothing to do here..
+                // A rejected Generate has no GENBITS reads.
+                if (cmd_sts[sw_app] == CMD_STS_INVALID_CMD_SEQ) begin
+                  csrng_cmd_fifo[sw_app].write(sw_cmd_in_progress);
+                end
               end
               default: begin
                 // Expect the next acknowledgement to return an error.
@@ -271,13 +398,7 @@ class csrng_scoreboard extends cip_base_scoreboard #(
       end
       "reseed_interval": begin
       end
-      "reseed_counter_0": begin
-        do_read_check = 1'b0;
-      end
-      "reseed_counter_1": begin
-        do_read_check = 1'b0;
-      end
-      "reseed_counter_2": begin
+      "reseed_counter_0", "reseed_counter_1", "reseed_counter_2": begin
         do_read_check = 1'b0;
       end
       "sw_cmd_sts": begin
@@ -329,17 +450,14 @@ class csrng_scoreboard extends cip_base_scoreboard #(
             for (int i = 0; i < hw_genbits_reg_q.size(); i++) begin
               hw_genbits += hw_genbits_reg_q[i] << i*TL_DW;
             end
+            delivered[sw_app]++;
             sw_cmd_in_progress.genbits_q.push_back(hw_genbits);
             sw_cmd_in_progress.fips_q.push_back(read_data[1]);
             hw_genbits_reg_q.delete();
             hw_genbits = '0;
           end
 
-          // All requested blocks generated; run golden model and compare
-          if (sw_cmd_in_progress.genbits_q.size() == sw_cmd_in_progress.glen) begin
-            // Push item into queue
-            csrng_cmd_fifo[sw_app].write(sw_cmd_in_progress);
-          end
+          if (data_phase_read) try_finish_sw_generate();
         end
       end
       "int_state_read_enable": begin
@@ -358,11 +476,29 @@ class csrng_scoreboard extends cip_base_scoreboard #(
         if (addr_phase_write) begin
           if (`gmv(ral.int_state_num_regwen) && item.a_data[3:0] < cfg.m_num_apps) begin
             int_state_num = item.a_data[3:0];
+            state_word = 0;
           end
-          void'(csr.predict(.value(int_state_num), .kind(UVM_PREDICT_WRITE)));
+          void'(csr.predict(.value(int_state_num), .kind(UVM_PREDICT_READ)));
         end
       end
       "int_state_val": begin
+        // Reads and writes share the same pointer. Denied accesses do not
+        // advance it, and a last-word read cannot cancel an abort.
+        bit accepted_read = addr_phase_read && `gmv(ral.ctrl.read_int_state) == MuBi4True &&
+                             (`gmv(ral.int_state_read_enable) & (1 << int_state_num)) != 0;
+        bit accepted_write = addr_phase_write && `gmv(ral.ctrl.write_int_state) == MuBi4True &&
+                              (`gmv(ral.int_state_write_enable) & (1 << int_state_num)) != 0 &&
+                              cfg.csrng_path_vif.mon_cb.halted_i[int_state_num];
+        if (`gmv(ral.ctrl.enable) == MuBi4True && (accepted_read || accepted_write)) begin
+          if (state_word == StateDbNumRegState - 1) begin
+            state_word = 0;
+            if (accepted_write && abort_pending[int_state_num]) begin
+              restored[int_state_num] = 1;
+              abort_pending[int_state_num] = 0;
+              cmd_sts[int_state_num] = CMD_STS_SUCCESS;
+            end
+          end else state_word++;
+        end
         do_read_check = 1'b0;
         if (data_phase_read) begin
           cov_vif.cg_csrng_sw_app_read_sample(
@@ -383,16 +519,39 @@ class csrng_scoreboard extends cip_base_scoreboard #(
       end
       "fips_force": begin
       end
-      // TODO(#31972): Model the Generate abort feature.
       "gen_abort_regwen": begin
       end
       "gen_abort_0", "gen_abort_1", "gen_abort_2": begin
         // The DUT clears the abort request in the cycle after it got written.
-        if (addr_phase_write) begin
-          void'(csr.predict(.value(MuBi4False), .kind(UVM_PREDICT_DIRECT)));
+        if (addr_phase_write && `gmv(ral.gen_abort_regwen)) begin
+          if (item.a_data[3:0] == MuBi4True) begin
+            foreach (ral.gen_abort[i]) begin
+              if (csr != ral.gen_abort[i]) continue;
+              abort_req[i] <= 1;
+            end
+          end else if (item.a_data[3:0] != MuBi4False) begin
+            expect_recov_alert(ral.recov_alert_sts.gen_abort_field_alert);
+          end
+        end else if (data_phase_read) begin
+          // The write value in the mirror is transient. Check the self-cleared value.
+          do_read_check = 0;
+          `DV_CHECK_EQ(item.d_data, MuBi4False)
         end
       end
       "gen_abort_status_0", "gen_abort_status_1", "gen_abort_status_2": begin
+        // ACK can occur while software polls this CSR. A busy RAL mirror
+        // cannot be updated directly. Snapshot the sticky bit at TL request
+        // acceptance, before any concurrent ACK takes effect. This environment
+        // permits one outstanding TL request.
+        do_read_check = 0;
+        foreach (ral.gen_abort_status[i]) begin
+          if (csr != ral.gen_abort_status[i]) continue;
+          if (addr_phase_write && item.a_mask[0] && item.a_data[0]) abort_status[i] = 0;
+          if (addr_phase_read) abort_status_at_read = abort_status[i];
+          if (data_phase_read) begin
+            `DV_CHECK_EQ(item.d_data, abort_status_at_read, csr.get_full_name())
+          end
+        end
       end
       "seed_clear": begin
         // The DUT clears the request in the cycle after it got written.
@@ -453,11 +612,20 @@ class csrng_scoreboard extends cip_base_scoreboard #(
     super.reset(kind);
     // reset local fifos queues and variables
     int_state_num = '0;
+    foreach (abort_status[i]) abort_status[i] = 0;
+    abort_status_at_read = 0;
   endfunction
 
   function void check_phase(uvm_phase phase);
     super.check_phase(phase);
-    // TODO(#19031): post test checks - ensure that all local fifos and queues are empty
+    if (cfg.get_en_scb_model() && !cfg.under_reset) begin
+      foreach (csrng_cmd_fifo[i]) begin
+        `DV_CHECK_EQ(gen_len[i], 0, $sformatf("Unfinished Generate on app %0d", i))
+        `DV_CHECK_EQ(csrng_cmd_fifo[i].used(), 0)
+        `DV_CHECK_EQ(abort_req[i], 0)
+      end
+      `DV_CHECK_EQ(hw_genbits_reg_q.size(), 0)
+    end
   endfunction
 
   // From NIST.SP.800-90Ar1
@@ -682,6 +850,13 @@ class csrng_scoreboard extends cip_base_scoreboard #(
       // when the SW_CMD_STS register is read.
       if (app != cfg.m_sw_app_idx) begin
         `DV_CHECK_EQ_FATAL(cs_item[app].status, cmd_sts[app])
+        if (cmd_sts[app] != CMD_STS_SUCCESS) begin
+          void'(ral.hw_exc_sts.predict(`gmv(ral.hw_exc_sts) | (1 << app)));
+        end
+      end
+      if (cmd_sts[app] == CMD_STS_INVALID_CMD_SEQ) begin
+        `DV_CHECK_EQ(cs_item[app].genbits_q.size(), 0)
+        continue;
       end
       for (int i = 0; i < cs_item[app].cmd_data_q.size(); i++) begin
         cs_data[app] = (cs_item[app].cmd_data_q[i] << i * CmdBusWidth) +
@@ -718,7 +893,11 @@ class csrng_scoreboard extends cip_base_scoreboard #(
         end
         GEN: begin
           ctr_drbg_generate(app, cs_item[app].glen, cs_item[app].clen, cs_data[app]);
-          for (int i = 0; i < cs_item[app].glen; i++) begin
+          if (!abort_pending[app] && !restored[app]) begin
+            `DV_CHECK_EQ_FATAL(cs_item[app].genbits_q.size(), cs_item[app].glen)
+          end
+          `DV_CHECK_EQ_FATAL(cs_item[app].genbits_q.size(), delivered[app])
+          for (int i = 0; i < delivered[app]; i++) begin
             `DV_CHECK_EQ_FATAL(cs_item[app].genbits_q[i], prd_genbits_q[app][i])
             // Check if the FIPS compliance bit is set correctly.
             `DV_CHECK_EQ_FATAL(cs_item[app].fips_q[i], cfg.compliance[app])
@@ -731,6 +910,25 @@ class csrng_scoreboard extends cip_base_scoreboard #(
             genbits_fips_previous[app] = cs_item[app].fips_q[i];
             genbits_fips_received[app] = 1'b1;
           end
+          // SW can stop partway through a block. Compare every word that
+          // crossed TL before discarding the unread suffix on abort/restore.
+          if (app == cfg.m_sw_app_idx && hw_genbits_reg_q.size()) begin
+            `DV_CHECK_FATAL(abort_pending[app] || restored[app])
+            `DV_CHECK_LT_FATAL(delivered[app], prd_genbits_q[app].size())
+            foreach (hw_genbits_reg_q[i]) begin
+              `DV_CHECK_EQ_FATAL(hw_genbits_reg_q[i],
+                                 prd_genbits_q[app][delivered[app]][i*TL_DW +: TL_DW])
+            end
+            hw_genbits_reg_q.delete();
+          end
+          if (abort_pending[app]) begin
+            ctr_drbg_uninstantiate(app);
+            abort_status[app] <= 1;
+          end
+          abort_pending[app] = 0;
+          restored[app] = 0;
+          gen_len[app] = 0;
+          delivered[app] = 0;
           // Deletes the predicted genbits before the next comparison.
           prd_genbits_q[app].delete();
         end

@@ -6,6 +6,7 @@
 `include "csrng_smoke_vseq.sv"
 `include "csrng_common_vseq.sv"
 `include "csrng_cmds_vseq.sv"
+`include "csrng_gen_abort_vseq.sv"
 `include "csrng_stress_all_vseq.sv"
 `include "csrng_intr_vseq.sv"
 `include "csrng_alert_vseq.sv"

@@ -2,31 +2,35 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-/**
- * Covergroups that are dependent on run-time parameters that may be available
- * only in build_phase can be defined here
- * Covergroups may also be wrapped inside helper classes if needed.
- */
+// Count blocks still owed to the consumer, including a stalled final block.
+covergroup csrng_gen_abort_cg(int unsigned num_apps) with function sample(
+    int unsigned app, bit halted, int unsigned length, int unsigned delivered);
+  option.per_instance = 1;
+  cp_app: coverpoint app { bins apps[] = {[0:num_apps-1]}; }
+  cp_active: coverpoint (length != 0);
+  cp_halted: coverpoint halted;
+  cp_left: coverpoint (delivered == length ? 0 : delivered == 0 ? 1 :
+                       length - delivered == 1 ? 2 : 3) {
+    bins none = {0};
+    bins all_blocks = {1};
+    bins one = {2};
+    bins several = {3};
+  }
+  abort_cross: cross cp_app, cp_active, cp_halted, cp_left {
+    ignore_bins idle_with_data = binsof(cp_active) intersect {0} &&
+                                 !binsof(cp_left.none);
+  }
+endgroup
 
 class csrng_env_cov extends cip_base_env_cov #(.CFG_T(csrng_env_cfg));
   `uvm_component_utils(csrng_env_cov)
 
-  // the base class provides the following handles for use:
-  // csrng_env_cfg: cfg
+  csrng_gen_abort_cg gen_abort_cg;
 
-  // covergroups
-  // [add covergroups here]
-
-  function new(string name, uvm_component parent);
-    super.new(name, parent);
-    // [instantiate covergroups here]
-  endfunction : new
+  `uvm_component_new
 
   virtual function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    // [or instantiate covergroups here]
-    // Please instantiate sticky_intr_cov array of objects for all interrupts that are sticky
-    // See cip_base_env_cov for details
+    if (cfg.en_cov) gen_abort_cg = new(cfg.m_num_apps);
   endfunction
-
 endclass
