@@ -104,9 +104,15 @@ const rram_ctrl_info_page_t *nvm_ctrl_rram_page_info(nvm_info_page_t page) {
 }
 
 static rram_ctrl_perms_t perms_to_rram(nvm_page_perms_t p) {
+  // RRAM has no erase permission.
+  // An erase is a write of `kNvmErasedWord`, so it needs the write permission.
+  uint32_t write = (uint32_t)p.write;
+  if (p.erase == kMultiBitBool4True) {
+    write = kMultiBitBool4True;
+  }
   return (rram_ctrl_perms_t){
       .read = (uint32_t)p.read,
-      .write = (uint32_t)p.write,
+      .write = write,
   };
 }
 

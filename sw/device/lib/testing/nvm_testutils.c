@@ -173,11 +173,12 @@ status_t nvm_testutils_info_page_setup(nvm_info_page_t page,
     // `perms` is ignored: the shared region is always readable/writable.
     return rram_relocated_region_enable(&rram, p, cfg);
   }
-  // RRAM has no separate erase permission or high-endurance concept, so
-  // `perms.erase` and `cfg.he` are ignored here.
+  // RRAM has no high-endurance concept, so `cfg.he` is ignored here.
+  // An erase is a write, so it needs the write permission.
   dif_rram_ctrl_region_properties_t props = {
       .rd_en = perms.read,
-      .wr_en = perms.write,
+      .wr_en =
+          perms.erase == kMultiBitBool4True ? kMultiBitBool4True : perms.write,
       .scramble_en = cfg.scrambling,
       .ecc_en = cfg.ecc,
   };
