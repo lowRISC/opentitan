@@ -322,6 +322,7 @@ module otp_ctrl_dai
             end
             DaiZeroize: begin
               state_d = ZerSt;
+              base_sel_d = DaiOffset;
             end
             default: ; // Ignore invalid commands
           endcase // dai_cmd_i
@@ -742,9 +743,9 @@ module otp_ctrl_dai
 
       ///////////////////////////////////////////////////////////////////
       // Wait for OTP response to the zeroization request. An error or
-      // a non-zeroized value will not be returned to software. Note that
-      // in order to retry a failed zeroization request all errors are
-      // treated as recoverable.
+      // a non-zeroized value will not be returned to software. As for
+      // writes, write blank errors are recoverable such that the request
+      // can be retried, whereas all other OTP errors are unrecoverable.
       ZerWaitSt: begin
         dai_prog_idle_o = 1'b0;
         data_sel = ZerData;
@@ -753,17 +754,24 @@ module otp_ctrl_dai
             // The entire address space of a zeroizable partition is writable.
             (base_sel_q == DaiOffset)) begin
           if (otp_rvalid_i) begin
-            dai_cmd_done_o = 1'b1;
-            state_d = IdleSt;
-
-            if (otp_err == NoError) begin
-              // Unconditionally release the `countones` value of the zeroized word.
-              data_en = 1'b1;
-              // Flop trigger for the affected partition such that it can disable
-              // periodic checks that could fail.
-              zer_trigs_d[part_idx] = MuBi8True;
-            end else begin
+            // Check OTP return code. Note that non-blank errors are recoverable.
+            if (!(otp_err inside {NoError, MacroWriteBlankError})) begin
+              state_d = ErrorSt;
               error_d = otp_err;
+            end else begin
+              dai_cmd_done_o = 1'b1;
+              state_d = IdleSt;
+
+              if (otp_err == NoError) begin
+                // Unconditionally release the `countones` value of the zeroized word.
+                data_en = 1'b1;
+                // Flop trigger for the affected partition such that it can disable
+                // periodic checks that could fail.
+                zer_trigs_d[part_idx] = MuBi8True;
+              end else begin
+                // Signal non-blank state, but do not go to terminal error state.
+                error_d = otp_err;
+              end
             end
           end
         // At this point, this check MUST succeed - otherwise this means that
@@ -1035,7 +1043,8 @@ module otp_ctrl_dai
 
   // OTP error response
   `ASSERT(OtpErrorState_A,
-      state_q inside {InitOtpSt, ReadWaitSt, WriteWaitSt, DigReadWaitSt} && otp_rvalid_i &&
+      state_q inside {InitOtpSt, ReadWaitSt, WriteWaitSt, DigReadWaitSt, ZerWaitSt} &&
+      otp_rvalid_i &&
       !(otp_err inside {NoError, MacroEccCorrError, MacroWriteBlankError})
       |=>
       state_q == ErrorSt && error_o == $past(otp_err))
