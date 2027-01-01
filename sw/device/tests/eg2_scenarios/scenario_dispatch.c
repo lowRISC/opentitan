@@ -28,6 +28,9 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
       return scenario_alert_route(command);
     case kScenarioSram:
       return scenario_sram(command);
+    case kScenarioCapability:
+    case kScenarioMmioCapability:
+      return scenario_capability(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

@@ -253,23 +253,26 @@
     }
     {
       name: chip_sw_eg2_scenario_cap
-      desc: '''Capability storage. Mix capability and ordinary stores; check documented tag
-            behaviour. CHERIoT mode only. Selected with +eg2_param_scenario=15.'''
+      desc: '''Store and reload a bounded capability. Check that a byte, halfword or
+            word store clears its tag and a new capability store restores it.
+            Selected with +eg2_param_scenario=15.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_cap_cheriot"]
+      /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {
       name: chip_sw_eg2_scenario_mmio_cap
-      desc: '''Peripheral capabilities. Vary bounds and permissions around MMIO accesses; check
-            access or the expected trap. CHERIoT mode only. Selected with
-            +eg2_param_scenario=16.'''
+      desc: '''Read a GPIO register through a one-word capability. Check the cause of
+            a load just beyond the bound and read the allowed word again.
+            Selected with +eg2_param_scenario=16.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_mmio_cap_cheriot"]
+      /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {

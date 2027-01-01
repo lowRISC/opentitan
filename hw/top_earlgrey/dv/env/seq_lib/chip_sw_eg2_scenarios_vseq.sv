@@ -67,6 +67,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
   virtual task body();
     bit cheriot = str_utils_pkg::str_has_substr(cfg.sw_images[SwTypeTestSlotA], "_cheriot");
     eg2_scenario_command stop = eg2_scenario_command::type_id::create("stop");
+    if (selected == cmd_t::Capability) `DV_CHECK_FATAL(cheriot, "Capability requires CHERIoT")
+    if (selected == cmd_t::MmioCapability) `DV_CHECK_FATAL(cheriot, "MmioCapability requires CHERIoT")
     super.body();
     fork
       read_dv_console();

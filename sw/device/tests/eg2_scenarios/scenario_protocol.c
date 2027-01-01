@@ -110,6 +110,16 @@ bool scenario_arguments_valid(const scenario_command_t *command) {
               (a[4] == 2 && a[5] < 4)) &&
              a[6] == 0 && a[7] == 0;
     }
+    case kScenarioCapability: {
+      const uint32_t *a = command->arg;
+      return a[0] < 16 && a[3] == 0 && a[4] <= 2 && a[5] < 8 &&
+             a[5] % (4u >> a[4]) == 0 && a[6] == 0 && a[7] == 0;
+    }
+    case kScenarioMmioCapability: {
+      const uint32_t *a = command->arg;
+      return a[0] < 2 && a[1] == 0 && a[2] == 0 && a[3] == 0 && a[4] == 0 &&
+             a[5] == 0 && a[6] == 0 && a[7] == 0;
+    }
     default:
       return false;
   }

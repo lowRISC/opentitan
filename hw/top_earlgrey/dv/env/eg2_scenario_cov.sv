@@ -58,6 +58,8 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                             eg2_scenario_command::Interrupt,
                             eg2_scenario_command::AlertRoute,
                             eg2_scenario_command::Sram,
+                            eg2_scenario_command::Capability,
+                            eg2_scenario_command::MmioCapability,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
@@ -71,7 +73,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
       bins handover = {26};
     }
     mode_scenario: cross mode, scenario {
-      ignore_bins rv_handover = binsof(mode) intersect {0} && binsof(scenario) intersect {3, 4};
+      ignore_bins rv_handover = binsof(mode) intersect {0} && binsof(scenario) intersect {3, 4, 16, 15};
     }
   endgroup
 

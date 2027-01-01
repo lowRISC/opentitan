@@ -51,8 +51,10 @@ cc_library(
         name = "eg2_scenarios" + suffix,
         srcs = [
             "scenario_boot.c",
+            "scenario_capability.c",
             "scenario_debug.c",
             "scenario_interrupt.c",
+            "scenario_load_word.S",
             "scenario_memory.c",
             "scenario_memory_system.c",
             "scenario_sysrst.c",

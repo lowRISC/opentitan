@@ -18,6 +18,8 @@ class eg2_scenario_command extends uvm_object;
     Interrupt = 11,
     AlertRoute = 12,
     Sram = 13,
+    Capability = 15,
+    MmioCapability = 16,
     Sysrst   = 66
   } scenario_e;
 
@@ -86,6 +88,26 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint cap_c {
+    if (id == Capability) {
+      arg[0] < 16;
+      arg[3] == 0;
+      arg[4] inside {[0:2]};
+      arg[5] < 8;
+      if (arg[4] == 0) arg[5][1:0] == 0;
+      if (arg[4] == 1) arg[5][0] == 0;
+      arg[6] == 0;
+      arg[7] == 0;
+    }
+  }
+
+  constraint mmio_cap_c {
+    if (id == MmioCapability) {
+      arg[0] < 2;
+      foreach (arg[i]) if (i > 0) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -122,6 +144,8 @@ class eg2_scenario_command extends uvm_object;
       Interrupt: return 22;
       AlertRoute: return 6;
       Sram: return 128;
+      Capability: return 8;
+      MmioCapability: return 9;
       default:  return 0;
     endcase
   endfunction

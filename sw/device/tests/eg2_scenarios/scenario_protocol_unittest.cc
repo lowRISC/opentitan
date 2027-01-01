@@ -243,6 +243,23 @@ TEST(ScenarioArguments, SramBoundsAndAlignment) {
   EXPECT_TRUE(scenario_arguments_valid(&command));
 }
 
+TEST(ScenarioArguments, CapabilitySlotAlignment) {
+  scenario_command_t command = Command(kScenarioCapability);
+  for (uint32_t width = 0; width < 4; ++width) {
+    for (uint32_t lane = 0; lane <= 8; ++lane) {
+      command.arg[4] = width;
+      command.arg[5] = lane;
+      EXPECT_EQ(scenario_arguments_valid(&command),
+                width < 3 && lane < 8 && lane % (4u >> width) == 0);
+    }
+  }
+  command = Command(kScenarioMmioCapability);
+  command.arg[0] = 1;
+  EXPECT_TRUE(scenario_arguments_valid(&command));
+  command.arg[0] = 2;
+  EXPECT_FALSE(scenario_arguments_valid(&command));
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);
