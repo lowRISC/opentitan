@@ -56,6 +56,10 @@ class clkmgr_extclk_vseq extends clkmgr_base_vseq;
 
   mubi4_t exp_all_clk_byp_ack;
 
+  // Set while the handshake thread drives all_clk_byp_ack, so run_test() can wait for it.
+  // body() clears it, since a reset can kill that thread.
+  bit all_clk_byp_ack_busy;
+
   function void post_randomize();
     if (mubi_mode == ClkmgrMubiLcHand) begin
       // increase weight of illegal value only in ClkmgrMubiLcHand
@@ -88,6 +92,7 @@ class clkmgr_extclk_vseq extends clkmgr_base_vseq;
   local task delayed_update_all_clk_byp_ack(mubi4_t value, int cycles);
     uvm_reg_data_t rd_data;
 
+    all_clk_byp_ack_busy = 1;
     if (mubi_mode == ClkmgrMubiHand && value == MuBi4True) begin
       repeat (flips_before_all_clk_byp_ack) begin
         exp_all_clk_byp_ack = get_rand_mubi4_val(.t_weight(0), .f_weight(1), .other_weight(1));
@@ -101,6 +106,7 @@ class clkmgr_extclk_vseq extends clkmgr_base_vseq;
     end
     cfg.clk_rst_vif.wait_clks(cycles_between_flips);
     cfg.clkmgr_vif.update_all_clk_byp_ack(value);
+    all_clk_byp_ack_busy = 0;
   endtask
 
   local task delayed_update_div_step_down_req(mubi4_t value, int cycles);
@@ -182,6 +188,7 @@ class clkmgr_extclk_vseq extends clkmgr_base_vseq;
 
   local task run_test();
     for (int i = 0; i < num_trans; ++i) begin
+      wait (!all_clk_byp_ack_busy);
       `DV_CHECK_RANDOMIZE_FATAL(this)
       // Init needs to be synchronous.
       @cfg.clk_rst_vif.cb begin
@@ -225,6 +232,7 @@ class clkmgr_extclk_vseq extends clkmgr_base_vseq;
   task body();
     set_scanmode_on_low_weight();
     csr_wr(.ptr(ral.extclk_ctrl_regwen), .value(1));
+    all_clk_byp_ack_busy = 0;
 
     fork
       begin : isolation_fork
