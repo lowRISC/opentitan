@@ -132,6 +132,12 @@ static void reply(uint32_t sequence, uint32_t id, scenario_result_t result) {
       result.failed_check,
       result.injected_check,
   };
+  // Report only checked observations. Always send the original result,
+  // including the first failed check when the handler reports an error.
+  if (result.has_observation && result.status == kScenarioOk) {
+    const uint32_t observed[] = {sequence, id, result.observation};
+    put_line("SC_OBS", observed, sizeof(observed) / sizeof(observed[0]));
+  }
   put_line("SC_DONE", fields, sizeof(fields) / sizeof(fields[0]));
 }
 

@@ -13,17 +13,22 @@ class eg2_scenario_result extends uvm_object;
   bit [31:0] arg[8];
   bit cheriot;
   otp_type_e otp_image;
+  bit has_observation;
+  bit [31:0] observation;
   int unsigned checks;
   bit [31:0] digest;
 
   // SC_DONE sequence id status checks digest failed_check injected_check.
   // Never count STOP, failed commands or deliberate checker failures.
   function bit capture(int unsigned seq_id, eg2_scenario_command command, bit mode,
-                       otp_type_e image, bit [31:0] reply[$]);
+                       otp_type_e image, bit [31:0] reply[$], bit present, bit [31:0] value);
+    if (!command.observation_matches(present, value)) return 0;
     if (reply.size() != 7 || seq_id == 0 || command.id == eg2_scenario_command::Stop) return 0;
     if (reply[0] != seq_id || reply[1] != command.id || reply[2] != 0 ||
         reply[3] == 0 || reply[3] != command.expected_checks() ||
         reply[5] != 0 || reply[6] != 0) return 0;
+    has_observation = present;
+    observation = value;
     sequence_id = seq_id;
     id = command.id;
     arg = command.arg;
@@ -257,6 +262,27 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     endcase
   endfunction
 
+  // A command alone cannot sample a reset or key transition. Use the
+  // checked observation from firmware for the outcome and the command
+  // for the pad selection.
+  covergroup system_validation_cg with function sample(bit cheriot, int unsigned id,
+                                                       int unsigned key, bit [31:0] value);
+    option.per_instance = 1;
+    mode: coverpoint cheriot;
+    reset_reason: coverpoint value iff (id == cmd_t::ColdBoot) {
+      bins power_on = {1};
+    }
+    pad: coverpoint key iff (id == cmd_t::Sysrst) {
+      bins keys[] = {[0:2]};
+    }
+    transition_seen: coverpoint value iff (id == cmd_t::Sysrst) {
+      bins falling = {1};
+      bins rising = {2};
+    }
+    boot: cross mode, reset_reason;
+    key_change: cross mode, pad, transition_seen;
+  endgroup
+
   // Keep the values, never a handle to an object owned by the producer.
   int unsigned last_sequence;
   cmd_t::scenario_e last_id;
@@ -280,12 +306,16 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     peripheral_completed_cg = new();
     spi_completed_cg = new();
     i2c_options_cg = new();
+    system_validation_cg = new();
     completed_cg = new();
     completed_cg.set_inst_name({get_full_name(), ".completed"});
   endfunction
 
   virtual function void write(eg2_scenario_result t);
     sample_transfers(t);
+    if (t.has_observation) begin
+      system_validation_cg.sample(t.cheriot, t.id, t.arg[0], t.observation);
+    end
     sample_outcomes(t);
     completed_cg.sample(t.cheriot, t.id, t.checks);
     scenario_lc_cg.sample(t.cheriot, t.otp_image, t.id);

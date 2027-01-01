@@ -95,6 +95,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
   protected task check_reply(int unsigned sequence_id, eg2_scenario_command command, bit cheriot);
     uvm_report_server reports = uvm_report_server::get_server();
     eg2_scenario_result result;
+    bit observed;
+    bit [31:0] observation;
     string line;
     bit [31:0] fields[$];
     time deadline = $time + reply_budget;
@@ -110,6 +112,15 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
         `uvm_fatal(`gfn, $sformatf("No SC_DONE for command %0d", sequence_id))
       end
       next_line(line, deadline - $time);
+      if (line.substr(0, 5) == "SC_OBS") begin
+        if (observed || !parse_line(line, "SC_OBS", 3, fields)) begin
+          `uvm_fatal(`gfn, {"Duplicate or malformed observation: ", line})
+        end
+        `DV_CHECK_EQ_FATAL(fields[0], sequence_id)
+        `DV_CHECK_EQ_FATAL(fields[1], command.id)
+        observed = 1;
+        observation = fields[2];
+      end
       if (line.substr(0, 6) == "SC_DONE") break;
     end
     // SC_DONE sequence id status checks digest failed_check injected_check
@@ -121,13 +132,19 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     `DV_CHECK_EQ(fields[3], command.expected_checks())
     `DV_CHECK_EQ(fields[5], 0)
     `DV_CHECK_EQ(fields[6], 0)
+    if (fields[2] == StatusOk) begin
+      `DV_CHECK_FATAL(command.observation_matches(observed, observation),
+                      $sformatf("Scenario %0d observation present=%0b value=%08h",
+                                command.id, observed, observation))
+    end
 
     // Keep diagnostics above even with coverage disabled. An earlier error
     // (including READY, console or bench checks) invalidates the session.
     if (!cfg.en_cov || command.id == cmd_t::Stop) return;
     if (reports.get_severity_count(UVM_ERROR) || reports.get_severity_count(UVM_FATAL)) return;
     result = eg2_scenario_result::type_id::create("result");
-    if (result.capture(sequence_id, command, cheriot, cfg.use_otp_image, fields)) begin
+    if (result.capture(sequence_id, command, cheriot, cfg.use_otp_image, fields,
+                       observed, observation)) begin
       p_sequencer.scenario_ap.write(result);
     end
   endtask

@@ -131,6 +131,10 @@ class chip_sw_eg2_scenarios_base_vseq extends chip_sw_base_vseq;
     string prefix = {expected_tag, " "};
     bit answers;
     if (line.len() < 3 || line.substr(0, 2) != "SC_") return;
+    // SC_OBS is part of an outstanding reply. Keep the request open
+    // for SC_DONE. The sequence checks its identity and cardinality.
+    if (expected_tag == "SC_DONE" && line_tag == expected_tag &&
+        line.substr(0, 6) == "SC_OBS ") return;
     answers = line.substr(0, prefix.len() - 1) == prefix;
     if (expected_tag == "" || line_tag != expected_tag || !answers) begin
       `uvm_error(`gfn, $sformatf("Unexpected protocol line: %s", line))

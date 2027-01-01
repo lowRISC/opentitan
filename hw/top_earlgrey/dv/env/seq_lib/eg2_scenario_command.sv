@@ -37,6 +37,16 @@ class eg2_scenario_command extends uvm_object;
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
+  // Independently predict the reported value. In a key transition the
+  // first level is bit zero and the second is bit one.
+  function bit observation_matches(bit present, bit [31:0] value);
+    case (id)
+      ColdBoot: return present && value == 1;  // RESET_INFO.POR
+      Sysrst:   return present && value == (arg[1] ? 1 : 2);
+      default:  return !present;
+    endcase
+  endfunction
+
   // The number of checks a passing command of this scenario reports.
   function int unsigned expected_checks();
     case (id)

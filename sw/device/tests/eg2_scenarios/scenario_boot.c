@@ -40,8 +40,9 @@ scenario_result_t scenario_cold_boot(const scenario_command_t *command) {
                  mode);
   // 3: a power-on reset, as the test ROM recorded it before clearing
   // RESET_INFO.
-  scenario_equal(&r, retention_sram_get()->creator.reset_reasons,
-                 1u << RSTMGR_RESET_INFO_POR_BIT);
+  r.observation = retention_sram_get()->creator.reset_reasons;
+  scenario_equal(&r, r.observation, 1u << RSTMGR_RESET_INFO_POR_BIT);
+  r.has_observation = true;
   const uint32_t status =
       eg2_dev_read32(kDtInstanceIdSramCtrlMain, SRAM_CTRL_STATUS_REG_OFFSET);
   // 4: no new main SRAM scrambling key from OTP; the test ROM never asks.

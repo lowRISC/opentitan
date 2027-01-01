@@ -1053,6 +1053,11 @@
   ]
   covergroups: [
     {
+      name: system_validation_cg
+      desc: '''Checked power-on reset reasons and both observed edges on each selected
+            system reset key, in each mode. A request without an observation earns no credit.'''
+    }
+    {
       name: completed_cg
       desc: '''Every implemented scenario completed and checked, in each mode (CHERIoT-only
             scenarios in CHERIoT mode only), crossed with the size of its transfer where it has

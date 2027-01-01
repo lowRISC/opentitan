@@ -50,6 +50,9 @@ typedef struct scenario_result {
   uint32_t failed_check;
   // The number of the check a must-fail run broke on purpose; 0 if none.
   uint32_t injected_check;
+  // Optional value read from the hardware and checked by the handler.
+  bool has_observation;
+  uint32_t observation;
 } scenario_result_t;
 
 /**

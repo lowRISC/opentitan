@@ -36,12 +36,15 @@ scenario_result_t scenario_sysrst(const scenario_command_t *command) {
                    kScenarioTimeout);
     uint32_t pins = eg2_dev_read32(kDtInstanceIdSysrstCtrl,
                                    SYSRST_CTRL_PIN_IN_VALUE_REG_OFFSET);
-    scenario_equal(&r, (pins >> kBit[key]) & 1, command->arg[1] ^ step);
+    uint32_t level = (pins >> kBit[key]) & 1;
+    scenario_equal(&r, level, command->arg[1] ^ step);
+    r.observation |= level << step;
   }
   scenario_check(&r, scenario_bench_sync(command, 12, 2, key), true,
                  kScenarioTimeout);
   eg2_dev_write32(kDtInstanceIdPinmux, offset, saved);
   scenario_check(&r, eg2_dev_read32(kDtInstanceIdPinmux, offset), saved,
                  kScenarioCleanupFailure);
+  r.has_observation = true;
   return r;
 }
