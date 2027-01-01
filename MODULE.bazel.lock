@@ -2537,7 +2537,7 @@
         "bzlTransitiveDigest": "Bv3tPRvnnIjOEG6PZmKPuEmlsfFAJLcezoZms14uGvI=",
         "usagesDigest": "tdFxsSLiRUnMAr6sM+iVki4hl8WLIChPzoBKi0CpPXU=",
         "recordedFileInputs": {
-          "@@//python-requirements.txt": "4579cec4b05390e2a09760518679b7fc3b4a12e523148d18d78a5fcba3b45998",
+          "@@//python-requirements.txt": "84832ff05d4285ee0c77e0d52d98e7b791ee783bcaf9be36f67617968f76626c",
           "@@lowrisc_misc_linters+//requirements.txt": "c6970973760040a085c07efdfd08dcadb7e052a18efa51f88a3eb19ab9f787c7",
           "@@protobuf+//python/requirements.txt": "983be60d3cec4b319dcab6d48aeb3f5b2f7c3350f26b3a9e97486c37967c73c5",
           "@@rules_fuzzing+//fuzzing/requirements.txt": "ab04664be026b632a0d2a2446c4f65982b7654f5b6851d2f9d399a19b7242a5b",
@@ -2683,7 +2683,7 @@
               "dep_template": "@ot_python_deps//{name}:{target}",
               "python_interpreter_target": "@@rules_python++python+python_3_10_host//:python",
               "repo": "ot_python_deps_310",
-              "requirement": "dvsim==1.52.0 --hash=sha256:c506778a5c6d3d95ea6878c20985e654ce9bf23edaad9611aea10dda58816f62 --hash=sha256:e9342a189c838a5b592e8e8739057d25cc84a891ab2f9fd7e07f276552a6ff65"
+              "requirement": "dvsim==1.55.0 --hash=sha256:1353551123bfa906a1efbc2df80d75e12c777fe14e4d6f18c203bbcb33c05b2f --hash=sha256:933ef9ef0b65b5dc9a5b4cfff4080363869a21eba82a8fa58b33d0c4d4aaaa3e"
             }
           },
           "ot_python_deps_310_edalize": {
