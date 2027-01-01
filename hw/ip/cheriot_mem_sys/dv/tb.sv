@@ -22,10 +22,27 @@ module tb;
   pins_if #(NUM_MAX_INTERRUPTS) intr_if(.pins(interrupts));
 
   `INSTANTIATE_TL_IF_DEFAULT(clk, rst_n)
+  // Requests of the host ports, which this testbench only observes
+  tlul_pkg::tl_h2d_t cored_tl_h, tbre_tl_h, meta_sram_tl;
+
   `DV_ALERT_IF_CONNECT()
 
+  // The memory map this testbench builds the DUT with; the sequences use the same values
+  localparam tagged_regions_t TaggedRegions = '{
+      main_sram_base: 32'h1000_0000, main_sram_top: 32'h1003_0000,
+      nvm_base:       32'h3000_0000, nvm_top:       32'h3020_0000};
+  localparam logic [31:0] MetaSramBaseAddr = 32'h1100_0000;
+  localparam int unsigned MemSizeRevbm     = 3072;  // the revocation bitmap of the main SRAM
+
   // dut
-  cheriot_mem_sys dut (
+  cheriot_mem_sys #(
+    .MainSramBaseAddr     (TaggedRegions.main_sram_base),
+    .MainSramTopAddr      (TaggedRegions.main_sram_top ),
+    .NvmBaseAddr          (TaggedRegions.nvm_base      ),
+    .NvmTopAddr           (TaggedRegions.nvm_top       ),
+    .MetaSramBaseAddr     (MetaSramBaseAddr            ),
+    .MemSizeRevbm         (MemSizeRevbm                )
+  ) dut (
     .clk_i                (clk      ),
     .rst_ni               (rst_n    ),
     .rst_shadowed_ni      (rst_shadowed_n),
@@ -65,16 +82,26 @@ module tb;
     .revbm_tl_d_o         (),
 
     // Host port towards the interconnect
-    .cored_tl_h_o         (),
+    .cored_tl_h_o         (cored_tl_h),
     .cored_tl_h_i         (tlul_pkg::TL_D2H_DEFAULT),
     // The revocation engine is not exercised in this environment yet
-    .tbre_tl_h_o          (),
+    .tbre_tl_h_o          (tbre_tl_h),
     .tbre_tl_h_i          (tlul_pkg::TL_D2H_DEFAULT),
 
     // Host port towards the meta SRAM
-    .meta_sram_tl_o       (),
+    .meta_sram_tl_o       (meta_sram_tl),
     .meta_sram_tl_i       (tlul_pkg::TL_D2H_DEFAULT)
   );
+
+  bit check_epmp_smoke;
+  initial begin
+    uvm_cmdline_processor cmdline = uvm_cmdline_processor::get_inst();
+    string args[$];
+    check_epmp_smoke = cmdline.get_arg_matches("+cms_check_epmp_smoke", args) != 0;
+  end
+  `ASSERT(CoredHostIdle_A, check_epmp_smoke |-> !cored_tl_h.a_valid, clk, !rst_n)
+  `ASSERT(TbreHostIdle_A, check_epmp_smoke |-> !tbre_tl_h.a_valid, clk, !rst_n)
+  `ASSERT(MetaSramHostIdle_A, check_epmp_smoke |-> !meta_sram_tl.a_valid, clk, !rst_n)
 
   initial begin
     // drive clk and rst_n from clk_if
@@ -83,6 +110,7 @@ module tb;
     uvm_config_db#(virtual rst_shadowed_if)::set(null, "*.env", "rst_shadowed_vif", rst_shad_if);
     uvm_config_db#(virtual tl_if)::set(null, "*.env.m_tl_agent*", "vif", tl_if);
     uvm_config_db#(intr_vif)::set(null, "*.env", "intr_vif", intr_if);
+    uvm_config_db#(tagged_regions_t)::set(null, "*.env", "tagged_regions", TaggedRegions);
     $timeformat(-12, 0, " ps", 12);
     run_test();
   end
