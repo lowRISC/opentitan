@@ -5,6 +5,13 @@
 The OTP_CTRL is generated via ipgen, and most of the templates depend exclusively on a OTP memory map.
 Each top that uses OTP has a memory map Hjson configuration file located at hw/top_<topname>/data/otp/otp_ctrl_mmap.hjson.
 
+The optional `offset` key sets the offset of a partition in bytes, which must be a multiple of `part_align`.
+Partitions stay in the order of the file, the first one starts at offset 0, and a gap between two partitions stays unused.
+Items have no such key and follow each other in the order of the file.
+
+A partition with `absorb` set grows up to the next explicit offset, or to the end of the OTP.
+Several absorbing partitions in front of the same offset share the free space.
+
 The `gen-otp-mmap.py` script can also be used to translate the OTP memory map definition Hjson file into documentation and SV package collateral.
 
 ```console

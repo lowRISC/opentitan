@@ -102,18 +102,17 @@ def _dist_blocks(num_blocks: int, parts: List, align: int):
 
 
 # distribute unused otp bits
-def _dist_unused(config: Dict, allocated: int):
+def _dist_unused(parts: List, unused: int, align: int):
 
     # determine how many aligned blocks are left
     # unaligned bits are not used
-    leftover_blocks = _avail_blocks(config['otp']['size'] - allocated,
-                                    config['otp']['part_align'])
+    leftover_blocks = _avail_blocks(unused, align)
 
     # sponge partitions are partitions that will accept leftover allocation
-    sponge_parts = [part for part in config['partitions'] if part['absorb']]
+    sponge_parts = [part for part in parts if part['absorb']]
 
     # spread out the blocks
-    _dist_blocks(leftover_blocks, sponge_parts, config['otp']['part_align'])
+    _dist_blocks(leftover_blocks, sponge_parts, align)
 
 
 # return aligned partition size
@@ -309,6 +308,22 @@ def _validate_item(item: Dict, buffered: bool, secret: bool, generate_fresh_keys
             random_or_hexvalue(prng, item, "inv_default", item_width)
 
 
+# Return the offset of a partition that follows a partition ending at prev_end.
+def _part_offset(part: Dict, prev_end: int, align: int) -> int:
+    if "offset" not in part:
+        return _align(prev_end, align)
+
+    # check_int returns a boolean unchanged, which must not end up in the generated files.
+    offset = int(check_int(part["offset"]))
+    if offset % align:
+        raise RuntimeError(f"Offset {offset} of partition {part['name']} is "
+                           f"not a multiple of {align} bytes")
+    if offset < prev_end:
+        raise RuntimeError(f"Partition {part['name']} cannot start at offset {offset} "
+                           f"because the previous partition ends at offset {prev_end}")
+    return offset
+
+
 def _validate_mmap(config: Dict, generate_fresh_keys: bool) -> Dict:
     '''Validate the memory map configuration'''
 
@@ -322,13 +337,22 @@ def _validate_mmap(config: Dict, generate_fresh_keys: bool) -> Dict:
 
     # validate inputs before use
     allocated = 0
+    first = 0
+    align = config['otp']['part_align']
     for k, part in enumerate(config["partitions"]):
         _validate_part(part, key_names, k == (len(config["partitions"]) - 1), generate_fresh_keys)
-        # Account for the gap that aligns the offset of this partition.
-        allocated = _align(allocated, config['otp']['part_align']) + part['size']
+        # The generated constants and testbench do not support a gap before the first partition.
+        if k == 0 and check_int(part.get("offset", 0)) != 0:
+            raise RuntimeError("The first partition must start at offset 0")
+        offset = _part_offset(part, allocated, align)
+        # Absorbing partitions grow up to the next explicit offset.
+        if "offset" in part:
+            _dist_unused(config["partitions"][first:k], offset - allocated, align)
+            first = k
+        allocated = offset + part['size']
 
     # distribute unallocated bits
-    _dist_unused(config, allocated)
+    _dist_unused(config["partitions"][first:], config['otp']['size'] - allocated, align)
 
     # Determine offsets and generation dicts
     offset = 0
@@ -340,7 +364,7 @@ def _validate_mmap(config: Dict, generate_fresh_keys: bool) -> Dict:
                 part['name']))
 
         # This can leave a gap after the previous partition. Gaps do not belong to any partition.
-        offset = _align(offset, config['otp']['part_align'])
+        offset = _part_offset(part, offset, align)
         part['offset'] = offset
 
         log.info("Partition {} at offset {} size {}".format(
@@ -469,8 +493,7 @@ def _validate_mmap(config: Dict, generate_fresh_keys: bool) -> Dict:
     if offset > config["otp"]["size"]:
         raise RuntimeError(
             "OTP is not big enough to store all partitions. "
-            "Bytes available {}, bytes required {}", config["otp"]["size"],
-            offset)
+            f"Bytes available {config['otp']['size']}, bytes required {offset}")
 
     log.info("Total number of partitions: {}".format(len(
         config["partitions"])))

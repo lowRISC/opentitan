@@ -61,7 +61,7 @@ ${fileheader}
     elif alignment == 8:
       type_str = "uint64_t"
     else:
-      raise f"Invalid alignment: {alignment}"
+      raise ValueError(f"Invalid alignment: {alignment}")
 
     base_declaration = f"const {type_str} {ToConstLabelValue(item['name'])}"
     if item['name'] not in [
@@ -86,7 +86,7 @@ ${fileheader}
     elif alignment == 8:
       ref_name = ".value64"
     else:
-      raise f"Invalid alignment: {alignment}"
+      raise ValueError(f"Invalid alignment: {alignment}")
 
     if item["num_items"] == 1:
       return f"{ref_name} = &{ToConstLabelValue(item['name'])}"
@@ -100,7 +100,7 @@ ${fileheader}
     elif alignment == 8:
       return "kOptValTypeUint64Buff"
     else:
-      raise f"Invalid alignment: {alignment}"
+      raise ValueError(f"Invalid alignment: {alignment}")
 %>
 
 // OTP values
