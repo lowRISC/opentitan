@@ -232,6 +232,8 @@ interface chip_if;
   // Functional (muxed) interface: SPI host interface (drives traffic into the chip).
   bit enable_spi_host = 1;
   bit enable_spi_tpm;
+  // The TPM chip select's pad: IOA7, or IOA2 when set (spi_device accepts IOA2, IOA4, IOA7).
+  bit spi_tpm_csb_ioa2;
   spi_if spi_host_if(
     .rst_n(`SPI_DEVICE_HIER.rst_ni),
     .sio  (mios[top_earlgrey_pkg::MioPadSpiDevD3:top_earlgrey_pkg::MioPadSpiDevD0])
@@ -239,7 +241,10 @@ interface chip_if;
   assign mios[top_earlgrey_pkg::MioPadSpiDevClk] = enable_spi_host | enable_spi_tpm ?
       spi_host_if.sck : 1'bz;
   assign mios[top_earlgrey_pkg::MioPadSpiDevCsL] = enable_spi_host ? spi_host_if.csb[0] : 1'bz;
-  assign mios[top_earlgrey_pkg::MioPadIoa7] = enable_spi_tpm ? spi_host_if.csb[1] : 1'bz;
+  assign mios[top_earlgrey_pkg::MioPadIoa7] = enable_spi_tpm && !spi_tpm_csb_ioa2 ?
+      spi_host_if.csb[1] : 1'bz;
+  assign mios[top_earlgrey_pkg::MioPadIoa2] = enable_spi_tpm && spi_tpm_csb_ioa2 ?
+      spi_host_if.csb[1] : 1'bz;
   initial begin
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_host_agent*", "vif", spi_host_if);
     do begin
@@ -605,6 +610,21 @@ interface chip_if;
     mios_if.pins_pu[AssignedI2cSdaIos[inst_num]] = enable;
     mios_if.pins_pd[AssignedI2cSdaIos[inst_num]] = 0;
     __enable_i2c[inst_num] = enable;
+  endfunction
+
+  // Board connection between two I2C instances, default off: bit i joins instance i's SCL and SDA
+  // pads (AssignedI2cSclIos, AssignedI2cSdaIos) to the other set instance's (switches in tb.sv).
+  // Both endpoints are chip peripherals; the bench contributes only wires and weak pull-ups.
+  bit [NUM_I2CS-1:0] __enable_i2c_loopback = '0;
+  for (genvar i = 0; i < NUM_I2CS; i++) begin : gen_i2c_loopback_pu
+    assign (weak0, weak1) mios[AssignedI2cSclIos[i]] = __enable_i2c_loopback[i] ? 1'b1 : 1'bz;
+    assign (weak0, weak1) mios[AssignedI2cSdaIos[i]] = __enable_i2c_loopback[i] ? 1'b1 : 1'bz;
+  end
+  function automatic void enable_i2c_loopback(bit [NUM_I2CS-1:0] instances);
+    `DV_CHECK_FATAL(instances == '0 || ($countones(instances) == 2 &&
+                    (__enable_i2c & instances) == '0), "I2C loopback pads are already in use",
+                    MsgId)
+    __enable_i2c_loopback = instances;
   endfunction
 
   // Functional (muxed) interface: external clock source.
