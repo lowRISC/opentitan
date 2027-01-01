@@ -77,8 +77,8 @@ rom_error_t nvm_firmware_block(rescue_state_t *state) {
     nvm_limit = NVM_SLOT_B_END_BYTES - bank_offset;
   }
   // Slot A has its own separate reserved tail (see
-  // `NVM_SLOT_USABLE_SIZE_BYTES`), used on RRAM for `CreatorReserved0`'s
-  // dedicated region. The clamp above doesn't cover it, since it's entirely
+  // `NVM_SLOT_USABLE_SIZE_BYTES`), used on RRAM for emulated info
+  // pages too. The clamp above doesn't cover it, since it's entirely
   // below `NVM_SLOT_B_END_BYTES` and only applies when `bank_offset`
   // selects Slot A.
   if (bank_offset == 0 && nvm_limit > NVM_SLOT_USABLE_SIZE_BYTES) {
