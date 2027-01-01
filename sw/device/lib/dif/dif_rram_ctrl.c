@@ -849,6 +849,85 @@ dif_result_t dif_rram_ctrl_configure_emul_info_subregion(
   return kDifOk;
 }
 
+dif_result_t dif_rram_ctrl_set_emul_info_subregion_properties(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion,
+    dif_rram_ctrl_region_properties_t properties) {
+  bool locked;
+  DIF_RETURN_IF_ERROR(dif_rram_ctrl_emul_info_subregion_properties_is_locked(
+      handle, subregion, &locked));
+  if (locked) {
+    return kDifLocked;
+  }
+  uint32_t reg = 0;
+  reg = bitfield_field32_write(
+      reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_RD_EN_0_FIELD, properties.rd_en);
+  reg = bitfield_field32_write(
+      reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_WR_EN_0_FIELD, properties.wr_en);
+  reg = bitfield_field32_write(
+      reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_SCRAMBLE_EN_0_FIELD,
+      properties.scramble_en);
+  reg = bitfield_field32_write(
+      reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_ECC_EN_0_FIELD,
+      properties.ecc_en);
+  mmio_region_write32(handle->dev.base_addr,
+                      RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_REG_OFFSET +
+                          (ptrdiff_t)subregion * (ptrdiff_t)sizeof(uint32_t),
+                      reg);
+  return kDifOk;
+}
+
+dif_result_t dif_rram_ctrl_get_emul_info_subregion_properties(
+    const dif_rram_ctrl_state_t *handle, uint32_t subregion,
+    dif_rram_ctrl_region_properties_t *properties_out) {
+  if (handle == NULL || properties_out == NULL ||
+      subregion >= kNumEmulInfoSubregions) {
+    return kDifBadArg;
+  }
+  const uint32_t reg = mmio_region_read32(
+      handle->dev.base_addr,
+      RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_REG_OFFSET +
+          (ptrdiff_t)subregion * (ptrdiff_t)sizeof(uint32_t));
+  *properties_out = (dif_rram_ctrl_region_properties_t){
+      .rd_en = bitfield_field32_read(
+          reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_RD_EN_0_FIELD),
+      .wr_en = bitfield_field32_read(
+          reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_WR_EN_0_FIELD),
+      .scramble_en = bitfield_field32_read(
+          reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_SCRAMBLE_EN_0_FIELD),
+      .ecc_en = bitfield_field32_read(
+          reg, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_0_ECC_EN_0_FIELD),
+  };
+  return kDifOk;
+}
+
+dif_result_t dif_rram_ctrl_lock_emul_info_subregion_properties(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion) {
+  bool locked;
+  DIF_RETURN_IF_ERROR(dif_rram_ctrl_emul_info_subregion_properties_is_locked(
+      handle, subregion, &locked));
+  if (locked) {
+    return kDifLocked;
+  }
+  // rw0c: write 0 to lock.
+  mmio_region_write32(handle->dev.base_addr,
+                      RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_REGWEN_0_REG_OFFSET +
+                          (ptrdiff_t)subregion * (ptrdiff_t)sizeof(uint32_t),
+                      0);
+  return kDifOk;
+}
+
+dif_result_t dif_rram_ctrl_emul_info_subregion_properties_is_locked(
+    const dif_rram_ctrl_state_t *handle, uint32_t subregion, bool *locked_out) {
+  if (handle == NULL || locked_out == NULL ||
+      subregion >= kNumEmulInfoSubregions) {
+    return kDifBadArg;
+  }
+  *locked_out = emul_info_is_locked(
+      handle, RRAM_CTRL_EMUL_INFO_SUBREGION_CFG_REGWEN_0_REG_OFFSET +
+                  (ptrdiff_t)subregion * (ptrdiff_t)sizeof(uint32_t));
+  return kDifOk;
+}
+
 dif_result_t dif_rram_ctrl_set_wr_fifo_watermark(dif_rram_ctrl_state_t *handle,
                                                  uint32_t level) {
   if (handle == NULL || level > RRAM_CTRL_FIFO_LVL_WR_MASK) {

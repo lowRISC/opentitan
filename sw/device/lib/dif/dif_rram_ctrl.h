@@ -788,6 +788,59 @@ dif_result_t dif_rram_ctrl_configure_emul_info_subregion(
     dif_rram_ctrl_state_t *handle, uint32_t subregion, uint32_t top);
 
 /**
+ * Set memory properties for an emulated info subregion.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion to operate on.
+ * @param properties The memory properties for this `subregion`.
+ * @return `kDifBadArg` if `handle` is null or `subregion` is invalid,
+ * `kDifLocked` if the properties have been locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_set_emul_info_subregion_properties(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion,
+    dif_rram_ctrl_region_properties_t properties);
+
+/**
+ * Get the memory properties for an emulated info subregion.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion in question.
+ * @param[out] properties_out Out-parameter, the memory properties.
+ * @return `kDifBadArg` if `handle` or `properties_out` is null or if
+ * `subregion` is invalid, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_get_emul_info_subregion_properties(
+    const dif_rram_ctrl_state_t *handle, uint32_t subregion,
+    dif_rram_ctrl_region_properties_t *properties_out);
+
+/**
+ * Lock the memory properties of an emulated info subregion until reset.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion to lock.
+ * @return `kDifBadArg` if `handle` is null or `subregion` is invalid,
+ * `kDifLocked` if the properties are already locked, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_lock_emul_info_subregion_properties(
+    dif_rram_ctrl_state_t *handle, uint32_t subregion);
+
+/**
+ * Check whether the memory properties of an emulated info subregion are locked.
+ *
+ * @param handle The RRAM controller DIF state.
+ * @param subregion The emulated info subregion in question.
+ * @param[out] locked_out Out-parameter, the current lock state.
+ * @return `kDifBadArg` if `handle` or `locked_out` is null or if `subregion` is
+ * invalid, `kDifOk` otherwise.
+ */
+OT_WARN_UNUSED_RESULT
+dif_result_t dif_rram_ctrl_emul_info_subregion_properties_is_locked(
+    const dif_rram_ctrl_state_t *handle, uint32_t subregion, bool *locked_out);
+
+/**
  * Set the interrupt watermarks for the write FIFO.
  *
  * The value of `level` defines the level the write FIFO must drain to before
