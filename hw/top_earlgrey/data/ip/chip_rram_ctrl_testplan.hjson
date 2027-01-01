@@ -1,0 +1,31 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: rram_ctrl
+  testpoints: [
+    // RRAM_CTRL integration tests
+    {
+      name: chip_sw_rram_ctrl_access
+      desc: '''Verify that SW can write and read the RRAM data partition.
+
+            - Configure two memory protection regions for a set of data pages.
+            - Write and read more words than fit into a single transaction.
+            - Write with all alignments of the start and the end within an RRAM word.
+              Check that the surrounding words keep their value.
+            - Write random data with random sizes at random word offsets.
+              - Repeat this for all combinations of scrambling and ECC.
+              - Use the opposite configuration in the second region.
+              - Read the data through both the controller and the host interface.
+              - Check that both interfaces return the expected data.
+              - Check that the host interface does not return stale data after a write.
+            '''
+      features: []
+      tags: ["dv", "fpga"]
+      stage: V2
+      si_stage: NA
+      tests: ["chip_sw_rram_ctrl_functest"]
+      bazel: ["//sw/device/silicon_creator/lib/drivers:rram_ctrl_functest"]
+    }
+  ]
+}

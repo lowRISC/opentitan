@@ -782,6 +782,50 @@ dual_cc_library(
     ),
 )
 
+cc_test(
+    name = "rram_ctrl_unittest",
+    srcs = ["rram_ctrl_unittest.cc"],
+    # `rram_ctrl_init()` checks this linker script symbol, see
+    # `_nvm_slot_reserved_bytes` in top_earlgrey_memory.ld.
+    linkopts = ["-Wl,--defsym=_nvm_slot_reserved_bytes=32768"],
+    deps = [
+        dual_cc_device_library_of(":rram_ctrl"),
+        "//sw/device/silicon_creator/lib:nvm_ctrl",
+        "@abseil-cpp//absl/strings:str_format",
+        "@googletest//:gtest_main",
+    ],
+)
+
+opentitan_test(
+    name = "rram_ctrl_functest",
+    srcs = ["rram_ctrl_functest.c"],
+    # The test sets up its own RRAM regions, so it only runs with the test ROM.
+    exec_env = {
+        "//hw/top_earlgrey:fpga_cw340_test_rom": None,
+        "//hw/top_earlgrey:sim_dv": None,
+        "//hw/top_earlgrey:sim_verilator": None,
+    },
+    verilator = verilator_params(
+        timeout = "long",
+    ),
+    deps = [
+        ":rram_ctrl",
+        "//hw/top:rram_ctrl_c_regs",
+        "//hw/top:top_lib",
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/base:hardened",
+        "//sw/device/lib/base:macros",
+        "//sw/device/lib/base:memory",
+        "//sw/device/lib/base:multibits",
+        "//sw/device/lib/runtime:log",
+        "//sw/device/lib/testing:rand_testutils",
+        "//sw/device/lib/testing/test_framework:check",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/silicon_creator/lib:error",
+        "//sw/device/silicon_creator/lib/base:sec_mmio",
+    ],
+)
+
 dual_cc_library(
     name = "rstmgr",
     srcs = dual_inputs(
