@@ -782,6 +782,18 @@ dual_cc_library(
     ),
 )
 
+cc_test(
+    name = "rram_ctrl_emul_info_unittest",
+    srcs = ["rram_ctrl_emul_info_unittest.cc"],
+    # `rram_ctrl_init()` checks this linker script symbol, see
+    # `_nvm_slot_reserved_bytes` in top_earlgrey_memory.ld.
+    linkopts = ["-Wl,--defsym=_nvm_slot_reserved_bytes=32768"],
+    deps = [
+        dual_cc_device_library_of(":rram_ctrl"),
+        "@googletest//:gtest_main",
+    ],
+)
+
 dual_cc_library(
     name = "rstmgr",
     srcs = dual_inputs(
