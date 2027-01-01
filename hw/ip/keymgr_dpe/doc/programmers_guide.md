@@ -77,7 +77,7 @@ Further advance calls use the keys stored in the specified `SLOT_SRC_SEL` slot (
 At the end of a successful operation, the slot selected by `SLOT_DST_SEL` is loaded in with the following values:
 *  `valid` bit is set to 1.
 *  Its `key_policy` is updated with `SLOT_POLICY`.
-*  `max_key_version` is updated with `MAX_KEY_VERSION`.
+*  `max_key_version` is updated with [`MAX_KEY_VER_SHADOWED`](registers.md#max_key_ver_shadowed).
 *  `boot_stage` is set to the parent’s next boot stage (i.e. `boot_stage + 1`, skipping the omitted stages in the two-stage configuration).
    Once `boot_stage` reaches `Runtime`, it saturates.
 *  `key` is updated from the digest received from the KDF engine (after truncating the 512-bit KDF digest to the 384-bit slot key size).

@@ -32,7 +32,7 @@ In order to address the relationships among keymgr_dpe slots and their stored DP
 
 ## Key Manager Slots
 
-+Keymgr_dpe consists of `NumInstHwSlot` slots, which is a top-level parameter (instantiated up to `NumMaxHwSlot`).
+Keymgr_dpe consists of `NumInstHwSlot` slots, which is a top-level parameter (instantiated up to `NumMaxHwSlot`).
 Each of these key manager slots can store a DPE context, i.e. all DICE-related information for a particular boot stage. That includes a secret key along with additional context information described below.
 The secret key size is fixed to 384-bit.
 However, the KDF engine does not necessarily consume all 384 bits:
@@ -64,9 +64,9 @@ Hence, keymgr_dpe is oblivious to this mapping between counter values and the bo
 The exception is that the initial boot stages are treated specially by RTL during KDF advance calls, as they consume other HW binding values that come from keymgr_dpe’s peripheral inputs.
 From SW's point of view, they are still treated as any arbitrary DICE layer in that SW can provide further inputs through `SW_CDI_INPUT` CSR.
 
-A slot's `max_key_version` receives its value from `MAX_KEY_VERSION` register during a previous advance call that ends up populating this slot with DPE context.
-When a versioned key generation is invoked later, `max_key_version` field of the source slot is compared against the `KEY_VERSION` CSR configured by SW.
-The result of this inequality check decides whether keymgr_dpe grants the request by initiating KMAC transaction that computes the requested versioned key.
+A slot's `max_key_version` receives its value from [`MAX_KEY_VER_SHADOWED`](registers.md#max_key_ver_shadowed) during a previous advance call that ends up populating this slot with DPE context.
+When a versioned key generation is invoked later, `max_key_version` field of the source slot is compared against the [`KEY_VERSION`](registers.md#key_version) CSR configured by SW.
+Keymgr_dpe grants the request only if `KEY_VERSION` is less than or equal to `max_key_version`, and then initiates the KMAC transaction that computes the requested versioned key.
 
 Similar to `max_key_version`, the slot policy is not a value inherited from parent to child, but instead it is directly copied from `SLOT_POLICY` register into the `key_policy` field (again, during a previous advance call).
 `key_policy` is the concatenation of `allow_keygen || retain_parent || exportable || allow_child` bits, such that:
@@ -190,7 +190,7 @@ Advance calls from parents with `boot_stage > 3` are not affected, as their mess
 At the end of a successful advance operation, the following updates are made for the slot selected by `SLOT_DST_SEL`:
 * `valid` bit is set to 1.
 * `key_policy` is updated with `SLOT_POLICY`.
-* `max_key_version` is updated with `MAX_KEY_VERSION`.
+* `max_key_version` is updated with [`MAX_KEY_VER_SHADOWED`](registers.md#max_key_ver_shadowed).
 * `boot_stage` is set to the parent’s next boot stage (i.e. `boot_stage + 1`, skipping the omitted stages in the two-stage configuration), except for the initial `Advance` call that initializes the UDS slot `boot_stage` value to `0`.
   Once `boot_stage` reaches `Runtime`, it saturates and there is no limit on the number of further advance calls.
 * `key` is updated from the key received from KMAC.
