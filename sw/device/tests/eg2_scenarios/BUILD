@@ -49,7 +49,10 @@ cc_library(
 [
     opentitan_test(
         name = "eg2_scenarios" + suffix,
-        srcs = ["scenario_boot.c"],
+        srcs = [
+            "scenario_boot.c",
+            "scenario_debug.c",
+        ],
         exec_env = {
             "//hw/top_earlgrey:sim_dv": None,
         },

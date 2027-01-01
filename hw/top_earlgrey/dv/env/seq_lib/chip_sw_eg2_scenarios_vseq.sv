@@ -19,6 +19,25 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
   time ready_budget = 30ms;
   time reply_budget = 5ms;
 
+  `include "eg2_scenario_debug.svh"
+
+  typedef eg2_scenario_command cmd_t;
+  cmd_t::scenario_e selected = cmd_t::ColdBoot;
+
+  virtual task pre_start();
+    int unsigned id;
+    if ($value$plusargs("eg2_param_scenario=%d", id)) begin
+      if (!$cast(selected, id) || selected == cmd_t::Stop) begin
+        `uvm_fatal(`gfn, $sformatf("Unsupported scenario %0d", id))
+      end
+    end
+    if (selected == cmd_t::Jtag) begin
+      `DV_CHECK_FATAL(cfg.jtag_dmi_ral != null, "JTAG requires +use_jtag_dmi=1")
+      cfg.chip_vif.tap_straps_if.drive(JtagTapRvDm);
+    end
+    super.pre_start();
+  endtask
+
   virtual task cpu_init();
     super.cpu_init();
     select_dv_console();
@@ -34,7 +53,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     wait_for_ready(ready_budget, cheriot);
     for (int unsigned i = 1; i <= num_commands; i++) begin
       eg2_scenario_command command = eg2_scenario_command::type_id::create("command");
-      `DV_CHECK_RANDOMIZE_FATAL(command)
+      `DV_CHECK_RANDOMIZE_WITH_FATAL(command, id == local::selected;)
       send_command(i, command);
       check_reply(i, command);
     end
@@ -49,7 +68,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     `uvm_info(`gfn, $sformatf("Command %0d: scenario %0d, arguments %p", sequence_id, command.id,
                               command.arg), UVM_LOW)
     // The reply may come before the transfer task returns.
-    expected_tag = "SC_DONE";
+    expected_tag = command.id == cmd_t::Jtag ? "SC_EVENT" : "SC_DONE";
     tpm_send(words);
   endtask
 
@@ -58,6 +77,11 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     string line;
     bit [31:0] fields[$];
     time deadline = $time + reply_budget;
+    if (command.id == cmd_t::Jtag) begin
+      wait_for_event(sequence_id, command.id, 5, deadline, fields);
+      `DV_CHECK_EQ_FATAL(fields[4], command.arg[0], "JTAG round count")
+      debug_registers(command, fields[3]);
+    end
     forever begin
       if ($time >= deadline) begin
         `uvm_fatal(`gfn, $sformatf("No SC_DONE for command %0d", sequence_id))

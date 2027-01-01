@@ -43,4 +43,11 @@ static inline void scenario_equal(scenario_result_t *r, uint32_t actual,
 /** Scenario 1: what a power-on boot left. */
 scenario_result_t scenario_cold_boot(const scenario_command_t *command);
 
+/** Request a bench operation for the current command. */
+void scenario_send_event(const scenario_command_t *command, uint32_t event,
+                         uint32_t first, uint32_t second);
+
+/** Scenario 32: exercise the debug module while the hart runs. */
+scenario_result_t scenario_jtag(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

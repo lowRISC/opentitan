@@ -43,7 +43,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_2", "chip_sw_eg2_terminal_2_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_2", "chip_sw_eg2_terminal_2_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -56,7 +56,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {
@@ -66,7 +66,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_4_cheriot", "chip_sw_eg2_inject_4_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_4_cheriot", "chip_sw_eg2_inject_4_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_handover_cheriot"]
     }
     {
@@ -76,12 +76,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_terminal_5"
         "chip_sw_eg2_inject_5"
         "chip_sw_eg2_terminal_5_cheriot"
         "chip_sw_eg2_inject_5_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_signed"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_signed_cheriot"
@@ -94,12 +94,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_terminal_6"
         "chip_sw_eg2_inject_6"
         "chip_sw_eg2_terminal_6_cheriot"
         "chip_sw_eg2_inject_6_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_reject"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_reject_cheriot"
@@ -112,14 +112,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -132,12 +132,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -151,7 +151,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_9", "chip_sw_eg2_terminal_9_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_9", "chip_sw_eg2_terminal_9_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -164,12 +164,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -182,12 +182,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -200,12 +200,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -218,14 +218,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -238,12 +238,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -256,7 +256,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {
@@ -267,7 +267,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {
@@ -277,12 +277,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -295,11 +295,11 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {
@@ -309,7 +309,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {
@@ -319,12 +319,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -337,14 +337,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -357,12 +357,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -375,12 +375,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -393,12 +393,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -410,7 +410,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_25", "chip_sw_eg2_terminal_25_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_25", "chip_sw_eg2_terminal_25_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios",
               "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
@@ -421,12 +421,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -440,7 +440,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_27", "chip_sw_eg2_terminal_27_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_27", "chip_sw_eg2_terminal_27_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -453,14 +453,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -474,7 +474,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_29", "chip_sw_eg2_terminal_29_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_29", "chip_sw_eg2_terminal_29_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -487,8 +487,8 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_30", "chip_sw_eg2_terminal_30_cheriot",
-              "chip_sw_eg2_inject_30", "chip_sw_eg2_inject_30_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_30", "chip_sw_eg2_terminal_30_cheriot",
+              "chip_sw_eg2_inject_30", "chip_sw_eg2_inject_30_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios",
               "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
@@ -499,14 +499,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_debug_mixed"
         "chip_sw_eg2_debug_mixed_cheriot"
         "chip_sw_eg2_debug"
         "chip_sw_eg2_debug_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -514,17 +514,14 @@
     }
     {
       name: chip_sw_eg2_scenario_jtag
-      desc: '''JTAG selection and recovery. Vary strap selection and resets; check access to the
-            intended debug endpoint. Selected with +eg2_param_scenario=32.'''
+      desc: '''JTAG selection and recovery. In RMA, select the debug module, check HARTINFO,
+            write and read DATA0 and DATA1, and exchange a word with the CPU over SBA.
+            Selected with +eg2_param_scenario=32. Other straps and reset recovery are planned.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
-        "chip_sw_eg2_debug"
-        "chip_sw_eg2_debug_cheriot"
-        "chip_sw_eg2_debug_mixed"
-        "chip_sw_eg2_debug_mixed_cheriot"
-      ]
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_debug", "chip_sw_eg2_debug_cheriot"]
+      // Planned: chip_sw_eg2_debug_mixed, chip_sw_eg2_debug_mixed_cheriot
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -537,14 +534,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_debug_mixed"
         "chip_sw_eg2_debug_mixed_cheriot"
         "chip_sw_eg2_debug"
         "chip_sw_eg2_debug_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -557,12 +554,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_debug_mixed"
         "chip_sw_eg2_debug_mixed_cheriot"
         "chip_sw_eg2_debug"
         "chip_sw_eg2_debug_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -575,12 +572,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_debug_mixed"
         "chip_sw_eg2_debug_mixed_cheriot"
         "chip_sw_eg2_debug"
         "chip_sw_eg2_debug_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -594,7 +591,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "RMA"]
-      tests: ["chip_sw_eg2_terminal_36", "chip_sw_eg2_terminal_36_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_36", "chip_sw_eg2_terminal_36_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -607,14 +604,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -627,12 +624,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -646,7 +643,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_39", "chip_sw_eg2_terminal_39_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_39", "chip_sw_eg2_terminal_39_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -659,12 +656,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -677,12 +674,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -696,7 +693,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_42", "chip_sw_eg2_terminal_42_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_42", "chip_sw_eg2_terminal_42_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -709,12 +706,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -727,8 +724,8 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_system_mixed", "chip_sw_eg2_system_mixed_cheriot",
-              "chip_sw_eg2_inject_44", "chip_sw_eg2_inject_44_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_system_mixed", "chip_sw_eg2_system_mixed_cheriot",
+              "chip_sw_eg2_inject_44", "chip_sw_eg2_inject_44_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios",
               "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
@@ -739,14 +736,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -759,12 +756,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -777,12 +774,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -796,7 +793,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_48", "chip_sw_eg2_terminal_48_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_48", "chip_sw_eg2_terminal_48_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -810,8 +807,8 @@
       stage: V2
       si_stage: NA
       lc_states: ["DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_terminal_49", "chip_sw_eg2_terminal_49_cheriot",
-              "chip_sw_eg2_inject_49", "chip_sw_eg2_inject_49_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_terminal_49", "chip_sw_eg2_terminal_49_cheriot",
+              "chip_sw_eg2_inject_49", "chip_sw_eg2_inject_49_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios",
               "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
@@ -822,14 +819,14 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order"
         "chip_sw_eg2_debug_order_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -842,12 +839,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_serial_loopback"
         "chip_sw_eg2_serial_loopback_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -860,12 +857,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_inject_52"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_inject_52_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -878,12 +875,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_inject_53"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_inject_53_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -896,12 +893,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_serial_loopback"
         "chip_sw_eg2_serial_loopback_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -914,12 +911,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_serial_loopback"
         "chip_sw_eg2_serial_loopback_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -941,12 +938,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_inject_57"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_inject_57_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -959,12 +956,12 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: [
+      tests: []  /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_inject_58"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_inject_58_cheriot"
-      ]
+      ] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -978,7 +975,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_control_61", "chip_sw_eg2_control_61_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_control_61", "chip_sw_eg2_control_61_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -992,7 +989,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_control_62", "chip_sw_eg2_control_62_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_control_62", "chip_sw_eg2_control_62_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -1006,7 +1003,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_control_63", "chip_sw_eg2_control_63_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_control_63", "chip_sw_eg2_control_63_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
@@ -1020,7 +1017,7 @@
       stage: V2
       si_stage: NA
       lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: ["chip_sw_eg2_control_64", "chip_sw_eg2_control_64_cheriot"]
+      tests: []  /* Planned: ["chip_sw_eg2_control_64", "chip_sw_eg2_control_64_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"

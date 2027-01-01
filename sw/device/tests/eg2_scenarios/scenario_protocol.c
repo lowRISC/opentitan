@@ -55,6 +55,11 @@ bool scenario_arguments_valid(const scenario_command_t *command) {
     case kScenarioColdBoot:
       // Cold boot ignores its arguments.
       return true;
+    case kScenarioJtag: {
+      const uint32_t *a = command->arg;
+      return a[0] >= 1 && a[0] <= 8 && a[1] != a[6] && a[2] == 0 && a[3] == 0 &&
+             a[4] == 0 && a[5] == 0 && a[7] == 0;
+    }
     default:
       return false;
   }

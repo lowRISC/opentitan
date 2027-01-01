@@ -132,6 +132,24 @@ TEST(ScenarioArguments, ColdBootIgnoresItsArguments) {
   EXPECT_TRUE(scenario_arguments_valid(&command));
 }
 
+TEST(ScenarioArguments, JtagRoundsAndPatterns) {
+  scenario_command_t command = Command(kScenarioJtag);
+  command.arg[6] = 1;
+  for (uint32_t count : {0u, 1u, 8u, 9u, UINT32_MAX}) {
+    command.arg[0] = count;
+    EXPECT_EQ(scenario_arguments_valid(&command), count == 1 || count == 8);
+  }
+  command.arg[0] = 1;
+  command.arg[1] = 1;
+  EXPECT_FALSE(scenario_arguments_valid(&command));
+  command.arg[1] = 0;
+  for (size_t i : {2, 3, 4, 5, 7}) {
+    command.arg[i] = 1;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+    command.arg[i] = 0;
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

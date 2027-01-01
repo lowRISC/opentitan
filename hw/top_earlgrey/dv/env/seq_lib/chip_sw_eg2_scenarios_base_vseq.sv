@@ -174,6 +174,24 @@ class chip_sw_eg2_scenarios_base_vseq extends chip_sw_base_vseq;
     line = console_lines.pop_front();
   endtask
 
+  // SC_EVENT sequence id event address count. The caller checks the payload
+  // before performing the transfer that releases the firmware.
+  protected task wait_for_event(int unsigned sequence_id, scenario_id, event_id,
+                                time deadline,
+                                output bit [31:0] fields[$]);
+    string line;
+    forever begin
+      if ($time >= deadline) `uvm_fatal(`gfn, "Missing scenario event")
+      next_line(line, deadline - $time);
+      if (line.substr(0, 2) == "SC_") break;
+    end
+    if (!parse_line(line, "SC_EVENT", 5, fields)) `uvm_fatal(`gfn, {"Bad event: ", line})
+    `DV_CHECK_EQ_FATAL(fields[0], sequence_id)
+    `DV_CHECK_EQ_FATAL(fields[1], scenario_id)
+    `DV_CHECK_EQ_FATAL(fields[2], event_id)
+    expected_tag = "SC_DONE";
+  endtask
+
   // Waits for SC_READY and checks the protocol version and the image's execution mode. Call it
   // before the CPU's first console line.
   protected task wait_for_ready(time budget, bit cheriot);

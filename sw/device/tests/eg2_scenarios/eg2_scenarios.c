@@ -12,7 +12,7 @@
 #include "sw/device/lib/arch/device.h"
 #include "sw/device/lib/dif/dif_spi_device.h"
 #include "sw/device/lib/testing/eg2/eg2_test.h"
-#include "sw/device/tests/eg2_scenarios/scenario.h"
+#include "sw/device/tests/eg2_scenarios/scenario_internal.h"
 
 #include "hw/top/pinmux_regs.h"
 #include "hw/top/spi_device_regs.h"
@@ -104,6 +104,13 @@ static void put_line(const char *tag, const uint32_t *fields, size_t count) {
     eg2_puthex(fields[i]);
   }
   eg2_puts("\r\n");
+}
+
+void scenario_send_event(const scenario_command_t *command, uint32_t event,
+                         uint32_t first, uint32_t second) {
+  const uint32_t fields[] = {command->sequence, command->id, event, first,
+                             second};
+  put_line("SC_EVENT", fields, sizeof(fields) / sizeof(fields[0]));
 }
 
 // SC_DONE sequence id status checks digest failed_check injected_check.

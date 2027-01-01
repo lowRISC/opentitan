@@ -11,6 +11,8 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
   switch (command->id) {
     case kScenarioColdBoot:
       return scenario_cold_boot(command);
+    case kScenarioJtag:
+      return scenario_jtag(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }
