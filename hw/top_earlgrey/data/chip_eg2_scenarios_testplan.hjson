@@ -1,0 +1,534 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+// EG2 scenario suite: one testpoint per scenario. The scenario software
+// (sw/device/tests/eg2_scenarios) runs each scenario on a command from
+// chip_sw_eg2_scenarios_vseq and reports its checks; the sequence compares the number of
+// checks and the result. Scenarios without tests are planned. A control or a must-fail test
+// is qualified in a matched clean run and a negative run. The negative run must report the
+// intended software comparison or the scenario's named bench detector. Its failed exit is
+// tracked as checker qualification, separate from functional completion coverage.
+{
+  name: chip_eg2_scenarios
+  testpoints: [
+    {
+      name: chip_sw_eg2_scenario_cold_boot
+      desc: '''Cold boot, scenario 1 of the Earl Grey 2 scenario session.
+
+            - The bench waits for SC_READY, then sends one to four cold boot commands and STOP,
+              each as one SPI TPM write.
+            - After a power-on reset, the firmware checks the CPU's base instruction set, the
+              CHERIoT mode register, the reset reason the test ROM recorded, and that the main
+              SRAM has no new scrambling key from OTP and no initialisation error.
+            - Each cold boot SC_DONE reply must carry the command's sequence number and scenario,
+              a passing status, five checks and no failed check. No protocol line may arrive that
+              the bench did not ask for.
+            - The STOP reply must carry a passing status and zero checks, and the health check
+              after it must find no alert, error interrupt or error flag.
+            '''
+      stage: V2
+      si_stage: NA
+      tests: ["chip_sw_eg2_scenarios", "chip_sw_eg2_scenarios_cheriot"]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios",
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot",
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_warm_reset
+      desc: '''Warm reset. Vary reset sources; check reset reason and documented retained state.
+            The scenario ends the session, so it runs alone. Selected with
+            +eg2_param_scenario=2.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_terminal_2", "chip_sw_eg2_terminal_2_cheriot"]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_handover
+      desc: '''CHERIoT handover. Check the mode switch, memory access and required locks. CHERIoT
+            mode only. Selected with +eg2_param_scenario=3.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_handover_irq
+      desc: '''Mode-switch interruption. Apply interrupts or reset around the handover; check
+            recovery and protection. Selected with +eg2_param_scenario=4.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_terminal_4_cheriot", "chip_sw_eg2_inject_4_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_handover_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_secure_accept
+      desc: '''Secure boot acceptance. Boot selected valid images and verify the application
+            handover. Selected with +eg2_param_scenario=5.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["RMA"]
+      tests: [
+        "chip_sw_eg2_terminal_5"
+        "chip_sw_eg2_inject_5"
+        "chip_sw_eg2_terminal_5_cheriot"
+        "chip_sw_eg2_inject_5_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_signed"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_signed_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_secure_reject
+      desc: '''Secure boot rejection. Select malformed or unauthorized images; check rejection and
+            absence of application execution. Selected with +eg2_param_scenario=6.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["RMA"]
+      tests: [
+        "chip_sw_eg2_terminal_6"
+        "chip_sw_eg2_inject_6"
+        "chip_sw_eg2_terminal_6_cheriot"
+        "chip_sw_eg2_inject_6_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_reject"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_reject_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_connectivity
+      desc: '''Address-map connectivity. Select blocks and boundary addresses; check access and
+            absence of aliasing. Selected with +eg2_param_scenario=7.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+        "chip_sw_eg2_debug_order"
+        "chip_sw_eg2_debug_order_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_bus_error
+      desc: '''Rejected bus accesses. Vary address, size and permissions; check errors, unchanged
+            state and subsequent recovery. Selected with +eg2_param_scenario=8.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_reset_traffic
+      desc: '''Transactions across reset or clock stopping. Check that requests are neither lost
+            nor executed twice. The scenario ends the session, so it runs alone. Selected with
+            +eg2_param_scenario=9.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_terminal_9", "chip_sw_eg2_terminal_9_cheriot"]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_concurrent
+      desc: '''Concurrent system traffic. Overlap CPU, debug and peripheral activity; check data
+            and forward progress. Selected with +eg2_param_scenario=10.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_irq
+      desc: '''Interrupt delivery. Vary sources, masks, priorities and ordering; check claim,
+            service and completion. Selected with +eg2_param_scenario=11.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_alert_route
+      desc: '''Alert-to-system response. Select alert sources; check the documented interrupt, NMI
+            or reset destination. Selected with +eg2_param_scenario=12.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_sram
+      desc: '''Memory boundaries. Exercise accesses across the real memory regions with known data.
+            Selected with +eg2_param_scenario=13.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+        "chip_sw_eg2_debug_order"
+        "chip_sw_eg2_debug_order_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_execute
+      desc: '''Execution permissions. Vary execution-enable settings and fetch locations; check
+            permitted execution and rejection. Selected with +eg2_param_scenario=14.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_cap
+      desc: '''Capability storage. Mix capability and ordinary stores; check documented tag
+            behaviour. CHERIoT mode only. Selected with +eg2_param_scenario=15.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_mmio_cap
+      desc: '''Peripheral capabilities. Vary bounds and permissions around MMIO accesses; check
+            access or the expected trap. CHERIoT mode only. Selected with
+            +eg2_param_scenario=16.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_sram_init
+      desc: '''SRAM initialization and rekeying. Check data/tag consequences and locked-command
+            rejection. Selected with +eg2_param_scenario=17.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_revoke
+      desc: '''Revocation through real memory. Store capabilities, revoke selected objects and
+            check subsequent loads. CHERIoT mode only. Selected with +eg2_param_scenario=18.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand_cheriot"
+        "chip_sw_eg2_debug_order_cheriot"
+      ]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_revoke_traffic
+      desc: '''Revocation during activity. Overlap revocation with loads, stores and interrupts;
+            check permitted outcomes. CHERIoT mode only. Selected with +eg2_param_scenario=19.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_retention
+      desc: '''Memory across sleep and reset. Check documented retention, initialization and
+            protection behaviour. Selected with +eg2_param_scenario=20.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_rram_ops
+      desc: '''Controller operations. Randomize valid operations, lengths and alignment violations;
+            check data and status. Selected with +eg2_param_scenario=21.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+        "chip_sw_eg2_debug_order"
+        "chip_sw_eg2_debug_order_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_rram_paths
+      desc: '''Host/controller consistency. Write known data and read through both paths, including
+            boundaries. Selected with +eg2_param_scenario=22.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_rram_protect
+      desc: '''Access protection. Vary regions, permissions and lifecycle configuration; check
+            allowed and rejected accesses. Selected with +eg2_param_scenario=23.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_rram_repair
+      desc: '''Correctable ECC and Rewrite. Inject one fault, verify correction, repair and
+            subsequent clean reads. Selected with +eg2_param_scenario=24.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_rram_uncorrectable
+      desc: '''Check the documented error indication and system response for uncorrectable RRAM ECC.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_terminal_25", "chip_sw_eg2_terminal_25_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios",
+              "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_rram_execute
+      desc: '''Write followed by execution. Program selected instruction sequences and check
+            execution after required synchronization. Selected with +eg2_param_scenario=26.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_otp_dai
+      desc: '''OTP direct access. Vary legal programming/read sequences and locks; check data and
+            rejection. The scenario ends the session, so it runs alone. Selected with
+            +eg2_param_scenario=27.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_terminal_27", "chip_sw_eg2_terminal_27_cheriot"]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_otp_window
+      desc: '''OTP software window. Exercise partition boundaries and forbidden regions; check bus
+            errors and recovery. Selected with +eg2_param_scenario=28.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_system_mixed"
+        "chip_sw_eg2_system_mixed_cheriot"
+        "chip_sw_eg2_rand"
+        "chip_sw_eg2_rand_cheriot"
+        "chip_sw_eg2_debug_order"
+        "chip_sw_eg2_debug_order_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_otp_lock
+      desc: '''OTP digest and secret permissions. Check access before and after locking in selected
+            lifecycle states. The scenario ends the session, so it runs alone. Selected with
+            +eg2_param_scenario=29.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_terminal_29", "chip_sw_eg2_terminal_29_cheriot"]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_lifecycle
+      desc: '''Lifecycle transitions. Select permitted and forbidden transitions; check the
+            documented outcome. Selected with +eg2_param_scenario=30.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: ["chip_sw_eg2_terminal_30", "chip_sw_eg2_terminal_30_cheriot",
+              "chip_sw_eg2_inject_30", "chip_sw_eg2_inject_30_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios",
+              "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+    }
+    {
+      name: chip_sw_eg2_scenario_lc_isolation
+      desc: '''Lifecycle access isolation. Check CPU and debug access to protected resources in
+            each selected state. Selected with +eg2_param_scenario=31.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_debug_mixed"
+        "chip_sw_eg2_debug_mixed_cheriot"
+        "chip_sw_eg2_debug"
+        "chip_sw_eg2_debug_cheriot"
+        "chip_sw_eg2_debug_order"
+        "chip_sw_eg2_debug_order_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+    {
+      name: chip_sw_eg2_scenario_jtag
+      desc: '''JTAG selection and recovery. Vary strap selection and resets; check access to the
+            intended debug endpoint. Selected with +eg2_param_scenario=32.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
+      tests: [
+        "chip_sw_eg2_debug"
+        "chip_sw_eg2_debug_cheriot"
+        "chip_sw_eg2_debug_mixed"
+        "chip_sw_eg2_debug_mixed_cheriot"
+      ]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
+  ]
+}
