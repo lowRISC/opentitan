@@ -57,6 +57,7 @@ cc_library(
             "scenario_load_word.S",
             "scenario_memory.c",
             "scenario_memory_system.c",
+            "scenario_otp.c",
             "scenario_revoke.c",
             "scenario_rram.c",
             "scenario_sysrst.c",

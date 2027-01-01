@@ -301,6 +301,19 @@ TEST(ScenarioArguments, RepairBounds) {
   }
 }
 
+TEST(ScenarioArguments, OtpScratchBounds) {
+  for (uint32_t id : {kScenarioOtpWindow, kScenarioOtpLock}) {
+    scenario_command_t command = Command(id);
+    for (uint32_t word : {0u, 13u, 14u, UINT32_MAX}) {
+      command.arg[0] = word;
+      EXPECT_EQ(scenario_arguments_valid(&command), word < 14);
+    }
+    command.arg[0] = 0;
+    command.arg[3] = 4;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

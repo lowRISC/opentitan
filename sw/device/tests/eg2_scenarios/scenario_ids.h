@@ -26,6 +26,8 @@ enum {
   kScenarioRramOps = 21,
   kScenarioRramPaths = 22,
   kScenarioRramRepair = 24,
+  kScenarioOtpWindow = 28,
+  kScenarioOtpLock = 29,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_

@@ -53,6 +53,17 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     bit [7:0] timer[4];
     bit handover_image;
     super.cpu_init();
+    if (selected inside {cmd_t::OtpWindow, cmd_t::OtpLock}) begin
+      otp_write_lc_partition_state(cfg.mem_bkdr_util_h[Otp], lc_ctrl_state_pkg::LcStRma);
+      // Initialize the vendor partition including its blank digest. Set
+      // distinct nonzero data so a blocked or aliased read cannot pass.
+      for (int off = otp_ctrl_reg_pkg::VendorTestOffset;
+           off < otp_ctrl_reg_pkg::VendorTestOffset + otp_ctrl_reg_pkg::VendorTestSize;
+           off += 4) cfg.mem_bkdr_util_h[Otp].write32(off, 0);
+      for (int i = 0; i < otp_ctrl_reg_pkg::ScratchSize / 4; i++) begin
+        cfg.mem_bkdr_util_h[Otp].write32(otp_ctrl_reg_pkg::ScratchOffset + 4*i, 'ha573_0000 + i);
+      end
+    end
     select_dv_console();
     handover_image = str_utils_pkg::str_has_substr(cfg.sw_images[SwTypeTestSlotA],
                                                    "_handover_cheriot");
@@ -79,6 +90,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     // Only the first command can observe the state left by the switch.
     if (selected inside {cmd_t::Handover, cmd_t::HandoverIrq}) num_commands = 1;
     if (selected == cmd_t::RramRepair) num_commands = 1;
+    if (selected == cmd_t::OtpLock) num_commands = 1;  // Locked until reset.
     // A mixed boot needs at least one pair. Draw the next scenario only
     // after the previous reply, with the same TAP and OTP image throughout.
     if (mixed && num_commands < 2) num_commands = 2;

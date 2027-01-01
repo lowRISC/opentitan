@@ -25,6 +25,8 @@ class eg2_scenario_command extends uvm_object;
     RramOps = 21,
     RramPaths = 22,
     RramRepair = 24,
+    OtpWindow = 28,
+    OtpLock = 29,
     Sysrst   = 66
   } scenario_e;
 
@@ -141,6 +143,13 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint otp_window_c {
+    if (id inside {OtpWindow, OtpLock}) {
+      arg[0] dist {0 := 1, 13 := 1, [1:12] :/ 2};
+      foreach (arg[i]) if (i != 0) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -184,6 +193,8 @@ class eg2_scenario_command extends uvm_object;
       RramOps: return 140;
       RramPaths: return 268;
       RramRepair: return 189;
+      OtpWindow: return 6;
+      OtpLock: return 12;
       default:  return 0;
     endcase
   endfunction

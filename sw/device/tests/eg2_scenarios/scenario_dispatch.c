@@ -38,6 +38,9 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
     case kScenarioRramPaths:
     case kScenarioRramRepair:
       return scenario_rram(command);
+    case kScenarioOtpWindow:
+    case kScenarioOtpLock:
+      return scenario_otp(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

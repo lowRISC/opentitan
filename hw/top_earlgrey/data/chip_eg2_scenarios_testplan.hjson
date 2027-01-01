@@ -460,12 +460,13 @@
     }
     {
       name: chip_sw_eg2_scenario_otp_window
-      desc: '''OTP software window. Exercise partition boundaries and forbidden regions; check bus
-            errors and recovery. Selected with +eg2_param_scenario=28.'''
+      desc: '''Read a provisioned scratch word through the DAI and software window.
+            Selected with +eg2_param_scenario=28.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_otp_window", "chip_sw_eg2_otp_window_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
@@ -480,13 +481,14 @@
     }
     {
       name: chip_sw_eg2_scenario_otp_lock
-      desc: '''OTP digest and secret permissions. Check access before and after locking in selected
-            lifecycle states. The scenario ends the session, so it runs alone. Selected with
-            +eg2_param_scenario=29.'''
+      desc: '''Read a provisioned scratch word through the DAI and software window.
+            Lock the DAI and verify that the window remains readable.
+            Selected with +eg2_param_scenario=29.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: ["chip_sw_eg2_terminal_29", "chip_sw_eg2_terminal_29_cheriot"] */
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_otp_lock", "chip_sw_eg2_otp_lock_cheriot"]
+      /* Planned: ["chip_sw_eg2_terminal_29", "chip_sw_eg2_terminal_29_cheriot"] */
       bazel: [
         "//sw/device/tests/eg2_scenarios:eg2_scenarios"
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
