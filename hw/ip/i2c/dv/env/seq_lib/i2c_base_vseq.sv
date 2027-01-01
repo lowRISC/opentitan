@@ -756,7 +756,10 @@ class i2c_base_vseq extends cip_base_vseq #(
     // Wait until some amount of stimulus is generated that will read data from the DUT. Since we
     // choose the randomized data as part of stimulus randomization, we can't know what to write
     // until then!
-    `DV_WAIT(sent_rd_byte > 0,, cfg.spinwait_timeout_ns, "process_txq")
+    // The stimulus may also have no read transfers at all.
+    // Stop waiting once every transaction has been driven, since no read can come after that.
+    `DV_WAIT(sent_rd_byte > 0 || sent_txn_cnt == num_trans,, cfg.spinwait_timeout_ns,
+             "process_txq")
     `DV_CHECK(cfg.m_i2c_agent_cfg.rcvd_rd_byte == 0)
 
     while (// The agent is expecting to read more data. Keep adding them to the TXFIFO.
