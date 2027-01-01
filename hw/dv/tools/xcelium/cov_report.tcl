@@ -26,7 +26,7 @@ set dut_uc [string toupper $dut]
 
 # Generate the text report (summary is sufficient).
 report -summary \
-  -inst $dut \
+  -inst uvm_pkg $dut \
   -metrics all \
   -all \
   -cumulative on \
@@ -49,8 +49,7 @@ report -detail \
   -exclComments \
   -out $cov_report_dir/cov_excl_report.txt
 
-# Generate the functional coverage report for tracking. Reporting by type counts each covergroup
-# once, whether or not it sets option.per_instance.
+# Generate the functional coverage report for tracking.
 report -summary \
   -type \
   -all \
@@ -58,10 +57,27 @@ report -summary \
   -source off \
   -out $cov_report_dir/cov_report_cg.txt
 
-# Take the covergroup coverage of the text report from the functional coverage report, as VCS does
-# for its GROUP score. An instance report only sees the covergroups that set option.per_instance.
-# Clear the last column (CoverGroup) of the DUT row, whose covergroups have a type row too, then
-# add one row per covergroup type with the same columns.
+# The text report counts the covergroup instances found in the uvm_pkg and DUT instance trees, each
+# on its own. The other covergroups, such as those that do not set option.per_instance, only have
+# type coverage. Add a row to the text report for each covergroup type with no instance in these
+# trees, matching the two detail reports below on the line that declares the covergroup.
+set cg_inst_report $cov_report_dir/cov_report_cg_inst.txt
+set cg_type_report $cov_report_dir/cov_report_cg_type.txt
+
+report -detail \
+  -inst uvm_pkg... $dut... \
+  -all \
+  -metrics covergroup \
+  -source off \
+  -out $cg_inst_report
+
+report -detail \
+  -type \
+  -all \
+  -metrics covergroup \
+  -source off \
+  -out $cg_type_report
+
 proc read_lines {path} {
   set fd [open $path r]
   set lines [split [read -nonewline $fd] "\n"]
@@ -69,28 +85,66 @@ proc read_lines {path} {
   return $lines
 }
 
-set text ""
+# Return the covergroups of a detail report as a list of {key type name covered}, where key is the
+# declaring line and file, and covered is empty when no bin is left. IMC writes no report when there
+# are no covergroups.
+proc read_covergroups {path} {
+  set cgs {}
+  if {![file exists $path]} {
+    return $cgs
+  }
+  set type ""
+  set file ""
+  set in_table 0
+  foreach line [read_lines $path] {
+    if {[regexp {^(Instance|Type) name: } $line]} {
+      regexp {^Type name: (\S+)} $line -> type
+      set in_table 0
+    } elseif {[regexp {^File name: (.*)$} $line -> file_path]} {
+      set file [file tail [string trim $file_path]]
+    } elseif {[regexp {^-+$} $line]} {
+      set in_table 1
+    } elseif {$in_table && [regexp {^([^|\s]\S*)\s.*\s([0-9]+)( \(([^()]+)\))?\s*$} $line -> \
+                              name decl_line -> decl_file]} {
+      if {$decl_file eq ""} {
+        set decl_file $file
+      }
+      set covered ""
+      regexp {%,\s+([0-9.]+%\s+\([0-9]+/[0-9]+\))} $line -> covered
+      lappend cgs [list "$decl_line $decl_file" $type $name $covered]
+    }
+  }
+  return $cgs
+}
+
+foreach cg [read_covergroups $cg_inst_report] {
+  set has_inst([lindex $cg 0]) 1
+}
+
 set num_metrics 0
 foreach line [read_lines $cov_report_dir/cov_report.txt] {
   if {[regexp {^name\s} $line]} {
     set num_metrics [regexp -all {Covered} $line]
-  } elseif {$num_metrics > 0 && ![regexp {^-*$} $line]} {
-    regsub {\S+%\s+\(\S+\)\s*$} $line {n/a} line
   }
-  append text $line "\n"
 }
-foreach line [read_lines $cov_report_dir/cov_report_cg.txt] {
-  if {[regexp {^(.*?)[0-9.]+%\s+([0-9.]+%\s+\([0-9]+/[0-9]+\))\s*$} $line -> name covered]} {
-    append text [format "%-40s " [string trim $name]]
+
+set rows ""
+foreach cg [read_covergroups $cg_type_report] {
+  foreach {key type name covered} $cg break
+  if {$covered ne "" && ![info exists has_inst($key)]} {
+    append rows [format "%-40s " ${type}::$name]
     for {set i 1} {$i < $num_metrics} {incr i} {
-      append text [format "%-20s " n/a]
+      append rows [format "%-20s " n/a]
     }
-    append text $covered "\n"
+    append rows $covered "\n"
   }
 }
 
 # The puts command of IMC prints to the console whatever the channel, so write with cat.
-exec cat << $text > $cov_report_dir/cov_report.txt
+if {$rows ne ""} {
+  exec cat << $rows >> $cov_report_dir/cov_report.txt
+}
+file delete $cg_inst_report $cg_type_report
 
 # Generate the HTML reports.
 report_metrics \
