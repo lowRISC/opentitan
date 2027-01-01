@@ -333,6 +333,14 @@ TEST(ScenarioArguments, ClockHintAndPattern) {
   }
 }
 
+TEST(ScenarioArguments, HashVectorBounds) {
+  scenario_command_t command = Command(kScenarioHmac);
+  for (uint32_t vector : {0u, 1u, 2u, 3u, UINT32_MAX}) {
+    command.arg[0] = vector;
+    EXPECT_EQ(scenario_arguments_valid(&command), vector < 3);
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

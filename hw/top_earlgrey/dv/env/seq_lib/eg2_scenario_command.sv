@@ -29,6 +29,7 @@ class eg2_scenario_command extends uvm_object;
     OtpLock = 29,
     DebugRun = 33,
     Clock = 41,
+    Hmac = 45,
     Sysrst   = 66
   } scenario_e;
 
@@ -167,6 +168,13 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint hmac_c {
+    if (id == Hmac) {
+      arg[0] inside {[0:2]};
+      foreach (arg[i]) if (i != 0) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -214,6 +222,7 @@ class eg2_scenario_command extends uvm_object;
       OtpLock: return 12;
       DebugRun: return 3;
       Clock: return 8;
+      Hmac: return 15;
       default:  return 0;
     endcase
   endfunction

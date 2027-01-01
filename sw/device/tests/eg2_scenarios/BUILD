@@ -53,6 +53,7 @@ cc_library(
             "scenario_boot.c",
             "scenario_capability.c",
             "scenario_clock.c",
+            "scenario_crypto.c",
             "scenario_debug.c",
             "scenario_interrupt.c",
             "scenario_load_word.S",

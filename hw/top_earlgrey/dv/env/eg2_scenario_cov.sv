@@ -69,6 +69,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                             eg2_scenario_command::OtpLock,
                             eg2_scenario_command::DebugRun,
                             eg2_scenario_command::Clock,
+                            eg2_scenario_command::Hmac,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
@@ -82,6 +83,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
       bins sweep = {[18:21], [23:25], [27:33]};
       bins rram[] = {140, 189, 268};
       bins otp_lock = {12};
+      bins sha256 = {15};
       bins handover = {26};
     }
     mode_scenario: cross mode, scenario {
@@ -194,8 +196,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     endcase
   endfunction
 
-  // Argument zero carries the algorithm in bits 23:16 and the size in
-  // bits 15:0. Only SHA-256 and HMAC-SHA256 encode size in bytes.
+  // Hash lengths are measured in bytes. AES sizes count blocks.
   covergroup crypto_completed_cg with function sample(bit cheriot, int unsigned alg,
                                                      int unsigned size);
     option.per_instance = 1;
@@ -288,7 +289,15 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
   protected function void sample_transfers(eg2_scenario_result t);
     case (t.id)
       11, 50: peripheral_completed_cg.sample(t.cheriot, t.id, t.arg[0], t.arg[1], t.arg[1]);
-      45: crypto_completed_cg.sample(t.cheriot, t.arg[0][23:16], t.arg[0][15:0]);
+      cmd_t::Hmac: begin
+        // The firmware selects a known-answer vector by index.
+        case (t.arg[0])
+          0: crypto_completed_cg.sample(t.cheriot, 0, 4);
+          1: crypto_completed_cg.sample(t.cheriot, 0, 56);
+          2: crypto_completed_cg.sample(t.cheriot, 0, 64);
+          default: `uvm_error("SC_VECTOR", "Unknown SHA-256 vector")
+        endcase
+      end
       54: spi_completed_cg.sample(t.cheriot, t.arg[0], t.arg[6], t.arg[7]);
       55: i2c_options_cg.sample(t.cheriot, t.arg[4], t.arg[5][4:0], t.arg[6]);
       default: ;

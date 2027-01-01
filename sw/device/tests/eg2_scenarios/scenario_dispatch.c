@@ -44,6 +44,8 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
       return scenario_otp(command);
     case kScenarioClock:
       return scenario_clock(command);
+    case kScenarioHmac:
+      return scenario_hmac(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

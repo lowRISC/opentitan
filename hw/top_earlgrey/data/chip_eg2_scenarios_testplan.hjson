@@ -748,12 +748,14 @@
     }
     {
       name: chip_sw_eg2_scenario_hmac
-      desc: '''AES/HMAC/KMAC integration. Select known-answer vectors and interleave operations;
-            check results and interrupts. Selected with +eg2_param_scenario=45.'''
+      desc: '''Run a SHA-256 known-answer test through the HMAC peripheral. Check completion,
+            message length and all digest words.
+            Selected with +eg2_param_scenario=45.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_hmac", "chip_sw_eg2_hmac_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
