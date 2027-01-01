@@ -1408,11 +1408,10 @@ task cip_base_vseq::run_same_csr_outstanding_vseq(int num_times);
 
       foreach (csrs[i]) begin
         uvm_reg_data_t exp_data = csrs[i].get_mirrored_value();
-        uvm_reg_data_t rd_data, wr_data, rd_mask, wr_mask;
+        uvm_reg_data_t rd_data, wr_data, rd_mask;
         csr_excl_item  csr_excl = get_excl_item(csrs[i]);
 
         rd_mask = get_mask_excl_fields(csrs[i], CsrExclWriteCheck, csr_test_type);
-        wr_mask = get_mask_excl_fields(csrs[i], CsrExclWrite, csr_test_type);
 
         repeat ($urandom_range(2, 20)) begin
           if (cfg.stop_transaction_generators()) break;
@@ -1430,7 +1429,8 @@ task cip_base_vseq::run_same_csr_outstanding_vseq(int num_times);
             int num_write = csrs[i].get_is_shadowed() ? 2 : 1;
 
             `DV_CHECK_STD_RANDOMIZE_FATAL(wr_data)
-            wr_data &= wr_mask;
+            // Keep write-excluded fields at their mirrored value, as the other CSR tests do.
+            wr_data = get_csr_wdata_with_write_excl(csrs[i], wr_data, csr_test_type, csr_excl);
             repeat (num_write) begin
               tl_access(.addr(csrs[i].get_address()), .write(1), .data(wr_data), .blocking(0),
                         .tl_sequencer_h(p_sequencer.tl_sequencer_hs[ral_name]));
