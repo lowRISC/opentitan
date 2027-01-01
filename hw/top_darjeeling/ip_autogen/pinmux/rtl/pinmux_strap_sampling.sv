@@ -513,7 +513,10 @@ module pinmux_strap_sampling
 
   `ASSERT(RvTapOff0_A, lc_hw_debug_en_i == Off ##2 strap_en_i && pinmux_hw_debug_en_q == Off
       |=> rv_jtag_o == '0)
-  `ASSERT(RvTapOff1_A, pinmux_hw_debug_en[0] == Off |-> rv_jtag_o == '0)
+  // TCK and TRST_N of the RV_DM TAP are gated with the registered enable rv_tap_en_q: they are off
+  // one cycle after the synchronized hw_debug_en is Off. TMS and TDI follow it in the same cycle.
+  `ASSERT(RvTapOff1_A, pinmux_hw_debug_en[0] == Off |=> !rv_jtag_o.tck && !rv_jtag_o.trst_n)
+  `ASSERT(RvTapOff4_A, pinmux_hw_debug_en[0] == Off |-> !rv_jtag_o.tms && !rv_jtag_o.tdi)
   `ASSERT(DftTapOff0_A, lc_dft_en_i == Off |-> ##2 dft_jtag_o == '0)
 
   // These assumptions are only used in FPV. They will cause failures in simulations.
