@@ -12,14 +12,17 @@ class eg2_scenario_command extends uvm_object;
     Handover = 3,
     HandoverIrq = 4,
     Jtag     = 32,
+    Connectivity = 7,
+    BusError = 8,
+    Concurrent = 10,
     Sysrst   = 66
   } scenario_e;
 
   rand scenario_e id;
   rand bit [31:0] arg[8];
 
-  // The JTAG service uses the round count and two data patterns.
-  constraint id_c {id inside {ColdBoot, Handover, HandoverIrq, Jtag, Sysrst};}
+  // The enum limits selection to implemented commands. STOP ends a session.
+  constraint non_stop_c {id != Stop;}
   constraint handover_c {
     if (id inside {Handover, HandoverIrq}) {
       foreach (arg[i]) arg[i] == 0;
@@ -38,6 +41,15 @@ class eg2_scenario_command extends uvm_object;
       arg[0] inside {[0 : 2]};
       arg[1] inside {0, 1};
       foreach (arg[i]) if (i > 1) arg[i] == 0;
+    }
+  }
+
+  constraint connectivity_c {
+    if (id inside {Connectivity, BusError, Concurrent}) {
+      arg[0] inside {0, 1};
+      arg[3] != arg[2];
+      arg[3] != ~arg[2];
+      foreach (arg[i]) if (!(i inside {0, 2, 3})) arg[i] == 0;
     }
   }
 
@@ -63,6 +75,9 @@ class eg2_scenario_command extends uvm_object;
       Handover, HandoverIrq: return 26;
       Jtag:     return 3;
       Sysrst:   return 7;
+      Connectivity: return 8;
+      BusError: return 9;
+      Concurrent: return 11;
       default:  return 0;
     endcase
   endfunction

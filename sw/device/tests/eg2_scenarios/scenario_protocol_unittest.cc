@@ -190,6 +190,20 @@ TEST(ScenarioArguments, HandoverTakesNoArguments) {
   }
 }
 
+TEST(ScenarioArguments, FabricNeedsDistinctPatterns) {
+  for (uint32_t id :
+       {kScenarioConnectivity, kScenarioBusError, kScenarioConcurrent}) {
+    scenario_command_t command = Command(id);
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+    command.arg[3] = UINT32_MAX;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+    command.arg[3] = 3;
+    EXPECT_TRUE(scenario_arguments_valid(&command));
+    command.arg[0] = 2;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

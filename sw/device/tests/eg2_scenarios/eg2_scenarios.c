@@ -115,8 +115,19 @@ void scenario_send_event(const scenario_command_t *command, uint32_t event,
 
 bool scenario_bench_sync(const scenario_command_t *command, uint32_t event,
                          uint32_t first, uint32_t second) {
-  uint32_t words[kScenarioWords];
   scenario_send_event(command, event, first, second);
+  return scenario_read_ack(command, event, first, second);
+}
+
+bool scenario_reply_available(void) {
+  return (eg2_dev_read32(kDtInstanceIdSpiDevice,
+                         SPI_DEVICE_TPM_STATUS_REG_OFFSET) &
+          (1u << SPI_DEVICE_TPM_STATUS_CMDADDR_NOTEMPTY_BIT)) != 0;
+}
+
+bool scenario_read_ack(const scenario_command_t *command, uint32_t event,
+                       uint32_t first, uint32_t second) {
+  uint32_t words[kScenarioWords];
   return receive_command(words) == NULL &&
          scenario_ack_valid(words, command->sequence, event, first, second);
 }

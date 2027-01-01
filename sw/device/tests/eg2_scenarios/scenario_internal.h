@@ -60,4 +60,14 @@ bool scenario_bench_sync(const scenario_command_t *command, uint32_t event,
 /** Scenario 66: check the selected key input at both levels. */
 scenario_result_t scenario_sysrst(const scenario_command_t *command);
 
+/** Poll for a reply while issuing concurrent traffic. */
+bool scenario_reply_available(void);
+
+/** Receive and validate the acknowledgment of an earlier request. */
+bool scenario_read_ack(const scenario_command_t *command, uint32_t event,
+                       uint32_t first, uint32_t second);
+
+/** Check address decoding and CPU and debug system bus traffic. */
+scenario_result_t scenario_fabric(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

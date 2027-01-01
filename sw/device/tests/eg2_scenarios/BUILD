@@ -52,6 +52,7 @@ cc_library(
         srcs = [
             "scenario_boot.c",
             "scenario_debug.c",
+            "scenario_memory_system.c",
             "scenario_sysrst.c",
         ] + extra_srcs,
         exec_env = {
@@ -60,6 +61,7 @@ cc_library(
         platform = platform,
         deps = [
             ":dispatcher",
+            "//hw/top:gpio_c_regs",
             "//hw/top:lc_ctrl_c_regs",
             "//hw/top:otp_ctrl_c_regs",
             "//hw/top:pinmux_c_regs",

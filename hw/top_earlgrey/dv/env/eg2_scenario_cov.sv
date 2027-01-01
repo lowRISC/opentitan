@@ -52,12 +52,16 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     scenario: coverpoint id {
       bins implemented[] = {eg2_scenario_command::ColdBoot, eg2_scenario_command::Jtag,
                             eg2_scenario_command::Sysrst, eg2_scenario_command::Handover,
+                            eg2_scenario_command::Connectivity,
+                            eg2_scenario_command::BusError,
+                            eg2_scenario_command::Concurrent,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
       bins jtag = {3};
       bins cold_boot = {5};
       bins sysrst = {7};
+      bins fabric[] = {8, 9, 11};
       bins handover = {26};
     }
     mode_scenario: cross mode, scenario {

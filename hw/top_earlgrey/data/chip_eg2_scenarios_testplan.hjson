@@ -98,12 +98,14 @@
     }
     {
       name: chip_sw_eg2_scenario_connectivity
-      desc: '''Address-map connectivity. Select blocks and boundary addresses; check access and
-            absence of aliasing. Selected with +eg2_param_scenario=7.'''
+      desc: '''Write complementary patterns at equal offsets in both GPIO blocks.
+            Change one block and check the other for aliasing.
+            Selected with +eg2_param_scenario=7.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_connectivity", "chip_sw_eg2_connectivity_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
@@ -118,12 +120,14 @@
     }
     {
       name: chip_sw_eg2_scenario_bus_error
-      desc: '''Rejected bus accesses. Vary address, size and permissions; check errors, unchanged
-            state and subsequent recovery. Selected with +eg2_param_scenario=8.'''
+      desc: '''Check SBA alignment and size errors. Recover with a legal word read
+            and check that neither GPIO register changed.
+            Selected with +eg2_param_scenario=8.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_bus_error", "chip_sw_eg2_bus_error_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
@@ -150,12 +154,14 @@
     }
     {
       name: chip_sw_eg2_scenario_concurrent
-      desc: '''Concurrent system traffic. Overlap CPU, debug and peripheral activity; check data
-            and forward progress. Selected with +eg2_param_scenario=10.'''
+      desc: '''Check CPU accesses to one GPIO while the debugger reads the other
+            over SBA. Both paths must progress and preserve the selected data.
+            Selected with +eg2_param_scenario=10.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_concurrent", "chip_sw_eg2_concurrent_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"

@@ -39,3 +39,33 @@ protected task debug_registers(eg2_scenario_command command, bit [31:0] address)
   `DV_CHECK_EQ_FATAL(error, SbaErrNone)
   cfg.debugger.set_dmactive(0);
 endtask
+
+// Read the word the CPU just wrote. In the error case, deliberately
+// issue the two malformed requests first. A normal read must still work.
+protected task fabric_access(eg2_scenario_command command);
+  bit [31:0] base = command.arg[0] ? top_earlgrey_pkg::TOP_EARLGREY_GPIO1_BASE_ADDR :
+                                    top_earlgrey_pkg::TOP_EARLGREY_GPIO0_BASE_ADDR;
+  bit [31:0] address = base + gpio_reg_pkg::GPIO_DIRECT_OUT_OFFSET;
+  logic [31:0] words[$];
+  sba_access_err_e error;
+  cfg.debugger.set_dmactive(1);
+  if (command.id == eg2_scenario_command::BusError) begin
+    for (int i = 0; i < 2; i++) begin
+      sba_access_item item = sba_access_item::type_id::create("invalid_read");
+      item.bus_op = BusOpRead;
+      item.addr = i == 0 ? address + 1 : base;
+      item.size = i == 0 ? SbaAccessSize32b : SbaAccessSize64b;
+      item.readonaddr = 1;
+      item.readondata = 0;
+      item.autoincrement = 0;
+      cfg.debugger.sba_access(item);
+      `DV_CHECK_FATAL(!item.timed_out && !item.is_busy_err, "SBA timeout or busy error")
+      `DV_CHECK_EQ_FATAL(item.is_err, (i == 0 ? SbaErrBadAlignment : SbaErrBadSize))
+    end
+  end
+  cfg.debugger.sba_read(address, words, error);
+  `DV_CHECK_EQ_FATAL(error, SbaErrNone)
+  `DV_CHECK_EQ_FATAL(words.size(), 1)
+  `DV_CHECK_EQ_FATAL(words[0], command.arg[3], "SBA sees the CPU write")
+  cfg.debugger.set_dmactive(0);
+endtask

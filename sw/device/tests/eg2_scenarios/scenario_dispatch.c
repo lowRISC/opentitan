@@ -18,6 +18,10 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
       return scenario_jtag(command);
     case kScenarioSysrst:
       return scenario_sysrst(command);
+    case kScenarioBusError:
+    case kScenarioConcurrent:
+    case kScenarioConnectivity:
+      return scenario_fabric(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

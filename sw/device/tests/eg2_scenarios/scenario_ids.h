@@ -13,6 +13,9 @@ enum {
   kScenarioHandoverInterrupt = 4,
   kScenarioJtag = 32,
   kScenarioSysrst = 66,
+  kScenarioConnectivity = 7,
+  kScenarioBusError = 8,
+  kScenarioConcurrent = 10,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_
