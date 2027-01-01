@@ -8,6 +8,9 @@ class eg2_scenario_result extends uvm_object;
   `uvm_object_utils(eg2_scenario_result)
   `uvm_object_new
 
+  // The mask ROM has no SC_DONE protocol. The dedicated sequence
+  // publishes a terminal result only after its UART and status checks.
+  bit terminal_boot;
   int unsigned sequence_id;
   eg2_scenario_command::scenario_e id;
   bit [31:0] arg[8];
@@ -322,6 +325,11 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
   endfunction
 
   virtual function void write(eg2_scenario_result t);
+    if (t.terminal_boot) begin
+      sample_outcomes(t);
+      last_sequence = 0;
+      return;
+    end
     sample_transfers(t);
     if (t.has_observation) begin
       system_validation_cg.sample(t.cheriot, t.id, t.arg[0], t.observation);

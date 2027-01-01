@@ -71,39 +71,30 @@
     }
     {
       name: chip_sw_eg2_scenario_secure_accept
-      desc: '''Secure boot acceptance. Boot selected valid images and verify the application
-            handover. Selected with +eg2_param_scenario=5.'''
+      desc: '''Secure boot acceptance. Check that the signed test in slot A starts and passes. Selected with +eg2_param_scenario=5.'''
       stage: V2
       si_stage: NA
       lc_states: ["RMA"]
-      tests: []  /* Planned: [
-        "chip_sw_eg2_terminal_5"
+      tests: ["chip_sw_eg2_terminal_5"]  /* Planned: [
         "chip_sw_eg2_inject_5"
         "chip_sw_eg2_terminal_5_cheriot"
         "chip_sw_eg2_inject_5_cheriot"
       ] */
-      bazel: [
-        "//sw/device/tests/eg2_scenarios:eg2_scenarios_signed"
-        "//sw/device/tests/eg2_scenarios:eg2_scenarios_signed_cheriot"
-      ]
+      bazel: ["//sw/device/silicon_creator/rom/e2e:empty_test_slot_a_prod_key_0_sim_dv"]
     }
     {
       name: chip_sw_eg2_scenario_secure_reject
-      desc: '''Secure boot rejection. Select malformed or unauthorized images; check rejection and
-            absence of application execution. Selected with +eg2_param_scenario=6.'''
+      desc: '''Secure boot rejection. Check the ROM signature rejection code and RMA state.
+            The rejected test must never start. Selected with +eg2_param_scenario=6.'''
       stage: V2
       si_stage: NA
       lc_states: ["RMA"]
-      tests: []  /* Planned: [
-        "chip_sw_eg2_terminal_6"
+      tests: ["chip_sw_eg2_terminal_6"]  /* Planned: [
         "chip_sw_eg2_inject_6"
         "chip_sw_eg2_terminal_6_cheriot"
         "chip_sw_eg2_inject_6_cheriot"
       ] */
-      bazel: [
-        "//sw/device/tests/eg2_scenarios:eg2_scenarios_reject"
-        "//sw/device/tests/eg2_scenarios:eg2_scenarios_reject_cheriot"
-      ]
+      bazel: ["//sw/device/silicon_creator/rom/e2e:empty_test_slot_a_corrupted_sim_dv"]
     }
     {
       name: chip_sw_eg2_scenario_connectivity

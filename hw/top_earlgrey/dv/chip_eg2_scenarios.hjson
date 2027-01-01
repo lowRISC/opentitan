@@ -74,5 +74,37 @@
       en_run_modes: ["sw_test_mode_test_rom"]
       run_opts: ["+eg2_param_scenario=4"]
     }
+    {
+      name: chip_sw_eg2_terminal_5
+      uvm_test_seq: chip_sw_eg2_boot_outcome_vseq
+      sw_images: [
+        "//sw/device/silicon_creator/rom/e2e:empty_test_slot_a_prod_key_0:1:ot_flash_binary"
+        "//sw/device/silicon_creator/rom/e2e/sigverify_always:otp_img_sigverify_always_rma:4"
+      ]
+      en_run_modes: ["sw_test_mode_mask_rom"]
+      run_opts: [
+        "+eg2_param_scenario=5"
+        "+sw_test_timeout_ns=100_000_000"
+        "+use_otp_image=OtpTypeCustom"
+      ]
+      reseed: 1
+      run_timeout_mins: 240
+    }
+    {
+      name: chip_sw_eg2_terminal_6
+      uvm_test_seq: chip_sw_eg2_boot_outcome_vseq
+      sw_images: [
+        "//sw/device/silicon_creator/rom/e2e:empty_test_slot_a_corrupted:1:ot_flash_binary:signed:prod_key_0"
+        "//sw/device/silicon_creator/rom/e2e/sigverify_always:otp_img_sigverify_always_rma:4"
+      ]
+      en_run_modes: ["sw_test_mode_mask_rom"]
+      run_opts: [
+        "+eg2_param_scenario=6"
+        "+sw_test_timeout_ns=100_000_000"
+        "+use_otp_image=OtpTypeCustom"
+      ]
+      reseed: 1
+      run_timeout_mins: 240
+    }
   ]
 }
