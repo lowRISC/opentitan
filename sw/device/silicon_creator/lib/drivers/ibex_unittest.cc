@@ -69,6 +69,61 @@ TEST_F(AddressTranslationTest, Slot1Sucess) {
   ibex_addr_remap_set(1, matching_addr, remap_addr, size);
 }
 
+// Slot 0 as `ibex_addr_remap_set(0, 0x9000000, 0x2000000, 0x8000)` sets it.
+class AddressTranslationVerifyTest : public IbexTest {
+ protected:
+  void ExpectIbusRead(uint32_t matching = 0x9003fff,
+                      uint32_t remap = 0x2000000) {
+    EXPECT_SEC_READ32(base_ + RV_CORE_IBEX_IBUS_ADDR_MATCHING_0_REG_OFFSET,
+                      matching);
+    EXPECT_SEC_READ32(base_ + RV_CORE_IBEX_IBUS_REMAP_ADDR_0_REG_OFFSET, remap);
+  }
+  void ExpectDbusRead(uint32_t remap = 0x2000000) {
+    EXPECT_SEC_READ32(base_ + RV_CORE_IBEX_DBUS_ADDR_MATCHING_0_REG_OFFSET,
+                      0x9003fff);
+    EXPECT_SEC_READ32(base_ + RV_CORE_IBEX_DBUS_REMAP_ADDR_0_REG_OFFSET, remap);
+  }
+};
+
+TEST_F(AddressTranslationVerifyTest, WholeWindow) {
+  ExpectIbusRead();
+  ExpectDbusRead();
+  EXPECT_TRUE(ibex_addr_remap_verify(0, 0x9000000, 0x2000000, 0x8000));
+}
+
+TEST_F(AddressTranslationVerifyTest, UpperHalf) {
+  ExpectIbusRead();
+  ExpectDbusRead();
+  EXPECT_TRUE(ibex_addr_remap_verify(0, 0x9004000, 0x2004000, 0x4000));
+}
+
+TEST_F(AddressTranslationVerifyTest, TooLarge) {
+  ExpectIbusRead();
+  EXPECT_FALSE(ibex_addr_remap_verify(0, 0x9000000, 0x2000000, 0x10000));
+}
+
+// The hardware ignores the remap register bits inside the window.
+TEST_F(AddressTranslationVerifyTest, RemapLowBitsIgnored) {
+  ExpectIbusRead(0x9003fff, 0x2000100);
+  ExpectDbusRead(0x2000100);
+  EXPECT_TRUE(ibex_addr_remap_verify(0, 0x9000000, 0x2000000, 0x8000));
+}
+
+TEST_F(AddressTranslationVerifyTest, RemapLowBitsNotApplied) {
+  ExpectIbusRead(0x9003fff, 0x2000100);
+  EXPECT_FALSE(ibex_addr_remap_verify(0, 0x9000000, 0x2000100, 0x8000));
+}
+
+TEST_F(AddressTranslationVerifyTest, AllOnesMatching) {
+  ExpectIbusRead(0xffffffff);
+  EXPECT_FALSE(ibex_addr_remap_verify(0, 0x9000000, 0x2000000, 0x8000));
+}
+
+TEST_F(AddressTranslationVerifyTest, WholeAddressSpaceMatching) {
+  ExpectIbusRead(0x7fffffff, 0);
+  EXPECT_FALSE(ibex_addr_remap_verify(0, 0x9000000, 0x9000000, 0x8000));
+}
+
 class NmiEnableTest : public IbexTest {};
 
 TEST_F(NmiEnableTest, AllNmis) {

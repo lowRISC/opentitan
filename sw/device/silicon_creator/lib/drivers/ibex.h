@@ -149,7 +149,9 @@ bool ibex_addr_remap_is_enabled(size_t slot);
  * configuration.
  *
  * Both IBUS and DBUS address translations are checked but this function does
- * not check if the slot is enabled.
+ * not check if the slot is enabled. It returns false for a zero matching
+ * register (the reset value) and for a window covering the whole address
+ * space.
  *
  * @param slot Index of the address translation slot to check.
  * @param matching_addr Start address for the region to match for incoming
