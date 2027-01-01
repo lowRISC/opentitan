@@ -243,6 +243,15 @@
     //   build_opts: ["-cm_constfile {top_dv_path}/cov/constfile.txt"]
     //   is_sim_mode: 1
     // }
+    // Power-aware simulation (Xcelium only): the main domain is switched off in deep sleep.
+    // -lps_stime: the power switch control is X until the always-on reset has set it.
+    {
+      name: en_upf
+      build_opts: ["-lps_1801 {top_dv_path}/upf/tb.upf",
+                   "-lps_enable_assertion_ctrl",
+                   "-lps_stime 1us",
+                   "+define+UPF_SIM"]
+    }
     {
       name: cover_reg_top
     }

@@ -27,6 +27,14 @@ module tb;
   `include "dv_macros.svh"
   `include "chip_hier_macros.svh"  // TODO: Deprecate this.
 
+`ifdef UPF_SIM
+  // Power-aware simulation starts with every supply off (dv/upf/tb.upf).
+  initial begin
+    void'(UPF::supply_on("VDD_TB", 1.0));
+    void'(UPF::supply_on("VSS_TB", 0.0));
+  end
+`endif
+
   // interfaces
 `ifdef ANALOGSIM
   ast_pkg::awire_t cc1;
