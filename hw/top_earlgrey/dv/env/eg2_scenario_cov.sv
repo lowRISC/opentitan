@@ -53,13 +53,85 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     mode_scenario: cross mode, scenario;
   endgroup
 
+  typedef eg2_scenario_command cmd_t;
+
+  // Provisioning is fixed for the session. Custom OTP images do not tell
+  // us their life-cycle state, so they cannot earn this coverage.
+  covergroup scenario_lc_cg with function sample(bit cheriot, otp_type_e image, int unsigned id);
+    option.per_instance = 1;
+    mode: coverpoint cheriot;
+    life_cycle: coverpoint image {
+      bins test_unlocked = {OtpTypeLcStTestUnlocked0, OtpTypeLcStTestUnlocked1,
+                            OtpTypeLcStTestUnlocked2};
+      bins dev = {OtpTypeLcStDev};
+      bins rma = {OtpTypeLcStRma};
+    }
+    scenario: coverpoint id {
+      bins implemented[] = {cmd_t::ColdBoot, cmd_t::Jtag, cmd_t::Sysrst};
+    }
+    by_image: cross mode, life_cycle, scenario;
+  endgroup
+
+  covergroup scenario_arguments_cg with function sample(bit cheriot, int unsigned id,
+                                                       int unsigned arg0, bit level);
+    option.per_instance = 1;
+    mode: coverpoint cheriot;
+    rounds: coverpoint arg0 iff (id == cmd_t::Jtag) {
+      bins first = {1};
+      bins interior = {[2:7]};
+      bins last = {8};
+    }
+    key: coverpoint arg0 iff (id == cmd_t::Sysrst) {
+      bins keys[] = {[0:2]};
+    }
+    initial_level: coverpoint level iff (id == cmd_t::Sysrst);
+    debug_rounds: cross mode, rounds;
+    key_transitions: cross mode, key, initial_level;
+  endgroup
+
+  covergroup scenario_order_cg with function sample(bit cheriot, int unsigned prior,
+                                                   int unsigned current);
+    option.per_instance = 1;
+    mode: coverpoint cheriot;
+    previous_scenario: coverpoint prior {
+      bins choices[] = {cmd_t::ColdBoot, cmd_t::Jtag, cmd_t::Sysrst};
+    }
+    next_scenario: coverpoint current {
+      bins choices[] = {cmd_t::ColdBoot, cmd_t::Jtag, cmd_t::Sysrst};
+    }
+    pairs: cross mode, previous_scenario, next_scenario;
+  endgroup
+
+  // Keep the values, never a handle to an object owned by the producer.
+  int unsigned last_sequence;
+  cmd_t::scenario_e last_id;
+  otp_type_e last_image;
+  bit last_mode;
+
+  function bit adjacent(eg2_scenario_result t);
+    return t.sequence_id > 1 && last_sequence == t.sequence_id - 1 &&
+           last_mode == t.cheriot && last_image == t.otp_image;
+  endfunction
+
   function new(string name, uvm_component parent);
     super.new(name, parent);
+    scenario_lc_cg = new();
+    scenario_arguments_cg = new();
+    scenario_order_cg = new();
     completed_cg = new();
     completed_cg.set_inst_name({get_full_name(), ".completed"});
   endfunction
 
   virtual function void write(eg2_scenario_result t);
     completed_cg.sample(t.cheriot, t.id, t.checks);
+    scenario_lc_cg.sample(t.cheriot, t.otp_image, t.id);
+    scenario_arguments_cg.sample(t.cheriot, t.id, t.arg[0], t.arg[1][0]);
+    // Sequence 1 starts a fresh history after READY. Rejected results and
+    // missing sequence numbers must not create artificial pairs.
+    if (adjacent(t)) scenario_order_cg.sample(t.cheriot, last_id, t.id);
+    last_sequence = t.sequence_id;
+    last_id = t.id;
+    last_mode = t.cheriot;
+    last_image = t.otp_image;
   endfunction
 endclass

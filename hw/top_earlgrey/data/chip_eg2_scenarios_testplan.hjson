@@ -1036,6 +1036,20 @@
         "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
       ]
     }
+    {
+      name: chip_sw_eg2_scenario_debug_mixed
+      desc: '''Draw two to four commands per boot from cold boot checks, debug module
+            registers and system reset key inputs. Check every reply before the next draw.
+            Measure adjacent completions in each image.'''
+      stage: V2
+      si_stage: NA
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_debug_mixed", "chip_sw_eg2_debug_mixed_cheriot"]
+      bazel: [
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios"
+        "//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"
+      ]
+    }
   ]
   covergroups: [
     {

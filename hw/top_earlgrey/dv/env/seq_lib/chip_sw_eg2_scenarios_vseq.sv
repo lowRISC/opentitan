@@ -26,15 +26,23 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
 
   typedef eg2_scenario_command cmd_t;
   cmd_t::scenario_e selected = cmd_t::ColdBoot;
+  bit mixed;
 
   virtual task pre_start();
     int unsigned id;
+    int unsigned mix;
+    if ($value$plusargs("eg2_mixed=%d", mix)) begin
+      `DV_CHECK_FATAL(mix <= 1, "eg2_mixed must be 0 or 1")
+      mixed = mix;
+    end
+    // A directed replay takes priority over a random draw.
     if ($value$plusargs("eg2_param_scenario=%d", id)) begin
+      mixed = 0;
       if (!$cast(selected, id) || selected == cmd_t::Stop) begin
         `uvm_fatal(`gfn, $sformatf("Unsupported scenario %0d", id))
       end
     end
-    if (selected == cmd_t::Jtag) begin
+    if (mixed || selected == cmd_t::Jtag) begin
       `DV_CHECK_FATAL(cfg.jtag_dmi_ral != null, "JTAG requires +use_jtag_dmi=1")
       cfg.chip_vif.tap_straps_if.drive(JtagTapRvDm);
     end
@@ -54,9 +62,17 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       read_dv_console();
     join_none
     wait_for_ready(ready_budget, cheriot);
+    // A mixed boot needs at least one pair. Draw the next scenario only
+    // after the previous reply, with the same TAP and OTP image throughout.
+    if (mixed && num_commands < 2) num_commands = 2;
     for (int unsigned i = 1; i <= num_commands; i++) begin
       eg2_scenario_command command = eg2_scenario_command::type_id::create("command");
-      `DV_CHECK_RANDOMIZE_WITH_FATAL(command, id == local::selected;)
+      if (mixed) begin
+        `DV_CHECK_RANDOMIZE_WITH_FATAL(command,
+          id inside {cmd_t::ColdBoot, cmd_t::Jtag, cmd_t::Sysrst};)
+      end else begin
+        `DV_CHECK_RANDOMIZE_WITH_FATAL(command, id == local::selected;)
+      end
       send_command(i, command);
       check_reply(i, command, cheriot);
     end
