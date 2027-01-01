@@ -750,49 +750,49 @@ class spi_host_scoreboard extends cip_base_scoreboard #(
         default:; // Do nothing
         "intr_state": begin
            spi_intr_state_reg.spi_event  = bit'(get_field_val(ral.intr_state.spi_event,
-                                                              item.a_data));
-           spi_intr_state_reg.error      = bit'(get_field_val(ral.intr_state.error, item.a_data));
+                                                              item.d_data));
+           spi_intr_state_reg.error      = bit'(get_field_val(ral.intr_state.error, item.d_data));
            if (cfg.en_cov) begin
              bit [TL_DW-1:0]          intr_en  = `gmv(ral.intr_enable);
              bit [NumSpiHostIntr-1:0] intr_exp = `gmv(ral.intr_state);
              foreach (intr_exp[i]) begin
-               cov.intr_cg.sample(i, intr_en[i], item.d_data);
+               cov.intr_cg.sample(i, intr_en[i], item.d_data[i]);
                cov.intr_pins_cg.sample(i, cfg.intr_vif.pins[i]);
              end
            end
          end
         "error_status": begin
           spi_error_status_reg.accessinval   = bit'(get_field_val(ral.error_status.accessinval,
-                                                                  item.a_data));
+                                                                  item.d_data));
           spi_error_status_reg.csidinval     = bit'(get_field_val(ral.error_status.csidinval,
-                                                                  item.a_data));
+                                                                  item.d_data));
           spi_error_status_reg.cmdinval      = bit'(get_field_val(ral.error_status.cmdinval,
-                                                                  item.a_data));
+                                                                  item.d_data));
           spi_error_status_reg.underflow     = bit'(get_field_val(ral.error_status.underflow,
-                                                                  item.a_data));
+                                                                  item.d_data));
           spi_error_status_reg.overflow      = bit'(get_field_val(ral.error_status.overflow,
-                                                                  item.a_data));
+                                                                  item.d_data));
           spi_error_status_reg.cmdbusy       = bit'(get_field_val(ral.error_status.cmdbusy,
-                                                                  item.a_data));
+                                                                  item.d_data));
           if (cfg.en_cov) begin
             cov.error_status_cg.sample(spi_error_status_reg, spi_error_enable_reg);
           end
         end
         "status": begin
-          spi_status_reg.ready       =  get_field_val(ral.status.ready, item.a_data);
-          spi_status_reg.active      =  get_field_val(ral.status.active, item.a_data);
-          spi_status_reg.txfull      =  get_field_val(ral.status.txfull, item.a_data);
-          spi_status_reg.txempty     =  get_field_val(ral.status.txempty, item.a_data);
-          spi_status_reg.txstall     =  get_field_val(ral.status.txstall, item.a_data);
-          spi_status_reg.tx_wm       =  get_field_val(ral.status.txwm, item.a_data);
-          spi_status_reg.rxfull      =  get_field_val(ral.status.rxfull, item.a_data);
-          spi_status_reg.rxempty     =  get_field_val(ral.status.rxempty, item.a_data);
-          spi_status_reg.rxstall     =  get_field_val(ral.status.rxstall, item.a_data);
-          spi_status_reg.byteorder   =  get_field_val(ral.status.byteorder, item.a_data);
-          spi_status_reg.rx_wm       =  get_field_val(ral.status.rxwm, item.a_data);
-          spi_status_reg.cmd_qd      =  get_field_val(ral.status.cmdqd, item.a_data);
-          spi_status_reg.rx_qd       =  get_field_val(ral.status.rxqd, item.a_data);
-          spi_status_reg.tx_qd       =  get_field_val(ral.status.txqd, item.a_data);
+          spi_status_reg.ready       =  get_field_val(ral.status.ready, item.d_data);
+          spi_status_reg.active      =  get_field_val(ral.status.active, item.d_data);
+          spi_status_reg.txfull      =  get_field_val(ral.status.txfull, item.d_data);
+          spi_status_reg.txempty     =  get_field_val(ral.status.txempty, item.d_data);
+          spi_status_reg.txstall     =  get_field_val(ral.status.txstall, item.d_data);
+          spi_status_reg.tx_wm       =  get_field_val(ral.status.txwm, item.d_data);
+          spi_status_reg.rxfull      =  get_field_val(ral.status.rxfull, item.d_data);
+          spi_status_reg.rxempty     =  get_field_val(ral.status.rxempty, item.d_data);
+          spi_status_reg.rxstall     =  get_field_val(ral.status.rxstall, item.d_data);
+          spi_status_reg.byteorder   =  get_field_val(ral.status.byteorder, item.d_data);
+          spi_status_reg.rx_wm       =  get_field_val(ral.status.rxwm, item.d_data);
+          spi_status_reg.cmd_qd      =  get_field_val(ral.status.cmdqd, item.d_data);
+          spi_status_reg.rx_qd       =  get_field_val(ral.status.rxqd, item.d_data);
+          spi_status_reg.tx_qd       =  get_field_val(ral.status.txqd, item.d_data);
           if (cfg.en_cov) begin
             cov.status_cg.sample(spi_status_reg);
           end
