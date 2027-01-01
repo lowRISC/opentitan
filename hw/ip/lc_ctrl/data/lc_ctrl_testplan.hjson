@@ -205,10 +205,15 @@
             - After a successful volatile unlock, trigger a second lc_transition without reset,
               with volatile_raw_unlock cleared or, at random, still at 1.
 
-            **Checks if the feature is enabled in HW**:
-            - If the current state is RawState, and transition state is TestUnlocked0, and if the
-              input token is correct, expect the transition to be successful.
-            - Check status and volatile_raw_unlock output.
+            **Checks if volatile unlock is enabled in HW (SecVolatileRawUnlockEn = 1)**:
+            - Check that the volatile_raw_unlock CSR reads 1.
+            - If the current state is RawState, the transition state is TestUnlocked0 and the input
+              token is correct, check that the unlock succeeds: STATUS reports
+              TRANSITION_SUCCESSFUL, and strap_en_override_o is enabled and stays enabled until
+              reset.
+            - If the current state is RawState and the token or the transition state is wrong, check
+              that the unlock fails: STATUS reports TOKEN_ERROR or TRANSITION_ERROR, and
+              strap_en_override_o stays at 0.
             - If the raw unlock transition is successful and volatile_raw_unlock is cleared, check
               the second lc_transition can be performed without any error: STATUS reports
               TRANSITION_SUCCESSFUL and no error bit, and LC_STATE reaches POST_TRANSITION.
@@ -216,10 +221,11 @@
               outside RAW: check that STATUS reports TRANSITION_ERROR and not
               TRANSITION_SUCCESSFUL.
 
-            **Checks if the feature is disabled in HW**:
+            **Checks if volatile unlock is disabled in HW (SecVolatileRawUnlockEn = 0)**:
             - Check that the volatile_raw_unlock CSR stays at 0
             - Check that the transition command fails with a token error
               (a real unlock transition expects the unhashed token instead of the hashed one).
+            - Check that strap_en_override_o stays at 0.
             '''
       stage: V2
       tests: ["lc_ctrl_volatile_unlock_smoke"]
