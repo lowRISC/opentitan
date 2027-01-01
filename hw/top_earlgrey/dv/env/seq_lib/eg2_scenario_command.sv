@@ -9,19 +9,28 @@ class eg2_scenario_command extends uvm_object;
   typedef enum bit [31:0] {
     Stop     = 0,
     ColdBoot = 1,
-    Jtag     = 32
+    Jtag     = 32,
+    Sysrst   = 66
   } scenario_e;
 
   rand scenario_e id;
   rand bit [31:0] arg[8];
 
   // The JTAG service uses the round count and two data patterns.
-  constraint id_c {id inside {ColdBoot, Jtag};}
+  constraint id_c {id inside {ColdBoot, Jtag, Sysrst};}
   constraint jtag_c {
     if (id == Jtag) {
       arg[0] inside {[1 : 8]};
       arg[1] != arg[6];
       foreach (arg[i]) if (!(i inside {0, 1, 6})) arg[i] == 0;
+    }
+  }
+
+  constraint sysrst_c {
+    if (id == Sysrst) {
+      arg[0] inside {[0 : 2]};
+      arg[1] inside {0, 1};
+      foreach (arg[i]) if (i > 1) arg[i] == 0;
     }
   }
 
@@ -33,6 +42,7 @@ class eg2_scenario_command extends uvm_object;
     case (id)
       ColdBoot: return 5;
       Jtag:     return 3;
+      Sysrst:   return 7;
       default:  return 0;
     endcase
   endfunction

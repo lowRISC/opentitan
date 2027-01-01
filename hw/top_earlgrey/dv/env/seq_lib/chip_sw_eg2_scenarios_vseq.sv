@@ -21,6 +21,9 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
 
   `include "eg2_scenario_debug.svh"
 
+  `include "eg2_scenario_sysrst.svh"
+  `include "eg2_scenario_rram.svh"
+
   typedef eg2_scenario_command cmd_t;
   cmd_t::scenario_e selected = cmd_t::ColdBoot;
 
@@ -68,7 +71,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     `uvm_info(`gfn, $sformatf("Command %0d: scenario %0d, arguments %p", sequence_id, command.id,
                               command.arg), UVM_LOW)
     // The reply may come before the transfer task returns.
-    expected_tag = command.id == cmd_t::Jtag ? "SC_EVENT" : "SC_DONE";
+    expected_tag = command.id inside {cmd_t::Jtag, cmd_t::Sysrst} ? "SC_EVENT" : "SC_DONE";
     tpm_send(words);
   endtask
 
@@ -81,6 +84,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       wait_for_event(sequence_id, command.id, 5, deadline, fields);
       `DV_CHECK_EQ_FATAL(fields[4], command.arg[0], "JTAG round count")
       debug_registers(command, fields[3]);
+    end else if (command.id == cmd_t::Sysrst) begin
+      sysrst_keys(sequence_id, command, deadline);
     end
     forever begin
       if ($time >= deadline) begin

@@ -64,6 +64,11 @@ uint32_t scenario_crc32(const uint32_t *words, size_t count);
 bool scenario_decode(const uint32_t words[kScenarioWords],
                      uint32_t expected_sequence, scenario_command_t *command);
 
+/** Check the frame, sequence, acknowledgment ID, event and all payload words.
+ */
+bool scenario_ack_valid(const uint32_t words[kScenarioWords], uint32_t sequence,
+                        uint32_t event, uint32_t first, uint32_t second);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

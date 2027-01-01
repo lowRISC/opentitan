@@ -174,7 +174,22 @@ class chip_sw_eg2_scenarios_base_vseq extends chip_sw_base_vseq;
     line = console_lines.pop_front();
   endtask
 
-  // SC_EVENT sequence id event address count. The caller checks the payload
+  // An acknowledgment echoes all three event fields. The frame carries
+  // the current sequence number and a distinct ID reserved for replies.
+  protected task acknowledge_event(bit [31:0] fields[$], string next_tag);
+    bit [31:0] words[13];
+    eg2_scenario_command ack = eg2_scenario_command::type_id::create("ack");
+    ack.arg[0] = fields[2];
+    ack.arg[1] = fields[3];
+    ack.arg[2] = fields[4];
+    ack.pack(fields[0], words);
+    words[3] = 'ha11;
+    words[12] = eg2_scenario_command::crc32(words);
+    expected_tag = next_tag;
+    tpm_send(words);
+  endtask
+
+  // SC_EVENT sequence id event first second. The caller checks the payload
   // before performing the transfer that releases the firmware.
   protected task wait_for_event(int unsigned sequence_id, scenario_id, event_id,
                                 time deadline,

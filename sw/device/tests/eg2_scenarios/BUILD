@@ -52,6 +52,7 @@ cc_library(
         srcs = [
             "scenario_boot.c",
             "scenario_debug.c",
+            "scenario_sysrst.c",
         ],
         exec_env = {
             "//hw/top_earlgrey:sim_dv": None,
@@ -59,9 +60,12 @@ cc_library(
         platform = platform,
         deps = [
             ":dispatcher",
+            "//hw/top:pinmux_c_regs",
             "//hw/top:rstmgr_c_regs",
             "//hw/top:rv_core_ibex_c_regs",
             "//hw/top:sram_ctrl_c_regs",
+            "//hw/top:sysrst_ctrl_c_regs",
+            "//hw/top:top_lib",
             "//sw/device/lib/base:multibits",
             "//sw/device/lib/testing/eg2:dev",
             "//sw/device/silicon_creator/lib/drivers:retention_sram",

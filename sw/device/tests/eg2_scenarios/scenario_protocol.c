@@ -38,6 +38,21 @@ uint32_t scenario_hash(uint32_t hash, uint32_t word) {
   return (hash ^ word) * kScenarioHashPrime;
 }
 
+bool scenario_ack_valid(const uint32_t words[kScenarioWords], uint32_t sequence,
+                        uint32_t event, uint32_t first, uint32_t second) {
+  scenario_command_t ack;
+  if (!scenario_decode(words, sequence, &ack) || ack.id != 0xa11 ||
+      ack.arg[0] != event || ack.arg[1] != first || ack.arg[2] != second) {
+    return false;
+  }
+  for (size_t i = 3; i < kScenarioArguments; ++i) {
+    if (ack.arg[i] != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // STOP: no arguments.
 static bool stop_arguments_valid(const uint32_t *a) {
   for (size_t i = 0; i < kScenarioArguments; ++i) {
@@ -60,6 +75,13 @@ bool scenario_arguments_valid(const scenario_command_t *command) {
       return a[0] >= 1 && a[0] <= 8 && a[1] != a[6] && a[2] == 0 && a[3] == 0 &&
              a[4] == 0 && a[5] == 0 && a[7] == 0;
     }
+    case kScenarioSysrst:
+      for (size_t i = 2; i < kScenarioArguments; ++i) {
+        if (command->arg[i] != 0) {
+          return false;
+        }
+      }
+      return command->arg[0] < 3 && command->arg[1] <= 1;
     default:
       return false;
   }

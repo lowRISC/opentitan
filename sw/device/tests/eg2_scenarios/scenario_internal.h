@@ -50,4 +50,11 @@ void scenario_send_event(const scenario_command_t *command, uint32_t event,
 /** Scenario 32: exercise the debug module while the hart runs. */
 scenario_result_t scenario_jtag(const scenario_command_t *command);
 
+/** Request a bench operation and check its matching TPM acknowledgment. */
+bool scenario_bench_sync(const scenario_command_t *command, uint32_t event,
+                         uint32_t first, uint32_t second);
+
+/** Scenario 66: check the selected key input at both levels. */
+scenario_result_t scenario_sysrst(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

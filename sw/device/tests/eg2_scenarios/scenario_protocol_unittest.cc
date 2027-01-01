@@ -150,6 +150,34 @@ TEST(ScenarioArguments, JtagRoundsAndPatterns) {
   }
 }
 
+TEST(ScenarioArguments, KeyAndLevel) {
+  scenario_command_t command = Command(kScenarioSysrst);
+  for (uint32_t key = 0; key <= 3; ++key) {
+    for (uint32_t level = 0; level <= 2; ++level) {
+      command.arg[0] = key;
+      command.arg[1] = level;
+      EXPECT_EQ(scenario_arguments_valid(&command), key < 3 && level < 2);
+    }
+  }
+  command = Command(kScenarioSysrst);
+  command.arg[7] = 1;
+  EXPECT_FALSE(scenario_arguments_valid(&command));
+}
+
+TEST(ScenarioDecode, EventAcknowledgment) {
+  Frame ack = {kScenarioMagic, kScenarioVersion, 7, 0xa11, 12, 1, 2};
+  ack.back() = scenario_crc32(ack.data(), ack.size() - 1);
+  EXPECT_TRUE(scenario_ack_valid(ack.data(), 7, 12, 1, 2));
+  for (size_t i = 0; i < ack.size(); ++i) {
+    Frame bad = ack;
+    bad[i] ^= 1;
+    if (i != ack.size() - 1) {
+      bad.back() = scenario_crc32(bad.data(), bad.size() - 1);
+    }
+    EXPECT_FALSE(scenario_ack_valid(bad.data(), 7, 12, 1, 2)) << i;
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

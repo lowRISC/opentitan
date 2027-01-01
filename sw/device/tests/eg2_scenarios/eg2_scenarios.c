@@ -113,6 +113,14 @@ void scenario_send_event(const scenario_command_t *command, uint32_t event,
   put_line("SC_EVENT", fields, sizeof(fields) / sizeof(fields[0]));
 }
 
+bool scenario_bench_sync(const scenario_command_t *command, uint32_t event,
+                         uint32_t first, uint32_t second) {
+  uint32_t words[kScenarioWords];
+  scenario_send_event(command, event, first, second);
+  return receive_command(words) == NULL &&
+         scenario_ack_valid(words, command->sequence, event, first, second);
+}
+
 // SC_DONE sequence id status checks digest failed_check injected_check.
 static void reply(uint32_t sequence, uint32_t id, scenario_result_t result) {
   const uint32_t fields[] = {
