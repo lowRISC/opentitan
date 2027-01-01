@@ -15,8 +15,9 @@
 static const dt_sram_ctrl_t kSramCtrlDt = kDtSramCtrlRet;
 
 retention_sram_t *retention_sram_get(void) {
-  return (retention_sram_t *)dt_sram_ctrl_memory_base(kSramCtrlDt,
-                                                      kDtSramCtrlMemoryRam);
+  // Pure-capability callers need the tag and bounds of the retention window.
+  return (retention_sram_t *)OT_MMIO_ADDR_TO_PTR(
+      dt_sram_ctrl_memory_base(kSramCtrlDt, kDtSramCtrlMemoryRam));
 }
 
 void retention_sram_clear(void) {
