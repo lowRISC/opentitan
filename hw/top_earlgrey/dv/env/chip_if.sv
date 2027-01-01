@@ -612,6 +612,21 @@ interface chip_if;
     __enable_i2c[inst_num] = enable;
   endfunction
 
+  // Board connection between two I2C instances, default off: bit i joins instance i's SCL and SDA
+  // pads (AssignedI2cSclIos, AssignedI2cSdaIos) to the other set instance's (switches in tb.sv).
+  // Both endpoints are chip peripherals; the bench contributes only wires and weak pull-ups.
+  bit [NUM_I2CS-1:0] __enable_i2c_loopback = '0;
+  for (genvar i = 0; i < NUM_I2CS; i++) begin : gen_i2c_loopback_pu
+    assign (weak0, weak1) mios[AssignedI2cSclIos[i]] = __enable_i2c_loopback[i] ? 1'b1 : 1'bz;
+    assign (weak0, weak1) mios[AssignedI2cSdaIos[i]] = __enable_i2c_loopback[i] ? 1'b1 : 1'bz;
+  end
+  function automatic void enable_i2c_loopback(bit [NUM_I2CS-1:0] instances);
+    `DV_CHECK_FATAL(instances == '0 || ($countones(instances) == 2 &&
+                    (__enable_i2c & instances) == '0), "I2C loopback pads are already in use",
+                    MsgId)
+    __enable_i2c_loopback = instances;
+  endfunction
+
   // Functional (muxed) interface: external clock source.
   //
   // The reset port is passive only.

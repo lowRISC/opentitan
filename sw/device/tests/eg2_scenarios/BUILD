@@ -50,6 +50,7 @@ cc_library(
     opentitan_test(
         name = "eg2_scenarios" + suffix,
         srcs = [
+            "scenario_adc.c",
             "scenario_boot.c",
             "scenario_capability.c",
             "scenario_clock.c",
@@ -57,6 +58,7 @@ cc_library(
             "scenario_data_control.c",
             "scenario_debug.c",
             "scenario_gpio.c",
+            "scenario_i2c.c",
             "scenario_interrupt.c",
             "scenario_load_word.S",
             "scenario_memory.c",
@@ -73,11 +75,13 @@ cc_library(
         platform = platform,
         deps = [
             ":dispatcher",
+            "//hw/top:adc_ctrl_c_regs",
             "//hw/top:alert_handler_c_regs",
             "//hw/top:cheriot_mem_sys_c_regs",
             "//hw/top:clkmgr_c_regs",
             "//hw/top:gpio_c_regs",
             "//hw/top:hmac_c_regs",
+            "//hw/top:i2c_c_regs",
             "//hw/top:kmac_c_regs",
             "//hw/top:lc_ctrl_c_regs",
             "//hw/top:otp_ctrl_c_regs",
@@ -93,6 +97,8 @@ cc_library(
             "//hw/top:uart_c_regs",
             "//sw/device/lib/arch:device",
             "//sw/device/lib/base:multibits",
+            "//sw/device/lib/dif:adc_ctrl",
+            "//sw/device/lib/dif:i2c",
             "//sw/device/lib/testing/eg2:dev",
             "//sw/device/lib/testing/eg2:status",
             "//sw/device/silicon_creator/lib/drivers:retention_sram",

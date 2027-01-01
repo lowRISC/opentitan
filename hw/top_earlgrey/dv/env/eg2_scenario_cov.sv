@@ -72,6 +72,8 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                             eg2_scenario_command::Hmac,
                             eg2_scenario_command::Gpio,
                             eg2_scenario_command::Uart,
+                            eg2_scenario_command::I2c,
+                            eg2_scenario_command::Adc,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
@@ -86,6 +88,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
       bins rram[] = {140, 189, 268};
       bins otp_lock = {12};
       bins sha256 = {15};
+      bins i2c = {51};
       bins handover = {26};
     }
     mode_scenario: cross mode, scenario {

@@ -284,6 +284,24 @@ module tb;
     .gpio_pull_sel(gpiodpi_pull_sel_d2p)
   );
 
+  // The I2C loopback's joins (chip_if enable_i2c_loopback): SCL and SDA of each pair of instances,
+  // I2C0 on IOA8/IOA7, I2C1 on IOB11/IOB12, I2C2 on IOB9/IOB10.
+  wire [2:0] i2c_join = {&dut.chip_if.__enable_i2c_loopback[2:1],
+                         dut.chip_if.__enable_i2c_loopback[0] & dut.chip_if.__enable_i2c_loopback[2],
+                         &dut.chip_if.__enable_i2c_loopback[1:0]};
+  tranif1 i2c_scl_join_01(dut.chip_if.mios[top_earlgrey_pkg::MioPadIoa8],
+                          dut.chip_if.mios[top_earlgrey_pkg::MioPadIob11], i2c_join[0]);
+  tranif1 i2c_sda_join_01(dut.chip_if.mios[top_earlgrey_pkg::MioPadIoa7],
+                          dut.chip_if.mios[top_earlgrey_pkg::MioPadIob12], i2c_join[0]);
+  tranif1 i2c_scl_join_02(dut.chip_if.mios[top_earlgrey_pkg::MioPadIoa8],
+                          dut.chip_if.mios[top_earlgrey_pkg::MioPadIob9], i2c_join[1]);
+  tranif1 i2c_sda_join_02(dut.chip_if.mios[top_earlgrey_pkg::MioPadIoa7],
+                          dut.chip_if.mios[top_earlgrey_pkg::MioPadIob10], i2c_join[1]);
+  tranif1 i2c_scl_join_12(dut.chip_if.mios[top_earlgrey_pkg::MioPadIob11],
+                          dut.chip_if.mios[top_earlgrey_pkg::MioPadIob9], i2c_join[2]);
+  tranif1 i2c_sda_join_12(dut.chip_if.mios[top_earlgrey_pkg::MioPadIob12],
+                          dut.chip_if.mios[top_earlgrey_pkg::MioPadIob10], i2c_join[2]);
+
   // Assign pad values from gpiodpi outputs if active.
   // TODO: revise the pad assignments: these are literally from verilator.
   assign {dut.IOB12, dut.IOB11, dut.IOB10, dut.IOB9, dut.IOB8, dut.IOB7, dut.IOB6} =

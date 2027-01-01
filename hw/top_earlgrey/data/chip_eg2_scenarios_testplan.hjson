@@ -928,12 +928,14 @@
     }
     {
       name: chip_sw_eg2_scenario_i2c
-      desc: '''I2C. Select instances and transaction sequences; check data, acknowledgement and
-            recovery. Selected with +eg2_param_scenario=55.'''
+      desc: '''Join two I2C instances at the pads. Check a four-byte write, a different
+            read payload, START and STOP symbols and both completion interrupts.
+            Selected with +eg2_param_scenario=55.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_i2c", "chip_sw_eg2_i2c_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_serial_loopback"
@@ -973,12 +975,14 @@
     }
     {
       name: chip_sw_eg2_scenario_adc
-      desc: '''ADC integration. Vary driven channels and filter settings; check documented
-            interrupt and wake-up behaviour. Selected with +eg2_param_scenario=58.'''
+      desc: '''Drive both ADC channels outside a filter window, then at its centre or an edge.
+            Check the match interrupt and the captured samples.
+            Selected with +eg2_param_scenario=58.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_adc", "chip_sw_eg2_adc_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_inject_58"
         "chip_sw_eg2_system_mixed_cheriot"

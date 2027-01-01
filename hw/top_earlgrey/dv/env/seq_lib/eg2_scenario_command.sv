@@ -33,6 +33,8 @@ class eg2_scenario_command extends uvm_object;
     DataControl = 61,
     Gpio = 50,
     Uart = 51,
+    I2c = 55,
+    Adc = 58,
     Sysrst   = 66
   } scenario_e;
 
@@ -203,6 +205,27 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint i2c_c {
+    if (id == I2c) {
+      arg[0] inside {[0:5]};
+      arg[1] == 4;
+      arg[2] inside {[8:119]};
+      arg[4] inside {[0:2]};
+      foreach (arg[i]) if (i > 4) arg[i] == 0;
+    }
+  }
+
+  constraint adc_c {
+    if (id == Adc) {
+      arg[0] inside {[0:7]};
+      arg[1] inside {[32:991]};
+      arg[2] inside {[1:31]};
+      arg[3] inside {[2:4]};
+      arg[4] inside {[0:2]};
+      foreach (arg[i]) if (i > 4) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -254,6 +277,8 @@ class eg2_scenario_command extends uvm_object;
       DataControl: return 5;
       Gpio: return 7;
       Uart: return 22;
+      I2c: return 51;
+      Adc: return 27;
       default:  return 0;
     endcase
   endfunction

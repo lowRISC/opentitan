@@ -107,4 +107,10 @@ scenario_result_t scenario_gpio(const scenario_command_t *command);
 /** Run a non-console UART in system loopback. */
 scenario_result_t scenario_uart(const scenario_command_t *command);
 
+/** Check both ends of a pad-to-pad I2C transfer. */
+scenario_result_t scenario_i2c(const scenario_command_t *command);
+
+/** Check ADC filter events and captured samples. */
+scenario_result_t scenario_adc(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

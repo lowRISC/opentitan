@@ -34,6 +34,8 @@ enum {
   kScenarioDataControl = 61,
   kScenarioGpio = 50,
   kScenarioUart = 51,
+  kScenarioI2c = 55,
+  kScenarioAdc = 58,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_

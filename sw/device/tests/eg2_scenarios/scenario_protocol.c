@@ -173,6 +173,17 @@ bool scenario_arguments_valid(const scenario_command_t *command) {
       return a[0] >= 1 && a[0] <= 3 && a[1] <= 255 && a[2] < 2 && a[3] == 0 &&
              a[4] == 0 && a[5] == 0 && a[6] == 0 && a[7] == 0;
     }
+    case kScenarioI2c: {
+      const uint32_t *a = command->arg;
+      return a[0] < 6 && a[1] == 4 && a[2] >= 8 && a[2] < 120 && a[4] <= 2 &&
+             a[5] == 0 && a[6] == 0 && a[7] == 0;
+    }
+    case kScenarioAdc: {
+      const uint32_t *a = command->arg;
+      return a[0] < 8 && a[1] >= 32 && a[1] <= 991 && a[2] >= 1 && a[2] <= 31 &&
+             a[3] >= 2 && a[3] <= 4 && a[4] <= 2 && a[5] == 0 && a[6] == 0 &&
+             a[7] == 0;
+    }
     default:
       return false;
   }

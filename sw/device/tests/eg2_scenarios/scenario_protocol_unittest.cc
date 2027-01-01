@@ -384,6 +384,28 @@ TEST(ScenarioArguments, SerialBounds) {
   EXPECT_FALSE(scenario_arguments_valid(&uart));
 }
 
+TEST(ScenarioArguments, I2cAddressAndPair) {
+  scenario_command_t c = Command(kScenarioI2c);
+  c.arg[1] = 4;
+  for (uint32_t address : {7u, 8u, 119u, 120u}) {
+    c.arg[2] = address;
+    EXPECT_EQ(scenario_arguments_valid(&c), address >= 8 && address < 120);
+  }
+  c.arg[2] = 42;
+  c.arg[0] = 6;
+  EXPECT_FALSE(scenario_arguments_valid(&c));
+}
+
+TEST(ScenarioArguments, AdcWindowBounds) {
+  scenario_command_t c = Command(kScenarioAdc);
+  c.arg[2] = 31;
+  c.arg[3] = 2;
+  for (uint32_t sample : {31u, 32u, 991u, 992u}) {
+    c.arg[1] = sample;
+    EXPECT_EQ(scenario_arguments_valid(&c), sample >= 32 && sample <= 991);
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

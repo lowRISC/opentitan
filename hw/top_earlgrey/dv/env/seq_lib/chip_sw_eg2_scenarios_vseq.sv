@@ -121,7 +121,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     // The reply may come before the transfer task returns.
     expected_tag = command.id inside {cmd_t::Jtag, cmd_t::DebugRun, cmd_t::Sysrst, cmd_t::BusError,
                                       cmd_t::DataControl, cmd_t::Concurrent,
-                                      cmd_t::Gpio, cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
+                                      cmd_t::I2c, cmd_t::Adc, cmd_t::Gpio,
+                                      cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
     tpm_send(words);
   endtask
 
@@ -144,6 +145,31 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       `DV_CHECK_EQ_FATAL(fields[4], command.arg[3], "CPU data")
       fabric_access(command);
       acknowledge_event(fields, "SC_DONE");
+    end else if (command.id == cmd_t::I2c) begin
+      // The two directions of each pair use the same physical wires.
+      bit [2:0] pair = command.arg[0] < 2 ? 3'b110 : command.arg[0] < 4 ? 3'b101 : 3'b011;
+      for (int step = 0; step < 2; step++) begin
+        wait_for_event(sequence_id, command.id, 6, deadline, fields);
+        `DV_CHECK_EQ_FATAL(fields[3], command.arg[0], "I2C pair")
+        `DV_CHECK_EQ_FATAL(fields[4], 1 - step, "I2C connection")
+        cfg.chip_vif.enable_i2c_loopback(step == 0 ? pair : '0);
+        acknowledge_event(fields, step == 0 ? "SC_EVENT" : "SC_DONE");
+      end
+    end else if (command.id == cmd_t::Adc) begin
+      int unsigned sample = command.arg[1];
+      if (command.arg[4] == 1) sample -= command.arg[2];
+      if (command.arg[4] == 2) sample += command.arg[2];
+      for (int step = 0; step < 3; step++) begin
+        wait_for_event(sequence_id, command.id, 9, deadline, fields);
+        `DV_CHECK_EQ_FATAL(fields[3], step, "ADC phase")
+        `DV_CHECK_EQ_FATAL(fields[4], step == 1 ? command.arg[1] : 0, "ADC centre")
+        case (step)
+          0: cfg.chip_vif.force_adc_d_o(0);
+          1: cfg.chip_vif.force_adc_d_o(sample);
+          2: cfg.chip_vif.release_adc_d_o();
+        endcase
+        acknowledge_event(fields, step == 2 ? "SC_DONE" : "SC_EVENT");
+      end
     end else if (command.id == cmd_t::Gpio) begin
       for (int i = 0; i < 2; i++) begin
         bit expected = command.arg[1][0] ^ command.arg[2][0] ^ i[0];

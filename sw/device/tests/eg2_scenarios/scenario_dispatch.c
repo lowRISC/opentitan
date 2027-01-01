@@ -52,6 +52,10 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
       return scenario_gpio(command);
     case kScenarioUart:
       return scenario_uart(command);
+    case kScenarioI2c:
+      return scenario_i2c(command);
+    case kScenarioAdc:
+      return scenario_adc(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }
