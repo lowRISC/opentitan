@@ -64,6 +64,10 @@ static rom_error_t imm_section_start(void) {
   nvm_ctrl_cert_info_page_owner_restrict(kNvmInfoPageAttestationKeySeeds);
   nvm_ctrl_info_cfg_lock(kNvmInfoPageAttestationKeySeeds);
 
+  // Make the info pages available that the ROM does not use.
+  // The certificate pages are read below.
+  nvm_ctrl_info_layout_init();
+
   // Without a locked SECRET2 partition the hardware does not release the
   // creator root key, which results in a fatal error if the keymgr dpe
   // invokes any derivation operation. Thus leave the keymgr_dpe in reset and

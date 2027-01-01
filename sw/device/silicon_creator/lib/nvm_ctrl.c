@@ -279,6 +279,10 @@ void nvm_ctrl_init(void) {
   SEC_MMIO_WRITE_INCREMENT(2 * kRramCtrlSecMmioDataRegionProtect);
 }
 
+void nvm_ctrl_info_layout_init(void) { rram_ctrl_emul_info_layout_init(); }
+
+void nvm_ctrl_info_reserved_lock(void) { rram_ctrl_emul_info_reserved_lock(); }
+
 void nvm_ctrl_disable(void) { rram_ctrl_disable(); }
 
 rom_error_t nvm_ctrl_data_read(uint32_t addr, uint32_t word_count, void *data) {
@@ -605,6 +609,14 @@ void nvm_ctrl_creator_info_pages_lockdown(void) {
 #else  // !USE_RRAM
 
 void nvm_ctrl_init(void) { flash_ctrl_init(); }
+
+void nvm_ctrl_info_layout_init(void) {
+  // All flash info pages are physical pages.
+}
+
+void nvm_ctrl_info_reserved_lock(void) {
+  // All flash info pages are physical pages.
+}
 
 void nvm_ctrl_disable(void) { flash_ctrl_disable(); }
 

@@ -351,8 +351,12 @@ enum {
   // 1 write from `rram_ctrl_data_default_cfg_set` (via `rram_ctrl_init`) plus
   // 1 from the `rram_ctrl_data_default_perms_set` call in `nvm_ctrl_init`.
   kNvmCtrlSecMmioInit = 2,
+  kNvmCtrlSecMmioInfoLayoutInit = kRramCtrlSecMmioEmulInfoLayoutInit,
+  kNvmCtrlSecMmioInfoReservedLock = kRramCtrlSecMmioEmulInfoReservedLock,
 #else
   kNvmCtrlSecMmioInit = 3,
+  kNvmCtrlSecMmioInfoLayoutInit = 0,
+  kNvmCtrlSecMmioInfoReservedLock = 0,
 #endif
   // 2 writes: MP_REGION_${region} and MP_REGION_CFG_${region}.
   kNvmCtrlSecMmioDataRegionProtect = 2,
@@ -370,6 +374,35 @@ enum {
  * `SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInit)` when sec_mmio is used.
  */
 void nvm_ctrl_init(void);
+
+/**
+ * Makes all info pages available.
+ *
+ * On RRAM, `nvm_ctrl_init()` only makes the real info pages and the boot data
+ * pages available.
+ * Any code that runs directly after the ROM must call this function before it
+ * accesses other info pages.
+ * Calling it again has no effect.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInfoLayoutInit)` when sec_mmio is
+ * used.
+ */
+void nvm_ctrl_info_layout_init(void);
+
+/**
+ * Locks the unused remainder of the emulated info pages on RRAM.
+ *
+ * This is separate from `nvm_ctrl_info_layout_init()`, because the immutable
+ * ROM_EXT must not call it.
+ * A ROM_EXT update can then still split the remainder into more pages.
+ * The mutable ROM_EXT must call it before it starts the owner code.
+ *
+ * The caller is responsible for calling
+ * `SEC_MMIO_WRITE_INCREMENT(kNvmCtrlSecMmioInfoReservedLock)` when sec_mmio is
+ * used.
+ */
+void nvm_ctrl_info_reserved_lock(void);
 
 /**
  * Permanently disables the NVM controller.
