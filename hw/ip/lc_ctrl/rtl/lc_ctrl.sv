@@ -900,11 +900,18 @@ module lc_ctrl
       u_lc_ctrl_fsm.fsm_state_q inside {ResetSt, EscalateSt, PostTransSt, InvalidSt, ScrapSt} ||
       u_lc_ctrl_fsm.esc_scrap_state0_i ||
       u_lc_ctrl_fsm.esc_scrap_state1_i)
- `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(CtrlKmacIfFsmCheck_A,
-      u_lc_ctrl_kmac_if.u_state_regs, alert_tx_o[1],
+  // This error takes a few cycles to cross from clk_kmac_i. If there is an escalation before it
+  // arrives, the main FSM doesn't send the alert.
+  `ASSERT_PRIM_FSM_ERROR_TRIGGER_ERR(CtrlKmacIfFsmCheck_A,
+      u_lc_ctrl_kmac_if.u_state_regs,
+      alert_tx_o[1].alert_p ||
       u_lc_ctrl_fsm.fsm_state_q inside {EscalateSt} ||
       u_lc_ctrl_fsm.esc_scrap_state0_i ||
-      u_lc_ctrl_fsm.esc_scrap_state1_i)
+      u_lc_ctrl_fsm.esc_scrap_state1_i,
+      0, `_SEC_CM_ALERT_MAX_CYC)
+  `ASSUME_FPV(CtrlKmacIfFsmCheck_ATriggerAfterAlertInit_S,
+              $stable(rst_ni) == 0 |->
+              u_lc_ctrl_kmac_if.u_state_regs.unused_err_o == 0 [*10])
 
   // Alert assertions for reg_we onehot check
   `ASSERT_PRIM_REG_WE_ONEHOT_ERROR_TRIGGER_ALERT(RegsWeOnehotCheck_A, u_reg_regs, alert_tx_o[2])
