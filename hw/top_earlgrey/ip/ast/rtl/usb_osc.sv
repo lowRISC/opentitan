@@ -102,15 +102,16 @@ assign UsbClkPeriod = (usb_osc_cal_i && init_start) ? CalUsbClkPeriod :
                                                       UncUsbClkPeriod;
 assign CLK_PERIOD = (UsbClkPeriod + drift)/1000;
 
-// Free running oscillator
+logic en_osc;
+
+// Oscillator, stopped while the clock gate is closed, so that a disabled clock costs no events
 reg clk_osc;
 initial clk_osc = 1'b1;
 
 always begin
+  if ( !clk_osc && !en_osc ) wait ( en_osc );
   #(CLK_PERIOD/2) clk_osc = ~clk_osc;
 end
-
-logic en_osc;
 
 // HDL Clock Gate
 logic en_clk, clk;

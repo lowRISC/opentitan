@@ -50,15 +50,16 @@ initial UncIoClkPeriod = $itor( $urandom_range(40000, 16667) );  // 40000-16667p
 assign IoClkPeriod = (io_osc_cal_i && init_start) ? CalIoClkPeriod : UncIoClkPeriod;
 assign CLK_PERIOD = IoClkPeriod/1000;
 
-// Free running oscillator
+logic en_osc;
+
+// Oscillator, stopped while the clock gate is closed, so that a disabled clock costs no events
 reg clk_osc;
 initial clk_osc = 1'b1;
 
 always begin
-   #(CLK_PERIOD/2) clk_osc = ~clk_osc;
+  if ( !clk_osc && !en_osc ) wait ( en_osc );
+  #(CLK_PERIOD/2) clk_osc = ~clk_osc;
 end
-
-logic en_osc;
 
 // HDL Clock Gate
 logic en_clk, clk;
