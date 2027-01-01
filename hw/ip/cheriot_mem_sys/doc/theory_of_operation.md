@@ -378,3 +378,187 @@ the cost of two extra cycles per meta SRAM access. They are not implemented yet.
 A capability store to the NVM takes longer than one to the SRAM: W1's tag write is only issued once
 W1's NVM read has returned, instead of in parallel with the data write, so W1 is answered one NVM
 read latency later.
+
+## Block Interfaces
+
+The blocks exchange memory transactions over TL-UL. A transfer takes place when valid and ready
+are both high. The sweep request has a separate valid/ready handshake. Tags, bit selects and
+core write addresses travel on sideband signals. See [Reset](#reset) for the reset domains.
+
+### TRVK Filter
+
+The TRVK filter (`cheriot_trvk_tlul`) sits only on the revocation engine's read path.
+It assumes that a tagged capability arrives as two consecutive, uninterrupted 32-bit read responses
+of a single in-order requester. The 64-bit-aligned word comes first, then the word above.
+
+- A request completes its input handshake once both the downstream port and the alignment FIFO
+  have accepted their parts. They can do so in different cycles. The FIFO records address bit 2
+  and is `NumOutstanding` entries deep, set here to two. The FIFO has no bypass. The responder
+  must allow the alignment entry to become valid before returning the corresponding response
+  (`AlignValidOnRsp_A`).
+- The response of the aligned word is passed through. If it is tagged and has no `d_error`, its
+  data is kept as the capability's address.
+- The response of the upper word starts a bitmap lookup if the kept address is valid, the upper
+  word is tagged, the capability is not a sealing capability, and its base lies inside the bitmap.
+  The upper word's response is then held on the downstream port until the bitmap response arrives,
+  and both are accepted together. The upper word is returned with its tag cleared if the bitmap
+  marks its base revoked.
+- At most one bitmap lookup is in flight. Its response may arrive in the same cycle as its request,
+  and the filter must never see a bitmap response without a request
+  (`RevbmRspOnlyWhenOutstanding_A`). The lookup request is derived from the held downstream
+  response, so it stays stable only while the downstream port holds its response
+  (`RevbmReqStable_A`).
+- A bitmap response with `d_error`, bad response or data integrity, or that is not a full-word
+  `AccessAckData` counts as revoked and is reported as an error.
+- A downstream response with `d_error` carries no capability. It is neither kept nor looked up, and
+  it is returned untagged.
+- The heap base must be 64-bit aligned (`HeapBaseAligned_A`).
+
+### Tag Filter Interfaces
+
+The tag filter (`cheriot_tag_filter`) has a device port towards the requester, a host port towards
+memory and a meta port towards the RMW filter.
+It matches responses by position and assumes that the host and meta ports each respond in order.
+
+- The input handshake completes when the last selected branch accepts its part. Every request
+  enters the metadata FIFO. The host port takes requests that need an external response, and the
+  meta port takes requests that need a lookup. Each selected branch accepts its part just once.
+- The metadata FIFO holds `NumOutstanding` entries (two in each instance). The fork can issue one
+  further lookup while this FIFO is full.
+- The filter presents a response once it has the registered metadata entry, any required host
+  response, and the meta response for a lookup or verified capability store. The join is
+  combinational. The transfer waits for the requester to be ready.
+- The meta response buffer has three entries and supports pass-through. It stores only the tag
+  and `d_error`. It must have space whenever a response arrives (`MetaRspAlwaysAccepted_A`).
+- The tag write of a verified capability store to the NVM takes the meta port ahead of any new
+  lookup.
+- The tag on the device port is only meaningful on read responses. It is zero on every write
+  response.
+
+### WTRC Interfaces
+
+The WTRC (`cheriot_wtrc`) sits on the core tag filter's host port. The tag filter
+indicates which requests are capability stores to NVM and when it accepts each request.
+The WTRC sends verified tag writes through the tag filter's meta port.
+
+- The requester stores a capability as W0 followed by W1 of the same capability. It must wait
+  until the cycle W1 is answered before presenting the next request.
+- It assumes the tag filter takes at most `NumOutstanding` requests before it answers the first
+  (`ExpFifoNeverFull_A`), that the NVM answers in request order, and that every NVM response has a
+  request in flight (`ExpFifoValidOnRsp_A`). Only writes are marked as capability stores
+  (`CapStoreIsWrite_A`).
+- Every access that is not a capability store passes through unchanged and adds no cycle, in both
+  directions.
+- The WTRC issues a `Get` for each capability-store word. It presents an `AccessAck` for W0 and
+  for a failed W1 in the cycle the NVM responds. It regenerates response and data integrity.
+  An NVM read error or a mismatch in the data or its integrity bits fails verification.
+- If both words match, the WTRC offers a tag write on the meta port. It accepts the W1 read
+  response when the meta port accepts this write. In the next cycle it asserts `tag_wr_o` and
+  holds off further NVM responses. The tag filter joins the acknowledgement, with the saved W1
+  size and source, with the tag write's response.
+- `err_o` feeds `fatal_fault`. It reports command or write-data integrity errors on capability
+  stores, partial capability stores, bad NVM response integrity on those reads and sequence
+  violations. A data mismatch alone produces a bus error.
+  `NoReqBeforeTagWr_A` forbids presenting another request in `CapW1` unless W1 completes in that
+  cycle. In `CapTagWr` the WTRC checks the sequence on accepted requests.
+- The sequence state and the expect FIFO are cleared by `rst_ni`.
+
+### RMW Filter Interfaces
+
+The RMW filter (`cheriot_rmw_filter`) has a host port towards the socket that merges the two tag
+filters' meta ports, with the tag to be written and its bit select as sideband, and a device port
+towards the meta SRAM.
+
+- It handles one operation at a time. A request is taken only in `Passthrough`
+  (`NoRequestDuringRmw_A`), and while no read is unanswered or in the cycle a read is answered
+  (`SingleOutstandingRead_A`). It assumes the meta SRAM answers each request.
+- When the read slot is available in `Passthrough`, the filter forwards a read combinationally
+  and recomputes command integrity. Once the read is outstanding, the response passes through
+  combinationally. The returned tag is the selected bit of the response word, or zero on `d_error`.
+- A write becomes a `Get` of the meta word. If that read has `d_error` or the tag is already
+  correct, the write is answered in the cycle the read returns, with the read's error status.
+  Otherwise the word is written back from the next cycle with a `PutFullData` that carries the
+  request's `a_source`, and the write's response is forwarded.
+- On each accepted meta SRAM response, `d_error`, a response integrity error or a data integrity
+  error raises `fatal_fault` and fails any sweep in progress.
+- Its state is cleared by `rst_ni`. An operation in flight at reset is dropped.
+
+### Access Checker Interfaces
+
+Each access checker (`cheriot_access_check`) has a host port towards its requester and a device
+port towards the meta SRAM socket.
+
+- The checker forwards an allowed access combinationally when the destination is available.
+  It passes the response back without buffering. The downstream device must return responses
+  in order if the requester requires that ordering.
+- A refused access is answered by the checker's own error responder with `d_error`, one cycle after
+  it is taken at the earliest. The error responder takes one refused access at a time.
+- Allowed and refused accesses cannot be in flight together. The checker waits for the previous
+  destination to drain before switching. Its counter is sized for 256 outstanding transactions
+  with eight source bits. The four-way socket reserves two bits, leaving at most 64 distinct
+  forwarded source IDs per input. Individual requesters can have lower limits.
+- The check, including `cheriot_ena_i`, is combinational on the presented request. A change of
+  `cheriot_ena_i` does not affect accesses already forwarded.
+- The error responder is cleared by `rst_ni`.
+
+### Socket Interfaces
+
+Three M:1 sockets merge requesters. In `cheriot_mem_sys_core`, a `cheriot_socket_m1` merges the meta
+ports of the core's and the revocation engine's tag filters onto the RMW filter, and a
+`tlul_socket_m1` merges the four checked streams onto `meta_sram_tl`. Inside `cheriot_tbre`, a
+second `cheriot_socket_m1` merges the TRVK filter's reads and the engine's tag clears in front of
+the engine's tag filter. A `cheriot_socket_m1` carries the tag and bit select with each request and
+the tag with each response.
+
+- All three are built without FIFOs, so they add no cycle in either direction.
+- Requests are arbitrated round-robin, one per cycle. Each request leaves with the requester's
+  index in the low bits of `a_source`, and its response is returned to that requester by those bits.
+  A requester must therefore leave the top bits of its `a_source` zero.
+- The revocation engine is requester 1 of the core's `cheriot_socket_m1`, which the tag clear squash
+  relies on to recognise the engine's tag clear at the RMW filter.
+- `rst_ni` clears the round-robin arbitration mask. The arbiter retains its selection while
+  the destination stalls.
+
+### Revocation Engine Interfaces
+
+The revocation engine (`cheriot_tbre`) takes a sweep from `cheriot_mem_sys_core` with a valid/ready
+handshake, reads memory over `tbre_tl_h` through its own TRVK filter and tag filter, looks up the
+revocation bitmap through its own access checker, and clears tags with writes to its tag filter,
+which turns them into tag writes on its meta port.
+
+- The subsystem latches the start address and word count and holds them stable until the engine
+  accepts the sweep (`TbreReqStable_A`). The count must be nonzero (`TbreReqNonZero_A`).
+  The engine can offer its first read as soon as the sweep is presented. It accepts the sweep
+  once both the final read and its address FIFO entry have been accepted. The subsystem reports
+  busy while the sweep request is pending or the mover is busy.
+- The mover issues up to one full-word read per cycle. With `MaxInflight` (two) words in flight
+  it stops issuing reads. A word remains in flight until the mover retires it without a clear
+  or receives the clear acknowledgement. Read and clear source counters advance independently
+  across sweeps. The internal socket distinguishes the two streams.
+- It always accepts read responses, into a buffer that holds one for every word in flight, and
+  always accepts the answers to its clears. A read response is registered before it is used, so a
+  clear can first appear one cycle after the upper word response.
+- The mover can offer a clear when the lower word was tagged, the upper word returned untagged,
+  neither word had a read error, and the capability has not been marked stale. The clear is a
+  `PutFullData` to the upper word with the tag sideband clear. Its data never reaches memory.
+  Once presented, the clear stays stable. A subsequent conflicting core write detected before
+  the clear reaches the RMW filter can turn the clear into a metadata read.
+- The engine checks up to three core write addresses per cycle (`NumSnoop`). These are the write
+  currently presented and up to two previously accepted writes awaiting responses. Comparisons
+  use the capability address.
+- A well-formed read response with valid integrity and `d_error` fails the sweep and leaves
+  that capability's tag untouched. A bad opcode, size or integrity on either response stream,
+  a clear response with `d_error`, or a bitmap lookup error fails the sweep and raises
+  `fatal_fault`.
+- `rst_ni` clears the mover state and both source counters.
+
+### Reset
+
+- `rst_ni` clears transaction state and discards pending responses. The subsystem assumes that
+  its hosts and devices reset with it so that no response arrives for an earlier request.
+  Reset does not undo writes already accepted by memory.
+- `rst_shadowed_ni` resets the shadow storage of `TBRE_BASE_ADDR_SHADOWED` and
+  `TBRE_NUM_CAPS_SHADOWED`. The committed values use `rst_ni`. Register access waits for the
+  register block to observe release of both resets.
+- In normal lockstep operation, the second copy leaves reset `LockstepOffset` cycles after the main
+  copy, as described in [Lockstep](#lockstep).
