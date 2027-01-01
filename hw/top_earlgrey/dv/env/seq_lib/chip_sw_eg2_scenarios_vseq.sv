@@ -121,7 +121,7 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
     // The reply may come before the transfer task returns.
     expected_tag = command.id inside {cmd_t::Jtag, cmd_t::DebugRun, cmd_t::Sysrst, cmd_t::BusError,
                                       cmd_t::DataControl, cmd_t::Concurrent,
-                                      cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
+                                      cmd_t::Gpio, cmd_t::RramRepair} ? "SC_EVENT" : "SC_DONE";
     tpm_send(words);
   endtask
 
@@ -144,6 +144,20 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       `DV_CHECK_EQ_FATAL(fields[4], command.arg[3], "CPU data")
       fabric_access(command);
       acknowledge_event(fields, "SC_DONE");
+    end else if (command.id == cmd_t::Gpio) begin
+      for (int i = 0; i < 2; i++) begin
+        bit expected = command.arg[1][0] ^ command.arg[2][0] ^ i[0];
+        wait_for_event(sequence_id, command.id, 16, deadline, fields);
+        `DV_CHECK_EQ_FATAL(fields[3], command.arg[0], "IOR pad index")
+        `DV_CHECK_EQ_FATAL(fields[4], expected, "requested level")
+        // IOR10 through IOR12 are mapped to GPIO interface bits 28..30.
+        for (int pad = 0; pad < 3; pad++) begin
+          logic level = pad == command.arg[0] ? expected : 1'bz;
+          `DV_CHECK_FATAL(cfg.chip_vif.gpios_if.pins[28 + pad] === level,
+                          $sformatf("Unexpected level on IOR%0d", 10 + pad))
+        end
+        acknowledge_event(fields, i == 0 ? "SC_EVENT" : "SC_DONE");
+      end
     end else if (command.id == cmd_t::DataControl) begin
       wait_for_event(sequence_id, command.id, 17, deadline, fields);
       `DV_CHECK_EQ_FATAL(fields[4], command.arg[1], "SRAM pattern")

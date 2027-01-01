@@ -371,6 +371,19 @@ TEST(ScenarioControl, RejectWrongMissingOrMultipleFailures) {
   }
 }
 
+TEST(ScenarioArguments, SerialBounds) {
+  scenario_command_t gpio = Command(kScenarioGpio);
+  scenario_command_t uart = Command(kScenarioUart);
+  for (uint32_t index : {0u, 1u, 2u, 3u, 4u, UINT32_MAX}) {
+    gpio.arg[0] = uart.arg[0] = index;
+    EXPECT_EQ(scenario_arguments_valid(&gpio), index < 3);
+    EXPECT_EQ(scenario_arguments_valid(&uart), index >= 1 && index <= 3);
+  }
+  uart.arg[0] = 1;
+  uart.arg[1] = 256;
+  EXPECT_FALSE(scenario_arguments_valid(&uart));
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

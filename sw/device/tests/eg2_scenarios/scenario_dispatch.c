@@ -48,6 +48,10 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
       return scenario_hmac(command);
     case kScenarioDataControl:
       return scenario_data_control(command);
+    case kScenarioGpio:
+      return scenario_gpio(command);
+    case kScenarioUart:
+      return scenario_uart(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

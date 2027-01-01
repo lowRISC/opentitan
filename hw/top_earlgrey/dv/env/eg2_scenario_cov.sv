@@ -70,6 +70,8 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                             eg2_scenario_command::DebugRun,
                             eg2_scenario_command::Clock,
                             eg2_scenario_command::Hmac,
+                            eg2_scenario_command::Gpio,
+                            eg2_scenario_command::Uart,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
@@ -284,11 +286,13 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     checked_transfer: cross mode, size, clock_period, gap;
   endgroup
 
-  // The interrupt and GPIO handlers share the instance field. Only
-  // interpret argument one as a priority for an interrupt command.
   protected function void sample_transfers(eg2_scenario_result t);
     case (t.id)
-      11, 50: peripheral_completed_cg.sample(t.cheriot, t.id, t.arg[0], t.arg[1], t.arg[1]);
+      cmd_t::Interrupt: peripheral_completed_cg.sample(t.cheriot, t.id, t.arg[0], t.arg[1], 0);
+      // The selected pad uses GPIO1 bit 25, 26 or 27. The starting
+      // level and inversion do not change the set of pins driven.
+      cmd_t::Gpio: peripheral_completed_cg.sample(t.cheriot, t.id, 1, 0,
+                                                 32'b1 << (25 + t.arg[0]));
       cmd_t::Hmac: begin
         // The firmware selects a known-answer vector by index.
         case (t.arg[0])

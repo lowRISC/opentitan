@@ -56,6 +56,7 @@ cc_library(
             "scenario_crypto.c",
             "scenario_data_control.c",
             "scenario_debug.c",
+            "scenario_gpio.c",
             "scenario_interrupt.c",
             "scenario_load_word.S",
             "scenario_memory.c",
@@ -64,6 +65,7 @@ cc_library(
             "scenario_revoke.c",
             "scenario_rram.c",
             "scenario_sysrst.c",
+            "scenario_uart.c",
         ] + extra_srcs,
         exec_env = {
             "//hw/top_earlgrey:sim_dv": None,
@@ -89,6 +91,7 @@ cc_library(
             "//hw/top:sysrst_ctrl_c_regs",
             "//hw/top:top_lib",
             "//hw/top:uart_c_regs",
+            "//sw/device/lib/arch:device",
             "//sw/device/lib/base:multibits",
             "//sw/device/lib/testing/eg2:dev",
             "//sw/device/lib/testing/eg2:status",

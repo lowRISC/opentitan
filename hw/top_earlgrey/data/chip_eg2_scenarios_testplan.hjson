@@ -833,12 +833,14 @@
     }
     {
       name: chip_sw_eg2_scenario_gpio
-      desc: '''GPIO and pinmux. Vary routes, direction, data and locks; check observed pins and
-            interrupts. Selected with +eg2_param_scenario=50.'''
+      desc: '''Route GPIO1 to IOR10, IOR11 or IOR12. Observe both output levels at the pad
+            with and without inversion.
+            Selected with +eg2_param_scenario=50.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_gpio", "chip_sw_eg2_gpio_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
@@ -853,12 +855,13 @@
     }
     {
       name: chip_sw_eg2_scenario_uart
-      desc: '''UART. Select instances, rates, lengths and error conditions; compare transmitted and
-            received data. Selected with +eg2_param_scenario=51.'''
+      desc: '''Check eight bytes in system loopback on a non-console UART, with optional parity.
+            Selected with +eg2_param_scenario=51.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_uart", "chip_sw_eg2_uart_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_serial_mixed"
         "chip_sw_eg2_serial_mixed_cheriot"
         "chip_sw_eg2_serial_loopback"

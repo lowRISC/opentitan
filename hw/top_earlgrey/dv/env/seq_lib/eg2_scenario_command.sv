@@ -31,6 +31,8 @@ class eg2_scenario_command extends uvm_object;
     Clock = 41,
     Hmac = 45,
     DataControl = 61,
+    Gpio = 50,
+    Uart = 51,
     Sysrst   = 66
   } scenario_e;
 
@@ -183,6 +185,24 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint gpio_c {
+    if (id == Gpio) {
+      arg[0] inside {[0:2]};
+      arg[1] inside {0, 1};
+      arg[2] inside {0, 1};
+      foreach (arg[i]) if (i > 2) arg[i] == 0;
+    }
+  }
+
+  constraint uart_c {
+    if (id == Uart) {
+      arg[0] inside {[1:3]};
+      arg[1] inside {[0:255]};
+      arg[2] inside {0, 1};
+      foreach (arg[i]) if (i > 2) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -232,6 +252,8 @@ class eg2_scenario_command extends uvm_object;
       Clock: return 8;
       Hmac: return 15;
       DataControl: return 5;
+      Gpio: return 7;
+      Uart: return 22;
       default:  return 0;
     endcase
   endfunction

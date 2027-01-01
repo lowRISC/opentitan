@@ -101,4 +101,10 @@ scenario_result_t scenario_hmac(const scenario_command_t *command);
 /** Identify one intentionally corrupted SRAM comparison. */
 scenario_result_t scenario_data_control(const scenario_command_t *command);
 
+/** Toggle a GPIO1 pad and synchronize each observation. */
+scenario_result_t scenario_gpio(const scenario_command_t *command);
+
+/** Run a non-console UART in system loopback. */
+scenario_result_t scenario_uart(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_
