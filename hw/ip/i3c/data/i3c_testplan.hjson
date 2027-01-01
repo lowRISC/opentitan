@@ -1659,7 +1659,7 @@
               - Restore the clocks.
               - Power the primary partition down with the detector active, its inputs
                 isolated to the wake-up values of the integration notes
-                (`rstdet_enable_i`, `rstdet_i.activate` and `rstdet_i.deep_sleep` set,
+                (`rstdet_enable_i`, `rstdet_i.activate` and `rstdet_i.wake_up` set,
                 the other request bits clear), then power it up and reset it.
               - Enable and disable the detector with the AON clock at its slowest ratio to
                 the IP clock.

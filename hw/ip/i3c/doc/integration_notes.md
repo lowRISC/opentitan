@@ -151,7 +151,7 @@ The integration connects the secondary partition as follows:
  - `clk_aon_i` and `rst_aon_ni`: the same clock and reset as the `clk_aon_i` and `rst_aon_ni` inputs of the primary partition, which clock the reset detector registers.
  - `rstdet_enable_i`, `rstdet_i` and `rstdet_o`: the `rstdet_enable` and `rstdet` inter-module signals of the primary partition; topgen connects these intra-IP signals automatically.
    If the primary partition may be powered down while the detector is active, these inputs may be isolated to fixed values, because in 'Deepest Sleep' the detector need only do nothing or issue a wake-up.
-   For a wake-up, `rstdet_enable_i`, `rstdet_i.activate` and `rstdet_i.deep_sleep` are set and the other request bits are clear; otherwise all inputs are clear.
+   For a wake-up, `rstdet_enable_i`, `rstdet_i.activate` and `rstdet_i.wake_up` are set and the other request bits are clear; otherwise all inputs are clear.
  - `cio_rstdet_scl_i` and `cio_rstdet_sda_i`: the SCL and SDA inputs from the pads.
    They are separate from `cio_scl_i` and `cio_sda_i` of the primary partition, so that the detector does not depend upon the power domain of the primary partition.
    Where the pads are connected through a pin multiplexer, these inputs must always observe the same pads as `cio_scl_i` and `cio_sda_i`.
