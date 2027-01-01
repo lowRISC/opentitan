@@ -26,7 +26,8 @@ interface rv_dm_if(input logic clk, input logic rst_n);
   wire [NUM_HARTS-1:0]  unavailable;
 
   // "Internal" versions of the per-port signals above for rv_dm's input ports
-  logic                 scan_rst_n_internal;
+  // Starts in reset, so a scan-mode TAP is never X before the first scan reset.
+  logic                 scan_rst_n_internal = 1'b0;
   logic [NUM_HARTS-1:0] unavailable_internal;
 
   // Drive the wire signals for rv_dm's input ports if is_active is true
