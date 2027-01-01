@@ -1876,6 +1876,9 @@ class entropy_src_scoreboard extends cip_base_scoreboard#(
                     bit rng_bit_enable = (`gmv(ral.conf.rng_bit_enable) == MuBi4True);
                     int rng_shutdown_dly = base_shutdown_dly;
                     cfg.clk_rst_vif.wait_clks(rng_shutdown_dly);
+                    // The DUT still takes an RNG sample on the clock edge that accepts the write.
+                    // Stop collecting at the next falling edge, once that sample is collected.
+                    cfg.clk_rst_vif.wait_n_clks(1);
                     dut_pipeline_enabled = 0;
                   end
                   begin
