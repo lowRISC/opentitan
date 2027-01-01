@@ -425,6 +425,13 @@ module tb;
     .*
   );
 
+  // The Earl Grey 2 test console's DV channel, on the sim SRAM interface as above.
+  bind `SIM_SRAM_IF eg2_dv_console_if u_eg2_dv_console_if (
+    .addr (tl_h2d.a_address),
+    .data (tl_h2d.a_data),
+    .*
+  );
+
   initial begin
     // IO Interfaces
     uvm_config_db#(virtual chip_if)::set(null, "*.env", "chip_vif", dut.chip_if);
@@ -434,6 +441,8 @@ module tb;
         null, "*.env", "sw_test_status_vif", `SIM_SRAM_IF.u_sw_test_status_if);
     uvm_config_db#(virtual sw_logger_if)::set(
         null, "*.env", "sw_logger_vif", `SIM_SRAM_IF.u_sw_logger_if);
+    uvm_config_db#(virtual eg2_dv_console_if)::set(
+        null, "*.env", "eg2_console_vif", `SIM_SRAM_IF.u_eg2_dv_console_if);
 
     // AST supply interface.
     uvm_config_db#(virtual ast_supply_if)::set(
