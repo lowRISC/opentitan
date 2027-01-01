@@ -20,6 +20,8 @@ class chip_env_cfg #(type RAL_T = chip_ral_pkg::chip_reg_block) extends cip_base
 
   // chip top interfaces
   virtual chip_if       chip_vif;
+  // The Earl Grey 2 test console's DV channel.
+  virtual eg2_dv_console_if eg2_console_vif;
 
   // Indicates which clock source to use for chip simulations.
   chip_clock_source_e   chip_clock_source;
