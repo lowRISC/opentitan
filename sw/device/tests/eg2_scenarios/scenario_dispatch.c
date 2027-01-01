@@ -31,6 +31,9 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
     case kScenarioCapability:
     case kScenarioMmioCapability:
       return scenario_capability(command);
+    case kScenarioRevoke:
+    case kScenarioRevokeTraffic:
+      return scenario_revoke(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

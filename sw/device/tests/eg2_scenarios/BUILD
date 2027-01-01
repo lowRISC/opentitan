@@ -57,6 +57,7 @@ cc_library(
             "scenario_load_word.S",
             "scenario_memory.c",
             "scenario_memory_system.c",
+            "scenario_revoke.c",
             "scenario_sysrst.c",
         ] + extra_srcs,
         exec_env = {
@@ -66,6 +67,7 @@ cc_library(
         deps = [
             ":dispatcher",
             "//hw/top:alert_handler_c_regs",
+            "//hw/top:cheriot_mem_sys_c_regs",
             "//hw/top:gpio_c_regs",
             "//hw/top:lc_ctrl_c_regs",
             "//hw/top:otp_ctrl_c_regs",

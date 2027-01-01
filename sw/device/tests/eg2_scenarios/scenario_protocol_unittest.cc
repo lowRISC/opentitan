@@ -260,6 +260,20 @@ TEST(ScenarioArguments, CapabilitySlotAlignment) {
   EXPECT_FALSE(scenario_arguments_valid(&command));
 }
 
+TEST(ScenarioArguments, RevocationNeedsAControlSlot) {
+  for (uint32_t id : {kScenarioRevoke, kScenarioRevokeTraffic}) {
+    scenario_command_t command = Command(id);
+    command.arg[1] = 1;
+    for (uint32_t count : {1u, 2u, 16u, 17u}) {
+      command.arg[0] = count;
+      EXPECT_EQ(scenario_arguments_valid(&command), count == 2 || count == 16);
+    }
+    command.arg[0] = 2;
+    command.arg[1] = 0;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

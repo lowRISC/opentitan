@@ -21,6 +21,8 @@ enum {
   kScenarioSram = 13,
   kScenarioCapability = 15,
   kScenarioMmioCapability = 16,
+  kScenarioRevoke = 18,
+  kScenarioRevokeTraffic = 19,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_

@@ -82,4 +82,7 @@ scenario_result_t scenario_sram(const scenario_command_t *command);
 /** Check tag invalidation and bounds on peripheral reads. */
 scenario_result_t scenario_capability(const scenario_command_t *command);
 
+/** Check persistent tag removal and preservation with an idle or active CPU. */
+scenario_result_t scenario_revoke(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

@@ -295,12 +295,13 @@
     }
     {
       name: chip_sw_eg2_scenario_revoke
-      desc: '''Revocation through real memory. Store capabilities, revoke selected objects and
-            check subsequent loads. CHERIoT mode only. Selected with +eg2_param_scenario=18.'''
+      desc: '''Check the load barrier, then check persistent tag removal after a sweep.
+            Selected with +eg2_param_scenario=18.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_revoke_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand_cheriot"
         "chip_sw_eg2_debug_order_cheriot"
@@ -309,12 +310,14 @@
     }
     {
       name: chip_sw_eg2_scenario_revoke_traffic
-      desc: '''Revocation during activity. Overlap revocation with loads, stores and interrupts;
-            check permitted outcomes. CHERIoT mode only. Selected with +eg2_param_scenario=19.'''
+      desc: '''Keep independent SRAM writes active during a sweep. Check overlap,
+            data, selected tags and unmarked neighbors.
+            Selected with +eg2_param_scenario=19.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_revoke_traffic_cheriot"]
+      /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
     }
     {

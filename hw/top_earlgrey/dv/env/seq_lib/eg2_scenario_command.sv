@@ -20,6 +20,8 @@ class eg2_scenario_command extends uvm_object;
     Sram = 13,
     Capability = 15,
     MmioCapability = 16,
+    Revoke = 18,
+    RevokeTraffic = 19,
     Sysrst   = 66
   } scenario_e;
 
@@ -108,6 +110,14 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint revoke_c {
+    if (id inside {Revoke, RevokeTraffic}) {
+      arg[0] inside {[2:16]};
+      arg[1] != 0;
+      foreach (arg[i]) if (i > 2) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -146,6 +156,8 @@ class eg2_scenario_command extends uvm_object;
       Sram: return 128;
       Capability: return 8;
       MmioCapability: return 9;
+      Revoke: return 16 + arg[0];
+      RevokeTraffic: return 16 + arg[0] + 1;
       default:  return 0;
     endcase
   endfunction
