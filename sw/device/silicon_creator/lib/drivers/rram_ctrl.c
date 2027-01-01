@@ -404,7 +404,7 @@ rom_error_t rram_ctrl_data_read(uint32_t addr, uint32_t word_count,
 
 static uint32_t info_page_addr(const rram_ctrl_info_page_t *info_page,
                                uint32_t offset) {
-  HARDENED_CHECK_EQ(info_page->emulated, false);
+  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   return info_page->page_id * RRAM_CTRL_PARAM_BYTES_PER_PAGE + offset;
 }
 
@@ -465,7 +465,7 @@ void rram_ctrl_data_default_perms_set(rram_ctrl_perms_t perms) {
 
 void rram_ctrl_info_perms_set(const rram_ctrl_info_page_t *info_page,
                               rram_ctrl_perms_t perms) {
-  HARDENED_CHECK_EQ(info_page->emulated, false);
+  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   SEC_MMIO_ASSERT_WRITE_INCREMENT(kRramCtrlSecMmioInfoPermsSet, 1);
 
   uint32_t cfg_offset = RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET +
@@ -579,7 +579,7 @@ void rram_ctrl_data_region_protect(rram_ctrl_region_index_t region,
 
 void rram_ctrl_info_cfg_set(const rram_ctrl_info_page_t *info_page,
                             rram_ctrl_cfg_t cfg) {
-  HARDENED_CHECK_EQ(info_page->emulated, false);
+  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   SEC_MMIO_ASSERT_WRITE_INCREMENT(kRramCtrlSecMmioInfoCfgSet, 1);
 
   uint32_t cfg_offset = RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET +
@@ -596,14 +596,14 @@ void rram_ctrl_info_cfg_set(const rram_ctrl_info_page_t *info_page,
 }
 
 void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page) {
-  HARDENED_CHECK_EQ(info_page->emulated, false);
+  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   uint32_t regwen_offset = RRAM_CTRL_INFO_REGWEN_0_REG_OFFSET +
                            info_page->page_id * sizeof(uint32_t);
   sec_mmio_write32(rram_ctrl_core_base() + regwen_offset, 0);
 }
 
 void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page) {
-  HARDENED_CHECK_EQ(info_page->emulated, false);
+  HARDENED_CHECK_EQ(info_page->type, kRramCtrlInfoPageTypeReal);
   uint32_t cfg_offset = RRAM_CTRL_INFO_PAGE_CFG_0_REG_OFFSET +
                         info_page->page_id * sizeof(uint32_t);
   uint32_t regwen_offset = RRAM_CTRL_INFO_REGWEN_0_REG_OFFSET +

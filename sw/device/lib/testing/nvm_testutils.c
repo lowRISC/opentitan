@@ -153,8 +153,7 @@ static status_t rram_relocated_region_enable(dif_rram_ctrl_state_t *rram,
   uint32_t region = kRramCtrlEmulRegionB;
   uint32_t count =
       kRramCtrlEmulPageEndB - kRramCtrlOtpPageCount - kRramCtrlEmulPageBaseB;
-  if (p->page_id >= kRramCtrlEmulPageBaseA &&
-      p->page_id < kRramCtrlEmulPageEndA) {
+  if (p->type == kRramCtrlInfoPageTypeWindowA) {
     base = kRramCtrlEmulPageBaseA;
     region = kRramCtrlEmulRegionA;
     count = kRramCtrlEmulPageEndA - kRramCtrlEmulPageBaseA;
@@ -169,7 +168,7 @@ status_t nvm_testutils_info_page_setup(nvm_info_page_t page,
   const rram_ctrl_info_page_t *p = nvm_ctrl_rram_page_info(page);
   dif_rram_ctrl_state_t rram;
   TRY(dif_rram_state_init(&rram));
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     // `perms` is ignored: the shared region is always readable/writable.
     return rram_relocated_region_enable(&rram, p, cfg);
   }
@@ -202,8 +201,8 @@ status_t nvm_testutils_write_info_page(nvm_info_page_t page,
   TRY(dif_rram_state_init(&rram));
   dif_rram_ctrl_device_info_t info = dif_rram_ctrl_get_device_info();
   dif_rram_ctrl_partition_type_t partition_type =
-      !p->emulated ? kDifRramCtrlPartitionTypeInfo
-                   : kDifRramCtrlPartitionTypeData;
+      p->type == kRramCtrlInfoPageTypeReal ? kDifRramCtrlPartitionTypeInfo
+                                           : kDifRramCtrlPartitionTypeData;
   uint32_t address = p->page_id * info.bytes_per_page + byte_offset;
   TRY(rram_write_words(&rram, address, data, word_count, partition_type));
 
@@ -236,8 +235,8 @@ status_t nvm_testutils_read_info_page(nvm_info_page_t page,
   TRY(dif_rram_state_init(&rram));
   dif_rram_ctrl_device_info_t info = dif_rram_ctrl_get_device_info();
   dif_rram_ctrl_partition_type_t partition_type =
-      !p->emulated ? kDifRramCtrlPartitionTypeInfo
-                   : kDifRramCtrlPartitionTypeData;
+      p->type == kRramCtrlInfoPageTypeReal ? kDifRramCtrlPartitionTypeInfo
+                                           : kDifRramCtrlPartitionTypeData;
   uint32_t address = p->page_id * info.bytes_per_page + byte_offset;
   return rram_ctrl_testutils_read(&rram, address, data, partition_type,
                                   (uint32_t)word_count, /*delay_micros=*/0);
@@ -248,7 +247,7 @@ status_t nvm_testutils_info_page_lock(nvm_info_page_t page, bool lock) {
     return OK_STATUS();
   }
   const rram_ctrl_info_page_t *p = nvm_ctrl_rram_page_info(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     // The shared relocated-page region is intentionally never locked (see
     // TODO above): locking it would freeze every relocated page at once.
     return OK_STATUS();
@@ -267,14 +266,13 @@ status_t nvm_testutils_info_page_print(nvm_info_page_t page) {
   dif_rram_ctrl_info_region_t region = {.page = p->page_id};
   dif_rram_ctrl_region_properties_t props;
   bool locked;
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     // Emulated pages aren't real info regions at the DIF level: they're
     // backed by a data-partition MP region instead -- `kRramCtrlEmulRegionB`
     // for most of them, or `kRramCtrlEmulRegionA` for `CreatorReserved0`
     // (see the comment on the latter in rram_ctrl.h). Query that instead,
     // but keep printing under the page's own label.
-    uint32_t data_region = p->page_id >= kRramCtrlEmulPageBaseA &&
-                                   p->page_id < kRramCtrlEmulPageEndA
+    uint32_t data_region = p->type == kRramCtrlInfoPageTypeWindowA
                                ? kRramCtrlEmulRegionA
                                : kRramCtrlEmulRegionB;
     dif_rram_ctrl_data_region_properties_t data_props;

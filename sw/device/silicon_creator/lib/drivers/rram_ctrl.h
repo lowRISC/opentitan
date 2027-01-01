@@ -20,6 +20,24 @@ extern "C" {
 #endif
 
 /**
+ * Where a logical RRAM info page is stored.
+ */
+typedef enum rram_ctrl_info_page_type {
+  /**
+   * A real page of the info partition.
+   */
+  kRramCtrlInfoPageTypeReal,
+  /**
+   * Emulated on the data partition, in emulated info window A.
+   */
+  kRramCtrlInfoPageTypeWindowA,
+  /**
+   * Emulated on the data partition, in emulated info window B.
+   */
+  kRramCtrlInfoPageTypeWindowB,
+} rram_ctrl_info_page_type_t;
+
+/**
  * A logical RRAM info page.
  *
  * Unlike flash, RRAM has only `RRAM_CTRL_PARAM_NUM_INFO_PAGES` (8) physical
@@ -30,18 +48,17 @@ extern "C" {
  */
 typedef struct rram_ctrl_info_page {
   /**
+   * Where this page is stored.
+   */
+  rram_ctrl_info_page_type_t type;
+  /**
    * Physical page index.
    *
-   * For a real page (`emulated` = false), this is an info-partition page
-   * index in [0, `RRAM_CTRL_PARAM_NUM_INFO_PAGES` - 1]. For an emulated page
-   * (`emulated` = true), this is a data-partition page index.
+   * For a real page, this is an info-partition page index in
+   * [0, `RRAM_CTRL_PARAM_NUM_INFO_PAGES` - 1]. For an emulated page, this is an
+   * absolute data-partition page index.
    */
   uint32_t page_id;
-  /**
-   * Whether this page is emulated on the data partition rather than backed by
-   * a real RRAM info page.
-   */
-  bool emulated;
   /**
    * Number of contiguous physical pages backing this logical page.
    *
@@ -86,8 +103,9 @@ enum {
 /**
  * Table of RRAM information pages.
  *
- * Columns: Name, physical page index, whether emulated, number of contiguous
- * physical pages backing it (see `rram_ctrl_info_page_t.num_pages`).
+ * Columns: Name, type, page index, number of contiguous physical pages backing
+ * it (see `rram_ctrl_info_page_t.num_pages`).
+ * The page index of an emulated page is relative to its window.
  * We use an X macro to facilitate writing enums, switch statements, and unit
  * tests using the constants here, mirroring `FLASH_CTRL_INFO_PAGES_DEFINE`.
  *
@@ -102,11 +120,11 @@ enum {
    * no way to combine physical info pages, so anything needing more than
    * 512 bytes must be an emulated page instead (see below).
    */ \
-  X(kRramCtrlInfoPageFactoryId,           0, false, 1) \
-  X(kRramCtrlInfoPageAttestationKeySeeds, 1, false, 1) \
-  X(kRramCtrlInfoPageCreatorSecret,       5, false, 1) \
-  X(kRramCtrlInfoPageOwnerSecret,         6, false, 1) \
-  X(kRramCtrlInfoPageWaferAuthSecret,     7, false, 1) \
+  X(kRramCtrlInfoPageFactoryId,           kRramCtrlInfoPageTypeReal,     0,  1) \
+  X(kRramCtrlInfoPageAttestationKeySeeds, kRramCtrlInfoPageTypeReal,     1,  1) \
+  X(kRramCtrlInfoPageCreatorSecret,       kRramCtrlInfoPageTypeReal,     5,  1) \
+  X(kRramCtrlInfoPageOwnerSecret,         kRramCtrlInfoPageTypeReal,     6,  1) \
+  X(kRramCtrlInfoPageWaferAuthSecret,     kRramCtrlInfoPageTypeReal,     7,  1) \
   /**
    * Emulated info pages, relocated onto the data partition.
    *
@@ -127,25 +145,25 @@ enum {
    *    `dice_page_t` buffer as `DiceCerts`/`FactoryCerts`, which is always a
    *    full `kDicePageDataSize`.
    */ \
-  X(kRramCtrlInfoPageOwnerReserved0,   kRramCtrlEmulPageBaseB + 0,  true, 4) \
-  X(kRramCtrlInfoPageOwnerReserved1,   kRramCtrlEmulPageBaseB + 4,  true, 4) \
-  X(kRramCtrlInfoPageOwnerReserved2,   kRramCtrlEmulPageBaseB + 8,  true, 4) \
-  X(kRramCtrlInfoPageOwnerReserved3,   kRramCtrlEmulPageBaseB + 12, true, 4) \
-  X(kRramCtrlInfoPageOwnerReserved4,   kRramCtrlEmulPageBaseB + 16, true, 4) \
-  X(kRramCtrlInfoPageOwnerReserved5,   kRramCtrlEmulPageBaseB + 20, true, 4) \
-  X(kRramCtrlInfoPageOwnerReserved6,   kRramCtrlEmulPageBaseB + 24, true, 4) \
-  X(kRramCtrlInfoPageOwnerReserved7,   kRramCtrlEmulPageBaseB + 28, true, 4) \
-  X(kRramCtrlInfoPageBootData0,        kRramCtrlEmulPageBaseB + 32, true, 4) \
-  X(kRramCtrlInfoPageBootData1,        kRramCtrlEmulPageBaseB + 36, true, 4) \
-  X(kRramCtrlInfoPageOwnerSlot0,       kRramCtrlEmulPageBaseB + 40, true, 4) \
-  X(kRramCtrlInfoPageOwnerSlot1,       kRramCtrlEmulPageBaseB + 44, true, 4) \
-  X(kRramCtrlInfoPageDiceCerts,        kRramCtrlEmulPageBaseB + 48, true, 4) \
-  X(kRramCtrlInfoPageFactoryCerts,     kRramCtrlEmulPageBaseB + 52, true, 4) \
+  X(kRramCtrlInfoPageOwnerReserved0,      kRramCtrlInfoPageTypeWindowB,  0,  4) \
+  X(kRramCtrlInfoPageOwnerReserved1,      kRramCtrlInfoPageTypeWindowB,  4,  4) \
+  X(kRramCtrlInfoPageOwnerReserved2,      kRramCtrlInfoPageTypeWindowB,  8,  4) \
+  X(kRramCtrlInfoPageOwnerReserved3,      kRramCtrlInfoPageTypeWindowB, 12,  4) \
+  X(kRramCtrlInfoPageOwnerReserved4,      kRramCtrlInfoPageTypeWindowB, 16,  4) \
+  X(kRramCtrlInfoPageOwnerReserved5,      kRramCtrlInfoPageTypeWindowB, 20,  4) \
+  X(kRramCtrlInfoPageOwnerReserved6,      kRramCtrlInfoPageTypeWindowB, 24,  4) \
+  X(kRramCtrlInfoPageOwnerReserved7,      kRramCtrlInfoPageTypeWindowB, 28,  4) \
+  X(kRramCtrlInfoPageBootData0,           kRramCtrlInfoPageTypeWindowB, 32,  4) \
+  X(kRramCtrlInfoPageBootData1,           kRramCtrlInfoPageTypeWindowB, 36,  4) \
+  X(kRramCtrlInfoPageOwnerSlot0,          kRramCtrlInfoPageTypeWindowB, 40,  4) \
+  X(kRramCtrlInfoPageOwnerSlot1,          kRramCtrlInfoPageTypeWindowB, 44,  4) \
+  X(kRramCtrlInfoPageDiceCerts,           kRramCtrlInfoPageTypeWindowB, 48,  4) \
+  X(kRramCtrlInfoPageFactoryCerts,        kRramCtrlInfoPageTypeWindowB, 52,  4) \
   /**
    * In its own dedicated region (`kRramCtrlEmulRegionA`), not
    * `kRramCtrlEmulRegionB` above; see the comment there.
    */ \
-  X(kRramCtrlInfoPageCreatorReserved0, kRramCtrlEmulPageBaseA + 0, true, 4) \
+  X(kRramCtrlInfoPageCreatorReserved0,    kRramCtrlInfoPageTypeWindowA,  0,  4) \
 // clang-format on
 
 /**
@@ -155,16 +173,10 @@ enum {
  * landing past the window (into the next region, or -- for Region B --
  * into the hardware-protected OTP tail).
  */
-#define INFO_PAGE_SUM_REGION_A_(name_, page_id_, emulated_, num_pages_) \
-  +((emulated_) && (page_id_) >= kRramCtrlEmulPageBaseA &&              \
-            (page_id_) < kRramCtrlEmulPageEndA                          \
-        ? (num_pages_)                                                  \
-        : 0)
-#define INFO_PAGE_SUM_REGION_B_(name_, page_id_, emulated_, num_pages_) \
-  +((emulated_) && (page_id_) >= kRramCtrlEmulPageBaseB &&              \
-            (page_id_) < kRramCtrlEmulPageEndB                          \
-        ? (num_pages_)                                                  \
-        : 0)
+#define INFO_PAGE_SUM_REGION_A_(name_, type_, page_, num_pages_) \
+  +((type_) == kRramCtrlInfoPageTypeWindowA ? (num_pages_) : 0)
+#define INFO_PAGE_SUM_REGION_B_(name_, type_, page_, num_pages_) \
+  +((type_) == kRramCtrlInfoPageTypeWindowB ? (num_pages_) : 0)
 enum {
   kRramCtrlInfoPagesRegionATotal =
       0 RRAM_CTRL_INFO_PAGES_DEFINE(INFO_PAGE_SUM_REGION_A_),
@@ -186,11 +198,11 @@ static_assert((uint32_t)kRramCtrlInfoPagesRegionBTotal <=
 /**
  * Helper macro for declaring an extern `rram_ctrl_info_page_t`.
  * @param name_ Name of the enumeration constant.
- * @param page_id_ Physical page index of the info page.
- * @param emulated_ Whether the page is emulated on the data partition.
+ * @param type_ Where the page is stored.
+ * @param page_ Page index, relative to the window for an emulated page.
  * @param num_pages_ Number of contiguous physical pages backing this page.
  */
-#define INFO_PAGE_STRUCT_DECL_(name_, page_id_, emulated_, num_pages_) \
+#define INFO_PAGE_STRUCT_DECL_(name_, type_, page_, num_pages_) \
   extern const rram_ctrl_info_page_t name_;
 
 /**
@@ -208,11 +220,11 @@ RRAM_CTRL_INFO_PAGES_DEFINE(INFO_PAGE_STRUCT_DECL_);
  * page table in `RRAM_CTRL_INFO_PAGES_DEFINE` stays the only place page
  * counts are written down.
  * @param name_ Name of the enumeration constant.
- * @param page_id_ Physical page index of the info page.
- * @param emulated_ Whether the page is emulated on the data partition.
+ * @param type_ Where the page is stored.
+ * @param page_ Page index, relative to the window for an emulated page.
  * @param num_pages_ Number of contiguous physical pages backing this page.
  */
-#define INFO_PAGE_SIZE_ENUM_(name_, page_id_, emulated_, num_pages_) \
+#define INFO_PAGE_SIZE_ENUM_(name_, type_, page_, num_pages_) \
   name_##Size = (num_pages_) * RRAM_CTRL_PARAM_BYTES_PER_PAGE,
 
 enum { RRAM_CTRL_INFO_PAGES_DEFINE(INFO_PAGE_SIZE_ENUM_) };
@@ -457,7 +469,7 @@ void rram_ctrl_data_default_perms_set(rram_ctrl_perms_t perms);
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoPermsSet)` when sec_mmio is
  * being used to check expectations.
  *
- * @param info_page A real information page (`emulated` = false).
+ * @param info_page A real information page (not emulated).
  * @param perms New permissions.
  */
 void rram_ctrl_info_perms_set(const rram_ctrl_info_page_t *info_page,
@@ -553,7 +565,7 @@ void rram_ctrl_data_region_protect(rram_ctrl_region_index_t region,
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoCfgSet)` when sec_mmio is
  * being used to check expectations.
  *
- * @param info_page A real information page (`emulated` = false).
+ * @param info_page A real information page (not emulated).
  * @param cfg New configuration settings.
  */
 void rram_ctrl_info_cfg_set(const rram_ctrl_info_page_t *info_page,
@@ -566,7 +578,7 @@ void rram_ctrl_info_cfg_set(const rram_ctrl_info_page_t *info_page,
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoCfgLock)` when sec_mmio is
  * being used to check expectations.
  *
- * @param info_page A real information page (`emulated` = false).
+ * @param info_page A real information page (not emulated).
  */
 void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page);
 
@@ -581,7 +593,7 @@ void rram_ctrl_info_cfg_lock(const rram_ctrl_info_page_t *info_page);
  * `SEC_MMIO_WRITE_INCREMENT(kRramCtrlSecMmioInfoPageLockdown)` when sec_mmio
  * is being used to check expectations.
  *
- * @param info_page A real information page (`emulated` = false).
+ * @param info_page A real information page (not emulated).
  */
 void rram_ctrl_info_page_lockdown(const rram_ctrl_info_page_t *info_page);
 

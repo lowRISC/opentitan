@@ -441,7 +441,7 @@ rom_error_t nvm_ctrl_bootstrap_sector_erase(uint32_t addr) {
 rom_error_t nvm_ctrl_info_read(nvm_info_page_t page, uint32_t offset,
                                uint32_t word_count, void *data) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     return rram_ctrl_data_read(p->page_id * NVM_BYTES_PER_PAGE + offset,
                                word_count, data);
   }
@@ -453,7 +453,7 @@ rom_error_t nvm_ctrl_info_read_zeros_on_read_error(nvm_info_page_t page,
                                                    uint32_t word_count,
                                                    void *data) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     // Emulated pages are plain data-partition reads; there is no separate
     // "zeros on read error" data-partition primitive to fall back to.
     return rram_ctrl_data_read(p->page_id * NVM_BYTES_PER_PAGE + offset,
@@ -465,7 +465,7 @@ rom_error_t nvm_ctrl_info_read_zeros_on_read_error(nvm_info_page_t page,
 rom_error_t nvm_ctrl_info_write(nvm_info_page_t page, uint32_t offset,
                                 uint32_t word_count, const void *data) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     return rram_ctrl_data_write(p->page_id * NVM_BYTES_PER_PAGE + offset,
                                 word_count, data);
   }
@@ -484,7 +484,7 @@ rom_error_t nvm_ctrl_info_erase(nvm_info_page_t page) {
   enum { kPageWords = NVM_BYTES_PER_PAGE / sizeof(uint32_t) };
   uint32_t erased[kPageWords];
   memset(erased, 0xff, sizeof(erased));
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     // Emulated pages are addressed individually within the shared
     // data-partition region: each physical page this entry spans is just a
     // data-partition page.
@@ -523,7 +523,7 @@ void nvm_ctrl_data_default_perms_set(nvm_page_perms_t perms) {
 // clang-format on
 void nvm_ctrl_info_perms_set(nvm_info_page_t page, nvm_page_perms_t perms) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     return;
   }
   rram_ctrl_info_perms_set(p, perms_to_rram(perms));
@@ -544,7 +544,7 @@ nvm_page_cfg_t nvm_ctrl_boot_data_cfg_get(void) {
 // See the RRAM emulated-page NOTE above `nvm_ctrl_info_perms_set`.
 void nvm_ctrl_info_cfg_set(nvm_info_page_t page, nvm_page_cfg_t cfg) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     return;
   }
   rram_ctrl_info_cfg_set(p, cfg_to_rram(cfg));
@@ -553,7 +553,7 @@ void nvm_ctrl_info_cfg_set(nvm_info_page_t page, nvm_page_cfg_t cfg) {
 // See the RRAM emulated-page NOTE above `nvm_ctrl_info_perms_set`.
 void nvm_ctrl_info_cfg_lock(nvm_info_page_t page) {
   const rram_ctrl_info_page_t *p = page_ptr(page);
-  if (p->emulated) {
+  if (p->type != kRramCtrlInfoPageTypeReal) {
     return;
   }
   rram_ctrl_info_cfg_lock(p);
@@ -594,7 +594,7 @@ void nvm_ctrl_creator_info_pages_lockdown(void) {
     // `kNvmCtrlSecMmioCreatorInfoPagesLockdown` is tech-conditional in
     // nvm_ctrl.h and already accounts for only the real pages below being
     // written.
-    if (!p->emulated) {
+    if (p->type == kRramCtrlInfoPageTypeReal) {
       rram_ctrl_info_page_lockdown(p);
     }
   }
