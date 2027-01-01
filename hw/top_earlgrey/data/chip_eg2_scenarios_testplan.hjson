@@ -55,18 +55,18 @@
             mode only. Selected with +eg2_param_scenario=3.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: ["chip_sw_eg2_system_mixed_cheriot", "chip_sw_eg2_rand_cheriot"] */
-      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot"]
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_handover_cheriot"]
+      bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_handover_cheriot"]
     }
     {
       name: chip_sw_eg2_scenario_handover_irq
-      desc: '''Mode-switch interruption. Apply interrupts or reset around the handover; check
-            recovery and protection. Selected with +eg2_param_scenario=4.'''
+      desc: '''Mode-switch interruption. Keep a timer request pending across the handover.
+            Check its cause, cleanup and protection. Selected with +eg2_param_scenario=4.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: ["chip_sw_eg2_terminal_4_cheriot", "chip_sw_eg2_inject_4_cheriot"] */
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_handover_irq_cheriot"]
       bazel: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_handover_cheriot"]
     }
     {

@@ -48,14 +48,18 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
     mode: coverpoint cheriot;
     scenario: coverpoint id {
       bins implemented[] = {eg2_scenario_command::ColdBoot, eg2_scenario_command::Jtag,
-                            eg2_scenario_command::Sysrst};
+                            eg2_scenario_command::Sysrst, eg2_scenario_command::Handover,
+                            eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {
       bins jtag = {3};
       bins cold_boot = {5};
       bins sysrst = {7};
+      bins handover = {26};
     }
-    mode_scenario: cross mode, scenario;
+    mode_scenario: cross mode, scenario {
+      ignore_bins rv_handover = binsof(mode) intersect {0} && binsof(scenario) intersect {3, 4};
+    }
   endgroup
 
   typedef eg2_scenario_command cmd_t;
@@ -147,7 +151,9 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
   protected function void sample_outcomes(eg2_scenario_result t);
     case (t.id)
       cmd_t::ColdBoot: boot_outcome_cg.sample(t.cheriot, ColdStart);
-      3: if (t.cheriot) boot_outcome_cg.sample(t.cheriot, Handover);
+      cmd_t::Handover, cmd_t::HandoverIrq: begin
+        if (t.cheriot) boot_outcome_cg.sample(t.cheriot, Handover);
+      end
       5: boot_outcome_cg.sample(t.cheriot, SignedBoot);
       6: boot_outcome_cg.sample(t.cheriot, RejectedBoot);
       24: begin
@@ -269,6 +275,10 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                                                        int unsigned key, bit [31:0] value);
     option.per_instance = 1;
     mode: coverpoint cheriot;
+    pending_at_switch: coverpoint value iff (id inside {cmd_t::Handover, cmd_t::HandoverIrq}) {
+      bins clear = {0};
+      bins timer = {128};
+    }
     reset_reason: coverpoint value iff (id == cmd_t::ColdBoot) {
       bins power_on = {1};
     }

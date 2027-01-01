@@ -215,6 +215,13 @@ _ottf_start:
   andi   t2, t1, (1 << SRAM_CTRL_STATUS_INIT_DONE_BIT)
   beqz   t2, .L_sec_init_wait
 
+  // A dedicated handover test can pend a normal peripheral interrupt before the lock.
+  .weak eg2_before_mode_switch
+  la_abs t0, eg2_before_mode_switch
+  beqz t0, .L_switch_mode
+  .word 0x000280e7  // RV32 jalr ra, 0(t0), before the CHERIoT switch.
+.L_switch_mode:
+
   // 1. The mode switch, with integer addresses while still in RISC-V mode (eg2_cheriot_switch.h).
   eg2_cheriot_switch_prepare
   addi   t0, x0, MULTIBIT_ASM_BOOL4_TRUE

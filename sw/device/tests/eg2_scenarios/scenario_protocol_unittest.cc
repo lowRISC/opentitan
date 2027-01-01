@@ -178,6 +178,18 @@ TEST(ScenarioDecode, EventAcknowledgment) {
   }
 }
 
+TEST(ScenarioArguments, HandoverTakesNoArguments) {
+  for (uint32_t id : {kScenarioHandover, kScenarioHandoverInterrupt}) {
+    scenario_command_t command = Command(id);
+    EXPECT_TRUE(scenario_arguments_valid(&command));
+    for (auto &arg : command.arg) {
+      arg = 1;
+      EXPECT_FALSE(scenario_arguments_valid(&command));
+      arg = 0;
+    }
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

@@ -9,6 +9,8 @@
 enum {
   kScenarioStop = 0,
   kScenarioColdBoot = 1,
+  kScenarioHandover = 3,
+  kScenarioHandoverInterrupt = 4,
   kScenarioJtag = 32,
   kScenarioSysrst = 66,
 };

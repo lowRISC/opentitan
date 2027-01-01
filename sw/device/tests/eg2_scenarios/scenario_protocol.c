@@ -53,8 +53,8 @@ bool scenario_ack_valid(const uint32_t words[kScenarioWords], uint32_t sequence,
   return true;
 }
 
-// STOP: no arguments.
-static bool stop_arguments_valid(const uint32_t *a) {
+// STOP and the two handover commands take no arguments.
+static bool arguments_zero(const uint32_t *a) {
   for (size_t i = 0; i < kScenarioArguments; ++i) {
     if (a[i] != 0) {
       return false;
@@ -65,8 +65,10 @@ static bool stop_arguments_valid(const uint32_t *a) {
 
 bool scenario_arguments_valid(const scenario_command_t *command) {
   switch (command->id) {
+    case kScenarioHandover:
+    case kScenarioHandoverInterrupt:
     case kScenarioStop:
-      return stop_arguments_valid(command->arg);
+      return arguments_zero(command->arg);
     case kScenarioColdBoot:
       // Cold boot ignores its arguments.
       return true;

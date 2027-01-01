@@ -43,6 +43,9 @@ static inline void scenario_equal(scenario_result_t *r, uint32_t actual,
 /** Scenario 1: what a power-on boot left. */
 scenario_result_t scenario_cold_boot(const scenario_command_t *command);
 
+/** Scenarios 3 and 4: check the switch with and without a timer request. */
+scenario_result_t scenario_handover(const scenario_command_t *command);
+
 /** Request a bench operation for the current command. */
 void scenario_send_event(const scenario_command_t *command, uint32_t event,
                          uint32_t first, uint32_t second);

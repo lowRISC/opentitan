@@ -9,6 +9,8 @@ class eg2_scenario_command extends uvm_object;
   typedef enum bit [31:0] {
     Stop     = 0,
     ColdBoot = 1,
+    Handover = 3,
+    HandoverIrq = 4,
     Jtag     = 32,
     Sysrst   = 66
   } scenario_e;
@@ -17,7 +19,12 @@ class eg2_scenario_command extends uvm_object;
   rand bit [31:0] arg[8];
 
   // The JTAG service uses the round count and two data patterns.
-  constraint id_c {id inside {ColdBoot, Jtag, Sysrst};}
+  constraint id_c {id inside {ColdBoot, Handover, HandoverIrq, Jtag, Sysrst};}
+  constraint handover_c {
+    if (id inside {Handover, HandoverIrq}) {
+      foreach (arg[i]) arg[i] == 0;
+    }
+  }
   constraint jtag_c {
     if (id == Jtag) {
       arg[0] inside {[1 : 8]};
@@ -42,6 +49,8 @@ class eg2_scenario_command extends uvm_object;
   function bit observation_matches(bit present, bit [31:0] value);
     case (id)
       ColdBoot: return present && value == 1;  // RESET_INFO.POR
+      Handover: return present && value == 0;
+      HandoverIrq: return present && value == 128;
       Sysrst:   return present && value == (arg[1] ? 1 : 2);
       default:  return !present;
     endcase
@@ -51,6 +60,7 @@ class eg2_scenario_command extends uvm_object;
   function int unsigned expected_checks();
     case (id)
       ColdBoot: return 5;
+      Handover, HandoverIrq: return 26;
       Jtag:     return 3;
       Sysrst:   return 7;
       default:  return 0;

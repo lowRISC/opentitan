@@ -50,8 +50,18 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
   endtask
 
   virtual task cpu_init();
+    bit [7:0] timer[4];
+    bit handover_image;
     super.cpu_init();
     select_dv_console();
+    handover_image = str_utils_pkg::str_has_substr(cfg.sw_images[SwTypeTestSlotA],
+                                                   "_handover_cheriot");
+    `DV_CHECK_EQ_FATAL(handover_image, (selected inside {cmd_t::Handover, cmd_t::HandoverIrq}),
+                       "Handover commands require the handover image")
+    if (handover_image) begin
+      timer[0] = selected == cmd_t::HandoverIrq;
+      sw_symbol_backdoor_overwrite("kEg2HandoverInterrupt", timer);
+    end
   endtask
 
   virtual task body();
@@ -62,6 +72,8 @@ class chip_sw_eg2_scenarios_vseq extends chip_sw_eg2_scenarios_base_vseq;
       read_dv_console();
     join_none
     wait_for_ready(ready_budget, cheriot);
+    // Only the first command can observe the state left by the switch.
+    if (selected inside {cmd_t::Handover, cmd_t::HandoverIrq}) num_commands = 1;
     // A mixed boot needs at least one pair. Draw the next scenario only
     // after the previous reply, with the same TAP and OTP image throughout.
     if (mixed && num_commands < 2) num_commands = 2;

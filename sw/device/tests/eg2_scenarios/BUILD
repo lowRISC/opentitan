@@ -53,16 +53,19 @@ cc_library(
             "scenario_boot.c",
             "scenario_debug.c",
             "scenario_sysrst.c",
-        ],
+        ] + extra_srcs,
         exec_env = {
             "//hw/top_earlgrey:sim_dv": None,
         },
         platform = platform,
         deps = [
             ":dispatcher",
+            "//hw/top:lc_ctrl_c_regs",
+            "//hw/top:otp_ctrl_c_regs",
             "//hw/top:pinmux_c_regs",
             "//hw/top:rstmgr_c_regs",
             "//hw/top:rv_core_ibex_c_regs",
+            "//hw/top:rv_timer_c_regs",
             "//hw/top:sram_ctrl_c_regs",
             "//hw/top:sysrst_ctrl_c_regs",
             "//hw/top:top_lib",
@@ -71,8 +74,13 @@ cc_library(
             "//sw/device/silicon_creator/lib/drivers:retention_sram",
         ],
     )
-    for suffix, platform in [
-        ("", None),
-        ("_cheriot", CHERIOT_PLATFORM),
+    for suffix, platform, extra_srcs in [
+        ("", None, []),
+        ("_cheriot", CHERIOT_PLATFORM, []),
+        (
+            "_handover_cheriot",
+            CHERIOT_PLATFORM,
+            ["handover_timer.S"],
+        ),
     ]
 ]

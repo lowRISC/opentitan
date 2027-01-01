@@ -11,6 +11,9 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
   switch (command->id) {
     case kScenarioColdBoot:
       return scenario_cold_boot(command);
+    case kScenarioHandover:
+    case kScenarioHandoverInterrupt:
+      return scenario_handover(command);
     case kScenarioJtag:
       return scenario_jtag(command);
     case kScenarioSysrst:
