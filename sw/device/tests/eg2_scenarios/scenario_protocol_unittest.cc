@@ -274,6 +274,19 @@ TEST(ScenarioArguments, RevocationNeedsAControlSlot) {
   }
 }
 
+TEST(ScenarioArguments, RramOwnedPages) {
+  for (uint32_t id : {kScenarioRramOps, kScenarioRramPaths}) {
+    scenario_command_t command = Command(id);
+    for (uint32_t page : {0u, 3u, 4u, UINT32_MAX}) {
+      command.arg[0] = page;
+      EXPECT_EQ(scenario_arguments_valid(&command), page < 4);
+    }
+    command.arg[0] = 0;
+    command.arg[7] = 2;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

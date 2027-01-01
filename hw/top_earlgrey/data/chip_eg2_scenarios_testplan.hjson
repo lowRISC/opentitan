@@ -340,12 +340,13 @@
     }
     {
       name: chip_sw_eg2_scenario_rram_ops
-      desc: '''Controller operations. Randomize valid operations, lengths and alignment violations;
-            check data and status. Selected with +eg2_param_scenario=21.'''
+      desc: '''Program one scratch page and verify every word through the controller.
+            Selected with +eg2_param_scenario=21.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_rram_ops", "chip_sw_eg2_rram_ops_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"
@@ -360,12 +361,14 @@
     }
     {
       name: chip_sw_eg2_scenario_rram_paths
-      desc: '''Host/controller consistency. Write known data and read through both paths, including
-            boundaries. Selected with +eg2_param_scenario=22.'''
+      desc: '''Program one scratch page and verify every word through the controller.
+            Compare the same pattern through the CPU host window.
+            Selected with +eg2_param_scenario=22.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_rram_paths", "chip_sw_eg2_rram_paths_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"

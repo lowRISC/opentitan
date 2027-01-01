@@ -58,6 +58,7 @@ cc_library(
             "scenario_memory.c",
             "scenario_memory_system.c",
             "scenario_revoke.c",
+            "scenario_rram.c",
             "scenario_sysrst.c",
         ] + extra_srcs,
         exec_env = {
@@ -72,6 +73,7 @@ cc_library(
             "//hw/top:lc_ctrl_c_regs",
             "//hw/top:otp_ctrl_c_regs",
             "//hw/top:pinmux_c_regs",
+            "//hw/top:rram_ctrl_c_regs",
             "//hw/top:rstmgr_c_regs",
             "//hw/top:rv_core_ibex_c_regs",
             "//hw/top:rv_plic_c_regs",

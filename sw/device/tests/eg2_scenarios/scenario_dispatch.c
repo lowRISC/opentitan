@@ -34,6 +34,9 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
     case kScenarioRevoke:
     case kScenarioRevokeTraffic:
       return scenario_revoke(command);
+    case kScenarioRramOps:
+    case kScenarioRramPaths:
+      return scenario_rram(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

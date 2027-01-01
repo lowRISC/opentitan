@@ -85,4 +85,7 @@ scenario_result_t scenario_capability(const scenario_command_t *command);
 /** Check persistent tag removal and preservation with an idle or active CPU. */
 scenario_result_t scenario_revoke(const scenario_command_t *command);
 
+/** Program and check a reserved data page with ECC enabled. */
+scenario_result_t scenario_rram(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_
