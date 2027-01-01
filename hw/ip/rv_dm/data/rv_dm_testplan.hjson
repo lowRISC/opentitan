@@ -552,6 +552,33 @@
       stage: V2
       tests: ["rv_dm_stress_all"]
     }
+    {
+      name: cheriot_access_register
+      desc: '''
+            Access Register commands before and after the switch to CHERIoT mode
+            (CheriotSupport set; theory of operation, "CHERIoT Mode").
+
+            The testbench plays the hart on the debug memory and starts in RV32I mode.
+            - RV32I mode: 32-bit reads and writes of x0-x31 and of mtvec, mscratch, mepc, mtval,
+              dscratch0 and dscratch1 run and move data0 between the debugger and the hart.
+            - RV32I mode: every 64-bit access (aarsize 3) to a GPR or a CSR fails with cmderr 2.
+            - With the hart running, cheriot_ena_i becomes MuBi4False and two random values other
+              than MuBi4True: each keeps the RV32I debug ROM, 32-bit accesses and the refusal of
+              64-bit accesses.
+            - The hart resumes, cheriot_ena_i becomes MuBi4True, the hart halts again; the debug
+              ROM it fetches differs from the RV32I one.
+            - CHERIoT mode: 64-bit reads and writes of the GPRs (regno 0x1000-0x101f) and of the
+              SCRs (regno 0x0-0x1f) run and move the address in data0 and the metadata in data1.
+            - CHERIoT mode: 32-bit reads and writes of x0-x15 and of the CSRs above still run.
+            - CHERIoT mode: 64-bit accesses to the CSR range above the SCRs fail with cmderr 2.
+            - The command program saves its scratch registers with CSpecialRW in CHERIoT mode
+              and with CSR instructions in RV32I mode.
+            - A command or a program buffer run in which the hart reports an exception ends with
+              cmderr 3; a program buffer run that completes ends with cmderr 0.
+            '''
+      stage: V1
+      tests: ["rv_dm_cheriot_access_register"]
+    }
   ]
 
   covergroups: [
