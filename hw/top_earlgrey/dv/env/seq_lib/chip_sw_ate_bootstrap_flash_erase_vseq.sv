@@ -6,7 +6,7 @@
 // confirms NVM has been erased by reading back a few SPI flash frames to check they are all 1s
 // (which matches the erased state).
 
-class chip_sw_ate_bootstrap_flash_erase_vseq extends chip_sw_base_vseq;
+class chip_sw_ate_bootstrap_flash_erase_vseq extends chip_sw_ate_bootstrap_base_vseq;
   `uvm_object_utils(chip_sw_ate_bootstrap_flash_erase_vseq)
 
   function new (string name="");
@@ -20,14 +20,17 @@ class chip_sw_ate_bootstrap_flash_erase_vseq extends chip_sw_base_vseq;
     `DV_CHECK_EQ(actual, expected)
   endfunction
 
+  // Requests bootstrap when the (test) ROM starts, where the base sequence drives the straps.
+  virtual task set_and_release_sw_strap_nonblocking();
+    fork begin
+      wait (cfg.sw_test_status_vif.sw_test_status == SwTestStatusInBootRom);
+      `uvm_info(get_name(), "Driving SW straps high for bootstrap.", UVM_LOW)
+      cfg.chip_vif.sw_straps_if.drive(3'h7);
+    end join_none
+  endtask
+
   virtual task body();
-    spi_host_flash_seq m_spi_host_seq;
-
     super.body();
-
-    // Drive SW straps for bootstrap.
-    `uvm_info(get_name(), "Driving SW straps high for bootstrap.", UVM_LOW)
-    cfg.chip_vif.sw_straps_if.drive(3'h7);
 
     // Set CSB inactive times to reasonable values. sys_clk is at 24 MHz, and
     // it needs to capture CSB pulses.
@@ -49,9 +52,6 @@ class chip_sw_ate_bootstrap_flash_erase_vseq extends chip_sw_base_vseq;
     `uvm_info(get_name(), "Checking the first data word was erased", UVM_LOW)
     _check_nvm_data_page('h0, 32'hFFFF_FFFF);
 
-    // Set test passed.
     cfg.chip_vif.sw_straps_if.drive(3'h0);
-    assert_por_reset();
-    override_test_status_and_finish(.passed(1'b1));
   endtask
 endclass
