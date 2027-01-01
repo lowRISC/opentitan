@@ -1,0 +1,292 @@
+// Copyright lowRISC contributors (OpenTitan project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// The Earl Grey 2 scenario tests: the firmware in sw/device/tests/eg2_scenarios and the sequence
+// chip_sw_eg2_scenarios_vseq.
+{
+  tests: [
+    {
+      name: chip_sw_eg2_scenarios
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+    }
+    {
+      name: chip_sw_eg2_scenarios_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+    }
+    {
+      name: chip_sw_eg2_debug
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+use_jtag_dmi=1", "+eg2_param_scenario=32"]
+    }
+    {
+      name: chip_sw_eg2_debug_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+use_jtag_dmi=1", "+eg2_param_scenario=32"]
+    }
+    {
+      name: chip_sw_eg2_sysrst
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=66"]
+    }
+    {
+      name: chip_sw_eg2_sysrst_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=66"]
+    }
+    {
+      name: chip_sw_eg2_debug_mixed
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+use_jtag_dmi=1", "+eg2_mixed=1"]
+    }
+    {
+      name: chip_sw_eg2_debug_mixed_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+use_jtag_dmi=1", "+eg2_mixed=1"]
+    }
+    {
+      name: chip_sw_eg2_handover_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_handover_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=3"]
+    }
+    {
+      name: chip_sw_eg2_handover_irq_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_handover_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=4"]
+    }
+    {
+      name: chip_sw_eg2_terminal_5
+      uvm_test_seq: chip_sw_eg2_boot_outcome_vseq
+      sw_images: [
+        "//sw/device/silicon_creator/rom/e2e:empty_test_slot_a_prod_key_0:1:ot_flash_binary"
+        "//sw/device/silicon_creator/rom/e2e/sigverify_always:otp_img_sigverify_always_rma:4"
+      ]
+      en_run_modes: ["sw_test_mode_mask_rom"]
+      run_opts: [
+        "+eg2_param_scenario=5"
+        "+sw_test_timeout_ns=100_000_000"
+        "+use_otp_image=OtpTypeCustom"
+      ]
+      reseed: 1
+      run_timeout_mins: 240
+    }
+    {
+      name: chip_sw_eg2_terminal_6
+      uvm_test_seq: chip_sw_eg2_boot_outcome_vseq
+      sw_images: [
+        "//sw/device/silicon_creator/rom/e2e:empty_test_slot_a_corrupted:1:ot_flash_binary:signed:prod_key_0"
+        "//sw/device/silicon_creator/rom/e2e/sigverify_always:otp_img_sigverify_always_rma:4"
+      ]
+      en_run_modes: ["sw_test_mode_mask_rom"]
+      run_opts: [
+        "+eg2_param_scenario=6"
+        "+sw_test_timeout_ns=100_000_000"
+        "+use_otp_image=OtpTypeCustom"
+      ]
+      reseed: 1
+      run_timeout_mins: 240
+    }
+    {
+      name: chip_sw_eg2_connectivity
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=7"]
+    }
+    {
+      name: chip_sw_eg2_connectivity_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=7"]
+    }
+    {
+      name: chip_sw_eg2_bus_error
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=8", "+use_jtag_dmi=1"]
+    }
+    {
+      name: chip_sw_eg2_bus_error_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=8", "+use_jtag_dmi=1"]
+    }
+    {
+      name: chip_sw_eg2_concurrent
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=10", "+use_jtag_dmi=1"]
+    }
+    {
+      name: chip_sw_eg2_concurrent_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=10", "+use_jtag_dmi=1"]
+    }
+    {
+      name: chip_sw_eg2_irq
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=11"]
+    }
+    {
+      name: chip_sw_eg2_irq_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=11"]
+    }
+    {
+      name: chip_sw_eg2_alert_route
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=12"]
+    }
+    {
+      name: chip_sw_eg2_alert_route_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=12"]
+    }
+    {
+      name: chip_sw_eg2_sram
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=13"]
+    }
+    {
+      name: chip_sw_eg2_sram_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=13"]
+    }
+    {
+      name: chip_sw_eg2_cap_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=15"]
+    }
+    {
+      name: chip_sw_eg2_mmio_cap_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=16"]
+    }
+    {
+      name: chip_sw_eg2_revoke_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=18"]
+    }
+    {
+      name: chip_sw_eg2_revoke_traffic_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=19"]
+    }
+    {
+      name: chip_sw_eg2_rram_ops
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=21"]
+    }
+    {
+      name: chip_sw_eg2_rram_ops_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=21"]
+    }
+    {
+      name: chip_sw_eg2_rram_paths
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=22"]
+    }
+    {
+      name: chip_sw_eg2_rram_paths_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=22"]
+    }
+    {
+      name: chip_sw_eg2_rram_repair
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=24"]
+    }
+    {
+      name: chip_sw_eg2_rram_repair_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=24"]
+    }
+    {
+      name: chip_sw_eg2_otp_window
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=28"]
+    }
+    {
+      name: chip_sw_eg2_otp_window_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=28"]
+    }
+    {
+      name: chip_sw_eg2_otp_lock
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=29"]
+    }
+    {
+      name: chip_sw_eg2_otp_lock_cheriot
+      uvm_test_seq: chip_sw_eg2_scenarios_vseq
+      sw_images: ["//sw/device/tests/eg2_scenarios:eg2_scenarios_cheriot:1:new_rules"]
+      en_run_modes: ["sw_test_mode_test_rom"]
+      run_opts: ["+eg2_param_scenario=29"]
+    }
+  ]
+}
