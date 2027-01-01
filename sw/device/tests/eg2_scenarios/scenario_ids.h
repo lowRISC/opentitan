@@ -29,6 +29,7 @@ enum {
   kScenarioOtpWindow = 28,
   kScenarioOtpLock = 29,
   kScenarioDebugRun = 33,
+  kScenarioClock = 41,
 };
 
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_IDS_H_

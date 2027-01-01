@@ -322,6 +322,17 @@ TEST(ScenarioArguments, DebugStepCount) {
   }
 }
 
+TEST(ScenarioArguments, ClockHintAndPattern) {
+  scenario_command_t command = Command(kScenarioClock);
+  for (uint32_t hint : {0u, 1u, 2u, 3u, UINT32_MAX}) {
+    command.arg[0] = hint;
+    command.arg[1] = 7;
+    EXPECT_EQ(scenario_arguments_valid(&command), hint == 1 || hint == 2);
+    command.arg[1] = 8;
+    EXPECT_FALSE(scenario_arguments_valid(&command));
+  }
+}
+
 TEST(ScenarioArguments, UnknownScenarioRefused) {
   for (uint32_t id : {2u, 64u, 0xffffffffu}) {
     scenario_command_t command = Command(id);

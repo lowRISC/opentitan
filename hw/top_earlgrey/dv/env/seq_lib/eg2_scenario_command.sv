@@ -28,6 +28,7 @@ class eg2_scenario_command extends uvm_object;
     OtpWindow = 28,
     OtpLock = 29,
     DebugRun = 33,
+    Clock = 41,
     Sysrst   = 66
   } scenario_e;
 
@@ -158,6 +159,14 @@ class eg2_scenario_command extends uvm_object;
     }
   }
 
+  constraint clock_c {
+    if (id == Clock) {
+      arg[0] inside {1, 2};
+      arg[1] inside {[0:7]};
+      foreach (arg[i]) if (i > 1) arg[i] == 0;
+    }
+  }
+
   `uvm_object_utils(eg2_scenario_command)
   `uvm_object_new
 
@@ -204,6 +213,7 @@ class eg2_scenario_command extends uvm_object;
       OtpWindow: return 6;
       OtpLock: return 12;
       DebugRun: return 3;
+      Clock: return 8;
       default:  return 0;
     endcase
   endfunction

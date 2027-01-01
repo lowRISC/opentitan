@@ -685,12 +685,13 @@
     }
     {
       name: chip_sw_eg2_scenario_clock
-      desc: '''Clock gating and switching. Vary legal clock selections and gating points; check
-            continued operation and status. Selected with +eg2_param_scenario=41.'''
+      desc: '''Gate an idle HMAC or KMAC clock, restore it, then check access with two patterns.
+            Selected with +eg2_param_scenario=41.'''
       stage: V2
       si_stage: NA
-      lc_states: ["TEST_UNLOCKED", "DEV", "PROD", "PROD_END", "RMA"]
-      tests: []  /* Planned: [
+      lc_states: ["RMA"]
+      tests: ["chip_sw_eg2_clock", "chip_sw_eg2_clock_cheriot"]
+      /* Planned: [
         "chip_sw_eg2_system_mixed"
         "chip_sw_eg2_system_mixed_cheriot"
         "chip_sw_eg2_rand"

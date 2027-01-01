@@ -42,6 +42,8 @@ scenario_result_t scenario_run(const scenario_command_t *command) {
     case kScenarioOtpWindow:
     case kScenarioOtpLock:
       return scenario_otp(command);
+    case kScenarioClock:
+      return scenario_clock(command);
     default:
       return (scenario_result_t){.status = kScenarioUnsupported};
   }

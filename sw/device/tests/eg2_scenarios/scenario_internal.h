@@ -91,4 +91,7 @@ scenario_result_t scenario_rram(const scenario_command_t *command);
 /** Read public scratch data before and after the direct access lock. */
 scenario_result_t scenario_otp(const scenario_command_t *command);
 
+/** Gate an idle peripheral and check register access after restart. */
+scenario_result_t scenario_clock(const scenario_command_t *command);
+
 #endif  // OPENTITAN_SW_DEVICE_TESTS_EG2_SCENARIOS_SCENARIO_INTERNAL_H_

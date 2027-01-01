@@ -68,6 +68,7 @@ class eg2_scenario_cov extends uvm_subscriber #(eg2_scenario_result);
                             eg2_scenario_command::OtpWindow,
                             eg2_scenario_command::OtpLock,
                             eg2_scenario_command::DebugRun,
+                            eg2_scenario_command::Clock,
                             eg2_scenario_command::HandoverIrq};
     }
     check_count: coverpoint checks {

@@ -52,6 +52,7 @@ cc_library(
         srcs = [
             "scenario_boot.c",
             "scenario_capability.c",
+            "scenario_clock.c",
             "scenario_debug.c",
             "scenario_interrupt.c",
             "scenario_load_word.S",
@@ -70,7 +71,10 @@ cc_library(
             ":dispatcher",
             "//hw/top:alert_handler_c_regs",
             "//hw/top:cheriot_mem_sys_c_regs",
+            "//hw/top:clkmgr_c_regs",
             "//hw/top:gpio_c_regs",
+            "//hw/top:hmac_c_regs",
+            "//hw/top:kmac_c_regs",
             "//hw/top:lc_ctrl_c_regs",
             "//hw/top:otp_ctrl_c_regs",
             "//hw/top:pinmux_c_regs",
