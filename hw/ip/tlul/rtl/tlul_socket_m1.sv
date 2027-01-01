@@ -15,7 +15,7 @@
 //   HRspPass:      Same as HReqPass but for host response FIFO.
 //   HReqDepth:     Mx4 bit array. bit[i*4+:4] is depth of host i request FIFO.
 //                  Depth of zero is allowed if ReqPass is true. A maximum value
-//                  of 16 is allowed, default is 2.
+//                  of 15 is allowed, default is 1.
 //   HRspDepth:     Same as HReqDepth but for host response FIFO.
 //   DReqPass:      Same as HReqPass but for device request FIFO.
 //   DRspPass:      Same as HReqPass but for device response FIFO.
