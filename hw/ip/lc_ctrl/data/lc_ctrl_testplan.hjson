@@ -225,6 +225,25 @@
       tests: ["lc_ctrl_volatile_unlock_smoke"]
     }
     {
+      name: otp_vendor_test
+      desc: '''
+            Check that the vendor-specific OTP test control and status are gated by the LC state.
+
+            **Stimulus**:
+            - Initialize lc_ctrl into random LC states with random values on lc_otp_vendor_test_i.
+            - Claim the transition interface, write random values to `otp_vendor_test_ctrl` and
+              read `otp_vendor_test_status`.
+            - Request a transition.
+
+            **Checks**:
+            - In RAW, TEST_* and RMA, lc_otp_vendor_test_o matches `otp_vendor_test_ctrl`, and
+              `otp_vendor_test_status` matches lc_otp_vendor_test_i.
+            - In all other states, lc_otp_vendor_test_o is 0 and `otp_vendor_test_status` reads 0.
+            '''
+      stage: V2
+      tests: ["lc_ctrl_smoke", "lc_ctrl_errors", "lc_ctrl_jtag_smoke"]
+    }
+    {
       name: lc_hw_debug
       desc: '''
             Check the interaction between lc_hw_debug_clr_o and lc_hw_debug_en_o.
