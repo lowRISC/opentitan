@@ -136,8 +136,12 @@ interface csrng_cov_if (
   covergroup csrng_cfg_cg with function sample(bit [3:0] lc_hw_debug_en,
                                                mubi4_t   sw_app_enable,
                                                mubi4_t   read_int_state,
+                                               mubi4_t   write_int_state,
+                                               mubi4_t   fips_force_enable,
                                                bit       regwen,
-                                               bit [3:0] enable
+                                               bit [3:0] enable,
+                                               uint      app,
+                                               bit       fips_force
                                               );
     option.name         = "csrng_cfg_cg";
     option.per_instance = 1;
@@ -152,9 +156,18 @@ interface csrng_cov_if (
       bins lc_off   = { lc_ctrl_pkg::Off };
       bins lc_inval = { [0:$] } with (!(item inside { lc_ctrl_pkg::On, lc_ctrl_pkg::Off }));
     }
-    cp_sw_app_enable:  coverpoint sw_app_enable;
-    cp_read_int_state: coverpoint read_int_state;
-    cp_regwen:         coverpoint regwen;
+    cp_sw_app_enable:     coverpoint sw_app_enable;
+    cp_read_int_state:    coverpoint read_int_state;
+    cp_write_int_state:   coverpoint write_int_state;
+    cp_fips_force_enable: coverpoint fips_force_enable;
+    cp_regwen:            coverpoint regwen;
+    cp_app: coverpoint app {
+      bins hw_app[] = { [0:SwAppIdx-1] };
+      bins sw_app   = { SwAppIdx };
+      ignore_bins other = { [SwAppIdx+1:$] };
+    }
+    cp_fips_force: coverpoint fips_force;
+    fips_force_app_cross: cross cp_app, cp_fips_force;
   endgroup : csrng_cfg_cg
 
   // Return a queue of masks that gives all the masks with just a single bit set, with num_hw_apps
@@ -260,10 +273,9 @@ interface csrng_cov_if (
     option.per_instance = 1;
 
     cp_app: coverpoint app {
-      bins        hw_app0 = { 0 };
-      bins        hw_app1 = { 1 };
-      bins        sw_app  = { 2 };
-      ignore_bins other   = { 3 };
+      bins        hw_app[] = { [0:SwAppIdx-1] };
+      bins        sw_app   = { SwAppIdx };
+      ignore_bins other    = { [SwAppIdx+1:$] };
     }
 
     cp_acmd: coverpoint acmd {
@@ -557,13 +569,19 @@ interface csrng_cov_if (
   end
 
   // Sample functions needed for xcelium
-  function automatic void cg_cfg_sample(csrng_env_cfg cfg);
-    csrng_cfg_cg_inst.sample(cfg.lc_hw_debug_en,
-                             cfg.sw_app_enable,
-                             cfg.read_int_state,
-                             cfg.regwen,
-                             cfg.enable
-                            );
+  function automatic void cg_cfg_sample(csrng_env_cfg cfg, mubi4_t enable, bit regwen);
+    for (int i = 0; i < cfg.m_num_apps; i++) begin
+      csrng_cfg_cg_inst.sample(cfg.lc_hw_debug_en,
+                               cfg.sw_app_enable,
+                               cfg.read_int_state,
+                               cfg.write_int_state,
+                               cfg.fips_force_enable,
+                               regwen,
+                               enable,
+                               i,
+                               cfg.fips_force[i]
+                              );
+    end
   endfunction
 
   function automatic void cg_cmds_sample(bit [MaxNumHwApps-1:0] hwapp,

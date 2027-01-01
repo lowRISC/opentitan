@@ -84,6 +84,7 @@ class csrng_cmds_vseq extends csrng_base_vseq;
   virtual task csrng_set_enable(bit enable);
     mubi4_t mubi_en = prim_mubi_pkg::mubi4_bool_to_mubi(enable);
     csr_wr(.ptr(ral.ctrl.enable), .value(mubi_en), .blocking(1));
+    cov_vif.cg_cfg_sample(.cfg(cfg), .enable(mubi_en), .regwen(cfg.regwen));
   endtask
 
   task body();

@@ -23,7 +23,7 @@ class csrng_base_vseq extends cip_base_vseq #(
       `uvm_fatal(`gfn, $sformatf("Failed to get csrng_cov_if from uvm_config_db"))
     end
 
-    cov_vif.cg_cfg_sample(.cfg(cfg));
+    cov_vif.cg_cfg_sample(.cfg(cfg), .enable(cfg.enable), .regwen(cfg.regwen));
   endtask
 
   virtual task dut_init(string reset_kind = "HARD");

@@ -20,6 +20,8 @@ class csrng_regwen_vseq extends csrng_base_vseq;
 
   task body();
 
+    super.body();
+
     // REGWEN
     csr_wr(.ptr(ral.regwen), .value(ctrl_bit), .blocking(1));
     csr_wr(.ptr(ral.regwen), .value(~ctrl_bit), .blocking(1));
@@ -28,6 +30,7 @@ class csrng_regwen_vseq extends csrng_base_vseq;
     if (chk_bit != ctrl_bit) begin
       `uvm_fatal(`gfn, "Was able to overwrite REGWEN after being set to 0")
     end
+    cov_vif.cg_cfg_sample(.cfg(cfg), .enable(cfg.enable), .regwen(ctrl_bit));
 
     csr_rd(.ptr(ral.ctrl), .value(ctrl_int), .blocking(1));
     csr_wr(.ptr(ral.ctrl),
