@@ -11,7 +11,8 @@ class i2c_target_smoke_vseq extends i2c_base_vseq;
   item_q txn_stimulus[int];
 
   constraint timing_val_c {
-    thigh   inside {[                         4 : cfg.seq_cfg.i2c_max_timing]};
+    thigh   inside {[                         4 : 3 * cfg.seq_cfg.i2c_max_timing +
+                                                  cfg.seq_cfg.i2c_time_range]};
     t_r     inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
     t_f     inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
     thd_sta inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
@@ -20,12 +21,11 @@ class i2c_target_smoke_vseq extends i2c_base_vseq;
     thd_dat inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
 
     solve t_r, tsu_dat, thd_dat before tlow;
-    solve t_r                   before t_buf;
-    solve tsu_sta               before t_buf;
+    solve tsu_sta, t_r          before t_buf;
+    solve tsu_sta, t_f, thd_sta before thigh;
     solve t_f, thigh            before t_sda_unstable, t_sda_interference;
 
     thd_sta > thd_dat + 1;
-    t_buf > thd_dat + 1;
 
     if (program_incorrect_regs) {
       // force derived timing parameters to be negative (incorrect DUT config)
@@ -37,23 +37,27 @@ class i2c_target_smoke_vseq extends i2c_base_vseq;
       t_scl_interference == 0;
     } else {
       tsu_sta inside {[cfg.seq_cfg.i2c_min_timing : cfg.seq_cfg.i2c_max_timing]};
+      t_buf > thd_dat + 1;
       // If we are generating a fixed_period SCL in the agent, we need the clock pulses
       // to be at-least long enough to contain an RSTART condition to chain transfers
       // together.
-      thigh >= tsu_sta + t_f + thd_sta; // RSTART constraint
+      thigh   inside {[(int'(tsu_sta) + int'(t_f) + int'(thd_sta)) :
+                       (int'(tsu_sta) + int'(t_f) + int'(thd_sta)) +
+                       int'(cfg.seq_cfg.i2c_time_range)]}; // RSTART constraint
       // force derived timing parameters to be positive (correct DUT config)
       // tlow must be at least 2 greater than the sum of t_r + tsu_dat + thd_dat
       // because the flopped clock (see #15003 below) reduces tClockLow by 1.
       tlow    inside {[(t_r + tsu_dat + thd_dat + 5) :
                        (t_r + tsu_dat + thd_dat + 5) + cfg.seq_cfg.i2c_time_range]};
-      t_buf   inside {[(tsu_sta - t_r + 1) :
-                       (tsu_sta - t_r + 1) + cfg.seq_cfg.i2c_time_range]};
+      // tHoldStop must be at least 2 cycles which implies, t_r + t_buf - tsu_sta >= 2
+      // in order for stop condition to propagate to internal FSM via prim flop
+      // Avoid unsigned subtraction underflow when t_r > tsu_sta.
+      int'(t_buf) + int'(t_r) >= int'(tsu_sta) + 2;
+      int'(t_buf) + int'(t_r) <= int'(tsu_sta) + 1 + int'(cfg.seq_cfg.i2c_time_range);
+      t_buf <= cfg.seq_cfg.i2c_max_timing + cfg.seq_cfg.i2c_time_range;
       t_sda_unstable     inside {[0 : t_r + thigh + t_f - 1]};
       t_sda_interference inside {[0 : t_r + thigh + t_f - 1]};
       t_scl_interference inside {[0 : t_r + thigh + t_f - 1]};
-      // tHoldStop must be at least 2 cycles which implies, t_r + t_buf - tsu_sta >= 2
-      // in order for stop condition to propagate to internal FSM via prim flop
-      t_buf >= tsu_sta - t_r + 2;
     }
   }
 
