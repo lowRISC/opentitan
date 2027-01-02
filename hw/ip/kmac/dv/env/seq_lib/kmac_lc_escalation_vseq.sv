@@ -59,7 +59,7 @@ class kmac_lc_escalation_vseq extends kmac_app_vseq;
 
       `DV_CHECK_RANDOMIZE_FATAL(this)
 
-      check_lc_escalate_status();
+      check_terminal_error_status();
 
       // Check if kmac will accept any SW request.
       kmac_sw_lock_check();
@@ -74,13 +74,6 @@ class kmac_lc_escalation_vseq extends kmac_app_vseq;
     cfg.kmac_vif.drive_lc_escalate(lc_ctrl_pkg::Off);
     if (cfg.enable_masking) control_asserts(1);
     super.post_start();
-  endtask
-
-  virtual task check_lc_escalate_status();
-    csr_rd_check(.ptr(ral.status.alert_fatal_fault), .compare_value(1'b1));
-    csr_rd_check(.ptr(ral.status.sha3_idle), .compare_value(1'b0));
-    // ICEBOX(#10804): confirm with designer if we need an error code here.
-    // csr_rd_check(.ptr(ral.err_code), .compare_value(?));
   endtask
 
 endclass

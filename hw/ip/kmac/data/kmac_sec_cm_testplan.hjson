@@ -109,7 +109,14 @@
     }
     {
       name: sec_cm_absorbed_ctrl_mubi
-      desc: "Verify the countermeasure(s) ABSORBED.CTRL.INTEGRITY"
+      desc: '''
+            Verify the countermeasure(s) ABSORBED.CTRL.MUBI.
+
+            kmac_mubi_vseq deposits invalid MuBi values on the SHA3 done and absorbed signals
+            before each hash. SW sessions carry on and the scoreboard checks their digests. At the
+            first app session the vseq checks the fatal alert, the terminal error state in STATUS
+            and that SW and app requests are ignored until reset.
+            '''
       stage: V2S
       tests: ["{name}_mubi"]
     }
