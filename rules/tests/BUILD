@@ -5,10 +5,13 @@
 load("@opentitan_signing_infra//signing:defs.bzl", "signature_test")
 load("//rules/tests:const_unittest.bzl", "const_test_suite")
 load("//rules/tests:otp_unittest.bzl", "otp_test_suite")
+load("//rules/tests:slot_spec_unittest.bzl", "slot_spec_test_suite")
 
 const_test_suite()
 
 otp_test_suite()
+
+slot_spec_test_suite()
 
 # Test that external signing rules remain working with the latest OpenTitanTool
 

@@ -4,6 +4,8 @@
 
 #include "sw/device/silicon_creator/lib/manifest.h"
 
+#include <vector>
+
 #include "gtest/gtest.h"
 #include "sw/device/silicon_creator/testing/rom_test.h"
 
@@ -131,8 +133,7 @@ TEST_F(ManifestTest, EntryPointUnaligned) {
 }
 
 TEST_F(ManifestTest, ExtSpxKeyGet) {
-  char flash[CHIP_ROM_EXT_RESIZABLE_SIZE_MAX];
-  memset(flash, 0, sizeof(flash));
+  std::vector<char> flash(CHIP_ROM_EXT_RESIZABLE_SIZE_MAX, 0);
   size_t ext_offset = CHIP_ROM_EXT_SIZE_MAX;
 
   manifest_t *manifest = reinterpret_cast<manifest_t *>(&flash[0]);
@@ -154,8 +155,7 @@ TEST_F(ManifestTest, ExtSpxKeyGet) {
 }
 
 TEST_F(ManifestTest, ExtSpxKeyGetBeyondImageLength) {
-  char flash[CHIP_ROM_EXT_RESIZABLE_SIZE_MAX];
-  memset(flash, 0, sizeof(flash));
+  std::vector<char> flash(CHIP_ROM_EXT_RESIZABLE_SIZE_MAX, 0);
   size_t ext_offset = CHIP_ROM_EXT_SIZE_MAX;
 
   manifest_t *manifest = reinterpret_cast<manifest_t *>(&flash[0]);
@@ -179,8 +179,7 @@ TEST_F(ManifestTest, ExtSpxKeyGetBeyondImageLength) {
 }
 
 TEST_F(ManifestTest, ExtSpxKeyGetBeyondSlotEnd) {
-  char flash[CHIP_ROM_EXT_RESIZABLE_SIZE_MAX];
-  memset(flash, 0, sizeof(flash));
+  std::vector<char> flash(CHIP_ROM_EXT_RESIZABLE_SIZE_MAX, 0);
   // Set offset beyond BL0 slot size.
   size_t ext_offset = CHIP_BL0_SIZE_MAX + 4;
 

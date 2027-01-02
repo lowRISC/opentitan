@@ -15,7 +15,9 @@ use opentitanlib::chip::boot_svc::{Message, UnlockMode};
 use opentitanlib::chip::device_id::DeviceId;
 use opentitanlib::chip::helper::{OwnershipActivateParams, OwnershipUnlockParams};
 use opentitanlib::crypto::ecdsa::{EcdsaPrivateKey, EcdsaPublicKey};
-use opentitanlib::image::manifest::CHIP_ROM_EXT_SIZE_MAX;
+use opentitanlib::image::manifest::{
+    CHIP_NVM_PAGE_SIZE, CHIP_NVM_SLOT_RESERVED_SIZE, CHIP_NVM_SLOT_SIZE, CHIP_ROM_EXT_SIZE_MAX,
+};
 use opentitanlib::ownership::{
     ApplicationKeyDomain, CommandTag, FlashFlags, HybridRawPublicKey, KeyMaterial,
     OwnerApplicationKey, OwnerBlock, OwnerConfigItem, OwnerFlashConfig, OwnerFlashInfoConfig,
@@ -169,13 +171,11 @@ const CFG_FLASH_ERROR: u32 = 0x0000_0040;
 // Request an invalid owner config with a correct signature.
 const CFG_INVALID: u32 = 0x000_0080;
 
-// NVM page geometry for the RRAM-based `fpga_cw340_rom_ext` target this test
-// suite runs against; matches `NVM_BYTES_PER_PAGE`/`NVM_PAGES_PER_SLOT` for
-// `USE_RRAM` builds in sw/device/silicon_creator/lib/nvm_ctrl.h.
-const NVM_BYTES_PER_PAGE: u32 = 512;
-const NVM_PAGES_PER_SLOT: u16 = 2048;
-// Number of reserved pages at the end of each slot (32kB, see top_earlgrey_memory.ld).
-const RESERVED_PAGES: u16 = 64;
+// NVM page geometry, from the Earl Grey slot spec (hw/top_earlgrey/slots.bzl).
+const NVM_BYTES_PER_PAGE: u32 = CHIP_NVM_PAGE_SIZE;
+const NVM_PAGES_PER_SLOT: u16 = (CHIP_NVM_SLOT_SIZE / NVM_BYTES_PER_PAGE) as u16;
+// Number of reserved pages at the end of each slot.
+const RESERVED_PAGES: u16 = (CHIP_NVM_SLOT_RESERVED_SIZE / NVM_BYTES_PER_PAGE) as u16;
 const ROM_EXT_PAGES: u16 = (CHIP_ROM_EXT_SIZE_MAX / NVM_BYTES_PER_PAGE) as u16;
 // Arbitrary reservation the same size as the ROM_EXT, just to exercise a
 // third region flavor in the flash config.

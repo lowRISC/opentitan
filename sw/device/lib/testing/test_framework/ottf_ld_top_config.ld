@@ -3,6 +3,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /* TODO This configuration should be split into per-top headers */
+#include "slot_spec_asserts.ld"
+
 #ifdef OPENTITAN_IS_DARJEELING
 MEMORY {
     /* There is a 1MiB RAM within the CTN at offset 16MiB to hold the

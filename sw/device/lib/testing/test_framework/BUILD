@@ -73,6 +73,7 @@ ld_library(
     name = "ottf_ld_top_config",
     includes = ["ottf_ld_top_config.ld"],
     deps = [
+        "//hw/top:slot_spec_ld",
         "//hw/top:top_ld",
     ],
 )

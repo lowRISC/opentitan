@@ -243,6 +243,7 @@ rust_library(
         "openocd_fpga_backdoor_target_cfg": "$(location //util/openocd/target:lowrisc-earlgrey-fpga-backdoor.cfg)",
     },
     deps = [
+        "//hw/top_earlgrey:slot_spec_rust",
         "//sw/host/opentitanlib/bindgen",
         "//sw/host/opentitanlib/util",
         "//sw/host/ot_hal",

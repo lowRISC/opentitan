@@ -10,6 +10,11 @@
  * @brief Chip-level constants.
  */
 
+// Firmware slot layout of the selected top (see `rules/opentitan/slot_spec.bzl`
+// and `hw/top_<top>/slots.bzl`). Defines `OT_SLOT_SPEC_*` for tops that have a
+// slot spec; empty otherwise.
+#include "hw/top/slot_spec.h"
+
 /**
  * Manifest size for boot stages stored in flash (in bytes).
  */
@@ -53,13 +58,25 @@
 
 /**
  * Allowed bounds for the `length` field of a first owner boot stage manifest.
+ *
+ * With a slot spec, BL0 may use the rest of the slot after the ROM_EXT, up to
+ * the reserved tail.
  */
 #define CHIP_BL0_SIZE_MIN CHIP_MANIFEST_SIZE
-#ifndef OT_COVERAGE_ENABLED
+#if defined(OT_SLOT_SPEC_ROM_EXT_SIZE)
+#if !defined(OT_SLOT_SPEC_NVM_SLOT_SIZE) || \
+    !defined(OT_SLOT_SPEC_NVM_SLOT_RESERVED_SIZE)
+#error \
+    "slot_spec must define nvm_slot_size and nvm_slot_reserved_size with rom_ext_size"
+#endif
+#define CHIP_BL0_SIZE_MAX                                   \
+  (OT_SLOT_SPEC_NVM_SLOT_SIZE - OT_SLOT_SPEC_ROM_EXT_SIZE - \
+   OT_SLOT_SPEC_NVM_SLOT_RESERVED_SIZE)
+#elif !defined(OT_COVERAGE_ENABLED)
 #define CHIP_BL0_SIZE_MAX 0x70000
 #else  // OT_COVERAGE_ENABLED
 #define CHIP_BL0_SIZE_MAX 0x60000
-#endif  // OT_COVERAGE_ENABLED
+#endif  // OT_SLOT_SPEC_ROM_EXT_SIZE
 
 /**
  * ROM_EXT manifest identifier (ASCII "OTRE").
@@ -70,11 +87,13 @@
  * Allowed bounds for the `length` field of a ROM_EXT manifest.
  */
 #define CHIP_ROM_EXT_SIZE_MIN CHIP_MANIFEST_SIZE
-#ifndef OT_COVERAGE_ENABLED
+#if defined(OT_SLOT_SPEC_ROM_EXT_SIZE)
+#define CHIP_ROM_EXT_SIZE_MAX OT_SLOT_SPEC_ROM_EXT_SIZE
+#elif !defined(OT_COVERAGE_ENABLED)
 #define CHIP_ROM_EXT_SIZE_MAX 0x10000
 #else  // OT_COVERAGE_ENABLED
 #define CHIP_ROM_EXT_SIZE_MAX 0x20000
-#endif  // OT_COVERAGE_ENABLED
+#endif  // OT_SLOT_SPEC_ROM_EXT_SIZE
 #define CHIP_ROM_EXT_RESIZABLE_SIZE_MAX \
   (CHIP_ROM_EXT_SIZE_MAX + CHIP_BL0_SIZE_MAX)
 

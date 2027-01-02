@@ -315,6 +315,7 @@ dual_cc_library(
     ),
     deps = dual_inputs(
         device = [
+            "//hw/top:slot_spec",
             "//hw/top:top_lib",
         ] + opentitan_select_top(
             {

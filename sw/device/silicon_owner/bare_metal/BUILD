@@ -18,6 +18,7 @@ ld_library(
     name = "ld_common",
     includes = ["bare_metal_common.ld"],
     deps = [
+        "//hw/top:slot_spec_ld",
         "//sw/device:info_sections",
         "//sw/device/silicon_creator/lib/base:static_critical_sections",
     ],

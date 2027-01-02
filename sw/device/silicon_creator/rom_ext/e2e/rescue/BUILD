@@ -552,7 +552,7 @@ opentitan_test(
                 config["rom_ext"]: "romext",
                 "//sw/device/silicon_creator/rom_ext/e2e/attestation:print_certs": "firmware",
             },
-            owner_offset = "0x10000",
+            owner_offset = "{owner_slot_a}",
             params = config["params"],
             romext_offset = "0",
             test_cmd = """
@@ -575,7 +575,7 @@ opentitan_test(
             "//sw/device/silicon_creator/rom_ext:rom_ext_xmodem_rescue_disability": "romext",
             "//sw/device/silicon_creator/rom_ext/e2e/attestation:print_certs": "firmware",
         },
-        owner_offset = "0x10000",
+        owner_offset = "{owner_slot_a}",
         romext_offset = "0",
         test_cmd = """
         rescue --action=disability
@@ -595,7 +595,7 @@ opentitan_test(
             "//sw/device/silicon_creator/rom_ext:rom_ext_spidfu_rescue_disability": "romext",
             "//sw/device/silicon_creator/rom_ext/e2e/attestation:print_certs": "firmware",
         },
-        owner_offset = "0x10000",
+        owner_offset = "{owner_slot_a}",
         params = "-p spi-dfu -t gpio -v +Ioa2",
         romext_offset = "0",
         test_cmd = """
