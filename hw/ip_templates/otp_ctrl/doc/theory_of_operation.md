@@ -143,8 +143,9 @@ There are two distinct cases when the OTP controller performs a zeroization dete
   This means that the zeroization marker field has to be checked first before performing the remaining initialization steps.
   A partition is said to be in a zeroized state if and only if the number of set bits in the zeroization marker is greater or equal the macro-specific value `ZeroizationValidBound`.
   This bound should include a margin that accounts for defects where certain fuse bits are perpetually stuck at 0.
+  The bound is the parameter `ZeroizationValidBound` in `otp_ctrl_top_specific_pkg.sv`; its default is 58 of the 64 bits (`ScrmblBlockWidth - 6`), which integrators should calibrate for their macro.
   2. _During Zeroization_: For compliance with OCP L.O.C.K., software needs to verify whether a word has been successfully zeroized.
-  In order to avoid releasing scrambled data to software in case of an error, the DAI releases the number of set bits in a zeroized word.
+  In order to avoid releasing scrambled data to software in case of an error, the DAI releases the number of set bits in the value returned by the OTP macro in [`DIRECT_ACCESS_RDATA_0`](registers.md#direct_access_rdata_0), not the word itself.
   If a zeroized word does not meet the criterion, then firmware should continue erasing the remaining parts of a partition and retry the faulty erasure at a later point.
   Software should trigger an escalation if repeated zeroizations fall below the `ZeroizationValidBound`.
   The `ZeroizationValidBound` should be chosen such that the probability that a scrambled word is accidentally recognized as zeroized is as small as possible while still accounting for potentially stuck-at-0 bits.
