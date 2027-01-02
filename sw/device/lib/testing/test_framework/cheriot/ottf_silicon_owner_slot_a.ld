@@ -20,7 +20,7 @@ INCLUDE OPENTITAN_TOP_MEMORY_LD
  * Symbols to be used in the setup of the address translation for the OTTF run
  * at the BL0 boot stage in slot A.
  */
-_ottf_start_address = ORIGIN(ottf_storage) + _rom_ext_size;
+_ottf_start_address = ORIGIN(ottf_storage) + _owner_slot_a;
 
 /*
  * Leaves `_nvm_slot_reserved_bytes` empty at the end of Slot A.

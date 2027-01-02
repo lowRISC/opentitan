@@ -13,10 +13,11 @@
  */
 
 INCLUDE OPENTITAN_TOP_MEMORY_LD
+#include "slot_spec_asserts.ld"
 
 /* Slot A starts at the start of the NVM plus the fixed size of the first
  * Silicon Owner stage */
-_slot_start_address = ORIGIN(nvm) + _rom_ext_size;
+_slot_start_address = ORIGIN(nvm) + _owner_slot_a;
 
 /* Bounded to leave `_nvm_slot_reserved_bytes` empty at the end of Slot A. */
 MEMORY {

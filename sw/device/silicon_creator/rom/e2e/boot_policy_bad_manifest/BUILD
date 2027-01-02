@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load(
+    "//hw/top_earlgrey:slots.bzl",
+    "EARLGREY_ROM_EXT_RESIZABLE_SIZE",
+    "EARLGREY_ROM_EXT_SIZE",
+)
+load(
     "//rules:const.bzl",
     "CONST",
     "get_lc_items",
@@ -64,7 +69,7 @@ BOOT_POLICY_BAD_MANIFEST_CASES = [
             "identifier": hex(CONST.ROM_EXT),
             # Note: we expect this image to boot successfully, so we must set the `address_translation` field to ensure the ROM does not error out an a bad field here.
             "address_translation": hex(CONST.HARDENED_FALSE),
-            "length": hex(CONST.ROM_EXT_SIZE_MAX + 1),
+            "length": hex(EARLGREY_ROM_EXT_SIZE + 1),
         },
         "exit_success": OTTF_SUCCESS_MSG,
         "exit_failure": ROM_BOOT_FAILURE_MSG,
@@ -73,7 +78,7 @@ BOOT_POLICY_BAD_MANIFEST_CASES = [
         "name": "too_large",
         "manifest": {
             "identifier": hex(CONST.ROM_EXT),
-            "length": hex(CONST.ROM_EXT_RESIZABLE_SIZE_MAX + 1),
+            "length": hex(EARLGREY_ROM_EXT_RESIZABLE_SIZE + 1),
         },
         "exit_success": MSG_TEMPLATE_BFV.format(hex_digits(CONST.BFV.BOOT_POLICY.BAD_LENGTH)),
         "exit_failure": msg_template_bfv_all_except(CONST.BFV.BOOT_POLICY.BAD_LENGTH),
@@ -104,7 +109,7 @@ BOOT_POLICY_BAD_MANIFEST_CASES = [
         "name": "code_outside_image",
         "manifest": {
             "identifier": hex(CONST.ROM_EXT),
-            "code_start": hex(CONST.ROM_EXT_SIZE_MAX),
+            "code_start": hex(EARLGREY_ROM_EXT_SIZE),
             "code_end": hex(CONST.MANIFEST_SIZE + 12),
             "entry_point": hex(CONST.MANIFEST_SIZE + 8),
         },
