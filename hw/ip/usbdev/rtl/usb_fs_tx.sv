@@ -152,8 +152,12 @@ module usb_fs_tx (
     unique case (state_q)
       Idle : begin
         if (tx_osc_test_mode_i) begin
-          state_d         = OscTest;
-          test_mode_start = 1;
+          // Wait for any in-flight EOP or exiting test pattern to finish
+          // shifting out before pulsing test_mode_start to the output FSM.
+          if (out_state_q == OsIdle) begin
+            state_d         = OscTest;
+            test_mode_start = 1;
+          end
         end else if (pkt_start_i) begin
           state_d = Sync;
         end
@@ -371,6 +375,7 @@ module usb_fs_tx (
   end
 
   `ASSERT(OutStateValid_A, out_state_q inside {OsIdle, OsWaitByte, OsTransmit})
+  `ASSERT(OscTestOutStateActive_A, (state_q != OscTest) || (out_state_q != OsIdle))
 
   always_comb begin : proc_diff
     usb_d_d   = usb_d_q;
