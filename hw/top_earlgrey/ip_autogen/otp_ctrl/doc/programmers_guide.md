@@ -146,7 +146,8 @@ For example, the digest field is never writable through the `WRITE` command in a
     > Side effect: A fuse macro usually signals an error if a write attempts to clear an already set data or ECC bit.
     > Such an unintended bit flip can occur in the ECC part of a word during a zeroization (when only the data part is zeroized), hence the `ZEROIZE` command disables ECC when zeroizing a word, setting all bits in both the data and ECC part of a fuse word.
 
-2. A successful zeroization of a fuse word results in the number of set bits in the zeroized word being returned to software in the `DIRECT_ACCESS_RDATA` registers bypassing the descrambling mechanism if the word belongs to a secret partition.
+2. A successful zeroization of a fuse word places the number of set bits in the value returned by the OTP macro in [`DIRECT_ACCESS_RDATA_0`](registers.md#direct_access_rdata_0) ([`DIRECT_ACCESS_RDATA_1`](registers.md#direct_access_rdata_1) reads 0), bypassing the descrambling mechanism if the word belongs to a secret partition.
+The count is only valid if the command completed without error, so check the DAI error code first.
 This is the only way firmware can confirm, in the absence of a malicious tampering attempt, whether a fuse has been cleared.
 The `ZEROIZE` command is idempotent, i.e., it can be retried multiple times such that a zeroization of an already zeroized word has no effect.
 

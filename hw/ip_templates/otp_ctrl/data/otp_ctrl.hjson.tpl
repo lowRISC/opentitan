@@ -988,8 +988,8 @@ has_secondary_root_key = "SECONDARY_ROOT_KEY_SHARE0" in item_names
             name: "ZEROIZE",
             desc: '''
                   Initiates the zeroization sequence of location specified by !!DIRECT_ACCESS_ADDRESS.
-                  The command places the zeroized data into !!DIRECT_ACCESS_RDATA_0 and
-                  !!DIRECT_ACCESS_RDATA_1 (for 64bit partitions) if the execution is successful.
+                  On success, the command places the number of set bits in the value returned by
+                  the OTP macro into !!DIRECT_ACCESS_RDATA_0 (!!DIRECT_ACCESS_RDATA_1 reads 0).
                   '''
           }
         ]
