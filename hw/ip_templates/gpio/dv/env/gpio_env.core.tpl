@@ -33,6 +33,7 @@ filesets:
       - seq_lib/${module_instance_name}_intr_rand_pgm_vseq.sv: {is_include_file: true}
       - seq_lib/${module_instance_name}_intr_with_filter_rand_intr_event_vseq.sv: {is_include_file: true}
       - seq_lib/${module_instance_name}_rand_straps_vseq.sv : {is_include_file: true}
+      - seq_lib/${module_instance_name}_pending_req_on_rst_vseq.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
 generate:

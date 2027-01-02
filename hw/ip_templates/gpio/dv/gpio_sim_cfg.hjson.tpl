@@ -193,6 +193,12 @@
       name: gpio_rand_straps
       uvm_test_seq: ${module_instance_name}_rand_straps_vseq
     }
+
+    {
+      name: gpio_pending_req_on_rst
+      uvm_test_seq: ${module_instance_name}_pending_req_on_rst_vseq
+      run_opts: ["+do_clear_all_interrupts=0"]
+    }
   ]
 
   // List of regressions.
