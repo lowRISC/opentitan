@@ -48,6 +48,9 @@ allowed_suffixes=(
     h
     hh
 
+    # Lean 4 source files use standard Unicode mathematical notation.
+    lean
+
     # Signature files are binary files.
     rsa_sig
     spx_sig

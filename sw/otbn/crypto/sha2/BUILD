@@ -6,6 +6,15 @@ load("//rules:otbn.bzl", "otbn_binary", "otbn_library")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files([
+    "hkdf_sha256_masked.s",
+    "hkdf_sha384_masked.s",
+    "run_hkdf_sha256.s",
+    "run_hkdf_sha384.s",
+    "sha256_masked.s",
+    "sha384_masked.s",
+])
+
 otbn_library(
     name = "sha256_masked",
     srcs = [
