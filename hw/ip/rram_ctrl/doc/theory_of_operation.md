@@ -53,7 +53,7 @@ The following security measures are applied along both data paths:
 | ECC protection | Every RRAM word is extended with an ECC computed by the macro. Correctable errors are repaired transparently. Uncorrectable errors trigger a fatal alert. |
 | Scrambling | Data is scrambled before storage unless scrambling is disabled for the region or info page. |
 | Integrity read (shadow read) | Every read is issued twice. The first result is returned to the requester. The second is compared in the background when the RRAM is idle. A mismatch raises a fatal alert. |
-| Address infection (XOR) | Each 32-bit bus word is XORed with its bus-word address before packing into the 128-bit RRAM word. A word relocated by a fault attack produces an ECC mismatch and is detected. |
+| Address infection (XOR) | When enabled, address XOR combines each 32-bit bus word with its bus-word address before storage. The macro ECC checks the stored data independently of the address. |
 | Secure counters and FIFOs | `prim_count` (redundant) and `prim_fifo_sync` (with built-in integrity checking) are used throughout the data paths. |
 | Semi-automatic repair | When the ECC decoder corrects a single- or double-bit error, `corr1_err`/`corr2_err` fires, prompting software to rewrite the affected word and restore full ECC headroom before it becomes uncorrectable. |
 | ECC-protected read-buffer data | Each read-buffer entry stores four 32-bit bus words with their 7-bit bus integrity already appended (39 bits per word). The path from the read buffer to Ibex is end-to-end protected with no ECC recomputation along the way. |
@@ -105,8 +105,14 @@ Each 32-bit bus word is XORed with its full bus-word address before being packed
 On read, the stored value is XORed with the same address to recover the original data.
 
 The purpose is to bind each word to its location in memory.
-If a fault injection attack physically relocates a word to a different address, the XOR inversion on readback will produce a corrupted value.
-Because the corrupted value is fed into the ECC decoder, the relocation is detected as a data error rather than silently returning a wrong but plausible value.
+With ECC enabled, the macro generates check bits for the stored data after address XOR and any scrambling.
+It checks those bits on read before descrambling.
+A valid codeword moved with its check bits still passes this ECC check.
+The check does not establish where the word was written.
+
+The read path computes bus integrity using the bus-word address associated with the read-buffer entry.
+The output adapter removes the address XOR using the request address.
+A difference between these addresses can cause the returned data to fail the consumer's integrity check.
 
 The XOR is applied and removed at well-defined boundaries:
 
