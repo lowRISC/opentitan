@@ -86,7 +86,8 @@ The RRAM controller sits between the software interface, other hardware IPs, and
   - Scrambling is optional and independently configurable per region or info page.
   - Scrambling keys are sideloaded from emulated OTP through `otp_ctrl` and `rram_ctrl_otp`.
     Software cannot read them.
-- Address-XOR integrity: each bus word is XORed with its bus-word address before storage, preventing silent relocation attacks.
+- Address-XOR integrity: when enabled, address XOR combines each 32-bit bus word with its bus-word address before storage.
+  The macro ECC checks the stored data independently of the address.
   - Disabled for OTP-partition accesses, where data is already integrity-protected.
 - ECC: leverages the RRAM macro's own error detection and correction logic, configurable per MP region or info page.
   - Correctable ECC errors assert `corr1_err` (single-bit) or `corr2_err` (double-bit) and increment a matching error counter.
