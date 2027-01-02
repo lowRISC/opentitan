@@ -53,6 +53,9 @@ function tl_reg_adapter::new(string name = "");
   super.new(name);
   // Force the uvm_reg_map to use this sequence to sync with the driver instead.
   parent_sequence = tl_host_base_seq#(ITEM_T)::type_id::create("parent_sequence");
+  // Never started, so its priority stays -1, which STRICT_FIFO rejects (SEQDEFPRI). RAL
+  // accesses issued without a prior use this; tl_host_base_seq::do_copy() keeps it on clones.
+  parent_sequence.set_priority(100);
   supports_byte_enable = 1;
   provides_responses = 1;
 endfunction
