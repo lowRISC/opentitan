@@ -1064,7 +1064,7 @@
             * RSTART with previous ACK for READ
             * RSTART with previous NACK for READ
             Cover NACK behaviours
-            * NACK/NACKSTART bits
+            * NACK, NACK_START and NACK_STOP symbols
             * Cross against ACQFIFO level
             * Cross against TARGET_TIMEOUT_CTRL.EN
             '''
